@@ -20,3 +20,12 @@ export {
   formatTimeOnly,
 } from "./utils";
 export { LogDetailDialog } from "./components/LogDetailDialog";
+export { ArchiveHero } from "./components/ArchiveHero";
+export type { ArchiveHeroSummary } from "./components/ArchiveHero";
+export { ActivityChart } from "./components/ActivityChart";
+export type { ActivitySeriesRow } from "./components/ActivityChart";
+export { ArchiveFilters } from "./components/ArchiveFilters";
+export type { ArchiveTypeValue, ArchivePreset } from "./components/ArchiveFilters";
+export { ArchiveTable } from "./components/ArchiveTable";
+export { buildArchivePrintHtml, printArchiveDocument } from "./print";
+export { useInventoryArchiveData } from "./hooks/useInventoryArchiveData";

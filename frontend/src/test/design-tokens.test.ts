@@ -88,6 +88,9 @@ const LITERAL_COLOR_ALLOWLIST = new Set([
   "lib/export/customerPDF.ts", // standalone print document outside the app CSS scope
   "features/attendance/utils/attendance.ts", // standalone print document outside the app CSS scope
   "features/attendance/components/ArchiveView.tsx", // standalone print document outside the app CSS scope
+  "features/inventory-archive/print.ts", // standalone print document outside the app CSS scope
+  "features/expenses/hooks/useExpensesData.ts", // standalone print document outside the app CSS scope
+  "features/expenses/components/ExpenseDetailsPanel.tsx", // standalone print document outside the app CSS scope
   "features/pos/utils.ts", // canvas confetti particle colours
 ]);
 

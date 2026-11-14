@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File, Response
-from sqlalchemy import desc, func, or_
+from sqlalchemy import case, desc, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.db.session import get_db
@@ -27,7 +27,7 @@ from app.schemas.inventory import (
     InventoryLogSummary,
     InventoryLogWithProductRead,
 )
-from app.services.inventory_service import add_stock, remove_stock, adjust_stock
+from app.services.inventory_service import add_stock, remove_stock, adjust_stock, stock_balances
 from app.services.activity_log_service import log_activity
 from app.utils.media import process_image_content, get_upload_path
 from app.core.clock import salon_now
@@ -508,51 +508,13 @@ def list_all_inventory_logs(
         .all()
     )
 
+    # Stock before/after each movement, derived from the live quantity by
+    # subtracting every later movement; see `stock_balances` in the inventory
+    # service. Shared with the CSV/Excel export so the download matches the
+    # screen column for column.
+    balances = stock_balances(db, rows)
+
     items = []
-
-    # Stock before/after each movement, derived from the live quantity:
-    #   stock_after  = current_qty - (sum of movements that came *after* this one)
-    #
-    # That "sum of later movements" is a running total, so it is computed once
-    # for the whole page with a window function rather than one aggregate query
-    # per row. The original loop issued up to `page_size` SUM queries — 200 on a
-    # full page — and `product_id` could not use the idempotency index because
-    # that constraint lists it third, so each one was a full scan.
-    #
-    # SQLite has supported window functions since 3.25 and PostgreSQL since 8.4,
-    # so this needs no dialect branch and no extra dependency.
-    #
-    # The frame is `ORDER BY id ASC` + `ROWS BETWEEN 1 FOLLOWING AND UNBOUNDED
-    # FOLLOWING`, i.e. every movement with a *greater* id — the ones that came
-    # after this one chronologically.
-    #
-    # Ordering descending and taking "1 FOLLOWING" looks equivalent and is not:
-    # over a descending sequence "following" means the next element *down*, so
-    # the frame would cover the movements that came *before*. The running
-    # balance came out reversed while still looking like a plausible stock
-    # level, which is why the test asserts the numbers and not just the count.
-    product_ids = {log.product_id for log in rows if log.product_id is not None}
-    later_sums: dict[tuple[int, int], Decimal] = {}
-
-    if product_ids:
-        running = (
-            db.query(
-                InventoryLog.product_id.label("product_id"),
-                InventoryLog.id.label("log_id"),
-                func.sum(InventoryLog.change_amount)
-                .over(
-                    partition_by=InventoryLog.product_id,
-                    order_by=InventoryLog.id.asc(),
-                    # Everything strictly after the current row.
-                    rows=(1, None),
-                )
-                .label("later_sum"),
-            )
-            .filter(InventoryLog.product_id.in_(product_ids))
-            .subquery()
-        )
-        for product_id, log_id, later_sum in db.query(running).all():
-            later_sums[(product_id, log_id)] = Decimal(str(later_sum or 0))
 
     for log in rows:
         # Creator display name (no extra query — joined above)
@@ -564,14 +526,13 @@ def list_all_inventory_logs(
                 or getattr(creator, "username", None)
                 or None
             )
-        later_sum = later_sums.get((log.product_id, log.id), Decimal("0"))
-        current_qty = (
-            log.product.quantity
-            if log.product is not None and log.product.quantity is not None
-            else 0
-        )
-        stock_after = Decimal(str(current_qty)) - later_sum
-        stock_before = stock_after - Decimal(str(log.change_amount or 0))
+        if log.product_id is None:
+            stock_before, stock_after = None, None
+        else:
+            stock_before, stock_after = balances.get(
+                (int(log.product_id), int(log.id)),
+                (Decimal("0"), Decimal("0")),
+            )
         items.append(
             InventoryLogWithProductRead(
                 id=log.id,
@@ -608,6 +569,76 @@ def list_all_inventory_logs(
             net=net,
         ),
     )
+
+
+@router.get("/logs/activity")
+def list_inventory_activity(
+    days: int = Query(30, ge=1, le=365),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """
+    Movement cadence for the last `days`, one bucket per calendar day.
+
+    The archive is an audit trail: "how much moved" matters more than "when"
+    when the owner is chasing a missing bottle, but the shape of the month is
+    what tells them whether the shelf is starving or just unlucky. Returned as
+    a fixed-length series so the chart needs no gaps handling.
+    """
+    from datetime import datetime
+
+    start_day = salon_now().date() - timedelta(days=days - 1)
+    since = datetime.combine(start_day, datetime.min.time())
+
+    rows = (
+        db.query(
+            func.date(InventoryLog.created_at).label("day"),
+            func.sum(case((InventoryLog.type == "add", 1), else_=0)).label("adds"),
+            func.sum(case((InventoryLog.type == "remove", 1), else_=0)).label("removes"),
+            func.sum(case((InventoryLog.type == "adjust", 1), else_=0)).label("adjusts"),
+            func.coalesce(func.sum(InventoryLog.change_amount), 0).label("net"),
+        )
+        .filter(InventoryLog.created_at >= since)
+        .group_by(func.date(InventoryLog.created_at))
+        .all()
+    )
+    by_day = {str(row.day)[:10]: row for row in rows}
+
+    series = []
+    adds_total = removes_total = adjusts_total = 0
+    net_total = Decimal("0")
+    for index in range(days):
+        day = (start_day + timedelta(days=index)).isoformat()
+        row = by_day.get(day)
+        adds = int(row.adds or 0) if row else 0
+        removes = int(row.removes or 0) if row else 0
+        adjusts = int(row.adjusts or 0) if row else 0
+        net = Decimal(str(row.net or 0)) if row else Decimal("0")
+        adds_total += adds
+        removes_total += removes
+        adjusts_total += adjusts
+        net_total += net
+        series.append(
+            {
+                "day": day,
+                "adds": adds,
+                "removes": removes,
+                "adjusts": adjusts,
+                "net": float(net),
+            }
+        )
+
+    return {
+        "days": days,
+        "totals": {
+            "adds": adds_total,
+            "removes": removes_total,
+            "adjusts": adjusts_total,
+            "movements": adds_total + removes_total + adjusts_total,
+            "net": float(net_total),
+        },
+        "series": series,
+    }
 
 
 @router.get("/{product_id}", response_model=ProductRead)

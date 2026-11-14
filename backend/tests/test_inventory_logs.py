@@ -182,6 +182,73 @@ def test_inventory_logs_date_filter(client, db_session):
     assert resp.json()["total"] == 0
 
 
+def test_inventory_activity_returns_a_fixed_series(client, db_session):
+    from datetime import datetime
+
+    headers = _owner_headers(client, db_session)
+    product = _seed_product(db_session)
+    _seed_log(db_session, product.id, 100, "add", "توريد", 1)
+    _seed_log(db_session, product.id, -30, "remove", "صرف", 1)
+
+    resp = client.get(
+        "/api/v1/products/logs/activity", params={"days": 30}, headers=headers
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["days"] == 30
+    assert len(body["series"]) == 30
+    assert body["totals"]["adds"] == 1
+    assert body["totals"]["removes"] == 1
+    assert body["totals"]["movements"] == 2
+    # The last bucket is today and carries all movements.
+    today = body["series"][-1]
+    assert today["adds"] == 1
+    assert today["removes"] == 1
+    assert float(today["net"]) == 70
+
+
+def test_inventory_logs_export_includes_stock_balances(client, db_session):
+    headers = _owner_headers(client, db_session)
+    product = _seed_product(db_session)
+    _seed_log(db_session, product.id, 100, "add", "توريد", 1)
+    _seed_log(db_session, product.id, -30, "remove", "صرف", 2)
+
+    resp = client.get(
+        "/api/v1/exports/inventory-logs/csv", headers=headers
+    )
+    assert resp.status_code == 200, resp.text
+    text = resp.content.decode("utf-8-sig")
+    lines = [line for line in text.splitlines() if line]
+    assert "الرصيد قبل" in lines[0]
+    assert "الرصيد بعد" in lines[0]
+    # Rows are newest first; the balance after the last add is 70 after the remove.
+    assert "100" in text
+    assert "30" in text
+
+
+def test_inventory_logs_export_finds_movement_by_number(client, db_session):
+    headers = _owner_headers(client, db_session)
+    product = _seed_product(db_session, name="ZZZ-unrelated")
+    log = _seed_log(db_session, product.id, 50, "add", "توريد", 1)
+    other = _seed_product(db_session, name="YYY-other")
+    _seed_log(db_session, other.id, 10, "add", "توريد", 2)
+
+    resp = client.get(
+        "/api/v1/exports/inventory-logs/csv",
+        params={"q": str(log.id)},
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    text = resp.content.decode("utf-8-sig")
+    assert "ZZZ-unrelated" in text
+    assert "YYY-other" not in text
+
+
+def test_inventory_activity_requires_auth(client):
+    resp = client.get("/api/v1/products/logs/activity")
+    assert resp.status_code in (401, 403)
+
+
 def test_inventory_logs_invalid_date(client, db_session):
     headers = _owner_headers(client, db_session)
     resp = client.get(

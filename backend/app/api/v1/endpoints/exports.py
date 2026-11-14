@@ -28,6 +28,7 @@ from app.api.deps import (
     require_owner_or_manager,
 )
 from app.api.v1.endpoints.invoices import _ensure_invoice_pdf_path
+from app.services.inventory_service import stock_balances
 from app.db.session import get_db
 from app.models.appointment import Appointment
 from app.models.business_settings import BusinessSettings
@@ -1419,16 +1420,22 @@ def export_products_csv(
 
 
 
+# Flat label list, the same convention every other export uses. This used to
+# be (field, label) tuples, which the CSV/Excel builders never unpacked, so
+# the header row of the downloaded file literally contained
+# "('id', 'Movement ID')".
 INVENTORY_LOG_COLUMNS = [
-    ("id", "Movement ID"),
-    ("created_at", "Date"),
-    ("type", "Type"),
-    ("product_name", "Product"),
-    ("product_category", "Category"),
-    ("change_amount", "Change"),
-    ("product_unit", "Unit"),
-    ("created_by", "Created By"),
-    ("note", "Note"),
+    "رقم الحركة",
+    "التاريخ",
+    "النوع",
+    "المنتج",
+    "التصنيف",
+    "الكمية",
+    "الوحدة",
+    "الرصيد قبل",
+    "الرصيد بعد",
+    "أنشأه",
+    "الملاحظة",
 ]
 
 
@@ -1451,9 +1458,22 @@ def _query_inventory_logs(
     if product_id:
         query = query.filter(InventoryLog.product_id == product_id)
     if q and q.strip():
-        s = f"%{q.strip()}%"
+        term = q.strip()
+        s = f"%{term}%"
+        or_filters = [
+            Product.name.ilike(s),
+            InventoryLog.note.ilike(s),
+            # Movement number, the same rule the screen's search applies.
+            # Without it a search for "123" finds product names but never
+            # movement #123 on the export, so the print-out and the screen
+            # disagree about what "123" means.
+        ]
+        try:
+            or_filters.append(InventoryLog.id == int(term))
+        except ValueError:
+            pass
         query = query.join(Product, Product.id == InventoryLog.product_id).filter(
-            or_(Product.name.ilike(s), InventoryLog.note.ilike(s))
+            or_(*or_filters)
         )
     fd = _parse_optional_date(from_date)
     td = _parse_optional_date(to_date)
@@ -1464,10 +1484,16 @@ def _query_inventory_logs(
     return query.limit(50000).all()
 
 
-def _inventory_log_rows(logs):
+def _inventory_log_rows(db, logs):
+    balances = stock_balances(db, logs)
     rows = []
     for log in logs:
         creator = getattr(log, "created_by_user", None)
+        before, after = (
+            balances.get((int(log.product_id), int(log.id)), (None, None))
+            if log.product_id is not None
+            else (None, None)
+        )
         rows.append([
             log.id,
             log.created_at.isoformat() if log.created_at else "",
@@ -1476,6 +1502,8 @@ def _inventory_log_rows(logs):
             getattr(log.product, "category", None) or "",
             _safe_float(log.change_amount),
             getattr(log.product, "unit", None) or "",
+            _safe_float(before),
+            _safe_float(after),
             getattr(creator, "full_name", None) or getattr(creator, "username", None) or (f"User #{log.created_by_user_id}" if log.created_by_user_id else "System"),
             _clean_text(log.note),
         ])
@@ -1494,7 +1522,7 @@ def export_inventory_logs_excel(
 ):
     logs = _query_inventory_logs(db, type_filter=type, q=q, product_id=product_id, from_date=from_date, to_date=to_date)
     log_activity(db, user_id=current_user.id, action="export", entity_type="inventory_log", description="Export inventory logs (Excel)")
-    return _make_excel_response(sheet_name="InventoryLogs", columns=INVENTORY_LOG_COLUMNS, rows=_inventory_log_rows(logs), base_name="inventory_logs")
+    return _make_excel_response(sheet_name="InventoryLogs", columns=INVENTORY_LOG_COLUMNS, rows=_inventory_log_rows(db, logs), base_name="inventory_logs")
 
 
 @router.get("/inventory-logs/csv")
@@ -1509,7 +1537,7 @@ def export_inventory_logs_csv(
 ):
     logs = _query_inventory_logs(db, type_filter=type, q=q, product_id=product_id, from_date=from_date, to_date=to_date)
     log_activity(db, user_id=current_user.id, action="export", entity_type="inventory_log", description="Export inventory logs (CSV)")
-    return _make_csv_response(columns=INVENTORY_LOG_COLUMNS, rows=_inventory_log_rows(logs), base_name="inventory_logs")
+    return _make_csv_response(columns=INVENTORY_LOG_COLUMNS, rows=_inventory_log_rows(db, logs), base_name="inventory_logs")
 
 
 @router.get("/reports/revenue/excel")

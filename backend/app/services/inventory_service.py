@@ -15,6 +15,7 @@ once and only once).
 from decimal import Decimal
 
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -121,6 +122,63 @@ def remove_stock(
         return None
 
     return product
+
+
+def stock_balances(
+    db: Session, rows,
+) -> dict[tuple[int, int], tuple[Decimal, Decimal]]:
+    """Map `(product_id, log_id)` to `(stock_before, stock_after)`.
+
+    The balance is derived from the product's *current* quantity by
+    subtracting every movement that came after the row in question. It needs
+    no new column, stays correct even when a movement is recorded late, and is
+    computed once per export/page with a window function rather than once per
+    row. This is intentionally shared: the archive screen shows these numbers
+    and the CSV/Excel export carries the same columns, so the printout matches
+    the screen exactly.
+    """
+    product_ids = {log.product_id for log in rows if log.product_id is not None}
+    if not product_ids:
+        return {}
+
+    quantity_rows = (
+        db.query(Product.id, Product.quantity)
+        .filter(Product.id.in_(product_ids))
+        .all()
+    )
+    quantity = {int(pid): Decimal(str(qty or 0)) for pid, qty in quantity_rows}
+
+    running = (
+        db.query(
+            InventoryLog.product_id.label("product_id"),
+            InventoryLog.id.label("log_id"),
+            func.sum(InventoryLog.change_amount)
+            .over(
+                partition_by=InventoryLog.product_id,
+                order_by=InventoryLog.id.asc(),
+                rows=(1, None),
+            )
+            .label("later_sum"),
+        )
+        .filter(InventoryLog.product_id.in_(product_ids))
+        .subquery()
+    )
+    later_sums: dict[tuple[int, int], Decimal] = {}
+    for product_id, log_id, later_sum in db.query(running).all():
+        later_sums[(int(product_id), int(log_id))] = Decimal(str(later_sum or 0))
+
+    balances: dict[tuple[int, int], tuple[Decimal, Decimal]] = {}
+    for log in rows:
+        pid = log.product_id
+        if pid is None:
+            continue
+        pid = int(pid)
+        after = quantity.get(pid, Decimal("0")) - later_sums.get(
+            (pid, int(log.id)), Decimal("0")
+        )
+        before = after - Decimal(str(log.change_amount or 0))
+        balances[(pid, int(log.id))] = (before, after)
+    return balances
 
 
 def adjust_stock(

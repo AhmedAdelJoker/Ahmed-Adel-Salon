@@ -1,74 +1,79 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle,
-  ArrowLeftRight,
-  Calendar,
+  Archive,
   ChevronLeft,
   ChevronRight,
   Download,
   History,
-  Minus,
   Package,
-  Plus,
-  Printer,
   RefreshCw,
-  RotateCcw,
-  Search,
-  Settings,
+  Printer,
+  Loader2,
+  Wallet,
+  Receipt,
+  Gift,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import api, { baseURL } from "@/services/api";
 import exportService from "@/services/exportService";
-import { cn, formatDate, formatNumber } from "@/lib/core/utils";
+import { formatDate } from "@/lib/core/utils";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { PageHeader, PremiumCard } from "@/components/shared/PremiumUI";
-import { Badge } from "@/components/ui/badge";
+import { PageShell } from "@/components/shared/PageShell";
+import { PageHeader } from "@/components/shared/PremiumUI";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { LogDetailDialog, type InventoryLog } from "@/features/inventory-archive";
+  LogDetailDialog,
+  ArchiveHero,
+  ArchiveFilters,
+  ArchiveTable,
+  printArchiveDocument,
+  useInventoryArchiveData,
+  type InventoryLog,
+  type ArchiveTypeValue,
+  type ArchivePreset,
+} from "@/features/inventory-archive";
 
 const PAGE_SIZE = 25;
 
-type LogSummary = { total: number; adds: number; removes: number; net: number };
-const EMPTY_SUMMARY: LogSummary = { total: 0, adds: 0, removes: 0, net: 0 };
+const LINKS = [
+  { labelKey: "inventoryArchive.goInventory", descKey: "inventoryArchive.goInventoryDesc", href: "/inventory", icon: Package },
+  { labelKey: "inventoryArchive.goBundles", descKey: "inventoryArchive.goBundlesDesc", href: "/inventory/bundles", icon: Gift },
+  { labelKey: "inventoryArchive.goExpenses", descKey: "inventoryArchive.goExpensesDesc", href: "/expenses", icon: Wallet },
+  { labelKey: "inventoryArchive.goInvoices", descKey: "inventoryArchive.goInvoicesDesc", href: "/invoices", icon: Receipt },
+] as const;
 
-function typeMeta(type: string, t: (k: string) => string) {
-  if (type === "add") return { label: t("inventoryArchive.add"), variant: "success" as const, icon: Plus, cls: "bg-success/10 text-success" };
-  if (type === "remove") return { label: t("inventoryArchive.remove"), variant: "danger" as const, icon: Minus, cls: "bg-danger/10 text-danger" };
-  return { label: t("inventoryArchive.adjust"), variant: "info" as const, icon: Settings, cls: "bg-info/10 text-info" };
+function presetRange(preset: Exclude<ArchivePreset, null>): { from: string; to: string } {
+  const today = new Date();
+  const toISO = (d: Date) => d.toISOString().slice(0, 10);
+  if (preset === "today") return { from: toISO(today), to: toISO(today) };
+  if (preset === "week") {
+    const start = new Date(today);
+    start.setDate(start.getDate() - 6);
+    return { from: toISO(start), to: toISO(today) };
+  }
+  if (preset === "month") {
+    const start = new Date(today.getFullYear(), today.getMonth(), 1);
+    return { from: toISO(start), to: toISO(today) };
+  }
+  const start = new Date(today.getFullYear(), 0, 1);
+  return { from: toISO(start), to: toISO(today) };
 }
 
 export default function SuppliesArchive() {
   const { t } = useTranslation("owner");
   const navigate = useNavigate();
+
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [filterType, setFilterType] = useState("all");
+  const [filterType, setFilterType] = useState<ArchiveTypeValue>("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [preset, setPreset] = useState<ArchivePreset>(null);
   const [page, setPage] = useState(1);
-  const [logs, setLogs] = useState<InventoryLog[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [summary, setSummary] = useState<LogSummary>(EMPTY_SUMMARY);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
   const [selectedLog, setSelectedLog] = useState<InventoryLog | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -84,218 +89,300 @@ export default function SuppliesArchive() {
     setPage(1);
   }, [debouncedSearch, filterType, fromDate, toDate]);
 
-  const fetchLogs = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/products/logs/all", {
-        params: {
-          page,
-          page_size: PAGE_SIZE,
-          type: filterType !== "all" ? filterType : undefined,
-          q: debouncedSearch || undefined,
-          from_date: fromDate || undefined,
-          to_date: toDate || undefined,
-        },
-      });
-      const data = res.data || {};
-      const items = Array.isArray(data.items) ? data.items : [];
-      setLogs(items);
-      setSummary(data.summary || EMPTY_SUMMARY);
-      const headers = res.headers || {};
-      const count = Number(headers["x-total-count"] ?? items.length);
-      const pages = Number(headers["x-total-pages"] ?? Math.max(1, Math.ceil(count / PAGE_SIZE)));
-      setTotal(Number.isFinite(count) ? count : items.length);
-      setTotalPages(Number.isFinite(pages) && pages > 0 ? pages : 1);
-    } catch (err: any) {
-      if (err?.response?.status === 403) toast.error(t("inventoryArchive.noAccessMessage"));
-      else toast.error(t("inventoryArchive.loadError"));
-    } finally {
-      setLoading(false);
-    }
-  }, [page, filterType, debouncedSearch, fromDate, toDate, t]);
+  const {
+    logs,
+    summary,
+    total,
+    totalPages,
+    loading,
+    activity,
+    activityLoading,
+    refresh,
+  } = useInventoryArchiveData({
+    searchTerm: debouncedSearch,
+    filterType,
+    fromDate,
+    toDate,
+    page,
+  });
 
-  useEffect(() => {
-    void fetchLogs();
-  }, [fetchLogs]);
+  const adjusts = Math.max(0, summary.total - summary.adds - summary.removes);
 
-  const productFor = useCallback((log: InventoryLog) => ({
-    id: log.product_id,
-    name: log.product_name || t("inventoryArchive.unknownProduct", { id: log.product_id }),
-    category: log.product_category || undefined,
-    unit: log.product_unit || undefined,
-  }), [t]);
+  const applyPreset = useCallback((next: Exclude<ArchivePreset, null>) => {
+    setPreset(next);
+    const { from, to } = presetRange(next);
+    setFromDate(from);
+    setToDate(to);
+  }, []);
 
-  const creatorName = useCallback((log: InventoryLog) => {
-    if (log.created_by_name && String(log.created_by_name).trim()) return String(log.created_by_name);
-    if (log.created_by_user_id != null) return t("inventoryArchive.creatorUser", { id: log.created_by_user_id });
-    return t("inventoryArchive.creatorSystem");
-  }, [t]);
-
-  const exportCsv = async () => {
-    setExporting(true);
-    try {
-      await exportService.downloadCsv("/exports/inventory-logs/csv", "inventory_logs", {
-        type: filterType !== "all" ? filterType : undefined,
-        q: debouncedSearch || undefined,
-        from_date: fromDate || undefined,
-        to_date: toDate || undefined,
-      });
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const clearFilters = () => {
+  const clearFilters = useCallback(() => {
     setSearchTerm("");
     setDebouncedSearch("");
     setFilterType("all");
     setFromDate("");
     setToDate("");
+    setPreset(null);
     setPage(1);
+  }, []);
+
+  const hasFilters = !!(
+    searchTerm ||
+    filterType !== "all" ||
+    fromDate ||
+    toDate
+  );
+
+  const rangeLabel = useMemo(() => {
+    if (filterType !== "all") {
+      const typeLabel =
+        filterType === "add"
+          ? t("inventoryArchive.add")
+          : filterType === "remove"
+            ? t("inventoryArchive.remove")
+            : t("inventoryArchive.adjust");
+      return `${typeLabel}${fromDate && toDate ? ` · ${formatDate(fromDate)} → ${formatDate(toDate)}` : ""}`;
+    }
+    if (fromDate && toDate) {
+      return t("inventoryArchive.heroRangeFromTo", {
+        from: formatDate(fromDate),
+        to: formatDate(toDate),
+      });
+    }
+    if (fromDate) return `${t("inventoryArchive.fromDate")}: ${formatDate(fromDate)}`;
+    if (toDate) return `${t("inventoryArchive.toDate")}: ${formatDate(toDate)}`;
+    return t("inventoryArchive.heroRangeAll");
+  }, [filterType, fromDate, toDate, t]);
+
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      await exportService.downloadCsv(
+        "/exports/inventory-logs/csv",
+        "inventory_logs",
+        {
+          type: filterType !== "all" ? filterType : undefined,
+          q: debouncedSearch || undefined,
+          from_date: fromDate || undefined,
+          to_date: toDate || undefined,
+        },
+      );
+    } finally {
+      setExporting(false);
+    }
   };
 
-  const links = [
-    { label: t("inventoryArchive.goInventory"), desc: t("inventoryArchive.goInventoryDesc"), href: "/inventory", icon: Package },
-    { label: t("inventoryArchive.goBundles"), desc: t("inventoryArchive.goBundlesDesc"), href: "/inventory/bundles", icon: History },
-    { label: t("inventoryArchive.goExpenses"), desc: t("inventoryArchive.goExpensesDesc"), href: "/expenses", icon: ArrowLeftRight },
-    { label: t("inventoryArchive.goInvoices"), desc: t("inventoryArchive.goInvoicesDesc"), href: "/invoices", icon: Calendar },
-  ];
+  const handlePrint = () => {
+    try {
+      printArchiveDocument({
+        logs,
+        summary,
+        filterLabel: rangeLabel,
+        locale: i18n.language,
+        direction: document.documentElement.dir === "rtl" ? "rtl" : "ltr",
+        labels: {
+          title: t("inventoryArchive.printTitle"),
+          issuedMeta: (date, filter) =>
+            t("inventoryArchive.printMeta", { date, filter }),
+          filterAll: t("inventoryArchive.allTypes"),
+          movementNo: (id: number) => t("inventoryArchive.movementNo", { id }),
+          colMovement: t("inventoryArchive.colMovement"),
+          colDate: t("inventoryArchive.colDate"),
+          colType: t("inventoryArchive.type"),
+          colProduct: t("inventoryArchive.colProduct"),
+          colChange: t("inventoryArchive.colChange"),
+          colBalance: t("inventoryArchive.colBalance"),
+          colUser: t("inventoryArchive.colUser"),
+          colNote: t("inventoryArchive.notes"),
+          net: t("inventoryArchive.statNet"),
+          adds: t("inventoryArchive.statAdds"),
+          removes: t("inventoryArchive.statRemoves"),
+          adjusts: t("inventoryArchive.statAdjusts"),
+          totals: t("inventoryArchive.printTotals"),
+          signatureName: t("inventoryArchive.printSignatureName"),
+          signatureLine: t("inventoryArchive.printSignatureLine"),
+          system: t("inventoryArchive.creatorSystem"),
+          user: (id: number) => t("inventoryArchive.creatorUser", { id }),
+          typeAdd: t("inventoryArchive.add"),
+          typeRemove: t("inventoryArchive.remove"),
+          typeAdjust: t("inventoryArchive.adjust"),
+        },
+      });
+    } catch {
+      toast.error(t("inventoryArchive.loadError"));
+    }
+  };
 
-  const hasFilters = !!(searchTerm || filterType !== "all" || fromDate || toDate);
+  const productFor = useCallback((log: InventoryLog) => ({
+    id: log.product_id,
+    name: log.product_name || undefined,
+    category: log.product_category || undefined,
+    unit: log.product_unit || undefined,
+  }), []);
+
+  const openDetail = useCallback((log: InventoryLog) => {
+    setSelectedLog(log);
+    setIsDetailOpen(true);
+  }, []);
 
   return (
-    <div className="min-h-screen app-shell-bg p-4 sm:p-6 lg:p-8">
+    <PageShell className="gap-4 sm:gap-5">
       <PageHeader
         title={t("inventoryArchive.title")}
         subtitle={t("inventoryArchive.subtitle")}
         badge={t("inventoryArchive.badge")}
         icon={History}
+        className="mb-0"
         actions={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" className="h-10 rounded-xl" onClick={() => void fetchLogs()}><RefreshCw size={14} className="me-1.5" />{t("inventoryArchive.refresh")}</Button>
-            <Button variant="outline" size="sm" className="h-10 rounded-xl" onClick={() => window.print()}><Printer size={14} className="me-1.5" />{t("inventoryArchive.print")}</Button>
-            <Button variant="primary" size="sm" className="h-10 rounded-xl" onClick={() => void exportCsv()} disabled={exporting}><Download size={14} className="me-1.5" />{t("inventoryArchive.exportCsv")}</Button>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-10 flex-1 rounded-xl gap-2 px-3 text-xs sm:flex-none"
+              onClick={() => void refresh()}
+              title={t("inventoryArchive.refresh")}
+              aria-label={t("inventoryArchive.refresh")}
+            >
+              <RefreshCw size={14} />
+              <span className="hidden md:inline">{t("inventoryArchive.refresh")}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-10 flex-1 rounded-xl gap-2 px-3 text-xs sm:flex-none"
+              onClick={handlePrint}
+              title={t("inventoryArchive.print")}
+              aria-label={t("inventoryArchive.print")}
+            >
+              <Printer size={14} />
+              <span className="hidden md:inline">{t("inventoryArchive.print")}</span>
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              className="h-10 flex-1 rounded-xl gap-2 px-4 text-xs sm:flex-none"
+              onClick={() => void exportCsv()}
+              disabled={exporting}
+              title={t("inventoryArchive.exportCsv")}
+              aria-label={t("inventoryArchive.exportCsv")}
+            >
+              <Download size={14} />
+              <span className="hidden md:inline">{t("inventoryArchive.exportCsv")}</span>
+            </Button>
           </div>
         }
       />
 
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          { label: t("inventoryArchive.summaryTotal"), value: summary.total, cls: "text-main" },
-          { label: t("inventoryArchive.summaryAdds"), value: summary.adds, cls: "text-success" },
-          { label: t("inventoryArchive.summaryRemoves"), value: summary.removes, cls: "text-danger" },
-          { label: t("inventoryArchive.summaryNet"), value: summary.net, cls: summary.net >= 0 ? "text-success" : "text-danger" },
-        ].map((c) => (
-          <PremiumCard key={c.label} className="p-4">
-            <p className="text-[10px] font-black uppercase tracking-wider text-muted">{c.label}</p>
-            <p className={cn("mt-1 text-2xl font-black tabular-nums", c.cls)}>{formatNumber(c.value)}</p>
-          </PremiumCard>
-        ))}
-      </div>
+      <ArchiveHero
+        summary={summary}
+        activity={activity}
+        activityLoading={activityLoading}
+        rangeLabel={rangeLabel}
+        loading={loading}
+      />
 
-      <PremiumCard className="mt-4 p-4">
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          <div className="relative xl:col-span-2">
-            <Search size={15} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted" />
-            <Input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={t("inventoryArchive.searchPlaceholder")} className="h-10 rounded-xl ps-9" />
-          </div>
-          <Select value={filterType} onValueChange={setFilterType}>
-            <SelectTrigger className="h-10 rounded-xl"><SelectValue placeholder={t("inventoryArchive.type")} /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("inventoryArchive.allTypes")}</SelectItem>
-              <SelectItem value="add">{t("inventoryArchive.add")}</SelectItem>
-              <SelectItem value="remove">{t("inventoryArchive.remove")}</SelectItem>
-              <SelectItem value="adjust">{t("inventoryArchive.adjust")}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="h-10 rounded-xl" aria-label={t("inventoryArchive.fromDate")} />
-          <div className="flex gap-2">
-            <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="h-10 rounded-xl" aria-label={t("inventoryArchive.toDate")} />
-            {hasFilters && <Button variant="ghost" size="sm" className="h-10 shrink-0 rounded-xl px-3" onClick={clearFilters} title={t("inventoryArchive.clearFilters")}><RotateCcw size={14} /></Button>}
-          </div>
-        </div>
-      </PremiumCard>
+      <ArchiveFilters
+        filterType={filterType}
+        onTypeChange={(value) => setFilterType(value)}
+        counts={{ all: summary.total, add: summary.adds, remove: summary.removes, adjust: adjusts }}
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        fromDate={fromDate}
+        toDate={toDate}
+        onFromDate={(value) => { setFromDate(value); setPreset(null); }}
+        onToDate={(value) => { setToDate(value); setPreset(null); }}
+        preset={preset}
+        onPreset={applyPreset}
+        onClear={clearFilters}
+        hasFilters={hasFilters}
+      />
 
-      <div className="mt-3 flex items-center justify-between text-xs font-bold text-muted">
+      <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-muted">
         <span>{t("inventoryArchive.resultsCount", { count: total })}</span>
-        {totalPages > 1 && <span>{t("inventoryArchive.showingPage", { page, pages: totalPages })}</span>}
+        {totalPages > 1 && (
+          <span>{t("inventoryArchive.showingPage", { page, pages: totalPages })}</span>
+        )}
       </div>
 
-      <PremiumCard className="mt-3 overflow-hidden p-0">
-        {loading ? (
-          <div className="flex min-h-[220px] items-center justify-center gap-2 text-sm font-bold text-muted"><History className="animate-pulse" size={18} /> {t("inventoryArchive.loading")}</div>
-        ) : logs.length === 0 ? (
-          <div className="p-6"><EmptyState title={t("inventoryArchive.emptyTitle")} message={t("inventoryArchive.emptyMessage")} icon={AlertTriangle} /></div>
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-soft/40">
-                  <TableHead className="text-start font-black">{t("inventoryArchive.colMovement")}</TableHead>
-                  <TableHead className="text-start font-black">{t("inventoryArchive.colProduct")}</TableHead>
-                  <TableHead className="text-start font-black">{t("inventoryArchive.colChange")}</TableHead>
-                  <TableHead className="text-start font-black">{t("inventoryArchive.colBalance")}</TableHead>
-                  <TableHead className="text-start font-black">{t("inventoryArchive.colUser")}</TableHead>
-                  <TableHead className="text-start font-black">{t("inventoryArchive.colDate")}</TableHead>
-                  <TableHead className="text-start font-black">{t("inventoryArchive.colActions")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {logs.map((log) => {
-                  const meta = typeMeta(log.type, t);
-                  const Icon = meta.icon;
-                  return (
-                    <TableRow key={log.id} className="cursor-pointer hover:bg-soft/30" onClick={() => { setSelectedLog(log); setIsDetailOpen(true); }}>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <span className={cn("flex h-8 w-8 items-center justify-center rounded-lg", meta.cls)}><Icon size={14} /></span>
-                          <div>
-                            <div className="text-xs font-black text-main">{t("inventoryArchive.movementNo", { id: log.id })}</div>
-                            <Badge variant={meta.variant} className="mt-0.5 rounded-md px-1.5 py-0 text-[9px] font-bold">{meta.label}</Badge>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="max-w-[220px]">
-                          <div className="truncate text-sm font-bold text-main">{log.product_name || t("inventoryArchive.unknownProduct", { id: log.product_id })}</div>
-                          <div className="truncate text-[10px] font-medium text-muted">{log.product_category || t("inventoryArchive.unknownCategory")}{log.note ? ` • ${log.note}` : ""}</div>
-                        </div>
-                      </TableCell>
-                      <TableCell className={cn("font-black tabular-nums", Number(log.change_amount) > 0 ? "text-success" : Number(log.change_amount) < 0 ? "text-danger" : "text-main")}>
-                        {Number(log.change_amount) > 0 ? "+" : ""}{formatNumber(log.change_amount)} {log.product_unit || ""}
-                      </TableCell>
-                      <TableCell className="text-xs font-bold tabular-nums text-muted">
-                        {log.stock_before != null && log.stock_after != null ? `${formatNumber(log.stock_before)} → ${formatNumber(log.stock_after)}` : t("inventoryArchive.balanceUnknown")}
-                      </TableCell>
-                      <TableCell className="text-xs font-medium text-main">{creatorName(log)}</TableCell>
-                      <TableCell className="text-xs font-medium tabular-nums text-muted">{log.created_at ? formatDate(log.created_at) : "—"}</TableCell>
-                      <TableCell>
-                        <Button variant="ghost" size="sm" className="h-8 rounded-lg px-2 text-[11px]" onClick={(e) => { e.stopPropagation(); setSelectedLog(log); setIsDetailOpen(true); }}>{t("inventoryArchive.details")}</Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </PremiumCard>
+      {loading && logs.length === 0 ? (
+        <div className="flex min-h-[220px] items-center justify-center gap-2 rounded-3xl border border-border bg-card text-sm font-bold text-muted">
+          <Loader2 className="animate-spin" size={17} />
+          {t("inventoryArchive.loading")}
+        </div>
+      ) : logs.length === 0 ? (
+        <div className="rounded-3xl border border-border bg-card p-2 shadow-soft sm:p-4">
+          <EmptyState
+            variant="section"
+            title={t("inventoryArchive.emptyTitle")}
+            message={t("inventoryArchive.emptyMessage")}
+            icon={Archive}
+            action={
+              hasFilters ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl"
+                  onClick={clearFilters}
+                >
+                  {t("inventoryArchive.resetFilters")}
+                </Button>
+              ) : undefined
+            }
+          />
+        </div>
+      ) : (
+        <ArchiveTable logs={logs} onOpen={openDetail} />
+      )}
 
       {totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-center gap-2">
-          <Button variant="outline" size="sm" className="h-10 rounded-xl" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}><ChevronRight size={15} /></Button>
-          <span className="px-2 text-sm font-bold text-muted">{t("inventoryArchive.showingPage", { page, pages: totalPages })}</span>
-          <Button variant="outline" size="sm" className="h-10 rounded-xl" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}><ChevronLeft size={15} /></Button>
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-10 rounded-xl px-4"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            aria-label={t("common.back", { defaultValue: "السابق" })}
+          >
+            <ChevronRight size={15} />
+          </Button>
+          <span className="px-2 text-sm font-bold text-muted tabular-nums">
+            {t("inventoryArchive.showingPage", { page, pages: totalPages })}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-10 rounded-xl px-4"
+            disabled={page >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            aria-label={t("common.next", { defaultValue: "التالي" })}
+          >
+            <ChevronLeft size={15} />
+          </Button>
         </div>
       )}
 
-      <div className="mt-6">
-        <p className="mb-2 text-xs font-black uppercase tracking-wider text-muted">{t("inventoryArchive.systemTitle")}</p>
+      <div>
+        <p className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-muted">
+          {t("inventoryArchive.systemTitle")}
+        </p>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-          {links.map((l) => (
-            <button key={l.href} type="button" onClick={() => navigate(l.href)} className="rounded-xl border border-border bg-card p-3 text-start transition hover:border-primary/20 hover:shadow-sm">
-              <div className="flex items-center gap-2 text-sm font-black text-main"><l.icon size={14} className="text-primary" />{l.label}</div>
-              <div className="mt-1 text-[10px] font-medium text-muted">{l.desc}</div>
+          {LINKS.map(({ labelKey, descKey, href, icon: Icon }) => (
+            <button
+              key={href}
+              type="button"
+              onClick={() => navigate(href)}
+              className="rounded-2xl border border-border bg-card p-3.5 text-start transition-all hover:border-primary/30 hover:shadow-soft"
+            >
+              <div className="flex items-center gap-2 text-sm font-black text-main">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Icon size={14} />
+                </span>
+                {t(labelKey)}
+              </div>
+              <div className="mt-1.5 text-[10px] font-medium leading-snug text-muted">
+                {t(descKey)}
+              </div>
             </button>
           ))}
         </div>
@@ -307,8 +394,11 @@ export default function SuppliesArchive() {
         log={selectedLog}
         product={selectedLog ? productFor(selectedLog) : undefined}
         staticBaseUrl={staticBaseUrl}
-        onGoInventory={() => navigate("/inventory")}
+        onGoInventory={() => {
+          setIsDetailOpen(false);
+          navigate("/inventory");
+        }}
       />
-    </div>
+    </PageShell>
   );
 }
