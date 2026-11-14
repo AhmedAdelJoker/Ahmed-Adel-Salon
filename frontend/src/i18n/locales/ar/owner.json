@@ -1643,7 +1643,14 @@
     "voucherMethod": "طريقة الدفع",
     "voucherAmount": "المبلغ",
     "voucherStatus": "الحالة",
-    "voucherFooter": "مُستخرج إلكترونياً من نظام الإدارة"
+    "voucherFooter": "مُستخرج إلكترونياً من نظام الإدارة",
+    "printStatement": "طباعة الكشف",
+    "momDeltaHint": "من الشهر الماضي",
+    "statementTitle": "كشف مصروفات",
+    "statementCount": "عدد السجلات: {{count}}",
+    "statementApprovedShare": "معتمد: {{count}}",
+    "statementFooter": "كشف داخلي للمراجعة — غير معتمد للجهات الخارجية. أُنشئ من نظام الإدارة.",
+    "printFailed": "تعذرت الطباعة"
   },
   "cashbox": {
     "title": "الخزنة المركزية",

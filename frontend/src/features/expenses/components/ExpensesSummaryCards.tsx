@@ -56,23 +56,23 @@ export function ExpensesSummaryCards({
   return (
     <>
       <PremiumCard noPadding className="overflow-hidden border-dashed bg-gradient-to-br from-card via-card to-soft/30">
-        <div className="p-4 sm:p-5 flex flex-col gap-4">
+        <div className="p-4 sm:p-5 flex flex-col gap-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-950 text-amber-300">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
               <FileSpreadsheet size={16} />
             </div>
             <div>
               <h3 className="text-sm font-black text-main">{t("expenses.linkageTitle")}</h3>
               <p className="text-[11px] font-bold text-muted">{t("expenses.linkageSubtitle")}</p>
             </div>
-            <Badge variant="outline" className="me-auto hidden sm:flex rounded-full bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-black">{t("expenses.autoIntegration")}</Badge>
+            <Badge variant="outline" className="me-auto hidden sm:flex rounded-full bg-warning-soft text-warning-content border-warning/30 text-[10px] font-black">{t("expenses.autoIntegration")}</Badge>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             {SYSTEM_LINKS.map((link) => (
               <button
                 key={link.key}
                 onClick={() => onSystemLinkClick(link.href)}
-                className="group flex items-center gap-3 rounded-2xl border border-border bg-card p-3 text-right transition-all hover:-translate-y-0.5 hover:border-zinc-950 hover:shadow-premium"
+                className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-4 text-right transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-premium"
               >
                 <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white", link.color)}>
                   <link.icon size={18} />
@@ -94,19 +94,19 @@ export function ExpensesSummaryCards({
           type="button"
           onClick={onReviewPending}
           role="status"
-          className="flex w-full flex-wrap items-center gap-3 rounded-2xl border border-amber-300/60 bg-gradient-to-l from-amber-50 to-amber-100/60 px-4 py-3 text-start text-[11px] font-black text-amber-900 transition-all hover:border-amber-400 hover:shadow-md"
+          className="flex w-full flex-wrap items-center gap-3 rounded-2xl border border-warning/40 bg-gradient-to-l from-warning-soft to-warning-soft px-4 py-3 text-start text-[11px] font-black text-warning-content transition-all hover:border-warning/60 hover:shadow-md"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-white"><Hourglass size={16} /></span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-warning text-primary-foreground"><Hourglass size={16} /></span>
           <span className="min-w-0">
             <span className="block">{t("expenses.pendingRibbon", { count: pendingCount, amount: formatCurrency(pendingTotal) })}</span>
-            <span className="mt-0.5 block text-[10px] font-bold text-amber-800/80">{t("expenses.pendingRibbonHint")}</span>
+            <span className="mt-0.5 block text-[10px] font-bold text-warning-content/80">{t("expenses.pendingRibbonHint")}</span>
           </span>
-          <span className="ms-auto inline-flex shrink-0 items-center gap-1 rounded-xl border border-amber-400/60 bg-white/60 px-3 py-1.5 text-[10px] font-black text-amber-900">{t("expenses.reviewPending")} <ArrowUpRight size={12} /></span>
+          <span className="ms-auto inline-flex shrink-0 items-center gap-1 rounded-xl border border-warning/40 bg-card/70 px-3 py-1.5 text-[10px] font-black text-warning-content">{t("expenses.reviewPending")} <ArrowUpRight size={12} /></span>
         </button>
       )}
 
       {/* Charts: category split · payment mix · 12-month trajectory */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <ChartCard title={t("expenses.categoryDistribution")} subtitle={t("expenses.categoryDistributionSub")}
           badge={<Badge variant="outline" className="rounded-full text-[10px] font-black whitespace-nowrap">{t("expenses.categoriesCount", { count: categoryData.length })}</Badge>}
           data={categoryData} height={280} emptyTitle={t("expenses.noCategoryData")} emptyHint={t("expenses.noCategoryDataHint")}>
@@ -163,16 +163,16 @@ export function ExpensesSummaryCards({
       {summary && (
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
           <span className="text-muted">{t("expenses.totalCountLabel")}</span>
-          <Badge className="bg-zinc-950 text-amber-200 rounded-full px-3 font-black">{summary.count || 0} {t("expenses.recordsSuffix")}</Badge>
+          <Badge className="bg-primary text-primary-foreground rounded-full px-3 font-black">{summary.count || 0} {t("expenses.recordsSuffix")}</Badge>
           <span className="h-1 w-1 rounded-full bg-border" />
           <span className="text-muted">{t("expenses.totalAmountLabel")}</span>
           <span className="font-black text-main">{formatCurrency(summary.total_amount || 0)}</span>
-          {hasActiveFilters && <Badge variant="outline" className="rounded-full bg-amber-50 text-amber-700 border-amber-200">{t("expenses.filteredBadge")}</Badge>}
+          {hasActiveFilters && <Badge variant="outline" className="rounded-full bg-warning-soft text-warning-content border-warning/30">{t("expenses.filteredBadge")}</Badge>}
           {trendTotal > 0 && (
             <>
               <span className="h-1 w-1 rounded-full bg-border" />
               <span className="text-muted">{t("expenses.trendTotalLabel")}</span>
-              <span className="font-black text-main inline-flex items-center gap-1"><TrendingDown size={12} className="text-rose-500" />{formatCurrency(trendTotal)}</span>
+              <span className="font-black text-main inline-flex items-center gap-1"><TrendingDown size={12} className="text-danger" />{formatCurrency(trendTotal)}</span>
             </>
           )}
         </div>

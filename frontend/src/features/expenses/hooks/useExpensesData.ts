@@ -233,16 +233,9 @@ export function useExpensesData(isOwner: boolean) {
     finally { setUploading(false); if (invoiceInputRef.current) invoiceInputRef.current.value = ""; }
   }, [t]);
 
-  const exportToCSV = useCallback(async () => {
-    // CSV cell: always quoted, and neutralize spreadsheet formula injection
-    // for cells that start with = + - @ (Excel/LibreOffice evaluate them).
-    const csvCell = (v: unknown) => {
-      let s = String(v ?? "");
-      if (/^[=+\-@]/.test(s)) s = `'${s}`;
-      return `"${s.replace(/"/g, '""')}"`;
-    };
-    // Export ALL filtered rows, not the current page — a 20-row "export" of a
-    // financial ledger silently lies about completeness.
+  // Shared full-fetch for exports — the CSV button and the print statement
+  // both walk every filtered row, not just the current page.
+  const collectAllFiltered = useCallback(async () => {
     const collected: ExpenseRecord[] = [];
     for (let skip = 0; skip < EXPORT_MAX_ROWS; skip += EXPORT_PAGE_SIZE) {
       const res = await api.get("/expenses", {
@@ -253,6 +246,18 @@ export function useExpensesData(isOwner: boolean) {
       collected.push(...items);
       if (items.length < EXPORT_PAGE_SIZE) break;
     }
+    return collected;
+  }, [buildFilterParams]);
+
+  const exportToCSV = useCallback(async () => {
+    // CSV cell: always quoted, and neutralize spreadsheet formula injection
+    // for cells that start with = + - @ (Excel/LibreOffice evaluate them).
+    const csvCell = (v: unknown) => {
+      let s = String(v ?? "");
+      if (/^[=+\-@]/.test(s)) s = `'${s}`;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const collected = await collectAllFiltered();
     if (!collected.length) return toast.error(t("expenses.noDataExport"));
     const headers = [t("expenses.csvColTitle"), t("expenses.csvColCategory"), t("expenses.csvColAmount"), t("expenses.csvColPaymentMethod"), t("expenses.csvColDate"), t("expenses.csvColStatus"), t("expenses.csvColDescription")];
     const statusLabels: Record<string, string> = {
@@ -272,7 +277,74 @@ export function useExpensesData(isOwner: boolean) {
     const link = document.createElement("a"); link.href = URL.createObjectURL(blob);
     link.download = `expenses-${new Date().toISOString().split("T")[0]}.csv`; link.click(); URL.revokeObjectURL(link.href);
     toast.success(t("expenses.exportSuccess", { count: collected.length }));
-  }, [buildFilterParams, t]);
+  }, [collectAllFiltered, t]);
+
+  // Print the filtered statement as an A4 document — an internal review copy,
+  // same iframe print idiom as the attendance exporter (no popups).
+  const printStatement = useCallback(async () => {
+    const rows = await collectAllFiltered();
+    if (!rows.length) return toast.error(t("expenses.noDataExport"));
+    const escapeHtml = (v: unknown) =>
+      String(v ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const statusLabels: Record<string, string> = {
+      approved: t("expenses.statusApproved"),
+      pending_audit: t("expenses.statusPending"),
+      rejected: t("expenses.statusRejected"),
+    };
+    const total = rows.reduce((s, e) => s + Number(e.amount || 0), 0);
+    const approvedCount = rows.filter((r) => r.status === "approved").length;
+    const rangeLine = [dateFrom ? `${t("expenses.from")} ${dateFrom}` : null, dateTo ? `${t("expenses.to")} ${dateTo}` : null].filter(Boolean).join(" · ") || t("expenses.chipAllTime");
+    const tbody = rows
+      .map((exp) => {
+        const d = exp.expense_date ? new Date(String(exp.expense_date)).toLocaleDateString("ar-EG") : "—";
+        return `<tr><td>${escapeHtml(d)}</td><td>${escapeHtml(exp.title)}</td><td>${escapeHtml(exp.category)}</td><td>${escapeHtml(PAYMENT_METHODS.find((m) => m.value === exp.payment_method)?.label || exp.payment_method)}</td><td>${escapeHtml(statusLabels[String(exp.status)] || exp.status)}</td><td class="num">${escapeHtml(Number(exp.amount || 0).toFixed(2))}</td></tr>`;
+      })
+      .join("");
+    const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escapeHtml(t("expenses.statementTitle"))}</title>
+<style>
+@page{size:A4 portrait;margin:12mm}
+body{font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;color:#18181b;font-size:11px}
+h1{font-size:19px;margin:0}
+.brand{font-size:10px;letter-spacing:.3em;font-weight:900;color:#71717a}
+.range{color:#52525b;font-size:11px;margin:6px 0 12px;border-bottom:2px solid #18181b;padding-bottom:8px}
+table{width:100%;border-collapse:collapse}
+th,td{border-bottom:1px solid #e4e4e7;padding:6px 8px;text-align:start}
+th{background:#f4f4f5;font-size:9px;text-transform:uppercase;letter-spacing:.12em;color:#52525b}
+tr:nth-child(even){background:#fafafa}
+.num{text-align:left;font-variant-numeric:tabular-nums}
+tfoot td{border-top:2px solid #18181b;font-weight:900}
+.foot{margin-top:14px;font-size:9px;color:#a16207;border-top:1px dashed #d4d4d8;padding-top:8px}
+@media print{body{padding:0}}
+</style></head><body>
+<div class="brand">SALONPRO — EXPENSES</div>
+<h1>${escapeHtml(t("expenses.statementTitle"))}</h1>
+<div class="range">${escapeHtml(rangeLine)} · ${escapeHtml(t("expenses.statementCount", { count: rows.length }))} · ${escapeHtml(t("expenses.statementApprovedShare", { count: approvedCount }))}</div>
+<table><thead><tr><th>${escapeHtml(t("expenses.fieldExpenseDate"))}</th><th>${escapeHtml(t("expenses.csvColTitle"))}</th><th>${escapeHtml(t("expenses.csvColCategory"))}</th><th>${escapeHtml(t("expenses.csvColPaymentMethod"))}</th><th>${escapeHtml(t("expenses.csvColStatus"))}</th><th style="text-align:left">${escapeHtml(t("expenses.csvColAmount"))}</th></tr></thead><tbody>${tbody}</tbody>
+<tfoot><tr><td colspan="5">${escapeHtml(t("expenses.totalAmountLabel"))}</td><td class="num">${escapeHtml(total.toFixed(2))}</td></tr></tfoot></table>
+<div class="foot">${escapeHtml(t("expenses.statementFooter"))}</div>
+</body></html>`;
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.left = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "none";
+    document.body.appendChild(iframe);
+    try {
+      const d = iframe.contentWindow?.document;
+      if (!d) throw new Error("iframe unavailable");
+      d.open();
+      d.write(html);
+      d.close();
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      window.setTimeout(() => iframe.remove(), 2000);
+    } catch {
+      iframe.remove();
+      toast.error(t("expenses.printFailed"));
+    }
+  }, [collectAllFiltered, dateFrom, dateTo, t]);
 
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
   const expenseRows = Array.isArray(expenses) ? expenses : [];
@@ -302,6 +374,6 @@ export function useExpensesData(isOwner: boolean) {
     expenses, summary, loading, currentPage, setCurrentPage, totalCount, totalPages, expenseRows, categoryData, paymentData, totalAmount, pendingTotal, pendingCount, hasActiveFilters,
     isModalOpen, setIsModalOpen, isEditing, isSubmitting, deleteId, setDeleteId, uploading, viewItem, isViewOpen, setIsViewOpen,
     searchTerm, setSearchTerm, categoryFilter, setCategoryFilter, dateFrom, setDateFrom, dateTo, setDateTo, paymentFilter, setPaymentFilter, statusFilter, setStatusFilter, sort, setSort, quickRange, onQuickRange,
-    formData, setFormData, invoiceInputRef, fetchData, handleSubmit, handleDelete, handleEdit, handleView, handleApprove, handleReject, handleInvoiceUpload, resetForm, exportToCSV, duplicateExpense, trend,
+    formData, setFormData, invoiceInputRef, fetchData, handleSubmit, handleDelete, handleEdit, handleView, handleApprove, handleReject, handleInvoiceUpload, resetForm, exportToCSV, printStatement, duplicateExpense, trend,
   };
 }

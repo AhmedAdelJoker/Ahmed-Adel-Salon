@@ -44,7 +44,7 @@ export function ExpenseFormSections({
       {/* Section 1: Basic */}
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <div className="h-6 w-6 rounded-lg bg-slate-900 text-white flex items-center justify-center text-[10px] font-black">1</div>
+          <div className="h-6 w-6 rounded-lg bg-primary text-white flex items-center justify-center text-[10px] font-black">1</div>
           <span className="text-[11px] font-black uppercase tracking-widest text-muted">{t("expenses.sectionBasic")}</span>
         </div>
         <div className="space-y-1.5">
@@ -69,17 +69,17 @@ export function ExpenseFormSections({
         </div>
         <div className="space-y-1.5">
           <label htmlFor="expense-recipient" className="text-[10px] font-black text-muted uppercase tracking-widest">
-            {t("expenses.fieldRecipient")} {receiptRequired && <span className="text-rose-500">*</span>}
+            {t("expenses.fieldRecipient")} {receiptRequired && <span className="text-danger">*</span>}
           </label>
-          <Input id="expense-recipient" value={formData.recipient_name} onChange={(e) => setFormData({ ...formData, recipient_name: e.target.value })} disabled={readOnlyForVisitor} className={cn("h-11 rounded-xl bg-soft border-border font-bold", receiptRequired && !formData.recipient_name?.trim() && "border-rose-300 focus:border-rose-500")} placeholder={receiptRequired ? t("expenses.recipientPlaceholderRequired") : t("expenses.recipientPlaceholderOptional")} aria-invalid={receiptRequired && !formData.recipient_name?.trim()} />
-          {receiptRequired && !formData.recipient_name?.trim() && <p className="text-[10px] font-bold text-rose-600">{t("expenses.recipientRequiredHint")}</p>}
+          <Input id="expense-recipient" value={formData.recipient_name} onChange={(e) => setFormData({ ...formData, recipient_name: e.target.value })} disabled={readOnlyForVisitor} className={cn("h-11 rounded-xl bg-soft border-border font-bold", receiptRequired && !formData.recipient_name?.trim() && "border-danger/40 focus:border-danger")} placeholder={receiptRequired ? t("expenses.recipientPlaceholderRequired") : t("expenses.recipientPlaceholderOptional")} aria-invalid={receiptRequired && !formData.recipient_name?.trim()} />
+          {receiptRequired && !formData.recipient_name?.trim() && <p className="text-[10px] font-bold text-danger">{t("expenses.recipientRequiredHint")}</p>}
         </div>
       </div>
 
       {/* Section 2: Payment */}
       <div className="space-y-3 pt-3 border-t border-border/40">
         <div className="flex items-center gap-2">
-          <div className="h-6 w-6 rounded-lg bg-sky-600 text-white flex items-center justify-center text-[10px] font-black">2</div>
+          <div className="h-6 w-6 rounded-lg bg-info text-primary-foreground flex items-center justify-center text-[10px] font-black">2</div>
           <span className="text-[11px] font-black uppercase tracking-widest text-muted">{t("expenses.sectionPayment")}</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -97,14 +97,14 @@ export function ExpenseFormSections({
         </div>
         <div className="space-y-1.5">
           <label htmlFor="expense-description" className="text-[10px] font-black text-muted uppercase tracking-widest">{t("expenses.fieldDescription")}</label>
-          <textarea id="expense-description" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} disabled={readOnlyForVisitor} className="w-full min-h-[72px] rounded-xl border border-border bg-soft p-3 text-sm font-bold resize-none focus:border-slate-900 focus:ring-0 outline-none" placeholder={t("expenses.descPlaceholder")} />
+          <textarea id="expense-description" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} disabled={readOnlyForVisitor} className="w-full min-h-[72px] rounded-xl border border-border bg-soft p-3 text-sm font-bold resize-none focus:border-primary focus:ring-0 outline-none" placeholder={t("expenses.descPlaceholder")} />
         </div>
       </div>
 
       {/* Section 3: Linking + Internal */}
       <div className="space-y-3 pt-3 border-t border-border/40">
         <div className="flex items-center gap-2">
-          <div className="h-6 w-6 rounded-lg bg-amber-500 text-white flex items-center justify-center text-[10px] font-black">3</div>
+          <div className="h-6 w-6 rounded-lg bg-warning-soft0 text-white flex items-center justify-center text-[10px] font-black">3</div>
           <span className="text-[11px] font-black uppercase tracking-widest text-muted">{t("expenses.sectionLinking")}</span>
           <Badge variant="outline" className="me-auto rounded-full text-[9px] font-black">{t("expenses.optionalBadge")}</Badge>
         </div>
@@ -129,7 +129,7 @@ export function ExpenseFormSections({
         </div>
         <div className="space-y-1.5">
           <label htmlFor="expense-internal-notes" className="text-[10px] font-black text-muted uppercase tracking-widest">{t("expenses.fieldInternalNotes")}</label>
-          <textarea id="expense-internal-notes" value={formData.internal_notes} onChange={(e) => setFormData({ ...formData, internal_notes: e.target.value })} disabled={readOnlyForVisitor} className="w-full min-h-[64px] rounded-xl border border-amber-200 bg-amber-50/50 p-3 text-sm font-bold resize-none focus:border-amber-300 outline-none" placeholder={t("expenses.internalNotesPlaceholder")} />
+          <textarea id="expense-internal-notes" value={formData.internal_notes} onChange={(e) => setFormData({ ...formData, internal_notes: e.target.value })} disabled={readOnlyForVisitor} className="w-full min-h-[64px] rounded-xl border border-warning/30 bg-warning-soft/50 p-3 text-sm font-bold resize-none focus:border-warning/60 outline-none" placeholder={t("expenses.internalNotesPlaceholder")} />
         </div>
       </div>
 

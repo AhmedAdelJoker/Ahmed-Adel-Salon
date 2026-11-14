@@ -29,10 +29,10 @@ interface ExpenseLedgerProps {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  approved: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-  pending_audit: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 animate-pulse",
-  rejected: "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300",
-  cancelled: "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300",
+  approved: "border-success/30 bg-success-soft text-success",
+  pending_audit: "border-warning/30 bg-warning-soft text-warning animate-pulse",
+  rejected: "border-danger/30 bg-danger-soft text-danger",
+  cancelled: "border-danger/30 bg-danger-soft text-danger",
 };
 
 /**
@@ -59,27 +59,27 @@ export function ExpenseLedger({
     const expId = exp.id as number | string;
     return (
       <div className="flex items-center justify-end gap-1">
-        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-muted transition-colors hover:bg-slate-900 hover:text-white" onClick={() => onView(exp)} title={t("expenses.viewDetails")} aria-label={t("expenses.viewDetails")}>
+        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-muted transition-colors hover:bg-primary-strong hover:text-white" onClick={() => onView(exp)} title={t("expenses.viewDetails")} aria-label={t("expenses.viewDetails")}>
           <Eye size={14} />
         </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-muted transition-colors hover:bg-slate-900 hover:text-white" onClick={() => onEdit(exp)} title={isOwner ? t("expenses.edit") : t("expenses.viewDetails")} aria-label={isOwner ? t("expenses.edit") : t("expenses.viewDetails")}>
+        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-muted transition-colors hover:bg-primary-strong hover:text-white" onClick={() => onEdit(exp)} title={isOwner ? t("expenses.edit") : t("expenses.viewDetails")} aria-label={isOwner ? t("expenses.edit") : t("expenses.viewDetails")}>
           {isOwner ? <Pencil size={13} /> : <Eye size={14} />}
         </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-muted transition-colors hover:bg-slate-900 hover:text-white" onClick={() => onDuplicate(exp)} title={t("expenses.duplicateBtn")} aria-label={t("expenses.duplicateBtn")}>
+        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-muted transition-colors hover:bg-primary-strong hover:text-white" onClick={() => onDuplicate(exp)} title={t("expenses.duplicateBtn")} aria-label={t("expenses.duplicateBtn")}>
           <Copy size={13} />
         </Button>
         {isPending && isOwner && exp.id != null && (
           <>
-            <Button size="sm" className="h-8 rounded-lg bg-emerald-600 px-2.5 text-[11px] font-black text-white hover:bg-emerald-700" onClick={() => onApprove(expId)}>
+            <Button size="sm" className="h-8 rounded-lg bg-success px-2.5 text-[11px] font-black text-white hover:bg-success/80" onClick={() => onApprove(expId)}>
               <CheckCircle2 size={12} className="ms-1" /> {t("expenses.approve")}
             </Button>
-            <Button size="sm" variant="outline" className="h-8 rounded-lg border-rose-200 bg-rose-50 px-2.5 text-[11px] font-black text-rose-700 hover:bg-rose-100" onClick={() => onReject(expId)}>
+            <Button size="sm" variant="outline" className="h-8 rounded-lg border-danger/30 bg-danger-soft px-2.5 text-[11px] font-black text-danger hover:bg-danger-soft" onClick={() => onReject(expId)}>
               <XCircle size={12} className="ms-1" /> {t("expenses.reject")}
             </Button>
           </>
         )}
         {isOwner && (
-          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-muted hover:bg-rose-50 hover:text-rose-600" onClick={() => onDelete(expId)} title={t("expenses.deleteProtected")} aria-label={t("expenses.deleteProtected")}>
+          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-muted hover:bg-danger-soft hover:text-danger" onClick={() => onDelete(expId)} title={t("expenses.deleteProtected")} aria-label={t("expenses.deleteProtected")}>
             <Trash2 size={14} />
           </Button>
         )}
@@ -110,15 +110,15 @@ export function ExpenseLedger({
               const isRejected = s === "rejected" || s === "cancelled";
               const isPending = s === "pending_audit";
               return (
-                <TableRow key={String(exp.id)} className={cn("group border-b border-border/40 transition-colors hover:bg-muted/10", isPending && "bg-amber-50/40", isRejected && "opacity-60")}>
+                <TableRow key={String(exp.id)} className={cn("group border-b border-border/40 transition-colors hover:bg-muted/10", isPending && "bg-warning-soft", isRejected && "opacity-60")}>
                   <TableCell className="text-[11px] font-bold tabular-nums text-muted"><DateText value={exp.expense_date} /></TableCell>
                   <TableCell>
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/50" style={{ backgroundColor: `color-mix(in srgb, ${catColor} 12%, transparent)`, color: catColor }}>
-                        <CatIcon size={15} />
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border/50" style={{ backgroundColor: `color-mix(in srgb, ${catColor} 12%, transparent)`, color: catColor }}>
+                        <CatIcon size={17} />
                       </div>
                       <div className="min-w-0">
-                        <p className={cn("truncate text-[12px] font-black text-main", isRejected && "line-through decoration-rose-400")}>{exp.title}</p>
+                        <p className={cn("truncate text-[13px] font-black text-main", isRejected && "line-through decoration-danger")}>{exp.title}</p>
                         <div className="mt-0.5 flex items-center gap-1.5">
                           <span className="rounded-md px-1.5 py-0.5 text-[9px] font-black text-white" style={{ backgroundColor: catColor }}>{exp.category}</span>
                           {exp.recipient_name ? <span className="truncate text-[10px] font-semibold text-muted">· {exp.recipient_name}</span> : null}
@@ -135,8 +135,8 @@ export function ExpenseLedger({
                     </span>
                   </TableCell>
                   <TableCell className="text-end">
-                    <span className={cn("text-[13px] font-black tabular-nums tracking-tight", isRejected ? "text-muted line-through" : "text-rose-600")}>
-                      <CurrencyText value={exp.amount} tone="muted" />
+                    <span className={cn("text-[14px] font-black tabular-nums tracking-tight", isRejected ? "text-muted line-through" : "text-danger")}>
+                      <CurrencyText value={exp.amount} tone={isRejected ? "muted" : "danger"} />
                     </span>
                   </TableCell>
                   <TableCell>{actionCluster(exp)}</TableCell>
@@ -164,16 +164,16 @@ export function ExpenseLedger({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18, delay: i * 0.02 }}
-                className={cn("rounded-2xl border border-border bg-card p-3 shadow-sm", isPending && "border-amber-300/60 bg-amber-50/30", isRejected && "opacity-70")}
+                className={cn("rounded-2xl border border-border bg-card p-4 shadow-sm", isPending && "border-warning/40 bg-warning-soft", isRejected && "opacity-70")}
               >
                 <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: `color-mix(in srgb, ${catColor} 12%, transparent)`, color: catColor }}>
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: `color-mix(in srgb, ${catColor} 12%, transparent)`, color: catColor }}>
                     <CatIcon size={17} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <p className={cn("truncate text-[12px] font-black text-main", isRejected && "line-through")}>{exp.title}</p>
-                      <span className={cn("shrink-0 text-[12px] font-black tabular-nums", isRejected ? "text-muted" : "text-rose-600")}><CurrencyText value={exp.amount} tone="muted" /></span>
+                      <p className={cn("truncate text-[13px] font-black text-main", isRejected && "line-through")}>{exp.title}</p>
+                      <span className={cn("shrink-0 text-[12px] font-black tabular-nums", isRejected ? "text-muted" : "text-danger")}><CurrencyText value={exp.amount} tone={isRejected ? "muted" : "danger"} /></span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-muted">
                       <DateText value={exp.expense_date} />
@@ -184,7 +184,7 @@ export function ExpenseLedger({
                     </div>
                   </div>
                 </div>
-                <div className="mt-2 flex items-center justify-end border-t border-border/40 pt-2">
+                <div className="mt-3 flex items-center justify-end border-t border-border/40 pt-3">
                   {actionCluster(exp)}
                 </div>
               </motion.div>

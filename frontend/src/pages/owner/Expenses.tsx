@@ -96,6 +96,7 @@ const ExpensesPage = () => {
     handleInvoiceUpload,
     resetForm,
     exportToCSV,
+    printStatement,
   } = useExpensesData(isOwner);
 
   const [rejectId, setRejectId] = useState<number | string | null>(null);
@@ -127,14 +128,16 @@ const ExpensesPage = () => {
   };
 
   return (
-    <div className="erp-page space-y-5 pb-10">
+    <div className="erp-page space-y-6 pb-12">
       <ExpensesHero
         summary={summary}
+        trend={trend}
         pendingCount={pendingCount}
         pendingTotal={pendingTotal}
         exporting={exporting}
         onAdd={() => { resetForm(); setIsModalOpen(true); }}
         onExport={handleExport}
+        onPrintStatement={printStatement}
         onArchive={() => navigate("/expenses/archive")}
         onRefresh={fetchData}
       />
@@ -149,7 +152,7 @@ const ExpensesPage = () => {
         onReviewPending={handleReviewPending}
       />
 
-      <div ref={ledgerRef} id="expenses-ledger" className="scroll-mt-24 space-y-4">
+      <div ref={ledgerRef} id="expenses-ledger" className="scroll-mt-24 space-y-5">
         <ExpensesToolbar
           searchTerm={searchTerm}
           setSearchTerm={setSearchTerm}
@@ -236,7 +239,7 @@ const ExpensesPage = () => {
             total: totalCount,
           });
           return (
-            <PremiumCard className="p-3">
+            <PremiumCard className="p-4">
               <Pagination
                 paginator={paginator}
                 onPageChange={(p) => setCurrentPage(p)}
@@ -269,13 +272,13 @@ const ExpensesPage = () => {
         <DialogContent className="max-w-lg rounded-[1.75rem] p-0 overflow-hidden border-border bg-card shadow-premium" aria-describedby="expense-dialog-desc">
           <DialogHeader className="p-6 pb-4 border-b border-border/60 bg-gradient-to-br from-soft/60 to-card">
             <DialogTitle className="text-base font-black text-main flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-zinc-950 text-amber-300"><Wallet size={17} /></span>
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground"><Wallet size={17} /></span>
               {isEditing ? (isOwner ? t("expenses.editExpense") : t("expenses.viewExpense")) : t("expenses.addExpenseModal")}
             </DialogTitle>
             <DialogDescription id="expense-dialog-desc" className="sr-only">{t("expenses.formDesc")}</DialogDescription>
-            {!isOwner && isEditing && <Badge className="mt-2 bg-amber-500 text-white rounded-full w-fit">{t("expenses.readOnly")}</Badge>}
+            {!isOwner && isEditing && <Badge className="mt-2 rounded-full w-fit bg-warning text-warning-content">{t("expenses.readOnly")}</Badge>}
           </DialogHeader>
-          <div className="p-6 space-y-5 max-h-[62vh] overflow-y-auto">
+          <div className="p-6 sm:p-7 space-y-6 max-h-[64vh] overflow-y-auto">
             <ExpenseFormSections
               formData={formData}
               setFormData={setFormData}
@@ -289,7 +292,7 @@ const ExpensesPage = () => {
           <DialogFooter className="p-5 pt-4 border-t border-border bg-soft/40 gap-2 flex-row">
             <Button variant="outline" onClick={() => { resetForm(); setIsModalOpen(false); }} className="h-11 flex-1 rounded-xl font-black">{t("expenses.cancel")}</Button>
             {(!isEditing || isOwner) && (
-              <Button onClick={handleSubmit} disabled={isSubmitting || uploading} className="h-11 flex-1 rounded-xl bg-zinc-950 text-amber-200 font-black hover:bg-zinc-800">
+              <Button onClick={handleSubmit} disabled={isSubmitting || uploading} className="h-11 flex-1 rounded-xl bg-primary text-primary-foreground font-black hover:bg-primary-strong">
                 {isSubmitting ? <RefreshCw size={14} className="ms-1.5 animate-spin" /> : <Save size={14} className="ms-1.5" />} {isEditing ? t("expenses.saveEdit") : t("expenses.add")}
               </Button>
             )}

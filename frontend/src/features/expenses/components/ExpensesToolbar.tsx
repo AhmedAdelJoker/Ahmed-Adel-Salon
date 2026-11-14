@@ -85,15 +85,15 @@ export function ExpensesToolbar({
   return (
     <PremiumCard noPadding className="overflow-hidden">
       {/* Ledger header */}
-      <div className="flex flex-col gap-3 border-b border-border/60 bg-soft/30 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-4 border-b border-border/60 bg-soft/30 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-950 text-amber-300">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <ScrollText size={16} />
           </div>
           <div>
-            <h2 className="text-[13px] font-black text-main">{t("expenses.ledgerTitle")}</h2>
-            <p className="text-[10px] font-bold text-muted">
-              <span className="font-black text-main">{expenseRowsCount}</span> / {totalCount} {t("expenses.recordsSuffix")} · {t("expenses.displayedTotal")} <span className="text-rose-600 font-black">{formatCurrency(totalAmount)}</span>
+            <h2 className="text-sm font-black text-main">{t("expenses.ledgerTitle")}</h2>
+            <p className="text-[11px] font-bold text-muted">
+              <span className="font-black text-main">{expenseRowsCount}</span> / {totalCount} {t("expenses.recordsSuffix")} · {t("expenses.displayedTotal")} <span className="text-danger font-black">{formatCurrency(totalAmount)}</span>
             </p>
           </div>
         </div>
@@ -108,7 +108,7 @@ export function ExpensesToolbar({
                 aria-pressed={active}
                 className={cn(
                   "h-8 rounded-lg px-3 text-[10px] font-black transition-all",
-                  active ? "bg-zinc-950 text-amber-200 shadow-sm" : "text-muted hover:bg-muted/40 hover:text-main",
+                  active ? "bg-primary text-primary-foreground shadow-sm" : "text-muted hover:bg-muted/40 hover:text-main",
                 )}
               >
                 {range.label}
@@ -119,7 +119,7 @@ export function ExpensesToolbar({
       </div>
 
       {/* Filters */}
-      <div className="space-y-3 p-4">
+      <div className="space-y-4 p-5">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
           <div className="relative flex-1">
             <Search size={16} className="pointer-events-none absolute end-3.5 top-1/2 -translate-y-1/2 text-muted" />
@@ -128,7 +128,7 @@ export function ExpensesToolbar({
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={t("expenses.searchPlaceholder")}
               aria-label={t("expenses.searchPlaceholder")}
-              className="h-11 w-full pe-10 rounded-xl bg-soft border-border font-bold focus:border-zinc-900 focus:ring-zinc-900/10 text-sm"
+              className="h-11 w-full pe-10 rounded-xl bg-soft border-border font-bold focus:border-primary focus:ring-primary/10 text-sm"
             />
             {searchTerm && (
               <button type="button" onClick={() => setSearchTerm("")} aria-label={t("expenses.clearSearch")} className="absolute start-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-lg bg-card border border-border flex items-center justify-center">
@@ -185,8 +185,8 @@ export function ExpensesToolbar({
             </Button>
           </div>
         </div>
-        <div className="flex items-center justify-end text-[10px] font-bold text-muted">
-          <span className="inline-flex items-center gap-1"><ShieldCheck size={11} className="text-emerald-500" /> {t("expenses.cashboxProtected")}</span>
+        <div className="flex items-center justify-end text-[11px] font-bold text-muted">
+          <span className="inline-flex items-center gap-1"><ShieldCheck size={11} className="text-success" /> {t("expenses.cashboxProtected")}</span>
         </div>
       </div>
     </PremiumCard>
