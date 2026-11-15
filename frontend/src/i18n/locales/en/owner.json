@@ -1653,7 +1653,10 @@
     "printFailed": "Couldn't print the statement",
     "linkLive": "Live sync",
     "linkAuto": "Auto",
-    "linkageNote": "Every entry recorded here reflects instantly in its module — no manual re-entry"
+    "linkageNote": "Every entry recorded here reflects instantly in its module — no manual re-entry",
+    "chartCenterLabel": "Total spend",
+    "chartOthers": "Other categories",
+    "paymentMethodsCount": "{{count}} methods"
   },
   "cashbox": {
     "title": "Central Cashbox",

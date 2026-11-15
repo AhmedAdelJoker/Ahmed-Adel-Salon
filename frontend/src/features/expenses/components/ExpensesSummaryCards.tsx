@@ -1,4 +1,4 @@
-import { TrendingUp, TrendingDown, ArrowUpRight, Hourglass, Landmark, Zap, CheckCircle2 } from "lucide-react";
+import { TrendingUp, TrendingDown, ArrowUpRight, Hourglass, Landmark, Zap, CheckCircle2, PieChart as PieChartIcon } from "lucide-react";
 import {
   ChartCard,
 } from "@/components/shared/DisplayComponents";
@@ -17,7 +17,7 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Legend,
+  LabelList,
 } from "recharts";
 import { SYSTEM_LINKS } from "@/features/expenses/constants";
 import type { ExpenseSummary, ExpenseTrendPoint } from "@/types/expenses";
@@ -57,6 +57,11 @@ export function ExpensesSummaryCards({
   };
   const trendData = (trend || []).map((p) => ({ ...p, label: monthLabel(p.month) }));
   const trendTotal = trendData.reduce((s, p) => s + p.total, 0);
+  const pieTotal = categoryData.reduce((s, c) => s + Number(c.value || 0), 0);
+  const sortedCategories = [...categoryData].sort((a, b) => b.value - a.value);
+  const topCategories = sortedCategories.slice(0, 6);
+  const restOfCategories = sortedCategories.slice(6).reduce((s, c) => s + c.value, 0);
+  const compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
   const pendingCount = Number(summary?.pending_count ?? 0);
   const pendingTotal = Number(summary?.pending_total ?? 0);
 
@@ -128,55 +133,96 @@ export function ExpensesSummaryCards({
         </button>
       )}
 
-      {/* Charts: category split · payment mix · 12-month trajectory */}
+      {/* Charts: donut (split + legend) · payment mix (labeled bars) · 12-month trajectory */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <ChartCard title={t("expenses.categoryDistribution")} subtitle={t("expenses.categoryDistributionSub")}
-          badge={<Badge variant="outline" className="rounded-full text-[10px] font-black whitespace-nowrap">{t("expenses.categoriesCount", { count: categoryData.length })}</Badge>}
-          data={categoryData} height={280} emptyTitle={t("expenses.noCategoryData")} emptyHint={t("expenses.noCategoryDataHint")}>
-          <ResponsiveContainer width="100%" height={280}>
-            <PieChart margin={{ top: 0, right: 0, bottom: 12, left: 0 }}>
-              <Pie data={categoryData} cx="50%" cy="44%" innerRadius={50} outerRadius={76} paddingAngle={3} dataKey="value" stroke="none">
-                {categoryData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.color} stroke="var(--surface-raised)" strokeWidth={2} />)}
-              </Pie>
-              <Tooltip formatter={(value, name) => [formatCurrency(value), name]} contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", fontWeight: 800, fontSize: 12 }} />
-              <Legend layout="horizontal" verticalAlign="bottom" align="center" wrapperStyle={{ paddingTop: 8, fontSize: 11, lineHeight: "18px" }} formatter={(value) => <span className="text-[11px] font-black text-main">{value}</span>} />
-            </PieChart>
-          </ResponsiveContainer>
+          badge={<Badge variant="outline" className="rounded-full text-[10px] font-black whitespace-nowrap"><PieChartIcon size={11} className="me-1" />{formatCurrency(pieTotal)}</Badge>}
+          data={categoryData} height={300} emptyTitle={t("expenses.noCategoryData")} emptyHint={t("expenses.noCategoryDataHint")}>
+          <div className="flex h-full flex-col">
+            <div className="relative">
+              <ResponsiveContainer width="100%" height={196}>
+                <PieChart margin={{ top: 4, right: 0, bottom: 4, left: 0 }}>
+                  <Pie data={categoryData} cx="50%" cy="50%" innerRadius={56} outerRadius={84} paddingAngle={4} dataKey="value" stroke="var(--surface-raised)" strokeWidth={3}>
+                    {categoryData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.color} />)}
+                  </Pie>
+                  <Tooltip formatter={(value, name) => [formatCurrency(value), name]} contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", fontWeight: 800, fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-[9px] font-black uppercase tracking-[0.18em] text-muted">{t("expenses.chartCenterLabel")}</span>
+                <span className="mt-0.5 text-lg font-black tabular-nums tracking-tight text-main">{formatCurrency(pieTotal)}</span>
+              </div>
+            </div>
+            <div className="mt-2 max-h-24 space-y-1 overflow-y-auto pe-1">
+              {topCategories.map((row) => {
+                const pct = pieTotal > 0 ? (row.value / pieTotal) * 100 : 0;
+                return (
+                  <div key={row.name} className="flex items-center gap-2 text-[10px]">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
+                    <span className="min-w-0 flex-1 truncate font-bold text-muted">{row.name}</span>
+                    <span className="tabular-nums font-black text-main">{formatCurrency(row.value)}</span>
+                    <span className="w-9 text-end tabular-nums font-bold text-muted">{pct.toFixed(0)}%</span>
+                  </div>
+                );
+              })}
+              {restOfCategories > 0 && (
+                <div className="flex items-center gap-2 text-[10px]">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-soft" />
+                  <span className="min-w-0 flex-1 truncate font-bold text-muted">{t("expenses.chartOthers")}</span>
+                  <span className="tabular-nums font-black text-main">{formatCurrency(restOfCategories)}</span>
+                  <span className="w-9 text-end tabular-nums font-bold text-muted">{((restOfCategories / pieTotal) * 100).toFixed(0)}%</span>
+                </div>
+              )}
+            </div>
+          </div>
         </ChartCard>
 
         <ChartCard title={t("expenses.paymentMethodsChart")} subtitle={t("expenses.paymentMethodsChartSub")}
-          data={paymentData} height={280} emptyTitle={t("expenses.noPaymentData")} emptyHint={t("expenses.noPaymentDataHint")}>
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={paymentData} margin={{ top: 8, right: 4, left: -4, bottom: 0 }}>
+          badge={<Badge variant="outline" className="rounded-full text-[10px] font-black whitespace-nowrap">{t("expenses.paymentMethodsCount", { count: paymentData.length })}</Badge>}
+          data={paymentData} height={300} emptyTitle={t("expenses.noPaymentData")} emptyHint={t("expenses.noPaymentDataHint")}>
+          <ResponsiveContainer width="100%" height={288}>
+            <BarChart data={paymentData} margin={{ top: 18, right: 4, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="opacity-10" vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 10, fontWeight: 700 }} interval={0} />
-              <YAxis tick={{ fontSize: 10, fontWeight: 700 }} tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v} width={36} />
-              <Tooltip formatter={(value) => formatCurrency(value)} cursor={{ fill: "rgba(0,0,0,0.04)" }} contentStyle={{ borderRadius: 12, border: "1px solid var(--border)", fontWeight: 700, fontSize: 11 }} />
-              <Bar dataKey="value" fill="var(--chart-1)" radius={[8, 8, 0, 0]} barSize={30} maxBarSize={44} />
+              <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 10, fontWeight: 800 }} interval={0} />
+              <YAxis hide domain={[0, (dataMax: number) => dataMax * 1.15]} />
+              <Tooltip cursor={{ fill: "rgba(0,0,0,0.05)" }} formatter={(value, _name, entry) => [formatCurrency(value), `${(entry?.payload as { count?: number }).count ?? 0} ${t("expenses.recordsSuffix")}`]} contentStyle={{ borderRadius: 14, border: "1px solid var(--border)", fontWeight: 800, fontSize: 11 }} />
+              <Bar dataKey="value" radius={[10, 10, 4, 4]} maxBarSize={56}>
+                {paymentData.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={`var(--chart-${(index % 6) + 1})`} />
+                ))}
+                <LabelList dataKey="value" position="top" formatter={(v: number) => compact.format(v)} style={{ fill: "var(--text-main)", fontSize: 10, fontWeight: 900 }} />
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
 
         <ChartCard className="xl:col-span-1" title={t("expenses.trendTitle")} subtitle={t("expenses.trendSub")}
           badge={trendTotal > 0 ? <Badge variant="outline" className="rounded-full text-[10px] font-black whitespace-nowrap"><TrendingUp size={11} className="me-1" />{formatCurrency(trendTotal)}</Badge> : undefined}
-          data={trendData} height={280} emptyTitle={t("expenses.noTrendData")} emptyHint={t("expenses.noTrendDataHint")}>
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={trendData} margin={{ top: 8, right: 0, left: -4, bottom: 0 }}>
+          data={trendData} height={300} emptyTitle={t("expenses.noTrendData")} emptyHint={t("expenses.noTrendDataHint")}>
+          <ResponsiveContainer width="100%" height={288}>
+            <BarChart data={trendData} margin={{ top: 18, right: 0, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="expenses-trend-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.95} />
+                  <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.25} />
+                </linearGradient>
+              </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="opacity-10" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 10, fontWeight: 700 }} interval={0} />
-              <YAxis tick={{ fontSize: 10, fontWeight: 700 }} tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v} width={36} />
+              <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 9.5, fontWeight: 700 }} interval={0} />
+              <YAxis hide domain={[0, (dataMax: number) => dataMax * 1.18]} />
               <Tooltip
-                cursor={{ fill: "rgba(0,0,0,0.04)" }}
-                contentStyle={{ borderRadius: 12, border: "1px solid var(--border)", fontWeight: 800, fontSize: 11 }}
+                cursor={{ fill: "rgba(0,0,0,0.05)" }}
+                contentStyle={{ borderRadius: 14, border: "1px solid var(--border)", fontWeight: 800, fontSize: 11 }}
                 formatter={(value, _name, entry) => {
                   const point = entry?.payload as ExpenseTrendPoint | undefined;
                   return [formatCurrency(value), point ? `${point.count} ${t("expenses.recordsSuffix")}` : t("expenses.totalAmountLabel")];
                 }}
               />
-              <Bar dataKey="total" radius={[7, 7, 0, 0]} barSize={22} maxBarSize={34}>
+              <Bar dataKey="total" radius={[8, 8, 3, 3]} maxBarSize={36}>
                 {trendData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={index === trendData.length - 1 ? "var(--accent)" : "var(--chart-2)"} opacity={index === trendData.length - 1 ? 1 : 0.85} />
+                  <Cell key={`cell-${index}`} fill={index === trendData.length - 1 ? "var(--accent)" : "url(#expenses-trend-fill)"} />
                 ))}
+                <LabelList dataKey="total" position="top" formatter={(v: number) => (v > 0 ? compact.format(v) : "")} style={{ fill: "var(--text-muted)", fontSize: 9, fontWeight: 800 }} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
