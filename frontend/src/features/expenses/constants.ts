@@ -72,7 +72,6 @@ export const CATEGORY_ICONS: Record<string, typeof Users> = {
 export interface SystemLink {
   key: "inventory" | "payroll" | "cashbox" | "invoices";
   icon: typeof Users;
-  color: string;
   href: string;
 }
 
@@ -82,8 +81,8 @@ export interface SystemLink {
  * in the user's language.
  */
 export const SYSTEM_LINKS: SystemLink[] = [
-  { key: "inventory", icon: Package, color: "bg-emerald-500", href: "/inventory" },
-  { key: "payroll", icon: Users, color: "bg-indigo-500", href: "/owner/payroll" },
-  { key: "cashbox", icon: Wallet, color: "bg-amber-500", href: "/owner/cashbox" },
-  { key: "invoices", icon: Receipt, color: "bg-sky-500", href: "/invoices" },
+  { key: "inventory", icon: Package, href: "/inventory" },
+  { key: "payroll", icon: Users, href: "/owner/payroll" },
+  { key: "cashbox", icon: Wallet, href: "/owner/cashbox" },
+  { key: "invoices", icon: Receipt, href: "/invoices" },
 ];

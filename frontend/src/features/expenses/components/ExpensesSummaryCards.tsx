@@ -1,5 +1,4 @@
-import { TrendingUp, TrendingDown, FileSpreadsheet, ArrowUpRight, Hourglass } from "lucide-react";
-import { PremiumCard } from "@/components/shared/PremiumUI";
+import { TrendingUp, TrendingDown, ArrowUpRight, Hourglass, Landmark, Zap, CheckCircle2 } from "lucide-react";
 import {
   ChartCard,
 } from "@/components/shared/DisplayComponents";
@@ -22,6 +21,14 @@ import {
 } from "recharts";
 import { SYSTEM_LINKS } from "@/features/expenses/constants";
 import type { ExpenseSummary, ExpenseTrendPoint } from "@/types/expenses";
+
+/** Per-module tint + accent rail, all from the shared token set. */
+const LINK_TINTS: Record<string, { tile: string; chip: string; rail: string }> = {
+  inventory: { tile: "bg-success-soft text-success border-success/25", chip: "bg-success-soft text-success border-success/30", rail: "bg-success" },
+  payroll:   { tile: "bg-info-soft text-info border-info/25",         chip: "bg-info-soft text-info border-info/30",         rail: "bg-info" },
+  cashbox:   { tile: "bg-warning-soft text-warning border-warning/25", chip: "bg-warning-soft text-warning border-warning/30", rail: "bg-warning" },
+  invoices:  { tile: "bg-primary-soft text-primary border-primary/20", chip: "bg-primary-soft text-primary border-primary/25", rail: "bg-primary" },
+};
 
 interface ExpensesSummaryCardsProps {
   summary: ExpenseSummary | null;
@@ -55,39 +62,55 @@ export function ExpensesSummaryCards({
 
   return (
     <>
-      <PremiumCard noPadding className="overflow-hidden border-dashed bg-gradient-to-br from-card via-card to-soft/30">
-        <div className="p-4 sm:p-5 flex flex-col gap-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-              <FileSpreadsheet size={16} />
-            </div>
+      {/* Expense ↔ system linkage — brand panel + four live integration cards */}
+      <section aria-labelledby="expenses-linkage-title" className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div className="relative overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-br from-primary-strong via-primary to-primary-strong p-5 text-primary-foreground shadow-premium xl:col-span-4">
+          <div aria-hidden="true" className="pointer-events-none absolute -top-16 end-[-15%] h-48 w-48 rounded-full bg-white/10 blur-3xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.08]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.4) 1px, transparent 0)", backgroundSize: "22px 22px" }} />
+          <Landmark aria-hidden="true" size={110} strokeWidth={0.7} className="pointer-events-none absolute -bottom-6 -end-6 text-white/10" />
+          <div className="relative flex h-full flex-col justify-between gap-5">
             <div>
-              <h3 className="text-sm font-black text-main">{t("expenses.linkageTitle")}</h3>
-              <p className="text-[11px] font-bold text-muted">{t("expenses.linkageSubtitle")}</p>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.2em] text-white/90"><Zap size={10} /> {t("expenses.autoIntegration")}</span>
+                <span className="inline-flex items-center gap-1 text-[9px] font-black text-white/80"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" />{t("expenses.linkLive")}</span>
+              </div>
+              <h3 id="expenses-linkage-title" className="mt-3 text-lg font-black leading-snug text-white">{t("expenses.linkageTitle")}</h3>
+              <p className="mt-1.5 max-w-[34ch] text-[11px] font-bold leading-relaxed text-white/80">{t("expenses.linkageSubtitle")}</p>
             </div>
-            <Badge variant="outline" className="me-auto hidden sm:flex rounded-full bg-warning-soft text-warning-content border-warning/30 text-[10px] font-black">{t("expenses.autoIntegration")}</Badge>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            {SYSTEM_LINKS.map((link) => (
-              <button
-                key={link.key}
-                onClick={() => onSystemLinkClick(link.href)}
-                className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-4 text-right transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-premium"
-              >
-                <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white", link.color)}>
-                  <link.icon size={18} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1 text-xs font-black text-main">
-                    {t(`expenses.systemLinks.${link.key}Label`)} <ArrowUpRight size={12} className="text-muted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                  </div>
-                  <div className="mt-0.5 line-clamp-2 text-[10px] font-bold leading-tight text-muted">{t(`expenses.systemLinks.${link.key}Desc`)}</div>
-                </div>
-              </button>
-            ))}
+            <div className="relative flex items-center gap-2 border-t border-white/15 pt-3 text-[10px] font-black text-white/75">
+              <CheckCircle2 size={12} className="shrink-0" />
+              <span>{t("expenses.linkageNote")}</span>
+            </div>
           </div>
         </div>
-      </PremiumCard>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:col-span-8">
+          {SYSTEM_LINKS.map((link) => {
+            const tint = LINK_TINTS[link.key];
+            return (
+              <button
+                key={link.key}
+                type="button"
+                onClick={() => onSystemLinkClick(link.href)}
+                className="group relative overflow-hidden rounded-2xl border border-border bg-card p-4 text-start transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-premium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border", tint.tile)}>
+                    <link.icon size={19} strokeWidth={2.2} />
+                  </span>
+                  <ArrowUpRight size={15} className="mt-0.5 shrink-0 text-muted transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
+                </div>
+                <div className="mt-3 flex items-center gap-2">
+                  <span className="text-[12px] font-black text-main">{t(`expenses.systemLinks.${link.key}Label`)}</span>
+                  <span className={cn("inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider", tint.chip)}><Zap size={8} />{t("expenses.linkAuto")}</span>
+                </div>
+                <p className="mt-1 text-[10px] font-bold leading-snug text-muted line-clamp-2">{t(`expenses.systemLinks.${link.key}Desc`)}</p>
+                <span aria-hidden="true" className={cn("pointer-events-none absolute inset-x-0 bottom-0 h-0.5 opacity-60", tint.rail)} />
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {pendingCount > 0 && (
         <button

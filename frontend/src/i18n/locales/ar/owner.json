@@ -1650,7 +1650,10 @@
     "statementCount": "عدد السجلات: {{count}}",
     "statementApprovedShare": "معتمد: {{count}}",
     "statementFooter": "كشف داخلي للمراجعة — غير معتمد للجهات الخارجية. أُنشئ من نظام الإدارة.",
-    "printFailed": "تعذرت الطباعة"
+    "printFailed": "تعذرت الطباعة",
+    "linkLive": "متصل تلقائياً",
+    "linkAuto": "آلي",
+    "linkageNote": "كل عملية تُسجَّل هنا تنعكس فوراً في الوحدة المعنية دون تدخل يدوي"
   },
   "cashbox": {
     "title": "الخزنة المركزية",
