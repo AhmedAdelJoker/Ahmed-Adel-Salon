@@ -77,16 +77,17 @@ export default function PenaltiesView({
   );
   const [rows, setRows] = useState<PenaltyRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [scope, setScope] = useState<"open" | "archive">("open");
+  const scope = "open" as const;
+  // Scope is locked to the current month — archived months are covered by
+  // the month register in the archive tab.
   const monthBounds = useMemo(() => {
     const now = new Date();
     const y = now.getFullYear();
     const m = now.getMonth(); // 0-based
     const first = new Date(y, m, 1).toISOString().split("T")[0];
     const last = new Date(y, m + 1, 0).toISOString().split("T")[0];
-    const prevLast = new Date(y, m, 0).toISOString().split("T")[0];
     // scope=open → current month bounds; archive → never past last day of previous month.
-    return { first, last, prevLast };
+    return { first, last };
   }, []);
   const [viewMode, setViewMode] = useState<"daily" | "weekly" | "monthly">("daily");
 
@@ -144,7 +145,7 @@ export default function PenaltiesView({
         params: {
           start_date: startDate || undefined,
           end_date: endDate || undefined,
-          scope: scope === "archive" ? "archive" : "open",
+          scope,
         },
       });
       setRows(Array.isArray(res.data) ? res.data : []);
@@ -264,7 +265,8 @@ export default function PenaltiesView({
 
   const monthOf = (row: PenaltyRow) => row.date?.slice(0, 7) ?? "";
   const rowLocked = (row: PenaltyRow) =>
-    scope === "archive" || Boolean(row.locked) || lockedMonths.includes(monthOf(row));
+    Boolean(row.locked) || lockedMonths.includes(monthOf(row));
+
 
   // Waives are irreversible by design: one PIN, one action, no undo.
   const handleConfirmWaive = async () => {
@@ -369,39 +371,6 @@ export default function PenaltiesView({
           <p className="mt-1 text-xs font-medium text-muted">{t("attendance.penaltiesHint")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* نطاق العرض: الحالية أو الأرشيف */}
-          <div className="flex items-center gap-1 rounded-xl border border-border bg-card/70 p-1 text-[11px] font-black" role="tablist" aria-label={t("attendance.penaltiesScopeLabel")}>
-            {(["open", "archive"] as const).map((s) => {
-              const active = scope === s;
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setScope(s);
-                    // Snap dates into the picked scope's valid window.
-                    if (s === "archive") {
-                      const pm = new Date(monthBounds.prevLast);
-                      pm.setDate(1);
-                      setStartDate(pm.toISOString().split("T")[0]);
-                      setEndDate(monthBounds.prevLast);
-                    } else {
-                      setStartDate(monthBounds.first);
-                      setEndDate(new Date().toISOString().split("T")[0]);
-                    }
-                  }}
-                  className={cn(
-                    "flex h-9 items-center gap-1.5 rounded-lg px-3 transition-colors",
-                    active ? "bg-primary text-primary-foreground" : "text-muted hover:bg-soft hover:text-main",
-                  )}
-                >
-                  {s === "open" ? t("attendance.penaltiesScopeOpen") : t("attendance.penaltiesScopeArchive")}
-                </button>
-              );
-            })}
-          </div>
           {/* العرض: يومي / أسبوعي / شهري */}
           <div className="flex items-center gap-1 rounded-xl border border-border bg-card/70 p-1 text-[11px] font-black" role="tablist" aria-label={t("attendance.penaltiesViewLabel")}>
             {(["daily", "weekly", "monthly"] as const).map((mode) => {
@@ -427,7 +396,7 @@ export default function PenaltiesView({
               );
             })}
           </div>
-          {scope === "open" && isManagement && (
+          {isManagement && (
             <Button
               variant="outline"
               size="sm"
@@ -440,31 +409,25 @@ export default function PenaltiesView({
               <span>{t("attendance.absencesCompute")}</span>
             </Button>
           )}
-          {scope === "open" && (
+          {(
             <Button size="sm" className="h-10 gap-2 rounded-xl" onClick={() => setShowAddForm(true)}>
               <Plus size={16} />
               <span>{t("attendance.addPenalty")}</span>
             </Button>
           )}
-          <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-10 w-auto rounded-xl" aria-label={t("attendance.from")} max={scope === "open" ? monthBounds.last : monthBounds.prevLast} />
-          <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-10 w-auto rounded-xl" aria-label={t("attendance.to")} max={scope === "open" ? new Date().toISOString().split("T")[0] : monthBounds.prevLast} />
+          <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-10 w-auto rounded-xl" aria-label={t("attendance.from")} max={monthBounds.last} />
+          <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-10 w-auto rounded-xl" aria-label={t("attendance.to")} max={new Date().toISOString().split("T")[0]} />
           <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" onClick={() => void fetchPenalties()} aria-label={t("attendance.refresh")}>
             <RefreshCw size={16} className={cn(loading && "animate-spin")} />
           </Button>
         </div>
       </div>
 
-      {/* Lock banners: pin missing / months frozen by archive closure */}
+      {/* Lock banners: PIN not configured / closed months frozen */}
       {!pinConfigured && (
         <div className="flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-900">
           <Lock size={14} className="shrink-0" />
           {t("attendance.pinNotConfigured")}
-        </div>
-      )}
-      {scope === "archive" && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-900">
-          <Lock size={14} className="shrink-0" />
-          {t("attendance.penaltiesArchiveHint")}
         </div>
       )}
 

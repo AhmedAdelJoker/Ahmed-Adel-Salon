@@ -6,13 +6,16 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  FileSpreadsheet,
   Hourglass,
   Plane,
+  Printer,
   UserX,
   Wallet,
   XCircle,
 } from "lucide-react";
 import api from "@/services/api";
+import { toast } from "react-hot-toast";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
 import { PremiumCard, StatCard } from "@/components/shared/PremiumUI";
 import { Badge } from "@/components/ui/badge";
@@ -100,6 +103,102 @@ export default function MonthlyRegister({
   const monthLabel = new Intl.DateTimeFormat(locale || "ar-EG", { month: "long", year: "numeric" }).format(new Date(month.y, month.m - 1, 1));
   const totals = data?.totals ?? { present: 0, absent: 0, late: 0, leave: 0, penalty_amount: 0 };
 
+  // ── Export helpers (CSV + print) for the currently shown month ─────────────
+  const stateLabels: Record<string, string> = {
+    present: t("attendance.registerPresent"),
+    late: t("attendance.registerLate"),
+    absent: t("attendance.registerAbsent"),
+    leave: t("attendance.onLeaveToday"),
+  };
+  const escapeCell = (v: unknown) => {
+    const s = String(v ?? "");
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const exportRows = () => {
+    if (!data) return [];
+    const out: Array<Record<string, string | number>> = [];
+    for (const day of data.days) {
+      if (day.future) continue;
+      for (const row of day.rows) {
+        out.push({
+          date: day.date,
+          employee: row.employee_name,
+          status: stateLabels[row.state] ?? row.state,
+          in: row.in_time ? new Intl.DateTimeFormat(locale || "ar-EG", { hour: "2-digit", minute: "2-digit" }).format(new Date(row.in_time)) : "",
+          out: row.out_time ? new Intl.DateTimeFormat(locale || "ar-EG", { hour: "2-digit", minute: "2-digit" }).format(new Date(row.out_time)) : "",
+          late_minutes: row.late_minutes,
+          penalty: row.penalty_amount,
+        });
+      }
+    }
+    return out;
+  };
+  const handleExportCsv = () => {
+    const rows = exportRows();
+    if (!rows.length) {
+      toast.error(t("attendance.archivePenaltiesEmpty"));
+      return;
+    }
+    const header = [
+      t("attendance.registerColDate"),
+      t("attendance.registerColEmployee"),
+      t("attendance.registerColStatus"),
+      t("attendance.registerColIn"),
+      t("attendance.registerColOut"),
+      t("attendance.registerLateMinutes"),
+      t("attendance.registerColPenalty"),
+    ].join(",");
+    const lines = [
+      header,
+      ...rows.map((r) =>
+        [r.date, r.employee, r.status, r.in, r.out, r.late_minutes, Number(r.penalty).toFixed(2)]
+          .map(escapeCell)
+          .join(","),
+      ),
+    ];
+    const csv = "﻿" + lines.join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `attendance_register_${month.y}-${String(month.m).padStart(2, "0")}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(t("attendance.registerExportCsvDone"));
+  };
+  const handlePrint = () => {
+    const rows = exportRows();
+    const direction = locale.startsWith("ar") ? "rtl" : "ltr";
+    const title = `${t("attendance.registerTitle")} — ${monthLabel}`;
+    const escapeHtml = (v: unknown) =>
+      String(v ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const tbody = rows
+      .map((r) => `<tr><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.employee)}</td><td>${escapeHtml(r.status)}</td><td>${escapeHtml(r.in) || "—"}</td><td>${escapeHtml(r.out) || "—"}</td><td>${escapeHtml(r.late_minutes)}</td><td>${escapeHtml(Number(r.penalty).toFixed(2))}</td></tr>`)
+      .join("");
+    const summary = `${t("attendance.registerTotalsPresent")}: ${totals.present} · ${t("attendance.registerTotalsAbsent")}: ${totals.absent} · ${t("attendance.registerTotalsLate")}: ${totals.late} · ${t("attendance.registerTotalsPenalty")}: ${totals.penalty_amount.toFixed(2)}`;
+    const html = `<!DOCTYPE html><html lang="${locale.startsWith("ar") ? "ar" : "en"}" dir="${direction}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>@page{margin:12mm}body{font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;color:#18181b;padding:16px;font-size:12px}h1{font-size:17px;margin:0 0 4px}p{color:#52525b;font-size:11px;margin:0 0 12px;border-bottom:2px solid #18181b;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e4e4e7;padding:5px 8px;text-align:start}th{background:#f4f4f5;font-size:10px;text-transform:uppercase;letter-spacing:.12em}tr:nth-child(even){background:#fafafa}</style></head><body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(summary)}</p><table><thead><tr><th>${escapeHtml(t("attendance.registerColDate"))}</th><th>${escapeHtml(t("attendance.registerColEmployee"))}</th><th>${escapeHtml(t("attendance.registerColStatus"))}</th><th>${escapeHtml(t("attendance.registerColIn"))}</th><th>${escapeHtml(t("attendance.registerColOut"))}</th><th>${escapeHtml(t("attendance.registerLateMinutes"))}</th><th>${escapeHtml(t("attendance.registerColPenalty"))}</th></tr></thead><tbody>${tbody}</tbody></table></body></html>`;
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.left = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "none";
+    document.body.appendChild(iframe);
+    try {
+      const d = iframe.contentWindow?.document;
+      if (!d) throw new Error("iframe unavailable");
+      d.open();
+      d.write(html);
+      d.close();
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      window.setTimeout(() => iframe.remove(), 2000);
+    } catch {
+      iframe.remove();
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* Month navigator */}
@@ -127,6 +226,12 @@ export default function MonthlyRegister({
           </div>
           <button type="button" onClick={() => shiftMonth(1)} aria-label={t("attendance.registerNextMonth")} className="h-10 w-10 rounded-xl border border-border bg-soft text-muted transition-colors hover:text-main">
             <ChevronLeft size={18} className="mx-auto rtl:rotate-180" />
+          </button>
+          <button type="button" onClick={handleExportCsv} className="flex h-10 items-center gap-1.5 rounded-xl border border-border bg-soft px-3 text-[10px] font-black text-muted transition-colors hover:text-main" aria-label={t("attendance.registerExportCsv")}>
+            <FileSpreadsheet size={14} /> {t("attendance.registerExportCsv")}
+          </button>
+          <button type="button" onClick={handlePrint} className="flex h-10 items-center gap-1.5 rounded-xl border border-border bg-soft px-3 text-[10px] font-black text-muted transition-colors hover:text-main" aria-label={t("attendance.registerExportPdf")}>
+            <Printer size={14} /> {t("attendance.registerExportPdf")}
           </button>
         </div>
       </div>

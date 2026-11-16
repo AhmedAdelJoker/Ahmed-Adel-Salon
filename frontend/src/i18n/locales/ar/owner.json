@@ -2895,7 +2895,14 @@
     "registerColIn": "دخول",
     "registerColOut": "خروج",
     "registerColPenalty": "غرامة",
-    "registerMonthlyTitle": "السجل الشهري للحضور"
+    "registerMonthlyTitle": "السجل الشهري للحضور",
+    "registerColDate": "التاريخ",
+    "registerLateMinutes": "تأخير (دقيقة)",
+    "registerExportCsv": "تصدير CSV",
+    "registerExportPdf": "طباعة / PDF",
+    "registerExportCsvDone": "تم تصدير السجل بنجاح",
+    "archiveMonthlyNote": "سجل شهري مقفول و للقراءة فقط — لا يمكن تعديل أو حذف حركات الأشهر المنتهية",
+    "archiveBadge": "أرشيف مقفول"
   },
   "settings": {
     "tabShop": "بيانات المنشأة",

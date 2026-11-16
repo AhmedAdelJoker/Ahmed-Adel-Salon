@@ -366,18 +366,6 @@ const AttendanceManagement = () => {
         )}
         {activeViewMode === "archive" && (
           <ArchiveView
-            archiveRecords={archiveRecords}
-            searchTerm={searchTerm}
-            setSearchTerm={setSearchTerm}
-            startDate={startDate}
-            setStartDate={setStartDate}
-            endDate={endDate}
-            setEndDate={setEndDate}
-            page={archivePage}
-            setPage={setArchivePage}
-            totalPages={archiveTotalPages}
-            total={archiveTotal}
-            pageSize={pageSize}
             t={t as any}
             locale={locale}
             language={language}

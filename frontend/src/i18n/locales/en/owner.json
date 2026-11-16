@@ -2895,7 +2895,14 @@
     "registerColIn": "In",
     "registerColOut": "Out",
     "registerColPenalty": "Penalty",
-    "registerMonthlyTitle": "Monthly attendance register"
+    "registerMonthlyTitle": "Monthly attendance register",
+    "registerColDate": "Date",
+    "registerLateMinutes": "Late (min)",
+    "registerExportCsv": "Export CSV",
+    "registerExportPdf": "Print / PDF",
+    "registerExportCsvDone": "Register exported",
+    "archiveMonthlyNote": "Locked monthly ledger — past months are read-only",
+    "archiveBadge": "Locked archive"
   },
   "settings": {
     "tabShop": "Shop data",
