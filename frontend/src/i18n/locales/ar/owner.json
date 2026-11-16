@@ -2865,7 +2865,37 @@
     "archivePunchCardHint": "كل بصمات الموظفين من الأشهر السابقة",
     "archiveMonthlyBreakdown": "الجزاءات حسب الشهر",
     "archiveByEmployee": "الجزاءات حسب الموظف",
-    "minutesUnit": "دقيقة"
+    "minutesUnit": "دقيقة",
+    "kpiAbsent": "غائبون اليوم",
+    "absenceListTitle": "غياب اليوم",
+    "notRecordedYet": "لم يسجل بعد",
+    "absentToday": "غياب",
+    "absentUntilClose": "الغياب يبقى مؤكداً حتى إغلاق المحل ({time})",
+    "dayEndedAbsent": "اليوم انتهى دون أي تسجيل لهذا الموظف — يُحسب غياباً",
+    "onLeaveToday": "في إجازة اليوم",
+    "pendingHint": "لا يوجد غياب نهائي حتى الآن — من لم يسجلوا بعد قد يصلون قبل الإغلاق",
+    "registerTab": "السجل الشهري",
+    "registerSubtitle": "كل يوم طول الشهر: مين حضر، مين غاب، ومين متأخر — اضغط أي يوم للتفاصيل",
+    "registerPrevMonth": "الشهر السابق",
+    "registerNextMonth": "الشهر التالي",
+    "registerToday": "اليوم",
+    "registerTotalsPresent": "أيام الحضور",
+    "registerTotalsAbsent": "أيام الغياب",
+    "registerTotalsLate": "تأخرات",
+    "registerTotalsPenalty": "الغرامات",
+    "registerPresent": "حاضر",
+    "registerAbsent": "غائب",
+    "registerLate": "متأخر",
+    "registerClosedDay": "مغلق (المحل)",
+    "registerFutureDay": "قادم",
+    "registerScheduled": "مجدول",
+    "registerDayDetail": "تفاصيل يوم {{date}}",
+    "registerColEmployee": "الموظف",
+    "registerColStatus": "الحالة",
+    "registerColIn": "دخول",
+    "registerColOut": "خروج",
+    "registerColPenalty": "غرامة",
+    "registerMonthlyTitle": "السجل الشهري للحضور"
   },
   "settings": {
     "tabShop": "بيانات المنشأة",
@@ -3444,6 +3474,7 @@
     "adjustFailed": "تعذر تسجيل التعديل",
     "adjustSelectProduct": "اختر المنتج",
     "adjustQtyRequired": "ادخل كمية صحيحة اكبر من صفر",
-    "adjustForbidden": "التسجيل للملاك والمديرين والادمن فقط"
+    "adjustForbidden": "التسجيل للملاك والمديرين والادمن فقط",
+    "periodLastMonth": "الشهر الماضي"
   }
 }

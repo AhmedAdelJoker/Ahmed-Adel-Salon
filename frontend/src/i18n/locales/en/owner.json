@@ -2865,7 +2865,37 @@
     "archivePunchCardHint": "Every employee punch from prior months",
     "archiveMonthlyBreakdown": "Penalties by month",
     "archiveByEmployee": "Penalties by employee",
-    "minutesUnit": "min"
+    "minutesUnit": "min",
+    "kpiAbsent": "Absent today",
+    "absenceListTitle": "Today's absences",
+    "notRecordedYet": "Not yet",
+    "absentToday": "Absent",
+    "absentUntilClose": "Absence stays flagged until the salon closes ({time})",
+    "dayEndedAbsent": "Day ended with no punch — counts as absence",
+    "onLeaveToday": "On leave today",
+    "pendingHint": "No finalized absence yet — late arrivals can still be recorded before closing",
+    "registerTab": "Monthly register",
+    "registerSubtitle": "Every day of the month: who showed up, who was absent, who was late — tap a day for details",
+    "registerPrevMonth": "Previous month",
+    "registerNextMonth": "Next month",
+    "registerToday": "Today",
+    "registerTotalsPresent": "Present days",
+    "registerTotalsAbsent": "Absent days",
+    "registerTotalsLate": "Late arrivals",
+    "registerTotalsPenalty": "Penalties",
+    "registerPresent": "Present",
+    "registerAbsent": "Absent",
+    "registerLate": "Late",
+    "registerClosedDay": "Closed (salon)",
+    "registerFutureDay": "Upcoming",
+    "registerScheduled": "Scheduled",
+    "registerDayDetail": "Day detail — {{date}}",
+    "registerColEmployee": "Employee",
+    "registerColStatus": "Status",
+    "registerColIn": "In",
+    "registerColOut": "Out",
+    "registerColPenalty": "Penalty",
+    "registerMonthlyTitle": "Monthly attendance register"
   },
   "settings": {
     "tabShop": "Shop data",
@@ -3444,6 +3474,7 @@
     "adjustFailed": "Could not record the adjustment",
     "adjustSelectProduct": "Select product",
     "adjustQtyRequired": "Enter a positive quantity",
-    "adjustForbidden": "Recording adjustments is for owners managers and admins"
+    "adjustForbidden": "Recording adjustments is for owners managers and admins",
+    "periodLastMonth": "Last month"
   }
 }
