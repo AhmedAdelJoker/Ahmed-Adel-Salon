@@ -1656,7 +1656,10 @@
     "linkageNote": "كل عملية تُسجَّل هنا تنعكس فوراً في الوحدة المعنية دون تدخل يدوي",
     "chartCenterLabel": "إجمالي المصاريف",
     "chartOthers": "فئات أخرى",
-    "paymentMethodsCount": "{{count}} وسائل دفع"
+    "paymentMethodsCount": "{{count}} وسائل دفع",
+    "ledgerApprovedSum": "معتمد: {{amount}}",
+    "ledgerPendingSum": "بانتظار: {{amount}}",
+    "ledgerSummaryLine": "{{count}} سجل — صافي المعروض: {{amount}}"
   },
   "cashbox": {
     "title": "الخزنة المركزية",

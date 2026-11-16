@@ -1656,7 +1656,10 @@
     "linkageNote": "Every entry recorded here reflects instantly in its module — no manual re-entry",
     "chartCenterLabel": "Total spend",
     "chartOthers": "Other categories",
-    "paymentMethodsCount": "{{count}} methods"
+    "paymentMethodsCount": "{{count}} methods",
+    "ledgerApprovedSum": "Approved: {{amount}}",
+    "ledgerPendingSum": "Pending: {{amount}}",
+    "ledgerSummaryLine": "{{count}} records — shown net: {{amount}}"
   },
   "cashbox": {
     "title": "Central Cashbox",
