@@ -446,6 +446,9 @@ export const DEFAULT_STOCK_FORM = {
   create_expense: true,
   purchase_price: "",
   invoice_image_url: "",
+  newPack: false,
+  newPackWeight: "",
+  newPackName: "",
 };
 
 export function normalizeUnit(value) {

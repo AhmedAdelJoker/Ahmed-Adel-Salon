@@ -69,7 +69,7 @@ export function StockSupplyModal({
             </div>
           </div>
         </DialogHeader>
-        <div className="max-h-[65vh] space-y-4 overflow-y-auto p-4 sm:space-y-5 sm:p-5">
+      <div className="max-h-[65vh] space-y-4 overflow-y-auto p-4 sm:space-y-5 sm:p-5">
           <AnimatePresence>
             {!showPriceAlert ? (
               <motion.div key="supply-form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
@@ -90,6 +90,26 @@ export function StockSupplyModal({
                       </p>
                     </div>
                   </div>
+                </div>
+                {/* Different supplier pack → register a new line, don't merge */}
+                <div className="space-y-2 rounded-xl border border-border bg-soft/60 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-black text-main">{t("inventory.modal.newPackTitle")}</p>
+                      <p className="text-[8px] font-bold text-muted">{t("inventory.modal.newPackHint")}</p>
+                    </div>
+                    <Switch checked={stockFormData.newPack} onCheckedChange={(v) => setStockFormData((p) => ({ ...p, newPack: v }))} className="data-[state=checked]:bg-primary" />
+                  </div>
+                  {stockFormData.newPack && (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <FormField label={t("inventory.modal.newPackWeight", { unit: stockUnitShortLabel })}>
+                        <Input type="number" value={stockFormData.newPackWeight} onChange={(e) => setStockFormData((p) => ({ ...p, newPackWeight: e.target.value }))} placeholder="500" className="h-10 rounded-xl border-border bg-card font-bold sm:h-11" />
+                      </FormField>
+                      <FormField label={t("inventory.modal.newPackName")}>
+                        <Input value={stockFormData.newPackName} onChange={(e) => setStockFormData((p) => ({ ...p, newPackName: e.target.value }))} placeholder={t("inventory.modal.newPackNamePlaceholder", { name: editingProduct?.name || "" })} className="h-10 rounded-xl border-border bg-card font-bold sm:h-11" />
+                      </FormField>
+                    </div>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <FormField label={t("inventory.modal.qtyPacks")}>

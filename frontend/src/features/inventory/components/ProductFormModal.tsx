@@ -62,6 +62,11 @@ export function ProductFormModal({
 }: ProductFormModalProps) {
   const { t } = useTranslation("owner");
   const isEditing = !!editingProduct;
+  const hasStock = Number(editingProduct?.quantity || 0) > 0;
+  // Pack capacity is locked the moment the product holds real stock —
+  // changing it would silently rewrite every pack count, reorder point and
+  // re-order suggestion derived from it.
+  const weightLocked = isEditing && hasStock;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl rounded-2xl border-border bg-card p-0 shadow-premium sm:max-w-3xl">
@@ -140,9 +145,16 @@ export function ProductFormModal({
             </FormField>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField label={t("inventory.modal.packCapacity", { unit: selectedUnitLabel })}>
-              <Input type="number" value={formData.weight} onChange={(e) => setFormData((p) => ({ ...p, weight: e.target.value }))} className="h-10 rounded-xl border-border bg-soft font-bold sm:h-12" />
-            </FormField>
+          <FormField label={t("inventory.modal.packCapacity", { unit: selectedUnitLabel })}>
+            <div className="relative">
+              <Input type="number" value={formData.weight} onChange={(e) => setFormData((p) => ({ ...p, weight: e.target.value }))} className="h-10 rounded-xl border-border bg-soft font-bold sm:h-12" disabled={weightLocked} aria-disabled={weightLocked} />
+              {weightLocked && (
+                <p className="mt-1 flex items-center gap-1 text-[8px] font-bold text-amber-600">
+                  🔒 {t("inventory.modal.packLockedHint")}
+                </p>
+              )}
+            </div>
+          </FormField>
             <FormField label={t("inventory.modal.minAlert")}>
               <Input type="number" value={formData.min_quantity_alert} onChange={(e) => setFormData((p) => ({ ...p, min_quantity_alert: Number(e.target.value) }))} className="h-10 rounded-xl border-danger/30 bg-soft font-bold text-danger sm:h-12" />
             </FormField>

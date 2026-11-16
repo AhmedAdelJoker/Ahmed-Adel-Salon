@@ -35,6 +35,15 @@ export interface StockFormData {
   create_expense: boolean;
   purchase_price: string;
   invoice_image_url: string;
+  /**
+   * The supplier brought a different pack than this product's — sell/store it
+   * as a NEW product line instead of merging different capacities together.
+   */
+  newPack: boolean;
+  /** New pack weight (same unit as the original product). */
+  newPackWeight: string;
+  /** Optional new product name; defaults to "<name> (<weight> <unit>)". */
+  newPackName: string;
 }
 
 /**
@@ -197,9 +206,39 @@ export function useInventoryForm(options: {
         Number(stockFormData.purchase_price) <= 0)
     )
       return toast.error(ft("purchasePriceRequired","يجب إدخال سعر الشراء"));
+    if (
+      stockFormData.newPack &&
+      (!stockFormData.newPackWeight || Number(stockFormData.newPackWeight) <= 0)
+    )
+      return toast.error(ft("newPackWeightRequired","وزن العبوة الجديدة مطلوب"));
     try {
       setSaving(true);
-      const res = await api.post(`/products/${editingProduct?.id}/add-stock`, {
+      let targetId = editingProduct?.id;
+      if (stockFormData.newPack) {
+        // Supplier brought a different pack — register a NEW product line
+        // with the new pack weight instead of merging unlike capacities.
+        const newWeight = Number(stockFormData.newPackWeight);
+        const unit = normalizeUnit(editingProduct?.unit || "g");
+        const unitMeta = getUnitMeta(unit);
+        const baseName = String(editingProduct?.name || "منتج").trim();
+        const trimmedCustom = stockFormData.newPackName?.trim();
+        const newName = trimmedCustom || `${baseName} (${newWeight} ${unitMeta.shortLabel || unit})`;
+        const createRes = await api.post("/products", {
+          name: newName,
+          sell_price: Number(editingProduct?.sell_price || 0),
+          cost_price: Number(stockFormData.purchase_price || editingProduct?.cost_price || 0),
+          weight: newWeight,
+          min_quantity_alert: Number(editingProduct?.min_quantity_alert ?? 5),
+          category: editingProduct?.category ?? null,
+          unit,
+          image_url: null,
+        });
+        const newProduct = createRes.data;
+        targetId = newProduct?.id ?? newProduct?.product?.id;
+        if (!targetId) throw new Error("إنشاء المنتج الجديد فشل");
+        toast.success(ft("newPackCreated","تم إنشاء بند جديد للعبوة الجديدة"));
+      }
+      const res = await api.post(`/products/${targetId}/add-stock`, {
         amount: Number(stockFormData.amount),
         note: stockFormData.note,
         // The backend rejects create_expense=true from non-management roles —

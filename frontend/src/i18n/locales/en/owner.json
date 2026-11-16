@@ -1924,7 +1924,12 @@
       "readOnlyNote": "Read-only view. Use edit from the inventory page if you have permission.",
       "movementLog": "Movement log",
       "name": "Product name",
-      "recordExpenseManagementOnly": "Management only"
+      "recordExpenseManagementOnly": "Management only",
+      "newPackTitle": "Different pack supplier",
+      "newPackHint": "The supplier's pack differs from this product's — register it as a NEW line with that capacity instead of mixing them",
+      "newPackWeight": "New pack weight ({unit})",
+      "newPackName": "New item name (optional)",
+      "newPackNamePlaceholder": "e.g. {name} (500 ml)"
     },
     "statusOut": "Out of stock",
     "categoryLiquids": "Liquids & serums",
@@ -1986,7 +1991,8 @@
     "purchaseNothing": "No selected items need reordering",
     "viewToggle": "Switch view",
     "purchaseCopyFailed": "Could not copy the list",
-    "heroMissingPack": "{{count}} item without pack capacity, priced at face value"
+    "heroMissingPack": "{{count}} item without pack capacity, priced at face value",
+    "packLockedHint": "Pack capacity is locked — this product already has stock. Create a new line for a different pack."
   },
   "productBundles": {
     "title": "Product Bundles",

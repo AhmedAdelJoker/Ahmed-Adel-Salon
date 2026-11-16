@@ -63,39 +63,43 @@ export function InventoryCard({
   return (
     <article
       className={cn(
-        "group relative flex flex-col rounded-2xl border bg-card p-4 shadow-sm transition-all duration-300",
+        "group flex flex-col rounded-2xl border bg-card p-4 shadow-sm transition-all duration-300",
         selected
           ? "border-primary ring-2 ring-primary/25 shadow-soft"
           : "border-border hover:border-primary/30 hover:shadow-soft",
       )}
     >
-      <label
-        className={cn(
-          "absolute start-3 top-3 z-10 flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border transition-all",
-          selected
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-border bg-card text-transparent hover:border-primary/50",
-        )}
-        title={t("inventory.selectItem", { name: product.name })}
-      >
-        <input
-          type="checkbox"
-          className="sr-only"
-          checked={selected}
-          onChange={() => onToggleSelected(productId)}
-          aria-label={t("inventory.selectItem", { name: product.name })}
-        />
-        <Check size={14} strokeWidth={3.5} aria-hidden />
-      </label>
-
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <ProductThumb product={product} className="h-11 w-11" />
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2.5">
+          {/*
+           * The checkbox is part of the header row, never absolutely placed —
+           * it used to float above the thumbnail and the product name in RTL,
+           * which is the "data overlapping the card" problem the owner saw.
+           */}
+          <label
+            className={cn(
+              "mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-all",
+              selected
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card text-transparent hover:border-primary/50",
+            )}
+            title={t("inventory.selectItem", { name: product.name })}
+          >
+            <input
+              type="checkbox"
+              className="sr-only"
+              checked={selected}
+              onChange={() => onToggleSelected(productId)}
+              aria-label={t("inventory.selectItem", { name: product.name })}
+            />
+            <Check size={14} strokeWidth={3.5} aria-hidden />
+          </label>
+          <ProductThumb product={product} className="h-11 w-11 shrink-0" />
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-black text-main sm:text-base">
+            <h3 className="truncate text-sm font-black leading-snug text-main sm:text-base">
               {product.name}
             </h3>
-            <p className="truncate text-[10px] font-medium text-muted">
+            <p className="mt-0.5 truncate text-[10px] font-medium leading-tight text-muted">
               {product.category || t("inventory.categoryFallback")}
               {product.sku ? ` · ${product.sku}` : ""}
             </p>

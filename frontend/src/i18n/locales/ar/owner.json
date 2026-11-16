@@ -1924,7 +1924,12 @@
       "readOnlyNote": "عرض قراءة فقط. استخدم التعديل من صفحة المخزون إذا كانت لديك صلاحية.",
       "movementLog": "سجل الحركات",
       "name": "اسم الصنف",
-      "recordExpenseManagementOnly": "للمدير فقط"
+      "recordExpenseManagementOnly": "للمدير فقط",
+      "newPackTitle": "عبوة مختلفة عن سعة المنتج؟",
+      "newPackHint": "عبوة التوريد مختلف سعتك عن سعة المنتج — يُسجَّل بند جديد بهذه السعة بدلاً من خلطها",
+      "newPackWeight": "وزن العبوة الجديدة ({unit})",
+      "newPackName": "اسم البند الجديد (اختياري)",
+      "newPackNamePlaceholder": "مثال: {name} (500 مل)"
     },
     "statusOut": "نفد",
     "categoryLiquids": "سوائل وأمصال",
@@ -1986,7 +1991,8 @@
     "purchaseNothing": "لا توجد أصناف بحاجة لتوريد ضمن المحدد",
     "viewToggle": "تبديل العرض",
     "purchaseCopyFailed": "تعذر نسخ القائمة",
-    "heroMissingPack": "{{count}} صنف بدون سعة عبوة، تُحسب بالسعر كما هو"
+    "heroMissingPack": "{{count}} صنف بدون سعة عبوة، تُحسب بالسعر كما هو",
+    "packLockedHint": "لا يمكن تغيير سعة العبوة — المنتج له كمية بالفعل. غيّر السعة فقط كمنتج جديد."
   },
   "productBundles": {
     "title": "حزم المنتجات",
