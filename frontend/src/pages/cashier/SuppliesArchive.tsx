@@ -27,7 +27,6 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { PageShell } from "@/components/shared/PageShell";
 import { PageHeader } from "@/components/shared/PremiumUI";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   LogDetailDialog,
   ArchiveHero,
@@ -63,8 +62,10 @@ function presetRange(preset: Exclude<ArchivePreset, null>): { from: string; to: 
     const start = new Date(today.getFullYear(), today.getMonth(), 1);
     return { from: toISO(start), to: toISO(today) };
   }
-  const start = new Date(today.getFullYear(), 0, 1);
-  return { from: toISO(start), to: toISO(today) };
+  // "lastMonth" — a full previous month, day 1 through its last day.
+  const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const end = new Date(today.getFullYear(), today.getMonth(), 0);
+  return { from: toISO(start), to: toISO(end) };
 }
 
 export default function SuppliesArchive() {
@@ -77,9 +78,14 @@ export default function SuppliesArchive() {
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filterType, setFilterType] = useState<ArchiveTypeValue>("all");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
-  const [preset, setPreset] = useState<ArchivePreset>(null);
+  // The archive opens on the CURRENT MONTH — the full year is no longer the
+  // default; the owner asked for month-at-a-time, not an annual dump.
+  const [fromDate, setFromDate] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+  });
+  const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [preset, setPreset] = useState<ArchivePreset>("month");
   const [page, setPage] = useState(1);
   const [selectedLog, setSelectedLog] = useState<InventoryLog | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);

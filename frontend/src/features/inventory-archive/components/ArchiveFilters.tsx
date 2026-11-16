@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/core/utils";
 
 export type ArchiveTypeValue = "all" | "add" | "remove" | "adjust";
-export type ArchivePreset = "today" | "week" | "month" | "year" | null;
+export type ArchivePreset = "today" | "week" | "month" | "lastMonth" | null;
 
 interface ArchiveFiltersProps {
   filterType: ArchiveTypeValue;
@@ -46,7 +46,7 @@ const PRESETS: Array<{ value: Exclude<ArchivePreset, null>; labelKey: string }> 
   { value: "today", labelKey: "inventoryArchive.periodToday" },
   { value: "week", labelKey: "inventoryArchive.periodThisWeek" },
   { value: "month", labelKey: "inventoryArchive.periodThisMonth" },
-  { value: "year", labelKey: "inventoryArchive.periodThisYear" },
+  { value: "lastMonth", labelKey: "inventoryArchive.periodLastMonth" },
 ];
 
 /**

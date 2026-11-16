@@ -17,6 +17,7 @@ import {
   getUnitMeta,
 } from "@/features/inventory";
 import { StockBar } from "@/features/inventory/components/StockBar";
+import { ProductThumb } from "@/features/inventory/components/ProductThumb";
 import {
   computeReorderSuggestion,
   isLowStock,
@@ -193,13 +194,18 @@ export function InventoryTable({
                   </label>
                 </td>
                 <td className="max-w-[15rem] p-3">
-                  <p className="truncate font-black text-main" title={product.name}>
-                    {product.name}
-                  </p>
-                  <p className="truncate text-[10px] font-medium text-muted">
-                    {product.sku ? `${product.sku}` : "—"}
-                    {archived ? ` · ${t("inventory.archived")}` : ""}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <ProductThumb product={product} className="h-9 w-9" />
+                    <div className="min-w-0">
+                      <p className="truncate font-black text-main" title={product.name}>
+                        {product.name}
+                      </p>
+                      <p className="truncate text-[10px] font-medium text-muted">
+                        {product.sku ? `${product.sku}` : "—"}
+                        {archived ? ` · ${t("inventory.archived")}` : ""}
+                      </p>
+                    </div>
+                  </div>
                 </td>
                 <td className="max-w-[10rem] truncate p-3 font-bold text-muted">
                   {product.category || t("inventory.categoryFallback")}

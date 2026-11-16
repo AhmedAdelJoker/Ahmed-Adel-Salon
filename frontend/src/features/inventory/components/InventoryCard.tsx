@@ -9,6 +9,7 @@ import {
   getUnitMeta,
 } from "@/features/inventory/design-tokens";
 import { StockBar } from "@/features/inventory/components/StockBar";
+import { ProductThumb } from "@/features/inventory/components/ProductThumb";
 import {
   computeReorderSuggestion,
   isLowStock,
@@ -89,14 +90,7 @@ export function InventoryCard({
 
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
-          <div
-            className={cn(
-              "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
-              tone.iconClass,
-            )}
-          >
-            <tone.Icon size={18} />
-          </div>
+          <ProductThumb product={product} className="h-11 w-11" />
           <div className="min-w-0">
             <h3 className="truncate text-sm font-black text-main sm:text-base">
               {product.name}

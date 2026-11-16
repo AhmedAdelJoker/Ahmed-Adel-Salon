@@ -39,8 +39,9 @@ export function ProductDetailsModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg overflow-hidden rounded-[2rem] border-0 bg-card p-0 shadow-[0_50px_100px_-20px_rgba(0,0,0,0.3)]">
-        <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 to-slate-800 p-6 text-white">
-          <div className="relative flex items-start justify-between gap-4">
+      <div className="relative overflow-hidden bg-gradient-to-br from-primary-strong via-primary to-primary-strong p-6 text-white">
+        {/* Keep clear of the dialog's own close button at the inline-end. */}
+        <div className="relative flex items-start justify-between gap-4 pe-10">
             <div className="flex items-center gap-3">
               <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/10 backdrop-blur">
                 {viewProduct?.image_url ? (
@@ -56,7 +57,7 @@ export function ProductDetailsModal({
               </div>
               <div>
                 <DialogTitle className="text-lg font-black leading-tight text-white">{viewProduct?.name || "---"}</DialogTitle>
-                <DialogDescription className="text-xs font-bold text-slate-300">{t("inventory.modal.detailsTitle")} — {t("inventory.modal.readOnly")}</DialogDescription>
+                <DialogDescription className="text-xs font-bold text-white/75">{t("inventory.modal.detailsTitle")} — {t("inventory.modal.readOnly")}</DialogDescription>
               </div>
             </div>
             <Badge className={cn("shrink-0 rounded-full border-0 px-3 py-1 text-[10px] font-black", viewProduct?.is_archived ? "bg-slate-600 text-white" : "bg-emerald-500 text-white")}>
@@ -76,7 +77,7 @@ export function ProductDetailsModal({
               ].map(([label, value]) => (
                 <div key={String(label)} className="rounded-2xl border border-border/60 bg-soft p-4">
                   <div className="mb-1 text-[9px] font-black uppercase tracking-widest text-muted">{label}</div>
-                  <div className="truncate text-sm font-black text-main">{value}</div>
+                  <div className="line-clamp-2 break-words text-sm font-black leading-snug text-main">{value}</div>
                 </div>
               ))}
             </div>
@@ -120,14 +121,14 @@ export function ProductDetailsModal({
               </div>
             </div>
 
-            <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white"><Eye size={14} /></div>
-              <p className="text-[11px] font-bold leading-relaxed text-amber-800">{t("inventory.modal.readOnlyNote")}</p>
+            <div className="flex gap-3 rounded-2xl border border-warning/30 bg-warning-soft p-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-warning text-warning-content"><Eye size={14} /></div>
+              <p className="text-[11px] font-bold leading-relaxed text-warning-content">{t("inventory.modal.readOnlyNote")}</p>
             </div>
 
             <div className="flex gap-2 pt-2">
               <Button onClick={() => onOpenChange(false)} variant="outline" className="h-11 flex-1 rounded-xl font-black">{t("inventory.modal.close")}</Button>
-              <Button onClick={() => { onOpenChange(false); if (viewProduct) onOpenHistory(viewProduct); }} className="h-11 flex-1 rounded-xl bg-slate-900 font-black text-white hover:bg-slate-800">
+              <Button onClick={() => { onOpenChange(false); if (viewProduct) onOpenHistory(viewProduct); }} className="h-11 flex-1 rounded-xl bg-primary text-primary-foreground hover:bg-primary-strong">
                 <History size={14} className="me-2" /> {t("inventory.modal.movementLog")}
               </Button>
             </div>
