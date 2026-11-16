@@ -29,6 +29,12 @@ export function useAttendanceData(opts?: { t?: TranslateFn }) {
   const [historyRecords, setHistoryRecords] = useState<AttendanceRecord[]>([]);
   const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
   const [workingHours, setWorkingHours] = useState<WorkingHours>({});
+  const [absence, setAbsence] = useState<{
+    day_open: boolean;
+    day_ended: boolean | null;
+    closes_at: string | null;
+    rows: Array<{ employee_id: number | string; employee_name: string; scheduled: boolean; state: string }>;
+  } | null>(null);
   const [penaltyRate, setPenaltyRate] = useState<number>(0.5);
   const [lateThreshold, setLateThreshold] = useState<number>(15);
   const [autoPenaltyEnabled, setAutoPenaltyEnabled] = useState<boolean>(true);
@@ -62,11 +68,18 @@ export function useAttendanceData(opts?: { t?: TranslateFn }) {
     try {
       setLoading(true);
       setLoadError(null);
-      const [curRes, empRes, whRes] = await Promise.allSettled([
+      const [curRes, empRes, whRes, absenceRes] = await Promise.allSettled([
         api.get("/barber-presence/current"),
         api.get("/employees"),
         api.get("/barber-presence/working-hours"),
+        api.get("/barber-presence/absence-today"),
       ]);
+
+      if (absenceRes.status === "fulfilled") {
+        setAbsence(absenceRes.value.data || null);
+      } else {
+        setAbsence(null);
+      }
 
       const empList =
         empRes.status === "fulfilled"
@@ -239,6 +252,7 @@ export function useAttendanceData(opts?: { t?: TranslateFn }) {
     historyRecords,
     employees,
     workingHours,
+    absence,
     penaltyRate,
     lateThreshold,
     autoPenaltyEnabled,

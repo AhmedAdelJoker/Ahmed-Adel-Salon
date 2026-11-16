@@ -55,6 +55,7 @@ const AttendanceManagement = () => {
     historyRecords,
     employees,
     workingHours,
+    absence,
     penaltyRate,
     lateThreshold,
     autoPenaltyEnabled,
@@ -328,6 +329,7 @@ const AttendanceManagement = () => {
             t={t as any}
             locale={locale}
             onOpenEmployeeFile={(id) => openEmployeeQuickView(String(id))}
+            absence={absence}
           />
         )}
         {activeViewMode === "register" && (

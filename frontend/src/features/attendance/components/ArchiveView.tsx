@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
-  CalendarRange,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   FileSpreadsheet,
@@ -14,6 +14,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import MonthlyRegister from "@/features/attendance/components/MonthlyRegister";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
@@ -72,7 +73,7 @@ export default function ArchiveView({
 }) {
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
-  const [tab, setTab] = useState<"records" | "penalties">("records");
+  const [tab, setTab] = useState<"month" | "records" | "penalties">("month");
 
   interface ArchivedPenaltyRow {
     id: number;
@@ -232,7 +233,7 @@ export default function ArchiveView({
       {/* KPI strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label={t("attendance.archiveStatsRecords")} value={total} icon={Package} variant="primary" />
-        <StatCard label={t("attendance.archiveStatsMonths")} value={archivedMonths} icon={CalendarRange} variant="info" />
+        <StatCard label={t("attendance.archiveStatsMonths")} value={archivedMonths} icon={CalendarDays} variant="info" />
         <StatCard label={t("attendance.archiveStatsPenaltyAmount")} value={formatEmployeeMoney(totalPenaltyAmount, locale, language)} icon={Wallet} variant="danger" />
         <StatCard label={t("attendance.archiveStatsWaived")} value={waivedCount} icon={Users} variant="success" />
       </div>
@@ -258,6 +259,7 @@ export default function ArchiveView({
       {/* Tabs */}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card/70 p-1.5 shadow-sm" role="tablist" aria-label={t("attendance.archiveTitle")}>
         {([
+          { id: "month" as const, label: t("attendance.registerTab"), icon: CalendarDays },
           { id: "records" as const, label: t("attendance.archiveTabRecords"), icon: History },
           { id: "penalties" as const, label: t("attendance.archiveTabPenalties"), icon: Receipt },
         ]).map((item) => {
@@ -283,6 +285,10 @@ export default function ArchiveView({
           );
         })}
       </div>
+
+      {tab === "month" && (
+        <MonthlyRegister t={t} locale={locale} language={language} />
+      )}
 
       {tab === "records" && (
         <PremiumCard className="overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-sm">

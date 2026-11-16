@@ -1,4 +1,4 @@
-import { AlertCircle, Clock, Coffee, UserCheck } from "lucide-react";
+import { AlertCircle, Clock, Coffee, UserCheck, UserX, Hourglass, Plane, CheckCircle2 } from "lucide-react";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,18 @@ import {
   type TranslateFn,
 } from "@/features/attendance/utils/attendance";
 import { cn } from "@/lib/core/utils";
+
+export interface AbsenceTodayPayload {
+  day_open: boolean;
+  day_ended: boolean | null;
+  closes_at: string | null;
+  rows: Array<{
+    employee_id: number | string;
+    employee_name: string;
+    scheduled: boolean;
+    state: string;
+  }>;
+}
 
 function statusBadgeClass(status?: string) {
   switch (status) {
@@ -30,11 +42,13 @@ export default function AttendanceDashboardView({
   t,
   locale,
   onOpenEmployeeFile,
+  absence,
 }: {
   todayRecords: AttendanceRecord[];
   t: TranslateFn;
   locale: string;
   onOpenEmployeeFile?: (id: string | number) => void;
+  absence?: AbsenceTodayPayload | null;
 }) {
   const present = todayRecords.filter(
     (r) => r.status === "in" || r.status === "break" || r.status === "break_end",
@@ -43,6 +57,11 @@ export default function AttendanceDashboardView({
     (r) => Boolean(r.is_late) || Number(r.stats?.lateMinutes || 0) > 0,
   ).length;
   const completed = todayRecords.filter((r) => r.status === "out" || r.isComplete).length;
+  const absentRows = (absence?.rows || []).filter((r) => r.state === "absent");
+  const pendingRows = (absence?.rows || []).filter((r) => r.state === "pending");
+  const leaveRows = (absence?.rows || []).filter((r) => r.state === "leave");
+  const absenceAttention = absentRows.length + pendingRows.length;
+  const shouldShowAbsence = absenceAttention > 0 || leaveRows.length > 0;
 
   return (
     <div
@@ -53,11 +72,17 @@ export default function AttendanceDashboardView({
     >
       <p className="text-xs font-semibold text-muted">{t("attendance.todayViewHint")}</p>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: t("attendance.kpiPresent"), value: present, icon: UserCheck, cls: "text-primary bg-primary/10" },
           { label: t("attendance.kpiLate"), value: late, icon: AlertCircle, cls: "text-red-600 bg-red-500/10" },
           { label: t("attendance.kpiCompleted"), value: completed, icon: Clock, cls: "text-emerald-700 bg-emerald-500/10" },
+          {
+            label: t("attendance.kpiAbsent"),
+            value: absenceAttention,
+            icon: UserX,
+            cls: absenceAttention > 0 ? "text-danger bg-danger-soft" : "text-muted bg-soft",
+          },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -67,12 +92,64 @@ export default function AttendanceDashboardView({
               </div>
               <div>
                 <p className="text-2xl font-black tabular-nums text-main">{item.value}</p>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-muted">{item.label}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wide text-muted">{item.label}</p>
               </div>
             </div>
           );
         })}
       </div>
+
+      {shouldShowAbsence && (
+        <section
+          aria-label={t("attendance.absenceListTitle")}
+          className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-soft/40 px-4 py-3 sm:px-5">
+            <h3 className="flex items-center gap-2 text-xs font-black text-main">
+              <UserX size={14} className="text-danger" /> {t("attendance.absenceListTitle")}
+            </h3>
+            <p className="text-[10px] font-bold text-muted">
+              {absence?.day_open
+                ? t("attendance.absentUntilClose", { time: closeTimeLabel(absence.closes_at, locale) })
+                : t("attendance.dayEndedAbsent")}
+            </p>
+          </div>
+          <div className="divide-y divide-border">
+            {pendingRows.map((row) => (
+              <div key={`p-${String(row.employee_id)}`} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
+                <EmployeeAvatar name={row.employee_name} size="xs" shape="circle" />
+                <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-main">{row.employee_name}</span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-soft px-2 py-0.5 text-[9px] font-black text-muted">
+                  <Hourglass size={10} /> {t("attendance.notRecordedYet")}
+                </span>
+              </div>
+            ))}
+            {absentRows.map((row) => (
+              <div key={`a-${String(row.employee_id)}`} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
+                <EmployeeAvatar name={row.employee_name} size="xs" shape="circle" />
+                <span className="min-w-0 flex-1 truncate text-[12px] font-black text-danger">{row.employee_name}</span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-danger/25 bg-danger-soft px-2 py-0.5 text-[9px] font-black text-danger">
+                  <UserX size={10} /> {t("attendance.absentToday")}
+                </span>
+              </div>
+            ))}
+            {leaveRows.map((row) => (
+              <div key={`l-${String(row.employee_id)}`} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
+                <EmployeeAvatar name={row.employee_name} size="xs" shape="circle" />
+                <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-main">{row.employee_name}</span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-info/25 bg-info-soft px-2 py-0.5 text-[9px] font-black text-info">
+                  <Plane size={10} /> {t("attendance.onLeaveToday")}
+                </span>
+              </div>
+            ))}
+          </div>
+          {absentRows.length === 0 && pendingRows.length > 0 && (
+            <div className="flex items-center gap-2 border-t border-border/60 bg-soft/30 px-4 py-2.5 text-[10px] font-bold text-muted sm:px-5">
+              <CheckCircle2 size={11} className="text-success" /> {t("attendance.pendingHint")}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="rounded-2xl border border-border bg-card shadow-sm">
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
@@ -169,4 +246,13 @@ export default function AttendanceDashboardView({
       </div>
     </div>
   );
+}
+
+function closeTimeLabel(closesAt: string | null, locale: string) {
+  if (!closesAt) return "—";
+  try {
+    return new Intl.DateTimeFormat(locale || "ar-EG", { hour: "2-digit", minute: "2-digit" }).format(new Date(closesAt));
+  } catch {
+    return closesAt;
+  }
 }
