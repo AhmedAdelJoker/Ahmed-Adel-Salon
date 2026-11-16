@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import extract
+from sqlalchemy import extract, func
 from datetime import datetime, timedelta, date, time as dt_time
 from typing import Optional
 from decimal import Decimal
@@ -35,7 +35,10 @@ from app.core.working_hours import (
     normalize_working_hours,
     current_window,
     validate_working_hours,
+    closing_datetime,
 )
+from app.models.employee_time_off import EmployeeTimeOff
+from app.services.absence_service import _employee_work_days, _hire_date
 from app.services.websocket import manager
 from app.services.attendance_service import (
     attendance_policy as _attendance_policy,
@@ -88,6 +91,246 @@ def _require_employee_scope(current_user: User, employee_id: int) -> None:
     if current_user.role == "barber" and _employee_id_for_user(current_user) == employee_id:
         return
     raise HTTPException(status_code=403, detail="ليس لديك صلاحية لهذا الموظف")
+
+
+@router.get("/absence-today")
+def absence_today(db: Session = Depends(get_db), current_user: User = Depends(require_any_staff)):
+    """Live absence view for the TODAY tab.
+
+    An employee scheduled to work today who has produced zero punches is
+    "pending" while the door is still open (we are before the salon's closing
+    time) and flips to "absent" once the shop closes — the absence stays
+    active until closing, exactly as the salon asked. Employees on leave or
+    not scheduled for today are labelled accordingly and never count as
+    absent.
+    """
+    today = salon_now().date()
+    now = salon_now()
+
+    settings = db.query(BusinessSettings).first()
+    wh = normalize_working_hours(getattr(settings, "working_hours", None)) if settings else {}
+    today_key = day_key(today)
+    cfg = wh.get(today_key) or {}
+    day_open = bool(cfg.get("is_open"))
+    closes_at = closing_datetime(today, cfg) if day_open else None
+    day_ended = bool(closes_at is not None and now >= closes_at)
+
+    leaves_today = {
+        r[0]
+        for r in db.query(EmployeeTimeOff.employee_id)
+        .filter(EmployeeTimeOff.off_date == today)
+        .all()
+    }
+    approved_leaves = (
+        db.query(LeaveRequest)
+        .filter(
+            LeaveRequest.start_date <= today,
+            LeaveRequest.end_date >= today,
+            LeaveRequest.status == "approved",
+        )
+        .all()
+    )
+    leaves_today.update(r.employee_id for r in approved_leaves)
+
+    punched_today = {
+        r[0]
+        for r in db.query(EmployeePresenceLog.employee_id)
+        .filter(func.date(EmployeePresenceLog.created_at) == today)
+        .distinct()
+        .all()
+    }
+
+    employees = db.query(Employee).filter(Employee.is_active == True).all()
+    rows = []
+    for emp in employees:
+        hire = _hire_date(emp)
+        scheduled = today.weekday() in _employee_work_days(emp)
+        if hire is not None and today < hire:
+            scheduled = False
+        if not scheduled:
+            state = "off"
+        elif emp.id in leaves_today:
+            state = "leave"
+        elif emp.id in punched_today:
+            state = "present"
+        elif not day_open or not day_ended:
+            # Salon closed today, or still before closing → not yet "absent".
+            state = "pending"
+        else:
+            state = "absent"
+        rows.append(
+            {
+                "employee_id": emp.id,
+                "employee_name": emp.full_name,
+                "scheduled": scheduled,
+                "state": state,
+            }
+        )
+
+    return {
+        "day_open": day_open,
+        "day_ended": day_ended if day_open else None,
+        "closes_at": closes_at.isoformat() if closes_at else None,
+        "rows": rows,
+    }
+
+
+@router.get("/month-register")
+def month_register(
+    year: int = Query(..., ge=2000, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """Per-day attendance register for the archive month view.
+
+    For every day of the requested month (up to today) the endpoint reports
+    scheduled staff, who punched, who was late, who was on leave and who was
+    absent — with punch times and penalty impact per employee. Days where the
+    salon is closed and days in the future are returned as closed/placeholder
+    rows so the calendar renders a full month grid.
+    """
+    import calendar as _calendar
+
+    today = salon_now().date()
+    days_in_month = _calendar.monthrange(year, month)[1]
+    settings = db.query(BusinessSettings).first()
+    wh = normalize_working_hours(getattr(settings, "working_hours", None)) if settings and settings.working_hours else {}
+    closed_keys = {k for k, v in wh.items() if v and v.get("is_open") is False}
+
+    month_start = datetime(year, month, 1)
+    month_end = datetime(year, month, days_in_month, 23, 59, 59)
+
+    punches = (
+        db.query(EmployeePresenceLog)
+        .filter(EmployeePresenceLog.created_at >= month_start, EmployeePresenceLog.created_at <= month_end)
+        .all()
+    )
+    penalties = (
+        db.query(AttendancePenalty)
+        .filter(AttendancePenalty.date >= date(year, month, 1), AttendancePenalty.date <= date(year, month, days_in_month))
+        .all()
+    )
+    penalty_map: dict[tuple[int, date], "AttendancePenalty"] = {
+        (p.employee_id, p.date): p for p in penalties
+    }
+
+    # Time-off (admin-recorded single days) and approved HR leaves both put a
+    # person out of the salon that day — neither counts as absence.
+    time_offs = (
+        db.query(EmployeeTimeOff)
+        .filter(EmployeeTimeOff.off_date >= date(year, month, 1), EmployeeTimeOff.off_date <= date(year, month, days_in_month))
+        .all()
+    )
+    leave_days: set[tuple[int, date]] = {(r.employee_id, r.off_date) for r in time_offs}
+    for lr in (
+        db.query(LeaveRequest)
+        .filter(
+            LeaveRequest.status == "approved",
+            LeaveRequest.start_date <= date(year, month, days_in_month),
+            LeaveRequest.end_date >= date(year, month, 1),
+        )
+        .all()
+    ):
+        cursor = max(lr.start_date, date(year, month, 1))
+        last = min(lr.end_date, date(year, month, days_in_month))
+        while cursor <= last:
+            leave_days.add((lr.employee_id, cursor))
+            cursor += timedelta(days=1)
+
+    employees = db.query(Employee).filter(Employee.is_active == True).all()
+    employees = [e for e in employees if (_hire_date(e) or date(1900, 1, 1)) <= date(year, month, days_in_month)]
+
+    days = []
+    totals = {"present": 0, "absent": 0, "late": 0, "leave": 0, "penalty_amount": 0.0}
+    for day in range(1, days_in_month + 1):
+        d = date(year, month, day)
+        if d > today:
+            days.append({
+                "date": d.isoformat(), "weekday": d.weekday(),
+                "closed": True, "future": True,
+                "present": 0, "absent": 0, "late": 0, "leave": 0, "scheduled": 0,
+                "penalty_amount": 0.0, "rows": [],
+            })
+            continue
+
+        closed = day_key(d) in closed_keys
+        day_punches: dict[int, list[EmployeePresenceLog]] = {}
+        for p in punches:
+            if p.created_at.date() == d:
+                day_punches.setdefault(p.employee_id, []).append(p)
+
+        rows = []
+        counts = {"present": 0, "absent": 0, "late": 0, "leave": 0, "scheduled": 0}
+        day_penalty_total = 0.0
+        for emp in employees:
+            if d.weekday() not in _employee_work_days(emp):
+                continue
+            if _hire_date(emp) and d < _hire_date(emp):
+                continue
+            counts["scheduled"] += 1
+            pen = penalty_map.get((emp.id, d))
+            pen_amount = float(pen.penalty_amount or 0) if pen else 0.0
+            day_penalty_total += pen_amount
+            if (emp.id, d) in leave_days:
+                counts["leave"] += 1
+                rows.append({
+                    "employee_id": emp.id,
+                    "employee_name": emp.full_name,
+                    "state": "leave",
+                    "in_time": None, "out_time": None,
+                    "late_minutes": 0, "penalty_amount": 0.0,
+                })
+                continue
+            logs = day_punches.get(emp.id)
+            if not logs:
+                counts["absent"] += 1
+                rows.append({
+                    "employee_id": emp.id,
+                    "employee_name": emp.full_name,
+                    "state": "absent",
+                    "in_time": None, "out_time": None,
+                    "late_minutes": int(pen.late_minutes or 0) if pen else 0,
+                    "penalty_amount": pen_amount,
+                })
+                continue
+            ins = [p for p in logs if p.status == "in"]
+            outs = [p for p in logs if p.status == "out"]
+            first_in = min((p.created_at for p in ins), default=None) if ins else None
+            last_out = max((p.created_at for p in outs), default=None) if outs else None
+            late_min = sum(int(p.late_minutes or 0) for p in ins)
+            if late_min:
+                counts["late"] += 1
+            counts["present"] += 1
+            rows.append({
+                "employee_id": emp.id,
+                "employee_name": emp.full_name,
+                "state": "late" if late_min else "present",
+                "in_time": first_in.isoformat() if first_in else None,
+                "out_time": last_out.isoformat() if last_out else None,
+                "late_minutes": late_min,
+                "penalty_amount": pen_amount,
+            })
+
+        days.append({
+            "date": d.isoformat(), "weekday": d.weekday(),
+            "closed": closed, "future": False,
+            **counts,
+            "penalty_amount": round(day_penalty_total, 2),
+            "rows": rows,
+        })
+        for k in ("present", "absent", "late", "leave"):
+            totals[k] += counts[k]
+        totals["penalty_amount"] += day_penalty_total
+
+    totals["penalty_amount"] = round(totals["penalty_amount"], 2)
+    return {
+        "year": year,
+        "month": month,
+        "generated_at": salon_now().isoformat(),
+        "days": days,
+        "totals": totals,
+    }
 
 
 @router.get("/current")
