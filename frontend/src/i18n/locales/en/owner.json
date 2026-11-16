@@ -3428,6 +3428,22 @@
     "printMeta": "Issued {{date}} - Filter: {{filter}}",
     "printSignatureName": "Reviewed by",
     "printSignatureLine": "Signature",
-    "printTotals": "Total"
+    "printTotals": "Total",
+    "backToInventory": "Back to inventory",
+    "addAdjustment": "Add adjustment",
+    "adjustTitle": "Record stock adjustment",
+    "adjustDesc": "Difference between physical count and recorded stock, logged with a reason",
+    "adjustProduct": "Product",
+    "adjustCurrentQty": "Current stock",
+    "adjustNewQty": "Actual counted quantity",
+    "adjustNote": "Adjustment reason",
+    "adjustNotePlaceholder": "e.g. damaged or count shortfall",
+    "adjustSubmit": "Record adjustment",
+    "adjustSuccess": "Adjustment recorded",
+    "adjustNoop": "Quantity equals the current stock - nothing to adjust",
+    "adjustFailed": "Could not record the adjustment",
+    "adjustSelectProduct": "Select product",
+    "adjustQtyRequired": "Enter a positive quantity",
+    "adjustForbidden": "Recording adjustments is for owners managers and admins"
   }
 }

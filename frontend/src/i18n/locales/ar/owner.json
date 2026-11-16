@@ -3428,6 +3428,22 @@
     "printMeta": "تم الإصدار {{date}} · الفلتر: {{filter}}",
     "printSignatureName": "اسم المراجع",
     "printSignatureLine": "التوقيع",
-    "printTotals": "الإجمالي"
+    "printTotals": "الإجمالي",
+    "backToInventory": "رجوع إلى المخزون",
+    "addAdjustment": "إضافة تعديل",
+    "adjustTitle": "تسجيل تعديل مخزون",
+    "adjustDesc": "الفرق بين الجرد الفعلي والرصيد المسجل",
+    "adjustProduct": "المنتج",
+    "adjustCurrentQty": "الرصيد الحالي",
+    "adjustNewQty": "الكمية الفعلية",
+    "adjustNote": "سبب التعديل",
+    "adjustNotePlaceholder": "مثال: تالف او نقص جرد",
+    "adjustSubmit": "تسجيل التعديل",
+    "adjustSuccess": "تم تسجيل التعديل",
+    "adjustNoop": "الكمية مطابقة للرصيد الحالي - لا يوجد تعديل",
+    "adjustFailed": "تعذر تسجيل التعديل",
+    "adjustSelectProduct": "اختر المنتج",
+    "adjustQtyRequired": "ادخل كمية صحيحة اكبر من صفر",
+    "adjustForbidden": "التسجيل للملاك والمديرين والادمن فقط"
   }
 }

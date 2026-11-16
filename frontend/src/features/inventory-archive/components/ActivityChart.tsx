@@ -95,17 +95,6 @@ export function ActivityChart({
           </div>
         )}
       </div>
-
-      <div aria-hidden className="flex gap-[3px] text-center text-[8px] font-bold tabular-nums text-white/50">
-        {series.map((row) => {
-          const day = new Date(`${row.day}T00:00:00`).getDate();
-          return (
-            <span key={row.day} className="flex-1">
-              {day % 5 === 1 ? day : ""}
-            </span>
-          );
-        })}
-      </div>
     </div>
   );
 }

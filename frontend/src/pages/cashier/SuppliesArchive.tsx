@@ -12,13 +12,16 @@ import {
   Wallet,
   Receipt,
   Gift,
+  ArrowRight,
+  Plus,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
-import api, { baseURL } from "@/services/api";
+import { baseURL } from "@/services/api";
 import exportService from "@/services/exportService";
+import { useAuth } from "@/context/AuthContext";
 import { formatDate } from "@/lib/core/utils";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageShell } from "@/components/shared/PageShell";
@@ -30,6 +33,7 @@ import {
   ArchiveHero,
   ArchiveFilters,
   ArchiveTable,
+  StockAdjustDialog,
   printArchiveDocument,
   useInventoryArchiveData,
   type InventoryLog,
@@ -66,6 +70,9 @@ function presetRange(preset: Exclude<ArchivePreset, null>): { from: string; to: 
 export default function SuppliesArchive() {
   const { t } = useTranslation("owner");
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const role = String(user?.role || "").toLowerCase();
+  const isManagement = ["owner", "admin", "manager"].includes(role);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -76,6 +83,7 @@ export default function SuppliesArchive() {
   const [page, setPage] = useState(1);
   const [selectedLog, setSelectedLog] = useState<InventoryLog | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [isAdjustOpen, setIsAdjustOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   const staticBaseUrl = baseURL.replace("/api/v1", "");
@@ -235,6 +243,17 @@ export default function SuppliesArchive() {
         actions={
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <Button
+              variant="ghost"
+              size="sm"
+              className="h-10 rounded-xl border border-border bg-card px-3 text-xs"
+              onClick={() => navigate("/inventory")}
+              title={t("inventoryArchive.backToInventory")}
+              aria-label={t("inventoryArchive.backToInventory")}
+            >
+              <ArrowRight size={14} className="me-1.5" />
+              <span className="hidden md:inline">{t("inventoryArchive.backToInventory")}</span>
+            </Button>
+            <Button
               variant="outline"
               size="sm"
               className="h-10 flex-1 rounded-xl gap-2 px-3 text-xs sm:flex-none"
@@ -257,17 +276,34 @@ export default function SuppliesArchive() {
               <span className="hidden md:inline">{t("inventoryArchive.print")}</span>
             </Button>
             <Button
-              variant="primary"
+              variant="outline"
               size="sm"
-              className="h-10 flex-1 rounded-xl gap-2 px-4 text-xs sm:flex-none"
+              className="h-10 flex-1 rounded-xl gap-2 px-3 text-xs sm:flex-none"
               onClick={() => void exportCsv()}
               disabled={exporting}
               title={t("inventoryArchive.exportCsv")}
               aria-label={t("inventoryArchive.exportCsv")}
             >
-              <Download size={14} />
+              {exporting ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <Download size={14} />
+              )}
               <span className="hidden md:inline">{t("inventoryArchive.exportCsv")}</span>
             </Button>
+            {isManagement && (
+              <Button
+                variant="primary"
+                size="sm"
+                className="h-10 flex-[2] rounded-xl px-4 text-xs sm:flex-none"
+                onClick={() => setIsAdjustOpen(true)}
+                title={t("inventoryArchive.addAdjustment")}
+                aria-label={t("inventoryArchive.addAdjustment")}
+              >
+                <Plus size={14} className="me-1.5" />
+                {t("inventoryArchive.addAdjustment")}
+              </Button>
+            )}
           </div>
         }
       />
@@ -388,6 +424,11 @@ export default function SuppliesArchive() {
         </div>
       </div>
 
+      <StockAdjustDialog
+        open={isAdjustOpen}
+        onOpenChange={setIsAdjustOpen}
+        onAdjusted={() => void refresh()}
+      />
       <LogDetailDialog
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}

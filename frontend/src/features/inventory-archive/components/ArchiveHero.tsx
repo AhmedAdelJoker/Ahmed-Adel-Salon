@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { History, ArrowDown, ArrowUp, Settings, Sigma } from "lucide-react";
+import { History, Plus, Minus, Settings, TrendingUp, TrendingDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn, formatNumber } from "@/lib/core/utils";
 import { ActivityChart, type ActivitySeriesRow } from "@/features/inventory-archive/components/ActivityChart";
@@ -126,14 +126,17 @@ export function ArchiveHero({
             <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
               {t("inventoryArchive.statNet")}
             </p>
-            <div className="inline-flex items-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 backdrop-blur-sm">
-              <Sigma size={15} strokeWidth={2.2} aria-hidden />
+            <div className="inline-flex items-center gap-3 rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 backdrop-blur-sm">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15">
+                {netPositive ? (
+                  <TrendingUp size={16} strokeWidth={2.2} aria-hidden />
+                ) : (
+                  <TrendingDown size={16} strokeWidth={2.2} aria-hidden />
+                )}
+              </span>
               <span dir="ltr" className="text-xl font-black tabular-nums sm:text-2xl">
                 {summary.net >= 0 ? "+" : ""}
                 {formatNumber(summary.net)}
-              </span>
-              <span className="text-[9px] font-black uppercase tracking-[0.16em] text-white/60">
-                {netPositive ? "↑" : "↓"}
               </span>
             </div>
           </div>
@@ -152,13 +155,13 @@ export function ArchiveHero({
       {/* Bottom strip: the filter in numbers */}
       <div className="relative grid grid-cols-2 gap-2 border-t border-white/10 p-3 sm:grid-cols-4 sm:gap-3 sm:p-4">
         {stat(
-          <ArrowDown size={16} strokeWidth={2.4} />,
+          <Plus size={16} strokeWidth={2.4} />,
           t("inventoryArchive.statAdds"),
           formatNumber(summary.adds),
           "success",
         )}
         {stat(
-          <ArrowUp size={16} strokeWidth={2.4} />,
+          <Minus size={16} strokeWidth={2.4} />,
           t("inventoryArchive.statRemoves"),
           formatNumber(summary.removes),
           "danger",
@@ -170,7 +173,11 @@ export function ArchiveHero({
           "info",
         )}
         {stat(
-          <Sigma size={16} strokeWidth={2.4} />,
+          netPositive ? (
+            <TrendingUp size={16} strokeWidth={2.4} />
+          ) : (
+            <TrendingDown size={16} strokeWidth={2.4} />
+          ),
           t("inventoryArchive.statNet"),
           `${summary.net >= 0 ? "+" : ""}${formatNumber(summary.net)}`,
           netPositive ? "success" : "danger",

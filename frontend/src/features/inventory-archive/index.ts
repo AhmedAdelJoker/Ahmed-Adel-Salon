@@ -27,5 +27,6 @@ export type { ActivitySeriesRow } from "./components/ActivityChart";
 export { ArchiveFilters } from "./components/ArchiveFilters";
 export type { ArchiveTypeValue, ArchivePreset } from "./components/ArchiveFilters";
 export { ArchiveTable } from "./components/ArchiveTable";
+export { StockAdjustDialog } from "./components/StockAdjustDialog";
 export { buildArchivePrintHtml, printArchiveDocument } from "./print";
 export { useInventoryArchiveData } from "./hooks/useInventoryArchiveData";
