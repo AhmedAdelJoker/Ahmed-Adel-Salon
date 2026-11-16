@@ -29,12 +29,17 @@ export function useExpensesData(isOwner: boolean) {
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  // The page opens on the CURRENT SALON MONTH — everything older lives in
+  // /expenses/archive (the ledger tab stays focused on the live month).
+  const [dateFrom, setDateFrom] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split("T")[0];
+  });
+  const [dateTo, setDateTo] = useState(() => new Date().toISOString().split("T")[0]);
   const [paymentFilter, setPaymentFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sort, setSort] = useState<ExpenseSort>("-expense_date");
-  const [quickRange, setQuickRange] = useState<ExpenseQuickRange>("all");
+  const [quickRange, setQuickRange] = useState<ExpenseQuickRange>("thisMonth");
   const [formData, setFormData] = useState<ExpenseFormData>({
     title: "", description: "", amount: "", category: "أخرى",
     payment_method: "cash", expense_date: new Date().toISOString().split("T")[0],
@@ -368,7 +373,13 @@ tfoot td{border-top:2px solid #18181b;font-weight:900}
   const totalAmount = expenseRows.reduce((s, e) => s + Number(e.amount || 0), 0);
   const pendingTotal = Number(summary?.pending_total ?? 0);
   const pendingCount = Number(summary?.pending_count ?? 0);
-  const hasActiveFilters = categoryFilter !== "all" || paymentFilter !== "all" || statusFilter !== "all" || !!dateFrom || !!dateTo || !!debouncedSearch || quickRange !== "all";
+  // Default view = current salon month; treat exactly the default window as
+  // "no filters set", everything else as an active filter.
+  const _now = new Date();
+  const _todayIso = _now.toISOString().split("T")[0];
+  const _firstIso = new Date(_now.getFullYear(), _now.getMonth(), 1).toISOString().split("T")[0];
+  const datesAreDefault = dateFrom === _firstIso && dateTo === _todayIso;
+  const hasActiveFilters = categoryFilter !== "all" || paymentFilter !== "all" || statusFilter !== "all" || !!debouncedSearch || !datesAreDefault;
 
   return {
     expenses, summary, loading, currentPage, setCurrentPage, totalCount, totalPages, expenseRows, categoryData, paymentData, totalAmount, pendingTotal, pendingCount, hasActiveFilters,
