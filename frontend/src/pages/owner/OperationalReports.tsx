@@ -4,17 +4,15 @@ import {
   ArrowDown,
   ArrowUp,
   Award,
-  BarChart3,
   Calendar,
   Clock,
   Download,
   History,
-  Printer,
+  Receipt,
   RefreshCw,
   Scissors,
   Search,
   Sparkles,
-  TrendingDown,
   TrendingUp,
   Users,
   Wallet,
@@ -47,11 +45,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import AIInsights from "@/components/AIInsights";
-import { PageHeader, ContentPanel, SkeletonCard } from "@/components/shared/PremiumUI";
+import { ContentPanel, SkeletonCard } from "@/components/shared/PremiumUI";
 import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import {
   ChartCard,
-  CurrencyStatCard,
   ProgressBar,
   StatCard as StatCardDisplay,
 } from "@/components/shared/DisplayComponents";
@@ -62,7 +59,7 @@ import {
   compactTick,
   formatSignedPct,
 } from "@/features/financial-reports";
-import { ReportsNav } from "@/features/reports";
+import { OperationalHero } from "@/features/reports";
 import {
   useOperationalReports,
   type OpTabId,
@@ -208,143 +205,83 @@ export default function OperationalReports() {
 
   return (
     <div className="erp-page-container space-y-6 pb-16">
-      <ReportsNav />
-      <PageHeader
-        title={t("opRep.title")}
-        subtitle={t("opRep.subtitle")}
-        badge={t("opRep.badge")}
-        icon={BarChart3}
-        actions={
-          <div className="flex w-full flex-col gap-3 print:hidden xl:w-auto">
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("opRep.filters.quickRanges")}>
-              {PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => applyPreset(p.id)}
-                  aria-pressed={preset === p.id}
-                  className={cn(
-                    "h-9 rounded-xl border px-4 text-[11px] font-black transition-all",
-                    preset === p.id
-                      ? "border-primary bg-primary text-white shadow-lg shadow-primary/20"
-                      : "border-border bg-card text-muted hover:border-primary/40 hover:text-main",
-                  )}
-                >
-                  {t(p.label)}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-card p-2 shadow-sm xl:flex-none">
-                <label className="flex items-center gap-2 px-2">
-                  <Calendar size={14} className="shrink-0 text-muted" />
-                  <span className="sr-only">{t("opRep.filters.from")}</span>
-                  <input
-                    type="date"
-                    value={startDate}
-                    max={endDate}
-                    onChange={(e) => {
-                      setStartDate(e.target.value);
-                    }}
-                    aria-label={t("opRep.filters.from")}
-                    className="w-32 bg-transparent text-[11px] font-black tabular-nums text-main outline-none"
-                  />
-                </label>
-                <span className="h-5 w-px bg-border" aria-hidden="true" />
-                <label className="flex items-center gap-2 px-2">
-                  <Calendar size={14} className="shrink-0 text-muted" />
-                  <span className="sr-only">{t("opRep.filters.to")}</span>
-                  <input
-                    type="date"
-                    value={endDate}
-                    min={startDate}
-                    onChange={(e) => {
-                      setEndDate(e.target.value);
-                    }}
-                    aria-label={t("opRep.filters.to")}
-                    className="w-32 bg-transparent text-[11px] font-black tabular-nums text-main outline-none"
-                  />
-                </label>
-              </div>
-              <Button onClick={fetchData} loading={refreshing} className="h-11 gap-2 px-6 text-xs font-black">
-                <RefreshCw size={15} /> {t("opRep.filters.refresh")}
-              </Button>
-              <Button onClick={handlePrint} variant="outline" className="h-11 gap-2 px-5 text-xs font-black print:hidden">
-                <Printer size={15} /> {t("opRep.filters.print")}
-              </Button>
-              <label className="flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-[11px] font-black text-muted print:hidden">
-                <Switch checked={autoRefresh} onCheckedChange={setAutoRefresh} aria-label={t("opRep.filters.autoSwitch")} />
-                {t("opRep.filters.auto")}
-              </label>
-            </div>
-            <p className="text-[10px] font-bold tabular-nums text-muted">
-              {t("opRep.filters.lastUpdated", { time: lastUpdated.toLocaleString(locale, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true }) })}
-              {financialMetrics.prevRange
-                ? t("opRep.filters.compare", { from: financialMetrics.prevRange.from, to: financialMetrics.prevRange.to })
-                : ""}
-            </p>
-          </div>
-        }
+      <OperationalHero
+        revenue={financialMetrics.income}
+        net={financialMetrics.net}
+        expenses={financialMetrics.expenses}
+        marginPct={margin}
+        growthIncome={financialMetrics.growth.income}
+        growthNet={financialMetrics.growth.net}
+        growthExpenses={financialMetrics.growth.expenses}
+        isFetching={refreshing}
+        onRefresh={fetchData}
+        onPrint={handlePrint}
       />
 
+      {/* Filter deck — presets, dates, auto-refresh */}
+      <section className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("opRep.filters.quickRanges")}>
+            {PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => applyPreset(p.id)}
+                aria-pressed={preset === p.id}
+                className={cn(
+                  "h-9 rounded-xl border px-4 text-[11px] font-black transition-all",
+                  preset === p.id
+                    ? "border-primary bg-primary text-white shadow-lg shadow-primary/20"
+                    : "border-border bg-card text-muted hover:border-primary/40 hover:text-main",
+                )}
+              >
+                {t(p.label)}
+              </button>
+            ))}
+          </div>
+          <p className="text-[10px] font-bold tabular-nums text-muted">
+            {t("opRep.filters.lastUpdated", { time: lastUpdated.toLocaleString(locale, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true }) })}
+            {financialMetrics.prevRange
+              ? t("opRep.filters.compare", { from: financialMetrics.prevRange.from, to: financialMetrics.prevRange.to })
+              : ""}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-soft/40 p-2 xl:flex-none">
+            <label className="flex items-center gap-2 px-2">
+              <Calendar size={14} className="shrink-0 text-muted" />
+              <span className="sr-only">{t("opRep.filters.from")}</span>
+              <input
+                type="date"
+                value={startDate}
+                max={endDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                aria-label={t("opRep.filters.from")}
+                className="w-32 bg-transparent text-[11px] font-black tabular-nums text-main outline-none"
+              />
+            </label>
+            <span className="h-5 w-px bg-border" aria-hidden="true" />
+            <label className="flex items-center gap-2 px-2">
+              <Calendar size={14} className="shrink-0 text-muted" />
+              <span className="sr-only">{t("opRep.filters.to")}</span>
+              <input
+                type="date"
+                value={endDate}
+                min={startDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                aria-label={t("opRep.filters.to")}
+                className="w-32 bg-transparent text-[11px] font-black tabular-nums text-main outline-none"
+              />
+            </label>
+          </div>
+          <label className="flex h-11 items-center gap-2 rounded-xl border border-border bg-soft/40 px-4 text-[11px] font-black text-muted">
+            <Switch checked={autoRefresh} onCheckedChange={setAutoRefresh} aria-label={t("opRep.filters.autoSwitch")} />
+            {t("opRep.filters.auto")}
+          </label>
+        </div>
+      </section>
+
       <div data-stats-grid="true">
-        <CurrencyStatCard
-          label={t("opRep.stats.netProfit")}
-          value={financialMetrics.net}
-          icon={Wallet}
-          variant="primary"
-          trend={
-            financialMetrics.growth.net === null
-              ? undefined
-              : financialMetrics.growth.net >= 0
-                ? "positive"
-                : "negative"
-          }
-          trendValue={
-            financialMetrics.growth.net === null
-              ? undefined
-              : formatSignedPct(financialMetrics.growth.net)
-          }
-          hint={t("opRep.stats.netHint", { pct: margin.toFixed(1) })}
-        />
-        <CurrencyStatCard
-          label={t("opRep.stats.income")}
-          value={financialMetrics.income}
-          icon={TrendingUp}
-          variant="success"
-          trend={
-            financialMetrics.growth.income === null
-              ? undefined
-              : financialMetrics.growth.income >= 0
-                ? "positive"
-                : "negative"
-          }
-          trendValue={
-            financialMetrics.growth.income === null
-              ? undefined
-              : formatSignedPct(financialMetrics.growth.income)
-          }
-          hint={t("opRep.stats.incomeHint", { count: financialMetrics.timeline.length })}
-        />
-        <CurrencyStatCard
-          label={t("opRep.stats.expenses")}
-          value={financialMetrics.expenses}
-          icon={TrendingDown}
-          variant="danger"
-          trend={
-            financialMetrics.growth.expenses === null
-              ? undefined
-              : financialMetrics.growth.expenses > 0
-                ? "negative"
-                : "positive"
-          }
-          trendValue={
-            financialMetrics.growth.expenses === null
-              ? undefined
-              : formatSignedPct(financialMetrics.growth.expenses)
-          }
-          hint={t("opRep.stats.expensesHint", { count: financialMetrics.categories.length })}
-        />
         <StatCardDisplay
           label={t("opRep.stats.services")}
           value={formatNumber(operationalMetrics.totalServices)}
@@ -364,16 +301,44 @@ export default function OperationalReports() {
           }
           hint={t("opRep.stats.servicesHint", { customers: formatNumber(operationalMetrics.totalCustomers), invoices: formatNumber(operationalMetrics.totalInvoices) })}
         />
+        <StatCardDisplay
+          label={t("opRep.stats.customers")}
+          value={formatNumber(operationalMetrics.totalCustomers)}
+          icon={Users}
+          variant="warning"
+          trend={
+            operationalMetrics.growth.customers === null
+              ? undefined
+              : operationalMetrics.growth.customers >= 0
+                ? "positive"
+                : "negative"
+          }
+          trendValue={
+            operationalMetrics.growth.customers === null
+              ? undefined
+              : formatSignedPct(operationalMetrics.growth.customers)
+          }
+          hint={t("opRep.stats.customersHint")}
+        />
+        <StatCardDisplay
+          label={t("opRep.stats.invoices")}
+          value={formatNumber(operationalMetrics.totalInvoices)}
+          icon={Receipt}
+          variant="secondary"
+        />
+        <StatCardDisplay
+          label={t("opRep.stats.avgTicket")}
+          value={formatCurrency(operationalMetrics.avgTicket || 0)}
+          icon={Wallet}
+          variant="success"
+          hint={t("opRep.stats.avgTicketHint")}
+        />
       </div>
-
-      <p className="rounded-xl border border-border/60 bg-soft/40 px-4 py-2 text-[10px] font-bold text-muted print:hidden">
-        {t("reportsHub.noProfitHint")}
-      </p>
 
       <div
         className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-sm print:hidden"
         role="tablist"
-        aria-label="أقسام التقارير التشغيلية"
+        aria-label={t("opRep.tabsAria")}
       >
         {TABS.map((tab) => (
           <button
@@ -390,7 +355,7 @@ export default function OperationalReports() {
             )}
           >
             <tab.icon size={15} />
-            {tab.label}
+            {t(tab.label)}
           </button>
         ))}
       </div>

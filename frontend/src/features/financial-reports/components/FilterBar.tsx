@@ -1,5 +1,4 @@
-import { Calendar, Printer, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Calendar } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/core/utils";
 import { PRESETS } from "@/features/financial-reports/constants";
@@ -14,14 +13,11 @@ export interface FilterBarProps {
   preset: PresetId;
   lastUpdated: Date;
   prevRange: FinancialsState["prevRange"];
-  refreshing: boolean;
   autoRefresh: boolean;
   setFromDate: (v: string) => void;
   setToDate: (v: string) => void;
   setAutoRefresh: (v: boolean) => void;
   applyPreset: (id: PresetId) => void;
-  fetchFinancials: () => void;
-  onPrint: () => void;
 }
 
 export function FilterBar({
@@ -30,14 +26,11 @@ export function FilterBar({
   preset,
   lastUpdated,
   prevRange,
-  refreshing,
   autoRefresh,
   setFromDate,
   setToDate,
   setAutoRefresh,
   applyPreset,
-  fetchFinancials,
-  onPrint,
 }: FilterBarProps) {
   const { t, i18n } = useTranslation("owner");
   const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
@@ -94,17 +87,6 @@ export function FilterBar({
               />
             </label>
           </div>
-          <Button onClick={fetchFinancials} loading={refreshing} className="h-10 gap-2 px-5 text-xs font-black">
-            <RefreshCw size={15} /> {t("finFeat.filter.refresh")}
-          </Button>
-          <Button
-            onClick={onPrint}
-            variant="outline"
-            className="h-10 gap-2 px-4 text-xs font-black"
-            title={t("finFeat.filter.printTitle")}
-          >
-            <Printer size={15} /> {t("finFeat.filter.print")}
-          </Button>
           <label className="flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-3 text-[11px] font-black text-muted">
             <Switch checked={autoRefresh} onCheckedChange={setAutoRefresh} aria-label={t("finFeat.filter.autoSwitch")} />
             {t("finFeat.filter.auto")}

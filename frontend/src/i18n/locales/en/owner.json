@@ -460,7 +460,13 @@
       "margin": "Profit margin",
       "positiveGain": "Positive performance",
       "needsReview": "Needs review",
-      "deltaHint": "Δ {{delta}} percentage points vs the previous period"
+      "deltaHint": "Δ {{delta}} percentage points vs the previous period",
+      "avgTicket": "Avg invoice",
+      "avgTicketHint": "Average collected invoice value in the period",
+      "expenseRatio": "Expense ÷ revenue",
+      "expenseRatioHint": "Expenses as a share of revenue",
+      "expenseItems": "Expense items",
+      "expenseItemsHint": "Recorded expense line items in the period"
     },
     "cat": {
       "salaries": "Salaries",
@@ -644,7 +650,12 @@
       "expenses": "Total expenses",
       "expensesHint": "{{count}} categorized cost items",
       "services": "Services executed",
-      "servicesHint": "{{customers}} customers • {{invoices}} invoices"
+      "servicesHint": "{{customers}} customers • {{invoices}} invoices",
+      "customers": "Unique customers",
+      "customersHint": "Distinct customers in the period",
+      "invoices": "Collected invoices",
+      "avgTicket": "Avg invoice",
+      "avgTicketHint": "Revenue ÷ invoice count"
     },
     "tabsAria": "Operational report sections",
     "financeChart": {
@@ -2631,7 +2642,9 @@
     "quickPayrollDesc": "Earnings and bonuses",
     "quickAttendance": "Attendance",
     "quickAttendanceDesc": "Discipline and its effect on incentives",
-    "pageLocaleLabel": "Page"
+    "pageLocaleLabel": "Page",
+    "subtitle": "A complete view of every employee's sales, commissions and service output — straight from real invoices and payroll rules",
+    "vsPrev": "vs previous period"
   },
   "attendance": {
     "selectEmployee": "Select an employee first",
@@ -2876,7 +2889,7 @@
     "absenceListTitle": "Today's absences",
     "notRecordedYet": "Not yet",
     "absentToday": "Absent",
-    "absentUntilClose": "Absence stays flagged until the salon closes ({time})",
+    "absentUntilClose": "Absence stays flagged until the salon closes ({{time}})",
     "dayEndedAbsent": "Day ended with no punch — counts as absence",
     "onLeaveToday": "On leave today",
     "pendingHint": "No finalized absence yet — late arrivals can still be recorded before closing",
@@ -3491,21 +3504,10 @@
     "periodLastMonth": "Last month"
   },
   "reportsHub": {
-    "label": "Reports hub",
-    "navAria": "Reports navigation",
-    "navOps": "Operational",
-    "navFinance": "Financial",
-    "navEmployees": "Employees",
     "noProfitHint": "This is net cash movement — manual deposits/withdrawals are excluded from revenue and expenses",
-    "prevPeriod": "vs {{from}} → {{to}}",
-    "prevSales": "Previous: {{amount}}",
     "drillTitle": "Employee invoices",
     "drillSubtitle": "{{name}}'s sales within the selected period",
     "drillLoadFailed": "Could not load employee invoices",
-    "drillInvoice": "Invoice no.",
-    "drillTotal": "Total",
-    "drillDate": "Date",
-    "drillItems": "Items",
     "drillNoData": "No invoices for this employee in this period",
     "drillOpen": "Open employee detail",
     "printReport": "Print report"

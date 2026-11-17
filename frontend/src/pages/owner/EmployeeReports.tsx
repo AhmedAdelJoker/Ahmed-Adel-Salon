@@ -2,15 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   BarChart3,
-  BadgeDollarSign,
   Briefcase,
   CalendarDays,
-  Download,
-  Printer,
   Receipt,
   RefreshCw,
   Search,
-  TrendingUp,
   Trophy,
   UserCheck,
   Users,
@@ -42,8 +38,8 @@ import {
   SYSTEM_LINKS,
   LINK_COLORS,
   PRESET_OPTIONS,
-  ReportsNav,
   EmployeeInvoiceDialog,
+  EmployeeHero,
   firstDayOfMonth,
   presetRange,
   todayKey,
@@ -121,10 +117,15 @@ export default function EmployeeReports() {
   const rows = data?.items || [];
   const summary = data?.summary;
   const topRows = topData?.items || [];
+  const totalSales = Number(summary?.total_sales || 0);
+  const shareOf = (sales: number) =>
+    totalSales > 0 ? Math.min(100, Math.round((Number(sales || 0) / totalSales) * 100)) : 0;
   const totalPages = Math.max(1, Math.ceil((data?.total || 0) / PAGE_SIZE));
   const avgPerEmployee =
     summary?.avg_sales_per_employee ??
     (data?.total ? Number(summary?.total_sales || 0) / data.total : 0);
+  const totalInvoices = Number(summary?.total_invoices || 0);
+  const avgInvoice = totalInvoices > 0 ? totalSales / totalInvoices : 0;
 
   const applyPreset = useCallback((p: Exclude<ReportPreset, "custom">) => {
     const range = presetRange(p);
@@ -181,90 +182,20 @@ export default function EmployeeReports() {
 
   return (
     <div className="erp-page space-y-4 sm:space-y-6 pb-10">
-      <ReportsNav />
-      {/* Hero — identity + headline totals + actions */}
-      <PremiumCard
-        noPadding
-        className="relative overflow-hidden border-0 bg-gradient-to-br from-primary to-primary-strong text-white"
-      >
-        <div className="absolute -left-16 -top-16 h-48 w-48 rounded-full bg-white/10 pointer-events-none" />
-        <div className="absolute -bottom-20 right-1/4 h-40 w-40 rounded-full bg-white/5 pointer-events-none" />
-        <div className="relative p-5 sm:p-6 space-y-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="h-12 w-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-                <BadgeDollarSign size={22} />
-              </div>
-              <div className="min-w-0">
-                <span className="inline-flex items-center rounded-full bg-white/15 border border-white/20 px-3 py-1 text-[10px] font-black tracking-widest">
-                  {t("empReports.operationalReports")}
-                </span>
-                <h1 className="mt-2 text-xl sm:text-2xl font-black leading-tight">
-                  {t("empReports.employeeReportsTitle")}
-                </h1>
-                <p className="mt-1 text-xs font-bold text-white/70">
-                  {t("empReports.rangeLabel", { from: fromDate, to: toDate, total: formatNumber(data?.total || 0) })}
-                  {isFetching && !isLoading && t("empReports.updating")}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Button
-                onClick={handleExport}
-                disabled={!rows.length || exporting}
-                className="h-11 rounded-xl px-4 font-black bg-white text-primary hover:bg-white/90"
-              >
-                {exporting ? (
-                  <RefreshCw size={16} className="ms-1.5 animate-spin" />
-                ) : (
-                  <Download size={16} className="ms-1.5" />
-                )}
-                {t("empReports.exportCsv")}
-              </Button>
-              <Button
-                onClick={() => window.print()}
-                variant="outline"
-                className="h-11 w-11 rounded-xl p-0 border-white/20 bg-white/15 text-white hover:bg-white/25 print:hidden"
-                title={t("reportsHub.printReport")}
-                aria-label={t("reportsHub.printReport")}
-              >
-                <Printer size={18} />
-              </Button>
-              <Button
-                onClick={() => refetch()}
-                disabled={isFetching}
-                className="h-11 w-11 rounded-xl p-0 bg-white/15 text-white border border-white/20 hover:bg-white/25 print:hidden"
-              >
-                <RefreshCw size={18} className={isFetching ? "animate-spin" : ""} />
-              </Button>
-            </div>
-          </div>
-          <div className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-8">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[10px] font-black text-white/70 uppercase tracking-widest">
-                <TrendingUp size={12} /> {t("empReports.totalSales")}
-              </div>
-              <div className="mt-1 text-3xl sm:text-4xl font-black tabular-nums truncate">
-                {formatCurrency(Number(summary?.total_sales || 0))}
-              </div>
-              {prevRange && prevData?.summary && Number(prevData.summary.total_sales || 0) > 0 && (
-                <p className="mt-1 text-[10px] font-bold text-white/70">
-                  {t("reportsHub.prevSales", { amount: formatCurrency(Number(prevData.summary.total_sales || 0)) })}
-                </p>
-              )}
-            </div>
-            <div className="hidden sm:block w-px self-stretch bg-white/20 shrink-0" />
-            <div className="min-w-0">
-              <div className="text-[10px] font-black text-white/70 uppercase tracking-widest">
-                {t("empReports.totalCommissions")}
-              </div>
-              <div className="mt-1 text-xl sm:text-2xl font-black tabular-nums truncate">
-                {formatCurrency(Number(summary?.total_commission || 0))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </PremiumCard>
+      {/* Hero — command band: identity + headline totals + actions */}
+      <EmployeeHero
+        totalSales={Number(summary?.total_sales || 0)}
+        totalCommissions={Number(summary?.total_commission || 0)}
+        totalInvoices={Number(summary?.total_invoices || 0)}
+        previousSales={Number(prevData?.summary?.total_sales || 0)}
+        employeesCount={Number(summary?.employee_count || data?.total || 0)}
+        isFetching={isFetching}
+        exporting={exporting}
+        hasRows={rows.length > 0}
+        onExport={handleExport}
+        onPrint={() => window.print()}
+        onRefresh={() => refetch()}
+      />
 
       {/* Error State */}
       {error && !isLoading && (
@@ -352,7 +283,7 @@ export default function EmployeeReports() {
         </div>
       </PremiumCard>
 
-      {/* KPIs — no overlap with hero totals */}
+      {/* KPIs — deepens the hero, no duplication with it */}
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatCard
           label={t("empReports.employeesCount")}
@@ -369,10 +300,10 @@ export default function EmployeeReports() {
           delay={0.05}
         />
         <StatCard
-          label={t("empReports.invoicesCount")}
-          value={formatNumber(summary?.total_invoices || 0)}
+          label={t("empReports.avgInvoice")}
+          value={formatCurrency(avgInvoice)}
           icon={Receipt}
-          variant="secondary"
+          variant="success"
           delay={0.1}
         />
         <StatCard
@@ -493,8 +424,15 @@ export default function EmployeeReports() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="px-4 py-4 sm:px-5 font-black text-success">
-                        {formatCurrency(row.sales)}
+                      <TableCell className="px-4 py-4 sm:px-5">
+                        <div className="font-black text-success">{formatCurrency(row.sales)}</div>
+                        <div className="mt-1.5 flex h-1 w-24 items-center overflow-hidden rounded-full bg-soft">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-primary to-primary-strong"
+                            style={{ width: `${shareOf(row.sales)}%` }}
+                          />
+                        </div>
+                        <div className="mt-1 text-[9px] font-bold text-muted tabular-nums">{shareOf(row.sales)}%</div>
                       </TableCell>
                       <TableCell className="px-4 py-4 sm:px-5">
                         <div className="font-black text-warning">{formatCurrency(row.commission)}</div>
@@ -569,6 +507,9 @@ export default function EmployeeReports() {
                           <div className="text-[9px] font-black text-muted uppercase">{t("empReports.thSales")}</div>
                           <div className="text-sm font-black text-success">
                             {formatCurrency(row.sales)}
+                          </div>
+                          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-success/15">
+                            <div className="h-full rounded-full bg-success/60" style={{ width: `${shareOf(row.sales)}%` }} />
                           </div>
                         </div>
                         <div className="rounded-xl bg-warning-soft border border-warning/20 p-3">

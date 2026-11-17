@@ -17,7 +17,6 @@ import {
 
 
 
-  Banknote,
 
 
 
@@ -171,7 +170,6 @@ import {
 
 
 
-  PageHeader,
 
 
 
@@ -240,6 +238,7 @@ import {
 
 
 } from "@/features/financial-reports";
+import { FinancialHero } from "@/features/reports";
 
 
 
@@ -839,26 +838,17 @@ export default function FinancialReports() {
 
 
 
-      <PageHeader
-
-
-
-        title={t("finRep.title")}
-
-
-
-        subtitle={t("finRep.subtitle")}
-
-
-
-        badge={t("finRep.badge")}
-
-
-
-        icon={Banknote}
-
-
-
+      <FinancialHero
+        revenue={financials.revenue}
+        net={financials.netProfit}
+        expenses={financials.expenses}
+        marginPct={financials.margin}
+        growthRevenue={financials.growth.revenue}
+        growthNet={financials.growth.net}
+        growthExpenses={financials.growth.expenses}
+        isFetching={refreshing}
+        onRefresh={() => fetchFinancials()}
+        onPrint={handlePrint}
       />
 
 
@@ -891,7 +881,6 @@ export default function FinancialReports() {
 
 
 
-        refreshing={refreshing}
 
 
 
@@ -912,16 +901,6 @@ export default function FinancialReports() {
 
 
         applyPreset={applyPreset}
-
-
-
-        fetchFinancials={fetchFinancials}
-
-
-
-        onPrint={handlePrint}
-
-
 
       />
 

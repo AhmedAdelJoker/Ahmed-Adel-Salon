@@ -460,7 +460,13 @@
       "margin": "هامش الربح",
       "positiveGain": "أداء موجب",
       "needsReview": "يحتاج مراجعة",
-      "deltaHint": "Δ {{delta}} نقطة مئوية عن الفترة السابقة"
+      "deltaHint": "Δ {{delta}} نقطة مئوية عن الفترة السابقة",
+      "avgTicket": "متوسط الفاتورة",
+      "avgTicketHint": "متوسط قيمة الفاتورة المحصلة في الفترة",
+      "expenseRatio": "المصروف ÷ الإيراد",
+      "expenseRatioHint": "نسبة المصروفات من الإيرادات في الفترة",
+      "expenseItems": "بنود المصروف",
+      "expenseItemsHint": "عدد بنود المصروف المسجلة في الفترة"
     },
     "cat": {
       "salaries": "رواتب",
@@ -644,7 +650,12 @@
       "expenses": "إجمالي المصروفات",
       "expensesHint": "{{count}} بند تكلفة مصنف",
       "services": "الخدمات المنفذة",
-      "servicesHint": "{{customers}} عميل • {{invoices}} فاتورة"
+      "servicesHint": "{{customers}} عميل • {{invoices}} فاتورة",
+      "customers": "عملاء مميزون",
+      "customersHint": "عملاء فريدون في الفترة",
+      "invoices": "الفواتير المحصّلة",
+      "avgTicket": "متوسط الفاتورة",
+      "avgTicketHint": "الإيراد ÷ عدد الفواتير"
     },
     "tabsAria": "أقسام التقارير التشغيلية",
     "financeChart": {
@@ -2631,7 +2642,9 @@
     "quickPayrollDesc": "المستحقات والمكافآت",
     "quickAttendance": "الحضور",
     "quickAttendanceDesc": "الانضباط وتأثيره على الحافز",
-    "pageLocaleLabel": "الصفحة"
+    "pageLocaleLabel": "الصفحة",
+    "subtitle": "نظرة شاملة على مبيعات وأرباح وأداء كل موظف — من الفواتير الحقيقية وبالعمولات المطبقة في نظام الرواتب",
+    "vsPrev": "مقارنة بالفترة السابقة"
   },
   "attendance": {
     "selectEmployee": "اختر الموظف أولًا",
@@ -2876,7 +2889,7 @@
     "absenceListTitle": "غياب اليوم",
     "notRecordedYet": "لم يسجل بعد",
     "absentToday": "غياب",
-    "absentUntilClose": "الغياب يبقى مؤكداً حتى إغلاق المحل ({time})",
+    "absentUntilClose": "الغياب يبقى مؤكداً حتى إغلاق المحل ({{time}})",
     "dayEndedAbsent": "اليوم انتهى دون أي تسجيل لهذا الموظف — يُحسب غياباً",
     "onLeaveToday": "في إجازة اليوم",
     "pendingHint": "لا يوجد غياب نهائي حتى الآن — من لم يسجلوا بعد قد يصلون قبل الإغلاق",
@@ -3491,21 +3504,10 @@
     "periodLastMonth": "الشهر الماضي"
   },
   "reportsHub": {
-    "label": "مركز التقارير",
-    "navAria": "التنقل بين التقارير",
-    "navOps": "التقرير التشغيلي",
-    "navFinance": "التقرير المالي",
-    "navEmployees": "تقرير الموظفين",
     "noProfitHint": "هذا الرقم هو صافي الحركة النقدية — الإيداعات/السحوبات اليدوية مستبعدة من الإيرادات والمصروفات",
-    "prevPeriod": "مقارنة بـ {{from}} → {{to}}",
-    "prevSales": "السابق: {{amount}}",
     "drillTitle": "فواتير الموظف",
     "drillSubtitle": "تفاصيل مبيعات {{name}} خلال الفترة المحددة",
     "drillLoadFailed": "تعذر تحميل فواتير الموظف",
-    "drillInvoice": "رقم الفاتورة",
-    "drillTotal": "الإجمالي",
-    "drillDate": "التاريخ",
-    "drillItems": "الأصناف",
     "drillNoData": "لا توجد فواتير لهذا الموظف في هذه الفترة",
     "drillOpen": "عرض تفاصيل الموظف",
     "printReport": "طباعة التقرير"
