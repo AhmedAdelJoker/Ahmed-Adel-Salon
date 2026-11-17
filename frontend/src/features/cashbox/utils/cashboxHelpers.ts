@@ -136,6 +136,23 @@ export function emptySummary(): CashboxSummary {
   };
 }
 
+/**
+ * Translate the backend's Arabic period label (all/today/week/month/year/custom)
+ * so the vault screen never shows "الكل" in English mode.
+ */
+export function translatePeriodLabel(raw: string | null | undefined, t: (key: string) => string): string {
+  const map: Record<string, string> = {
+    الكل: "periodAll",
+    اليوم: "periodDay",
+    "هذا الأسبوع": "periodWeek",
+    "هذا الشهر": "periodMonth",
+    "هذه السنة": "periodYear",
+    مخصص: "custom",
+  };
+  const trimmed = (raw ?? "").trim();
+  return map[trimmed] ? t(`cashbox.${map[trimmed]}`) : trimmed;
+}
+
 export type VaultPeriod = "all" | "day" | "week" | "month" | "year" | "custom";
 
 export function getPeriodRange(period: VaultPeriod, from: string, to: string): { start: string | null; end: string | null } {

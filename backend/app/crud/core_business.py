@@ -335,9 +335,14 @@ def get_dashboard_core_summary(db: Session, period: str | None = None, from_date
         period_end = None
         period_label = "الكل"
 
-    # Breakdown by payment_method (مع احترام المدة إن وجدت)
+    # Breakdown by payment_method (مع احترام المدة إن وجدت) — inflows per
+    # method, not in+out mixed together (56,272 here includes the expenses;
+    # "how customers pay" means what came in).
     by_method: dict[str, float] = {}
-    qm = db.query(CashTransaction.payment_method, func.sum(CashTransaction.amount)).filter(CashTransaction.is_voided == 0)
+    qm = db.query(CashTransaction.payment_method, func.sum(CashTransaction.amount)).filter(
+        CashTransaction.is_voided == 0,
+        CashTransaction.direction == "in",
+    )
     if period_start and period_end:
         qm = qm.filter(func.date(CashTransaction.transaction_date) >= period_start, func.date(CashTransaction.transaction_date) <= period_end)
     rows = qm.group_by(CashTransaction.payment_method).all()

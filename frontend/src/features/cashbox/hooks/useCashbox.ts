@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
+import api from "@/services/api";
 import cashboxService from "@/services/cashboxService";
 import { adaptList, adaptObject } from "@/services/apiAdapter";
 import { getApiErrorMessage } from "@/lib/core/utils";
@@ -11,6 +12,7 @@ import type {
   PaymentMethodBreakdown,
   CashboxListParams,
   CreateCashTransactionPayload,
+  CashboxInsights,
 } from "@/types/cashbox";
 import { emptySummary, toLocalDateKey, isVoided, type VaultPeriod } from "@/features/cashbox/utils/cashboxHelpers";
 
@@ -97,11 +99,14 @@ export function useCashbox(options: UseCashboxOptions = {}) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [statsLoading, setStatsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [trend, setTrend] = useState<CashboxTrendPoint[]>([]);
   const [breakdown, setBreakdown] = useState<CashboxTypeBreakdown[]>([]);
   const [byMethod, setByMethod] = useState<PaymentMethodBreakdown[]>([]);
   const [drawer, setDrawer] = useState<{ balance: number; open_shifts: number }>({ balance: 0, open_shifts: 0 });
+  const [insights, setInsights] = useState<CashboxInsights | null>(null);
+  const [insightsLoading, setInsightsLoading] = useState(true);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -128,6 +133,7 @@ export function useCashbox(options: UseCashboxOptions = {}) {
   const fetchSummaryAndStats = useCallback(async () => {
     try {
       setStatsLoading(true);
+      setError(null);
       const pd = period === "custom" ? { from_date: startDate || undefined, to_date: endDate || undefined } : {};
       const stats = await cashboxService.getStats({ period, ...pd });
       const sumRaw = stats?.summary ?? (await cashboxService.getSummary({ period, ...pd }));
@@ -165,8 +171,11 @@ export function useCashbox(options: UseCashboxOptions = {}) {
       } else {
         setDrawer({ balance: Number((sumRaw as unknown as Record<string, unknown>)?.drawer_balance ?? 0), open_shifts: Number((sumRaw as unknown as Record<string, unknown>)?.drawer_open_shifts ?? 0) });
       }
-    } catch {
-      // silent
+    } catch (err) {
+      // A broken vault screen is better than a plausible set of zeros; the
+      // caller shows the retry card instead of fake empty KPIs.
+      setError(getApiErrorMessage(err, "loadError"));
+      toast.error(getApiErrorMessage(err, "تعذر تحميل الخزنة"));
     } finally {
       setStatsLoading(false);
     }
@@ -196,17 +205,13 @@ export function useCashbox(options: UseCashboxOptions = {}) {
         if (from) params.from_date = from;
         if (to) params.to_date = to;
 
-        const raw = await cashboxService.listTransactions(params);
-        const items = adaptList<Transaction>(raw);
-        setTransactions(items);
-        if (items.length < pageSize) {
-          setTotalCount((currentPage - 1) * pageSize + items.length);
-        } else {
-          setTotalCount((prev) => Math.max(prev, currentPage * pageSize + 1));
-        }
-        if (currentPage === 1 && items.length < pageSize) {
-          setTotalCount(items.length);
-        }
+        const { items, total } = await cashboxService.listTransactions(params);
+        setTransactions(adaptList<Transaction>(items));
+        // The endpoint sends X-Total-Count; the heuristic below stays as a
+        // safety net for older proxies that strip headers.
+        if (Number.isFinite(total) && total > 0) setTotalCount(total);
+        else if (items.length < pageSize) setTotalCount((currentPage - 1) * pageSize + items.length);
+        else setTotalCount((prev) => Math.max(prev, currentPage * pageSize + 1));
       } catch (err) {
         toast.error(getApiErrorMessage(err, "فشل تحميل حركات الخزنة"));
         setTransactions([]);
@@ -261,9 +266,25 @@ export function useCashbox(options: UseCashboxOptions = {}) {
     return Object.entries(map).map(([type, value]) => ({ type, value }));
   }, [breakdown, transactions]);
 
+  const fetchInsights = useCallback(async () => {
+    try {
+      setInsightsLoading(true);
+      const res = await api.get("/cashbox/insights", { params: { days: 30 } });
+      setInsights(res.data as CashboxInsights);
+    } catch {
+      setInsights(null);
+    } finally {
+      setInsightsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchInsights();
+  }, [fetchInsights]);
+
   const refresh = useCallback(async () => {
-    await Promise.all([fetchTransactions({ silent: true }), fetchSummaryAndStats()]);
-  }, [fetchTransactions, fetchSummaryAndStats]);
+    await Promise.all([fetchTransactions({ silent: true }), fetchSummaryAndStats(), fetchInsights()]);
+  }, [fetchTransactions, fetchSummaryAndStats, fetchInsights]);
 
   const createTransaction = useCallback(
     async (payload: CreateCashTransactionPayload) => {
@@ -328,6 +349,9 @@ export function useCashbox(options: UseCashboxOptions = {}) {
     loading,
     refreshing,
     statsLoading,
+    error,
+    insights,
+    insightsLoading,
     trend: fallbackTrend,
     breakdown: fallbackBreakdown,
     byMethod,

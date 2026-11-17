@@ -201,9 +201,12 @@ check(
   `hero "${heroText.slice(0, 160)}", expected cost ${costText}`,
 );
 
-// The weightless case no longer exists in the live data (the two products
-// missing it were restored to their seed pack sizes), so this asserts the
-// honest value instead: واكس شعر holds 15 g of a 150 g pack = 0.1 pack.
+// Pack count shown on a card must equal quantity / weight for the live row,
+// whatever the row's current weight is -- the check reads it from the API
+// instead of pinning one stored number.
+const product = rows.find((p) => p.name === 'واكس شعر');
+const expectedPacks = Number(product?.quantity || 0) / Number(product?.weight || 1);
+const expectedPacksText = expectedPacks.toLocaleString('en-US', { maximumFractionDigits: 2 });
 const waxCard = page.locator('article', { hasText: 'واكس شعر' });
 const waxPacks = await waxCard
   .locator('div.grid.grid-cols-3 > div')
@@ -211,8 +214,8 @@ const waxPacks = await waxCard
   .innerText();
 check(
   'a small-stock line shows its real pack fraction',
-  waxPacks.includes('0.1'),
-  `card metric "${waxPacks.replace(/\s+/g, ' ')}"`,
+  waxPacks.includes(expectedPacksText),
+  `card metric "${waxPacks.replace(/\s+/g, ' ')}", expected ${expectedPacksText}`,
 );
 
 const creamCard = page.locator('article', { hasText: 'كريم الشعر' });

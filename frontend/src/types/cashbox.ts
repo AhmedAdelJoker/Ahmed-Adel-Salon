@@ -112,6 +112,42 @@ export interface CashboxStats {
   drawer?: { balance: number; open_shifts: number };
 }
 
+export interface CashboxInsightsPoint {
+  day: string;
+  net: number;
+  moves_in: number;
+  moves_out: number;
+}
+
+export interface CashboxInsightsOutflow {
+  id: number;
+  amount: number;
+  type: string;
+  notes: string | null;
+  created_at: string | null;
+}
+
+export interface CashboxInsightsTypeRow {
+  type: string;
+  value: number;
+}
+
+export interface CashboxInsights {
+  days: number;
+  total_in: number;
+  total_out: number;
+  net: number;
+  moves_in: number;
+  moves_out: number;
+  active_days: number;
+  avg_daily_net: number;
+  best_day: CashboxInsightsPoint | null;
+  worst_day: CashboxInsightsPoint | null;
+  largest_outflow: CashboxInsightsOutflow | null;
+  top_expense_types: CashboxInsightsTypeRow[];
+  series: CashboxInsightsPoint[];
+}
+
 export interface CashboxBalanceResponse {
   balance: number;
   cash_balance: number;

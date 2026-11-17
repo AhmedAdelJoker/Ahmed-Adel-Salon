@@ -1,4 +1,5 @@
 import { TrendingUp, CreditCard, Wallet } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { ChartCard } from "@/components/shared/DisplayComponents";
 import { cn, formatCurrency } from "@/lib/core/utils";
@@ -33,6 +34,7 @@ const PAY_COLORS: Record<string, string> = {
 };
 
 export function CashboxCharts({ trend, breakdown, todayNet, byMethod = [] }: Props) {
+  const { t } = useTranslation("owner");
   const hasTrend = trend.some((p) => p.in !== 0 || p.out !== 0);
   const totalBreakdown = breakdown.reduce((a, b) => a + b.value, 0);
   const totalByMethod = byMethod.reduce((a, b) => a + b.value, 0);
@@ -42,31 +44,31 @@ export function CashboxCharts({ trend, breakdown, todayNet, byMethod = [] }: Pro
     <div className="grid grid-cols-1 xl:grid-cols-5 gap-4">
       <ChartCard
         className="xl:col-span-3"
-        title="تدفق آخر 7 أيام"
-        subtitle="مقارنة الوارد والصادر — تواريخ محلية (كاش + غير كاش)"
+        title={t("cashbox.flow7d")}
+        subtitle={t("cashbox.flow7dSubtitle", { defaultValue: "وارد vs صادر — تواريخ محلية" })}
         badge={
           <div className="hidden md:flex items-center gap-1.5 text-[11px] font-bold flex-wrap justify-end max-w-full">
             <span className="flex items-center gap-1 whitespace-nowrap">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" /> وارد
+              <span className="h-2 w-2 rounded-full bg-emerald-500" /> {t("cashbox.tabIn")}
             </span>
             <span className="flex items-center gap-1 whitespace-nowrap">
-              <span className="h-2 w-2 rounded-full bg-rose-500" /> صادر
+              <span className="h-2 w-2 rounded-full bg-rose-500" /> {t("cashbox.tabOut")}
             </span>
             {trend.some((p) => (p.cash_in ?? 0) > 0) && (
               <span className="hidden lg:flex items-center gap-1 whitespace-nowrap text-[10px]">
-                <Wallet size={10} className="text-emerald-600" /> كاش
+                <Wallet size={10} className="text-emerald-600" /> {t("cashbox.cashTiny")}
               </span>
             )}
             <span className={cn("flex items-center gap-1 px-2 py-1 rounded-full bg-soft border border-border text-[10px] whitespace-nowrap")}>
-              <TrendingUp size={12} /> صافي:&nbsp;
+              <TrendingUp size={12} /> {t("cashbox.netAll")}:&nbsp;
               <span className={cn("font-black", Number(todayNet) >= 0 ? "text-emerald-600" : "text-rose-600")}>{formatCurrency(todayNet)}</span>
             </span>
           </div>
         }
         data={hasTrend ? trend : []}
         height={280}
-        emptyTitle="لا توجد حركات آخر 7 أيام"
-        emptyHint="سيظهر التدفق هنا بعد تسجيل حركة خزنة"
+        emptyTitle={t("cashbox.emptyTrendTitle")}
+        emptyHint={t("cashbox.emptyTrendHint")}
       >
         <ResponsiveContainer width="100%" height={280}>
           <AreaChart data={trend} margin={{ top: 8, right: 16, left: 4, bottom: 0 }}>
@@ -91,10 +93,10 @@ export function CashboxCharts({ trend, breakdown, todayNet, byMethod = [] }: Pro
             />
             <Tooltip
               formatter={(value: unknown, name: unknown) => {
-                const labels: Record<string, string> = { in: "وارد", out: "صادر", net: "صافي", cash_in: "كاش وارد", non_cash_in: "غير نقدي وارد" };
+                const labels: Record<string, string> = { in: t("cashbox.tooltipIn"), out: t("cashbox.tooltipOut"), net: t("cashbox.tooltipNet"), cash_in: t("cashbox.tooltipCashIn"), non_cash_in: t("cashbox.tooltipNonCashIn") };
                 return [formatCurrency(value), labels[String(name)] ?? String(name)];
               }}
-              labelFormatter={(l: string) => `يوم ${l}`}
+              labelFormatter={(l: string) => (t("cashbox.dayPrefix") ? `${t("cashbox.dayPrefix")} ${l}` : l)}
               contentStyle={{ borderRadius: 16, border: "1px solid var(--border)", fontWeight: 800, fontSize: 12, boxShadow: "0 10px 30px rgba(0,0,0,0.1)" }}
             />
             <Area type="monotone" dataKey="in" name="وارد" stroke="var(--chart-3)" fill="url(#gradInCash)" strokeWidth={2.5} dot={{ r: 3, strokeWidth: 2, fill: "var(--bg-card)" }} activeDot={{ r: 5 }} />
@@ -104,15 +106,15 @@ export function CashboxCharts({ trend, breakdown, todayNet, byMethod = [] }: Pro
         </ResponsiveContainer>
         <div className="mt-3 hidden sm:grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-2 min-w-0">
-            <div className="text-[9px] font-black text-muted uppercase truncate">إجمالي وارد 7 أيام</div>
+            <div className="text-[9px] font-black text-muted uppercase truncate">{t("cashbox.totalIn7d")}</div>
             <div className="text-xs font-black text-emerald-700 truncate">{formatCurrency(trend.reduce((a, b) => a + b.in, 0))}</div>
           </div>
           <div className="rounded-xl bg-rose-50 border border-rose-100 p-2 min-w-0">
-            <div className="text-[9px] font-black text-muted uppercase truncate">إجمالي صادر</div>
+            <div className="text-[9px] font-black text-muted uppercase truncate">{t("cashbox.totalOut7d")}</div>
             <div className="text-xs font-black text-rose-700 truncate">{formatCurrency(trend.reduce((a, b) => a + b.out, 0))}</div>
           </div>
           <div className="rounded-xl bg-slate-900 text-white p-2 min-w-0">
-            <div className="text-[9px] font-black text-white/60 uppercase truncate">الصافي</div>
+            <div className="text-[9px] font-black text-white/60 uppercase truncate">{t("cashbox.net7d")}</div>
             <div className="text-xs font-black truncate">{formatCurrency(trend.reduce((a, b) => a + b.net, 0))}</div>
           </div>
         </div>
@@ -120,17 +122,17 @@ export function CashboxCharts({ trend, breakdown, todayNet, byMethod = [] }: Pro
 
       <div className="xl:col-span-2 space-y-4">
         <ChartCard
-          title="توزيع الأنواع"
-          subtitle="حسب نوع العملية"
+          title={t("cashbox.distribution")}
+          subtitle={t("cashbox.distributionSubtitle")}
           badge={
             <Badge variant="outline" className="rounded-full text-[10px] font-black bg-soft border-border whitespace-nowrap">
-              {breakdown.length} أنواع
+              {breakdown.length} {t("cashbox.typesCount")}
             </Badge>
           }
           data={breakdown}
           height={180}
-          emptyTitle="لا توجد أنواع"
-          emptyHint="سجل حركة خزنة ليظهر التوزيع"
+          emptyTitle={t("cashbox.emptyTypes")}
+          emptyHint={t("cashbox.emptyTypesHint")}
         >
           <ResponsiveContainer width="100%" height={180}>
             <PieChart>
@@ -162,17 +164,17 @@ export function CashboxCharts({ trend, breakdown, todayNet, byMethod = [] }: Pro
         </ChartCard>
 
         <ChartCard
-          title="توزيع طرق الدفع"
-          subtitle="خزنة الكاش vs غير الكاش"
+          title={t("cashbox.distributionMethods")}
+          subtitle={t("cashbox.distributionMethodsSubtitle")}
           badge={
             <Badge variant="outline" className="rounded-full text-[10px] font-black bg-soft border-border whitespace-nowrap flex items-center gap-1">
-              <CreditCard size={10} /> {byMethod.length} طرق
+              <CreditCard size={10} /> {byMethod.length} {t("cashbox.methodsCount")}
             </Badge>
           }
           data={hasMethod ? byMethod : []}
           height={180}
-          emptyTitle="لا توجد طرق دفع"
-          emptyHint="فواتير الكاش والشبكة ستظهر هنا"
+          emptyTitle={t("cashbox.emptyMethods")}
+          emptyHint={t("cashbox.emptyMethodsHint")}
         >
           <ResponsiveContainer width="100%" height={180}>
             <PieChart>
@@ -215,7 +217,7 @@ export function CashboxCharts({ trend, breakdown, todayNet, byMethod = [] }: Pro
             })}
             {!hasMethod && (
               <div className="col-span-2 flex items-center justify-center gap-2 py-2 text-[11px] font-bold text-muted">
-                <Wallet size={12} /> سيظهر الكاش والشبكة بعد أول فاتورة
+                <Wallet size={12} /> {t("cashbox.cashAfterFirst")}
               </div>
             )}
           </div>
