@@ -74,11 +74,25 @@ function isVoided(t: any): boolean {
   return status === "voided" || status === "cancelled" || status === "canceled";
 }
 
+function isInternalTransfer(t: any): boolean {
+  // Opening balances / manual deposits / manual withdrawals are balance
+  // movements, never business revenue or operating cost. Counting them as
+  // "income" made the operational report show a 29k "profit" that was just
+  // the cashbox balance. Only real sales and real spend count here.
+  const type = String(t?.type ?? "").toLowerCase();
+  return (
+    type === "manual_deposit" ||
+    type === "manual_withdraw" ||
+    type === "opening_balance" ||
+    type === "settlement"
+  );
+}
+
 function totalsOf(rows: any[]): { income: number; expenses: number } {
   let income = 0;
   let expenses = 0;
   rows.forEach((t) => {
-    if (isVoided(t)) return;
+    if (isVoided(t) || isInternalTransfer(t)) return;
     const amount = safeNum(t.amount);
     if (t.direction === "in") income += amount;
     else expenses += amount;
@@ -195,7 +209,7 @@ export function useOperationalReports() {
     // Expense-only breakdown: income must NOT leak into the cost pie (H4 fix).
     const expenseCategories: Record<string, number> = {};
     transactions.forEach((t) => {
-      if (isVoided(t)) return;
+      if (isVoided(t) || isInternalTransfer(t)) return;
       const amount = safeNum(t.amount);
       const date = dayKeyOf(t.transaction_date || t.created_at);
       if (!date) return;

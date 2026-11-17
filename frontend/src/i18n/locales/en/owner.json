@@ -3489,5 +3489,25 @@
     "adjustQtyRequired": "Enter a positive quantity",
     "adjustForbidden": "Recording adjustments is for owners managers and admins",
     "periodLastMonth": "Last month"
+  },
+  "reportsHub": {
+    "label": "Reports hub",
+    "navAria": "Reports navigation",
+    "navOps": "Operational",
+    "navFinance": "Financial",
+    "navEmployees": "Employees",
+    "noProfitHint": "This is net cash movement — manual deposits/withdrawals are excluded from revenue and expenses",
+    "prevPeriod": "vs {{from}} → {{to}}",
+    "prevSales": "Previous: {{amount}}",
+    "drillTitle": "Employee invoices",
+    "drillSubtitle": "{{name}}'s sales within the selected period",
+    "drillLoadFailed": "Could not load employee invoices",
+    "drillInvoice": "Invoice no.",
+    "drillTotal": "Total",
+    "drillDate": "Date",
+    "drillItems": "Items",
+    "drillNoData": "No invoices for this employee in this period",
+    "drillOpen": "Open employee detail",
+    "printReport": "Print report"
   }
 }

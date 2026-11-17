@@ -3489,5 +3489,25 @@
     "adjustQtyRequired": "ادخل كمية صحيحة اكبر من صفر",
     "adjustForbidden": "التسجيل للملاك والمديرين والادمن فقط",
     "periodLastMonth": "الشهر الماضي"
+  },
+  "reportsHub": {
+    "label": "مركز التقارير",
+    "navAria": "التنقل بين التقارير",
+    "navOps": "التقرير التشغيلي",
+    "navFinance": "التقرير المالي",
+    "navEmployees": "تقرير الموظفين",
+    "noProfitHint": "هذا الرقم هو صافي الحركة النقدية — الإيداعات/السحوبات اليدوية مستبعدة من الإيرادات والمصروفات",
+    "prevPeriod": "مقارنة بـ {{from}} → {{to}}",
+    "prevSales": "السابق: {{amount}}",
+    "drillTitle": "فواتير الموظف",
+    "drillSubtitle": "تفاصيل مبيعات {{name}} خلال الفترة المحددة",
+    "drillLoadFailed": "تعذر تحميل فواتير الموظف",
+    "drillInvoice": "رقم الفاتورة",
+    "drillTotal": "الإجمالي",
+    "drillDate": "التاريخ",
+    "drillItems": "الأصناف",
+    "drillNoData": "لا توجد فواتير لهذا الموظف في هذه الفترة",
+    "drillOpen": "عرض تفاصيل الموظف",
+    "printReport": "طباعة التقرير"
   }
 }

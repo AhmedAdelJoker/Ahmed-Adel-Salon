@@ -62,11 +62,12 @@ import {
   compactTick,
   formatSignedPct,
 } from "@/features/financial-reports";
+import { ReportsNav } from "@/features/reports";
 import {
   useOperationalReports,
   type OpTabId,
 } from "@/features/operational-reports";
-import { cn, formatCurrency, formatDate, formatDateTime, formatNumber } from "@/lib/core/utils";
+import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
 import { getIntlLocale } from "@/lib/format/locale";
 
@@ -207,6 +208,7 @@ export default function OperationalReports() {
 
   return (
     <div className="erp-page-container space-y-6 pb-16">
+      <ReportsNav />
       <PageHeader
         title={t("opRep.title")}
         subtitle={t("opRep.subtitle")}
@@ -363,6 +365,10 @@ export default function OperationalReports() {
           hint={t("opRep.stats.servicesHint", { customers: formatNumber(operationalMetrics.totalCustomers), invoices: formatNumber(operationalMetrics.totalInvoices) })}
         />
       </div>
+
+      <p className="rounded-xl border border-border/60 bg-soft/40 px-4 py-2 text-[10px] font-bold text-muted print:hidden">
+        {t("reportsHub.noProfitHint")}
+      </p>
 
       <div
         className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-1.5 shadow-sm print:hidden"

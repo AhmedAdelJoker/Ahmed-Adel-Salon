@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   BarChart3,
@@ -6,6 +6,7 @@ import {
   Briefcase,
   CalendarDays,
   Download,
+  Printer,
   Receipt,
   RefreshCw,
   Search,
@@ -41,10 +42,13 @@ import {
   SYSTEM_LINKS,
   LINK_COLORS,
   PRESET_OPTIONS,
+  ReportsNav,
+  EmployeeInvoiceDialog,
   firstDayOfMonth,
   presetRange,
   todayKey,
   type ReportPreset,
+  type DrillEmployee,
 } from "@/features/reports";
 
 const PAGE_SIZE = 25;
@@ -62,6 +66,7 @@ export default function EmployeeReports() {
   const [preset, setPreset] = useState<ReportPreset>("month");
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState(false);
+  const [drill, setDrill] = useState<DrillEmployee | null>(null);
 
   // Debounce search to avoid an aggregation request per keystroke (server-side search)
   useEffect(() => {
@@ -90,6 +95,27 @@ export default function EmployeeReports() {
     ...queryParams,
     page: 1,
     page_size: 8,
+  });
+
+  // Same-length previous window for the period-over-period comparison KPI.
+  const prevRange = useMemo(() => {
+    const from = new Date(`${fromDate}T00:00:00`);
+    const to = new Date(`${toDate}T00:00:00`);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) return null;
+    const days = Math.round((to.getTime() - from.getTime()) / 86400000) + 1;
+    const end = new Date(from);
+    end.setDate(end.getDate() - 1);
+    const start = new Date(end);
+    start.setDate(start.getDate() - (days - 1));
+    const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return { from: key(start), to: key(end) };
+  }, [fromDate, toDate]);
+  const { data: prevData } = useEmployeePerformance({
+    from_date: prevRange?.from || fromDate,
+    to_date: prevRange?.to || toDate,
+    search: debouncedQuery,
+    page: 1,
+    page_size: 1,
   });
 
   const rows = data?.items || [];
@@ -155,6 +181,7 @@ export default function EmployeeReports() {
 
   return (
     <div className="erp-page space-y-4 sm:space-y-6 pb-10">
+      <ReportsNav />
       {/* Hero — identity + headline totals + actions */}
       <PremiumCard
         noPadding
@@ -195,9 +222,18 @@ export default function EmployeeReports() {
                 {t("empReports.exportCsv")}
               </Button>
               <Button
+                onClick={() => window.print()}
+                variant="outline"
+                className="h-11 w-11 rounded-xl p-0 border-white/20 bg-white/15 text-white hover:bg-white/25 print:hidden"
+                title={t("reportsHub.printReport")}
+                aria-label={t("reportsHub.printReport")}
+              >
+                <Printer size={18} />
+              </Button>
+              <Button
                 onClick={() => refetch()}
                 disabled={isFetching}
-                className="h-11 w-11 rounded-xl p-0 bg-white/15 text-white border border-white/20 hover:bg-white/25"
+                className="h-11 w-11 rounded-xl p-0 bg-white/15 text-white border border-white/20 hover:bg-white/25 print:hidden"
               >
                 <RefreshCw size={18} className={isFetching ? "animate-spin" : ""} />
               </Button>
@@ -211,6 +247,11 @@ export default function EmployeeReports() {
               <div className="mt-1 text-3xl sm:text-4xl font-black tabular-nums truncate">
                 {formatCurrency(Number(summary?.total_sales || 0))}
               </div>
+              {prevRange && prevData?.summary && Number(prevData.summary.total_sales || 0) > 0 && (
+                <p className="mt-1 text-[10px] font-bold text-white/70">
+                  {t("reportsHub.prevSales", { amount: formatCurrency(Number(prevData.summary.total_sales || 0)) })}
+                </p>
+              )}
             </div>
             <div className="hidden sm:block w-px self-stretch bg-white/20 shrink-0" />
             <div className="min-w-0">
@@ -425,7 +466,18 @@ export default function EmployeeReports() {
                 </TableHeader>
                 <TableBody className="divide-y divide-border/40">
                   {rows.map((row) => (
-                    <TableRow key={row.employee_id} className="hover:bg-soft/30 transition-colors">
+                    <TableRow
+                      key={row.employee_id}
+                      onClick={() => setDrill({
+                        employee_id: Number(row.employee_id),
+                        employee_name: row.employee_name,
+                        sales: Number(row.sales || 0),
+                        invoice_count: Number(row.invoice_count || 0),
+                        service_count: Number(row.service_count || 0),
+                      })}
+                      className="cursor-pointer hover:bg-soft/30 transition-colors"
+                      title={t("reportsHub.drillOpen")}
+                    >
                       <TableCell className="px-4 py-4 sm:px-5">
                         <div className="flex items-center gap-3">
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-white font-black text-xs">
@@ -485,7 +537,14 @@ export default function EmployeeReports() {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: Math.min(idx * 0.03, 0.3) }}
-                      className="rounded-2xl border border-border bg-card p-4 shadow-sm"
+                      className="rounded-2xl border border-border bg-card p-4 shadow-sm cursor-pointer hover:border-primary/40 hover:shadow-premium transition-all"
+                      onClick={() => setDrill({
+                        employee_id: Number(row.employee_id),
+                        employee_name: row.employee_name,
+                        sales: Number(row.sales || 0),
+                        invoice_count: Number(row.invoice_count || 0),
+                        service_count: Number(row.service_count || 0),
+                      })}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
@@ -604,6 +663,13 @@ export default function EmployeeReports() {
           ))}
         </div>
       </PremiumCard>
+      {/* Employee drill-down — invoices behind a report row */}
+      <EmployeeInvoiceDialog
+        employee={drill}
+        fromDate={fromDate}
+        toDate={toDate}
+        onClose={() => setDrill(null)}
+      />
     </div>
   );
 }
