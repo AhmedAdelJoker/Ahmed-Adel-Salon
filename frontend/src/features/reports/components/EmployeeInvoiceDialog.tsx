@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -7,7 +7,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Receipt, RefreshCw } from "lucide-react";
+import { Receipt, RefreshCw, TrendingUp, Wallet, Briefcase, Sparkles } from "lucide-react";
+import {
+  BarChart,
+  Bar,
+  Cell,
+  ResponsiveContainer,
+  Tooltip as ReTooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { useTranslation } from "react-i18next";
 import api from "@/services/api";
 import { adaptList } from "@/services/apiAdapter";
@@ -19,6 +28,7 @@ interface EmployeeInvoice {
   invoice_no: string;
   created_at: string;
   total_amount: number;
+  barber_id?: number;
   items?: Array<{ service_name?: string; name?: string; total_price?: number; quantity?: number }>;
 }
 
@@ -28,11 +38,40 @@ export interface DrillEmployee {
   sales: number;
   invoice_count: number;
   service_count: number;
+  commission?: number;
+  commission_rate?: number;
+  avg_ticket?: number;
+  top_service_name?: string | null;
 }
 
-/** Read-only drill-down: the invoices behind an employee's report row.
- *  Uses the existing /invoices paged endpoint so no new backend surface is
- *  needed — the numbers stay consistent with the report that opened it. */
+interface TrendPoint {
+  label: string;
+  sales: number;
+  key: string;
+}
+
+const monthKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** 6 full months (including the current one) ending today. */
+function lastSixMonths(): Array<{ from: string; to: string; label: string; key: string }> {
+  const now = new Date();
+  const out: Array<{ from: string; to: string; label: string; key: string }> = [];
+  for (let back = 5; back >= 0; back -= 1) {
+    const anchor = new Date(now.getFullYear(), now.getMonth() - back, 1);
+    const from = monthKey(anchor);
+    const isCurrent = anchor.getFullYear() === now.getFullYear() && anchor.getMonth() === now.getMonth();
+    const endOfMonth = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
+    const to = isCurrent ? monthKey(now) : monthKey(endOfMonth);
+    out.push({ from, to, label: "", key: `${anchor.getFullYear()}-${anchor.getMonth()}` });
+  }
+  return out;
+}
+
+/** Read-only drill-down: the invoices behind an employee's report row,
+ *  plus a 6-month performance trend computed from the same endpoint.
+ *  Uses the existing /invoices + /reports/employee-performance endpoints so
+ *  no new backend surface is needed. */
 export function EmployeeInvoiceDialog({
   employee,
   fromDate,
@@ -49,7 +88,10 @@ export function EmployeeInvoiceDialog({
   const [rows, setRows] = useState<EmployeeInvoice[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  const [trend, setTrend] = useState<TrendPoint[]>([]);
+  const [trendLoading, setTrendLoading] = useState(false);
 
+  // Invoices for the selected range (unchanged behavior)
   useEffect(() => {
     if (!employee) return;
     let cancelled = false;
@@ -61,7 +103,7 @@ export function EmployeeInvoiceDialog({
       })
       .then((res) => {
         const all = adaptList<EmployeeInvoice>(res);
-        const mine = all.filter((inv: any) => Number(inv.barber_id) === Number(employee.employee_id));
+        const mine = all.filter((inv) => Number(inv.barber_id) === Number(employee.employee_id));
         if (!cancelled) setRows(mine);
       })
       .catch(() => {
@@ -78,7 +120,85 @@ export function EmployeeInvoiceDialog({
     };
   }, [employee, fromDate, toDate]);
 
+  // 6-month trend — one tiny paged call per month, matched by employee_id
+  // so shared-name colleagues never leak into each other's numbers.
+  useEffect(() => {
+    if (!employee) return;
+    let cancelled = false;
+    const months = lastSixMonths();
+    setTrendLoading(true);
+    Promise.allSettled(
+      months.map((m) =>
+        api
+          .get("/reports/employee-performance", {
+            params: {
+              from_date: m.from,
+              to_date: m.to,
+              search: employee.employee_name,
+              page: 1,
+              page_size: 10,
+            },
+          })
+          .then((res) => {
+            const items: Array<Record<string, unknown>> = res?.data?.items || [];
+            const hit = items.find(
+              (it) => Number(it.employee_id) === Number(employee.employee_id),
+            );
+            return { key: m.key, sales: hit ? Number(hit.sales || 0) : 0 };
+          }),
+      ),
+    )
+      .then((results) => {
+        if (cancelled) return;
+        const fmt = new Intl.DateTimeFormat(locale, { month: "short" });
+        const points: TrendPoint[] = months.map((m, i) => {
+          const r = results[i];
+          const sales = r.status === "fulfilled" ? r.value.sales : 0;
+          const anchor = new Date(Number(m.key.split("-")[0]), Number(m.key.split("-")[1]), 1);
+          return { key: m.key, label: fmt.format(anchor), sales };
+        });
+        setTrend(points);
+      })
+      .finally(() => {
+        if (!cancelled) setTrendLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [employee, locale]);
+
   const total = rows.reduce((s, r) => s + Number(r.total_amount || 0), 0);
+  const trendMax = Math.max(...trend.map((p) => p.sales), 0);
+  const trendTotal = trend.reduce((s, p) => s + p.sales, 0);
+
+  const meta = useMemo(
+    () =>
+      employee
+        ? [
+            employee.commission !== undefined && {
+              icon: Wallet,
+              label: t("empReports.thCommission"),
+              value: formatCurrency(Number(employee.commission || 0)),
+            },
+            employee.avg_ticket !== undefined && {
+              icon: Receipt,
+              label: t("empReports.thAvgInvoice"),
+              value: formatCurrency(Number(employee.avg_ticket || 0)),
+            },
+            employee.top_service_name && {
+              icon: Sparkles,
+              label: t("empReports.thTopService"),
+              value: String(employee.top_service_name),
+            },
+            employee.commission_rate !== undefined && Number(employee.commission_rate) > 0 && {
+              icon: Briefcase,
+              label: t("empReports.rateLabel"),
+              value: `${(Number(employee.commission_rate) * 100).toFixed(0)}%`,
+            },
+          ].filter(Boolean) as Array<{ icon: typeof Wallet; label: string; value: string }>
+        : [],
+    [employee, t],
+  );
 
   return (
     <Dialog open={!!employee} onOpenChange={(open) => !open && onClose()}>
@@ -93,14 +213,83 @@ export function EmployeeInvoiceDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {/* Meta chips — commission / avg ticket / top service / rate */}
+        {meta.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 border-b border-border/50 bg-soft/30 px-5 py-2.5">
+            {meta.map((m, i) => (
+              <span
+                key={i}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[10px] font-bold text-muted"
+              >
+                <m.icon size={11} className="text-primary" />
+                {m.label}: <b className="text-main">{m.value}</b>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* 6-month trend */}
+        <div className="border-b border-border/50 px-5 py-3">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-muted">
+              <TrendingUp size={12} className="text-primary" /> {t("empReports.trend6m")}
+            </p>
+            {trendTotal > 0 && (
+              <p className="text-[10px] font-black tabular-nums text-success">{formatCurrency(trendTotal)}</p>
+            )}
+          </div>
+          {trendLoading ? (
+            <div className="flex h-[88px] items-center justify-center">
+              <RefreshCw size={16} className="animate-spin text-muted" />
+            </div>
+          ) : trendMax > 0 ? (
+            <div className="h-[88px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={trend} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
+                  <XAxis
+                    dataKey="label"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 10, fill: "var(--text-muted)" }}
+                  />
+                  <YAxis hide domain={[0, "dataMax"]} />
+                  <ReTooltip
+                    cursor={{ fill: "var(--bg-soft)" }}
+                    content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const p = payload[0].payload as TrendPoint;
+                      return (
+                        <div className="rounded-xl border border-border bg-card/95 px-3 py-2 text-[11px] font-black shadow-premium backdrop-blur">
+                          <div className="text-muted">{p.label}</div>
+                          <div className="tabular-nums text-main">{formatCurrency(p.sales)}</div>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Bar dataKey="sales" radius={[6, 6, 2, 2]} maxBarSize={38}>
+                    {trend.map((p) => (
+                      <Cell
+                        key={p.key}
+                        fill={p.sales > 0 ? "var(--primary)" : "var(--border)"}
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="flex h-[44px] items-center text-[10px] font-bold text-muted">{t("empReports.trend6mEmpty")}</p>
+          )}
+        </div>
+
         <div className="flex items-center justify-between gap-3 border-b border-border/50 bg-soft/40 px-5 py-3">
           <p className="text-[11px] font-bold text-muted">
-            {loading ? <span className="inline-flex items-center gap-2"><RefreshCw size={12} className="animate-spin" />…</span> : `${rows.length} ${t("empReports.csvInvoices") || ""}`}
+            {loading ? <span className="inline-flex items-center gap-2"><RefreshCw size={12} className="animate-spin" />…</span> : `${rows.length} ${t("empReports.csvInvoices")}`}
           </p>
           <p className="text-sm font-black tabular-nums text-success">{formatCurrency(total)}</p>
         </div>
 
-        <div className="max-h-[55vh] space-y-2 overflow-y-auto p-5">
+        <div className="max-h-[42vh] space-y-2 overflow-y-auto p-5">
           {error ? (
             <p className="py-10 text-center text-xs font-bold text-danger">{t("reportsHub.drillLoadFailed")}</p>
           ) : !loading && rows.length === 0 ? (

@@ -2703,7 +2703,10 @@
     "quickAttendanceDesc": "Discipline and its effect on incentives",
     "pageLocaleLabel": "Page",
     "subtitle": "A complete view of every employee's sales, commissions and service output — straight from real invoices and payroll rules",
-    "vsPrev": "vs previous period"
+    "vsPrev": "vs previous period",
+    "trend6m": "Last 6 months",
+    "trend6mEmpty": "No recorded sales in the last 6 months",
+    "footerTotals": "Total"
   },
   "attendance": {
     "selectEmployee": "Select an employee first",

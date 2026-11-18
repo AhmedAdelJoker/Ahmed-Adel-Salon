@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   BarChart3,
   Briefcase,
   CalendarDays,
@@ -13,7 +16,6 @@ import {
   Wallet,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
-import api from "@/services/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +23,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -49,48 +52,87 @@ import {
 
 const PAGE_SIZE = 25;
 const EXPORT_PAGE_SIZE = 200;
-const SEARCH_DEBOUNCE_MS = 500;
+const AVATAR_TONES = [
+  "from-primary to-primary-strong",
+  "from-emerald-500 to-teal-600",
+  "from-amber-500 to-orange-600",
+  "from-sky-500 to-indigo-600",
+  "from-rose-500 to-pink-600",
+  "from-violet-500 to-purple-600",
+  "from-lime-500 to-green-600",
+  "from-cyan-500 to-blue-600",
+] as const;
+function avatarTone(name: string): string {
+  let h = 0;
+  const s = String(name || "");
+  for (let i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return AVATAR_TONES[h % AVATAR_TONES.length];
+}
+type SortKey = "employee_name" | "sales" | "commission" | "service_count" | "invoice_count" | "avg_ticket";
+
+/** Sortable column header — keyboard accessible, shows direction only when active. */
+function SortableHead({
+  label,
+  field,
+  sortKey,
+  sortDir,
+  onSort,
+  className,
+  align = "start",
+}: {
+  label: string;
+  field: SortKey;
+  sortKey: SortKey;
+  sortDir: "asc" | "desc";
+  onSort: (key: SortKey) => void;
+  className?: string;
+  align?: "start" | "center";
+}) {
+  const active = sortKey === field;
+  const Icon = active ? (sortDir === "desc" ? ArrowDown : ArrowUp) : ArrowUpDown;
+  return (
+    <TableHead
+      className={cn("px-4 py-4 sm:px-5", className)}
+      aria-sort={active ? (sortDir === "desc" ? "descending" : "ascending") : undefined}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(field)}
+        className={cn(
+          "group inline-flex items-center gap-1.5 uppercase tracking-widest transition-colors hover:text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded",
+          active ? "text-primary" : "text-muted",
+          align === "center" && "mx-auto",
+        )}
+      >
+        {label}
+        <Icon size={12} strokeWidth={2.5} className={cn("transition-all", active ? "opacity-100" : "opacity-40 group-hover:opacity-80")} />
+      </button>
+    </TableHead>
+  );
+}
 
 export default function EmployeeReports() {
   const { t, i18n } = useTranslation("owner");
   const lang: "ar" | "en" = (i18n.resolvedLanguage || i18n.language || "ar").startsWith("en") ? "en" : "ar";
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [fromDate, setFromDate] = useState(firstDayOfMonth());
   const [toDate, setToDate] = useState(todayKey());
   const [preset, setPreset] = useState<ReportPreset>("month");
   const [page, setPage] = useState(1);
+  const [sortKey, setSortKey] = useState<SortKey>("sales");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [exporting, setExporting] = useState(false);
   const [drill, setDrill] = useState<DrillEmployee | null>(null);
 
-  // Debounce search to avoid an aggregation request per keystroke (server-side search)
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setDebouncedQuery(query);
-      setPage(1);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(t);
-  }, [query]);
-
-  const queryParams = {
+  // One bounded fetch of the whole roster for the range — a salon has tens
+  // of employees, not thousands, so the table filters/sorts/paginates
+  // instantly on the client and never refetches for search keystrokes.
+  const { data, isLoading, isFetching, error, refetch } = useEmployeePerformance({
     from_date: fromDate,
     to_date: toDate,
-    search: debouncedQuery,
-  };
-
-  // Paginated rows for the table
-  const { data, isLoading, isFetching, error, refetch } = useEmployeePerformance({
-    ...queryParams,
-    page,
-    page_size: PAGE_SIZE,
-  });
-
-  // Top performers snapshot (always page 1) for the chart + podium
-  const { data: topData, isLoading: topLoading } = useEmployeePerformance({
-    ...queryParams,
     page: 1,
-    page_size: 8,
+    page_size: EXPORT_PAGE_SIZE,
   });
 
   // Same-length previous window for the period-over-period comparison KPI.
@@ -109,23 +151,90 @@ export default function EmployeeReports() {
   const { data: prevData } = useEmployeePerformance({
     from_date: prevRange?.from || fromDate,
     to_date: prevRange?.to || toDate,
-    search: debouncedQuery,
     page: 1,
     page_size: 1,
   });
 
-  const rows = data?.items || [];
+  const rawRows: any[] = useMemo(() => data?.items || [], [data]);
   const summary = data?.summary;
-  const topRows = topData?.items || [];
   const totalSales = Number(summary?.total_sales || 0);
   const shareOf = (sales: number) =>
     totalSales > 0 ? Math.min(100, Math.round((Number(sales || 0) / totalSales) * 100)) : 0;
-  const totalPages = Math.max(1, Math.ceil((data?.total || 0) / PAGE_SIZE));
+
+  // Stable rank by sales — independent of search/sort/pagination state
+  const salesRank = useMemo(() => {
+    const sorted = [...rawRows].sort((a, b) => Number(b.sales || 0) - Number(a.sales || 0));
+    const map = new Map<number, number>();
+    sorted.forEach((r, i) => map.set(Number(r.employee_id), i + 1));
+    return map;
+  }, [rawRows]);
+
+  // Client-side search across name / job / top service
+  const filteredRows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return rawRows;
+    return rawRows.filter((r) =>
+      [r.employee_name, r.job_title, r.top_service_name]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [rawRows, query]);
+
+  const sortedRows = useMemo(() => {
+    const dir = sortDir === "asc" ? 1 : -1;
+    return [...filteredRows].sort((a, b) => {
+      if (sortKey === "employee_name") {
+        return dir * String(a.employee_name || "").localeCompare(String(b.employee_name || ""), "ar");
+      }
+      return dir * (Number(a[sortKey] || 0) - Number(b[sortKey] || 0));
+    });
+  }, [filteredRows, sortKey, sortDir]);
+
+  // Footer totals across the current filter (search-aware)
+  const filteredTotals = useMemo(
+    () =>
+      filteredRows.reduce(
+        (acc, r) => ({
+          sales: acc.sales + Number(r.sales || 0),
+          commission: acc.commission + Number(r.commission || 0),
+          services: acc.services + Number(r.service_count || 0),
+          invoices: acc.invoices + Number(r.invoice_count || 0),
+        }),
+        { sales: 0, commission: 0, services: 0, invoices: 0 },
+      ),
+    [filteredRows],
+  );
+  const filteredAvgInvoice = filteredTotals.invoices > 0 ? filteredTotals.sales / filteredTotals.invoices : 0;
+
+  const totalPages = Math.max(1, Math.ceil(sortedRows.length / PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const rows = useMemo(
+    () => sortedRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [sortedRows, safePage],
+  );
+  const topRows = useMemo(
+    () => [...rawRows].sort((a, b) => Number(b.sales || 0) - Number(a.sales || 0)).slice(0, 8),
+    [rawRows],
+  );
+  const topLoading = isLoading;
+  const rosterCount = rawRows.length;
+  const shownCount = filteredRows.length;
   const avgPerEmployee =
-    summary?.avg_sales_per_employee ??
-    (data?.total ? Number(summary?.total_sales || 0) / data.total : 0);
+    summary?.avg_sales_per_employee ?? (rosterCount ? totalSales / rosterCount : 0);
   const totalInvoices = Number(summary?.total_invoices || 0);
   const avgInvoice = totalInvoices > 0 ? totalSales / totalInvoices : 0;
+
+  const toggleSort = (key: SortKey) => {
+    setPage(1);
+    if (sortKey === key) {
+      setSortDir((d) => (d === "desc" ? "asc" : "desc"));
+    } else {
+      setSortKey(key);
+      setSortDir(key === "employee_name" ? "asc" : "desc");
+    }
+  };
 
   const applyPreset = useCallback((p: Exclude<ReportPreset, "custom">) => {
     const range = presetRange(p);
@@ -142,43 +251,29 @@ export default function EmployeeReports() {
       setPage(1);
     };
 
-  const handleExport = useCallback(async () => {
+  const handleExport = useCallback(() => {
     setExporting(true);
     try {
-      const params = {
-        from_date: fromDate,
-        to_date: toDate,
-        ...(debouncedQuery.trim() ? { search: debouncedQuery.trim() } : {}),
-        page: 1,
-        page_size: EXPORT_PAGE_SIZE,
-      };
-      const first = await api.get("/reports/employee-performance", { params });
-      const total = first.data?.total || 0;
-      let all = first.data?.items || [];
-      const pages = Math.ceil(total / EXPORT_PAGE_SIZE);
-      for (let p = 2; p <= pages; p++) {
-        const res = await api.get("/reports/employee-performance", {
-          params: { ...params, page: p },
-        });
-        all = all.concat(res.data?.items || []);
+      if (!sortedRows.length) {
+        toast.error(t("empReports.exportEmpty"));
+        return;
       }
-      if (!all.length) return toast.error(t("empReports.exportEmpty"));
       const headers = [t("empReports.csvEmployee"), t("empReports.csvSales"), t("empReports.csvCommission"), t("empReports.csvRate"), t("empReports.csvServices"), t("empReports.csvInvoices"), t("empReports.csvAvgInvoice"), t("empReports.csvTopService")];
-      const rowsCsv = all.map((r) => [r.employee_name, r.sales, r.commission, r.commission_rate ? `${(r.commission_rate * 100).toFixed(0)}%` : "—", r.service_count, r.invoice_count, r.avg_ticket, r.top_service_name]);
+      const rowsCsv = sortedRows.map((r) => [r.employee_name, r.sales, r.commission, r.commission_rate ? `${(r.commission_rate * 100).toFixed(0)}%` : "—", r.service_count, r.invoice_count, r.avg_ticket, r.top_service_name]);
       const csv = [headers.join(","), ...rowsCsv.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))].join("\n");
-      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
       link.download = `employee_reports_${fromDate}_${toDate}.csv`;
       link.click();
       URL.revokeObjectURL(link.href);
-      toast.success(t("empReports.exportSuccess", { count: all.length }));
+      toast.success(t("empReports.exportSuccess", { count: sortedRows.length }));
     } catch (_err) {
       toast.error(t("empReports.exportFailed"));
     } finally {
       setExporting(false);
     }
-  }, [fromDate, toDate, debouncedQuery, t]);
+  }, [sortedRows, fromDate, toDate, t]);
 
   return (
     <div className="erp-page space-y-4 sm:space-y-6 pb-10">
@@ -188,7 +283,7 @@ export default function EmployeeReports() {
         totalCommissions={Number(summary?.total_commission || 0)}
         totalInvoices={Number(summary?.total_invoices || 0)}
         previousSales={Number(prevData?.summary?.total_sales || 0)}
-        employeesCount={Number(summary?.employee_count || data?.total || 0)}
+        employeesCount={Number(summary?.employee_count || rosterCount)}
         isFetching={isFetching}
         exporting={exporting}
         hasRows={rows.length > 0}
@@ -274,7 +369,10 @@ export default function EmployeeReports() {
               <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
               <Input
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
                 placeholder={t("empReports.searchPlaceholder")}
                 className="h-11 pe-10 rounded-xl bg-soft border-border font-bold"
               />
@@ -287,7 +385,7 @@ export default function EmployeeReports() {
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatCard
           label={t("empReports.employeesCount")}
-          value={formatNumber(data?.total || 0)}
+          value={formatNumber(rosterCount)}
           icon={Users}
           variant="primary"
           delay={0}
@@ -362,7 +460,7 @@ export default function EmployeeReports() {
           <div className="flex items-center gap-2 text-[11px] font-bold">
             <span className="hidden sm:inline text-muted">{t("empReports.showing")}</span>
             <Badge variant="primary" className="rounded-full">
-              {t("empReports.ofTotal", { shown: rows.length, total: data?.total || 0 })}
+              {t("empReports.ofTotal", { shown: rows.length, total: sortedRows.length })}
             </Badge>
           </div>
         </div>
@@ -386,12 +484,12 @@ export default function EmployeeReports() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-soft/50 text-[10px] font-black uppercase tracking-widest text-muted">
-                    <TableHead className="px-4 py-4 sm:px-5">{t("empReports.thEmployee")}</TableHead>
-                    <TableHead className="px-4 py-4 sm:px-5">{t("empReports.thSales")}</TableHead>
-                    <TableHead className="px-4 py-4 sm:px-5">{t("empReports.thCommission")}</TableHead>
-                    <TableHead className="px-4 py-4 sm:px-5 text-center">{t("empReports.thServices")}</TableHead>
-                    <TableHead className="px-4 py-4 sm:px-5 text-center">{t("empReports.thInvoices")}</TableHead>
-                    <TableHead className="px-4 py-4 sm:px-5">{t("empReports.thAvgInvoice")}</TableHead>
+                    <SortableHead label={t("empReports.thEmployee")} field="employee_name" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
+                    <SortableHead label={t("empReports.thSales")} field="sales" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
+                    <SortableHead label={t("empReports.thCommission")} field="commission" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
+                    <SortableHead label={t("empReports.thServices")} field="service_count" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} align="center" />
+                    <SortableHead label={t("empReports.thInvoices")} field="invoice_count" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} align="center" />
+                    <SortableHead label={t("empReports.thAvgInvoice")} field="avg_ticket" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
                     <TableHead className="px-4 py-4 sm:px-5">{t("empReports.thTopService")}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -405,17 +503,28 @@ export default function EmployeeReports() {
                         sales: Number(row.sales || 0),
                         invoice_count: Number(row.invoice_count || 0),
                         service_count: Number(row.service_count || 0),
+                        commission: Number(row.commission || 0),
+                        commission_rate: Number(row.commission_rate || 0),
+                        avg_ticket: Number(row.avg_ticket || 0),
+                        top_service_name: row.top_service_name || null,
                       })}
                       className="cursor-pointer hover:bg-soft/30 transition-colors"
                       title={t("reportsHub.drillOpen")}
                     >
                       <TableCell className="px-4 py-4 sm:px-5">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-white font-black text-xs">
+                          <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br font-black text-xs text-white shadow-sm", avatarTone(row.employee_name))}>
                             {row.employee_name.charAt(0)}
                           </div>
                           <div className="min-w-0">
-                            <div className="font-black text-main truncate">{row.employee_name}</div>
+                            <div className="flex items-center gap-1.5">
+                              <div className="font-black text-main truncate">{row.employee_name}</div>
+                              {salesRank.get(Number(row.employee_id)) != null && (
+                                <span className="shrink-0 rounded-full bg-soft px-1.5 py-0.5 text-[9px] font-black tabular-nums text-muted">
+                                  #{salesRank.get(Number(row.employee_id))}
+                                </span>
+                              )}
+                            </div>
                             {row.job_title && (
                               <div className="text-[10px] font-bold text-muted truncate">
                                 {row.job_title}
@@ -462,13 +571,29 @@ export default function EmployeeReports() {
                     </TableRow>
                   ))}
                 </TableBody>
+                <TableFooter className="border-t-2 border-border bg-soft/40">
+                  <TableRow className="text-xs font-black">
+                    <TableCell className="px-4 py-3.5 sm:px-5">
+                      <span className="flex items-center gap-2">
+                        {t("empReports.footerTotals")}
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-black tabular-nums text-primary">{shownCount}</span>
+                      </span>
+                    </TableCell>
+                    <TableCell className="px-4 py-3.5 sm:px-5 tabular-nums text-success">{formatCurrency(filteredTotals.sales)}</TableCell>
+                    <TableCell className="px-4 py-3.5 sm:px-5 tabular-nums text-warning">{formatCurrency(filteredTotals.commission)}</TableCell>
+                    <TableCell className="px-4 py-3.5 sm:px-5 text-center tabular-nums">{formatNumber(filteredTotals.services)}</TableCell>
+                    <TableCell className="px-4 py-3.5 sm:px-5 text-center tabular-nums">{formatNumber(filteredTotals.invoices)}</TableCell>
+                    <TableCell className="px-4 py-3.5 sm:px-5 tabular-nums">{formatCurrency(filteredAvgInvoice)}</TableCell>
+                    <TableCell className="px-4 py-3.5 sm:px-5" />
+                  </TableRow>
+                </TableFooter>
               </Table>
             </div>
             {/* Mobile Cards — global rank across pages */}
             <div className="grid grid-cols-1 gap-3 p-4 lg:hidden">
               <AnimatePresence>
                 {rows.map((row, idx) => {
-                  const rank = (page - 1) * PAGE_SIZE + idx + 1;
+                  const rank = salesRank.get(Number(row.employee_id)) ?? idx + 1;
                   return (
                     <motion.div
                       key={row.employee_id}
@@ -482,11 +607,15 @@ export default function EmployeeReports() {
                         sales: Number(row.sales || 0),
                         invoice_count: Number(row.invoice_count || 0),
                         service_count: Number(row.service_count || 0),
+                        commission: Number(row.commission || 0),
+                        commission_rate: Number(row.commission_rate || 0),
+                        avg_ticket: Number(row.avg_ticket || 0),
+                        top_service_name: row.top_service_name || null,
                       })}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white font-black">
+                          <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br font-black text-white", avatarTone(row.employee_name))}>
                             {row.employee_name.charAt(0)}
                           </div>
                           <div className="min-w-0">
@@ -552,12 +681,12 @@ export default function EmployeeReports() {
                 })}
               </AnimatePresence>
             </div>
-            {/* Phase 2: unified pagination */}
+            {/* Unified pagination over the sorted/filtered roster */}
             {totalPages > 1 && (() => {
               const paginator = createPaginationState({
-                page,
+                page: safePage,
                 size: PAGE_SIZE,
-                total: data?.total || 0,
+                total: sortedRows.length,
               });
               return (
                 <div className="border-t border-border px-2 py-3">
@@ -568,7 +697,7 @@ export default function EmployeeReports() {
                     locale={lang}
                   />
                   <p className="text-center text-[10px] font-bold text-muted">
-                    {t("empReports.pageOf", { page, totalPages, count: data?.total || 0 })}
+                    {t("empReports.pageOf", { page: safePage, totalPages, count: sortedRows.length })}
                   </p>
                 </div>
               );
