@@ -244,7 +244,7 @@ export function EmployeeInvoiceDialog({
             </div>
           ) : trendMax > 0 ? (
             <div className="h-[88px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={220} minHeight={80}>
                 <BarChart data={trend} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
                   <XAxis
                     dataKey="label"
