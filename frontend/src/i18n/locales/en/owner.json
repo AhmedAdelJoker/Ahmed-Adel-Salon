@@ -621,18 +621,34 @@
   },
   "opRep": {
     "title": "Operational Reports",
-    "subtitle": "Advanced operational analysis: flows, service efficiency, and the movement log.",
-    "badge": "Operational reports",
-    "loading": "Building the operational dashboard...",
-    "loadFailedTitle": "Unable to load operational data",
-    "loadFailedMessage": "Check the server connection and try again. Current range: {{from}} to {{to}}.",
+    "subtitle": "Advanced operating analysis: flows, service efficiency, and the movement ledger.",
+    "badge": "Operational Reports",
+    "loading": "Building the operating board...",
+    "loadFailedTitle": "Could not load the operating data",
+    "loadFailedMessage": "Check the connection to the server and try again. Current range: {{from}} to {{to}}.",
+    "refreshFail": "The previous window could not be refreshed — only the current period is shown.",
+    "retry": "Retry",
+    "tabsAria": "Operational report sections",
+    "hero": {
+      "eyebrow": "Executive summary",
+      "mission": "Money, team efficiency, and appointment demand — on one screen.",
+      "compare": "compared with {{range}}",
+      "exportCsv": "Export team performance"
+    },
+    "preset": {
+      "today": "Today",
+      "week": "7 days",
+      "month": "Month",
+      "quarter": "90 days"
+    },
     "tabs": {
-      "finance": "Financial analysis",
-      "operations": "Operational efficiency",
-      "history": "Movement log"
+      "overview": "Overview",
+      "performance": "Team performance",
+      "operations": "Bookings",
+      "ledger": "Movement ledger"
     },
     "filters": {
-      "quickRanges": "Quick date ranges",
+      "quickRanges": "Quick ranges",
       "from": "From date",
       "to": "To date",
       "refresh": "Refresh",
@@ -640,112 +656,192 @@
       "auto": "Auto refresh",
       "autoSwitch": "Auto refresh",
       "lastUpdated": "Last updated: {{time}}",
-      "compare": " • Ratios are compared with the period {{from}} to {{to}}"
+      "compare": "compared with {{from}} to {{to}}"
     },
     "stats": {
-      "netProfit": "Operational net profit",
-      "netHint": "A {{pct}}% margin of income",
-      "income": "Total income",
+      "income": "Total inflow",
       "incomeHint": "{{count}} active days in the period",
-      "expenses": "Total expenses",
-      "expensesHint": "{{count}} categorized cost items",
-      "services": "Services executed",
-      "servicesHint": "{{customers}} customers • {{invoices}} invoices",
-      "customers": "Unique customers",
-      "customersHint": "Distinct customers in the period",
+      "expenses": "Total outflow",
+      "expensesHint": "{{count}} classified cost items",
+      "netProfit": "Net profit",
+      "netHint": "{{pct}}% margin of inflow",
+      "cashBasis": "On cash movement basis",
+      "revenue": "Invoice revenue",
       "invoices": "Collected invoices",
-      "avgTicket": "Avg invoice",
-      "avgTicketHint": "Revenue ÷ invoice count"
+      "avgTicket": "Average ticket",
+      "customers": "Unique customers",
+      "services": "Services delivered",
+      "occupancy": "Occupancy rate"
     },
-    "tabsAria": "Operational report sections",
-    "financeChart": {
-      "title": "Cash flow dynamics",
-      "subtitle": "Income vs expenses • {{count}} time points from cashbox movements",
-      "emptyTitle": "No movements in this period",
-      "emptyHint": "Widen the time range or choose a different preset to show the flows.",
-      "income": "Income",
-      "expenses": "Expenses"
+    "kpi": {
+      "cashBasis": "From cashbox movements in the period",
+      "accrualBasis": "From non-voided invoices",
+      "margin": "{{pct}}% margin of inflow",
+      "invoicesHint": "{{avg}} average per invoice",
+      "customersHint": "Customers who traded with the salon",
+      "servicesHint": "Service lines on the period's invoices",
+      "occupancyHint": "{{booked}} appointments booked"
+    },
+    "cashflow": {
+      "title": "Daily cash flow",
+      "subtitle": "Inflow against outflow, with the previous period drawn behind it",
+      "income": "Inflow",
+      "expenses": "Outflow",
+      "previousIncome": "Previous period inflow",
+      "emptyTitle": "No cash movements in this period",
+      "emptyHint": "Widen the range or record cashbox movements to see the curve.",
+      "unavailableTitle": "Could not load the cash flow"
     },
     "expenseChart": {
-      "title": "Expense structure",
-      "subtitle": "Real cost items (expenses only) during the period",
-      "emptyTitle": "No categorized expenses",
-      "emptyHint": "Record categorized expenses so they show here in detail.",
-      "total": "Total expenses"
+      "title": "Cost structure",
+      "subtitle": "Real cost items (outflows only) across the period",
+      "total": "Total cost",
+      "emptyTitle": "No classified expenses"
     },
-    "insights": {
-      "title": "Smart operational insights",
-      "subtitle": "Recommendations generated automatically from the current period's movements"
+    "methods": {
+      "title": "Collection mix",
+      "subtitle": "How money reached the cashbox during the period",
+      "total": "Total cashbox movement",
+      "emptyTitle": "No payment movements in this period",
+      "cash": "Cash",
+      "card": "Card",
+      "visa": "Visa",
+      "mastercard": "Mastercard",
+      "wallet": "Mobile wallet",
+      "instapay": "InstaPay",
+      "bankTransfer": "Bank transfer",
+      "vodafoneCash": "Vodafone Cash",
+      "orangeMoney": "Orange Money",
+      "nonCash": "Non-cash",
+      "other": "Other"
     },
-    "services": {
-      "title": "Service efficiency",
-      "subtitle": "The most requested services and their revenue during the period",
-      "emptyTitle": "No services executed",
-      "emptyHint": "Services will appear as soon as invoices are recorded in the period.",
-      "barName": "Executions"
+    "types": {
+      "invoicePayment": "Invoice collection",
+      "expensePayment": "Expense payment",
+      "payrollPayment": "Payroll",
+      "salaryAdvance": "Salary advance",
+      "manualDeposit": "Manual deposit",
+      "manualWithdraw": "Manual withdrawal",
+      "openingBalance": "Opening balance",
+      "supplierPayment": "Supplier payment",
+      "rent": "Rent",
+      "utilities": "Utilities",
+      "other": "Other movement"
+    },
+    "operations": {
+      "title": "Bookings and appointments",
+      "subtitle": "Occupancy and cancellations from the actual bookings in the period",
+      "booked": "Booked",
+      "bookedHint": "Appointments in the period",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "cancelledHint": "{{pct}}% of the total",
+      "noShow": "No-show"
+    },
+    "hourly": {
+      "title": "Demand through the day",
+      "subtitle": "Bookings per hour — real demand, not invoice creation time",
+      "emptyTitle": "No appointments booked by hour",
+      "emptyHint": "The peak appears as soon as bookings are recorded.",
+      "appointments": "appointments",
+      "peak": "Peak {{hour}}"
+    },
+    "performance": {
+      "totalSales": "Total sales",
+      "totalServices": "Services delivered",
+      "staffCount": "Staff on sales",
+      "staffCountHint": "employees with sales in the period",
+      "avgTicket": "Average ticket",
+      "csv": {
+        "employee": "Employee",
+        "services": "Services",
+        "invoices": "Invoices",
+        "revenue": "Revenue",
+        "commission": "Commission",
+        "avgTicket": "Average ticket"
+      }
     },
     "team": {
       "title": "Team productivity",
-      "subtitle": "Employees ranked by operation count and realized revenue",
-      "badge": "{{count}} active staff",
+      "subtitle": "Revenue and commission per employee, computed from the invoice lines themselves",
       "emptyTitle": "No team data yet",
-      "emptyHint": "The list is built automatically from invoice items.",
-      "memberLine": "{{count}} operations • {{revenue}}"
+      "emptyHint": "The list is built automatically from recorded invoice lines.",
+      "exportCsv": "Export CSV",
+      "thEmployee": "Employee",
+      "thServices": "Services",
+      "thInvoices": "Invoices",
+      "thRevenue": "Revenue",
+      "thCommission": "Commission",
+      "thAvgTicket": "Average ticket"
     },
-    "hourly": {
-      "title": "Activity distribution across the day",
-      "subtitle": "Operation count per hour from real invoices",
-      "emptyTitle": "No hourly activity recorded",
-      "emptyHint": "Peak hours will appear once invoices are recorded with their timings.",
-      "barName": "Operations"
+    "services": {
+      "title": "Service efficiency",
+      "subtitle": "The most requested services and the revenue they carried",
+      "emptyTitle": "No services delivered",
+      "emptyHint": "Services appear as soon as invoices are recorded in the period.",
+      "times": "times",
+      "byRevenue": "Services by revenue",
+      "byRevenueHint": "Services ranked by revenue carried"
     },
-    "peak": {
-      "title": "Peak hours",
-      "subtitle": "Highest operational load",
-      "line": "Hour {{hour}} — {{count}} operations",
-      "none": "No peak yet",
-      "hint": "It is recommended to enable advance bookings and spread the team across this hour.",
-      "hintNone": "Record invoices to discover peak hours automatically."
-    },
-    "growth": {
-      "title": "Growth opportunities",
-      "subtitle": "Top service by revenue",
-      "line": "{{name}} — {{revenue}}",
-      "none": "Not enough data",
-      "hint": "Executed {{count}} times — target new customers with offers on it.",
-      "hintNone": "Opportunities will appear once services are recorded.",
-      "avgTicket": "Average invoice",
-      "activeCustomers": "Active customers"
+    "revenueTrend": {
+      "title": "Daily revenue curve",
+      "subtitle": "Non-voided invoice revenue against the previous period",
+      "invoiceMix": "Invoices by payment method",
+      "invoiceMixHint": "How the period's invoices were paid"
     },
     "history": {
-      "title": "Operational movement log",
-      "subtitle": "{{count}} documented movements in the period • voided ones are excluded automatically",
+      "title": "Operating movement ledger",
+      "subtitle": "{{count}} documented movements in the period • voided rows are excluded from revenue",
       "exportCsv": "Export CSV",
-      "searchPlaceholder": "Search by description, category, amount, or date (year-month-day)...",
-      "searchAria": "Search the operations log",
+      "searchPlaceholder": "Search by note, type, amount, or date...",
+      "searchAria": "Search the movement ledger",
+      "filterAria": "Filter movements by direction",
+      "filterAll": "All",
+      "filterIn": "In",
+      "filterOut": "Out",
       "emptyTitle": "No movements in this period",
       "emptyTitleSearch": "No records match the search",
-      "emptyHint": "Try widening the time range or choosing a different preset.",
-      "emptyHintSearch": "Try another term or clear the search to show all movements.",
+      "emptyHint": "Try widening the range or choosing a different one.",
+      "emptyHintSearch": "Try another word or clear the search to see every movement.",
       "thDate": "Date",
-      "thNote": "Description",
+      "thNote": "Note",
       "thCategory": "Category",
       "thType": "Type",
-      "thValue": "Value",
-      "noteFallback": "Operational movement",
+      "thDirection": "Direction",
+      "thValue": "Amount",
+      "noteFallback": "Operating movement",
       "categoryFallback": "General",
       "deposit": "Deposit",
       "expense": "Expense"
     },
+    "panel": {
+      "unavailable": "This section could not be loaded",
+      "unavailableHint": "The other sections are fine — this section's data source did not respond."
+    },
+    "truncated": "Showing {{rows}} of {{total}} records — widen the range or check the data source.",
     "tooltip": {
       "fallback": "Service",
       "executions": "Executions",
       "revenue": "Revenue",
-      "hour": "Hour {{hour}}",
+      "hour": "{{hour}}",
       "count": "{{count}} operations"
     },
-    "refreshFail": "The previous period could not be refreshed — the numbers shown are for the current period only and ratios may be missing.",
-    "retry": "Retry"
+    "print": {
+      "title": "Operational report",
+      "compare": "Compared with: {{range}}",
+      "margin": "Margin",
+      "occupancy": "Occupancy",
+      "dailyCashflow": "Daily cash flow",
+      "expenseBreakdown": "Cost structure",
+      "net": "Net",
+      "service": "Service",
+      "executions": "Executions",
+      "revenue": "Revenue",
+      "paymentMethods": "Payment methods",
+      "method": "Method",
+      "footer": "Automatically generated from the salon's data — figures are on cash movement basis and non-voided invoices.",
+      "failed": "Could not open the print report"
+    }
   },
   "opRepHook": {
     "loadError": "Unable to load operational data. Check the connection and try again.",
@@ -2706,7 +2802,8 @@
     "vsPrev": "vs previous period",
     "trend6m": "Last 6 months",
     "trend6mEmpty": "No recorded sales in the last 6 months",
-    "footerTotals": "Total"
+    "footerTotals": "Total",
+    "refresh": "Refresh"
   },
   "attendance": {
     "selectEmployee": "Select an employee first",
