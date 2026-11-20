@@ -1,14 +1,11 @@
 export {
   CATEGORIES,
   PAYMENT_METHODS,
-  CATEGORY_COLORS,
-  CATEGORY_ICONS,
   SYSTEM_LINKS,
-  categoryGroupKey,
-  categoryCanonicalLabel,
   categoryLabel,
   categoryColor,
   categoryIcon,
+  expenseStatusLabel,
   paymentMethodLabel,
   type ExpenseQuickRange,
   type ExpenseSort,
@@ -22,3 +19,9 @@ export { ExpenseDetailsPanel } from "./components/ExpenseDetailsPanel";
 export { ExpensesPageHeader } from "./components/ExpensesPageHeader";
 export { ExpenseLedger } from "./components/ExpensesLedger";
 export { ExpenseApprovalsPanel } from "./components/ExpenseApprovalsPanel";
+export {
+  formatExpenseDay,
+  printExpenseStatement,
+  printExpenseVoucher,
+} from "./print";
+export { ArchiveMonthGrid } from "./components/ArchiveMonthGrid";

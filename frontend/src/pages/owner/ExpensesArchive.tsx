@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   Filter,
   History,
+  LockKeyhole,
   Package,
   Printer,
   Search,
@@ -19,7 +20,7 @@ import {
   X,
   TrendingUp,
 } from "lucide-react";
-import { expenseService } from "@/features/expenses";
+import { expenseService, ArchiveMonthGrid } from "@/features/expenses";
 import exportService from "@/services/exportService";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -103,6 +104,8 @@ export default function ExpensesArchive() {
   const [qDraft, setQDraft] = useState("");
   const [detailItem, setDetailItem] = useState<Record<string, unknown> | null>(null);
   const [openDetail, setOpenDetail] = useState(false);
+  const [viewMode, setViewMode] = useState<"months" | "details">("months");
+  const [gridYear, setGridYear] = useState(() => new Date().getFullYear());
 
   const methodLabel = (v: unknown): string => {
     const k = String(v || "").trim().toLowerCase();
@@ -201,6 +204,24 @@ export default function ExpensesArchive() {
 
   const handlePrint = () => window.print();
 
+  const selectMonth = (year: number, month: number) => {
+    const last = new Date(year, month, 0).getDate();
+    setFilters((p) => ({
+      ...p,
+      start_date: `${year}-${String(month).padStart(2, "0")}-01`,
+      end_date: `${year}-${String(month).padStart(2, "0")}-${String(last).padStart(2, "0")}`,
+      page: 1,
+    }));
+    setGridYear(year);
+    setViewMode("details");
+  };
+
+  const selectYear = (year: number) => {
+    setFilters((p) => ({ ...p, start_date: `${year}-01-01`, end_date: `${year}-12-31`, page: 1 }));
+    setGridYear(year);
+    setViewMode("details");
+  };
+
   const toggleSort = (key: "date" | "amount") => {
     setFilters((p) => {
       if (p.sortBy === key) return { ...p, sortDir: p.sortDir === "asc" ? "desc" : "asc" };
@@ -232,6 +253,38 @@ export default function ExpensesArchive() {
         }
       />
 
+      {/* View switcher — month archive vs full detail */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-card p-1.5 print:hidden">
+        {(["months", "details"] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            onClick={() => setViewMode(mode)}
+            aria-pressed={viewMode === mode}
+            className={
+              "h-10 flex-1 rounded-xl px-5 text-xs font-black transition-all sm:flex-none " +
+              (viewMode === mode
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted hover:bg-soft hover:text-main")
+            }
+          >
+            {t(mode === "months" ? "expensesArch.viewMonths" : "expensesArch.viewDetails")}
+          </button>
+        ))}
+        <Badge variant="outline" className="ms-auto rounded-full text-[10px] font-black text-content-tertiary">
+          <LockKeyhole size={11} className="me-1" /> {t("expensesArch.readOnly")}
+        </Badge>
+      </div>
+
+      {viewMode === "months" ? (
+        <ArchiveMonthGrid
+          year={gridYear}
+          onYearChange={setGridYear}
+          onSelectMonth={selectMonth}
+          onYearDetail={selectYear}
+        />
+      ) : (
+        <>
       {/* KPI */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <PremiumCard className="p-5" animate={false}>
@@ -418,6 +471,8 @@ export default function ExpensesArchive() {
           </>
         )}
       </Card>
+        </>
+      )}
 
       {/* Detail dialog */}
       <Dialog open={openDetail} onOpenChange={setOpenDetail}>
