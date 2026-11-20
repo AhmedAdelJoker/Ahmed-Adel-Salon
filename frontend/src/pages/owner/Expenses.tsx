@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useMemo, useState } from "react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { useAuth } from "@/context/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Save,
   FileText,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,12 +26,13 @@ import { Pagination, createPaginationState } from "@/components/shared/Paginatio
 import { useTranslation } from "react-i18next";
 import {
   useExpensesData,
-  ExpensesHero,
+  ExpensesPageHeader,
   ExpensesSummaryCards,
   ExpensesToolbar,
   ExpenseLedger,
   ExpenseFormSections,
   ExpenseDetailsPanel,
+  ExpenseApprovalsPanel,
 } from "@/features/expenses";
 
 const ExpensesPage = () => {
@@ -43,6 +45,7 @@ const ExpensesPage = () => {
 
   const {
     loading,
+    loadError,
     currentPage,
     setCurrentPage,
     totalPages,
@@ -50,18 +53,16 @@ const ExpensesPage = () => {
     categoryData,
     paymentData,
     trend,
-    totalAmount,
-    pendingTotal,
-    pendingCount,
+    pageTotal,
+    filteredTotal,
     hasActiveFilters,
     totalCount,
     summary,
+    categoryCatalog,
     isModalOpen,
     setIsModalOpen,
     isEditing,
     isSubmitting,
-    deleteId,
-    setDeleteId,
     uploading,
     viewItem,
     isViewOpen,
@@ -87,20 +88,31 @@ const ExpensesPage = () => {
     invoiceInputRef,
     fetchData,
     handleSubmit,
-    handleDelete,
     handleEdit,
     handleView,
     handleApprove,
     handleReject,
-    duplicateExpense,
     handleInvoiceUpload,
     resetForm,
     exportToCSV,
     printStatement,
+    editReason,
+    setEditReason,
+    editRequests,
+    lockedMonths,
+    reviewBusy,
+    decideEditRequest,
+    approveMonth,
+    reopenMonth,
   } = useExpensesData(isOwner);
 
   const [rejectId, setRejectId] = useState<number | string | null>(null);
   const [exporting, setExporting] = useState(false);
+
+  const categoryOptions = useMemo(
+    () => Object.entries(categoryCatalog).map(([value, labelAr]) => ({ value, labelAr })),
+    [categoryCatalog],
+  );
 
   const clearAllFilters = () => {
     setCategoryFilter("all");
@@ -128,12 +140,10 @@ const ExpensesPage = () => {
   };
 
   return (
-    <div className="erp-page space-y-6 pb-12">
-      <ExpensesHero
-        summary={summary}
-        trend={trend}
-        pendingCount={pendingCount}
-        pendingTotal={pendingTotal}
+    <div className="erp-page-container space-y-6 pb-16 lg:pb-10">
+      <ExpensesPageHeader
+        dateFrom={dateFrom}
+        dateTo={dateTo}
         exporting={exporting}
         onAdd={() => { resetForm(); setIsModalOpen(true); }}
         onExport={handleExport}
@@ -148,8 +158,19 @@ const ExpensesPage = () => {
         categoryData={categoryData}
         paymentData={paymentData}
         trend={trend}
+        statusFilter={statusFilter}
         onSystemLinkClick={(href) => navigate(href)}
         onReviewPending={handleReviewPending}
+      />
+
+      <ExpenseApprovalsPanel
+        requests={editRequests}
+        lockedMonths={lockedMonths}
+        reviewBusy={reviewBusy}
+        canReview={["OWNER", "ADMIN", "MANAGER", "ACCOUNTANT"].includes(String(user?.role || "").toUpperCase())}
+        onDecide={(id, approve, note) => decideEditRequest(id, approve, note)}
+        onApproveMonth={approveMonth}
+        onReopenMonth={reopenMonth}
       />
 
       <div ref={ledgerRef} id="expenses-ledger" className="scroll-mt-24 space-y-5">
@@ -173,25 +194,61 @@ const ExpensesPage = () => {
           quickRange={quickRange}
           onQuickRange={onQuickRange}
           totalCount={totalCount}
-          totalAmount={totalAmount}
+          filteredTotal={filteredTotal}
+          pageTotal={pageTotal}
           expenseRowsCount={expenseRows.length}
-          onRefresh={fetchData}
+          categoryOptions={categoryOptions}
         />
 
         {loading ? (
-          <div className="space-y-2">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <PremiumCard key={i} className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-soft animate-pulse" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-3 w-1/3 rounded bg-soft animate-pulse" />
-                    <div className="h-2 w-1/5 rounded bg-soft animate-pulse" />
-                  </div>
-                  <div className="h-6 w-28 rounded-xl bg-soft animate-pulse" />
+          // The ledger keeps its shape while it loads — swapping the table for
+          // four stat cards jumped the whole layout on every page turn.
+          <div
+            aria-busy="true"
+            className="overflow-hidden rounded-2xl border border-line bg-raised shadow-soft"
+          >
+            <div className="hidden md:block">
+              <div className="grid grid-cols-6 gap-3 border-b border-line-subtle bg-sunken/60 px-4 py-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={`h-${i}`} className="h-3 w-full animate-pulse rounded bg-gradient-to-r from-sunken via-line to-sunken bg-[length:200%_100%]" />
+                ))}
+              </div>
+              {Array.from({ length: 8 }).map((_, row) => (
+                <div key={`r-${row}`} className="grid grid-cols-6 gap-3 border-b border-line-subtle px-4 py-3.5">
+                  {Array.from({ length: 6 }).map((__, col) => (
+                    <div key={`c-${row}-${col}`} className="h-3.5 w-full animate-pulse rounded bg-gradient-to-r from-sunken via-line to-sunken bg-[length:200%_100%]" />
+                  ))}
                 </div>
-              </PremiumCard>
-            ))}
+              ))}
+            </div>
+            <div className="space-y-2 p-3 md:hidden">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={`m-${i}`} className="space-y-2 rounded-xl border border-line-subtle bg-sunken/40 p-3">
+                  <div className="h-3 w-2/3 animate-pulse rounded bg-gradient-to-r from-sunken via-line to-sunken bg-[length:200%_100%]" />
+                  <div className="h-3 w-1/3 animate-pulse rounded bg-gradient-to-r from-sunken via-line to-sunken bg-[length:200%_100%]" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : loadError && expenseRows.length === 0 ? (
+          <div
+            role="alert"
+            className="flex flex-col items-center gap-4 rounded-3xl border border-danger-line bg-danger-soft/40 px-6 py-12 text-center"
+          >
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-danger/30 bg-danger-soft text-danger">
+              <AlertTriangle size={24} aria-hidden="true" strokeWidth={2.2} />
+            </span>
+            <p className="max-w-sm text-sm font-black leading-relaxed text-danger-content">
+              {t("expenses.loadFailed")}
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => fetchData()}
+              className="h-11 rounded-xl border-danger-line bg-raised px-6 font-black text-danger transition-colors hover:bg-danger-soft/50 hover:text-danger"
+            >
+              <RefreshCw size={15} className="me-1.5" aria-hidden="true" />
+              {t("expenses.refresh")}
+            </Button>
           </div>
         ) : expenseRows.length === 0 ? (
           <EmptyState
@@ -200,18 +257,18 @@ const ExpensesPage = () => {
             title={t("expenses.emptyTitle")}
             message={t("expenses.emptyMessage")}
             action={
-              <div className="flex gap-2 mt-2">
+              <div className="flex flex-wrap justify-center gap-2 mt-2">
                 <Button
                   onClick={() => { resetForm(); setIsModalOpen(true); }}
-                  className="h-11 rounded-xl px-6 font-black"
+                  className="h-11 rounded-xl px-6 font-black shadow-accent"
                 >
-                  <Plus size={14} className="ms-1.5" /> {t("expenses.addExpenseBtn")}
+                  <Plus size={14} className="ms-1.5" aria-hidden="true" /> {t("expenses.addExpenseBtn")}
                 </Button>
                 {hasActiveFilters && (
                   <Button
                     variant="outline"
                     onClick={clearAllFilters}
-                    className="h-11 rounded-xl"
+                    className="h-11 rounded-xl px-5 font-black"
                   >
                     {t("expenses.clearFilters")}
                   </Button>
@@ -223,12 +280,11 @@ const ExpensesPage = () => {
           <ExpenseLedger
             rows={expenseRows}
             isOwner={isOwner}
+            categoryLabels={categoryCatalog}
             onView={handleView}
             onEdit={handleEdit}
-            onDuplicate={duplicateExpense}
             onApprove={(id) => handleApprove(id)}
             onReject={(id) => setRejectId(id)}
-            onDelete={(id) => setDeleteId(id)}
           />
         )}
 
@@ -239,14 +295,14 @@ const ExpensesPage = () => {
             total: totalCount,
           });
           return (
-            <PremiumCard className="p-4">
+            <PremiumCard className="rounded-2xl border-line p-4">
               <Pagination
                 paginator={paginator}
                 onPageChange={(p) => setCurrentPage(p)}
                 showSizeChanger={false}
                 locale={paginationLocale}
               />
-              <p className="mt-1 text-center text-[10px] font-bold text-muted">
+              <p className="mt-1 text-center text-[10px] font-bold tabular-nums text-content-tertiary">
                 {t("expenses.pageOf", { page: currentPage, total: totalPages, count: totalCount })}
               </p>
             </PremiumCard>
@@ -256,10 +312,11 @@ const ExpensesPage = () => {
 
       {/* View panel */}
       <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
-        <DialogContent className="max-w-lg rounded-[2rem] border-0 p-0 overflow-hidden bg-card shadow-[0_50px_100px_-20px_rgba(0,0,0,0.35)]">
+        <DialogContent className="max-w-lg overflow-hidden rounded-[2rem] border-line bg-raised p-0 shadow-elev4">
           <ExpenseDetailsPanel
             viewItem={viewItem}
             isOwner={isOwner}
+            categoryLabels={categoryCatalog}
             onClose={() => setIsViewOpen(false)}
             onEdit={handleEdit}
             onNavigate={(href) => navigate(href)}
@@ -267,18 +324,18 @@ const ExpensesPage = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Add / edit modal — deep header with gold accent, sections numbered */}
+      {/* Add / edit modal — sectioned form, accent chip identity */}
       <Dialog open={isModalOpen} onOpenChange={(open) => { if (!open) resetForm(); setIsModalOpen(open); }}>
-        <DialogContent className="max-w-lg rounded-[1.75rem] p-0 overflow-hidden border-border bg-card shadow-premium" aria-describedby="expense-dialog-desc">
-          <DialogHeader className="p-6 pb-4 border-b border-border/60 bg-gradient-to-br from-soft/60 to-card">
-            <DialogTitle className="text-base font-black text-main flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground"><Wallet size={17} /></span>
-              {isEditing ? (isOwner ? t("expenses.editExpense") : t("expenses.viewExpense")) : t("expenses.addExpenseModal")}
+        <DialogContent className="max-w-lg overflow-hidden rounded-[1.75rem] border-line bg-raised p-0 shadow-premium" aria-describedby="expense-dialog-desc">
+          <DialogHeader className="border-b border-line-subtle bg-gradient-to-br from-sunken/60 to-raised p-6 pb-4">
+            <DialogTitle className="flex items-center gap-3 text-base font-black text-content">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 text-content-accent"><Wallet size={17} aria-hidden="true" /></span>
+              {isEditing ? t("expenses.editExpense") : t("expenses.addExpenseModal")}
             </DialogTitle>
             <DialogDescription id="expense-dialog-desc" className="sr-only">{t("expenses.formDesc")}</DialogDescription>
-            {!isOwner && isEditing && <Badge className="mt-2 rounded-full w-fit bg-warning text-warning-content">{t("expenses.readOnly")}</Badge>}
+            {!isOwner && isEditing && <Badge className="mt-2 w-fit rounded-full border border-warning-line bg-warning-soft text-warning-content">{t("expenses.readOnly")}</Badge>}
           </DialogHeader>
-          <div className="p-6 sm:p-7 space-y-6 max-h-[64vh] overflow-y-auto">
+          <div className="max-h-[64vh] space-y-6 overflow-y-auto p-6 sm:p-7">
             <ExpenseFormSections
               formData={formData}
               setFormData={setFormData}
@@ -288,19 +345,37 @@ const ExpensesPage = () => {
               invoiceInputRef={invoiceInputRef}
               onInvoiceUpload={handleInvoiceUpload}
             />
+            {isEditing && (
+              <div className="space-y-2 rounded-2xl border border-accent/25 bg-accent/5 p-4">
+                <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-content-accent">
+                  <FileText size={12} /> {t("expenses.editRequestedBy")}: <span className="text-content">{user?.full_name || user?.username || "—"}</span>
+                </p>
+                <label className="block text-[10px] font-black uppercase tracking-widest text-content-tertiary" htmlFor="expense-edit-reason">
+                  {t("expenses.editReasonLabel")}
+                </label>
+                <textarea
+                  id="expense-edit-reason"
+                  value={editReason}
+                  onChange={(e) => setEditReason(e.target.value)}
+                  placeholder={t("expenses.editReasonPlaceholder")}
+                  rows={3}
+                  className="w-full resize-none rounded-xl border border-line bg-raised px-3 py-2 text-sm font-bold text-content outline-none focus:border-accent"
+                />
+                <p className="text-[10px] font-bold leading-relaxed text-content-tertiary">{t("expenses.editRequestNote")}</p>
+              </div>
+            )}
           </div>
-          <DialogFooter className="p-5 pt-4 border-t border-border bg-soft/40 gap-2 flex-row">
+          <DialogFooter className="flex-row gap-2 border-t border-line bg-sunken/40 p-5 pt-4">
             <Button variant="outline" onClick={() => { resetForm(); setIsModalOpen(false); }} className="h-11 flex-1 rounded-xl font-black">{t("expenses.cancel")}</Button>
-            {(!isEditing || isOwner) && (
-              <Button onClick={handleSubmit} disabled={isSubmitting || uploading} className="h-11 flex-1 rounded-xl bg-primary text-primary-foreground font-black hover:bg-primary-strong">
-                {isSubmitting ? <RefreshCw size={14} className="ms-1.5 animate-spin" /> : <Save size={14} className="ms-1.5" />} {isEditing ? t("expenses.saveEdit") : t("expenses.add")}
+            {(isEditing || isOwner) && (
+              <Button onClick={handleSubmit} disabled={isSubmitting || uploading} className="h-11 flex-1 rounded-xl font-black shadow-accent">
+                {isSubmitting ? <RefreshCw size={14} className="ms-1.5 animate-spin" aria-hidden="true" /> : <Save size={14} className="ms-1.5" aria-hidden="true" />} {isEditing ? t("expenses.saveEdit") : t("expenses.add")}
               </Button>
             )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <ConfirmDialog open={!!deleteId} onOpenChange={(open) => !open && setDeleteId(null)} title={t("expenses.deleteTitle")} description={t("expenses.deleteDesc")} onConfirm={handleDelete} confirmText={t("expenses.tryDelete")} cancelText={t("expenses.close")} variant="danger" />
       <ConfirmDialog open={!!rejectId} onOpenChange={(open) => !open && setRejectId(null)} title={t("expenses.rejectTitle")} description={t("expenses.rejectDesc")} onConfirm={() => { if (rejectId != null) handleReject(rejectId); setRejectId(null); }} confirmText={t("expenses.rejectConfirm")} cancelText={t("expenses.close")} variant="danger" />
     </div>
   );

@@ -1,6 +1,6 @@
 from pathlib import Path
 from uuid import uuid4
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status, Query, Request, Response
@@ -11,6 +11,7 @@ from app.db.session import get_db
 from app.api.deps import require_cashier_manager_owner, require_owner_or_admin, require_owner_or_manager
 from app.models.user import User
 from app.models.expense import Expense
+from app.models.month_closure import MonthClosure
 from app.models.cash_transaction import CashTransaction
 from app.schemas.expense import ExpenseCreate, ExpenseRead, ExpenseSummary, ExpenseArchiveResponse
 from app.utils.expense_labels import expense_label_ar
@@ -24,6 +25,7 @@ from app.core.clock import (
     salon_now,
     salon_year_start_utc as _salon_year_start_utc,
     utc_now_naive,
+    utc_to_salon_naive,
 )
 
 router = APIRouter(prefix="/expenses", tags=["Expenses"])
@@ -45,6 +47,18 @@ _SORTABLE_FIELDS = {
 
 def _is_owner_or_admin(user) -> bool:
     return str(getattr(user, "role", "") or "").strip().lower() in {"owner", "admin"}
+
+
+def _month_is_approved(db: Session, day: datetime | date | None) -> bool:
+    """Approved months are immutable: no create / edit / delete of expenses."""
+    if day is None:
+        return False
+    return (
+        db.query(MonthClosure)
+        .filter(MonthClosure.year == day.year, MonthClosure.month == day.month)
+        .first()
+        is not None
+    )
 
 
 def _serialize_expense(exp, *, reveal_private: bool) -> ExpenseRead:
@@ -229,37 +243,162 @@ def get_expenses_archive(
     }
 
 
+def _sum_amount(query) -> float:
+    """Total amount of an already filtered expense query."""
+    return query.with_entities(func.sum(Expense.amount)).scalar() or 0
+
+
+def _salon_month_bounds(day: date) -> tuple[datetime, datetime]:
+    """[start, end) of the shop's month that contains `day`."""
+    nxt = date(day.year + 1, 1, 1) if day.month == 12 else date(day.year, day.month + 1, 1)
+    return _salon_month_start_utc(day), _salon_month_start_utc(nxt)
+
+
+def _salon_year_bounds(day: date) -> tuple[datetime, datetime]:
+    """[start, end) of the shop's year that contains `day`."""
+    return _salon_year_start_utc(day), _salon_year_start_utc(date(day.year + 1, 1, 1))
+
+
+def _month_sequence(first: date, last: date):
+    """First-of-month dates from `first`'s month up to `last`'s month."""
+    year, month = first.year, first.month
+    while (year, month) <= (last.year, last.month):
+        yield date(year, month, 1)
+        month += 1
+        if month > 12:
+            month = 1
+            year += 1
+
+
+def _window_span(range_start, range_end):
+    """Salon-local (first, last) day covered by the requested window.
+
+    The window bounds are the naive instants the column itself holds, so
+    they are converted to the shop's wall clock before the span is worked
+    out: a window ending at 23:59 UTC on the 31st already belongs to the
+    shop's next month, and the buckets have to say so.
+    """
+    today = salon_now().date()
+    if range_start is not None and range_end is not None:
+        first = utc_to_salon_naive(range_start).date()
+        last = utc_to_salon_naive(range_end).date()
+    elif range_start is not None:
+        first = utc_to_salon_naive(range_start).date()
+        last = today
+    elif range_end is not None:
+        # Open at the bottom: the window's own month/year buckets are the
+        # ones of the bounded side.
+        first = last = utc_to_salon_naive(range_end).date()
+    else:
+        return None
+    if last < first:
+        first, last = last, first
+    return first, last
+
+
+def _window_month_buckets(range_start, range_end):
+    """Salon month buckets (start, end) overlapping the requested window."""
+    span = _window_span(range_start, range_end)
+    if span is None:
+        return []
+    first, last = span
+    return [_salon_month_bounds(day) for day in _month_sequence(first, last)]
+
+
+def _window_year_buckets(range_start, range_end):
+    """Salon year buckets (start, end) overlapping the requested window."""
+    span = _window_span(range_start, range_end)
+    if span is None:
+        return []
+    first, last = span
+    return [_salon_year_bounds(date(year, 1, 1)) for year in range(first.year, last.year + 1)]
+
+
+def _bucket_total(query, buckets, range_start, range_end) -> float:
+    """Sum of `query` over the buckets, clipped to the requested window."""
+    total = 0
+    for start, end in buckets:
+        lower = start if range_start is None else max(start, range_start)
+        upper = end if range_end is None else min(end, range_end)
+        if lower >= upper:
+            continue
+        total += _sum_amount(
+            query.filter(Expense.expense_date >= lower, Expense.expense_date < upper)
+        )
+    return total
+
+
 @router.get("/summary", response_model=dict)
 def get_expenses_summary(
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    payment_method: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
-    from datetime import date, time
+    # ------------------------------------------------------------------
+    # ONE filtered base query for the whole summary.
+    #
+    # The KPI cards, the donut charts and the payment split must describe
+    # the same rows the ledger tab is showing — otherwise the screen states
+    # numbers that contradict its own table. The vocabulary is the one of
+    # GET /expenses: q|search, category, payment_method, status.
+    # ------------------------------------------------------------------
     base_query = db.query(Expense)
 
+    # The window bounds are the very same instants the list endpoint filters
+    # with, so both endpoints see exactly the same rows.
+    range_start: Optional[datetime] = None
+    range_end: Optional[datetime] = None
     if from_date:
         try:
-            start = datetime.strptime(from_date, "%Y-%m-%d")
-            base_query = base_query.filter(Expense.expense_date >= start)
+            range_start = datetime.strptime(from_date, "%Y-%m-%d")
+            base_query = base_query.filter(Expense.expense_date >= range_start)
         except ValueError:
-            pass
+            range_start = None
     if to_date:
         try:
-            end = datetime.strptime(to_date, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
-            base_query = base_query.filter(Expense.expense_date <= end)
+            range_end = datetime.strptime(to_date, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
+            base_query = base_query.filter(Expense.expense_date <= range_end)
         except ValueError:
-            pass
+            range_end = None
+
+    term = q or search
+    if term:
+        like = f"%{term}%"
+        base_query = base_query.filter(
+            (Expense.title.ilike(like)) | (Expense.description.ilike(like)) | (Expense.category.ilike(like))
+        )
+
+    if category and category != "all":
+        base_query = base_query.filter(Expense.category == category)
+
+    if payment_method and payment_method != "all":
+        base_query = base_query.filter(Expense.payment_method == payment_method)
+
+    # `status` narrows the scope itself: every figure below then describes
+    # the rows of that status. Without it the default stays "approved only"
+    # for the money totals, with pending/rejected reported separately.
+    status_filter = (status or "").strip().lower()
+    if status_filter and status_filter != "all":
+        base_query = base_query.filter(Expense.status == status_filter)
 
     # Money that actually moved is "approved" only. Pending is reported
     # separately (it may still become money out); rejected never was.
-    approved_query = base_query.filter(Expense.status == "approved")
+    scoped_query = (
+        base_query
+        if (status_filter and status_filter != "all")
+        else base_query.filter(Expense.status == "approved")
+    )
     pending_query = base_query.filter(Expense.status == "pending_audit")
 
-    total = approved_query.with_entities(func.sum(Expense.amount)).scalar() or 0
-    count = approved_query.count()
-    pending_total = pending_query.with_entities(func.sum(Expense.amount)).scalar() or 0
+    total = _sum_amount(scoped_query)
+    count = scoped_query.count()
+    pending_total = _sum_amount(pending_query)
     pending_count = pending_query.count()
 
     # One reading of the clock for the whole summary. Called per line instead,
@@ -278,26 +417,36 @@ def get_expenses_summary(
     month_start = _salon_month_start_utc(_today)
     year_start = _salon_year_start_utc(_today)
 
-    # Today
-    today_total = db.query(func.sum(Expense.amount)).filter(
-        Expense.expense_date >= today_start, Expense.expense_date <= today_end,
-        Expense.status == "approved",
-    ).scalar() or 0
+    if range_start is not None or range_end is not None:
+        # A range was requested: it replaces "today", and the month/year
+        # figures become the window's own month/year buckets — clipped to
+        # the window, so they can only ever hold rows the table is showing.
+        today_total = _sum_amount(scoped_query)
+        month_total = _bucket_total(
+            scoped_query,
+            _window_month_buckets(range_start, range_end),
+            range_start,
+            range_end,
+        )
+        year_total = _bucket_total(
+            scoped_query,
+            _window_year_buckets(range_start, range_end),
+            range_start,
+            range_end,
+        )
+    else:
+        # No range: keep the original meaning — today's day, this month,
+        # this year — now measured on the same filtered scope as the rest.
+        today_total = _sum_amount(
+            scoped_query.filter(
+                Expense.expense_date >= today_start, Expense.expense_date <= today_end,
+            )
+        )
+        month_total = _sum_amount(scoped_query.filter(Expense.expense_date >= month_start))
+        year_total = _sum_amount(scoped_query.filter(Expense.expense_date >= year_start))
 
-    # This month
-    month_total = db.query(func.sum(Expense.amount)).filter(
-        Expense.expense_date >= month_start,
-        Expense.status == "approved",
-    ).scalar() or 0
-
-    # Year total
-    year_total = db.query(func.sum(Expense.amount)).filter(
-        Expense.expense_date >= year_start,
-        Expense.status == "approved",
-    ).scalar() or 0
-
-    # Category breakdown & top — approved money only, same basis as totals
-    cat_rows = approved_query.with_entities(
+    # Category breakdown & top — same scope as the totals
+    cat_rows = scoped_query.with_entities(
         Expense.category,
         func.sum(Expense.amount).label("total"),
         func.count(Expense.id).label("cnt")
@@ -305,8 +454,8 @@ def get_expenses_summary(
 
     # Payment-method breakdown — the frontend used to compute this from the
     # current page of rows, which made the chart depend on which page you
-    # were looking at. Server-side, filtered by the same from/to range.
-    pay_rows = approved_query.with_entities(
+    # were looking at. Server-side, filtered by the same scope.
+    pay_rows = scoped_query.with_entities(
         Expense.payment_method,
         func.sum(Expense.amount).label("total"),
         func.count(Expense.id).label("cnt"),
@@ -331,9 +480,13 @@ def get_expenses_summary(
     top_category = cat_rows[0].category if cat_rows else None
     top_amount = float(cat_rows[0].total) if cat_rows else 0
 
-    # Status breakdown
-    status_rows = db.query(Expense.status, func.sum(Expense.amount), func.count(Expense.id)).group_by(Expense.status).all()
-    status_breakdown = {r[0]: {"amount": float(r[1]), "count": r[2]} for r in status_rows}
+    # Status breakdown — the only place rejected/pending amounts show up.
+    # Same filtered scope as the table, so the card can never claim a
+    # rejected amount the table is not showing.
+    status_rows = base_query.with_entities(
+        Expense.status, func.sum(Expense.amount), func.count(Expense.id)
+    ).group_by(Expense.status).all()
+    status_breakdown = {r[0]: {"amount": float(r[1] or 0), "count": r[2]} for r in status_rows}
 
     return {
         "total_amount": float(total),
@@ -376,8 +529,16 @@ def get_expenses_trend(
 
     series = []
     for year, month in buckets:
-        start = datetime(year, month, 1)
-        end = datetime(year + 1, 1, 1) if month == 12 else datetime(year, month + 1, 1)
+        # The bucket boundaries must be the shop's month boundaries, the same
+        # ones the monthly total uses (salon_month_start_utc). Anchoring them
+        # to UTC midnight slid the cut three hours early, so an expense
+        # booked at 00:30 on the first of the month landed in the previous
+        # bucket while still being counted in that month's total — the chart
+        # and the total disagreed about the same money.
+        start = _salon_month_start_utc(date(year, month, 1))
+        end = _salon_month_start_utc(
+            date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+        )
         approved = db.query(Expense).filter(
             Expense.expense_date >= start,
             Expense.expense_date < end,
@@ -404,6 +565,9 @@ def create_expense(
     if payload.category in requiring and not (payload.recipient_name and str(payload.recipient_name).strip()):
         raise HTTPException(status_code=400, detail="اسم المستفيد/المورد مطلوب لفئة الإيجار والمشتريات")
     role = str(current_user.role or "").strip().lower()
+    expense_date = payload.expense_date or datetime.now()
+    if _month_is_approved(db, expense_date):
+        raise HTTPException(status_code=400, detail="الشهر معتمد ولا يمكن إضافة مصروفات إليه")
     status_val = "approved" if role in {"owner", "admin"} else "pending_audit"
     expense = Expense(
         title=payload.title or f"مصروف {payload.category}",
@@ -412,7 +576,7 @@ def create_expense(
         description=payload.description or "",
         recipient_name=payload.recipient_name,
         payment_method=payload.payment_method or "cash",
-        expense_date=payload.expense_date or datetime.now(),
+        expense_date=expense_date,
         invoice_image_url=getattr(payload, "invoice_image_url", None),
         reference_type=getattr(payload, "reference_type", None),
         reference_id=getattr(payload, "reference_id", None),
@@ -593,6 +757,10 @@ def update_expense(
     expense = db.query(Expense).filter(Expense.id == expense_id).first()
     if not expense:
         raise HTTPException(status_code=404, detail="المصروف غير موجود")
+
+    # خلاص الشهر المعتمد لا يمكن تعديل أي مصروف فيه — التعديل يمر عبر طلب تعديل معتمد.
+    if _month_is_approved(db, expense.expense_date or expense.created_at):
+        raise HTTPException(status_code=400, detail="الشهر معتمد ولا يمكن تعديل مصروفاته")
 
     if str(current_user.role or "").strip().lower() not in ("owner", "admin"):
         raise HTTPException(status_code=403, detail="التعديل متاح للمالك فقط")

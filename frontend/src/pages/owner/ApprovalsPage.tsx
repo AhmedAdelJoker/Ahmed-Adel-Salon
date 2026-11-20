@@ -16,41 +16,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+
+
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import {
   PageHeader,
   PremiumCard,
-  StatCard,
-  SkeletonCard,
 } from "@/components/shared/PremiumUI";
 import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import {
   RefreshCw,
   FileText,
-  Search,
   ShieldCheck,
-  Trash2,
-  Clock,
-  Eye,
-  Banknote,
   Wallet,
   Users,
   Calendar,
-  ArrowUpRight,
-  Plus,
 } from "lucide-react";
 
-type TabId = "adjustments" | "expenses" | "payroll";
+type TabId = "adjustments" | "expenses" | "payroll" | "expenseEdits";
 
 type DecisionDialog = {
   open: boolean;
@@ -68,12 +52,15 @@ export default function ApprovalsPage() {
   const [loading, setLoading] = useState(false);
   const [adjustments, setAdjustments] = useState<any[]>([]);
   const [expenses, setExpenses] = useState<any[]>([]);
+  const [expenseEdits, setExpenseEdits] = useState<any[]>([]);
   const [payroll, setPayroll] = useState<any[]>([]);
   const [totalAdjustments, setTotalAdjustments] = useState(0);
   const [totalExpenses, setTotalExpenses] = useState(0);
+  const [totalExpenseEdits, setTotalExpenseEdits] = useState(0);
   const [totalPayroll, setTotalPayroll] = useState(0);
   const [pageAdjustments, setPageAdjustments] = useState(1);
   const [pageExpenses, setPageExpenses] = useState(1);
+  const [pageExpenseEdits, setPageExpenseEdits] = useState(1);
   const [pagePayroll, setPagePayroll] = useState(1);
   const SIZE = 50;
 
@@ -215,6 +202,27 @@ export default function ApprovalsPage() {
     }
   }, [pageExpenses]);
 
+  const fetchExpenseEdits = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.get("/expense-edit-requests", {
+        params: { status: "pending", limit: SIZE, offset: (pageExpenseEdits - 1) * SIZE },
+      });
+      const data = adaptList(res);
+      setExpenseEdits(data);
+      setTotalExpenseEdits(
+        Number.isFinite(Number(res?.headers?.["x-total-count"]))
+          ? Number(res.headers["x-total-count"])
+          : data.length
+      );
+    } catch {
+      setExpenseEdits([]);
+      setTotalExpenseEdits(0);
+    } finally {
+      setLoading(false);
+    }
+  }, [pageExpenseEdits]);
+
   const fetchPayroll = useCallback(async () => {
     setLoading(true);
     try {
@@ -242,8 +250,9 @@ export default function ApprovalsPage() {
   useEffect(() => {
     void fetchAdjustments();
     void fetchExpenses();
+    void fetchExpenseEdits();
     void fetchPayroll();
-  }, [fetchAdjustments, fetchExpenses, fetchPayroll]);
+  }, [fetchAdjustments, fetchExpenses, fetchExpenseEdits, fetchPayroll]);
 
   /* ---------------------------------------------------------------- actions */
   const openDecision = (request: any, action: "approve" | "reject") => {
@@ -274,6 +283,8 @@ export default function ApprovalsPage() {
       endpoint = `/invoice-adjustment-requests/${requestId}/${actionPath}`;
     } else if (decisionDialog.tab === "expenses") {
       endpoint = `/expenses/${requestId}/${actionPath}`;
+    } else if (decisionDialog.tab === "expenseEdits") {
+      endpoint = `/expense-edit-requests/${requestId}/${actionPath}`;
     } else {
       endpoint = `/payroll/${requestId}/cancel`;
     }
@@ -293,6 +304,7 @@ export default function ApprovalsPage() {
       setManagerNote("");
       if (decisionDialog.tab === "adjustments") void fetchAdjustments();
       else if (decisionDialog.tab === "expenses") void fetchExpenses();
+      else if (decisionDialog.tab === "expenseEdits") void fetchExpenseEdits();
       else void fetchPayroll();
     } catch (error) {
       console.error("Submit approval decision error:", error);
@@ -310,6 +322,7 @@ export default function ApprovalsPage() {
   const tabLabel = (tab: TabId): string => {
     if (tab === "adjustments") return t("approvals.tabAdjustments");
     if (tab === "expenses") return t("approvals.tabExpenses");
+    if (tab === "expenseEdits") return t("approvals.tabExpenseEdits");
     return t("approvals.tabPayroll");
   };
 
@@ -317,10 +330,11 @@ export default function ApprovalsPage() {
     () => ({
       adjustments: adjustments.length,
       expenses: expenses.length,
+      expenseEdits: expenseEdits.length,
       payroll: payroll.length,
-      total: adjustments.length + expenses.length + payroll.length,
+      total: adjustments.length + expenses.length + expenseEdits.length + payroll.length,
     }),
-    [adjustments, expenses, payroll]
+    [adjustments, expenses, expenseEdits, payroll]
   );
 
   return (
@@ -367,6 +381,7 @@ export default function ApprovalsPage() {
               onClick={() => {
                 void fetchAdjustments();
                 void fetchExpenses();
+                void fetchExpenseEdits();
                 void fetchPayroll();
               }}
               disabled={loading}
@@ -739,6 +754,98 @@ export default function ApprovalsPage() {
                   total: totalPayroll,
                 })}
                 onPageChange={setPagePayroll}
+                showSizeChanger={false}
+                locale={locale === "ar" ? "ar" : "en"}
+              />
+            </div>
+          )}
+        </PremiumCard>
+
+        {/* EXPENSE EDIT REQUESTS TAB */}
+        <PremiumCard noPadding className="overflow-hidden" animate={activeTab === "expenseEdits" ? undefined : false}>
+          <div className="border-b bg-gray-50 p-5 dark:bg-white/5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-black text-gray-950 dark:text-gray-50">
+                {t("approvals.tabExpenseEdits")}
+              </h2>
+              <Badge variant="primary" className="rounded-full px-3 py-1 text-[10px] font-black">
+                {stats.expenseEdits}
+              </Badge>
+            </div>
+            <p className="mt-1 text-xs font-bold text-muted">{t("approvals.expenseEditsHint")}</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-right min-w-[980px]">
+              <thead className="bg-gray-50 text-xs font-black text-gray-500 dark:bg-white/5">
+                <tr>
+                  <th className="px-5 py-4">{t("approvals.thRequestNo")}</th>
+                  <th className="px-5 py-4">{t("approvals.thExpense")}</th>
+                  <th className="px-5 py-4">{t("approvals.editRequestedBy")}</th>
+                  <th className="px-5 py-4">{t("approvals.thReason")}</th>
+                  <th className="px-5 py-4">{t("approvals.thChanges")}</th>
+                  <th className="px-5 py-4">{t("approvals.thDate")}</th>
+                  <th className="px-5 py-4">{t("approvals.thAction")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-white/10">
+                {expenseEdits.length ? (
+                  expenseEdits.map((r) => {
+                    const changes = Object.keys(r.requested_values || {});
+                    return (
+                      <tr key={r.id} className="hover:bg-gray-50/70 dark:hover:bg-white/5">
+                        <td className="px-5 py-4 font-black">#{r.id}</td>
+                        <td className="px-5 py-4 font-black text-main truncate max-w-[220px]">{r.expense_title || `#${r.expense_id}`}</td>
+                        <td className="px-5 py-4 text-sm font-bold text-muted">{r.requested_by_name || "—"}</td>
+                        <td className="px-5 py-4 text-sm font-bold text-muted truncate max-w-[240px]">{r.reason || "—"}</td>
+                        <td className="px-5 py-4">
+                          <div className="flex flex-wrap gap-1.5">
+                            {changes.map((field) => (
+                              <span key={field} className="rounded-full border border-border bg-soft px-2 py-0.5 text-[9px] font-black text-content-secondary">
+                                {field}: <span className="text-danger line-through">{String(r.old_values?.[field] ?? "—").slice(0, 24)}</span> → <span className="text-success">{String(r.requested_values?.[field] ?? "—").slice(0, 24)}</span>
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-5 py-4 text-gray-500 text-sm">{formatDateTime(r.created_at)}</td>
+                        <td className="px-5 py-4">
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openDetail(r)}
+                            >
+                              {t("approvals.btnViewDetails")}
+                            </Button>
+                            {r.status === "pending" && (
+                              <>
+                                <Button size="sm" onClick={() => openDecision(r, "approve")} disabled={submittingId === r.id}>
+                                  {t("approvals.btnApprove")}
+                                </Button>
+                                <Button size="sm" variant="danger" onClick={() => openDecision(r, "reject")} disabled={submittingId === r.id}>
+                                  {t("approvals.btnReject")}
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td colSpan={7} className="py-20 text-center font-bold text-muted">
+                      {t("approvals.noPendingExpenseEdits")}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          {totalExpenseEdits > SIZE && (
+            <div className="border-t border-border bg-soft/20 px-2 py-3">
+              <Pagination
+                paginator={createPaginationState({ page: pageExpenseEdits, size: SIZE, total: totalExpenseEdits })}
+                onPageChange={setPageExpenseEdits}
                 showSizeChanger={false}
                 locale={locale === "ar" ? "ar" : "en"}
               />

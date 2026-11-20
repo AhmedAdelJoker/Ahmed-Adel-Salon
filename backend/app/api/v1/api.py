@@ -1,5 +1,6 @@
 from app.api.v1.endpoints import booking_pos_bridge
 from app.api.v1.endpoints import invoice_adjustment_requests
+from app.api.v1.endpoints import expense_edit_requests
 from fastapi import APIRouter
 
 from app.api.v1.endpoints.auth import router as auth_router
@@ -32,6 +33,7 @@ from app.api.v1.endpoints.whatsapp_integration import router as whatsapp_integra
 from app.api.v1.endpoints.expenses import router as expenses_router
 from app.api.v1.endpoints.payroll import router as payroll_router
 from app.api.v1.endpoints.salary_advances import router as salary_advances_router
+from app.api.v1.endpoints.salary_discharge import router as salary_discharge_router
 from app.api.v1.endpoints.reviews import router as reviews_router
 from app.api.v1.endpoints.barber import router as barber_router
 from app.api.v1.endpoints.service_categories import router as service_categories_router
@@ -64,6 +66,7 @@ api_router = APIRouter()
 api_router.include_router(employee_documents_router)
 api_router.include_router(booking_pos_bridge.router, tags=['bookings-pos-bridge'])
 api_router.include_router(invoice_adjustment_requests.router, tags=['invoice-adjustment-requests'])
+api_router.include_router(expense_edit_requests.router, tags=['expense-edit-requests'])
 
 # Include general routers
 api_router.include_router(auth_router)
@@ -101,6 +104,9 @@ api_router.include_router(waitlist_router)
 api_router.include_router(discount_approvals_router)
 api_router.include_router(whatsapp_integration_router)
 api_router.include_router(expenses_router)
+# Discharge sheet must be registered before the generic `/payroll/{payroll_id}`
+# routes: otherwise `GET /payroll/discharges` is captured by `{payroll_id}`.
+api_router.include_router(salary_discharge_router)
 api_router.include_router(payroll_router)
 api_router.include_router(salary_advances_router)
 api_router.include_router(reviews_router)
