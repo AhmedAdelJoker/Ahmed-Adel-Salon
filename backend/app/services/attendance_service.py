@@ -89,16 +89,45 @@ def attendance_policy(db: Session) -> dict:
     }
 
 
-def is_late_for_shift(db: Session, dt: datetime) -> tuple:
+def is_late_for_shift(db: Session, dt: datetime, employee_id: Optional[int] = None) -> tuple:
     """Check if a check-in is late. Returns (is_late, expected_time_str, late_minutes)."""
     settings = db.query(BusinessSettings).first()
     if not settings or not settings.working_hours:
         return False, None, 0
 
     threshold = int(settings.late_threshold_minutes or LATE_THRESHOLD_MINUTES)
-    hours = normalize_working_hours(settings.working_hours)
-    day_config = hours.get(day_key(dt), {})
 
+    # Prefer the employee's own working hours when configured; fall back to
+    # the salon-wide window so legacy rows still work.
+    hours = None
+    if employee_id is not None:
+        try:
+            from app.models.employee_working_hour import EmployeeWorkingHour
+
+            rows = (
+                db.query(EmployeeWorkingHour)
+                .filter(
+                    EmployeeWorkingHour.employee_id == employee_id,
+                    EmployeeWorkingHour.is_active == True,
+                )
+                .all()
+            )
+            for r in rows:
+                if r.day_of_week == dt.weekday() and r.start_time and r.end_time:
+                    hours = {
+                        day_key(dt): {
+                            "is_open": True,
+                            "open_time": r.start_time.strftime("%H:%M"),
+                            "close_time": r.end_time.strftime("%H:%M"),
+                        }
+                    }
+                    break
+        except Exception:
+            hours = None
+    if hours is None:
+        hours = normalize_working_hours(settings.working_hours)
+
+    day_config = hours.get(day_key(dt), {}) if isinstance(hours, dict) else {}
     if not day_config.get("is_open") or not day_config.get("open_time"):
         return False, None, 0
 
@@ -236,7 +265,7 @@ def apply_punch(
     # Late policy. A human-registered late check-in requires a reason; an
     # unattended device cannot provide one, so it records the punch marked
     # late instead of dropping the event.
-    is_late, expected_time, late_minutes = is_late_for_shift(db, dt)
+    is_late, expected_time, late_minutes = is_late_for_shift(db, dt, employee_id=employee_id)
     is_late = is_late and status_type == "in"
 
     if (
