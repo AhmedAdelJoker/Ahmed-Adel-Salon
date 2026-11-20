@@ -603,6 +603,7 @@ export default function Inventory() {
           setIsViewOpen(false);
           openHistory(p);
         }}
+        onEdit={openEdit}
       />
     </PageShell>
   );
