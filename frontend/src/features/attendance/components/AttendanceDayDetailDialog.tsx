@@ -73,7 +73,7 @@ export function AttendanceDayDetailDialog({ open, day, employees, t, onClose }: 
         </DialogHeader>
         <div className="flex flex-wrap gap-2 px-5 py-3 border-b border-border/50 bg-soft/40">
           <Badge variant="outline" className="rounded-full text-[9px] font-black">
-            {day.workingHours?.is_open === false ? t("attendance.dayOff") : t("attendance.activeTab")}
+            {day.workingHours?.is_open === false ? t("attendance.dayOff") : t("attendance.dayDetailOpen")}
           </Badge>
           <Badge className="rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-black">
             {t("attendance.presentCount", { count: formatNumber(day.presentCount) })}
