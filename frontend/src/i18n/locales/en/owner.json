@@ -2394,7 +2394,10 @@
     "nextYear": "Next year",
     "approvedOnly": "Only approved expenses appear in the archive",
     "vsLastYear": "vs last year: {{pct}}%",
-    "lockedMonth": "Approved"
+    "lockedMonth": "Approved",
+    "mixTitle": "Category mix",
+    "mixHint": "in the current range",
+    "tableTitle": "Expense archive ledger"
   },
   "payroll": {
     "title": "Payroll",

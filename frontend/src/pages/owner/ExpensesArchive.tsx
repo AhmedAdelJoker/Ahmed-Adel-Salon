@@ -202,6 +202,17 @@ export default function ExpensesArchive() {
     setFilters({ ...DEFAULT_FILTERS });
   };
 
+  // Category mix for the current view — insight strip above the ledger.
+  const categoryBreakdown = useMemo(() => {
+    const rows = items as Array<Record<string, unknown>>;
+    const map = new Map<string, number>();
+    rows.forEach((r) => {
+      const key = categoryLabel(r.category);
+      map.set(key, (map.get(key) || 0) + Number(r.amount || 0));
+    });
+    return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  }, [items, categoryLabel]);
+
   const handlePrint = () => window.print();
 
   const selectMonth = (year: number, month: number) => {
@@ -367,8 +378,39 @@ export default function ExpensesArchive() {
         </div>
       </PremiumCard>
 
+      {/* Category insight strip */}
+      {categoryBreakdown.length > 0 && (
+        <div className="rounded-[1.5rem] border border-line bg-raised p-4 shadow-soft">
+          <div className="flex items-center gap-2 text-xs font-black text-content">
+            <Filter size={14} className="text-primary" /> {t("expensesArch.mixTitle")}
+            <span className="text-[10px] font-bold text-content-tertiary">{t("expensesArch.mixHint")}</span>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {categoryBreakdown.map(([name, amount]) => (
+              <div key={name} className="flex items-center gap-2 rounded-full border border-line bg-sunken px-3 py-1.5">
+                <span className="text-[11px] font-black text-content">{name}</span>
+                <span className="text-[11px] font-black tabular-nums text-success">{formatCurrency(amount)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Table */}
       <Card className="overflow-hidden rounded-[24px] border-border bg-card p-0 shadow-soft">
+        <div className="relative overflow-hidden border-b border-line-subtle bg-gradient-to-l from-accent/10 via-raised to-raised px-5 py-3.5">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)", backgroundSize: "18px 18px" }} />
+          <div className="relative flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent/25 bg-accent/10 text-content-accent"><History size={16} /></span>
+              <div>
+                <h2 className="text-xs font-black text-content">{t("expensesArch.tableTitle")}</h2>
+                <p className="text-[10px] font-bold text-content-tertiary">{t("expensesArch.opsCount", { count: kpis.pageCount })} · {formatCurrency(kpis.displayTotal)}</p>
+              </div>
+            </div>
+            <Badge variant="outline" className="rounded-full border-accent/30 bg-accent/5 text-[10px] font-black text-content-accent">{t("expensesArch.approvedOnly")}</Badge>
+          </div>
+        </div>
         {loading ? (
           <div className="p-6 space-y-3">
             <SkeletonCard variant="stats" />
