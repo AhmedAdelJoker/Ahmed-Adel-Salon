@@ -2132,7 +2132,8 @@
       "newPackHint": "عبوة التوريد مختلف سعتك عن سعة المنتج — يُسجَّل بند جديد بهذه السعة بدلاً من خلطها",
       "newPackWeight": "وزن العبوة الجديدة ({{unit}})",
       "newPackName": "اسم البند الجديد (اختياري)",
-      "newPackNamePlaceholder": "مثال: {{name}} (500 مل)"
+      "newPackNamePlaceholder": "مثال: {{name}} (500 مل)",
+      "packLockedHint": "سعة العبوة مقفلة لأن للمنتج مخزوناً مسجلاً — لا يمكن تغييرها بعد الإضافة"
     },
     "statusOut": "نفد",
     "categoryLiquids": "سوائل وأمصال",

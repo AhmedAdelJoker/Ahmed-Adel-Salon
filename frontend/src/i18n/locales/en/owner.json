@@ -2132,7 +2132,8 @@
       "newPackHint": "The supplier's pack differs from this product's — register it as a NEW line with that capacity instead of mixing them",
       "newPackWeight": "New pack weight ({{unit}})",
       "newPackName": "New item name (optional)",
-      "newPackNamePlaceholder": "e.g. {{name}} (500 ml)"
+      "newPackNamePlaceholder": "e.g. {{name}} (500 ml)",
+      "packLockedHint": "Pack capacity is locked because this product already has stock — it cannot be changed after stock is added"
     },
     "statusOut": "Out of stock",
     "categoryLiquids": "Liquids & serums",
