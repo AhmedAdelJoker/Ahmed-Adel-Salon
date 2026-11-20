@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { Clock, Info } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn, formatNumber } from "@/lib/core/utils";
 import { getIntlLocale } from "@/lib/format/locale";
@@ -145,9 +144,6 @@ export function AttendanceDayDetailDialog({ open, day, employees, t, onClose }: 
               );
             })
           )}
-        </div>
-        <div className="p-5 pt-4">
-          <Button onClick={onClose} className="w-full h-10 rounded-xl font-black">{t("attendance.close")}</Button>
         </div>
       </DialogContent>
     </Dialog>
