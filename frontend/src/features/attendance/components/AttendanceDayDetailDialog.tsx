@@ -36,10 +36,10 @@ function formatDuration(e?: string, x?: string): string {
 }
 
 function lateMinutesOf(logs: AttendanceRecord[]): number {
-  return logs.reduce((acc, l) => {
+  return Math.min(120, logs.reduce((acc, l) => {
     const v = (l as any)?.late_minutes ?? l?.stats?.lateMinutes;
     return acc + (l.is_late ? Number(v ?? 0) || 1 : Number(v ?? 0));
-  }, 0);
+  }, 0));
 }
 
 /** Day drill-down: per-employee entry/exit times, duration, lateness and

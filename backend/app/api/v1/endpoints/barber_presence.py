@@ -871,7 +871,7 @@ def get_attendance_history(
             "employee_name": log.employee.full_name if log.employee else "موظف غير معروف",
             "status": log.status,
             "is_late": bool(log.is_late),
-            "late_minutes": int(log.late_minutes or 0),
+            "late_minutes": min(int(log.late_minutes or 0), 120),  # cap absurd values (e.g. 616 min) at 2h
             "late_reason": log.late_reason,
             "source": log.source,
             "created_at": log.created_at.isoformat() if log.created_at else None,
