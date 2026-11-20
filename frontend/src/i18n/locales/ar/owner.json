@@ -3081,7 +3081,7 @@
     "registerExportCsvDone": "تم تصدير السجل بنجاح",
     "archiveMonthlyNote": "سجل شهري مقفول و للقراءة فقط — لا يمكن تعديل أو حذف حركات الأشهر المنتهية",
     "archiveBadge": "أرشيف مقفول",
-    "absentCount": "غياب: {count}",
+    "absentCount": "غياب: {{count}}",
     "absentChip": "غياب",
     "dayDetailTitle": "تفاصيل يوم {date}",
     "dayDetailSubtitle": "ملخص الحضور — جميع الموظفين وسجلاتهم",

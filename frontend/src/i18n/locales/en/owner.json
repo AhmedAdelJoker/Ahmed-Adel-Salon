@@ -3081,7 +3081,7 @@
     "registerExportCsvDone": "Register exported",
     "archiveMonthlyNote": "Locked monthly ledger — past months are read-only",
     "archiveBadge": "Locked archive",
-    "absentCount": "Absent: {count}",
+    "absentCount": "Absent: {{count}}",
     "absentChip": "Absent",
     "dayDetailTitle": "Day detail: {date}",
     "dayDetailSubtitle": "Attendance summary — every employee and their logs",
