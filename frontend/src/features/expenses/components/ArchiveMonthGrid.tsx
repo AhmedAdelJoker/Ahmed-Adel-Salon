@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, LockKeyhole, TrendingUp } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, LockKeyhole, TrendingUp, TrendingDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn, formatCurrency, formatNumber } from "@/lib/core/utils";
@@ -25,6 +25,8 @@ interface ArchiveMonthGridProps {
 export function ArchiveMonthGrid({ year, onYearChange, onSelectMonth, onYearDetail }: ArchiveMonthGridProps) {
   const { t } = useTranslation("owner");
   const [stats, setStats] = useState<MonthStat[]>([]);
+  const [lockedKeys, setLockedKeys] = useState<Set<string>>(new Set());
+  const [prevYearTotal, setPrevYearTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -50,6 +52,19 @@ export function ArchiveMonthGrid({ year, onYearChange, onSelectMonth, onYearDeta
       setStats(results.map((r, i) => (r.status === "fulfilled" ? r.value : { month: i + 1, count: 0, amount: 0 })));
       setLoading(false);
     });
+    void api.get("/expenses/months/locked").then((res) => {
+      if (!cancelled) setLockedKeys(new Set((Array.isArray(res.data) ? res.data : []).map((m: any) => m.key)));
+    }).catch(() => {});
+    void api.get("/expenses/archive", {
+      params: {
+        start_date: `${year - 1}-01-01`,
+        end_date: `${year - 1}-12-31`,
+        page: 1,
+        limit: 1,
+      },
+    }).then((res) => {
+      if (!cancelled) setPrevYearTotal(Number(res.data?.total_amount || 0));
+    }).catch(() => {});
     return () => { cancelled = true; };
   }, [year]);
 
@@ -80,7 +95,13 @@ export function ArchiveMonthGrid({ year, onYearChange, onSelectMonth, onYearDeta
         </div>
         <div className="relative mt-4 flex flex-wrap gap-3">
           <Badge className="rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white"><TrendingUp size={11} className="me-1" /> {formatCurrency(totals.amount)}</Badge>
-          <Badge className="rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white">{formatNumber(totals.count)} {t("expensesArch.opsCount", { count: totals.count })}</Badge>
+          <Badge className="rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white">{t("expensesArch.opsCount", { count: totals.count })}</Badge>
+          {prevYearTotal > 0 && (
+            <Badge className="rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white">
+              {totals.amount >= prevYearTotal ? <TrendingUp size={11} className="me-1" /> : <TrendingDown size={11} className="me-1" />}
+              {t("expensesArch.vsLastYear", { pct: Math.abs(Math.round(((totals.amount - prevYearTotal) / prevYearTotal) * 100)) })}
+            </Badge>
+          )}
           <Badge className="rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white"><LockKeyhole size={11} className="me-1" /> {t("expensesArch.readOnly")}</Badge>
         </div>
       </div>
@@ -105,7 +126,11 @@ export function ArchiveMonthGrid({ year, onYearChange, onSelectMonth, onYearDeta
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-black text-main">{t(`expensesArch.m${stat.month}`)}</span>
-                <Badge variant="outline" className="rounded-full text-[9px] font-black text-content-tertiary">{formatNumber(stat.month)}</Badge>
+                {lockedKeys.has(`${year}-${String(stat.month).padStart(2, "0")}`) ? (
+                  <Badge className="rounded-full bg-warning-soft text-warning-content text-[9px] font-black"><LockKeyhole size={9} className="me-0.5" /> {t("expensesArch.lockedMonth")}</Badge>
+                ) : (
+                  <Badge variant="outline" className="rounded-full text-[9px] font-black text-content-tertiary">{formatNumber(stat.month)}</Badge>
+                )}
               </div>
               <div className="mt-2 text-sm font-black tabular-nums text-success">{formatCurrency(stat.amount)}</div>
               <div className="mt-0.5 text-[10px] font-bold text-content-tertiary">{t("expensesArch.monthCount", { count: stat.count })}</div>

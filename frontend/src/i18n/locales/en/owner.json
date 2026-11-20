@@ -2392,7 +2392,9 @@
     "viewMonths": "By month",
     "prevYear": "Previous year",
     "nextYear": "Next year",
-    "approvedOnly": "Only approved expenses appear in the archive"
+    "approvedOnly": "Only approved expenses appear in the archive",
+    "vsLastYear": "vs last year: {{pct}}%",
+    "lockedMonth": "Approved"
   },
   "payroll": {
     "title": "Payroll",
