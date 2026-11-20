@@ -25,26 +25,14 @@ import { getIntlLocale } from "@/lib/format/locale";
 import { useAuth } from "@/context/AuthContext";
 import { useUI } from "@/context/UIContext";
 import { useSocket } from "@/context/SocketContext";
-import {
-  ArchiveView,
-  AttendanceDashboardView,
-  AttendanceLoading,
-  AttendancePageHeader,
-  AttendanceStatsCards,
-  AttendanceViewTabs,
-  CalendarView,
-  LeavesView,
-  MonthlyView,
-  PenaltiesView,
-  RegisterView,
-  useAttendanceData,
-} from "@/features/attendance";
+import { ArchiveView, AttendanceDashboardView, AttendanceLoading, AttendancePageHeader, AttendanceStatsCards, AttendanceViewTabs, CalendarDay, CalendarView, LeavesView, MonthlyView, PenaltiesView, RegisterView, useAttendanceData, AttendanceDayDetailDialog } from "@/features/attendance";
 import type { AttendanceSettingsForm, AttendanceViewMode, WorkingHours } from "@/features/attendance/types";
 import { emptyLeaveForm } from "@/features/attendance/types";
 import { exportAttendancePDF } from "@/features/attendance/utils/attendance";
 
 const AttendanceManagement = () => {
   const { t, i18n } = useTranslation("owner");
+  const [selectedDay, setSelectedDay] = useState<CalendarDay | null>(null);
   const language = i18n.resolvedLanguage || i18n.language || "ar";
   const locale = getIntlLocale(language);
   const { user } = useAuth();
@@ -292,6 +280,14 @@ const AttendanceManagement = () => {
 
   return (
     <div>
+
+      <AttendanceDayDetailDialog
+        open={!!selectedDay}
+        day={selectedDay}
+        employees={employees}
+        t={t as any}
+        onClose={() => setSelectedDay(null)}
+      />
       <PageShell contained>
         <div className="space-y-4">
         <AttendancePageHeader
@@ -356,6 +352,9 @@ const AttendanceManagement = () => {
             workingHours={workingHours}
             t={t as any}
             locale={locale}
+            employees={employees}
+            allEmployeeIds={employees.map((e) => String(e.id))}
+            onSelectDay={setSelectedDay}
           />
         )}
         {activeViewMode === "analytics" && (

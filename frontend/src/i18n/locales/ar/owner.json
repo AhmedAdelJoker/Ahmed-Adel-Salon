@@ -456,7 +456,7 @@
       "expenses": "إجمالي المصروفات",
       "expensesHint": "{{count}} بند • {{ratio}}% من الإيراد",
       "net": "صافي الربح",
-      "netHint": "هامش {{margin}}%",
+      "netHint": "هامش {{margin}}",
       "margin": "هامش الربح",
       "positiveGain": "أداء موجب",
       "needsReview": "يحتاج مراجعة",

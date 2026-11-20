@@ -246,6 +246,7 @@ export function buildCalendarDays(
   records: AttendanceRecord[],
   calendarMonth: Date,
   workingHours: WorkingHours,
+  allEmployeeIds: Array<string | number> = [],
 ): (CalendarDay | null)[] {
   const year = calendarMonth.getFullYear();
   const month = calendarMonth.getMonth();
@@ -273,6 +274,11 @@ export function buildCalendarDays(
         .filter((r) => ["in", "out", "break", "break_end"].includes(String(r.status)))
         .map((r) => String(r.employee_id)),
     ).size;
+    const knownIds = new Set(allEmployeeIds.map((id) => String(id)));
+    const presentIds = new Set(dayRecords.map((r) => String(r.employee_id)));
+    const absentCount = Array.from(knownIds).filter(
+      (id) => !presentIds.has(id),
+    ).length;
     days.push({
       day: i,
       date: dateStr,
@@ -282,6 +288,7 @@ export function buildCalendarDays(
       records: dayRecords,
       presentCount,
       lateCount,
+      absentCount,
     });
   }
   return days;

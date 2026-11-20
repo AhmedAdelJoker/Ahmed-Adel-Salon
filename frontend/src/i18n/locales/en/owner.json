@@ -456,7 +456,7 @@
       "expenses": "Total expenses",
       "expensesHint": "{{count}} items • {{ratio}}% of revenue",
       "net": "Net profit",
-      "netHint": "{{margin}}% margin",
+      "netHint": "{{margin}} margin",
       "margin": "Profit margin",
       "positiveGain": "Positive performance",
       "needsReview": "Needs review",

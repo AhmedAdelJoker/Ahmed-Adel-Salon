@@ -24,6 +24,7 @@ export { AttendancePageHeader } from "@/features/attendance/components/Attendanc
 export { AttendanceStatsCards } from "@/features/attendance/components/AttendanceHeader";
 export { AttendanceViewTabs } from "@/features/attendance/components/AttendanceHeader";
 export { default as CalendarView } from "@/features/attendance/components/CalendarView";
+export { AttendanceDayDetailDialog } from "@/features/attendance/components/AttendanceDayDetailDialog";
 export { default as LeavesView } from "@/features/attendance/components/LeavesView";
 export { default as MonthlyView } from "@/features/attendance/components/MonthlyView";
 export { default as PenaltiesView } from "@/features/attendance/components/PenaltiesView";

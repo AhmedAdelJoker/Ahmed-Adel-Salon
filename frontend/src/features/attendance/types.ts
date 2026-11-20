@@ -40,6 +40,8 @@ export interface CalendarDay {
   records: AttendanceRecord[];
   presentCount: number;
   lateCount: number;
+  /** EmployeeIds with no logs on this day. */
+  absentCount: number;
 }
 
 export interface LeaveFormState {
