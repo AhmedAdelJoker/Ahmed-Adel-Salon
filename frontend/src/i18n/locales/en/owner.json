@@ -2397,7 +2397,10 @@
     "lockedMonth": "Approved",
     "mixTitle": "Category mix",
     "mixHint": "in the current range",
-    "tableTitle": "Expense archive ledger"
+    "tableTitle": "Expense archive ledger",
+    "m11": "November",
+    "m10": "October",
+    "m12": "December"
   },
   "payroll": {
     "title": "Payroll",

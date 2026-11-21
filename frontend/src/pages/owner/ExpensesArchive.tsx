@@ -18,9 +18,9 @@ import {
   ShieldCheck,
   Wallet,
   X,
-  TrendingUp,
 } from "lucide-react";
 import { expenseService, ArchiveMonthGrid } from "@/features/expenses";
+import api from "@/services/api";
 import exportService from "@/services/exportService";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -89,6 +89,30 @@ function buildCleanParams(filters: ArchiveFilters): Record<string, unknown> {
   // also support backend alias 'search' for compatibility
   if (filters.q && String(filters.q).trim()) out.search = String(filters.q).trim();
   return out;
+}
+
+
+/** Modern chip strip showing months already approved (immutable). */
+function LockedMonthsStrip() {
+  const { t } = useTranslation("owner");
+  const [months, setMonths] = useState<Array<{ year: number; month: number; key: string }>>([]);
+  useEffect(() => {
+    api.get("/expenses/months/locked").then((res) => setMonths(Array.isArray(res.data) ? res.data : [])).catch(() => setMonths([]));
+  }, []);
+  if (!months.length) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-[1.25rem] border border-line bg-raised px-4 py-2.5 shadow-soft">
+      <span className="text-[10px] font-black uppercase tracking-widest text-content-tertiary">
+        {t("expensesArch.lockedMonths")}
+      </span>
+      {months.map((m) => (
+        <span key={m.key} className="inline-flex items-center gap-1.5 rounded-full border border-danger-line bg-danger-soft px-2.5 py-1 text-[10px] font-black text-danger-content">
+          <LockKeyhole size={10} />
+          {m.key}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 export default function ExpensesArchive() {
@@ -296,24 +320,28 @@ export default function ExpensesArchive() {
         />
       ) : (
         <>
-      {/* KPI */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <PremiumCard className="p-5" animate={false}>
-          <div className="text-[10px] font-black uppercase tracking-widest text-muted flex items-center gap-2"><Wallet size={12} className="text-primary" /> {t("expensesArch.statTotal")}</div>
-          <div className="mt-2 text-2xl font-black tabular-nums">{formatCurrency(kpis.displayTotal)}</div>
-          <div className="text-[11px] font-bold text-muted">{t("expensesArch.statTotalHint", { count: kpis.count })}</div>
-        </PremiumCard>
-        <PremiumCard className="p-5" animate={false}>
-          <div className="text-[10px] font-black uppercase tracking-widest text-muted flex items-center gap-2"><History size={12} className="text-sky-600" /> {t("expensesArch.statPage")}</div>
-          <div className="mt-2 text-2xl font-black tabular-nums">{kpis.count}</div>
-          <div className="text-[11px] font-bold text-muted">{t("expensesArch.statPageHint", { count: kpis.pageCount })}</div>
-        </PremiumCard>
-        <PremiumCard className="p-5" animate={false}>
-          <div className="text-[10px] font-black uppercase tracking-widest text-muted flex items-center gap-2"><TrendingUp size={12} className="text-emerald-600" /> {t("expensesArch.statAvg")}</div>
-          <div className="mt-2 text-2xl font-black tabular-nums">{formatCurrency(kpis.avg)}</div>
-          <div className="text-[11px] font-bold text-muted">{t("expensesArch.statAvgHint")}</div>
-        </PremiumCard>
+      {/* Year hero — branded band with totals */}
+      <div className="relative overflow-hidden rounded-[1.75rem] border border-primary/25 bg-gradient-to-br from-primary-strong via-primary to-primary-strong p-5 text-white shadow-premium sm:p-6">
+        <div aria-hidden="true" className="pointer-events-none absolute -top-28 start-[-12%] h-72 w-72 rounded-full bg-white/10 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.4) 1px, transparent 0)", backgroundSize: "20px 20px" }} />
+        <div className="relative flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/25 bg-white/15 backdrop-blur"><History size={22} /></span>
+            <div>
+              <h2 className="text-lg font-black sm:text-xl">{t("expensesArch.yearDetail")}</h2>
+              <p className="mt-0.5 text-xs font-bold text-white/80">{kpis.count} {t("expensesArch.opsCount", { count: kpis.count })} · {formatCurrency(kpis.displayTotal)}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Badge className="rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white">{formatCurrency(kpis.displayTotal)}</Badge>
+            <Badge className="rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white">{formatCurrency(kpis.avg)}</Badge>
+            <Badge className="rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white"><LockKeyhole size={11} className="me-1" /> {t("expensesArch.readOnly")}</Badge>
+          </div>
+        </div>
       </div>
+
+      {/* Locked months strip */}
+      <LockedMonthsStrip />
 
       {/* Filters */}
       <PremiumCard noPadding className="overflow-hidden" animate={false}>
