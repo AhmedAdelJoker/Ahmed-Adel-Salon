@@ -329,7 +329,7 @@ export default function ExpensesArchive() {
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/25 bg-white/15 backdrop-blur"><History size={22} /></span>
             <div>
               <h2 className="text-lg font-black sm:text-xl">{t("expensesArch.yearDetail")}</h2>
-              <p className="mt-0.5 text-xs font-bold text-white/80">{kpis.count} {t("expensesArch.opsCount", { count: kpis.count })} · {formatCurrency(kpis.displayTotal)}</p>
+              <p className="mt-0.5 text-xs font-bold text-white/80">{t("expensesArch.opsCount", { count: kpis.count })} · {formatCurrency(kpis.displayTotal)}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
