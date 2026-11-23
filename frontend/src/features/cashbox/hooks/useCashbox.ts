@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import cashboxService from "@/services/cashboxService";
@@ -14,7 +15,7 @@ import type {
   CreateCashTransactionPayload,
   CashboxInsights,
 } from "@/types/cashbox";
-import { emptySummary, toLocalDateKey, isVoided, type VaultPeriod } from "@/features/cashbox/utils/cashboxHelpers";
+import { emptySummary, insightsDaysFor, type VaultPeriod } from "@/features/cashbox/utils/cashboxHelpers";
 
 export type CashDirectionTab = "all" | "in" | "out" | "voided";
 
@@ -91,6 +92,7 @@ function resolvePeriodDates(period: VaultPeriod, from: string, to: string): { fr
 }
 
 export function useCashbox(options: UseCashboxOptions = {}) {
+  const { t } = useTranslation("owner");
   const pageSize = options.pageSize ?? 20;
 
   const [summary, setSummary] = useState<CashboxSummary>(emptySummary());
@@ -103,6 +105,7 @@ export function useCashbox(options: UseCashboxOptions = {}) {
 
   const [trend, setTrend] = useState<CashboxTrendPoint[]>([]);
   const [breakdown, setBreakdown] = useState<CashboxTypeBreakdown[]>([]);
+  const [breakdownOut, setBreakdownOut] = useState<CashboxTypeBreakdown[]>([]);
   const [byMethod, setByMethod] = useState<PaymentMethodBreakdown[]>([]);
   const [drawer, setDrawer] = useState<{ balance: number; open_shifts: number }>({ balance: 0, open_shifts: 0 });
   const [insights, setInsights] = useState<CashboxInsights | null>(null);
@@ -138,6 +141,10 @@ export function useCashbox(options: UseCashboxOptions = {}) {
       const stats = await cashboxService.getStats({ period, ...pd });
       const sumRaw = stats?.summary ?? (await cashboxService.getSummary({ period, ...pd }));
       setSummary(normalizeSummary(sumRaw));
+      // The endpoint always returns the 7 trend points and the type split, so
+      // there is no local fallback any more: the screen used to rebuild the
+      // chart from one page of transactions, which drew a "week" out of the
+      // last 20 rows. A failed request now shows the empty/error state.
       if (Array.isArray(stats?.trend) && stats.trend.length) {
         const normalized: CashboxTrendPoint[] = (stats.trend as unknown[]).map((p) => {
           const obj = p as Record<string, unknown>;
@@ -155,11 +162,20 @@ export function useCashbox(options: UseCashboxOptions = {}) {
       } else {
         setTrend([]);
       }
-      if (Array.isArray(stats?.breakdown)) {
-        setBreakdown(stats.breakdown as CashboxTypeBreakdown[]);
-      } else {
-        setBreakdown([]);
-      }
+      // The endpoint splits the type breakdown by direction: `breakdown_in`
+      // answers "where the money comes in", `breakdown_out` answers "where it
+      // went". Mixing them in one total made an expense look like a sale.
+      const rawStats = stats as unknown as Record<string, unknown>;
+      const breakdownIn = Array.isArray(rawStats.breakdown_in)
+        ? (rawStats.breakdown_in as CashboxTypeBreakdown[])
+        : Array.isArray(stats?.breakdown)
+          ? (stats.breakdown as CashboxTypeBreakdown[])
+          : [];
+      const breakdownOut = Array.isArray(rawStats.breakdown_out)
+        ? (rawStats.breakdown_out as CashboxTypeBreakdown[])
+        : [];
+      setBreakdown(breakdownIn);
+      setBreakdownOut(breakdownOut);
       if (Array.isArray((stats as unknown as Record<string, unknown>)?.by_method)) {
         setByMethod((stats as unknown as Record<string, unknown>).by_method as PaymentMethodBreakdown[]);
       } else {
@@ -174,12 +190,12 @@ export function useCashbox(options: UseCashboxOptions = {}) {
     } catch (err) {
       // A broken vault screen is better than a plausible set of zeros; the
       // caller shows the retry card instead of fake empty KPIs.
-      setError(getApiErrorMessage(err, "loadError"));
-      toast.error(getApiErrorMessage(err, "تعذر تحميل الخزنة"));
+      setError(getApiErrorMessage(err, t("cashbox.loadError")));
+      toast.error(getApiErrorMessage(err, t("cashbox.loadError")));
     } finally {
       setStatsLoading(false);
     }
-  }, [period, startDate, endDate]);
+  }, [period, startDate, endDate, t]);
 
   const fetchTransactions = useCallback(
     async (opts: { silent?: boolean } = {}) => {
@@ -193,9 +209,14 @@ export function useCashbox(options: UseCashboxOptions = {}) {
           page: currentPage,
         };
         if (debouncedSearch) params.q = debouncedSearch;
-        if (direction !== "all") {
-          if (direction === "voided") params.is_voided = true;
-          else params.direction = direction as "in" | "out";
+        // Every total on this screen excludes voided movements, so the ledger
+        // has to exclude them too — otherwise a voided payout still shows up
+        // under the in/out tabs while the KPIs say it never happened.
+        if (direction === "voided") {
+          params.is_voided = true;
+        } else {
+          params.is_voided = false;
+          if (direction === "in" || direction === "out") params.direction = direction;
         }
         if (paymentMethod !== "all") params.payment_method = paymentMethod;
         if (typeFilter !== "all") params.type = typeFilter;
@@ -213,14 +234,14 @@ export function useCashbox(options: UseCashboxOptions = {}) {
         else if (items.length < pageSize) setTotalCount((currentPage - 1) * pageSize + items.length);
         else setTotalCount((prev) => Math.max(prev, currentPage * pageSize + 1));
       } catch (err) {
-        toast.error(getApiErrorMessage(err, "فشل تحميل حركات الخزنة"));
+        toast.error(getApiErrorMessage(err, t("cashbox.txLoadError")));
         setTransactions([]);
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [pageSize, currentPage, debouncedSearch, direction, paymentMethod, typeFilter, startDate, endDate, period],
+    [pageSize, currentPage, debouncedSearch, direction, paymentMethod, typeFilter, startDate, endDate, period, t],
   );
 
   useEffect(() => {
@@ -231,52 +252,26 @@ export function useCashbox(options: UseCashboxOptions = {}) {
     fetchSummaryAndStats();
   }, [fetchSummaryAndStats]);
 
-  const fallbackTrend = useMemo(() => {
-    if (trend.length) return trend;
-    const days: CashboxTrendPoint[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const key = toLocalDateKey(d);
-      const label = d.toLocaleDateString("ar-EG", { weekday: "short" });
-      const dayTx = transactions.filter((r) => {
-        if (isVoided(r)) return false;
-        const rd = r.transaction_date ?? r.created_at;
-        if (!rd) return false;
-        const rdKey = String(rd).slice(0, 10);
-        const normalizedKey = rdKey.includes("-") ? rdKey : toLocalDateKey(new Date(String(rd)));
-        return normalizedKey === key;
-      });
-      const inSum = dayTx.filter((r) => r.direction === "in").reduce((a, b) => a + Number(b.amount || 0), 0);
-      const outSum = dayTx.filter((r) => r.direction === "out").reduce((a, b) => a + Number(b.amount || 0), 0);
-      days.push({ date: key, label, in: inSum, out: outSum, net: inSum - outSum });
-    }
-    return days;
-  }, [trend, transactions]);
-
-  const fallbackBreakdown = useMemo(() => {
-    if (breakdown.length) return breakdown;
-    const map: Record<string, number> = {};
-    transactions
-      .filter((r) => !isVoided(r))
-      .forEach((r) => {
-        const k = String(r.type ?? "غير محدد");
-        map[k] = (map[k] || 0) + Number(r.amount || 0);
-      });
-    return Object.entries(map).map(([type, value]) => ({ type, value }));
-  }, [breakdown, transactions]);
+  // The ledger pulse used to look back 30 days whatever the page was showing,
+  // so the screen carried three different windows at once. Deriving the window
+  // from the selected period keeps every figure on the page about the same
+  // slice of the vault.
+  const insightDays = useMemo(
+    () => insightsDaysFor(period, startDate, endDate),
+    [period, startDate, endDate],
+  );
 
   const fetchInsights = useCallback(async () => {
     try {
       setInsightsLoading(true);
-      const res = await api.get("/cashbox/insights", { params: { days: 30 } });
+      const res = await api.get("/cashbox/insights", { params: { days: insightDays } });
       setInsights(res.data as CashboxInsights);
     } catch {
       setInsights(null);
     } finally {
       setInsightsLoading(false);
     }
-  }, []);
+  }, [insightDays]);
 
   useEffect(() => {
     void fetchInsights();
@@ -290,35 +285,38 @@ export function useCashbox(options: UseCashboxOptions = {}) {
     async (payload: CreateCashTransactionPayload) => {
       try {
         await cashboxService.createTransaction(payload);
-        toast.success("تم تسجيل حركة الخزنة");
+        toast.success(t("cashbox.txCreateSuccess"));
         await refresh();
         return true;
       } catch (err) {
-        toast.error(getApiErrorMessage(err, "فشل تسجيل الحركة"));
+        toast.error(getApiErrorMessage(err, t("cashbox.txCreateError")));
         return false;
       }
     },
-    [refresh],
+    [refresh, t],
   );
 
-  const downloadReceipt = useCallback(async (id: number | string) => {
-    const toastId = "cash-receipt";
-    try {
-      toast.loading("جاري تجهيز الإيصال...", { id: toastId });
-      const blob = await cashboxService.downloadReceiptPdf(id);
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `receipt_TX_${id}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-      toast.success("تم تحميل الإيصال", { id: toastId });
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, "فشل توليد الإيصال"), { id: toastId });
-    }
-  }, []);
+  const downloadReceipt = useCallback(
+    async (id: number | string) => {
+      const toastId = "cash-receipt";
+      try {
+        toast.loading(t("cashbox.receiptLoading"), { id: toastId });
+        const blob = await cashboxService.downloadReceiptPdf(id);
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `receipt_TX_${id}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+        toast.success(t("cashbox.receiptSuccess"), { id: toastId });
+      } catch (err) {
+        toast.error(getApiErrorMessage(err, t("cashbox.receiptError")), { id: toastId });
+      }
+    },
+    [t],
+  );
 
   const clearFilters = useCallback(() => {
     setSearchTerm("");
@@ -352,8 +350,9 @@ export function useCashbox(options: UseCashboxOptions = {}) {
     error,
     insights,
     insightsLoading,
-    trend: fallbackTrend,
-    breakdown: fallbackBreakdown,
+    trend,
+    breakdown,
+    breakdownOut,
     byMethod,
     drawer,
     searchTerm,

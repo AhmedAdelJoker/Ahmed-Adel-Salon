@@ -1,17 +1,20 @@
 import { useMemo } from "react";
 import type { ReactNode } from "react";
-import { Wallet, Banknote, CreditCard, Lock, TrendingUp, TrendingDown } from "lucide-react";
+import { Banknote, Clock, CreditCard, Lock, Wallet } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { cn, formatCurrency } from "@/lib/core/utils";
-import { translatePeriodLabel } from "@/features/cashbox/utils/cashboxHelpers";
+import { formatCurrency } from "@/lib/core/utils";
+import { currencyLabel } from "@/lib/core/currency";
+import { translatePeriodLabel, weekdayLabel } from "@/features/cashbox/utils/cashboxHelpers";
 import type { CashboxTrendPoint } from "@/types/cashbox";
 
 export interface CashboxHeroSummary {
-  total_in: number;
-  total_out: number;
+  /** Vault balance across every payment method (all in - all out). */
   cash_balance: number;
+  /** The cash till only. */
+  cash_balance_detail: number;
   non_cash_balance: number;
-  period_net: number;
+  period_in: number;
+  period_out: number;
   period_label: string;
 }
 
@@ -20,154 +23,154 @@ interface CashboxHeroProps {
   drawer: { balance: number; open_shifts: number };
   trend: CashboxTrendPoint[];
   loading?: boolean;
+  /** Latest movement timestamp ("DD/MM/YYYY HH:MM"), when the vault is non-empty. */
+  lastUpdate?: string | null;
 }
 
-const MAX_BAR = 100;
-
 /**
- * Vault panorama for /owner/cashbox.
+ * The vault console — mockup version.
  *
- * The old page showed three flat cards side by side; this band answers the
- * two questions an owner opens the vault for: "what is in it" (the total,
- * split cash/digital) and "how did the week run" (the diverging 7-day
- * in/out strip). Everything else filters the ledger below.
+ * Balance, inflow and outflow read as one ledger line on the left; the
+ * seven-day diverging strip sits on the right; a four-cell meta rail closes the
+ * card. The accent halo, gradient hairline and glass-tinted chart column are
+ * the mockup's signature, all resolved through project tokens.
  */
-export function CashboxHero({ summary, drawer, trend, loading = false }: CashboxHeroProps) {
-  const { t } = useTranslation("owner");
+export function CashboxHero({ summary, drawer, trend, loading = false, lastUpdate }: CashboxHeroProps) {
+  const { t, i18n } = useTranslation("owner");
   const periodLabel = useMemo(
     () => translatePeriodLabel(summary.period_label, t),
     [summary.period_label, t],
   );
   const bars = trend.slice(-7);
   const peak = Math.max(1, ...bars.map((b) => Math.max(Number(b.in) || 0, Number(b.out) || 0)));
-  const inflows = bars.reduce((sum, b) => sum + (Number(b.in) || 0), 0);
-  const outflows = bars.reduce((sum, b) => sum + (Number(b.out) || 0), 0);
-  const netPositive = Number(summary.total_in) - Number(summary.total_out) >= 0;
+  const money = splitMoney(summary.cash_balance);
 
   return (
     <section
-      aria-label={t("cashbox.heroKicker")}
-      className="relative overflow-hidden rounded-3xl border border-primary/25 bg-gradient-to-l from-primary-strong via-primary to-primary-strong text-white shadow-premium"
+      aria-label={t("cashbox.mockControl")}
+      className="cb-anim cb-delay-2 cb-glow cb-card relative overflow-hidden rounded-3xl"
+      style={{
+        background: "linear-gradient(135deg, var(--surface-raised) 0%, color-mix(in srgb, var(--accent-500) 4%, transparent) 100%)",
+      }}
     >
-      {/* Ambient decoration */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -end-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -start-20 bottom-[-4rem] h-56 w-56 rounded-full bg-black/20 blur-3xl"
-      />
-      <Wallet
-        aria-hidden
-        size={200}
-        strokeWidth={1}
-        className="pointer-events-none absolute -bottom-8 -end-8 rotate-12 text-white/10"
-      />
+      <span aria-hidden className="cb-top-accent absolute inset-x-0 top-0 h-px" />
 
-      <div className="relative grid gap-6 p-5 sm:p-6 lg:grid-cols-12 lg:gap-8 lg:p-7">
-        {/* Left: the balance */}
-        <div className="flex flex-col justify-between gap-6 lg:col-span-6">
-          <div>
-            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-white/70">
-              <Wallet size={13} strokeWidth={2.5} />
-              {t("cashbox.heroKicker")}
-            </div>
-            {loading ? (
-              <>
-                <div aria-hidden className="mt-3 h-14 w-56 animate-pulse rounded-2xl bg-white/15" />
-                <div aria-hidden className="mt-3 h-4 w-48 animate-pulse rounded-lg bg-white/10" />
-              </>
-            ) : (
-              <>
-                <p className="mt-3 text-4xl font-black leading-none tracking-tight tabular-nums sm:text-5xl">
-                  {formatCurrency(netPositive ? summary.cash_balance : -summary.cash_balance)}
-                </p>
-                <p className="mt-2 text-xs font-bold text-white/75 sm:text-sm">
-                  {t("cashbox.inShort")} {formatCurrency(summary.total_in)} · {t("cashbox.outShort")}{" "}
-                  {formatCurrency(summary.total_out)} · {periodLabel}
-                </p>
-              </>
-            )}
-          </div>
+      <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_380px]">
+        {/* Left: vault balance */}
+        <div className="p-6 lg:p-8">
+          <p className="flex items-center gap-2 text-sm font-bold text-[var(--content-secondary)]">
+            <Wallet size={16} strokeWidth={2.2} aria-hidden className="text-[var(--accent-500)]" />
+            {t("cashbox.mockControl")}
+          </p>
 
-          <div className="inline-flex items-center gap-3 rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 backdrop-blur-sm w-fit">
-            {netPositive ? (
-              <TrendingUp size={16} strokeWidth={2.2} aria-hidden />
-            ) : (
-              <TrendingDown size={16} strokeWidth={2.2} aria-hidden />
-            )}
-            <div>
-              <p className="text-[9px] font-black uppercase tracking-[0.16em] text-white/60">
-                {t("cashbox.netAll")}
-              </p>
-              <p dir="ltr" className="text-lg font-black tabular-nums leading-tight">
-                {netPositive ? "+" : ""}
-                {formatCurrency(summary.total_in - summary.total_out)}
-              </p>
+          {loading ? (
+            <div className="mt-6 space-y-3" role="status" aria-busy="true">
+              <div aria-hidden className="h-12 w-64 animate-pulse rounded-xl bg-[var(--surface-sunken)]" />
+              <div aria-hidden className="h-4 w-80 max-w-full animate-pulse rounded-lg bg-[var(--surface-sunken)]" />
             </div>
+          ) : (
+            <>
+              <div className="mt-5 flex flex-wrap items-end gap-6">
+                <div>
+                  <p className="mb-1 text-[12px] font-bold uppercase tracking-widest text-[var(--content-tertiary)]">
+                    {t("cashbox.mockTotalBalance")}
+                  </p>
+                  <p className="cb-number text-5xl font-bold tracking-tight text-[var(--content-primary)]" dir="ltr">
+                    {money.sign}{money.major}<span className="text-3xl text-[var(--content-secondary)]">.{money.minor}</span>{" "}
+                    <span className="text-lg text-[var(--content-tertiary)]">{currencyLabel()}</span>
+                  </p>
+                </div>
+                <div className="flex gap-5 pb-2">
+                  <span className="flex items-center gap-2 text-sm font-bold text-[var(--emerald-400)]">
+                    <span aria-hidden className="cb-live-dot h-2 w-2 rounded-full bg-[var(--emerald-500)]" />
+                    {t("cashbox.inShort")} <span dir="ltr" className="cb-number">+{formatCurrency(summary.period_in)}</span>
+                  </span>
+                  <span className="flex items-center gap-2 text-sm font-bold text-[var(--rose-400)]">
+                    <span aria-hidden className="h-2 w-2 rounded-full bg-[var(--rose-500)]" />
+                    {t("cashbox.outShort")} <span dir="ltr" className="cb-number">−{formatCurrency(summary.period_out)}</span>
+                  </span>
+                </div>
+              </div>
+              <p className="mt-3 text-sm font-semibold text-[var(--content-secondary)]">
+                {t("cashbox.mockCurrentPeriod", { period: periodLabel })}
+              </p>
+            </>
+          )}
+
+          <div className="mt-5 flex flex-wrap items-center gap-5 border-t border-[var(--line-subtle)] pt-4 text-[12px] font-semibold text-[var(--content-tertiary)]">
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden className="h-2 w-2 rounded-full bg-[var(--accent-500)]" />
+              {periodLabel}
+            </span>
+            {lastUpdate ? (
+              <span className="flex items-center gap-1.5">
+                <Clock size={12} aria-hidden className="text-[var(--accent-500)]" />
+                {t("cashbox.lastMovement")}: <span dir="ltr" className="font-mono text-[var(--content-secondary)]">{lastUpdate}</span>
+              </span>
+            ) : null}
           </div>
         </div>
 
-        {/* Right: the 7-day pulse */}
-        <div className="flex flex-col justify-between gap-4 lg:col-span-6">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/70">
-              {t("cashbox.flow7d")}
-            </p>
-            <div className="flex items-center gap-3 text-[9px] font-black uppercase tracking-wide text-white/70">
-              <span className="flex items-center gap-1.5">
-                <span aria-hidden className="h-2 w-2 rounded-sm bg-emerald-300" /> {t("cashbox.tabIn")}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span aria-hidden className="h-2 w-2 rounded-sm bg-rose-300" /> {t("cashbox.tabOut")}
-              </span>
+        {/* Right: 7-day diverging flow */}
+        <div
+          className="border-t border-[var(--line-subtle)] p-5 lg:border-r lg:border-t-0 lg:p-6"
+          style={{ background: "color-mix(in srgb, var(--surface-canvas) 55%, transparent)" }}
+        >
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <p className="text-sm font-bold text-[var(--content-secondary)]">{t("cashbox.mockFlow7d")}</p>
+            <div className="flex items-center gap-3 text-[12px] font-semibold text-[var(--content-tertiary)]">
+              <span className="flex items-center gap-1"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[var(--emerald-500)]" />{t("cashbox.tabIn")}</span>
+              <span className="flex items-center gap-1"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[var(--rose-500)]" />{t("cashbox.tabOut")}</span>
             </div>
           </div>
 
-          <div className="flex h-28 items-end gap-1.5" aria-hidden>
-            {bars.map((bar) => {
-              const inH = (Math.max(0, Number(bar.in) || 0) / peak) * MAX_BAR;
-              const outH = (Math.max(0, Number(bar.out) || 0) / peak) * MAX_BAR;
-              return (
-                <div key={bar.date} className="flex flex-1 flex-col items-center justify-end gap-1">
+          <div className="mt-4" aria-hidden>
+            <div className="flex h-16 items-end gap-2">
+              {bars.map((bar) => (
+                <div key={`in-${bar.date}`} className="flex h-full flex-1 justify-center">
                   <div
-                    className="w-full max-w-[22px] rounded-t-[4px] bg-emerald-300/90"
-                    style={{ height: `${Math.max(inH, 5)}%` }}
-                    title={`${bar.label} — ${t("cashbox.tabIn")}: ${formatCurrency(bar.in)}`}
-                  />
-                  <div
-                    className="w-full max-w-[22px] rounded-b-[4px] bg-rose-300/90"
-                    style={{ height: `${Math.max(outH, 5)}%` }}
-                    title={`${bar.label} — ${t("cashbox.tabOut")}: ${formatCurrency(bar.out)}`}
+                    className="cb-bar-animate w-3 rounded-t-md bg-[var(--emerald-500)]/80"
+                    style={{ height: `${Math.max(2, ((Number(bar.in) || 0) / peak) * 100)}%` }}
                   />
                 </div>
-              );
-            })}
+              ))}
+            </div>
+            <div className="my-1 h-px bg-[var(--line-subtle)]" />
+            <div className="flex h-16 items-start gap-2">
+              {bars.map((bar) => (
+                <div key={`out-${bar.date}`} className="flex h-full flex-1 justify-center">
+                  <div
+                    className="cb-bar-animate w-3 rounded-b-md bg-[var(--rose-500)]/70"
+                    style={{ height: `${Math.max(2, ((Number(bar.out) || 0) / peak) * 100)}%` }}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 text-center">
-            <div className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 backdrop-blur-sm">
-              <p className="text-[8px] font-black uppercase tracking-[0.16em] text-white/60">{t("cashbox.inflows7d")}</p>
-              <p className="text-sm font-black tabular-nums">{formatCurrency(inflows)}</p>
-            </div>
-            <div className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 backdrop-blur-sm">
-              <p className="text-[8px] font-black uppercase tracking-[0.16em] text-white/60">{t("cashbox.outflows7d")}</p>
-              <p className="text-sm font-black tabular-nums">{formatCurrency(outflows)}</p>
-            </div>
+          <div className="mt-2 flex items-center justify-between border-t border-[var(--line-subtle)] pt-2 text-[12px] font-semibold text-[var(--content-tertiary)]">
+            <span>{bars.length ? weekdayLabel(bars[0].date, i18n.language) : ""}</span>
+            <span>{bars.length ? weekdayLabel(bars[bars.length - 1].date, i18n.language) : ""}</span>
           </div>
         </div>
       </div>
 
-      {/* Bottom strip: the ledger at a glance */}
-      <div className="relative grid grid-cols-2 gap-2 border-t border-white/10 p-3 sm:grid-cols-4 sm:gap-3 sm:p-4">
-        <HeroCell icon={<Banknote size={15} />} label={t("cashbox.methodCash")} value={formatCurrency(summary.cash_balance)} tone="success" />
-        <HeroCell icon={<CreditCard size={15} />} label={t("cashbox.methodNonCash")} value={formatCurrency(summary.non_cash_balance)} tone="info" />
-        <HeroCell icon={<Lock size={15} />} label={t("cashbox.drawerOpen")} value={String(drawer.open_shifts)} tone="primary" />
-        <HeroCell icon={<Wallet size={15} />} label={t("cashbox.drawerBalance")} value={formatCurrency(drawer.balance)} tone="warning" />
+      {/* Quick stats rail */}
+      <div className="relative grid grid-cols-2 border-t border-[var(--line-subtle)] sm:grid-cols-4">
+        <HeroCell icon={<Banknote size={15} />} label={t("cashbox.methodCash")} value={formatCurrency(summary.cash_balance_detail)} tone="var(--emerald-500)" />
+        <HeroCell icon={<CreditCard size={15} />} label={t("cashbox.methodNonCash")} value={formatCurrency(summary.non_cash_balance)} tone="var(--sky-500)" />
+        <HeroCell icon={<Lock size={15} />} label={t("cashbox.drawerOpen")} value={String(drawer.open_shifts)} tone="var(--accent-500)" />
+        <HeroCell icon={<Wallet size={15} />} label={t("cashbox.drawerBalance")} value={formatCurrency(drawer.balance)} tone="var(--amber-500)" />
       </div>
     </section>
   );
+}
+
+/** Split a money value into a large integer part and a small decimal part. */
+function splitMoney(value: number): { sign: string; major: string; minor: string } {
+  const fixed = Math.abs(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const [major = "0", minor = "00"] = fixed.split(".");
+  return { sign: value < 0 ? "−" : "", major, minor };
 }
 
 function HeroCell({
@@ -179,24 +182,14 @@ function HeroCell({
   icon: ReactNode;
   label: string;
   value: string;
-  tone: "success" | "info" | "primary" | "warning";
+  tone: string;
 }) {
-  const tones = {
-    success: "text-emerald-300",
-    info: "text-sky-300",
-    primary: "text-white",
-    warning: "text-amber-300",
-  } as const;
   return (
-    <div className="flex flex-1 items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
-      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15", tones[tone])}>
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-black leading-tight tabular-nums">{value}</span>
-        <span className="block text-[8px] font-black uppercase tracking-[0.16em] text-white/60">
-          {label}
-        </span>
+    <div className="flex min-w-0 items-center gap-3 border-e border-[var(--line-subtle)] px-5 py-3.5 last:border-e-0">
+      <span aria-hidden className="shrink-0" style={{ color: tone }}>{icon}</span>
+      <span className="min-w-0">
+        <span className="block truncate text-[12px] font-semibold text-[var(--content-tertiary)]">{label}</span>
+        <span className="cb-number block truncate text-sm font-bold text-[var(--content-primary)]" dir="ltr">{value}</span>
       </span>
     </div>
   );
