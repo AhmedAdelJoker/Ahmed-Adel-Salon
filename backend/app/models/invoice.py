@@ -14,6 +14,11 @@ class Invoice(Base):
         # so only this ordering lets the planner satisfy all three from the index.
         Index("ix_invoices_barber_draft_created", "barber_id", "is_draft", "created_at"),
         Index("ix_invoices_created_draft", "created_at", "is_draft"),
+        # Daily-summary ledger filter: is_draft=? AND created_at between ? AND ?
+        Index("ix_invoices_draft_created", "is_draft", "created_at"),
+        # Customer scoping used by owner reports and the daily summary.
+        Index("ix_invoices_customer_created", "customer_id", "created_at"),
+        Index("ix_invoices_customer", "customer_id"),
         UniqueConstraint(
             "created_by_user_id",
             "idempotency_key",

@@ -12,7 +12,7 @@ from app.core.clock import coerce_naive, salon_now, utc_now_naive, utc_to_salon_
 from app.core.working_hours import current_window
 from app.services.activity_log_service import log_activity
 from app.services.notification_service import create_notification
-from app.services.runtime_settings_service import get_runtime_settings
+from app.services.financial_policy import get_financial_policy
 
 CASH_SETTLED_STATUSES = ("approved", "recorded")
 
@@ -48,11 +48,9 @@ def _grace_period(settings: BusinessSettings) -> int:
         return 30
 
 
-def _auto_lock_hours() -> float:
+def _auto_lock_hours(db: Session) -> float:
     """Safety-net age limit for open shifts, in hours (0 disables it)."""
-    rules = get_runtime_settings(
-        "financial_rules", {"autoLockShiftHours": DEFAULT_AUTO_LOCK_HOURS}
-    )
+    rules = get_financial_policy(db)
     try:
         return max(
             0.0,
@@ -64,13 +62,10 @@ def _auto_lock_hours() -> float:
         return float(DEFAULT_AUTO_LOCK_HOURS)
 
 
-def _auto_close_enabled() -> bool:
+def _auto_close_enabled(db: Session) -> bool:
     """Master switch. Typed strictly like the financial-rules payload so a
     stale hand-edited runtime file still reads as a real boolean."""
-    rules = get_runtime_settings(
-        "financial_rules",
-        {"enableAutoShiftClose": DEFAULT_AUTO_CLOSE_ENABLED},
-    )
+    rules = get_financial_policy(db)
     value = rules.get("enableAutoShiftClose", DEFAULT_AUTO_CLOSE_ENABLED)
     if isinstance(value, str):
         value = value.strip().lower() not in ("", "false", "0", "no", "off")
@@ -113,6 +108,9 @@ def shift_window_totals(
         Invoice.created_at >= lower,
         Invoice.created_at <= upper,
         Invoice.is_draft == False,  # noqa: E712  (SQLAlchemy needs the literal)
+        # A voided invoice is money the salon never took. Stamping it into a
+        # shift's totals would make the drawer disagree with the ledger.
+        Invoice.is_closed == False,  # noqa: E712
     ]
     if shift_id is not None:
         invoice_conditions.append(
@@ -269,12 +267,12 @@ def auto_close_expired_shifts(db: Session):
     old and slam it shut) — the stamping was the half that leaked.
     """
     settings = db.query(BusinessSettings).first()
-    if not _auto_close_enabled():
+    if not _auto_close_enabled(db):
         return 0
     grace = _grace_period(settings)
     now = salon_now()
     now_utc = utc_now_naive()
-    lock_hours = _auto_lock_hours()
+    lock_hours = _auto_lock_hours(db)
 
     hours_known = bool(settings and settings.working_hours)
     if not hours_known and lock_hours <= 0:

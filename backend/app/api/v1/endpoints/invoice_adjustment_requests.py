@@ -146,7 +146,10 @@ def _apply_approved_request(
         if new_discount > subtotal:
             raise HTTPException(status_code=400, detail="الخصم لا يمكن أن يتجاوز إجمالي الفاتورة")
         invoice.discount_amount = new_discount
-        invoice.total_amount = subtotal - new_discount
+        # Recompute VAT + final total so adjustment never drops tax.
+        from app.core.invoice_totals import recompute_invoice_totals
+
+        recompute_invoice_totals(invoice)
     elif request_type == "payment_method":
         payment_method = str(
             values.get("new_value", values.get("payment_method", ""))

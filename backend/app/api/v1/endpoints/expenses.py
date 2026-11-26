@@ -19,8 +19,9 @@ from app.utils.media import process_image_content, get_upload_path
 from app.core.upload_security import validate_image_or_pdf
 from app.core.audit import audit_log
 from app.crud.core_business import create_cash_transaction, find_existing_cash_transaction
+from app.services.financial_policy import get_financial_policy
 from app.core.clock import (
-    salon_day_bounds_utc,
+    parse_day_window,
     salon_month_start_utc as _salon_month_start_utc,
     salon_now,
     salon_year_start_utc as _salon_year_start_utc,
@@ -114,29 +115,17 @@ def list_expenses(
     if status and status != "all":
         query = query.filter(Expense.status == status)
 
-    # Date filters: accept both naming conventions
+    # Date filters: YYYY-MM-DD means a salon-local day. `business_date` is a
+    # pure DATE column with no time component, so comparing dates (not UTC
+    # instants) keeps a midnight row on its own day in every timezone.
     df = date_from or start_date
     dt = date_to or end_date
-    if df:
-        try:
-            start = datetime.strptime(df, "%Y-%m-%d")
-            query = query.filter(Expense.expense_date >= start)
-        except ValueError:
-            try:
-                start = datetime.fromisoformat(df)
-                query = query.filter(Expense.expense_date >= start)
-            except Exception:
-                pass
-    if dt:
-        try:
-            end = datetime.strptime(dt, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
-            query = query.filter(Expense.expense_date <= end)
-        except ValueError:
-            try:
-                end = datetime.fromisoformat(dt)
-                query = query.filter(Expense.expense_date <= end)
-            except Exception:
-                pass
+    start_window = parse_day_window(df)
+    if start_window:
+        query = query.filter(Expense.business_date >= start_window[0].date())
+    end_window = parse_day_window(dt)
+    if end_window:
+        query = query.filter(Expense.business_date <= end_window[1].date())
 
     # Phase 2: optional explicit sort (defaults to expense_date DESC).
     # Allowlist only — an arbitrary attribute name used to 500 the request.
@@ -151,7 +140,7 @@ def list_expenses(
             )
         query = query.order_by(column.desc() if desc else column.asc())
     else:
-        query = query.order_by(Expense.expense_date.desc(), Expense.id.desc())
+        query = query.order_by(Expense.business_date.desc(), Expense.id.desc())
 
     # Pagination: page overrides skip if provided
     eff_skip = skip
@@ -191,21 +180,12 @@ def get_expenses_archive(
     # (They remain visible in the main tab under the status filter.)
     query = query.filter(Expense.status != "rejected")
 
-    if start_date:
-        try:
-            start = datetime.strptime(start_date, "%Y-%m-%d")
-            query = query.filter(Expense.expense_date >= start)
-        except ValueError:
-            pass
-
-    if end_date:
-        try:
-            end = datetime.strptime(end_date, "%Y-%m-%d").replace(
-                hour=23, minute=59, second=59
-            )
-            query = query.filter(Expense.expense_date <= end)
-        except ValueError:
-            pass
+    start_window = parse_day_window(start_date)
+    if start_window:
+        query = query.filter(Expense.expense_date >= start_window[0])
+    end_window = parse_day_window(end_date)
+    if end_window:
+        query = query.filter(Expense.expense_date <= end_window[1])
 
     if category and category != "all":
         query = query.filter(Expense.category == category)
@@ -406,16 +386,10 @@ def get_expenses_summary(
     # request happened to land on midnight.
     _today = salon_now().date()
 
-    # `Expense.expense_date` is a DATETIME column carrying SQLite's
-    # CURRENT_TIMESTAMP, so it holds UTC -- despite the name, it is not a calendar
-    # date. Every bound below is therefore built in UTC. The day, month and year
-    # are still the *shop's*, so the first-of-month and first-of-year instants
-    # have to be anchored to the shop's midnight and then converted; anchoring them
-    # to UTC midnight would slide the month boundary by three hours and move a
-    # whole day of expenses across it.
-    today_start, today_end = salon_day_bounds_utc(_today)
-    month_start = _salon_month_start_utc(_today)
-    year_start = _salon_year_start_utc(_today)
+    # `business_date` is a pure DATE column, so the shop's calendar day is the
+    # same in every timezone — no UTC-bound sliding.
+    _month_first = _today.replace(day=1)
+    _year_first = _today.replace(month=1, day=1)
 
     if range_start is not None or range_end is not None:
         # A range was requested: it replaces "today", and the month/year
@@ -436,14 +410,13 @@ def get_expenses_summary(
         )
     else:
         # No range: keep the original meaning — today's day, this month,
-        # this year — now measured on the same filtered scope as the rest.
+        # this year — now measured on `business_date` (a pure DATE column) so
+        # the shop's calendar day is the same in every timezone.
         today_total = _sum_amount(
-            scoped_query.filter(
-                Expense.expense_date >= today_start, Expense.expense_date <= today_end,
-            )
+            scoped_query.filter(Expense.business_date == _today)
         )
-        month_total = _sum_amount(scoped_query.filter(Expense.expense_date >= month_start))
-        year_total = _sum_amount(scoped_query.filter(Expense.expense_date >= year_start))
+        month_total = _sum_amount(scoped_query.filter(Expense.business_date >= _month_first))
+        year_total = _sum_amount(scoped_query.filter(Expense.business_date >= _year_first))
 
     # Category breakdown & top — same scope as the totals
     cat_rows = scoped_query.with_entities(
@@ -566,9 +539,19 @@ def create_expense(
         raise HTTPException(status_code=400, detail="اسم المستفيد/المورد مطلوب لفئة الإيجار والمشتريات")
     role = str(current_user.role or "").strip().lower()
     expense_date = payload.expense_date or datetime.now()
+    # `business_date` is the calendar day the expense belongs to (reports filter
+    # on it). When the caller doesn't send one, it's the salon's today — never
+    # the write instant, so a negative-offset timezone can't slip a row into
+    # the previous day.
+    business_date = (payload.expense_date or salon_now()).date()
     if _month_is_approved(db, expense_date):
         raise HTTPException(status_code=400, detail="الشهر معتمد ولا يمكن إضافة مصروفات إليه")
-    status_val = "approved" if role in {"owner", "admin"} else "pending_audit"
+    approval_enabled = bool(get_financial_policy(db).get("enableExpenseApproval", True))
+    status_val = (
+        "approved"
+        if role in {"owner", "admin"} or not approval_enabled
+        else "pending_audit"
+    )
     expense = Expense(
         title=payload.title or f"مصروف {payload.category}",
         amount=payload.amount,
@@ -577,6 +560,7 @@ def create_expense(
         recipient_name=payload.recipient_name,
         payment_method=payload.payment_method or "cash",
         expense_date=expense_date,
+        business_date=business_date,
         invoice_image_url=getattr(payload, "invoice_image_url", None),
         reference_type=getattr(payload, "reference_type", None),
         reference_id=getattr(payload, "reference_id", None),
@@ -622,13 +606,25 @@ def approve_expense(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_admin),
 ):
-    expense = db.query(Expense).filter(Expense.id == expense_id).first()
+    dialect = getattr(getattr(db, "bind", None), "dialect", None)
+    dialect_name = getattr(dialect, "name", "")
+
+    query = db.query(Expense).filter(Expense.id == expense_id)
+    if dialect_name and dialect_name != "sqlite":
+        query = query.with_for_update()
+    expense = query.first()
     if not expense:
         raise HTTPException(status_code=404, detail="Expense not found")
     
     was_pending = expense.status == "pending_audit"
     if expense.status not in {"pending_audit", "approved"}:
         raise HTTPException(status_code=400, detail="لا يمكن اعتماد هذه الحالة")
+    # A month the owner signed off is frozen: approving an expense inside it
+    # would move money *after* the statement was closed, and the month's
+    # figures would no longer describe it. The edit-request path already
+    # refuses this; the direct approval must refuse it too.
+    if _month_is_approved(db, expense.expense_date or expense.created_at):
+        raise HTTPException(status_code=400, detail="الشهر معتمد ولا يمكن اعتماد مصروفات فيه")
     previous_status = expense.status
     expense.status = "approved"
 
@@ -754,7 +750,13 @@ def update_expense(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager),
 ):
-    expense = db.query(Expense).filter(Expense.id == expense_id).first()
+    dialect = getattr(getattr(db, "bind", None), "dialect", None)
+    dialect_name = getattr(dialect, "name", "")
+
+    query = db.query(Expense).filter(Expense.id == expense_id)
+    if dialect_name and dialect_name != "sqlite":
+        query = query.with_for_update()
+    expense = query.first()
     if not expense:
         raise HTTPException(status_code=404, detail="المصروف غير موجود")
 

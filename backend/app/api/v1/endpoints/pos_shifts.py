@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 from datetime import datetime
 from decimal import Decimal
 from typing import List, Optional
 
 from app.db.session import get_db
+from app.core.config import settings
 from app.api.deps import (
     require_cashier_manager_owner,
     require_owner_or_manager,
@@ -30,8 +32,15 @@ from app.services.pos_shift_service import (
     shift_window_totals,
 )
 from app.services.activity_log_service import log_activity
-from app.services.runtime_settings_service import get_runtime_settings
-from app.core.clock import coerce_naive, salon_day_bounds_utc, salon_now, utc_now_naive
+from app.services.financial_policy import get_financial_policy
+from app.core.clock import (
+    coerce_naive,
+    DEFAULT_TIMEZONE,
+    salon_day_bounds_utc,
+    salon_now,
+    salon_timezone,
+    utc_now_naive,
+)
 from app.core.security import verify_password
 
 router = APIRouter(prefix="/pos-shifts", tags=["POS Shifts"])
@@ -100,10 +109,7 @@ def get_current_shift_stats(
         opening_cash=shift.opening_cash,
     )
 
-    rules = get_runtime_settings(
-        "financial_rules",
-        {"shiftCloseWarningMinutes": 15, "maxCashDiscrepancyWithoutNote": 0},
-    )
+    rules = get_financial_policy(db)
     try:
         warning_minutes = max(
             0.0, float(rules.get("shiftCloseWarningMinutes", 15) or 0)
@@ -245,7 +251,11 @@ def close_shift(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_shift_operator)
 ):
-    shift = db.query(PosShift).filter(PosShift.id == shift_id).first()
+    # Serialise concurrent closes on engines with row locks; without this two
+    # requests could both compute totals and stamp the same open shift closed.
+    from app.core.locking import lock_one
+
+    shift = lock_one(db, PosShift, shift_id)
     if not shift:
         raise HTTPException(status_code=404, detail="الوردية غير موجودة")
     if current_user.role == "cashier" and shift.user_id != current_user.id:
@@ -297,10 +307,7 @@ def close_shift(
     managed_roles = {"manager", "owner", "admin"}
     discrepancy_limit = Decimal(
         str(
-            get_runtime_settings(
-                "financial_rules",
-                {"maxCashDiscrepancyWithoutNote": 0},
-            ).get("maxCashDiscrepancyWithoutNote", 0)
+            get_financial_policy(db).get("maxCashDiscrepancyWithoutNote", 0)
             or 0
         )
     )
@@ -469,37 +476,103 @@ def get_daily_summary(
         PosShift.opened_at >= start_of_day,
         PosShift.opened_at <= end_of_day
     ).all()
-    
-    expenses = db.query(Expense).filter(
-        Expense.created_at >= start_of_day,
-        Expense.created_at <= end_of_day
-    ).all()
-    
-    invoices = db.query(Invoice).filter(
-        Invoice.created_at >= start_of_day,
-        Invoice.created_at <= end_of_day,
-        Invoice.is_draft == False,
-    ).all()
+
+    # The day's expenses by their BUSINESS date — a pure DATE column with no
+    # time component. Comparing to the calendar day (not a UTC window) keeps a
+    # midnight row on its own day in every timezone, instead of slipping it
+    # into the previous day under a negative offset.
+    expenses = (
+        db.query(Expense)
+        .options(joinedload(Expense.created_by_user))
+        .filter(Expense.business_date == target_date)
+        .all()
+    )
+
+    # Aggregate from SQL instead of loading every invoice row into Python:
+    # same filters as the ledger so `summary.total_sales` and the shift rows
+    # share one source of truth.
+    inv_agg = (
+        db.query(
+            func.sum(Invoice.total_amount).label("total"),
+            func.sum(Invoice.subtotal_amount).label("gross"),
+            func.sum(Invoice.discount_amount).label("discount"),
+            func.sum(Invoice.tax_amount).label("tax"),
+            func.count(Invoice.id).label("count"),
+        )
+        .filter(
+            Invoice.created_at >= start_of_day,
+            Invoice.created_at <= end_of_day,
+            Invoice.is_draft == False,
+            # A voided invoice is money the salon never took.
+            Invoice.is_closed == False,
+        )
+        .one()
+    )
+    ledger_total_sales = inv_agg.total or Decimal("0")
+    invoice_count = inv_agg.count or 0
+    gross_sales = inv_agg.gross or Decimal("0")
+    discount_total = inv_agg.discount or Decimal("0")
+    tax_total = inv_agg.tax or Decimal("0")
+    net_sales = gross_sales - discount_total
+
+    # Payment-method split of the ledger total, so cash / card / split add up
+    # to the same revenue the headline shows.
+    method_rows = (
+        db.query(
+            Invoice.payment_method,
+            func.sum(Invoice.total_amount).label("amount"),
+        )
+        .filter(
+            Invoice.created_at >= start_of_day,
+            Invoice.created_at <= end_of_day,
+            Invoice.is_draft == False,
+            Invoice.is_closed == False,
+        )
+        .group_by(Invoice.payment_method)
+        .all()
+    )
+    cash_sales = Decimal("0")
+    card_sales = Decimal("0")
+    split_sales = Decimal("0")
+    for method, amount in method_rows:
+        amount = Decimal(str(amount or 0))
+        key = str(method or "cash").strip().lower()
+        if key == "cash":
+            cash_sales += amount
+        elif key == "card":
+            card_sales += amount
+        else:
+            split_sales += amount
 
     shift_items = []
+    attributed_sales = Decimal("0")
+    open_shift_count = 0
     for shift in shifts:
+        opened = coerce_naive(shift.opened_at) or start_of_day
         if shift.status == "open":
-            # Live sales for open shifts (stored totals are only set on close).
-            # The window and the arithmetic are the shared ones, so the figure
-            # the daily summary prints is the figure the close will stamp.
-            # The upper bound is the end of the reported day, like every other
-            # query in this endpoint.
+            open_shift_count += 1
+            # Live sales for open shifts, attributed via the shift/invoice link
+            # (Invoice.shift_id) with a (user, window) fallback for rows that
+            # predate the link. Same arithmetic the close will stamp.
             totals = shift_window_totals(
                 db,
                 user_id=shift.user_id,
-                start=coerce_naive(shift.opened_at) or start_of_day,
+                start=opened,
                 end=end_of_day,
+                shift_id=shift.id,
             )
             sales = totals["total_sales"]
             count = totals["invoice_count"]
         else:
             sales = shift.total_sales or Decimal("0")
             count = shift.invoice_count or 0
+        attributed_sales += sales
+        # Cash difference = expected till balance minus what was actually counted.
+        expected = shift.expected_closing_cash
+        actual = shift.actual_closing_cash
+        cash_difference = (
+            (expected - actual) if (expected is not None and actual is not None) else None
+        )
         shift_items.append(
             DailySummaryShiftRead(
                 id=shift.id,
@@ -508,22 +581,77 @@ def get_daily_summary(
                 closed_at=shift.closed_at,
                 total_sales=sales,
                 invoice_count=count,
+                opening_cash=shift.opening_cash,
+                expected_closing_cash=expected,
+                actual_closing_cash=actual,
+                cash_difference=cash_difference,
                 user=DailySummaryUserRead(
                     full_name=shift.user.full_name if shift.user else None,
                     username=shift.user.username if shift.user else None,
                 ),
             )
         )
-    
+    unattributed_sales = ledger_total_sales - attributed_sales
+
+    # Money that actually moved (approved / recorded). Pending rows are split
+    # out so the cash tile and the expenses tile can never disagree.
+    approved_expenses = [
+        e for e in expenses if (e.status or "") in ("approved", "recorded")
+    ]
+    pending_expenses = [
+        e for e in expenses if (e.status or "") not in ("approved", "recorded")
+    ]
+    cash_expenses = Decimal("0")
+    non_cash_expenses = Decimal("0")
+    for e in approved_expenses:
+        amount = Decimal(str(e.amount or 0))
+        if str(e.payment_method or "cash").lower() == "cash":
+            cash_expenses += amount
+        else:
+            non_cash_expenses += amount
+    pending_total = sum((Decimal(str(e.amount or 0)) for e in pending_expenses), Decimal("0"))
+
+    # Day state relative to the salon calendar: a future date has no activity
+    # yet; today is "open" while any shift is still open, otherwise "closed".
+    today = salon_now().date()
+    if target_date > today:
+        day_state = "future"
+    elif open_shift_count > 0:
+        day_state = "open"
+    else:
+        day_state = "closed"
+
     return DailySummaryResponse(
         date=target_date,
         shifts=shift_items,
         expenses=expenses,
         summary=DailySummaryTotals(
-            total_sales=sum((inv.total_amount for inv in invoices), Decimal("0")),
-            invoice_count=len(invoices),
-            total_expenses=sum((Decimal(str(e.amount)) for e in expenses), Decimal("0")),
+            ledger_total_sales=ledger_total_sales,
+            total_sales=ledger_total_sales,
+            invoice_count=invoice_count,
+            gross_sales=gross_sales,
+            discount_total=discount_total,
+            tax_total=tax_total,
+            net_sales=net_sales,
+            cash_sales=cash_sales,
+            card_sales=card_sales,
+            split_sales=split_sales,
+            total_expenses=sum(
+                (Decimal(str(e.amount or 0)) for e in approved_expenses),
+                Decimal("0"),
+            ),
+            cash_expenses=cash_expenses,
+            non_cash_expenses=non_cash_expenses,
+            pending_expenses_total=pending_total,
+            pending_expenses_count=len(pending_expenses),
+            attributed_sales=attributed_sales,
+            unattributed_sales=unattributed_sales,
             shift_count=len(shifts),
+            open_shift_count=open_shift_count,
+            timezone=str(salon_timezone()),
+            currency=str(getattr(settings, "currency", None) or "ج.م"),
+            generated_at=utc_now_naive(),
+            day_state=day_state,
         ),
     )
 

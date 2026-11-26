@@ -126,6 +126,18 @@ def approve_discount_request(
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
 
+
+    # Atomic claim: only one reviewer can move a pending request forward.
+    claimed = (
+        db.query(DiscountApprovalRequest)
+        .filter(DiscountApprovalRequest.id == request_id, DiscountApprovalRequest.status == "pending")
+        .update({DiscountApprovalRequest.status: "processing"}, synchronize_session=False)
+    )
+    if claimed != 1:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Discount request is not pending")
+    row.status = "processing"
+
     subtotal = Decimal(str(invoice.subtotal_amount or 0))
     if subtotal <= 0:
         subtotal = Decimal(str(invoice.total_amount or 0)) + Decimal(str(invoice.discount_amount or 0))
@@ -136,7 +148,11 @@ def approve_discount_request(
         requested_discount = subtotal
 
     invoice.discount_amount = requested_discount
-    invoice.total_amount = subtotal - requested_discount
+    # Recompute VAT + final total so approval never drops tax:
+    # total_amount = (subtotal - discount) + tax_amount
+    from app.core.invoice_totals import recompute_invoice_totals
+
+    recompute_invoice_totals(invoice)
 
     row.status = "approved"
     row.decision_note = payload.decision_note
@@ -170,6 +186,18 @@ def reject_discount_request(
         raise HTTPException(status_code=404, detail="Discount request not found")
     if row.status != "pending":
         raise HTTPException(status_code=400, detail="Discount request is not pending")
+
+
+    # Atomic claim: only one reviewer can move a pending request forward.
+    claimed = (
+        db.query(DiscountApprovalRequest)
+        .filter(DiscountApprovalRequest.id == request_id, DiscountApprovalRequest.status == "pending")
+        .update({DiscountApprovalRequest.status: "processing"}, synchronize_session=False)
+    )
+    if claimed != 1:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Discount request is not pending")
+    row.status = "processing"
 
     row.status = "rejected"
     row.decision_note = payload.decision_note

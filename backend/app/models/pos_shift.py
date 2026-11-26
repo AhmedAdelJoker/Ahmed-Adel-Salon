@@ -13,6 +13,10 @@ class PosShift(Base):
         # had none of them.
         Index("ix_pos_shifts_status", "status"),
         Index("ix_pos_shifts_user_id_opened_at", "user_id", "opened_at"),
+        # Serves the daily-summary window scan on `opened_at`; declared here so
+        # `alembic check` stops treating the migrated index as "removed" and a
+        # fresh `create_all` database gets it too.
+        Index("ix_pos_shifts_opened_at", "opened_at"),
     )
 
     id = Column(Integer, primary_key=True, index=True)

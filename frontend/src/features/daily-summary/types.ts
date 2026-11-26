@@ -11,6 +11,19 @@ export interface DailySummaryShift {
   total_sales: number | string;
   invoice_count: number;
   user?: DailySummaryUser | null;
+  /** Optional cash-drawer figures — rendered when the payload carries them. */
+  opening_cash?: number | null;
+  actual_closing_cash?: number | null;
+  expected_closing_cash?: number | null;
+  /** expected − actual; rendered when both are present. */
+  cash_difference?: number | null;
+}
+
+export interface DailySummaryExpenseCreator {
+  id?: number;
+  full_name?: string | null;
+  username?: string | null;
+  role?: string | null;
 }
 
 export interface DailySummaryExpense {
@@ -18,13 +31,48 @@ export interface DailySummaryExpense {
   description?: string | null;
   category?: string | null;
   amount: number | string;
+  /**
+   * Lifecycle state from the backend: `pending_audit`, `approved`,
+   * `rejected` or `recorded`. Only the approved ones are counted in
+   * `total_expenses`, so the row has to say which state it is in.
+   */
+  status?: string | null;
+  /** Free-text method from the backend (defaults to "cash"). */
+  payment_method?: string | null;
+  /** Free-text note from the backend (an explanation, a recipient, …). */
+  internal_notes?: string | null;
+  created_by_user?: DailySummaryExpenseCreator | null;
+  /** Alias the backend also exposes. */
+  created_by?: DailySummaryExpenseCreator | null;
 }
 
 export interface DailySummaryTotals {
   total_sales: number | string;
   invoice_count: number;
   total_expenses: number | string;
+  // Cash / non-cash split on the same basis as total_expenses (approved /
+  // recorded only). Pending rows are reported separately.
+  cash_expenses?: number | string;
+  non_cash_expenses?: number | string;
+  pending_expenses_total?: number | string;
+  pending_expenses_count?: number;
   shift_count: number;
+  // Canonical ledger revenue — one figure every tile traces back to.
+  ledger_total_sales?: number | string;
+  gross_sales?: number | string;
+  discount_total?: number | string;
+  tax_total?: number | string;
+  net_sales?: number | string;
+  cash_sales?: number | string;
+  card_sales?: number | string;
+  split_sales?: number | string;
+  attributed_sales?: number | string;
+  unattributed_sales?: number | string;
+  open_shift_count?: number;
+  timezone?: string;
+  currency?: string;
+  generated_at?: string;
+  day_state?: "open" | "closed" | "future";
 }
 
 export interface DailySummaryData {

@@ -9,6 +9,7 @@ approved (MonthClosure) is immutable — no edit requests, no direct edits.
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -22,6 +23,7 @@ from app.crud.core_business import create_cash_transaction, find_existing_cash_t
 from app.db.session import get_db
 from app.models.expense import Expense
 from app.models.expense_edit_request import ExpenseEditRequest
+from app.models.invoice import Invoice
 from app.models.month_closure import MonthClosure
 from app.models.notification import Notification
 from app.models.user import User
@@ -95,8 +97,26 @@ def _snapshot(expense: Expense) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for field in _EDITABLE_FIELDS:
         value = getattr(expense, field, None)
-        out[field] = str(value) if isinstance(value, datetime) else value
+        if isinstance(value, datetime):
+            out[field] = str(value)
+        elif isinstance(value, Decimal):
+            # JSON can't serialize Decimal; store as float like the old Float
+            # column did, so edit-request snapshots round-trip cleanly.
+            out[field] = float(value)
+        else:
+            out[field] = value
     return out
+
+
+def _month_bounds(year: int, month: int) -> tuple[datetime, datetime]:
+    """The month's first instant and the first instant of the next one.
+
+    The invoice archive closes a month with the same bounds, so both features
+    count the same rows when they lock the same month.
+    """
+    start = datetime(year, month, 1)
+    end = datetime(year + 1, 1, 1) if month == 12 else datetime(year, month + 1, 1)
+    return start, end
 
 
 def _parse_expense_date(value: Any) -> datetime:
@@ -137,7 +157,9 @@ def _normalize(values: dict[str, Any], expense: Expense) -> dict[str, Any]:
             if value and value not in ALLOWED_PAYMENT_METHODS:
                 raise HTTPException(status_code=400, detail="طريقة الدفع غير مدعومة")
         if field == "expense_date":
-            value = _parse_expense_date(value)
+            # The proposal is stored in a JSON column, so the date travels as
+            # text and is turned into a datetime when it is applied.
+            value = _parse_expense_date(value).isoformat()
         if field in {"title", "category", "recipient_name"} and value is not None:
             value = str(value).strip()
         clean[field] = value
@@ -265,6 +287,8 @@ def _apply(db: Session, row: ExpenseEditRequest, reviewer: User) -> None:
             db.flush()
 
     for field, value in values.items():
+        if field == "expense_date":
+            value = _parse_expense_date(value)
         setattr(expense, field, value)
     db.add(expense)
 
@@ -414,15 +438,43 @@ def approve_expense_month(
     )
     if existing:
         return {"year": year, "month": month, "key": f"{year:04d}-{month:02d}", "already": True}
-    db.add(MonthClosure(year=year, month=month))
+    # `month_closures` is the archive's lock row — it is shared with the
+    # invoice archive, so it carries the month's invoice figures and it is
+    # committed BEFORE the audit helper runs. The helper commits its own row
+    # and rolls the session back when that insert fails, which silently
+    # discarded the lock: the endpoint answered 200 and locked nothing.
+    start, end = _month_bounds(year, month)
+    invoices = (
+        db.query(Invoice)
+        .filter(
+            Invoice.created_at >= start,
+            Invoice.created_at < end,
+            Invoice.is_draft.is_(False),
+        )
+        .all()
+    )
+    total_amount = sum(
+        (Decimal(str(invoice.total_amount or 0)) for invoice in invoices),
+        Decimal("0.00"),
+    )
+    db.add(
+        MonthClosure(
+            year=year,
+            month=month,
+            closed_at=utc_now_naive(),
+            closed_by_user_id=getattr(current_user, "id", None),
+            invoice_count=len(invoices),
+            total_amount=total_amount,
+        )
+    )
+    db.commit()
     audit_log(
         db, None, current_user,
         action="expense_month_approved",
         entity_type="expense_month",
         entity_id=f"{year}-{month:02d}",
-        description={"year": year, "month": month},
+        description={"year": year, "month": month, "invoice_count": len(invoices)},
     )
-    db.commit()
     return {"year": year, "month": month, "key": f"{year:04d}-{month:02d}", "already": False}
 
 

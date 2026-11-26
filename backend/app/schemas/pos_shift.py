@@ -1,7 +1,7 @@
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -96,16 +96,45 @@ class DailySummaryShiftRead(BaseModel):
     closed_at: Optional[datetime] = None
     total_sales: Decimal = Decimal("0")
     invoice_count: int = 0
+    opening_cash: Optional[Decimal] = None
+    expected_closing_cash: Optional[Decimal] = None
+    actual_closing_cash: Optional[Decimal] = None
+    cash_difference: Optional[Decimal] = None
     user: Optional[DailySummaryUserRead] = None
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class DailySummaryTotals(BaseModel):
-    total_sales: Decimal
+    # Canonical revenue: sum of non-draft, non-void invoices for the day.
+    # Every revenue figure on screen traces back to this one number so no two
+    # tiles can disagree on "how much today made".
+    ledger_total_sales: Decimal
+    total_sales: Decimal = Decimal("0")          # legacy alias = ledger_total_sales
     invoice_count: int
-    total_expenses: Decimal
+    gross_sales: Decimal = Decimal("0")          # sum(subtotal_amount)
+    discount_total: Decimal = Decimal("0")       # sum(discount_amount)
+    tax_total: Decimal = Decimal("0")            # sum(tax_amount)
+    net_sales: Decimal = Decimal("0")            # gross - discount
+    cash_sales: Decimal = Decimal("0")
+    card_sales: Decimal = Decimal("0")
+    split_sales: Decimal = Decimal("0")
+    total_expenses: Decimal                      # approved/recorded only
+    cash_expenses: Decimal = Decimal("0")
+    non_cash_expenses: Decimal = Decimal("0")
+    pending_expenses_total: Decimal = Decimal("0")
+    pending_expenses_count: int = 0
+    refunds_total: Decimal = Decimal("0")        # approved void/adjustment requests
+    # Share of the ledger that landed on a shift row vs. outside any shift —
+    # displayed as its own line, never hidden (P0-1).
+    attributed_sales: Decimal = Decimal("0")
+    unattributed_sales: Decimal = Decimal("0")
     shift_count: int
+    open_shift_count: int
+    timezone: str
+    currency: str
+    generated_at: datetime
+    day_state: Literal["open", "closed", "future"]
 
 
 class DailySummaryResponse(BaseModel):
