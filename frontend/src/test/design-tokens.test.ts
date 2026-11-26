@@ -45,9 +45,11 @@ const definedTokens = new Set(
  *  - Radix injects `--radix-*` at runtime (available height, transform origin)
  *  - the inventory feature declares its own `--inv-*` names in a generated
  *    style element rather than in a stylesheet
+ *  - the shared A4 print engine injects `--print-*` values into the printed
+ *    document at runtime, so they exist only on paper
  *  - Tailwind injects font defaults and these fall back safely
  */
-const EXTERNAL = /^--(radix-|inv-|default-font-)/;
+const EXTERNAL = /^--(radix-|inv-|print-|default-font-)/;
 
 /** Strips block, whole-line and trailing comments so prose is not scanned. */
 function stripComments(code: string): string {
@@ -90,6 +92,8 @@ const LITERAL_COLOR_ALLOWLIST = new Set([
   "features/attendance/components/ArchiveView.tsx", // standalone print document outside the app CSS scope
   "features/inventory-archive/print.ts", // standalone print document outside the app CSS scope
   "features/attendance/components/MonthlyRegister.tsx", // standalone print document outside the app CSS scope
+  "features/operational-reports/print.ts", // standalone print document outside the app CSS scope
+  "features/financial-reports/print.ts", // standalone print document outside the app CSS scope
   "features/expenses/hooks/useExpensesData.ts", // standalone print document outside the app CSS scope
   "features/expenses/components/ExpenseDetailsPanel.tsx", // standalone print document outside the app CSS scope
   "features/pos/utils.ts", // canvas confetti particle colours

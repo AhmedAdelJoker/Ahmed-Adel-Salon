@@ -1,6 +1,14 @@
+/**
+ * The daily-summary feature's public interface.
+ *
+ * Consumers import from here (`@/features/daily-summary`), never from the
+ * feature's inner files. Only what a consumer actually uses is exported: an
+ * export nobody imports is code the next reader has to keep reasoning about.
+ */
 export type {
   DailySummaryData,
   DailySummaryExpense,
+  DailySummaryExpenseCreator,
   DailySummaryShift,
   DailySummaryTotals,
   DailySummaryUser,
@@ -9,9 +17,22 @@ export { DAILY_SUMMARY_LINKS } from "./constants";
 export {
   todayKey,
   calcNetProfit,
-  getShiftDisplayName,
-  getShiftInitial,
+  calcDaySales,
+  countOpenShifts,
+  calcExpenseSplitByMethod,
+  calcHeadcount,
+  calcDiscountsRefunds,
+  expenseStatusLabels,
   buildDailySummaryCsv,
   downloadCsv,
 } from "./utils";
 export type { DailySummaryCsvLabels } from "./utils";
+export { getDailySummaryLabels } from "./labels";
+export type { DailySummaryLabels } from "./labels";
+export { DateCommandBar } from "./DateCommandBar";
+export { VerdictBand } from "./VerdictBand";
+export { KpiTile } from "./KpiTile";
+export { ShiftRow } from "./ShiftRow";
+export { ExpenseRow } from "./ExpenseRow";
+export { SummarySkeleton } from "./SummarySkeleton";
+export { printDailySummary } from "./print";

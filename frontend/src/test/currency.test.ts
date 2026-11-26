@@ -80,7 +80,7 @@ describe("currency", () => {
       setCurrency("EGP");
       // One consumer needs to render in the salon's currency while a report is
       // filtered to another; the parameter is the escape hatch for that.
-      expect(formatCurrency(100, undefined, "USD")).toBe("100.00 $");
+      expect(formatCurrency(100, "USD")).toBe("100.00 $");
     });
   });
 
