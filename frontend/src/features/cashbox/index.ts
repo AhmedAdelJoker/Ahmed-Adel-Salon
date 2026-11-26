@@ -7,6 +7,7 @@ export * from "@/features/cashbox/hooks/useCashboxMonthly";
 // reaching into its internals. See eslint.config.js -> featureBoundary.
 export { CashboxCharts } from "@/features/cashbox/components/CashboxCharts";
 export { CashboxTable } from "@/features/cashbox/components/CashboxTable";
+export { CashboxJournal } from "@/features/cashbox/components/CashboxJournal";
 export { CashboxHero } from "@/features/cashbox/components/CashboxHero";
 export { FullWidthFilterBar } from "@/features/cashbox/components/FullWidthFilterBar";
 export { CashboxInsights } from "@/features/cashbox/components/CashboxInsights";

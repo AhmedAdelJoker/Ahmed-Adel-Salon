@@ -30,7 +30,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   CashboxCharts,
-  CashboxTable,
+  CashboxJournal,
+  CashboxMonthlyReport,
+  useCashboxMonthly,
   CashboxHero,
   CashboxInsights,
   CashboxPageHeader,
@@ -119,6 +121,8 @@ export default function Cashbox() {
     createTransaction,
     downloadReceipt,
   } = useCashbox({ pageSize: 20 });
+
+  const monthly = useCashboxMonthly();
 
   const [showCashModal, setShowCashModal] = useState(false);
   const [cashType, setCashType] = useState<"in" | "out">("in");
@@ -247,14 +251,14 @@ export default function Cashbox() {
 
   if (loading) {
     return (
-      <PageShell data-theme="dark" className="cb-page gap-4 sm:gap-6">
+      <PageShell className="cb-page gap-4 sm:gap-6">
         <CashboxSkeleton />
       </PageShell>
     );
   }
 
   return (
-    <PageShell data-theme="dark" className="cb-page gap-3 sm:gap-4">
+    <PageShell className="cb-page gap-3 sm:gap-4">
       <CashboxPageHeader
         title={t("cashbox.mockHeaderTitle")}
         subtitle={t("cashbox.mockHeaderSubtitle", { time: lastUpdate ?? t("cashbox.mockJustNow") })}
@@ -425,7 +429,7 @@ export default function Cashbox() {
             />
 
             <div id="cashbox-ledger" className="min-w-0 space-y-3 scroll-mt-6">
-              <CashboxTable rows={transactions} onView={(row) => { setViewTx(row); setIsViewOpen(true); }} onPrint={downloadReceipt} />
+              <CashboxJournal rows={transactions} onView={(row) => { setViewTx(row); setIsViewOpen(true); }} onPrint={downloadReceipt} />
 
               <div className="cb-glass flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--line-subtle)] px-4 py-3">
                 <span className="cb-number text-sm font-bold text-[var(--content-secondary)]">
@@ -444,6 +448,31 @@ export default function Cashbox() {
           </div>
         </>
       )}
+
+      {/* Monthly statement (month close + approval) */}
+      <CashboxMonthlyReport
+        months={monthly.months}
+        selected={monthly.selected}
+        selectedKey={monthly.selectedKey}
+        report={monthly.report}
+        loading={monthly.loading}
+        approving={monthly.approving}
+        error={monthly.error}
+        canGoOlder={monthly.canGoOlder}
+        canGoNewer={monthly.canGoNewer}
+        onSelectMonth={monthly.selectMonth}
+        onOlder={monthly.goOlder}
+        onNewer={monthly.goNewer}
+        onApprove={monthly.approve}
+        onViewTransactions={(start, end) => {
+          setDirection("all");
+          setPeriod("custom");
+          setStartDate(start);
+          setEndDate(end);
+          setCurrentPage(1);
+        }}
+        onRetry={() => void monthly.refresh()}
+      />
 
       {/* Transaction detail */}
       <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>

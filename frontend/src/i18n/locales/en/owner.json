@@ -220,6 +220,7 @@
       "channelWhatsapp": "WhatsApp",
       "channelBoth": "Both",
       "phoneLabel": "WhatsApp number (optional — otherwise the shop number)",
+      "phonePlaceholder": "01xxxxxxxxx",
       "create": "Create schedule",
       "loading": "Loading schedules...",
       "emptyTitle": "No schedules yet",
@@ -248,7 +249,7 @@
     "status": {
       "lastAudit": "Last financial audit: {{time}} • Range {{from}} to {{to}}",
       "compare": " • Compared with period {{from}} to {{to}}",
-      "truncated": "Showing the latest {{count}} of {{total}} invoices (display limit 5000 rows) — narrow the time range for sharper results",
+      "truncated": "Showing the latest {{count}} of {{total}} invoices (display limit 5000 records) — narrow the time range for sharper results",
       "refreshing": "Refreshing...",
       "autoOn": "Auto refresh enabled (every 60 seconds)"
     },
@@ -295,6 +296,16 @@
         "title": "Daily operations ledger",
         "desc": "A precise time-ordered record of daily cash movements during the chosen period to guarantee accurate archiving.",
         "details": "Includes: daily movement details plus total inflow and outflow for every day."
+      },
+      "bestProducts": {
+        "title": "Best products & services",
+        "desc": "Ranked report of top-selling services and products by quantity and revenue for the selected period.",
+        "details": "Includes: item name, type, quantity sold, total revenue, and average price."
+      },
+      "expenses": {
+        "title": "Detailed expenses report",
+        "desc": "Full expense ledger for the selected period to review spending, categories, and payment methods.",
+        "details": "Includes: date, title, category, amount, payment method, status, and notes."
       }
     },
     "hero": {
@@ -563,7 +574,9 @@
       "title": "Control protection status",
       "subtitle": "How strict the rules applied in the system are",
       "draftBadge": "Unsaved draft",
-      "savedBadge": "Committed and active"
+      "savedBadge": "Committed and active",
+      "on": "On",
+      "off": "Off"
     },
     "live": {
       "title": "Live movement summary",
@@ -660,6 +673,11 @@
     "title": "Operational Reports",
     "subtitle": "Advanced operating analysis: flows, service efficiency, and the movement ledger.",
     "badge": "Operational Reports",
+    "onboarding": {
+      "title": "The day in three numbers",
+      "body": "Each tab answers a specific question: overview, performance, bookings, or ledger. Clicking a tab explains its metric immediately.",
+      "close": "Dismiss the explainer"
+    },
     "summary": {
       "title": "Executive summary",
       "subtitle": "Five headline numbers that drive the day's decision"
@@ -860,7 +878,7 @@
     },
     "history": {
       "title": "Operating movement ledger",
-      "subtitle": "{{count}} documented movements • voided rows, deposits and internal transfers are excluded",
+      "subtitle": "{{count}} documented movements • voided transactions, deposits and internal transfers are excluded",
       "exportCsv": "Export CSV",
       "searchPlaceholder": "Search by note, type, amount, or date...",
       "searchAria": "Search the movement ledger",
@@ -1957,7 +1975,7 @@
     "noChanges": "No values to change",
     "editRequestNote": "The edit request is shown to the accountant, manager and owner for approval",
     "exportPartial": "Exported {{count}} records only — {{missing}} were left out of the file",
-    "statementTruncated": "Only {{count}} of {{total}} rows are on this sheet",
+    "statementTruncated": "Only {{count}} of {{total}} entries are on this sheet",
     "creatorInitialFallback": "?"
   },
   "cashbox": {
@@ -1985,6 +2003,12 @@
     "mockColTime": "Time",
     "mockColAmount": "Amount",
     "mockColActions": "Actions",
+    "balanceBefore": "Balance before",
+    "auditReason": "Reason",
+    "auditActor": "Actor",
+    "auditRef": "Fingerprint / reference",
+    "appendOnlyNote": "Audit journal · append-only, nothing is edited",
+    "journalTitle": "Journal · audit",
     "mockPageOf": "Page {{page}} of {{total}} · {{movements}} movements",
     "mockJustNow": "just now",
     "title": "Central Cashbox",
@@ -2612,7 +2636,7 @@
     "fieldCategory": "Category",
     "fieldPayment": "Payment method",
     "fieldSearch": "Search in title or description",
-    "fieldLimit": "Rows per page",
+    "fieldLimit": "Page size",
     "searchPlaceholder": "Example: rent, electricity, maintenance...",
     "invalidDateRange": "Start date is later than end date — range will be ignored until corrected",
     "autoUpdate": "Results update automatically • ",
@@ -3065,7 +3089,7 @@
     "statusAudited": "Audited",
     "statusCancelled": "Cancelled",
     "statusDraft": "Draft",
-    "fieldLimit": "Rows per page",
+    "fieldLimit": "Page size",
     "perPage": "{{n}} / page",
     "searchField": "Search by name",
     "searchPlaceholder": "Type employee name... searches automatically",
