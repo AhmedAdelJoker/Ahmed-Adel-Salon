@@ -62,7 +62,7 @@
 
 /* Gradient call-to-action buttons. */
 .cb-btn-success {
-  background: linear-gradient(135deg, var(--emerald-500), var(--emerald-400));
+  background: var(--status-success);
   color: var(--content-inverse);
   border: none;
   transition: transform var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
@@ -72,7 +72,7 @@
   box-shadow: 0 4px 20px color-mix(in srgb, var(--emerald-500) 25%, transparent);
 }
 .cb-btn-danger {
-  background: linear-gradient(135deg, var(--rose-500), var(--rose-400));
+  background: var(--status-danger);
   color: var(--content-inverse);
   border: none;
   transition: transform var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
@@ -95,7 +95,7 @@
   user-select: none;
 }
 .cb-pill-active {
-  background: var(--accent-500);
+  background: var(--action-primary);
   color: var(--content-inverse);
   box-shadow: 0 2px 12px color-mix(in srgb, var(--accent-500) 30%, transparent);
 }

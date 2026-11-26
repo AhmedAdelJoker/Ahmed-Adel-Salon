@@ -68,7 +68,7 @@ export function CashboxInsights({
               className={cn(
                 "flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[12px] font-bold transition-all duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-500)]/60",
                 active
-                  ? "border border-[var(--line-subtle)] bg-[var(--surface-raised)] text-[var(--accent-400)] shadow-sm"
+                  ? "border border-[var(--line-subtle)] bg-[var(--surface-raised)] text-[var(--content-accent)] shadow-sm"
                   : "text-[var(--content-secondary)] hover:text-[var(--content-primary)]",
               )}
             >
@@ -145,7 +145,7 @@ function TopExpenses({
                 <span className={cn("block h-full rounded-full transition-all duration-slow", BAR_TONES[index % BAR_TONES.length])} style={{ width: `${share}%` }} />
               </span>
             </span>
-            <span className="cb-number shrink-0 text-sm font-bold text-[var(--rose-400)]" dir="ltr">
+            <span className="cb-number shrink-0 text-sm font-bold text-danger-content" dir="ltr">
               {formatCurrency(row.value)}
             </span>
           </li>
@@ -176,7 +176,7 @@ function LargestOutflow({
         <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-[var(--content-secondary)]">
           {t("cashbox.mockInsightLargest")}
         </p>
-        <p className="cb-number mt-1 text-2xl font-bold text-[var(--rose-400)]" dir="ltr">
+        <p className="cb-number mt-1 text-2xl font-bold text-danger-content" dir="ltr">
           {formatCurrency(outflow.amount)}
         </p>
         <div className="mt-1.5 inline-flex items-center gap-2 rounded-full border border-[var(--line-subtle)] bg-[var(--surface-raised)] px-2.5 py-1 text-[12px] font-bold text-[var(--content-secondary)]">
@@ -210,26 +210,26 @@ function AvgNet({ insights }: { insights: CashboxInsightsPayload }) {
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-inset)] p-3">
           <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--content-tertiary)]">{t("cashbox.mockInsightAvg")}</p>
-          <p dir="ltr" className={cn("cb-number mt-0.5 text-base font-bold", avgPositive ? "text-[var(--emerald-400)]" : "text-[var(--rose-400)]")}>
+          <p dir="ltr" className={cn("cb-number mt-0.5 text-base font-bold", avgPositive ? "text-success-content" : "text-danger-content")}>
             {avgPositive ? "+" : ""}{formatCurrency(insights.avg_daily_net)}
           </p>
         </div>
         <div className="rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-inset)] p-3">
           <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--content-tertiary)]">{t("cashbox.netAll")}</p>
-          <p dir="ltr" className={cn("cb-number mt-0.5 text-base font-bold", positive ? "text-[var(--emerald-400)]" : "text-[var(--rose-400)]")}>
+          <p dir="ltr" className={cn("cb-number mt-0.5 text-base font-bold", positive ? "text-success-content" : "text-danger-content")}>
             {positive ? "+" : ""}{formatCurrency(insights.net)}
           </p>
         </div>
       </div>
       <div className="flex flex-col divide-y divide-[var(--line-subtle)] rounded-2xl border border-[var(--line-subtle)]">
         <div className="flex items-center justify-between gap-2 p-3">
-          <span className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-[var(--emerald-400)]">
+          <span className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-success-content">
             <TrendingUp size={12} strokeWidth={2.4} aria-hidden /> {t("cashbox.insightsBestDay")}
           </span>
           <span className="text-[12px] font-bold tabular-nums text-[var(--content-primary)]">{bestLabel}</span>
         </div>
         <div className="flex items-center justify-between gap-2 p-3">
-          <span className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-[var(--rose-400)]">
+          <span className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide text-danger-content">
             <TrendingDown size={12} strokeWidth={2.4} aria-hidden /> {t("cashbox.insightsWorstDay")}
           </span>
           <span className="text-[12px] font-bold tabular-nums text-[var(--content-primary)]">{worstLabel}</span>

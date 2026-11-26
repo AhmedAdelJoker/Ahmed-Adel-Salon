@@ -81,11 +81,11 @@ export function CashboxHero({ summary, drawer, trend, loading = false, lastUpdat
                   </p>
                 </div>
                 <div className="flex gap-5 pb-2">
-                  <span className="flex items-center gap-2 text-sm font-bold text-[var(--emerald-400)]">
+                  <span className="flex items-center gap-2 text-sm font-bold text-success-content">
                     <span aria-hidden className="cb-live-dot h-2 w-2 rounded-full bg-[var(--emerald-500)]" />
                     {t("cashbox.inShort")} <span dir="ltr" className="cb-number">+{formatCurrency(summary.period_in)}</span>
                   </span>
-                  <span className="flex items-center gap-2 text-sm font-bold text-[var(--rose-400)]">
+                  <span className="flex items-center gap-2 text-sm font-bold text-danger-content">
                     <span aria-hidden className="h-2 w-2 rounded-full bg-[var(--rose-500)]" />
                     {t("cashbox.outShort")} <span dir="ltr" className="cb-number">−{formatCurrency(summary.period_out)}</span>
                   </span>

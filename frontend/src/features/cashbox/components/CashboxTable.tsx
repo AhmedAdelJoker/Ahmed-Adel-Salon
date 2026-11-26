@@ -224,7 +224,7 @@ export function CashboxTable({ rows, onView, onPrint }: Props) {
                         </span>
                       </td>
                       <td className="px-4 py-4 text-end">
-                        <span className={cn("cb-number block whitespace-nowrap text-sm font-bold", voided ? "text-[var(--content-disabled)] line-through" : isIn ? "text-[var(--emerald-400)]" : "text-[var(--rose-400)]")} dir="ltr">
+                        <span className={cn("cb-number block whitespace-nowrap text-sm font-bold", voided ? "text-[var(--content-disabled)] line-through" : isIn ? "text-success-content" : "text-danger-content")} dir="ltr">
                           {isIn ? "+" : "−"}
                           {formatCurrency(row.amount)}
                         </span>
@@ -236,7 +236,7 @@ export function CashboxTable({ rows, onView, onPrint }: Props) {
                             variant="ghost"
                             size="icon"
                             onClick={(e) => { e.stopPropagation(); onView(row); }}
-                            className="h-8 w-8 rounded-xl text-[var(--content-tertiary)] transition-colors cb-hover-tint hover:text-[var(--accent-400)]"
+                            className="h-8 w-8 rounded-xl text-[var(--content-tertiary)] transition-colors cb-hover-tint hover:text-[var(--content-accent)]"
                             title={t("cashbox.view")}
                             aria-label={t("cashbox.view")}
                           >
@@ -247,7 +247,7 @@ export function CashboxTable({ rows, onView, onPrint }: Props) {
                             variant="ghost"
                             size="icon"
                             onClick={(e) => { e.stopPropagation(); onPrint(row.id); }}
-                            className="h-8 w-8 rounded-xl text-[var(--accent-400)] transition-colors cb-hover-tint"
+                            className="h-8 w-8 rounded-xl text-[var(--content-accent)] transition-colors cb-hover-tint"
                             title={t("cashbox.print")}
                             aria-label={t("cashbox.print")}
                           >

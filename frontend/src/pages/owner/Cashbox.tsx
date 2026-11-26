@@ -308,7 +308,7 @@ export default function Cashbox() {
             key={l.key}
             type="button"
             onClick={() => navigate(l.href)}
-            className="inline-flex items-center gap-1.5 rounded-md text-sm font-semibold text-[var(--content-secondary)] transition-colors hover:text-[var(--accent-400)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-500)]/60"
+            className="inline-flex items-center gap-1.5 rounded-md text-sm font-semibold text-[var(--content-secondary)] transition-colors hover:text-[var(--content-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-500)]/60"
           >
             <l.icon size={12} aria-hidden /> {t(l.key)}
           </button>
@@ -349,7 +349,7 @@ export default function Cashbox() {
           {periodLabel}
         </Badge>
         {hasActiveFilters && (
-          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-9 rounded-xl px-2.5 text-xs font-bold text-[var(--rose-400)]" aria-label={t("cashbox.clearFilters")}>
+          <Button variant="ghost" size="sm" onClick={clearFilters} className="h-9 rounded-xl px-2.5 text-xs font-bold text-danger-content" aria-label={t("cashbox.clearFilters")}>
             <X size={12} aria-hidden /> {t("cashbox.clearFilters")}
           </Button>
         )}
@@ -377,15 +377,15 @@ export default function Cashbox() {
           {/* KPI strip */}
           <div className="cb-anim cb-delay-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <KpiCard delay={0} tone="accent" icon={Wallet} label={t("cashbox.total")} value={formatCurrency(vaultTotal)} hint={splitHint(summary.cash_balance_detail, summary.non_cash_balance)} />
-            <KpiCard delay={60} tone="success" icon={ArrowUpCircle} label={t("cashbox.tabIn")} value={<span dir="ltr" className="text-[var(--emerald-400)]">+{formatCurrency(moneyIn)}</span>} hint={splitHint(summary.period_cash_in, summary.period_non_cash_in)} />
-            <KpiCard delay={120} tone="danger" icon={ArrowDownCircle} label={t("cashbox.tabOut")} value={<span dir="ltr" className="text-[var(--rose-400)]">−{formatCurrency(moneyOut)}</span>} hint={splitHint(summary.period_cash_out, summary.period_non_cash_out)} />
+            <KpiCard delay={60} tone="success" icon={ArrowUpCircle} label={t("cashbox.tabIn")} value={<span dir="ltr" className="text-success-content">+{formatCurrency(moneyIn)}</span>} hint={splitHint(summary.period_cash_in, summary.period_non_cash_in)} />
+            <KpiCard delay={120} tone="danger" icon={ArrowDownCircle} label={t("cashbox.tabOut")} value={<span dir="ltr" className="text-danger-content">−{formatCurrency(moneyOut)}</span>} hint={splitHint(summary.period_cash_out, summary.period_non_cash_out)} />
             <KpiCard
               delay={180}
               tone={isNetPositive ? "net" : "danger"}
               icon={isNetPositive ? TrendingUp : TrendingDown}
               label={netLabel}
               value={
-                <span dir="ltr" className={isNetPositive ? "text-[var(--emerald-400)]" : "text-[var(--rose-400)]"}>
+                <span dir="ltr" className={isNetPositive ? "text-success-content" : "text-danger-content"}>
                   {isNetPositive ? "+" : ""}{formatCurrency(netValue)}
                 </span>
               }
@@ -436,10 +436,10 @@ export default function Cashbox() {
                   {t("cashbox.mockPageOf", { page: currentPage, total: totalPages, movements: totalCount })}
                 </span>
                 <div className="flex gap-2">
-                  <Button variant="outline" size="icon" className="cb-card cb-hover-border h-9 w-9 rounded-xl text-[var(--content-secondary)] hover:text-[var(--accent-400)]" disabled={currentPage === 1} onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} aria-label={isRtl ? "السابق" : "Previous"}>
+                  <Button variant="outline" size="icon" className="cb-card cb-hover-border h-9 w-9 rounded-xl text-[var(--content-secondary)] hover:text-[var(--content-accent)]" disabled={currentPage === 1} onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} aria-label={isRtl ? "السابق" : "Previous"}>
                     {isRtl ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
                   </Button>
-                  <Button variant="outline" size="icon" className="cb-card cb-hover-border h-9 w-9 rounded-xl text-[var(--content-secondary)] hover:text-[var(--accent-400)]" disabled={currentPage >= totalPages} onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} aria-label={isRtl ? "التالي" : "Next"}>
+                  <Button variant="outline" size="icon" className="cb-card cb-hover-border h-9 w-9 rounded-xl text-[var(--content-secondary)] hover:text-[var(--content-accent)]" disabled={currentPage >= totalPages} onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} aria-label={isRtl ? "التالي" : "Next"}>
                     {isRtl ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
                   </Button>
                 </div>

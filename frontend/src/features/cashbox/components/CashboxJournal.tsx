@@ -41,7 +41,7 @@ export function CashboxJournal({ rows, onView, onPrint }: Props) {
   return (
     <div className="overflow-hidden rounded-2xl border border-line-subtle bg-raised">
       {/* Append-only journal note */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-line-subtle bg-sunken/50 px-4 py-2.5 text-[11px] font-bold text-content-tertiary">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line-subtle bg-sunken/50 px-4 py-2.5 text-[11px] font-bold text-content-secondary">
         <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full bg-accent-500" />
         {t("cashbox.appendOnlyNote")}
       </div>
@@ -91,10 +91,10 @@ export function CashboxJournal({ rows, onView, onPrint }: Props) {
       </div>
 
       {/* Audit table for lg and up */}
-      <div role="region" aria-label={t("cashbox.journalTitle")} tabIndex={0} className="custom-scrollbar hidden max-h-[70vh] overflow-auto lg:block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/50">
+      <div role="region" aria-label={t("cashbox.journalTitle")} tabIndex={0} className="premium-table custom-scrollbar hidden max-h-[70vh] overflow-auto lg:block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/50">
         <table className="w-full min-w-[1180px] border-collapse text-start">
           <thead className="sticky top-0 z-10">
-            <tr className="border-b border-line-subtle bg-sunken/70 text-[11px] font-bold uppercase tracking-wider text-content-tertiary">
+            <tr className="border-b border-line-subtle bg-sunken/70 text-[11px] font-bold uppercase tracking-wider text-content-secondary">
               <th scope="col" className="px-3 py-3 text-start">{t("cashbox.mockColMovement")}</th>
               <th scope="col" className="px-3 py-3 text-start">{t("cashbox.auditReason")}</th>
               <th scope="col" className="px-3 py-3 text-start">{t("cashbox.mockColMethod")}</th>

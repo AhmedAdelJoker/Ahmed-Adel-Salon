@@ -121,7 +121,7 @@ export function FullWidthFilterBar({
           type="button"
           onClick={onClear}
           aria-label={t("cashbox.clearFilters")}
-          className="rounded-lg border border-[var(--line-subtle)] bg-[var(--surface-raised)] px-2.5 py-1 text-[12px] font-bold text-[var(--rose-400)] transition-colors hover:bg-[var(--surface-hover)]"
+          className="rounded-lg border border-[var(--line-subtle)] bg-[var(--surface-raised)] px-2.5 py-1 text-[12px] font-bold text-danger-content transition-colors hover:bg-[var(--surface-hover)]"
         >
           {t("cashbox.clearFilters")}
         </button>
