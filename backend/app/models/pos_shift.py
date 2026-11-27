@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Numeric, DateTime, ForeignKey, Text, Index
+from sqlalchemy import Column, Integer, String, Numeric, DateTime, ForeignKey, Text, Index, text
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 
@@ -17,6 +17,16 @@ class PosShift(Base):
         # `alembic check` stops treating the migrated index as "removed" and a
         # fresh `create_all` database gets it too.
         Index("ix_pos_shifts_opened_at", "opened_at"),
+        # Req B4: at most ONE open shift per user, enforced at the DB level
+        # (closes the app-level TOCTOU race). Partial unique index; NULLs in
+        # `status` are not possible. Closed rows don't participate.
+        Index(
+            "ix_pos_shifts_one_open_per_user",
+            "user_id",
+            unique=True,
+            sqlite_where=text("status = 'open'"),
+            postgresql_where=text("status = 'open'"),
+        ),
     )
 
     id = Column(Integer, primary_key=True, index=True)

@@ -182,9 +182,13 @@ export function calcDiscountsRefunds(
   report: DailySummaryData | undefined,
 ): number | null {
   if (!report) return null;
-  const discount = Number(report.summary?.discount_total || 0);
-  const refunds = Number(report.summary?.refunds_total || 0);
-  return discount + refunds;
+  const s = report.summary;
+  const discount = Number(s?.discount_total || 0);
+  const refunds = Number(s?.refunds_total || 0);
+  // Approved discount-approvals are already inside discount_total; subtract
+  // them here because refunds_total also carries them, so they count once.
+  const discountApprovals = Number(s?.discount_approvals_total || 0);
+  return discount - discountApprovals + refunds;
 }
 
 /** The status badge tone for an expense — the project's status colour tokens. */

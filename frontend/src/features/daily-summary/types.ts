@@ -19,6 +19,8 @@ export interface DailySummaryShift {
   cash_difference?: number | null;
   /** Discount applied within the shift. */
   discount_total?: number | string | null;
+  /** P1-3: shift opens one calendar day and closes another. */
+  spans_midnight?: boolean;
 }
 
 export interface DailySummaryExpenseCreator {
@@ -59,6 +61,7 @@ export interface DailySummaryTotals {
   pending_expenses_total?: number | string;
   pending_expenses_count?: number;
   refunds_total?: number | string;
+  discount_approvals_total?: number | string;
   shift_count: number;
   // Canonical ledger revenue — one figure every tile traces back to.
   ledger_total_sales?: number | string;

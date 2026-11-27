@@ -42,8 +42,13 @@ def next_closing_moment(db: Session):
 
 
 def _grace_period(settings: BusinessSettings) -> int:
+    """Minutes after shop close before auto-close fires. Default 30; `0`
+    disables the wait. Only `None`/unset falls back to 30 (not `0`)."""
+    raw = getattr(settings, "shift_auto_close_grace_period", 30)
     try:
-        return max(int(getattr(settings, "shift_auto_close_grace_period", 30) or 30), 0)
+        if raw is None or raw == "":
+            raw = 30
+        return max(int(raw), 0)
     except (TypeError, ValueError):
         return 30
 

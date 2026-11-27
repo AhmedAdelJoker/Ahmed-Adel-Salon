@@ -101,6 +101,7 @@ class DailySummaryShiftRead(BaseModel):
     actual_closing_cash: Optional[Decimal] = None
     cash_difference: Optional[Decimal] = None
     discount_total: Decimal = Decimal("0")
+    spans_midnight: bool = False
     user: Optional[DailySummaryUserRead] = None
 
     model_config = ConfigDict(from_attributes=True)
@@ -125,7 +126,8 @@ class DailySummaryTotals(BaseModel):
     non_cash_expenses: Decimal = Decimal("0")
     pending_expenses_total: Decimal = Decimal("0")
     pending_expenses_count: int = 0
-    refunds_total: Decimal = Decimal("0")        # approved void/adjustment requests
+    refunds_total: Decimal = Decimal("0")        # approved void/adjustment + discount approvals
+    discount_approvals_total: Decimal = Decimal("0")  # approved discount-approvals on the day
     # Share of the ledger that landed on a shift row vs. outside any shift —
     # displayed as its own line, never hidden (P0-1).
     attributed_sales: Decimal = Decimal("0")

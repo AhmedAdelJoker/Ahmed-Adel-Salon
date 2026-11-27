@@ -1,6 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
+
+import logging
+
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import List, Optional
@@ -16,6 +20,7 @@ from app.models.user import User
 from app.models.pos_shift import PosShift
 from app.models.invoice import Invoice
 from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest
+from app.models.discount_approval_request import DiscountApprovalRequest
 from app.models.expense import Expense
 from app.models.business_settings import BusinessSettings
 from app.schemas.pos_shift import (
@@ -43,6 +48,8 @@ from app.core.clock import (
     utc_now_naive,
 )
 from app.core.security import verify_password
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/pos-shifts", tags=["POS Shifts"])
 
@@ -208,7 +215,13 @@ def open_shift(
         status="open"
     )
     db.add(shift)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        # Req B4: partial unique index `ix_pos_shifts_one_open_per_user`
+        # caught a concurrent double-open (the app-level check is TOCTOU).
+        db.rollback()
+        raise HTTPException(status_code=400, detail="لديك وردية مفتوحة بالفعل")
 
     from app.crud.core_business import create_cash_transaction
     oc = float(shift.opening_cash or 0)
@@ -241,7 +254,11 @@ def open_shift(
             commit=False,
         )
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="لديك وردية مفتوحة بالفعل")
     db.refresh(shift)
     return shift
 
@@ -382,7 +399,16 @@ def close_shift(
 
     db.commit()
     db.refresh(shift)
-    
+
+    # Req B3: an employee closing their own shift triggers the auto-close
+    # machinery. The just-closed shift is no longer `open`, so this only ever
+    # affects anything still open (e.g. shop-close + grace reached). Best
+    # effort; never blocks the manual close response.
+    try:
+        auto_close_expired_shifts(db)
+    except Exception:
+        logger.exception("auto-close after manual shift close failed")
+
     # Return enriched data
     return {
         "shift": shift,
@@ -473,9 +499,17 @@ def get_daily_summary(
     # silently trimmed the first/last UTC-offset hours off the report.
     start_of_day, end_of_day = salon_day_bounds_utc(target_date)
     
+    # P1-3: overlap filter instead of `opened_at`-only. A shift that opened
+    # before the day and/or closes after it (e.g. spans midnight) is included
+    # on EVERY day it touches, not just its opening day. A shift that hasn't
+    # opened yet by `start_of_day`, or that ended before `start_of_day`, is
+    # excluded. `spans_midnight` lets the UI flag it.
     shifts = db.query(PosShift).options(joinedload(PosShift.user)).filter(
-        PosShift.opened_at >= start_of_day,
-        PosShift.opened_at <= end_of_day
+        PosShift.opened_at <= end_of_day,
+        or_(
+            PosShift.closed_at.is_(None),
+            PosShift.closed_at >= start_of_day,
+        ),
     ).all()
 
     # The day's expenses by their BUSINESS date — a pure DATE column with no
@@ -570,6 +604,12 @@ def get_daily_summary(
             count = shift.invoice_count or 0
             shift_discount = shift.discount_total or Decimal("0")
         attributed_sales += sales
+        # P1-3: a shift that crosses midnight (opens one calendar day, closes
+        # another) appears on both days and is flagged.
+        _opened_d = opened.date() if opened else None
+        _closed = coerce_naive(shift.closed_at)
+        _closed_d = _closed.date() if _closed else None
+        spans_midnight = bool(_opened_d and _closed_d and _opened_d != _closed_d)
         # Cash difference = expected till balance minus what was actually counted.
         expected = shift.expected_closing_cash
         actual = shift.actual_closing_cash
@@ -589,6 +629,7 @@ def get_daily_summary(
                 actual_closing_cash=actual,
                 cash_difference=cash_difference,
                 discount_total=shift_discount,
+                spans_midnight=spans_midnight,
                 user=DailySummaryUserRead(
                     full_name=shift.user.full_name if shift.user else None,
                     username=shift.user.username if shift.user else None,
@@ -645,6 +686,24 @@ def get_daily_summary(
     )
     refunds_total = sum((Decimal(str(r[0] or 0)) for r in refund_rows), Decimal("0"))
 
+    # Approved discount-approvals on the day. These are already reflected in
+    # `invoice.discount_amount` (and hence `discount_total`); surfaced here so
+    # nothing is hidden AND so they can be folded into refunds without a
+    # double count. `refunds_total` = approved voids + approved discounts.
+    discount_appr_rows = (
+        db.query(DiscountApprovalRequest.requested_discount_amount)
+        .filter(
+            DiscountApprovalRequest.status == "approved",
+            DiscountApprovalRequest.approved_at >= start_of_day,
+            DiscountApprovalRequest.approved_at <= end_of_day,
+        )
+        .all()
+    )
+    discount_approvals_total = sum(
+        (Decimal(str(r[0] or 0)) for r in discount_appr_rows), Decimal("0")
+    )
+    refunds_total = refunds_total + discount_approvals_total
+
     return DailySummaryResponse(
         date=target_date,
         shifts=shift_items,
@@ -669,6 +728,7 @@ def get_daily_summary(
             pending_expenses_total=pending_total,
             pending_expenses_count=len(pending_expenses),
             refunds_total=refunds_total,
+            discount_approvals_total=discount_approvals_total,
             attributed_sales=attributed_sales,
             unattributed_sales=unattributed_sales,
             shift_count=len(shifts),
