@@ -195,12 +195,12 @@ def open_shift(
                 detail="اذكر سبب فتح الوردية خارج ساعات العمل",
             )
 
-    existing = db.query(PosShift).filter(
-        PosShift.user_id == current_user.id,
-        PosShift.status == "open"
-    ).first()
+    # Req B4 (salon-wide): at most ONE open shift in the ENTIRE salon. A new
+    # shift can't be opened while ANY employee has one open; it must close
+    # first. (Per-user check subsumed.)
+    existing = db.query(PosShift).filter(PosShift.status == "open").first()
     if existing:
-        raise HTTPException(status_code=400, detail="لديك وردية مفتوحة بالفعل")
+        raise HTTPException(status_code=400, detail="يوجد وردية مفتوحة في المحل بالفعل")
 
     opening_note = payload.opening_note
     if not within_hours and override:
@@ -221,7 +221,7 @@ def open_shift(
         # Req B4: partial unique index `ix_pos_shifts_one_open_per_user`
         # caught a concurrent double-open (the app-level check is TOCTOU).
         db.rollback()
-        raise HTTPException(status_code=400, detail="لديك وردية مفتوحة بالفعل")
+        raise HTTPException(status_code=400, detail="يوجد وردية مفتوحة في المحل بالفعل")
 
     from app.crud.core_business import create_cash_transaction
     oc = float(shift.opening_cash or 0)
@@ -258,7 +258,7 @@ def open_shift(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=400, detail="لديك وردية مفتوحة بالفعل")
+        raise HTTPException(status_code=400, detail="يوجد وردية مفتوحة في المحل بالفعل")
     db.refresh(shift)
     return shift
 

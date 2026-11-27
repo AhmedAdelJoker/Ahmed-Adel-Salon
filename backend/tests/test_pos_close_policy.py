@@ -263,7 +263,18 @@ def test_list_shifts_visibility_by_role(client, db_session):
     user_a, customer = _seed_cashier(db_session)
     user_b = make_user(db_session, username="cashier_other")
     shift_a = _open_shift(db_session, user_a)
-    shift_b = _open_shift(db_session, user_b)
+    # Salon-wide single-open: a second user's shift can't also be `open`. The
+    # visibility test doesn't require two open shifts, so shift_b is `closed`.
+    shift_b = PosShift(
+        user_id=user_b.id,
+        status="closed",
+        opened_at=utc_now_naive(),
+        closed_at=utc_now_naive(),
+        opening_cash=Decimal("100"),
+    )
+    db_session.add(shift_b)
+    db_session.commit()
+    db_session.refresh(shift_b)
 
     own = client.get("/api/v1/pos-shifts", headers=auth_headers(client, username="cashier_policy"))
     assert own.status_code == 200
@@ -277,3 +288,18 @@ def test_list_shifts_visibility_by_role(client, db_session):
     assert everything.status_code == 200
     assert {s["id"] for s in everything.json()} == {shift_a.id, shift_b.id}
     del customer
+
+def test_open_shift_blocked_when_any_shift_open_salon_wide(client, db_session):
+    """Req B4 salon-wide: cannot open a second shift while ANY shift is open."""
+    user_a, _customer = _seed_cashier(db_session)
+    make_user(db_session, username="cashier_other_open")
+    _open_shift(db_session, user_a)  # user A has an open shift
+
+    # User B (different employee) tries to open their own shift while A's is open.
+    resp = client.post(
+        "/api/v1/pos-shifts/open",
+        json={"opening_cash": 100},
+        headers=auth_headers(client, username="cashier_other_open"),
+    )
+    assert resp.status_code == 400
+    assert "وردية مفتوحة" in resp.json().get("detail", "")

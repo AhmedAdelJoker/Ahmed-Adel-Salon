@@ -27,6 +27,18 @@ class PosShift(Base):
             sqlite_where=text("status = 'open'"),
             postgresql_where=text("status = 'open'"),
         ),
+        # Req B4 (salon-wide): at most ONE open shift in the ENTIRE salon.
+        # Partial unique index on the constant `status` (all rows in the index
+        # have status='open', so unique => exactly one `open` row total).
+        # Stricter than per-user; subsumes it. (Multi-cashier intentionally
+        # disabled per product decision.)
+        Index(
+            "ix_pos_shifts_one_open_global",
+            "status",
+            unique=True,
+            sqlite_where=text("status = 'open'"),
+            postgresql_where=text("status = 'open'"),
+        ),
     )
 
     id = Column(Integer, primary_key=True, index=True)
