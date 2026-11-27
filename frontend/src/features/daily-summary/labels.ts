@@ -67,6 +67,59 @@ export interface DailySummaryLabels {
   surplus: string;
   /** Shortage badge: closing cash below the expected amount. */
   shortage: string;
+  // ——— View modes, detailed shifts & archive (professional redesign) ———
+  /** Toggle: compact shift rows. */
+  dailyView: string;
+  /** Toggle: detailed per-shift table. */
+  detailedShiftsView: string;
+  /** Toggle: multi-day archive. */
+  archiveView: string;
+  /** Show a shift's full details. */
+  showDetails: string;
+  /** Hide a shift's full details. */
+  hideDetails: string;
+  /** Line: revenue not attached to any shift. */
+  unattributedSales: string;
+  /** Badge label for day state. */
+  dayStateOpen: string;
+  dayStateClosed: string;
+  dayStateFuture: string;
+  /** Count of currently-open shifts. */
+  openShifts: string;
+  /** Timestamp the report was generated. */
+  generatedAt: string;
+  /** Salon timezone. */
+  timezone: string;
+  /** Currency unit. */
+  currency: string;
+  /** Shift detail: opening time. */
+  openedAt: string;
+  /** Shift detail: closing time. */
+  closedAt: string;
+  /** Shift detail: duration. */
+  duration: string;
+  /** Shift detail: invoices. */
+  invoices: string;
+  /** Shift detail: cash difference. */
+  cashDifference: string;
+  /** Shift detail: discount. */
+  discountTotal: string;
+  /** Shift detail: employee. */
+  employee: string;
+  /** Shift detail: status. */
+  status: string;
+  /** Archive: heading. */
+  archiveTitle: string;
+  /** Archive: range hint. */
+  archiveRange: string;
+  /** Archive: loading. */
+  archiveLoading: string;
+  /** Archive: empty. */
+  archiveEmpty: string;
+  /** Archive: error. */
+  archiveError: string;
+  /** Section heading for the detailed shifts table. */
+  shiftDetailsTitle: string;
 }
 
 const AR: DailySummaryLabels = {
@@ -108,6 +161,33 @@ const AR: DailySummaryLabels = {
   closingCash: "النقدية عند الإغلاق",
   surplus: "فائض",
   shortage: "عجز",
+  dailyView: "الملخص",
+  detailedShiftsView: "تفاصيل الورديات",
+  archiveView: "الأرشيف",
+  showDetails: "عرض التفاصيل",
+  hideDetails: "إخفاء التفاصيل",
+  unattributedSales: "فاتورة خارج أي وردية",
+  dayStateOpen: "مفتوح",
+  dayStateClosed: "مغلق",
+  dayStateFuture: "مستقبلي",
+  openShifts: "وردية مفتوحة",
+  generatedAt: "آخر تحديث",
+  timezone: "التوقيت",
+  currency: "العملة",
+  openedAt: "بداية",
+  closedAt: "نهاية",
+  duration: "المدة",
+  invoices: "الفواتير",
+  cashDifference: "فرق نقدية",
+  discountTotal: "خصم",
+  employee: "الموظف",
+  status: "الحالة",
+  archiveTitle: "أرشيف الأيام",
+  archiveRange: "آخر ٣٠ يومًا · كل يوم يفتح على تفاصيله ووردياته",
+  archiveLoading: "جارٍ تحميل الأرشيف…",
+  archiveEmpty: "لا توجد أيام في هذا النطاق",
+  archiveError: "تعذّر تحميل الأرشيف",
+  shiftDetailsTitle: "تفاصيل كل ورديات اليوم",
 };
 
 const EN: DailySummaryLabels = {
@@ -149,6 +229,33 @@ const EN: DailySummaryLabels = {
   closingCash: "Closing cash",
   surplus: "Surplus",
   shortage: "Shortage",
+  dailyView: "Summary",
+  detailedShiftsView: "Shift details",
+  archiveView: "Archive",
+  showDetails: "Show details",
+  hideDetails: "Hide details",
+  unattributedSales: "Invoice outside any shift",
+  dayStateOpen: "Open",
+  dayStateClosed: "Closed",
+  dayStateFuture: "Future",
+  openShifts: "Open shifts",
+  generatedAt: "Last updated",
+  timezone: "Timezone",
+  currency: "Currency",
+  openedAt: "Opened",
+  closedAt: "Closed",
+  duration: "Duration",
+  invoices: "Invoices",
+  cashDifference: "Cash difference",
+  discountTotal: "Discount",
+  employee: "Employee",
+  status: "Status",
+  archiveTitle: "Day archive",
+  archiveRange: "Last 30 days · each day opens to its details and shifts",
+  archiveLoading: "Loading archive…",
+  archiveEmpty: "No days in this range",
+  archiveError: "Couldn't load the archive",
+  shiftDetailsTitle: "All shifts for the day, in detail",
 };
 
 export function getDailySummaryLabels(isArabic: boolean): DailySummaryLabels {

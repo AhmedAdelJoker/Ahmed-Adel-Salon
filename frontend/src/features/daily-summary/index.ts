@@ -33,6 +33,8 @@ export { DateCommandBar } from "./DateCommandBar";
 export { VerdictBand } from "./VerdictBand";
 export { KpiTile } from "./KpiTile";
 export { ShiftRow } from "./ShiftRow";
+export { ShiftDetailTable } from "./ShiftDetailTable";
+export { ArchiveView } from "./ArchiveView";
 export { ExpenseRow } from "./ExpenseRow";
 export { SummarySkeleton } from "./SummarySkeleton";
 export { printDailySummary } from "./print";

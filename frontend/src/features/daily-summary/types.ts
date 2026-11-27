@@ -17,6 +17,8 @@ export interface DailySummaryShift {
   expected_closing_cash?: number | null;
   /** expected − actual; rendered when both are present. */
   cash_difference?: number | null;
+  /** Discount applied within the shift. */
+  discount_total?: number | string | null;
 }
 
 export interface DailySummaryExpenseCreator {
@@ -56,6 +58,7 @@ export interface DailySummaryTotals {
   non_cash_expenses?: number | string;
   pending_expenses_total?: number | string;
   pending_expenses_count?: number;
+  refunds_total?: number | string;
   shift_count: number;
   // Canonical ledger revenue — one figure every tile traces back to.
   ledger_total_sales?: number | string;

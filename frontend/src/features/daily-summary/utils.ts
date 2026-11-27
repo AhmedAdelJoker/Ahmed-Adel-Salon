@@ -174,14 +174,17 @@ export function calcHeadcount(shifts: DailySummaryShift[]): number {
 }
 
 /**
- * Discounts/refunds for the day. The backend now sends `summary.discount_total`
- * (stamped `PosShift.discount_total` plus approved void/adjustment requests),
- * so this KPI shows a real figure instead of always rendering "—" (P1-2).
+ * Discounts + refunds for the day. The backend sends `summary.discount_total`
+ * and `summary.refunds_total` (approved void/adjustment requests); combined
+ * they are one honest number instead of always rendering "—" (P1-2).
  */
 export function calcDiscountsRefunds(
   report: DailySummaryData | undefined,
 ): number | null {
-  return report ? Number(report.summary?.discount_total || 0) : null;
+  if (!report) return null;
+  const discount = Number(report.summary?.discount_total || 0);
+  const refunds = Number(report.summary?.refunds_total || 0);
+  return discount + refunds;
 }
 
 /** The status badge tone for an expense — the project's status colour tokens. */

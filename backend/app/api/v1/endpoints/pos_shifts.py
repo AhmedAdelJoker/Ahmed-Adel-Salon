@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import List, Optional
 
@@ -15,6 +15,7 @@ from app.api.deps import (
 from app.models.user import User
 from app.models.pos_shift import PosShift
 from app.models.invoice import Invoice
+from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest
 from app.models.expense import Expense
 from app.models.business_settings import BusinessSettings
 from app.schemas.pos_shift import (
@@ -563,9 +564,11 @@ def get_daily_summary(
             )
             sales = totals["total_sales"]
             count = totals["invoice_count"]
+            shift_discount = totals["discount_total"]
         else:
             sales = shift.total_sales or Decimal("0")
             count = shift.invoice_count or 0
+            shift_discount = shift.discount_total or Decimal("0")
         attributed_sales += sales
         # Cash difference = expected till balance minus what was actually counted.
         expected = shift.expected_closing_cash
@@ -585,6 +588,7 @@ def get_daily_summary(
                 expected_closing_cash=expected,
                 actual_closing_cash=actual,
                 cash_difference=cash_difference,
+                discount_total=shift_discount,
                 user=DailySummaryUserRead(
                     full_name=shift.user.full_name if shift.user else None,
                     username=shift.user.username if shift.user else None,
@@ -621,6 +625,26 @@ def get_daily_summary(
     else:
         day_state = "closed"
 
+    # Refunds for the day: approved void/adjustment requests that removed an
+    # invoice's money, attributed to the moment of approval (`reviewed_at`).
+    # The voided invoice is already excluded from the ledger; this surfaces
+    # what was taken back so "discounts + refunds" is one honest number.
+    refund_rows = (
+        db.query(Invoice.total_amount)
+        .join(
+            InvoiceAdjustmentRequest,
+            InvoiceAdjustmentRequest.invoice_id == Invoice.id,
+        )
+        .filter(
+            InvoiceAdjustmentRequest.request_type == "void",
+            InvoiceAdjustmentRequest.status == "approved",
+            InvoiceAdjustmentRequest.reviewed_at >= start_of_day,
+            InvoiceAdjustmentRequest.reviewed_at <= end_of_day,
+        )
+        .all()
+    )
+    refunds_total = sum((Decimal(str(r[0] or 0)) for r in refund_rows), Decimal("0"))
+
     return DailySummaryResponse(
         date=target_date,
         shifts=shift_items,
@@ -644,6 +668,7 @@ def get_daily_summary(
             non_cash_expenses=non_cash_expenses,
             pending_expenses_total=pending_total,
             pending_expenses_count=len(pending_expenses),
+            refunds_total=refunds_total,
             attributed_sales=attributed_sales,
             unattributed_sales=unattributed_sales,
             shift_count=len(shifts),
@@ -654,6 +679,71 @@ def get_daily_summary(
             day_state=day_state,
         ),
     )
+
+@router.get("/daily-summary-archive", response_model=list[DailySummaryResponse])
+def get_daily_summary_archive(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    limit: int = 30,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    """Archive of daily summaries for a date range, newest day first.
+
+    Each element is exactly what `GET /daily-summary` returns for that day
+    (same ledger reconciliation, same shifts + expenses + full `summary`
+    breakdown), so an archive view can render a list of days and drill into
+    each day's shifts without a second request shape. Reuses
+    `get_daily_summary` per day so there is one source of truth.
+
+    * `start_date`/`end_date`: inclusive `YYYY-MM-DD`. Defaults to the last
+      `limit` days ending on the salon's today.
+    * `limit`: hard cap on number of days returned (1..90) to bound work.
+    """
+    try:
+        limit = max(1, min(int(limit), 90))
+    except (TypeError, ValueError):
+        limit = 30
+
+    today = salon_now().date()
+
+    if end_date:
+        try:
+            end = datetime.strptime(end_date, "%Y-%m-%d").date()
+        except ValueError:
+            raise HTTPException(status_code=400, detail="صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD")
+    else:
+        end = today
+
+    if start_date:
+        try:
+            start = datetime.strptime(start_date, "%Y-%m-%d").date()
+        except ValueError:
+            raise HTTPException(status_code=400, detail="صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD")
+    else:
+        start = end - timedelta(days=limit - 1)
+
+    if start > end:
+        start, end = end, start
+
+    # Bound the span so an explicit huge range can't fan out to thousands of
+    # per-day queries; keep the most recent `limit` days in that case.
+    if (end - start).days + 1 > limit:
+        start = end - timedelta(days=limit - 1)
+
+    results: list[DailySummaryResponse] = []
+    day = end
+    while day >= start:
+        results.append(
+            get_daily_summary(
+                date_str=day.isoformat(),
+                db=db,
+                current_user=current_user,
+            )
+        )
+        day -= timedelta(days=1)
+    return results
+
 
 @router.get("")
 def list_shifts(

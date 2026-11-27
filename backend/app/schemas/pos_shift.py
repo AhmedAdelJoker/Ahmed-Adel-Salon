@@ -100,6 +100,7 @@ class DailySummaryShiftRead(BaseModel):
     expected_closing_cash: Optional[Decimal] = None
     actual_closing_cash: Optional[Decimal] = None
     cash_difference: Optional[Decimal] = None
+    discount_total: Decimal = Decimal("0")
     user: Optional[DailySummaryUserRead] = None
 
     model_config = ConfigDict(from_attributes=True)

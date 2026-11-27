@@ -433,3 +433,50 @@ def test_models_declare_every_index_the_migrations_create():
     for table, expected in required.items():
         missing = expected - names[table]
         assert not missing, f"{table}: missing indexes {missing}"
+
+
+def test_daily_summary_archive_returns_each_day(client, db_session):
+    """Archive mode: a list of DailySummaryResponse, newest day first."""
+    headers = _owner_headers(client, db_session)
+    customer = _seed_customer(db_session)
+    owner = make_user(db_session, username="ds_arch", role="owner")
+    _seed_invoice(db_session, customer.customer_id, owner.id, 100, "INV-ARCH-1")
+    today = SALON_TODAY.isoformat()
+    yesterday = (SALON_TODAY - timedelta(days=1)).isoformat()
+    resp = client.get(
+        "/api/v1/pos-shifts/daily-summary-archive",
+        params={"start_date": yesterday, "end_date": today},
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert isinstance(body, list) and len(body) == 2
+    assert body[0]["date"] == today  # newest first
+    assert body[1]["date"] == yesterday
+    assert float(body[0]["summary"]["total_sales"]) == 100
+    assert "shifts" in body[0] and "expenses" in body[0]
+    assert "summary" in body[0] and body[0]["summary"]["day_state"] in ("open", "closed", "future")
+
+
+def test_daily_summary_refunds_total_counts_approved_void(client, db_session):
+    """P1-2/W3: approved void adjustment requests surface as refunds_total."""
+    headers = _owner_headers(client, db_session)
+    customer = _seed_customer(db_session)
+    owner = make_user(db_session, username="ds_refund", role="owner")
+    invoice = _seed_invoice(db_session, customer.customer_id, owner.id, 200, "INV-REF-1")
+    from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest
+
+    req = InvoiceAdjustmentRequest(
+        invoice_id=invoice.id,
+        requested_by_user_id=owner.id,
+        approved_by_user_id=owner.id,
+        request_type="void",
+        reason="استرداد",
+        status="approved",
+        reviewed_at=_salon_today_at(15),
+    )
+    db_session.add(req)
+    db_session.commit()
+    resp = client.get("/api/v1/pos-shifts/daily-summary", headers=headers)
+    s = resp.json()["summary"]
+    assert float(s["refunds_total"]) == 200

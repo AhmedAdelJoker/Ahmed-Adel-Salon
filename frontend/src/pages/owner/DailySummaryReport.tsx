@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -48,6 +48,8 @@ import {
   todayKey,
   type DailySummaryCsvLabels,
   type DailySummaryData,
+  ShiftDetailTable,
+  ArchiveView,
 } from "@/features/daily-summary";
 
 /**
@@ -66,7 +68,40 @@ const DailySummaryReport = () => {
   const locale = getIntlLocale(language);
   const labels = getDailySummaryLabels(isAr);
   const navigate = useNavigate();
-  const [date, setDate] = useState(todayKey());
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const LS_DATE = "dailySummary.date";
+  const LS_MODE = "dailySummary.viewMode";
+  type ViewMode = "daily" | "shifts" | "archive";
+
+  const [date, setDate] = useState<string>(() => {
+    if (searchParams.get("date")) return searchParams.get("date") as string;
+    if (typeof window !== "undefined") {
+      const saved = window.localStorage.getItem(LS_DATE);
+      if (saved) return saved;
+    }
+    return todayKey();
+  });
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    if (typeof window !== "undefined") {
+      const saved = window.localStorage.getItem(LS_MODE) as ViewMode | null;
+      if (saved === "daily" || saved === "shifts" || saved === "archive") return saved;
+    }
+    return "daily";
+  });
+
+  // Sync date to URL (`?date=`) + remember it, without polluting history.
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    if (date) next.set("date", date);
+    setSearchParams(next, { replace: true });
+    if (typeof window !== "undefined") window.localStorage.setItem(LS_DATE, date);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") window.localStorage.setItem(LS_MODE, viewMode);
+  }, [viewMode]);
 
   const { data, isLoading, isFetching, isError, isPlaceholderData, refetch } =
     useDailySummary(date);
@@ -199,6 +234,33 @@ const DailySummaryReport = () => {
             isToday={isToday}
             todayKeyValue={todayKey()}
           />
+          {/* View mode: summary / detailed shifts / multi-day archive */}
+          <div
+            role="group"
+            aria-label={labels.dailyView}
+            className="inline-flex flex-wrap gap-1 rounded-xl border border-line bg-inset p-1"
+          >
+            {([
+              ["daily", labels.dailyView],
+              ["shifts", labels.detailedShiftsView],
+              ["archive", labels.archiveView],
+            ] as const).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setViewMode(mode)}
+                aria-pressed={viewMode === mode}
+                className={cn(
+                  "h-9 rounded-lg px-3 text-xs font-black transition-colors",
+                  viewMode === mode
+                    ? "bg-raised text-accent shadow-soft"
+                    : "text-content-secondary hover:text-content",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="flex flex-wrap items-center gap-2 lg:justify-end">
             <Button
               variant="outline"
@@ -249,6 +311,13 @@ const DailySummaryReport = () => {
       </div>
 
       <div aria-busy={isStale} className="space-y-4 sm:space-y-6">
+        {viewMode === "archive" ? (
+          <ArchiveView
+            labels={labels}
+            shiftNameFallback={(id) => t("dailyFeature.shiftFallback", { id })}
+          />
+        ) : (
+        <>
         {/* Day-at-a-glance verdict */}
         {report ? <VerdictBand report={report} labels={labels} /> : null}
 
@@ -311,6 +380,41 @@ const DailySummaryReport = () => {
           />
         </section>
 
+        {/* Source / meta strip — honesty about where the numbers come from */}
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line-subtle bg-inset/60 px-4 py-2.5 text-label-sm font-semibold text-content-tertiary">
+          <Badge
+            variant={summary?.day_state === "open" ? "success" : "outline"}
+            className="rounded-pill px-2.5 py-1 text-label-sm font-bold"
+          >
+            {summary?.day_state === "open"
+              ? labels.dayStateOpen
+              : summary?.day_state === "future"
+                ? labels.dayStateFuture
+                : labels.dayStateClosed}
+          </Badge>
+          <span className="tabular-nums">{labels.openShifts}: {formatNumber(summary?.open_shift_count || 0)}</span>
+          {Number(summary?.unattributed_sales || 0) !== 0 ? (
+            <span>
+              {labels.unattributedSales}:{" "}
+              <span dir="ltr" className="tabular-nums text-content-secondary">
+                {formatCurrency(Number(summary?.unattributed_sales || 0))}
+              </span>
+            </span>
+          ) : null}
+          <span className="ms-auto flex flex-wrap items-center gap-2">
+            <span>
+              {labels.generatedAt}:{" "}
+              <span dir="ltr" className="tabular-nums">
+                {summary?.generated_at
+                  ? new Date(summary.generated_at).toLocaleString(locale)
+                  : "—"}
+              </span>
+            </span>
+            <span>{labels.currency}: {summary?.currency || "—"}</span>
+            <span>{labels.timezone}: {summary?.timezone || "—"}</span>
+          </span>
+        </div>
+
         {/* Shifts + expenses */}
         <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-3">
           <PremiumCard
@@ -350,6 +454,13 @@ const DailySummaryReport = () => {
                     {labels.today}
                   </Button>
                 }
+              />
+            ) : viewMode === "shifts" ? (
+              <ShiftDetailTable
+                shifts={shifts}
+                labels={labels}
+                shiftNameFallback={(id) => t("dailyFeature.shiftFallback", { id })}
+                timezone={summary?.timezone}
               />
             ) : (
               <ul className="space-y-2.5">
@@ -435,6 +546,8 @@ const DailySummaryReport = () => {
             </div>
           </PremiumCard>
         </div>
+        </>
+        )}
       </div>
 
       {/* System relations */}

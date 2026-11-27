@@ -94,6 +94,18 @@ function fetchDailySummary(date: string): Promise<any> {
   );
 }
 
+function fetchDailySummaryArchive(
+  startDate: string,
+  endDate: string,
+  limit: number,
+): Promise<any[]> {
+  return api
+    .get("/pos-shifts/daily-summary-archive", {
+      params: { start_date: startDate, end_date: endDate, limit },
+    })
+    .then((r) => r.data);
+}
+
 type QueryOpts<T> = Omit<UseQueryOptions<T>, "queryKey" | "queryFn">;
 
 export function useEmployeeStats<T = AnyRecord>(
@@ -226,6 +238,21 @@ export function useDailySummary(date: string, options: QueryOpts<any> = {}) {
     queryFn: () => fetchDailySummary(date),
     staleTime: 30_000,
     placeholderData: (previousData) => previousData, // keepPreviousData equivalent
+    ...options,
+  });
+}
+
+export function useDailySummaryArchive(
+  startDate: string,
+  endDate: string,
+  limit = 30,
+  options: QueryOpts<any[]> = {},
+) {
+  return useQuery({
+    queryKey: [...queryKeys.dailySummary, "archive", startDate, endDate, limit],
+    queryFn: () => fetchDailySummaryArchive(startDate, endDate, limit),
+    staleTime: 30_000,
+    placeholderData: (previousData) => previousData,
     ...options,
   });
 }
