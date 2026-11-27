@@ -45,6 +45,12 @@ class Expense(Base):
     internal_notes = Column(String(500), nullable=True)
     created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
 
+    # P1-4: link the expense to its cash-drawer shift + the cash_transactions
+    # row that actually moved the money, so the day report can say which
+    # drawer it left and reconcile against the cashbox ledger.
+    shift_id = Column(Integer, ForeignKey("pos_shifts.id"), nullable=True, index=True)
+    cash_transaction_id = Column(Integer, ForeignKey("cash_transactions.id"), nullable=True, index=True)
+
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 

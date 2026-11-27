@@ -22,6 +22,7 @@ from app.models.invoice import Invoice
 from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest
 from app.models.discount_approval_request import DiscountApprovalRequest
 from app.models.expense import Expense
+from app.models.cash_transaction import CashTransaction
 from app.models.business_settings import BusinessSettings
 from app.schemas.pos_shift import (
     DailySummaryResponse,
@@ -722,6 +723,26 @@ def get_daily_summary(
     )
     refunds_total = refunds_total + discount_approvals_total
 
+    # P1-4: reconciliation against the cashbox ledger. Non-voided rows whose
+    # `transaction_date` falls on the salon day; in vs out; net = in - out.
+    cash_in_total = Decimal("0")
+    cash_out_total = Decimal("0")
+    for direction, amount in (
+        db.query(CashTransaction.direction, func.sum(CashTransaction.amount))
+        .filter(
+            CashTransaction.is_voided == False,  # noqa: E712
+            CashTransaction.transaction_date >= start_of_day,
+            CashTransaction.transaction_date <= end_of_day,
+        )
+        .group_by(CashTransaction.direction)
+        .all()
+    ):
+        if direction == "in":
+            cash_in_total += Decimal(str(amount or 0))
+        elif direction == "out":
+            cash_out_total += Decimal(str(amount or 0))
+    net_cash_flow = cash_in_total - cash_out_total
+
     return DailySummaryResponse(
         date=target_date,
         shifts=shift_items,
@@ -755,6 +776,9 @@ def get_daily_summary(
             currency=str(getattr(settings, "currency", None) or "ج.م"),
             generated_at=utc_now_naive(),
             day_state=day_state,
+            cash_in_total=cash_in_total,
+            cash_out_total=cash_out_total,
+            net_cash_flow=net_cash_flow,
         ),
     )
 

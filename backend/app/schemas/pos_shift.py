@@ -138,6 +138,11 @@ class DailySummaryTotals(BaseModel):
     currency: str
     generated_at: datetime
     day_state: Literal["open", "closed", "future"]
+    # P1-4: reconciliation against the cashbox ledger (cash_transactions),
+    # not re-derived from invoices + expenses. Non-voided rows on the day.
+    cash_in_total: Decimal = Decimal("0")
+    cash_out_total: Decimal = Decimal("0")
+    net_cash_flow: Decimal = Decimal("0")
 
 
 class DailySummaryResponse(BaseModel):

@@ -48,6 +48,9 @@ export interface DailySummaryExpense {
   created_by_user?: DailySummaryExpenseCreator | null;
   /** Alias the backend also exposes. */
   created_by?: DailySummaryExpenseCreator | null;
+  /** P1-4: which shift drawer + which cash_transactions row it produced. */
+  shift_id?: number | null;
+  cash_transaction_id?: number | null;
 }
 
 export interface DailySummaryTotals {
@@ -79,6 +82,10 @@ export interface DailySummaryTotals {
   currency?: string;
   generated_at?: string;
   day_state?: "open" | "closed" | "future";
+  /** P1-4: reconciliation vs the cashbox ledger (cash_transactions). */
+  cash_in_total?: number | string;
+  cash_out_total?: number | string;
+  net_cash_flow?: number | string;
 }
 
 export interface DailySummaryData {

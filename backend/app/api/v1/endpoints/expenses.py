@@ -1,6 +1,6 @@
 from pathlib import Path
 from uuid import uuid4
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status, Query, Request, Response
@@ -11,6 +11,7 @@ from app.db.session import get_db
 from app.api.deps import require_cashier_manager_owner, require_owner_or_admin, require_owner_or_manager
 from app.models.user import User
 from app.models.expense import Expense
+from app.models.pos_shift import PosShift
 from app.models.month_closure import MonthClosure
 from app.models.cash_transaction import CashTransaction
 from app.schemas.expense import ExpenseCreate, ExpenseRead, ExpenseSummary, ExpenseArchiveResponse
@@ -18,10 +19,14 @@ from app.utils.expense_labels import expense_label_ar
 from app.utils.media import process_image_content, get_upload_path
 from app.core.upload_security import validate_image_or_pdf
 from app.core.audit import audit_log
+from app.services.financial_summary import (
+    EXPENSE_MOVED,
+    as_day,
+    expense_scope,
+)
 from app.crud.core_business import create_cash_transaction, find_existing_cash_transaction
 from app.services.financial_policy import get_financial_policy
 from app.core.clock import (
-    parse_day_window,
     salon_month_start_utc as _salon_month_start_utc,
     salon_now,
     salon_year_start_utc as _salon_year_start_utc,
@@ -115,17 +120,17 @@ def list_expenses(
     if status and status != "all":
         query = query.filter(Expense.status == status)
 
-    # Date filters: YYYY-MM-DD means a salon-local day. `business_date` is a
-    # pure DATE column with no time component, so comparing dates (not UTC
-    # instants) keeps a midnight row on its own day in every timezone.
-    df = date_from or start_date
-    dt = date_to or end_date
-    start_window = parse_day_window(df)
-    if start_window:
-        query = query.filter(Expense.business_date >= start_window[0].date())
-    end_window = parse_day_window(dt)
-    if end_window:
-        query = query.filter(Expense.business_date <= end_window[1].date())
+    # Date filters: YYYY-MM-DD means a salon-local day. The filter lives in
+    # `financial_summary.expense_scope` so the ledger, the summary, the trend
+    # and the reports page all select the same rows: the calendar day first,
+    # with a UTC-moment fallback for rows written before `business_date` was
+    # backfilled (a NULL must never silently drop a row from the totals).
+    query = expense_scope(
+        query,
+        as_day(date_from or start_date),
+        as_day(date_to or end_date),
+        status=None if status in (None, "all") else status,
+    )
 
     # Phase 2: optional explicit sort (defaults to expense_date DESC).
     # Allowlist only — an arbitrary attribute name used to 500 the request.
@@ -180,12 +185,14 @@ def get_expenses_archive(
     # (They remain visible in the main tab under the status filter.)
     query = query.filter(Expense.status != "rejected")
 
-    start_window = parse_day_window(start_date)
-    if start_window:
-        query = query.filter(Expense.expense_date >= start_window[0])
-    end_window = parse_day_window(end_date)
-    if end_window:
-        query = query.filter(Expense.expense_date <= end_window[1])
+    # Same window as the main ledger, so an expense can never be in the
+    # archive's total and missing from the ledger's table.
+    query = expense_scope(
+        query,
+        as_day(start_date),
+        as_day(end_date),
+        status=None,
+    ).filter(Expense.status != "rejected")
 
     if category and category != "all":
         query = query.filter(Expense.category == category)
@@ -302,8 +309,13 @@ def _bucket_total(query, buckets, range_start, range_end) -> float:
         upper = end if range_end is None else min(end, range_end)
         if lower >= upper:
             continue
+        # Clipped to the day, then filtered through the shared scope so the
+        # bucket uses the same rows (and the same NULL-business_date fallback)
+        # as the ledger table it sits above.
+        bucket_start = lower.date() if isinstance(lower, datetime) else lower
+        bucket_end = (upper - timedelta(seconds=1)).date() if isinstance(upper, datetime) else upper
         total += _sum_amount(
-            query.filter(Expense.expense_date >= lower, Expense.expense_date < upper)
+            expense_scope(query, bucket_start, bucket_end, status=None)
         )
     return total
 
@@ -330,22 +342,15 @@ def get_expenses_summary(
     # ------------------------------------------------------------------
     base_query = db.query(Expense)
 
-    # The window bounds are the very same instants the list endpoint filters
-    # with, so both endpoints see exactly the same rows.
-    range_start: Optional[datetime] = None
-    range_end: Optional[datetime] = None
-    if from_date:
-        try:
-            range_start = datetime.strptime(from_date, "%Y-%m-%d")
-            base_query = base_query.filter(Expense.expense_date >= range_start)
-        except ValueError:
-            range_start = None
-    if to_date:
-        try:
-            range_end = datetime.strptime(to_date, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
-            base_query = base_query.filter(Expense.expense_date <= range_end)
-        except ValueError:
-            range_end = None
+    # The window is the very same scope the list endpoint filters with (the
+    # shared `expense_scope`), so the summary can never state a number the
+    # ledger's own table is not showing.
+    range_start: Optional[date] = as_day(from_date)
+    range_end: Optional[date] = as_day(to_date)
+    base_query = expense_scope(base_query, range_start, range_end, status=None)
+    # Datetime mirrors for the bucket helpers below (they compare instants).
+    range_start_dt = money_bounds(range_start, range_start)[0] if range_start else None
+    range_end_dt = money_bounds(range_end, range_end)[1] if range_end else None
 
     term = q or search
     if term:
@@ -372,7 +377,7 @@ def get_expenses_summary(
     scoped_query = (
         base_query
         if (status_filter and status_filter != "all")
-        else base_query.filter(Expense.status == "approved")
+        else base_query.filter(Expense.status == EXPENSE_MOVED)
     )
     pending_query = base_query.filter(Expense.status == "pending_audit")
 
@@ -391,22 +396,22 @@ def get_expenses_summary(
     _month_first = _today.replace(day=1)
     _year_first = _today.replace(month=1, day=1)
 
-    if range_start is not None or range_end is not None:
+    if range_start_dt is not None or range_end_dt is not None:
         # A range was requested: it replaces "today", and the month/year
         # figures become the window's own month/year buckets — clipped to
         # the window, so they can only ever hold rows the table is showing.
         today_total = _sum_amount(scoped_query)
         month_total = _bucket_total(
             scoped_query,
-            _window_month_buckets(range_start, range_end),
-            range_start,
-            range_end,
+            _window_month_buckets(range_start_dt, range_end_dt),
+            range_start_dt,
+            range_end_dt,
         )
         year_total = _bucket_total(
             scoped_query,
-            _window_year_buckets(range_start, range_end),
-            range_start,
-            range_end,
+            _window_year_buckets(range_start_dt, range_end_dt),
+            range_start_dt,
+            range_end_dt,
         )
     else:
         # No range: keep the original meaning — today's day, this month,
@@ -502,23 +507,20 @@ def get_expenses_trend(
 
     series = []
     for year, month in buckets:
-        # The bucket boundaries must be the shop's month boundaries, the same
-        # ones the monthly total uses (salon_month_start_utc). Anchoring them
-        # to UTC midnight slid the cut three hours early, so an expense
-        # booked at 00:30 on the first of the month landed in the previous
-        # bucket while still being counted in that month's total — the chart
-        # and the total disagreed about the same money.
-        start = _salon_month_start_utc(date(year, month, 1))
-        end = _salon_month_start_utc(
-            date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+        # The bucket is the shop's calendar month, filtered through the shared
+        # `expense_scope` so the trend chart can never disaggregate the money
+        # the monthly total counts, and so it reads `business_date` (a pure
+        # DATE column) instead of sliding the cut by the UTC offset.
+        first_day = date(year, month, 1)
+        last_day = date(year, 12, 31) if month == 12 else date(year, month + 1, 1) - timedelta(days=1)
+        bucket = expense_scope(
+            db.query(Expense),
+            first_day,
+            last_day,
+            status=EXPENSE_MOVED,
         )
-        approved = db.query(Expense).filter(
-            Expense.expense_date >= start,
-            Expense.expense_date < end,
-            Expense.status == "approved",
-        )
-        total = approved.with_entities(func.sum(Expense.amount)).scalar() or 0
-        count = approved.count()
+        total = bucket.with_entities(func.sum(Expense.amount)).scalar() or 0
+        count = bucket.count()
         series.append({
             "month": f"{year}-{month:02d}",
             "total": float(total),
@@ -571,10 +573,15 @@ def create_expense(
     db.add(expense)
     db.flush()
 
+    # P1-4: attach the expense to the active (salon-wide single-open) shift
+    # drawer, if one is open. `shift_id` says which drawer it comes out of.
+    open_shift = db.query(PosShift).filter(PosShift.status == "open").order_by(PosShift.id.desc()).first()
+    expense.shift_id = open_shift.id if open_shift else None
+
     if status_val == "approved" and expense.amount and float(expense.amount) > 0:
         pm = str(expense.payment_method or "cash").strip().lower()
         try:
-            create_cash_transaction(
+            cash_txn = create_cash_transaction(
                 db,
                 direction="out",
                 amount=float(expense.amount),
@@ -587,6 +594,7 @@ def create_expense(
                 reference_no=f"EXP-{expense.id}",
                 commit=False,
             )
+            expense.cash_transaction_id = cash_txn.id  # P1-4
         except ValueError as e:
             # The cash box refused (e.g. overdraft when negative cash is
             # disallowed). The expense must not persist without its cash
@@ -647,10 +655,12 @@ def approve_expense(
             reference_id=expense.id,
             transaction_type="expense_payment",
         )
+        if existing:
+            expense.cash_transaction_id = existing.id  # P1-4
         if not existing:
             pm = str(expense.payment_method or "cash").strip().lower()
             try:
-                create_cash_transaction(
+                cash_txn = create_cash_transaction(
                     db,
                     direction="out",
                     amount=float(expense.amount),
@@ -663,6 +673,7 @@ def approve_expense(
                     reference_no=f"EXP-{expense.id}",
                     commit=False,
                 )
+                expense.cash_transaction_id = cash_txn.id  # P1-4
             except ValueError as e:
                 # Overdraft policy refused the movement — the approval must
                 # not be recorded without its cash-box entry.

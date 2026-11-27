@@ -47,6 +47,9 @@ class ExpenseRead(ExpenseBase):
     created_by_user: Optional[ExpenseCreator] = None
     # alias for frontend convenience
     created_by: Optional[ExpenseCreator] = None
+    # P1-4: which shift drawer + which cash_transactions row it produced.
+    shift_id: Optional[int] = None
+    cash_transaction_id: Optional[int] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
 

@@ -480,3 +480,36 @@ def test_daily_summary_refunds_total_counts_approved_void(client, db_session):
     resp = client.get("/api/v1/pos-shifts/daily-summary", headers=headers)
     s = resp.json()["summary"]
     assert float(s["refunds_total"]) == 200
+
+def test_expense_links_shift_and_cash_transaction_and_cash_ledger(client, db_session):
+    """P1-4: expense -> shift drawer + cash_transactions; summary reconciles ledger."""
+    from app.models.cash_transaction import CashTransaction
+    from app.models.user import User
+
+    headers = _owner_headers(client, db_session)
+    owner = db_session.query(User).filter(User.username == "owner1").first()
+    shift = PosShift(
+        user_id=owner.id, status="open", opened_at=_salon_today_at(9), opening_cash=Decimal("500")
+    )
+    db_session.add(shift)
+    db_session.add(
+        CashTransaction(
+            transaction_no="T0", direction="in", type="opening_balance",
+            amount=Decimal("1000"), payment_method="cash",
+            transaction_date=_salon_today_at(9), created_at=_salon_today_at(9),
+        )
+    )
+    db_session.commit()
+    resp = client.post(
+        "/api/v1/expenses",
+        json={"title": "x", "amount": 100, "category": "تشغيل"},
+        headers=headers,
+    )
+    assert resp.status_code == 201, resp.text
+    exp = resp.json()
+    assert exp["shift_id"] == shift.id
+    assert exp["cash_transaction_id"] is not None
+
+    s = client.get("/api/v1/pos-shifts/daily-summary", headers=headers).json()["summary"]
+    assert float(s["cash_out_total"]) >= 100
+    assert "cash_in_total" in s and "net_cash_flow" in s
