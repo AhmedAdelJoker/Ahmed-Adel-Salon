@@ -65,7 +65,7 @@ function QuickDateChip({ label, date, selectedDate, setSelectedDate }: any) {
         "h-9 px-3.5 rounded-xl text-[10px] font-black transition-all border",
         active
           ? "bg-accent text-white border-accent shadow-md shadow-accent/25"
-          : "bg-card text-muted border-border/70 hover:border-accent/40 hover:text-accent",
+          : "bg-raised text-content-secondary border-line/70 hover:border-accent/40 hover:text-accent",
       )}
       aria-pressed={active}
     >
@@ -121,11 +121,11 @@ const Toolbar = ({
       <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
         <div className="relative group flex-1 min-w-[200px] max-w-md">
           <Search
-            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted group-focus-within:text-accent transition-colors z-10"
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-content-secondary group-focus-within:text-accent transition-colors z-10"
             size={17}
           />
           <input
-            className="w-full h-11 pe-10 rounded-xl bg-soft border border-border focus:bg-card focus:border-accent focus:ring-0 transition-all font-bold placeholder:text-muted text-sm"
+            className="w-full h-11 pe-10 rounded-xl bg-sunken border border-line focus:bg-raised focus:border-accent focus:ring-0 transition-all font-bold placeholder:text-content-secondary text-sm"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("toolbar.search")}
@@ -134,7 +134,7 @@ const Toolbar = ({
           {search && (
             <button
               onClick={() => setSearch("")}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted hover:text-accent transition-colors"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-content-secondary hover:text-accent transition-colors"
               aria-label={t("toolbar.clearSearch")}
             >
               <X size={15} />
@@ -143,7 +143,7 @@ const Toolbar = ({
         </div>
 
         <Select value={barberFilter} onValueChange={setBarberFilter}>
-          <SelectTrigger className="h-11 px-4 rounded-xl bg-soft border-border text-xs font-black min-w-[140px]">
+          <SelectTrigger className="h-11 px-4 rounded-xl bg-sunken border-line text-xs font-black min-w-[140px]">
             <SelectValue placeholder={t("toolbar.allBarbers")} />
           </SelectTrigger>
           <SelectContent>
@@ -159,7 +159,7 @@ const Toolbar = ({
         </Select>
 
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="h-11 px-4 rounded-xl bg-soft border-border text-xs font-black min-w-[140px]">
+          <SelectTrigger className="h-11 px-4 rounded-xl bg-sunken border-line text-xs font-black min-w-[140px]">
             <SelectValue placeholder={t("toolbar.allStatuses")} />
           </SelectTrigger>
           <SelectContent>
@@ -180,7 +180,7 @@ const Toolbar = ({
         </Select>
 
         <Select value={range} onValueChange={setRange}>
-          <SelectTrigger className="h-11 px-4 rounded-xl bg-soft border-border text-xs font-black min-w-[130px]">
+          <SelectTrigger className="h-11 px-4 rounded-xl bg-sunken border-line text-xs font-black min-w-[130px]">
             <SelectValue placeholder={t("toolbar.period")} />
           </SelectTrigger>
           <SelectContent>
@@ -200,7 +200,7 @@ const Toolbar = ({
           variant="ghost"
           size="sm"
           onClick={onClearFilters}
-          className="h-11 rounded-xl text-xs gap-1.5 text-muted"
+          className="h-11 rounded-xl text-xs gap-1.5 text-content-secondary"
           disabled={!hasActiveFilters}
           aria-label={t("toolbar.clearFilters")}
         >
@@ -209,7 +209,7 @@ const Toolbar = ({
       </div>
 
       <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto justify-between xl:justify-end">
-        <div className="flex items-center gap-1.5 bg-soft p-1.5 rounded-xl border border-border/60">
+        <div className="flex items-center gap-1.5 bg-sunken p-1.5 rounded-xl border border-line/60">
           {quickDates.map((q) => (
             <QuickDateChip
               key={q.label}
@@ -221,16 +221,16 @@ const Toolbar = ({
           ))}
         </div>
 
-        <div className="flex items-center gap-3 bg-soft p-2 rounded-xl border border-border shadow-sm">
+        <div className="flex items-center gap-3 bg-sunken p-2 rounded-xl border border-line shadow-sm">
           <button
             onClick={() => setSelectedDate(shiftDate(selectedDate, -1))}
-            className="h-9 w-9 flex items-center justify-center hover:bg-card rounded-lg transition-all group border border-transparent hover:border-border"
+            className="h-9 w-9 flex items-center justify-center hover:bg-raised rounded-lg transition-all group border border-transparent hover:border-line"
             aria-label={t("toolbar.prevDay")}
             title={t("toolbar.prevDayTitle")}
           >
             <ChevronRight
               size={18}
-              className="text-muted group-hover:text-accent"
+              className="text-content-secondary group-hover:text-accent"
             />
           </button>
           <input
@@ -242,18 +242,18 @@ const Toolbar = ({
           />
           <button
             onClick={() => setSelectedDate(shiftDate(selectedDate, 1))}
-            className="h-9 w-9 flex items-center justify-center hover:bg-card rounded-lg transition-all group border border-transparent hover:border-border"
+            className="h-9 w-9 flex items-center justify-center hover:bg-raised rounded-lg transition-all group border border-transparent hover:border-line"
             aria-label={t("toolbar.nextDay")}
             title={t("toolbar.nextDayTitle")}
           >
             <ChevronLeft
               size={18}
-              className="text-muted group-hover:text-accent"
+              className="text-content-secondary group-hover:text-accent"
             />
           </button>
         </div>
 
-        <div className="flex items-center bg-soft p-1 rounded-xl border border-border gap-1 shadow-sm">
+        <div className="flex items-center bg-sunken p-1 rounded-xl border border-line gap-1 shadow-sm">
           {viewButtons.map(({ key, label, icon: Icon }: any) => (
             <button
               key={key}
@@ -262,7 +262,7 @@ const Toolbar = ({
                 "flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[10px] font-black transition-all",
                 viewMode === key
                   ? "bg-accent text-white shadow-lg"
-                  : "text-muted hover:text-accent hover:bg-white",
+                  : "text-content-secondary hover:text-accent hover:bg-white",
               )}
               aria-pressed={viewMode === key}
               aria-label={t("toolbar.viewMode", { label })}
@@ -296,7 +296,7 @@ const Toolbar = ({
             <WifiOff size={14} />
           )}
           {live ? t("toolbar.liveConnected") : t("toolbar.liveDisconnected")}
-          <span className="hidden sm:inline text-muted font-bold tabular-nums">
+          <span className="hidden sm:inline text-content-secondary font-bold tabular-nums">
             {lastUpdated ? `· ${t("toolbar.lastUpdated", {
               time: new Intl.DateTimeFormat(
                 i18n.language === "ar" ? "ar-EG" : "en-US",

@@ -285,15 +285,15 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
         />
       )}
 
-      <div className="flex gap-2 p-1.5 bg-soft rounded-2xl border border-border w-fit">
+      <div className="flex gap-2 p-1.5 bg-sunken rounded-2xl border border-line w-fit">
         {MAIN_TABS.map((tab) => (
           <button
             key={tab.id}
             onClick={() => setActiveMainTab(tab.id)}
             className={`flex items-center gap-2 px-6 py-3 rounded-xl text-[10px] font-black transition-all uppercase tracking-widest ${
               activeMainTab === tab.id
-                ? "bg-card text-accent shadow-sm border border-border"
-                : "text-muted hover:text-main"
+                ? "bg-raised text-accent shadow-sm border border-line"
+                : "text-content-secondary hover:text-content"
             }`}
           >
             <tab.icon size={14} />
@@ -354,7 +354,7 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
                   type="text"
                   value={publicSiteBaseUrl}
                   onChange={(e) => setPublicSiteBaseUrl(e.target.value)}
-                  className="flex-1 h-12 rounded-xl bg-soft border border-border px-4 font-mono text-xs outline-none focus:border-accent"
+                  className="flex-1 h-12 rounded-xl bg-sunken border border-line px-4 font-mono text-xs outline-none focus:border-accent"
                   dir="ltr"
                 />
                 <div className="flex gap-2">
@@ -388,7 +388,7 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
             exit={{ opacity: 0, y: -10 }}
             className="space-y-4"
           >
-            <div className="flex justify-between items-center bg-card p-4 rounded-2xl border border-border">
+            <div className="flex justify-between items-center bg-raised p-4 rounded-2xl border border-line">
               <div className="flex gap-2">
                 <Button
                   variant={previewTarget === "site" ? "primary" : "outline"}
@@ -422,7 +422,7 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
                 </Button>
               </div>
             </div>
-            <div className="rounded-[2.5rem] border border-border bg-slate-950 p-4 min-h-[600px] flex justify-center overflow-hidden">
+            <div className="rounded-[2.5rem] border border-line bg-slate-950 p-4 min-h-[600px] flex justify-center overflow-hidden">
               <iframe
                 key={`${previewVersion}-${previewTarget}`}
                 src={`${previewTarget === "site" ? finalPublicSiteUrl : finalPublicBookingUrl}?livePreview=1&v=${previewVersion}`}
@@ -446,9 +446,9 @@ function PublicLinkCard({ title, url, qrCode, onCopy }: { title: string; url: st
     <PremiumCard className="flex flex-col gap-6">
       <div className="flex justify-between items-start">
         <div className="space-y-1">
-          <h3 className="text-lg font-black text-main">{title}</h3>
+          <h3 className="text-lg font-black text-content">{title}</h3>
           <p
-            className="text-[10px] font-bold text-muted tabular-nums"
+            className="text-[10px] font-bold text-content-secondary tabular-nums"
             dir="ltr"
           >
             {url}
@@ -459,12 +459,12 @@ function PublicLinkCard({ title, url, qrCode, onCopy }: { title: string; url: st
         </div>
       </div>
 
-      <div className="flex items-center gap-4 bg-soft p-4 rounded-2xl border border-border">
+      <div className="flex items-center gap-4 bg-sunken p-4 rounded-2xl border border-line">
         <div className="h-24 w-24 bg-white p-1 rounded-xl shrink-0">
           <img src={qrCode} alt="QR" className="w-full h-full" />
         </div>
         <div className="space-y-2">
-          <p className="text-xs font-bold text-muted leading-relaxed">
+          <p className="text-xs font-bold text-content-secondary leading-relaxed">
             {t("businessSettings.qrHint")}
           </p>
           <Button

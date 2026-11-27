@@ -34,7 +34,7 @@ export function ServiceDistribution({ serviceDistribution, occupancy }: ServiceD
 
   return (
     <ContentPanel className="h-full" title={undefined} subtitle={undefined} actions={undefined}>
-      <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted mb-4">
+      <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-content-secondary mb-4">
         {t("serviceDistribution.title")}
       </h4>
       <div className="relative h-[280px] sm:h-[320px] w-full" dir="ltr">
@@ -44,12 +44,12 @@ export function ServiceDistribution({ serviceDistribution, occupancy }: ServiceD
               <div
                 className={cn(
                   "text-3xl sm:text-4xl font-black tracking-tighter tabular-nums",
-                  occupancyMuted && "text-muted",
+                  occupancyMuted && "text-content-secondary",
                 )}
               >
                 {occupancyLabel}
               </div>
-              <div className="mt-0.5 text-[8px] font-black uppercase tracking-widest text-muted">
+              <div className="mt-0.5 text-[8px] font-black uppercase tracking-widest text-content-secondary">
                 {occupancyMuted
                   ? t("serviceDistribution.couldNotCalculate")
                   : t("serviceDistribution.avgOccupancy")}
@@ -63,7 +63,7 @@ export function ServiceDistribution({ serviceDistribution, occupancy }: ServiceD
                   outerRadius={85}
                   paddingAngle={4}
                   dataKey="value"
-                  stroke="var(--bg-card)"
+                  stroke="var(--bg-raised)"
                   strokeWidth={2}
                   label={({ name, percent }) =>
                     typeof percent === "number" && percent > 0.08 ? `${name} ${(percent * 100).toFixed(0)}%` : false
@@ -74,7 +74,7 @@ export function ServiceDistribution({ serviceDistribution, occupancy }: ServiceD
                     <Cell
                       key={`cell-${index}`}
                       fill={SLICE_COLORS[index % 6]}
-                      stroke="var(--bg-card)"
+                      stroke="var(--bg-raised)"
                       strokeWidth={2}
                     />
                   ))}
@@ -84,7 +84,7 @@ export function ServiceDistribution({ serviceDistribution, occupancy }: ServiceD
                   contentStyle={{
                     borderRadius: "12px",
                     border: "1px solid var(--border)",
-                    backgroundColor: "var(--bg-card)",
+                    backgroundColor: "var(--bg-raised)",
                     boxShadow: "var(--shadow-premium)",
                   }}
                 />
@@ -92,7 +92,7 @@ export function ServiceDistribution({ serviceDistribution, occupancy }: ServiceD
             </ResponsiveContainer>
           </>
         ) : (
-          <div className="h-full flex flex-col items-center justify-center text-muted">
+          <div className="h-full flex flex-col items-center justify-center text-content-secondary">
             <PieChart {...({ className: "opacity-20", size: 64 } as unknown as ComponentProps<typeof PieChart>)} />
             <p className="mt-4 text-sm font-bold">{t("serviceDistribution.noServicesData")}</p>
           </div>
@@ -102,7 +102,7 @@ export function ServiceDistribution({ serviceDistribution, occupancy }: ServiceD
         {serviceDistribution.map((s, i) => (
           <div
             key={s.name}
-            className="flex items-center gap-2 rounded-xl bg-soft/50 p-2.5 border border-border/40 transition-all hover:bg-soft hover:border-accent/30"
+            className="flex items-center gap-2 rounded-xl bg-sunken/50 p-2.5 border border-line/40 transition-all hover:bg-sunken hover:border-accent/30"
           >
             <div
               className="h-2.5 w-2.5 rounded-full shrink-0"
@@ -110,17 +110,17 @@ export function ServiceDistribution({ serviceDistribution, occupancy }: ServiceD
                 backgroundColor: SLICE_COLORS[i % 6],
               }}
             />
-            <span className="text-[10px] font-bold text-main truncate flex-1">{s.name}</span>
-            <span className="text-[10px] font-black text-muted tabular-nums">{s.value}%</span>
+            <span className="text-[10px] font-bold text-content truncate flex-1">{s.name}</span>
+            <span className="text-[10px] font-black text-content-secondary tabular-nums">{s.value}%</span>
           </div>
         ))}
         {serviceDistribution.length === 0 && (
-          <div className="col-span-full text-center py-10 text-muted">
-            <div className="mx-auto mb-3 p-4 rounded-full bg-soft/50 w-20 h-20 flex items-center justify-center">
+          <div className="col-span-full text-center py-10 text-content-secondary">
+            <div className="mx-auto mb-3 p-4 rounded-full bg-sunken/50 w-20 h-20 flex items-center justify-center">
               <Scissors size={32} className="opacity-30" />
             </div>
-            <p className="text-base font-bold text-main">{t("serviceDistribution.noDistributionData")}</p>
-            <p className="text-sm text-muted mt-1">{t("serviceDistribution.noDistributionHint")}</p>
+            <p className="text-base font-bold text-content">{t("serviceDistribution.noDistributionData")}</p>
+            <p className="text-sm text-content-secondary mt-1">{t("serviceDistribution.noDistributionHint")}</p>
           </div>
         )}
       </div>

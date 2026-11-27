@@ -280,7 +280,7 @@ export default function ExpensesArchive() {
               <Printer size={16} className="ms-1.5" /> {t("expensesArch.print")}
             </Button>
             <Link to="/expenses">
-              <Button variant="ghost" className="h-11 rounded-xl border border-border bg-card px-4 font-black text-xs">
+              <Button variant="ghost" className="h-11 rounded-xl border border-line bg-raised px-4 font-black text-xs">
                 <ArrowRight size={16} className="ms-1.5" /> {t("expensesArch.backToExpenses")}
               </Button>
             </Link>
@@ -289,7 +289,7 @@ export default function ExpensesArchive() {
       />
 
       {/* View switcher — month archive vs full detail */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-card p-1.5 print:hidden">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-raised p-1.5 print:hidden">
         {(["months", "details"] as const).map((mode) => (
           <button
             key={mode}
@@ -300,7 +300,7 @@ export default function ExpensesArchive() {
               "h-10 flex-1 rounded-xl px-5 text-xs font-black transition-all sm:flex-none " +
               (viewMode === mode
                 ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted hover:bg-soft hover:text-main")
+                : "text-content-secondary hover:bg-sunken hover:text-content")
             }
           >
             {t(mode === "months" ? "expensesArch.viewMonths" : "expensesArch.viewDetails")}
@@ -350,27 +350,27 @@ export default function ExpensesArchive() {
             <div className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><Filter size={14} /></div>
             <div>
               <h3 className="text-sm font-black">{t("expensesArch.filterTitle")}</h3>
-              <p className="text-[11px] font-bold text-muted">{t("expensesArch.filterSubtitle")}</p>
+              <p className="text-[11px] font-bold text-content-secondary">{t("expensesArch.filterSubtitle")}</p>
             </div>
             <Button variant="ghost" size="sm" onClick={handleReset} className="me-auto h-8 rounded-xl text-xs font-black gap-1"><X size={12} /> {t("expensesArch.resetFilters")}</Button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <Field label={t("expensesArch.fieldFrom")}>
-              <Input type="date" value={filters.start_date} max={filters.end_date || undefined} onChange={(e) => setFilters((p) => ({ ...p, start_date: e.target.value, page: 1 }))} className="h-11 rounded-xl bg-soft border-border font-bold" />
+              <Input type="date" value={filters.start_date} max={filters.end_date || undefined} onChange={(e) => setFilters((p) => ({ ...p, start_date: e.target.value, page: 1 }))} className="h-11 rounded-xl bg-sunken border-line font-bold" />
             </Field>
             <Field label={t("expensesArch.fieldTo")}>
-              <Input type="date" value={filters.end_date} min={filters.start_date || undefined} onChange={(e) => setFilters((p) => ({ ...p, end_date: e.target.value, page: 1 }))} className="h-11 rounded-xl bg-soft border-border font-bold" />
+              <Input type="date" value={filters.end_date} min={filters.start_date || undefined} onChange={(e) => setFilters((p) => ({ ...p, end_date: e.target.value, page: 1 }))} className="h-11 rounded-xl bg-sunken border-line font-bold" />
             </Field>
             <Field label={t("expensesArch.fieldCategory")}>
               <Select value={filters.category} onValueChange={(v) => setFilters((p) => ({ ...p, category: v, page: 1 }))}>
-                <SelectTrigger className="h-11 rounded-xl bg-soft border-border font-bold"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-11 rounded-xl bg-sunken border-line font-bold"><SelectValue /></SelectTrigger>
                 <SelectContent>{CATEGORY_VALUES.map((v) => <SelectItem key={v} value={v}>{v === "all" ? t("expensesArch.all") : expenseCatLabelFor(v, t)}</SelectItem>)}</SelectContent>
               </Select>
             </Field>
             <Field label={t("expensesArch.fieldPayment")}>
               <Select value={filters.payment_method} onValueChange={(v) => setFilters((p) => ({ ...p, payment_method: v, page: 1 }))}>
-                <SelectTrigger className="h-11 rounded-xl bg-soft border-border font-bold"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-11 rounded-xl bg-sunken border-line font-bold"><SelectValue /></SelectTrigger>
                 <SelectContent>{PAYMENT_METHOD_VALUES.map((v) => <SelectItem key={v} value={v}>{v === "all" ? t("expensesArch.all") : methodLabel(v)}</SelectItem>)}</SelectContent>
               </Select>
             </Field>
@@ -380,15 +380,15 @@ export default function ExpensesArchive() {
             <div className="sm:col-span-2">
               <Field label={t("expensesArch.fieldSearch")}>
                 <div className="relative">
-                  <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
-                  <Input value={qDraft} onChange={(e) => setQDraft(e.target.value)} placeholder={t("expensesArch.searchPlaceholder")} className="h-11 pe-9 rounded-xl bg-soft border-border font-bold" />
-                  {qDraft && <button onClick={() => setQDraft("")} className="absolute left-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-lg bg-card border flex items-center justify-center text-muted"><X size={12} /></button>}
+                  <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary" />
+                  <Input value={qDraft} onChange={(e) => setQDraft(e.target.value)} placeholder={t("expensesArch.searchPlaceholder")} className="h-11 pe-9 rounded-xl bg-sunken border-line font-bold" />
+                  {qDraft && <button onClick={() => setQDraft("")} className="absolute left-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-lg bg-raised border flex items-center justify-center text-content-secondary"><X size={12} /></button>}
                 </div>
               </Field>
             </div>
             <Field label={t("expensesArch.fieldLimit")}>
               <Select value={String(filters.limit)} onValueChange={(v) => setFilters((p) => ({ ...p, limit: Number(v), page: 1 }))}>
-                <SelectTrigger className="h-11 rounded-xl bg-soft border-border font-black"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-11 rounded-xl bg-sunken border-line font-black"><SelectValue /></SelectTrigger>
                 <SelectContent>{LIMITS.map((n) => <SelectItem key={n} value={String(n)}>{t("expensesArch.perPage", { n })}</SelectItem>)}</SelectContent>
               </Select>
             </Field>
@@ -398,7 +398,7 @@ export default function ExpensesArchive() {
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-black text-amber-800">{t("expensesArch.invalidDateRange")}</div>
           )}
 
-          <div className="flex items-center gap-2 text-[11px] font-bold text-muted">
+          <div className="flex items-center gap-2 text-[11px] font-bold text-content-secondary">
             <span className="hidden sm:inline">{t("expensesArch.autoUpdate")}</span>
             <span>{t("expensesArch.pageOf", { page: filters.page, total: totalPages, count: total })}</span>
             <span className="me-auto hidden sm:inline-flex items-center gap-1">{t("expensesArch.sortHint", { sortBy: filters.sortBy === "amount" ? t("expensesArch.sortAmount") : t("expensesArch.sortDate"), dir: filters.sortDir === "asc" ? "↑" : "↓" })}</span>
@@ -425,8 +425,8 @@ export default function ExpensesArchive() {
       )}
 
       {/* Table */}
-      <Card className="overflow-hidden rounded-[24px] border-border bg-card p-0 shadow-soft">
-        <div className="relative overflow-hidden border-b border-line-subtle bg-gradient-to-l from-accent/10 via-raised to-raised px-5 py-3.5">
+      <Card className="overflow-hidden rounded-[24px] border-line bg-raised p-0 shadow-soft">
+        <div className="relative overflow-hidden border-b border-line bg-gradient-to-l from-accent/10 via-raised to-raised px-5 py-3.5">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)", backgroundSize: "18px 18px" }} />
           <div className="relative flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
@@ -450,34 +450,34 @@ export default function ExpensesArchive() {
             {/* Desktop */}
             <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-start">
-                <thead className="sticky top-0 z-10 bg-soft/70 backdrop-blur border-b border-border">
+                <thead className="sticky top-0 z-10 bg-sunken/70 backdrop-blur border-b border-line">
                   <tr>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-muted">
+                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">
                       <button onClick={() => toggleSort("date")} className="flex items-center gap-1">{t("expensesArch.sortDate")} {filters.sortBy === "date" ? (filters.sortDir === "asc" ? "↑" : "↓") : ""}</button>
                     </th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-muted">{t("expensesArch.thExpense")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-muted">{t("expensesArch.thCategory")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-muted">
+                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("expensesArch.thExpense")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("expensesArch.thCategory")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">
                       <button onClick={() => toggleSort("amount")} className="flex items-center gap-1">{t("expensesArch.sortAmount")} {filters.sortBy === "amount" ? (filters.sortDir === "asc" ? "↑" : "↓") : ""}</button>
                     </th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-muted">{t("expensesArch.thPayment")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-muted">{t("expensesArch.thStatus")}</th>
-                    <th className="px-6 py-4 text-center text-[10px] font-black uppercase tracking-widest text-muted print:hidden">{t("expensesArch.thView")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("expensesArch.thPayment")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("expensesArch.thStatus")}</th>
+                    <th className="px-6 py-4 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary print:hidden">{t("expensesArch.thView")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/40">
                   {sortedItems.map((item) => {
                     const r = item as Record<string, unknown>;
                     return (
-                      <tr key={String(r.id)} className="hover:bg-soft/20 transition-colors">
+                      <tr key={String(r.id)} className="hover:bg-sunken/20 transition-colors">
                         <td className="px-6 py-4 text-xs font-bold tabular-nums">{r.expense_date ? new Date(String(r.expense_date)).toLocaleDateString(locale) : r.created_at ? new Date(String(r.created_at)).toLocaleDateString(locale) : "—"}</td>
-                        <td className="px-6 py-4"><div className="text-sm font-black truncate max-w-[260px]">{String(r.title || r.name || t("expensesArch.expenseFallback"))}</div><div className="text-[11px] font-bold text-muted truncate max-w-[260px]">{String(r.description || "—")}</div></td>
+                        <td className="px-6 py-4"><div className="text-sm font-black truncate max-w-[260px]">{String(r.title || r.name || t("expensesArch.expenseFallback"))}</div><div className="text-[11px] font-bold text-content-secondary truncate max-w-[260px]">{String(r.description || "—")}</div></td>
                         <td className="px-6 py-4"><Badge variant="outline" className="rounded-full font-black text-[11px]">{categoryLabel(r.category)}</Badge></td>
                         <td className="px-6 py-4 text-sm font-black tabular-nums">{formatCurrency(r.amount)}</td>
-                        <td className="px-6 py-4 text-xs font-bold flex items-center gap-1"><CreditCard size={12} className="text-muted" />{methodLabel(r.payment_method)}</td>
+                        <td className="px-6 py-4 text-xs font-bold flex items-center gap-1"><CreditCard size={12} className="text-content-secondary" />{methodLabel(r.payment_method)}</td>
                         <td className="px-6 py-4"><Badge variant={getStatusVariant(r.status) as never} className="rounded-full text-[10px] font-black">{statusLabel(r.status)}</Badge></td>
                         <td className="px-6 py-4 text-center print:hidden">
-                          <Button variant="ghost" size="icon" onClick={() => { setDetailItem(r); setOpenDetail(true); }} className="h-8 w-8 rounded-xl border bg-card hover:bg-soft">
+                          <Button variant="ghost" size="icon" onClick={() => { setDetailItem(r); setOpenDetail(true); }} className="h-8 w-8 rounded-xl border bg-raised hover:bg-sunken">
                             <Eye size={14} />
                           </Button>
                         </td>
@@ -485,7 +485,7 @@ export default function ExpensesArchive() {
                     );
                   })}
                   {sortedItems.length === 0 && (
-                    <tr><td colSpan={7} className="py-20 text-center"><History size={40} className="mx-auto text-muted/20 mb-3" /><p className="text-sm font-black">{t("expensesArch.noResults")}</p><p className="text-[11px] font-bold text-muted">{t("expensesArch.noResultsSub")}</p></td></tr>
+                    <tr><td colSpan={7} className="py-20 text-center"><History size={40} className="mx-auto text-content-secondary/20 mb-3" /><p className="text-sm font-black">{t("expensesArch.noResults")}</p><p className="text-[11px] font-bold text-content-secondary">{t("expensesArch.noResultsSub")}</p></td></tr>
                   )}
                 </tbody>
               </table>
@@ -499,20 +499,20 @@ export default function ExpensesArchive() {
                   <PremiumCard key={String(r.id)} className="p-4 space-y-3" animate={false} hoverable={false}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="h-10 w-10 rounded-xl bg-soft border flex items-center justify-center text-muted shrink-0"><Package size={16} /></div>
-                        <div className="min-w-0"><div className="text-sm font-black truncate">{String(r.title || t("expensesArch.expenseFallback"))}</div><div className="text-[11px] font-bold text-muted truncate">{r.category ? expenseCatLabelFor(r.category, t) : "—"} • {r.expense_date ? new Date(String(r.expense_date)).toLocaleDateString(locale) : "—"}</div></div>
+                        <div className="h-10 w-10 rounded-xl bg-sunken border flex items-center justify-center text-content-secondary shrink-0"><Package size={16} /></div>
+                        <div className="min-w-0"><div className="text-sm font-black truncate">{String(r.title || t("expensesArch.expenseFallback"))}</div><div className="text-[11px] font-bold text-content-secondary truncate">{r.category ? expenseCatLabelFor(r.category, t) : "—"} • {r.expense_date ? new Date(String(r.expense_date)).toLocaleDateString(locale) : "—"}</div></div>
                       </div>
                       <Badge variant={getStatusVariant(r.status) as never} className="shrink-0 rounded-full text-[10px]">{statusLabel(r.status)}</Badge>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <div className="rounded-xl bg-soft border p-3"><div className="text-[9px] font-black text-muted uppercase">{t("expensesArch.detailAmount")}</div><div className="font-black tabular-nums">{formatCurrency(r.amount)}</div></div>
-                      <div className="rounded-xl bg-soft border p-3"><div className="text-[9px] font-black text-muted uppercase">{t("expensesArch.payShort")}</div><div className="font-black text-xs">{methodLabel(r.payment_method)}</div></div>
+                      <div className="rounded-xl bg-sunken border p-3"><div className="text-[9px] font-black text-content-secondary uppercase">{t("expensesArch.detailAmount")}</div><div className="font-black tabular-nums">{formatCurrency(r.amount)}</div></div>
+                      <div className="rounded-xl bg-sunken border p-3"><div className="text-[9px] font-black text-content-secondary uppercase">{t("expensesArch.payShort")}</div><div className="font-black text-xs">{methodLabel(r.payment_method)}</div></div>
                     </div>
                     <Button variant="outline" onClick={() => { setDetailItem(r); setOpenDetail(true); }} className="w-full h-9 rounded-xl text-xs font-black">{t("expensesArch.viewDetails")}</Button>
                   </PremiumCard>
                 );
               })}
-              {sortedItems.length === 0 && <div className="py-10 text-center font-bold text-muted">{t("expensesArch.noResultsHint")}</div>}
+              {sortedItems.length === 0 && <div className="py-10 text-center font-bold text-content-secondary">{t("expensesArch.noResultsHint")}</div>}
             </div>
 
             {/* Phase 2: unified pagination — reads X-Total-Count header */}
@@ -523,14 +523,14 @@ export default function ExpensesArchive() {
                 total,
               });
               return (
-                <div className="border-t border-border bg-soft/20 px-2 py-3 print:hidden">
+                <div className="border-t border-line bg-sunken/20 px-2 py-3 print:hidden">
                   <Pagination
                     paginator={paginator}
                     onPageChange={(p) => setFilters((prev) => ({ ...prev, page: p }))}
                     onSizeChange={(s) => setFilters((prev) => ({ ...prev, limit: s, page: 1 }))}
                     locale={lang}
                   />
-                  <div className="flex items-center justify-center gap-2 px-3 pb-1 text-[10px] font-bold text-muted">
+                  <div className="flex items-center justify-center gap-2 px-3 pb-1 text-[10px] font-bold text-content-secondary">
                     <span>{t("expensesArch.pageOnly", { page: filters.page, total: totalPages })}</span>
                     <span>•</span>
                     <span>{t("expensesArch.opsCount", { count: total })}</span>
@@ -546,7 +546,7 @@ export default function ExpensesArchive() {
 
       {/* Detail dialog */}
       <Dialog open={openDetail} onOpenChange={setOpenDetail}>
-        <DialogContent className="max-w-lg rounded-[24px] border-0 p-0 overflow-hidden bg-card shadow-[0_50px_100px_-20px_rgba(0,0,0,0.3)]">
+        <DialogContent className="max-w-lg rounded-[24px] border-0 p-0 overflow-hidden bg-raised shadow-[0_50px_100px_-20px_rgba(0,0,0,0.3)]">
           <div className="bg-gradient-to-br from-slate-900 to-slate-800 p-6 text-white relative overflow-hidden">
             <div className="absolute -left-10 -top-10 h-32 w-32 rounded-full bg-white/5" />
             <div className="relative flex items-center gap-3">
@@ -569,23 +569,23 @@ export default function ExpensesArchive() {
                   <div className="text-xs font-black truncate">{String(((detailItem.created_by as Record<string, unknown>)?.full_name as string) || ((detailItem.created_by_user as Record<string, unknown>)?.full_name as string) || ((detailItem.created_by as Record<string, unknown>)?.username as string) || t("expensesArch.unknownPerson"))}</div>
                   <div className="flex items-center gap-2 mt-1">
                     <Badge className="h-5 rounded-full px-2 text-[9px] font-black border-0 bg-slate-900 text-white">{String(((detailItem.created_by as Record<string, unknown>)?.role || (detailItem.created_by_user as Record<string, unknown>)?.role || t("expensesArch.employeeFallback")))}</Badge>
-                    <span className="text-[11px] font-bold text-muted flex items-center gap-1"><Clock size={10} />{detailItem.created_at ? new Date(String(detailItem.created_at)).toLocaleDateString(locale) : "—"}</span>
+                    <span className="text-[11px] font-bold text-content-secondary flex items-center gap-1"><Clock size={10} />{detailItem.created_at ? new Date(String(detailItem.created_at)).toLocaleDateString(locale) : "—"}</span>
                   </div>
                 </div>
-                <span className="text-[10px] font-black text-muted">{t("expensesArch.detailCreator")}</span>
+                <span className="text-[10px] font-black text-content-secondary">{t("expensesArch.detailCreator")}</span>
               </div>
 
-              <div className="rounded-2xl bg-soft border p-4 space-y-2">
+              <div className="rounded-2xl bg-sunken border p-4 space-y-2">
                 <div className="text-sm font-black">{String(detailItem.title || detailItem.name || t("expensesArch.expenseFallback"))}</div>
-                <div className="text-xs font-bold text-muted whitespace-pre-wrap leading-relaxed">{String(detailItem.description || t("expensesArch.detailDescription"))}</div>
-                {detailItem.recipient_name ? <div className="text-xs font-black text-main mt-2">{t("expensesArch.detailRecipientLabel")} <span className="font-bold text-muted">{String(detailItem.recipient_name)}</span></div> : null}
+                <div className="text-xs font-bold text-content-secondary whitespace-pre-wrap leading-relaxed">{String(detailItem.description || t("expensesArch.detailDescription"))}</div>
+                {detailItem.recipient_name ? <div className="text-xs font-black text-content mt-2">{t("expensesArch.detailRecipientLabel")} <span className="font-bold text-content-secondary">{String(detailItem.recipient_name)}</span></div> : null}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-soft border p-4"><div className="text-[9px] font-black text-muted uppercase">{t("expensesArch.detailDate")}</div><div className="text-sm font-black">{detailItem.expense_date ? new Date(String(detailItem.expense_date)).toLocaleDateString(locale) : detailItem.created_at ? new Date(String(detailItem.created_at)).toLocaleDateString(locale) : "—"}</div></div>
-                <div className="rounded-2xl bg-soft border p-4"><div className="text-[9px] font-black text-muted uppercase">{t("expensesArch.detailAmount")}</div><div className="text-sm font-black tabular-nums">{formatCurrency(detailItem.amount)}</div></div>
-                <div className="rounded-2xl bg-soft border p-4"><div className="text-[9px] font-black text-muted uppercase">{t("expensesArch.detailCategory")}</div><div className="text-sm font-black">{detailItem.category ? expenseCatLabelFor(detailItem.category, t) : "—"}</div></div>
-                <div className="rounded-2xl bg-soft border p-4"><div className="text-[9px] font-black text-muted uppercase">{t("expensesArch.detailPayment")}</div><div className="text-sm font-black flex items-center gap-1"><CreditCard size={12} />{methodLabel(detailItem.payment_method)}</div></div>
+                <div className="rounded-2xl bg-sunken border p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("expensesArch.detailDate")}</div><div className="text-sm font-black">{detailItem.expense_date ? new Date(String(detailItem.expense_date)).toLocaleDateString(locale) : detailItem.created_at ? new Date(String(detailItem.created_at)).toLocaleDateString(locale) : "—"}</div></div>
+                <div className="rounded-2xl bg-sunken border p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("expensesArch.detailAmount")}</div><div className="text-sm font-black tabular-nums">{formatCurrency(detailItem.amount)}</div></div>
+                <div className="rounded-2xl bg-sunken border p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("expensesArch.detailCategory")}</div><div className="text-sm font-black">{detailItem.category ? expenseCatLabelFor(detailItem.category, t) : "—"}</div></div>
+                <div className="rounded-2xl bg-sunken border p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("expensesArch.detailPayment")}</div><div className="text-sm font-black flex items-center gap-1"><CreditCard size={12} />{methodLabel(detailItem.payment_method)}</div></div>
               </div>
 
               {(detailItem.reference_type || detailItem.reference_id) ? (
@@ -605,9 +605,9 @@ export default function ExpensesArchive() {
                 </div>
               ) : null}
 
-              <div className="rounded-xl border bg-soft/30 p-3 flex items-center gap-2">
-                <Wallet size={14} className="text-muted" />
-                <span className="text-xs font-bold text-muted">{t("expensesArch.detailLinkedTx")}</span>
+              <div className="rounded-xl border bg-sunken/30 p-3 flex items-center gap-2">
+                <Wallet size={14} className="text-content-secondary" />
+                <span className="text-xs font-bold text-content-secondary">{t("expensesArch.detailLinkedTx")}</span>
                 <span className="font-black text-xs">EXP-{String(detailItem.id)}</span>
                 <button onClick={() => navigate("/owner/cashbox")} className="me-auto text-xs font-black text-primary hover:underline">{t("expensesArch.detailViewInCashbox")}</button>
               </div>
@@ -625,7 +625,7 @@ export default function ExpensesArchive() {
               </div>
             </div>
           ) : (
-            <div className="p-10 text-center font-bold text-muted">{t("expensesArch.loading")}</div>
+            <div className="p-10 text-center font-bold text-content-secondary">{t("expensesArch.loading")}</div>
           )}
         </DialogContent>
       </Dialog>
@@ -634,5 +634,5 @@ export default function ExpensesArchive() {
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="space-y-2"><label className="me-1 text-[11px] font-black uppercase tracking-widest text-muted">{label}</label>{children}</div>;
+  return <div className="space-y-2"><label className="me-1 text-[11px] font-black uppercase tracking-widest text-content-secondary">{label}</label>{children}</div>;
 }

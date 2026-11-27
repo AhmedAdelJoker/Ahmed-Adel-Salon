@@ -130,7 +130,7 @@ export default function FinancialRules({ hideChrome = false }: { hideChrome?: bo
           onClick={discardChanges}
           disabled={saving}
           variant="ghost"
-          className="h-11 gap-2 text-xs font-black text-muted"
+          className="h-11 gap-2 text-xs font-black text-content-secondary"
         >
           <Undo2 size={15} /> {t("finRules.undo")}
         </Button>
@@ -150,10 +150,10 @@ export default function FinancialRules({ hideChrome = false }: { hideChrome?: bo
   return (
     <div className={cn(!hideChrome && "erp-page-container space-y-6 pb-16", hideChrome && "space-y-6")}>
       {hideChrome ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/60 bg-card p-3 shadow-sm print:hidden">
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line/60 bg-raised p-3 shadow-sm print:hidden">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-black text-main">{t("finRules.title")}</p>
-            <p className="truncate text-[11px] font-bold text-muted">
+            <p className="truncate text-sm font-black text-content">{t("finRules.title")}</p>
+            <p className="truncate text-[11px] font-bold text-content-secondary">
               {t("finRules.compactSubtitle")}
             </p>
           </div>
@@ -172,7 +172,7 @@ export default function FinancialRules({ hideChrome = false }: { hideChrome?: bo
       {syncStatus.lastMessage ? (
         <InlineNotice
           tone={syncStatus.rulesSource === "local" ? "warning" : "info"}
-          className="rounded-2xl border-border/50 shadow-sm"
+          className="rounded-2xl border-line/50 shadow-sm"
         >
           {syncStatus.lastMessage}
         </InlineNotice>
@@ -313,7 +313,7 @@ function OverviewPanel({ rules, metrics, isDirty, t }: { rules: Record<string, a
             {checks.map((check) => (
               <div
                 key={check.title}
-                className="flex items-center justify-between rounded-2xl border border-border/40 bg-soft/40 p-4 transition-colors hover:bg-soft"
+                className="flex items-center justify-between rounded-2xl border border-line/40 bg-sunken/40 p-4 transition-colors hover:bg-sunken"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <div
@@ -326,7 +326,7 @@ function OverviewPanel({ rules, metrics, isDirty, t }: { rules: Record<string, a
                   >
                     <check.icon size={16} />
                   </div>
-                  <span className="truncate text-sm font-bold text-main">
+                  <span className="truncate text-sm font-bold text-content">
                     {check.title}
                   </span>
                 </div>
@@ -356,7 +356,7 @@ function OverviewPanel({ rules, metrics, isDirty, t }: { rules: Record<string, a
               label={t("finRules.live.spent")}
               value={formatCurrency(metrics.expenseTotal)}
             />
-            <div className="my-4 border-t border-dashed border-border/60" />
+            <div className="my-4 border-t border-dashed border-line/60" />
             <SummaryLine
               label={t("finRules.live.net")}
               value={formatCurrency(metrics.net)}
@@ -364,7 +364,7 @@ function OverviewPanel({ rules, metrics, isDirty, t }: { rules: Record<string, a
               large
             />
             <div className="mt-6 flex items-center justify-between rounded-2xl border border-primary/20 bg-primary/5 p-4">
-              <span className="text-xs font-bold text-muted">
+              <span className="text-xs font-bold text-content-secondary">
                 {t("finRules.live.openShifts")}
               </span>
               <span className="text-lg font-black tabular-nums text-primary">
@@ -517,17 +517,17 @@ function PaymentsPanel({ rules, updateRule, updatePaymentMethod, t }: { rules: R
           />
         </div>
 
-        <h3 className="mb-3 text-[11px] font-black uppercase tracking-widest text-muted">
+        <h3 className="mb-3 text-[11px] font-black uppercase tracking-widest text-content-secondary">
           {t("finRules.cash.channelsTitle")}
         </h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {methods.map((method) => (
             <div
               key={method}
-              className="flex items-center justify-between rounded-2xl border border-border/50 bg-soft/50 p-4 transition-colors hover:bg-soft"
+              className="flex items-center justify-between rounded-2xl border border-line/50 bg-sunken/50 p-4 transition-colors hover:bg-sunken"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border/50 bg-card text-main shadow-sm">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line/50 bg-raised text-content shadow-sm">
                   {method === "cash" ? (
                     <Banknote size={18} />
                   ) : method === "card" ? (
@@ -536,7 +536,7 @@ function PaymentsPanel({ rules, updateRule, updatePaymentMethod, t }: { rules: R
                     <Wallet size={18} />
                   )}
                 </div>
-                <span className="truncate text-sm font-bold text-main">
+                <span className="truncate text-sm font-bold text-content">
                   {t(paymentLabels[method])}
                 </span>
               </div>
@@ -573,7 +573,7 @@ function PaymentsPanel({ rules, updateRule, updatePaymentMethod, t }: { rules: R
                     "flex w-full items-center justify-between rounded-2xl border p-4 text-right text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                     selected
                       ? "border-primary bg-primary/5 text-primary shadow-sm"
-                      : "border-border/50 bg-soft/30 text-muted hover:bg-soft hover:text-main",
+                      : "border-line/50 bg-sunken/30 text-content-secondary hover:bg-sunken hover:text-content",
                   )}
                 >
                   <span>{t(paymentLabels[method])}</span>
@@ -639,7 +639,7 @@ function PaymentsPanel({ rules, updateRule, updatePaymentMethod, t }: { rules: R
               hint={t("finRules.field.closeWarningHint")}
             />
 
-            <div className="border-t border-border/50 pt-5">
+            <div className="border-t border-line/50 pt-5">
               <NumberField
                 label={t("finRules.field.discrepancy")}
                 value={rules.maxCashDiscrepancyWithoutNote}
@@ -674,14 +674,14 @@ function AuditPanel({ rows, searchTerm, setSearchTerm, t, locale }: { rows: Reco
           <div className="relative w-full sm:w-72">
             <Search
               size={16}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-muted"
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-content-secondary"
             />
             <Input
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={t("finRules.audit.searchPlaceholder")}
               aria-label={t("finRules.audit.searchAria")}
-              className="h-11 rounded-xl border-border/60 bg-card pe-11 text-xs font-bold shadow-sm focus-visible:ring-primary/30"
+              className="h-11 rounded-xl border-line/60 bg-raised pe-11 text-xs font-bold shadow-sm focus-visible:ring-primary/30"
             />
           </div>
         </div>
@@ -691,17 +691,17 @@ function AuditPanel({ rows, searchTerm, setSearchTerm, t, locale }: { rows: Reco
       <div className="overflow-x-auto p-2">
         <Table>
           <TableHeader>
-            <TableRow className="border-border/50 bg-soft/30 hover:bg-soft/30">
-              <TableHead className="rounded-tr-2xl py-4 text-right text-xs font-black uppercase tracking-widest text-muted">
+            <TableRow className="border-line/50 bg-sunken/30 hover:bg-sunken/30">
+              <TableHead className="rounded-tr-2xl py-4 text-right text-xs font-black uppercase tracking-widest text-content-secondary">
                 {t("finRules.audit.thAction")}
               </TableHead>
-              <TableHead className="py-4 text-right text-xs font-black uppercase tracking-widest text-muted">
+              <TableHead className="py-4 text-right text-xs font-black uppercase tracking-widest text-content-secondary">
                 {t("finRules.audit.thDetails")}
               </TableHead>
-              <TableHead className="py-4 text-right text-xs font-black uppercase tracking-widest text-muted">
+              <TableHead className="py-4 text-right text-xs font-black uppercase tracking-widest text-content-secondary">
                 {t("finRules.audit.thEntity")}
               </TableHead>
-              <TableHead className="rounded-tl-2xl py-4 text-right text-xs font-black uppercase tracking-widest text-muted">
+              <TableHead className="rounded-tl-2xl py-4 text-right text-xs font-black uppercase tracking-widest text-content-secondary">
                 {t("finRules.audit.thTime")}
               </TableHead>
             </TableRow>
@@ -710,24 +710,24 @@ function AuditPanel({ rows, searchTerm, setSearchTerm, t, locale }: { rows: Reco
             {rows.map((row) => (
               <TableRow
                 key={row.id || `${row.action}-${row.created_at}`}
-                className="transition-colors hover:bg-soft/20"
+                className="transition-colors hover:bg-sunken/20"
               >
                 <TableCell className="py-4">
                   <Badge
                     variant="outline"
-                    className="rounded-lg bg-card px-3 py-1 text-[10px] font-bold uppercase tracking-widest"
+                    className="rounded-lg bg-raised px-3 py-1 text-[10px] font-bold uppercase tracking-widest"
                   >
                     {row.action || t("finRules.audit.fallbackAction")}
                   </Badge>
                 </TableCell>
-                <TableCell className="max-w-sm truncate py-4 text-sm font-semibold text-main">
+                <TableCell className="max-w-sm truncate py-4 text-sm font-semibold text-content">
                   {row.description || t("finRules.audit.noDesc")}
                 </TableCell>
-                <TableCell className="py-4 text-xs font-bold text-muted">
+                <TableCell className="py-4 text-xs font-bold text-content-secondary">
                   {row.entity_type || t("finRules.audit.genericEntity")}
                 </TableCell>
                 <TableCell
-                  className="py-4 text-xs font-bold tabular-nums text-muted"
+                  className="py-4 text-xs font-bold tabular-nums text-content-secondary"
                   dir="ltr"
                 >
                   {formatDate(row.created_at || row.createdAt, locale)}
@@ -758,7 +758,7 @@ function ToggleRule({ rule, rules, updateRule, layout = "column" }: { rule: { ke
   return (
     <div
       className={cn(
-        "flex justify-between gap-4 rounded-2xl border border-border/50 bg-soft/30 p-5 transition-all hover:bg-soft",
+        "flex justify-between gap-4 rounded-2xl border border-line/50 bg-sunken/30 p-5 transition-all hover:bg-sunken",
         layout === "column" ? "flex-col items-start" : "items-center",
       )}
     >
@@ -768,14 +768,14 @@ function ToggleRule({ rule, rules, updateRule, layout = "column" }: { rule: { ke
             "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl shadow-sm transition-colors",
             isChecked
               ? "bg-primary/10 text-primary"
-              : "border border-border/50 bg-card text-muted",
+              : "border border-line/50 bg-raised text-content-secondary",
           )}
         >
           <Icon size={20} />
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-black text-main">{rule.title}</p>
-          <p className="mt-1 text-xs font-bold leading-relaxed text-muted">
+          <p className="text-sm font-black text-content">{rule.title}</p>
+          <p className="mt-1 text-xs font-bold leading-relaxed text-content-secondary">
             {rule.description}
           </p>
         </div>
@@ -809,12 +809,12 @@ function SummaryLine({
       ? "text-emerald-600 dark:text-emerald-400"
       : highlight === "danger"
         ? "text-rose-600 dark:text-rose-400"
-        : "text-main";
+        : "text-content";
   return (
     <div className="flex items-center justify-between px-2">
       <span
         className={cn(
-          "font-bold text-muted",
+          "font-bold text-content-secondary",
           large ? "text-sm" : "text-xs uppercase tracking-widest",
         )}
       >
@@ -854,8 +854,8 @@ function NumberField({
   return (
     <label className="block space-y-2.5">
       <div className="flex items-center gap-2">
-        {Icon && <Icon size={16} className="shrink-0 text-muted" />}
-        <span className="text-[10px] font-black uppercase tracking-widest text-muted">
+        {Icon && <Icon size={16} className="shrink-0 text-content-secondary" />}
+        <span className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
           {label}
         </span>
       </div>
@@ -867,11 +867,11 @@ function NumberField({
         onChange={(event) =>
           onChange(event.target.value ? Number(event.target.value) : 0)
         }
-        className="h-14 rounded-2xl border-border/60 bg-soft/50 px-5 text-lg font-black tabular-nums shadow-sm focus-visible:ring-primary/30"
+        className="h-14 rounded-2xl border-line/60 bg-sunken/50 px-5 text-lg font-black tabular-nums shadow-sm focus-visible:ring-primary/30"
         dir="ltr"
       />
       {hint && (
-        <p className="text-[10px] font-bold leading-relaxed text-muted">{hint}</p>
+        <p className="text-[10px] font-bold leading-relaxed text-content-secondary">{hint}</p>
       )}
     </label>
   );

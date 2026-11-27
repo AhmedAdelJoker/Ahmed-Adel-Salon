@@ -187,8 +187,8 @@ export default function RegisterView({
         <div className="flex items-start gap-3">
           <Info size={18} className="mt-0.5 shrink-0 text-sky-700" />
           <div className="min-w-0">
-            <p className="text-sm font-bold text-main">{t("attendance.realDataOnly")}</p>
-            <p className="mt-1 text-xs font-medium text-muted">
+            <p className="text-sm font-bold text-content">{t("attendance.realDataOnly")}</p>
+            <p className="mt-1 text-xs font-medium text-content-secondary">
               {t("attendance.templateColumnsBody")}
             </p>
           </div>
@@ -196,26 +196,26 @@ export default function RegisterView({
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <section className="rounded-2xl border border-line bg-raised p-4 shadow-sm sm:p-5">
           <div className="mb-4 flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <UserCheck size={20} />
             </div>
             <div>
-              <h3 className="text-base font-black text-main">{t("attendance.registerTitle")}</h3>
-              <p className="mt-1 text-xs font-medium text-muted">{t("attendance.registerHint")}</p>
+              <h3 className="text-base font-black text-content">{t("attendance.registerTitle")}</h3>
+              <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.registerHint")}</p>
             </div>
           </div>
           <div className="space-y-3">
             <div>
-              <label htmlFor="reg-emp" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+              <label htmlFor="reg-emp" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                 {t("attendance.employee")}
               </label>
               <EmployeeSelect id="reg-emp" value={employeeId} onChange={setEmployeeId} />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="reg-type" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+                <label htmlFor="reg-type" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                   {t("attendance.operationType")}
                 </label>
                 <Select value={statusType} onValueChange={setStatusType}>
@@ -231,7 +231,7 @@ export default function RegisterView({
                 </Select>
               </div>
               <div>
-                <label htmlFor="reg-time" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+                <label htmlFor="reg-time" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                   {t("attendance.timestamp")}
                 </label>
                 <Input
@@ -244,7 +244,7 @@ export default function RegisterView({
               </div>
             </div>
             <div>
-              <label htmlFor="reg-late" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+              <label htmlFor="reg-late" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                 {t("attendance.lateReason")}
               </label>
               <Input
@@ -266,26 +266,26 @@ export default function RegisterView({
           </div>
         </section>
 
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+        <section className="rounded-2xl border border-line bg-raised p-4 shadow-sm sm:p-5">
           <div className="mb-4 flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-500/10 text-violet-700">
               <Fingerprint size={20} />
             </div>
             <div>
-              <h3 className="text-base font-black text-main">{t("attendance.fingerprintTitle")}</h3>
-              <p className="mt-1 text-xs font-medium text-muted">{t("attendance.fingerprintHint")}</p>
+              <h3 className="text-base font-black text-content">{t("attendance.fingerprintTitle")}</h3>
+              <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.fingerprintHint")}</p>
             </div>
           </div>
           <div className="space-y-3">
             <div>
-              <label htmlFor="fp-emp" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+              <label htmlFor="fp-emp" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                 {t("attendance.employee")}
               </label>
               <EmployeeSelect id="fp-emp" value={fpEmployeeId} onChange={setFpEmployeeId} />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="fp-type" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+                <label htmlFor="fp-type" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                   {t("attendance.operationType")}
                 </label>
                 <Select value={fpType} onValueChange={(v) => setFpType(v as any)}>
@@ -299,7 +299,7 @@ export default function RegisterView({
                 </Select>
               </div>
               <div>
-                <label htmlFor="fp-time" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+                <label htmlFor="fp-time" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                   {t("attendance.timestamp")}
                 </label>
                 <Input
@@ -312,7 +312,7 @@ export default function RegisterView({
               </div>
             </div>
             <div>
-              <label htmlFor="fp-late" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+              <label htmlFor="fp-late" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                 {t("attendance.lateReason")}
               </label>
               <Input
@@ -334,14 +334,14 @@ export default function RegisterView({
             </Button>
           </div>
 
-          <div className="mt-5 border-t border-border pt-5">
+          <div className="mt-5 border-t border-line pt-5">
             <div className="mb-3 flex items-start gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-700">
                 <FileSpreadsheet size={20} />
               </div>
               <div>
-                <h4 className="text-sm font-black text-main">{t("attendance.importTitle")}</h4>
-                <p className="mt-1 text-xs font-medium text-muted">{t("attendance.importHint")}</p>
+                <h4 className="text-sm font-black text-content">{t("attendance.importTitle")}</h4>
+                <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.importHint")}</p>
               </div>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -383,7 +383,7 @@ export default function RegisterView({
               </div>
             </div>
             {importResult && (
-              <div className="mt-3 rounded-xl border border-border bg-muted/20 px-3 py-2 text-xs font-semibold text-main">
+              <div className="mt-3 rounded-xl border border-line bg-muted/20 px-3 py-2 text-xs font-semibold text-content">
                 {importResult}
               </div>
             )}

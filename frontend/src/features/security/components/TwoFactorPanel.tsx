@@ -117,7 +117,7 @@ export default function TwoFactorPanel() {
 
         {status === "disabled" && (
           <div className="space-y-3">
-            <p className="text-xs font-bold text-muted leading-relaxed">
+            <p className="text-xs font-bold text-content-secondary leading-relaxed">
               فعّلها لطلب رمز من تطبيق المصادقة (Google Authenticator ونحوه) مع كل دخول.
             </p>
             <Button onClick={startSetup} loading={busy} className="h-11 rounded-xl px-8 text-xs font-black">
@@ -134,23 +134,23 @@ export default function TwoFactorPanel() {
                 alt="رمز QR للمصادقة الثنائية"
                 loading="lazy"
                 decoding="async"
-                className="h-44 w-44 rounded-2xl border border-border bg-white p-2"
+                className="h-44 w-44 rounded-2xl border border-line bg-white p-2"
               />
             )}
             {secret && (
-              <p className="text-[11px] font-bold text-muted leading-relaxed">
-                أو أدخل المفتاح يدويًا: <span dir="ltr" className="text-main tabular-nums">{secret}</span>
+              <p className="text-[11px] font-bold text-content-secondary leading-relaxed">
+                أو أدخل المفتاح يدويًا: <span dir="ltr" className="text-content tabular-nums">{secret}</span>
               </p>
             )}
             <div className="space-y-1.5">
-              <label htmlFor="totp-setup-code" className="text-[10px] font-black tracking-widest text-muted uppercase me-1">
+              <label htmlFor="totp-setup-code" className="text-[10px] font-black tracking-widest text-content-secondary uppercase me-1">
                 رمز التحقق (6 أرقام)
               </label>
               <Input
                 id="totp-setup-code"
                 value={code}
                 onChange={(e) => setCode(onlyDigits(e.target.value))}
-                className="h-11 rounded-xl bg-soft border-border/60 font-bold text-center tracking-[0.5em]"
+                className="h-11 rounded-xl bg-sunken border-line/60 font-bold text-center tracking-[0.5em]"
                 placeholder="••••••"
                 autoComplete="one-time-code"
                 inputMode="numeric"
@@ -170,11 +170,11 @@ export default function TwoFactorPanel() {
 
         {status === "enabled" && (
           <div className="space-y-3">
-            <p className="text-xs font-bold text-muted leading-relaxed">
+            <p className="text-xs font-bold text-content-secondary leading-relaxed">
               لإيقافها أدخل كلمة المرور الحالية للتأكيد.
             </p>
             <div className="space-y-1.5">
-              <label htmlFor="totp-disable-password" className="text-[10px] font-black tracking-widest text-muted uppercase me-1">
+              <label htmlFor="totp-disable-password" className="text-[10px] font-black tracking-widest text-content-secondary uppercase me-1">
                 كلمة المرور الحالية
               </label>
               <Input
@@ -184,7 +184,7 @@ export default function TwoFactorPanel() {
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
                 placeholder="••••••••"
-                className="h-11 rounded-xl bg-soft border-border/60 font-bold"
+                className="h-11 rounded-xl bg-sunken border-line/60 font-bold"
               />
             </div>
             <Button variant="danger" onClick={disable} loading={busy} className="h-11 rounded-xl px-8 text-xs font-black">

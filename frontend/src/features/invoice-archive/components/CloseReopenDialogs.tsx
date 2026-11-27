@@ -47,21 +47,21 @@ export function CloseReopenDialogs({
             <DialogTitle className="text-center text-lg font-black">
               قفل شهر {confirmClose?.label_ar || ""}
             </DialogTitle>
-            <DialogDescription className="text-center text-[11px] font-bold leading-relaxed text-muted">
+            <DialogDescription className="text-center text-[11px] font-bold leading-relaxed text-content-secondary">
               قفل الشهر يمنع أي تعديل على فواتيره (خصم، طريقة دفع، إلغاء) حتى
               تعيد فتحه للمراجعة. الفواتير الملغاة منفردة لا تتأثر.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-border/60 bg-soft/50 p-3 text-center">
+          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-line/60 bg-sunken/50 p-3 text-center">
             <div>
-              <p className="text-[9px] font-bold text-muted">فاتورة نهائية</p>
-              <p className="mt-0.5 text-sm font-black tabular-nums text-main">
+              <p className="text-[9px] font-bold text-content-secondary">فاتورة نهائية</p>
+              <p className="mt-0.5 text-sm font-black tabular-nums text-content">
                 {confirmClose?.invoice_count || 0}
               </p>
             </div>
             <div>
-              <p className="text-[9px] font-bold text-muted">ملغاة منفردة</p>
+              <p className="text-[9px] font-bold text-content-secondary">ملغاة منفردة</p>
               <p className="mt-0.5 text-sm font-black tabular-nums text-red-500">
                 {confirmClose?.voided_count || 0}
               </p>
@@ -75,7 +75,7 @@ export function CloseReopenDialogs({
               احذفها قبل القفل.
             </div>
           ) : (
-            <p className="text-center text-[9px] font-bold text-muted">
+            <p className="text-center text-[9px] font-bold text-content-secondary">
               لا توجد مسودات في هذا الشهر.
             </p>
           )}
@@ -119,15 +119,15 @@ export function CloseReopenDialogs({
             <DialogTitle className="text-center text-lg font-black">
               إعادة فتح شهر {confirmReopen?.label_ar || ""}
             </DialogTitle>
-            <DialogDescription className="text-center text-[11px] font-bold leading-relaxed text-muted">
+            <DialogDescription className="text-center text-[11px] font-bold leading-relaxed text-content-secondary">
               ستتمكن من تعديل فواتير هذا الشهر مرة أخرى أثناء المراجعة. الفواتير
               الملغاة منفردة تبقى ملغاة. يمكنك قفله مجددًا بعد الانتهاء.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="rounded-2xl border border-border/60 bg-soft/50 p-3 text-center">
-            <p className="text-[9px] font-bold text-muted">فواتير الشهر</p>
-            <p className="mt-0.5 text-sm font-black tabular-nums text-main">
+          <div className="rounded-2xl border border-line/60 bg-sunken/50 p-3 text-center">
+            <p className="text-[9px] font-bold text-content-secondary">فواتير الشهر</p>
+            <p className="mt-0.5 text-sm font-black tabular-nums text-content">
               {confirmReopen?.invoice_count || 0}
             </p>
           </div>
@@ -184,7 +184,7 @@ export function DeleteDraftDialog({
           <DialogTitle className="text-center text-lg font-black">
             حذف المسودة
           </DialogTitle>
-          <DialogDescription className="text-center text-[11px] font-bold leading-relaxed text-muted">
+          <DialogDescription className="text-center text-[11px] font-bold leading-relaxed text-content-secondary">
             المسودة {draft?.invoice_no || ""} بقيمة{" "}
             {draft ? formatCurrency(Number(draft.total_amount || 0)) : ""} سيتم
             حذفها نهائيًا. استخدم «إتمام» لو كانت الفاتورة صحيحة.          </DialogDescription>

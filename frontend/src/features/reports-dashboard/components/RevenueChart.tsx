@@ -43,10 +43,10 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
             <Activity size={20} />
           </div>
           <div className="min-w-0">
-            <h3 className="text-xl font-black tracking-tight text-main truncate">
+            <h3 className="text-xl font-black tracking-tight text-content truncate">
               {t("revenueChart.title")}
             </h3>
-            <p className="text-xs font-bold text-muted truncate">
+            <p className="text-xs font-bold text-content-secondary truncate">
               {t("revenueChart.subtitle")}
             </p>
           </div>
@@ -64,7 +64,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
         </div>
       </div>
       {chartRows.length === 0 ? (
-        <div className="flex h-[360px] sm:h-[420px] min-h-[320px] items-center justify-center rounded-xl border border-dashed border-border text-[11px] font-bold text-muted">
+        <div className="flex h-[360px] sm:h-[420px] min-h-[320px] items-center justify-center rounded-xl border border-dashed border-line text-[11px] font-bold text-content-secondary">
           {t("revenueChart.noData")}
         </div>
       ) : (
@@ -87,13 +87,13 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
                 dataKey="name"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: "var(--text-muted)", fontSize: 12, fontWeight: 700 }}
+                tick={{ fill: "var(--text-content-secondary)", fontSize: 12, fontWeight: 700 }}
                 dy={10}
               />
               <YAxis
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: "var(--text-muted)", fontSize: 12, fontWeight: 600 }}
+                tick={{ fill: "var(--text-content-secondary)", fontSize: 12, fontWeight: 600 }}
                 tickFormatter={(value) => `${(value/1000).toFixed(0)}K`}
                 orientation="left"
                 width={50}
@@ -102,7 +102,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
                 contentStyle={{
                   borderRadius: "12px",
                   border: "1px solid var(--border)",
-                  backgroundColor: "var(--bg-card)",
+                  backgroundColor: "var(--bg-raised)",
                   boxShadow: "var(--shadow-premium)",
                 }}
                 formatter={(value, name) => [
@@ -146,7 +146,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
                 type="number"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: "var(--text-muted)", fontSize: 12, fontWeight: 600 }}
+                tick={{ fill: "var(--text-content-secondary)", fontSize: 12, fontWeight: 600 }}
                 tickFormatter={(value) => `${(value/1000).toFixed(0)}K`}
               />
               <YAxis
@@ -154,7 +154,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
                 type="category"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: "var(--text-muted)", fontSize: 12, fontWeight: 700 }}
+                tick={{ fill: "var(--text-content-secondary)", fontSize: 12, fontWeight: 700 }}
                 width={90}
                 orientation="left"
                 padding={{ top: 10, bottom: 10 }}
@@ -163,7 +163,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
                 contentStyle={{
                   borderRadius: "12px",
                   border: "1px solid var(--border)",
-                  backgroundColor: "var(--bg-card)",
+                  backgroundColor: "var(--bg-raised)",
                   boxShadow: "var(--shadow-premium)",
                 }}
               />

@@ -25,9 +25,9 @@ const SelectTrigger = React.forwardRef<
         "select premium-control-surface flex h-12 w-full items-center justify-between gap-2 rounded-2xl border px-5 py-2 text-sm font-bold outline-none transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-50",
         // Stock shadcn purple/cyan replaced with the brand tokens so selects
         // match the rest of the form controls in both modes.
-        "text-main data-[placeholder]:text-muted",
+        "text-content data-[placeholder]:text-content-secondary",
         "focus-visible:border-primary/50 focus-visible:ring-4 focus-visible:ring-primary/10",
-        "[&>span]:min-w-0 [&>span]:truncate [&>span]:text-main",
+        "[&>span]:min-w-0 [&>span]:truncate [&>span]:text-content",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
@@ -102,7 +102,7 @@ const SelectItem = React.forwardRef<
       ref={ref}
       className={cn(
         "relative flex w-full cursor-pointer select-none items-center rounded-xl py-3 ps-4 pe-10 text-sm font-bold outline-none transition-[background-color,color,transform] duration-200 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-        "text-main focus:bg-primary-soft focus:text-primary",
+        "text-content focus:bg-primary-soft focus:text-primary",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}

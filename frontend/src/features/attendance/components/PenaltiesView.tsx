@@ -365,14 +365,14 @@ export default function PenaltiesView({
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="flex items-center gap-2 text-base font-black text-main">
+          <h3 className="flex items-center gap-2 text-base font-black text-content">
             <Receipt size={18} className="text-primary" /> {t("attendance.penaltiesTitle")}
           </h3>
-          <p className="mt-1 text-xs font-medium text-muted">{t("attendance.penaltiesHint")}</p>
+          <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.penaltiesHint")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* العرض: يومي / أسبوعي / شهري */}
-          <div className="flex items-center gap-1 rounded-xl border border-border bg-card/70 p-1 text-[11px] font-black" role="tablist" aria-label={t("attendance.penaltiesViewLabel")}>
+          <div className="flex items-center gap-1 rounded-xl border border-line bg-raised/70 p-1 text-[11px] font-black" role="tablist" aria-label={t("attendance.penaltiesViewLabel")}>
             {(["daily", "weekly", "monthly"] as const).map((mode) => {
               const active = viewMode === mode;
               return (
@@ -384,7 +384,7 @@ export default function PenaltiesView({
                   onClick={() => setViewMode(mode)}
                   className={cn(
                     "h-9 rounded-lg px-3 transition-colors",
-                    active ? "bg-card text-main shadow-sm" : "text-muted hover:text-main",
+                    active ? "bg-raised text-content shadow-sm" : "text-content-secondary hover:text-content",
                   )}
                 >
                   {mode === "daily"
@@ -443,16 +443,16 @@ export default function PenaltiesView({
 
       {/* View rollups for weekly / monthly modes */}
       {viewMode !== "daily" && (
-        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+        <div className="overflow-hidden rounded-2xl border border-line bg-raised">
           {rollups.length === 0 ? (
-            <div className="py-10 text-center text-xs font-bold text-muted">
+            <div className="py-10 text-center text-xs font-bold text-content-secondary">
               {t("attendance.penaltiesEmpty")}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead>
-                  <tr className="border-b border-border text-[11px] font-black uppercase tracking-wide text-muted">
+                  <tr className="border-b border-line text-[11px] font-black uppercase tracking-wide text-content-secondary">
                     <th className="px-3 py-2 text-start">{t(viewMode === "weekly" ? "attendance.rollupWeek" : "attendance.rollupMonth")}</th>
                     <th className="px-3 py-2 text-start">{t("attendance.kpiPenaltyCount")}</th>
                     <th className="px-3 py-2 text-start">{t("attendance.lateMinutes")}</th>
@@ -463,11 +463,11 @@ export default function PenaltiesView({
                 <tbody className="divide-y divide-border">
                   {rollups.map((r) => (
                     <tr key={r.key}>
-                      <td className="px-3 py-2 font-mono text-xs font-black text-main">{r.label}</td>
-                      <td className="px-3 py-2 tabular-nums font-bold text-main">{r.count}</td>
-                      <td className="px-3 py-2 tabular-nums text-muted">{r.late_minutes}</td>
+                      <td className="px-3 py-2 font-mono text-xs font-black text-content">{r.label}</td>
+                      <td className="px-3 py-2 tabular-nums font-bold text-content">{r.count}</td>
+                      <td className="px-3 py-2 tabular-nums text-content-secondary">{r.late_minutes}</td>
                       <td className="px-3 py-2 font-semibold tabular-nums text-danger">{formatEmployeeMoney(r.amount, locale, language)}</td>
-                      <td className="px-3 py-2 tabular-nums text-muted">
+                      <td className="px-3 py-2 tabular-nums text-content-secondary">
                         {r.excused > 0 ? <span className="text-success">{r.excused}</span> : "0"}
                       </td>
                     </tr>
@@ -488,25 +488,25 @@ export default function PenaltiesView({
           },
           { label: t("attendance.kpiPenaltyWaived"), value: String(totals.waived) },
         ].map((kpi) => (
-          <div key={kpi.label} className="rounded-xl border border-border bg-muted/10 p-3">
-            <p className="text-[11px] font-black uppercase tracking-wide text-muted">{kpi.label}</p>
-            <p className="mt-1 text-2xl font-black tabular-nums text-main">{kpi.value}</p>
+          <div key={kpi.label} className="rounded-xl border border-line bg-muted/10 p-3">
+            <p className="text-[11px] font-black uppercase tracking-wide text-content-secondary">{kpi.label}</p>
+            <p className="mt-1 text-2xl font-black tabular-nums text-content">{kpi.value}</p>
           </div>
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="overflow-hidden rounded-2xl border border-line bg-raised">
         {loading ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 size={22} className="animate-spin text-primary" />
           </div>
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-14 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/20 text-muted">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/20 text-content-secondary">
               <Receipt size={24} />
             </div>
-            <p className="mt-4 text-sm font-black text-main">{t("attendance.penaltiesEmpty")}</p>
-            <p className="mt-1 max-w-sm text-xs font-medium text-muted">{t("attendance.penaltiesEmptyHint")}</p>
+            <p className="mt-4 text-sm font-black text-content">{t("attendance.penaltiesEmpty")}</p>
+            <p className="mt-1 max-w-sm text-xs font-medium text-content-secondary">{t("attendance.penaltiesEmptyHint")}</p>
           </div>
         ) : (
           <Table>
@@ -528,7 +528,7 @@ export default function PenaltiesView({
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <EmployeeAvatar name={row.employee_name} size="xs" shape="circle" />
-                      <span className="font-bold text-main">{row.employee_name}</span>
+                      <span className="font-bold text-content">{row.employee_name}</span>
                     </div>
                   </TableCell>
                   <TableCell className="tabular-nums">
@@ -563,7 +563,7 @@ export default function PenaltiesView({
                   </TableCell>
                   <TableCell className="text-end">
                     {row.is_excused ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-content-secondary">
                         <ShieldCheck size={12} /> {t("attendance.waivedPermanent")}
                       </span>
                     ) : (
@@ -578,7 +578,7 @@ export default function PenaltiesView({
                             }}
                             title={t("attendance.editPenaltyAmount")}
                             aria-label={t("attendance.editPenaltyAmount")}
-                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-border text-muted transition-colors hover:border-accent hover:text-accent"
+                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-line text-content-secondary transition-colors hover:border-accent hover:text-accent"
                           >
                             <Pencil size={14} />
                           </button>
@@ -623,7 +623,7 @@ export default function PenaltiesView({
               </div>
             ) : (
               <div>
-                <label htmlFor="waive-pin" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+                <label htmlFor="waive-pin" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                   {t("attendance.penaltyPinLabel")}
                 </label>
                 <Input
@@ -666,11 +666,11 @@ export default function PenaltiesView({
             <DialogTitle className="text-lg font-black">{t("attendance.editPenaltyAmountTitle")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="rounded-xl border border-border bg-muted/10 p-3 text-xs font-medium text-muted">
+            <div className="rounded-xl border border-line bg-muted/10 p-3 text-xs font-medium text-content-secondary">
               {t("attendance.editPenaltyAmountHint", { amount: editTarget ? formatEmployeeMoney(editTarget.penalty_amount, locale, language) : "" })}
             </div>
             <div>
-              <label htmlFor="edit-amount" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+              <label htmlFor="edit-amount" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                 {t("attendance.penaltyAmount")}
               </label>
               <Input
@@ -690,7 +690,7 @@ export default function PenaltiesView({
               </div>
             ) : (
               <div>
-                <label htmlFor="edit-pin" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+                <label htmlFor="edit-pin" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                   {t("attendance.penaltyPinLabel")}
                 </label>
                 <Input
@@ -732,7 +732,7 @@ export default function PenaltiesView({
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <label htmlFor="pn-emp" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+              <label htmlFor="pn-emp" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                 {t("attendance.employee")}
               </label>
               <Select value={addEmployeeId} onValueChange={setAddEmployeeId}>
@@ -752,27 +752,27 @@ export default function PenaltiesView({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="pn-date" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+                <label htmlFor="pn-date" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                   {t("attendance.colDateTime")}
                 </label>
                 <Input id="pn-date" type="date" value={addDate} onChange={(e) => setAddDate(e.target.value)} className="h-11 rounded-xl" />
               </div>
               <div>
-                <label htmlFor="pn-minutes" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+                <label htmlFor="pn-minutes" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                   {t("attendance.penaltyMinutes")}
                 </label>
                 <Input id="pn-minutes" type="number" min={0} max={1440} placeholder="0" value={addMinutes} onChange={(e) => setAddMinutes(e.target.value)} className="h-11 rounded-xl" />
               </div>
             </div>
             <div>
-              <label htmlFor="pn-amount" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+              <label htmlFor="pn-amount" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                 {t("attendance.penaltyAmount")}
               </label>
               <Input id="pn-amount" type="number" min={0} step="0.5" placeholder={t("attendance.penaltyAmountPlaceholder")} value={addAmount} onChange={(e) => setAddAmount(e.target.value)} className="h-11 rounded-xl" />
-              <p className="mt-1 text-[11px] font-medium text-muted">{t("attendance.penaltyAmountHint")}</p>
+              <p className="mt-1 text-[11px] font-medium text-content-secondary">{t("attendance.penaltyAmountHint")}</p>
             </div>
             <div>
-              <label htmlFor="pn-reason" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+              <label htmlFor="pn-reason" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                 {t("attendance.reason")} <span className="text-danger">*</span>
               </label>
               <Input id="pn-reason" value={addReason} onChange={(e) => setAddReason(e.target.value)} placeholder={t("attendance.penaltyReasonPlaceholder")} className="h-11 rounded-xl" autoFocus />

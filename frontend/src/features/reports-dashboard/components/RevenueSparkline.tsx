@@ -38,7 +38,7 @@ export function RevenueSparkline({
     return (
       <div
         className={cn(
-          "flex h-16 items-center justify-center rounded-xl border border-dashed border-border text-[10px] font-black text-muted",
+          "flex h-16 items-center justify-center rounded-xl border border-dashed border-line text-[10px] font-black text-content-secondary",
           className,
         )}
       >
@@ -114,7 +114,7 @@ export function RevenueSparkline({
         )}
       </svg>
 
-      <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-widest text-muted">
+      <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-widest text-content-secondary">
         <span>{data[0]?.date.slice(5)}</span>
         <span>
           {baseline != null && baseline > 0

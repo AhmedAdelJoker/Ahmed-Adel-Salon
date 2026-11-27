@@ -58,7 +58,7 @@ export function ArchiveView({ labels, shiftNameFallback, days = 30 }: ArchiveVie
       aria-label={labels.archiveTitle}
       className="rounded-3xl border border-line bg-raised shadow-soft print:break-inside-avoid"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-5 sm:p-6">
         <div className="min-w-0">
           <h2 className="font-display text-xl font-bold tracking-tight text-content">
             {labels.archiveTitle}
@@ -138,7 +138,7 @@ export function ArchiveView({ labels, shiftNameFallback, days = 30 }: ArchiveVie
                   </span>
                 </summary>
 
-                <div className="space-y-4 border-t border-line-subtle bg-sunken/40 p-5">
+                <div className="space-y-4 border-t border-line bg-sunken/40 p-5">
                   {/* Day verdict summary */}
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <MiniStat label={labels.unattributedSales} value={formatCurrency(Number(s?.unattributed_sales || 0))} />

@@ -216,10 +216,10 @@ const SuccessOverlay = () => {
             </div>
 
             <div className="space-y-2">
-              <h2 className="text-3xl font-black text-main tracking-tight">
+              <h2 className="text-3xl font-black text-content tracking-tight">
                 {t("success.title")}
               </h2>
-              <p className="text-sm font-bold text-muted flex items-center justify-center gap-2 uppercase tracking-widest">
+              <p className="text-sm font-bold text-content-secondary flex items-center justify-center gap-2 uppercase tracking-widest">
                 <ShoppingBag size={14} />
                 {t("success.invoice_no", {
                   no: lastInvoice.invoice_no || lastInvoice.id,
@@ -234,16 +234,16 @@ const SuccessOverlay = () => {
                     <User size={20} />
                   </div>
                   <div>
-                    <p className="text-[10px] font-black text-muted uppercase">
+                    <p className="text-[10px] font-black text-content-secondary uppercase">
                       {t("success.customer")}
                     </p>
-                    <p className="text-sm font-black text-main">
+                    <p className="text-sm font-black text-content">
                       {completedCustomerName || t("success.unknown_customer")}
                     </p>
                   </div>
                 </div>
                 <div className="text-left">
-                  <p className="text-[10px] font-black text-muted uppercase">
+                  <p className="text-[10px] font-black text-content-secondary uppercase">
                     {t("success.expert")}
                   </p>
                   <p className="text-sm font-black text-primary">
@@ -253,7 +253,7 @@ const SuccessOverlay = () => {
               </div>
 
               <div className="pt-4 border-t border-slate-200 dark:border-white/10">
-                <p className="text-[10px] font-black text-muted uppercase tracking-[0.2em] mb-1">
+                <p className="text-[10px] font-black text-content-secondary uppercase tracking-[0.2em] mb-1">
                   {t("success.collected")}
                 </p>
                 <p className="text-5xl font-black text-success tabular-nums tracking-tighter">
@@ -264,7 +264,7 @@ const SuccessOverlay = () => {
 
             {/* Print Method Selector */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/10 space-y-3">
-              <p className="text-[10px] font-black text-muted uppercase tracking-widest text-right">
+              <p className="text-[10px] font-black text-content-secondary uppercase tracking-widest text-right">
                 {t("success.print_method")}
               </p>
               <div className="flex gap-2">
@@ -273,7 +273,7 @@ const SuccessOverlay = () => {
                   className={`flex-1 h-12 rounded-xl font-black text-sm transition-all border-2 ${
                     printMethod === "browser"
                       ? "bg-primary text-white border-primary shadow-md"
-                      : "bg-white dark:bg-white/5 text-muted border-slate-200 dark:border-white/10 hover:border-primary/30"
+                      : "bg-white dark:bg-white/5 text-content-secondary border-slate-200 dark:border-white/10 hover:border-primary/30"
                   }`}
                 >
                   <span className="flex items-center justify-center gap-2">
@@ -286,7 +286,7 @@ const SuccessOverlay = () => {
                   className={`flex-1 h-12 rounded-xl font-black text-sm transition-all border-2 ${
                     printMethod === "native"
                       ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
-                      : "bg-white dark:bg-white/5 text-muted border-slate-200 dark:border-white/10 hover:border-primary/30"
+                      : "bg-white dark:bg-white/5 text-content-secondary border-slate-200 dark:border-white/10 hover:border-primary/30"
                   }`}
                 >
                   <span className="flex items-center justify-center gap-2">
@@ -334,7 +334,7 @@ const SuccessOverlay = () => {
                 variant="ghost"
                 onClick={handleNextCustomer}
                 disabled={printing}
-                className="h-14 rounded-[1.5rem] font-black text-muted hover:text-main hover:bg-slate-100 group disabled:opacity-50"
+                className="h-14 rounded-[1.5rem] font-black text-content-secondary hover:text-content hover:bg-slate-100 group disabled:opacity-50"
               >
                 {t("success.next_customer")}
                 <ArrowRight

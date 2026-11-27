@@ -192,7 +192,7 @@ export default function ProductBundles() {
             <Button
               variant="outline"
               onClick={() => navigate("/inventory")}
-              className="h-11 rounded-xl px-4 font-black border-border bg-card"
+              className="h-11 rounded-xl px-4 font-black border-line bg-raised"
             >
               {t("productBundles.warehouse")}
             </Button>
@@ -224,7 +224,7 @@ export default function ProductBundles() {
       <PremiumCard className="p-4 sm:p-5">
         <div className="flex items-center gap-2 mb-3">
           <Search size={14} className="text-primary" />
-          <span className="text-xs font-black text-muted uppercase tracking-widest">{t("productBundles.searchFilter")}</span>
+          <span className="text-xs font-black text-content-secondary uppercase tracking-widest">{t("productBundles.searchFilter")}</span>
           {hasActiveFilters && (
             <Button
               variant="ghost"
@@ -238,27 +238,27 @@ export default function ProductBundles() {
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.6fr_1fr_auto]">
           <div className="space-y-1.5">
-            <label htmlFor="bundle-search" className="text-[10px] font-black text-muted uppercase">
+            <label htmlFor="bundle-search" className="text-[10px] font-black text-content-secondary uppercase">
               {t("productBundles.searchAria")}
             </label>
             <div className="relative">
-              <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
+              <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-content-secondary" />
               <Input
                 id="bundle-search"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder={t("productBundles.searchPlaceholder")}
                 aria-label={t("productBundles.searchAria")}
-                className="h-11 pe-10 rounded-xl bg-soft border-border font-bold"
+                className="h-11 pe-10 rounded-xl bg-sunken border-line font-bold"
               />
             </div>
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="bundle-status" className="text-[10px] font-black text-muted uppercase">
+            <label htmlFor="bundle-status" className="text-[10px] font-black text-content-secondary uppercase">
               {t("productBundles.statusFilter")}
             </label>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger id="bundle-status" className="h-11 w-full rounded-xl bg-soft border-border font-bold">
+              <SelectTrigger id="bundle-status" className="h-11 w-full rounded-xl bg-sunken border-line font-bold">
                 <SelectValue placeholder={t("productBundles.statusShort")} />
               </SelectTrigger>
               <SelectContent>
@@ -291,10 +291,10 @@ export default function ProductBundles() {
                 layout
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="group relative flex flex-col rounded-[2rem] bg-card border border-border hover:border-primary/20 transition-all shadow-soft hover:shadow-premium overflow-hidden"
+                className="group relative flex flex-col rounded-[2rem] bg-raised border border-line hover:border-primary/20 transition-all shadow-soft hover:shadow-premium overflow-hidden"
               >
                 {/* image */}
-                <div className="relative h-52 overflow-hidden bg-soft">
+                <div className="relative h-52 overflow-hidden bg-sunken">
                   {showImg ? (
                     <img
                       src={img}
@@ -305,8 +305,8 @@ export default function ProductBundles() {
                       }
                     />
                   ) : (
-                    <div className="h-full w-full flex flex-col items-center justify-center gap-3 text-muted bg-soft">
-                      <div className="h-14 w-14 rounded-2xl bg-card border border-border flex items-center justify-center shadow-sm">
+                    <div className="h-full w-full flex flex-col items-center justify-center gap-3 text-content-secondary bg-sunken">
+                      <div className="h-14 w-14 rounded-2xl bg-raised border border-line flex items-center justify-center shadow-sm">
                         <Gift size={26} className="opacity-60" />
                       </div>
                       <span className="text-[10px] font-black uppercase tracking-widest opacity-60">{t("productBundles.noImage")}</span>
@@ -335,14 +335,14 @@ export default function ProductBundles() {
                 </div>
 
                 <div className="p-5 sm:p-6 space-y-4 flex-1 flex flex-col">
-                  <p className="text-xs font-bold text-muted leading-relaxed min-h-[2.2rem] line-clamp-2">
+                  <p className="text-xs font-bold text-content-secondary leading-relaxed min-h-[2.2rem] line-clamp-2">
                     {offer.description_ar || t("productBundles.noDescription")}
                   </p>
 
                   <div className="space-y-2 flex-1">
-                    <div className="text-[10px] font-black text-muted uppercase tracking-widest flex items-center gap-1.5">
+                    <div className="text-[10px] font-black text-content-secondary uppercase tracking-widest flex items-center gap-1.5">
                       <Package size={12} className="text-primary" /> {t("productBundles.contents")}
-                      <span className="me-auto tabular-nums text-[10px] bg-soft border border-border rounded-full px-2 py-0.5">
+                      <span className="me-auto tabular-nums text-[10px] bg-sunken border border-line rounded-full px-2 py-0.5">
                         {offer.offer_products?.length || 0}
                       </span>
                     </div>
@@ -350,31 +350,31 @@ export default function ProductBundles() {
                       {(offer.offer_products || []).slice(0, 4).map((op: any) => (
                         <div
                           key={op.id}
-                          className="flex items-center justify-between text-xs font-black p-2.5 rounded-xl bg-soft border border-border group-hover:bg-primary/5 transition-colors"
+                          className="flex items-center justify-between text-xs font-black p-2.5 rounded-xl bg-sunken border border-line group-hover:bg-primary/5 transition-colors"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <div className="w-1.5 h-1.5 rounded-full bg-primary/40 group-hover:bg-primary transition-colors shrink-0" />
-                            <span className="text-main truncate text-[11px]">{op.product_name}</span>
+                            <span className="text-content truncate text-[11px]">{op.product_name}</span>
                           </div>
                           <span className="text-primary tabular-nums shrink-0">×{op.quantity}</span>
                         </div>
                       ))}
                       {(offer.offer_products?.length || 0) > 4 && (
-                        <div className="text-[11px] font-bold text-muted text-center">{t("productBundles.moreProducts", { count: offer.offer_products.length - 4 })}</div>
+                        <div className="text-[11px] font-bold text-content-secondary text-center">{t("productBundles.moreProducts", { count: offer.offer_products.length - 4 })}</div>
                       )}
                       {(offer.offer_products?.length || 0) === 0 && (
-                        <div className="text-[11px] font-bold text-muted text-center py-2">{t("productBundles.noProducts")}</div>
+                        <div className="text-[11px] font-bold text-content-secondary text-center py-2">{t("productBundles.noProducts")}</div>
                       )}
                     </div>
                   </div>
 
                   <div className="pt-4 border-t border-dashed flex items-end justify-between gap-3">
                     <div className="space-y-1 min-w-0">
-                      <div className="text-[9px] font-black text-muted uppercase tracking-[0.18em]">{t("productBundles.offerPrice")}</div>
+                      <div className="text-[9px] font-black text-content-secondary uppercase tracking-[0.18em]">{t("productBundles.offerPrice")}</div>
                       <div className="text-2xl font-black text-success tabular-nums truncate">{formatCurrency(offer.offer_price)}</div>
                     </div>
                     <div className="text-left space-y-1 shrink-0">
-                      <div className="text-[10px] font-black text-muted line-through tabular-nums opacity-60">
+                      <div className="text-[10px] font-black text-content-secondary line-through tabular-nums opacity-60">
                         {formatCurrency(offer.original_price)}
                       </div>
                       <Badge
@@ -401,7 +401,7 @@ export default function ProductBundles() {
                       variant="outline"
                       size="icon"
                       onClick={() => openDuplicate(offer)}
-                      className="h-10 w-10 rounded-xl border-border bg-card hover:bg-soft hover:border-primary/20 text-muted hover:text-primary shrink-0"
+                      className="h-10 w-10 rounded-xl border-line bg-raised hover:bg-sunken hover:border-primary/20 text-content-secondary hover:text-primary shrink-0"
                       title={t("productBundles.duplicate")}
                       aria-label={t("productBundles.duplicateAria", { name: offer.name_ar || offer.name })}
                     >
@@ -414,7 +414,7 @@ export default function ProductBundles() {
                       className={cn(
                         "h-10 px-2.5 sm:px-3 rounded-xl font-black text-xs border shrink-0",
                         isOffActive
-                          ? "text-muted hover:text-danger hover:bg-danger-soft hover:border-danger/20"
+                          ? "text-content-secondary hover:text-danger hover:bg-danger-soft hover:border-danger/20"
                           : "text-success hover:bg-success-soft border-success/20",
                       )}
                       title={isOffActive ? t("productBundles.toggleDisable") : t("productBundles.toggleEnable")}
@@ -486,16 +486,16 @@ export default function ProductBundles() {
 
       {/* Create/Edit Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="max-w-5xl max-h-[95vh] overflow-hidden flex flex-col p-0 rounded-[2rem] border-border bg-card shadow-2xl">
-          <DialogHeader className="p-6 sm:p-8 border-b border-border bg-soft/40 relative overflow-hidden shrink-0">
+        <DialogContent className="max-w-5xl max-h-[95vh] overflow-hidden flex flex-col p-0 rounded-[2rem] border-line bg-raised shadow-2xl">
+          <DialogHeader className="p-6 sm:p-8 border-b border-line bg-sunken/40 relative overflow-hidden shrink-0">
             <div className="absolute top-0 right-0 p-16 bg-primary/10 rounded-full -mr-12 -mt-12 blur-2xl pointer-events-none" />
-            <DialogTitle className="text-xl sm:text-2xl font-black flex items-center gap-3 relative z-10 text-main">
+            <DialogTitle className="text-xl sm:text-2xl font-black flex items-center gap-3 relative z-10 text-content">
               <div className="h-11 w-11 rounded-2xl bg-primary text-white flex items-center justify-center shadow-md shrink-0">
                 <Sparkles size={22} />
               </div>
               <span className="truncate">{editingId ? t("productBundles.editBundle") : t("productBundles.newBundle")}</span>
             </DialogTitle>
-            <DialogDescription className="text-muted font-bold mt-2 me-[52px] text-xs sm:text-sm">
+            <DialogDescription className="text-content-secondary font-bold mt-2 me-[52px] text-xs sm:text-sm">
               {t("productBundles.newBundleDesc")}
             </DialogDescription>
           </DialogHeader>
@@ -504,8 +504,8 @@ export default function ProductBundles() {
             {/* Right form */}
             <div className="lg:col-span-5 space-y-6">
               <div className="space-y-3">
-                <span className="text-[10px] font-black text-muted uppercase tracking-widest">{t("productBundles.visualIdentity")}</span>
-                <div className="relative group aspect-[16/10] rounded-[1.6rem] border-2 border-dashed border-border bg-soft/50 flex flex-col items-center justify-center transition-all hover:border-primary/30 overflow-hidden">
+                <span className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("productBundles.visualIdentity")}</span>
+                <div className="relative group aspect-[16/10] rounded-[1.6rem] border-2 border-dashed border-line bg-sunken/50 flex flex-col items-center justify-center transition-all hover:border-primary/30 overflow-hidden">
                   {formData.image_url ? (
                     <>
                       <img
@@ -539,7 +539,7 @@ export default function ProductBundles() {
                      <div
                        role="button"
                        tabIndex={0}
-                       className="flex flex-col items-center gap-3 text-muted group-hover:text-primary transition-colors cursor-pointer p-6 text-center"
+                       className="flex flex-col items-center gap-3 text-content-secondary group-hover:text-primary transition-colors cursor-pointer p-6 text-center"
                        onClick={() => (document.getElementById("bundle-img") as HTMLInputElement | null)?.click()}
                        onKeyDown={(event) => {
                          if (event.key === "Enter" || event.key === " ") {
@@ -560,20 +560,20 @@ export default function ProductBundles() {
 
               <div className="space-y-4">
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-black text-main">{t("productBundles.bundleName")}</span>
+                  <span className="text-xs font-black text-content">{t("productBundles.bundleName")}</span>
                   <Input
                     value={formData.name_ar}
                     onChange={(e) => setFormData((p: any) => ({ ...p, name_ar: e.target.value }))}
                     placeholder={t("productBundles.bundleNamePlaceholder")}
-                    className="h-12 rounded-xl font-bold border-border bg-card"
+                    className="h-12 rounded-xl font-bold border-line bg-raised"
                   />
                 </label>
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-black text-main">{t("productBundles.bundleDesc")}</span>
+                  <span className="text-xs font-black text-content">{t("productBundles.bundleDesc")}</span>
                   <textarea
                     value={formData.description_ar}
                     onChange={(e) => setFormData((p: any) => ({ ...p, description_ar: e.target.value }))}
-                    className="w-full min-h-28 p-4 rounded-xl border border-border bg-card font-bold text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+                    className="w-full min-h-28 p-4 rounded-xl border border-line bg-raised font-bold text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
                     placeholder={t("productBundles.bundleDescPlaceholder")}
                   />
                 </label>
@@ -585,24 +585,24 @@ export default function ProductBundles() {
                 other page happened to leave — usually none.
               */}
               <div className="space-y-3">
-                <span className="text-[10px] font-black text-muted uppercase tracking-widest">{t("productBundles.validityPeriod")}</span>
+                <span className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("productBundles.validityPeriod")}</span>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-black text-main">{t("productBundles.fromDate")}</span>
+                    <span className="text-xs font-black text-content">{t("productBundles.fromDate")}</span>
                     <Input
                       type="date"
                       value={formData.startDate}
                       onChange={(e) => setFormData((p: any) => ({ ...p, startDate: e.target.value }))}
-                      className="h-12 rounded-xl font-bold border-border bg-card"
+                      className="h-12 rounded-xl font-bold border-line bg-raised"
                     />
                   </label>
                   <label className="block space-y-1.5">
-                    <span className="text-xs font-black text-main">{t("productBundles.toDate")}</span>
+                    <span className="text-xs font-black text-content">{t("productBundles.toDate")}</span>
                     <Input
                       type="date"
                       value={formData.endDate}
                       onChange={(e) => setFormData((p: any) => ({ ...p, endDate: e.target.value }))}
-                      className="h-12 rounded-xl font-bold border-border bg-card"
+                      className="h-12 rounded-xl font-bold border-line bg-raised"
                     />
                   </label>
                 </div>
@@ -615,13 +615,13 @@ export default function ProductBundles() {
                 <h4 className="font-black text-success flex items-center gap-2 text-sm">
                   <Tag size={16} /> {t("productBundles.pricing")}
                 </h4>
-                <div className="flex items-center justify-between bg-card p-3.5 rounded-xl border border-border">
-                  <span className="text-xs font-black text-muted">{t("productBundles.totalPrice")}</span>
-                  <span className="text-base font-black text-main tabular-nums">{formatCurrency(totalPrice)}</span>
+                <div className="flex items-center justify-between bg-raised p-3.5 rounded-xl border border-line">
+                  <span className="text-xs font-black text-content-secondary">{t("productBundles.totalPrice")}</span>
+                  <span className="text-base font-black text-content tabular-nums">{formatCurrency(totalPrice)}</span>
                 </div>
                 <label className="block space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-main">{t("productBundles.proposedPrice")}</span>
+                    <span className="text-xs font-black text-content">{t("productBundles.proposedPrice")}</span>
                     {discountPreview !== null && (
                       <Badge variant="success" className="rounded-full font-black text-[10px]">{t("productBundles.discount", { discount: discountPreview })}</Badge>
                     )}
@@ -634,38 +634,38 @@ export default function ProductBundles() {
                       value={formData.offer_price}
                       onChange={(e) => setFormData((p: any) => ({ ...p, offer_price: e.target.value }))}
                       className={cn(
-                        "h-14 rounded-xl font-black text-xl tabular-nums ps-14 pe-4 bg-card",
-                        isPriceInvalid ? "border-danger focus:border-danger text-danger" : "border-border focus:border-primary",
+                        "h-14 rounded-xl font-black text-xl tabular-nums ps-14 pe-4 bg-raised",
+                        isPriceInvalid ? "border-danger focus:border-danger text-danger" : "border-line focus:border-primary",
                       )}
                       placeholder="0.00"
                     />
-                    <div className={cn("absolute left-4 top-1/2 -translate-y-1/2 font-black text-sm", isPriceInvalid ? "text-danger" : "text-muted")}>{currencyLabel()}</div>
+                    <div className={cn("absolute left-4 top-1/2 -translate-y-1/2 font-black text-sm", isPriceInvalid ? "text-danger" : "text-content-secondary")}>{currencyLabel()}</div>
                   </div>
                   {isPriceInvalid && <p className="text-[11px] font-bold text-danger">{t("productBundles.priceExceedsMsg", { total: formatCurrency(totalPrice) })}</p>}
                   {!isPriceInvalid && !isPriceEmpty && totalPrice === 0 && (
-                    <p className="text-[11px] font-bold text-muted">{t("productBundles.noProductsHint")}</p>
+                    <p className="text-[11px] font-bold text-content-secondary">{t("productBundles.noProductsHint")}</p>
                   )}
                 </label>
               </div>
 
               {/* quick stats inside modal */}
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-soft border border-border p-3 flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-lg bg-card border border-border flex items-center justify-center text-muted">
+                <div className="rounded-xl bg-sunken border border-line p-3 flex items-center gap-2.5">
+                  <div className="h-8 w-8 rounded-lg bg-raised border border-line flex items-center justify-center text-content-secondary">
                     <Package size={14} />
                   </div>
                   <div>
-                    <div className="text-[10px] font-black text-muted uppercase">{t("productBundles.products")}</div>
-                    <div className="text-sm font-black text-main tabular-nums">{formatNumber(formData.products.length)}</div>
+                    <div className="text-[10px] font-black text-content-secondary uppercase">{t("productBundles.products")}</div>
+                    <div className="text-sm font-black text-content tabular-nums">{formatNumber(formData.products.length)}</div>
                   </div>
                 </div>
-                <div className="rounded-xl bg-soft border border-border p-3 flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-lg bg-card border border-border flex items-center justify-center text-primary">
+                <div className="rounded-xl bg-sunken border border-line p-3 flex items-center gap-2.5">
+                  <div className="h-8 w-8 rounded-lg bg-raised border border-line flex items-center justify-center text-primary">
                     <Tag size={14} />
                   </div>
                   <div>
-                    <div className="text-[10px] font-black text-muted uppercase">{t("productBundles.value")}</div>
-                    <div className="text-sm font-black text-main tabular-nums">{formatCurrency(totalPrice)}</div>
+                    <div className="text-[10px] font-black text-content-secondary uppercase">{t("productBundles.value")}</div>
+                    <div className="text-sm font-black text-content tabular-nums">{formatCurrency(totalPrice)}</div>
                   </div>
                 </div>
               </div>
@@ -673,16 +673,16 @@ export default function ProductBundles() {
 
             {/* Left: selected + available */}
             <div className="lg:col-span-7 flex flex-col gap-6 min-h-[380px]">
-              <div className="flex-1 border border-border rounded-[1.6rem] bg-soft/40 overflow-hidden flex flex-col">
-                <div className="p-4 bg-card border-b border-border flex items-center justify-between gap-3">
+              <div className="flex-1 border border-line rounded-[1.6rem] bg-sunken/40 overflow-hidden flex flex-col">
+                <div className="p-4 bg-raised border-b border-line flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
                     <div className="h-8 w-8 rounded-xl bg-primary-soft text-primary flex items-center justify-center font-black text-xs border border-primary/10">
                       {formData.products.length}
                     </div>
-                    <span className="font-black text-main text-sm">{t("productBundles.selectedProducts")}</span>
+                    <span className="font-black text-content text-sm">{t("productBundles.selectedProducts")}</span>
                   </div>
                   {totalPrice > 0 && (
-                    <span className="hidden sm:inline text-[10px] font-black text-muted bg-soft px-3 py-1.5 rounded-full border border-border tabular-nums">
+                    <span className="hidden sm:inline text-[10px] font-black text-content-secondary bg-sunken px-3 py-1.5 rounded-full border border-line tabular-nums">
                       {t("productBundles.actualPrice", { price: formatCurrency(totalPrice) })}
                     </span>
                   )}
@@ -698,19 +698,19 @@ export default function ProductBundles() {
                           animate={{ opacity: 1, x: 0 }}
                           exit={{ opacity: 0, scale: 0.96 }}
                           key={p.product_id}
-                          className="bg-card p-3.5 rounded-2xl border border-border flex items-center justify-between gap-3 shadow-sm"
+                          className="bg-raised p-3.5 rounded-2xl border border-line flex items-center justify-between gap-3 shadow-sm"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="h-9 w-9 rounded-xl bg-soft border border-border flex items-center justify-center text-muted shrink-0">
+                            <div className="h-9 w-9 rounded-xl bg-sunken border border-line flex items-center justify-center text-content-secondary shrink-0">
                               <Package size={16} />
                             </div>
                             <div className="min-w-0">
-                              <div className="text-sm font-black text-main truncate">{p.name}</div>
-                              <div className="text-[10px] font-bold text-muted tabular-nums">{t("productBundles.unitPrice", { price: formatCurrency(p.price) })}</div>
+                              <div className="text-sm font-black text-content truncate">{p.name}</div>
+                              <div className="text-[10px] font-bold text-content-secondary tabular-nums">{t("productBundles.unitPrice", { price: formatCurrency(p.price) })}</div>
                             </div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
-                            <div className="flex items-center gap-1 bg-soft p-1 rounded-xl border border-border">
+                            <div className="flex items-center gap-1 bg-sunken p-1 rounded-xl border border-line">
                               <Button
                                 size="icon"
                                 variant="ghost"
@@ -766,8 +766,8 @@ export default function ProductBundles() {
                       ))}
                     </AnimatePresence>
                   ) : (
-                    <div className="h-full flex flex-col items-center justify-center text-muted gap-3 py-8 opacity-60">
-                      <div className="p-5 rounded-full bg-card border border-border">
+                    <div className="h-full flex flex-col items-center justify-center text-content-secondary gap-3 py-8 opacity-60">
+                      <div className="p-5 rounded-full bg-raised border border-line">
                         <Archive size={32} strokeWidth={1.4} />
                       </div>
                       <span className="text-xs font-black uppercase tracking-widest text-center max-w-[22ch]">{t("productBundles.selectProduct")}</span>
@@ -778,8 +778,8 @@ export default function ProductBundles() {
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-muted uppercase tracking-widest">{t("productBundles.availableProducts")}</span>
-                  <span className="text-[10px] font-bold text-muted tabular-nums">{t("productBundles.availableCount", { count: availableProducts.length })}</span>
+                  <span className="text-xs font-black text-content-secondary uppercase tracking-widest">{t("productBundles.availableProducts")}</span>
+                  <span className="text-[10px] font-bold text-content-secondary tabular-nums">{t("productBundles.availableCount", { count: availableProducts.length })}</span>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 max-h-56 overflow-y-auto custom-scrollbar p-1">
                   {availableProducts.length > 0 ? (
@@ -789,21 +789,21 @@ export default function ProductBundles() {
                         whileTap={{ scale: 0.98 }}
                         key={p.id}
                         onClick={() => handleAddProductToBundle(p)}
-                        className="p-3.5 text-right rounded-2xl border border-border bg-card hover:bg-soft hover:border-primary/20 transition-all shadow-sm hover:shadow-md group flex flex-col gap-2 min-h-[84px]"
+                        className="p-3.5 text-right rounded-2xl border border-line bg-raised hover:bg-sunken hover:border-primary/20 transition-all shadow-sm hover:shadow-md group flex flex-col gap-2 min-h-[84px]"
                       >
-                        <div className="text-[11px] font-black text-main line-clamp-2 leading-tight group-hover:text-primary transition-colors min-h-[28px]">
+                        <div className="text-[11px] font-black text-content line-clamp-2 leading-tight group-hover:text-primary transition-colors min-h-[28px]">
                           {p.name}
                         </div>
                         <div className="flex items-center justify-between mt-auto gap-2">
                           <span className="text-[10px] font-black text-success tabular-nums truncate">{formatCurrency(p.sell_price)}</span>
-                          <span className="h-6 w-6 rounded-lg bg-soft border border-border text-muted flex items-center justify-center group-hover:bg-primary group-hover:text-white group-hover:border-primary transition-all shrink-0">
+                          <span className="h-6 w-6 rounded-lg bg-sunken border border-line text-content-secondary flex items-center justify-center group-hover:bg-primary group-hover:text-white group-hover:border-primary transition-all shrink-0">
                             <Plus size={12} strokeWidth={3} />
                           </span>
                         </div>
                       </motion.button>
                     ))
                   ) : (
-                    <div className="col-span-full py-8 flex flex-col items-center gap-2 text-muted">
+                    <div className="col-span-full py-8 flex flex-col items-center gap-2 text-content-secondary">
                       <CheckCircle2 size={20} />
                       <span className="text-xs font-bold">{t("productBundles.allAdded")}</span>
                     </div>
@@ -818,13 +818,13 @@ export default function ProductBundles() {
               */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-muted uppercase tracking-widest">{t("productBundles.serviceIncluded")}</span>
-                  <span className="text-[10px] font-bold text-muted tabular-nums">
+                  <span className="text-xs font-black text-content-secondary uppercase tracking-widest">{t("productBundles.serviceIncluded")}</span>
+                  <span className="text-[10px] font-bold text-content-secondary tabular-nums">
                     {t("productBundles.selectedCount", { count: formData.serviceIds.length })}
                   </span>
                 </div>
                 {services.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto custom-scrollbar p-1 border border-border rounded-2xl">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto custom-scrollbar p-1 border border-line rounded-2xl">
                     {services.map((s: any) => {
                       const selected = formData.serviceIds.includes(s.id);
                       return (
@@ -834,7 +834,7 @@ export default function ProductBundles() {
                             "flex items-center justify-between gap-3 p-3 rounded-xl border cursor-pointer transition-colors",
                             selected
                               ? "bg-primary-soft border-primary/30"
-                              : "bg-card border-border hover:border-primary/20",
+                              : "bg-raised border-line hover:border-primary/20",
                           )}
                         >
                           <span className="min-w-0">
@@ -854,22 +854,22 @@ export default function ProductBundles() {
                     })}
                   </div>
                 ) : (
-                  <p className="text-xs font-bold text-muted">{t("productBundles.noServices")}</p>
+                  <p className="text-xs font-bold text-content-secondary">{t("productBundles.noServices")}</p>
                 )}
-                <p className="text-[10px] font-bold leading-relaxed text-muted">
+                <p className="text-[10px] font-bold leading-relaxed text-content-secondary">
                   {t("productBundles.validationError")}
                 </p>
               </div>
             </div>
           </div>
 
-          <DialogFooter className="p-6 sm:p-8 border-t border-border bg-soft/30 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 shrink-0">
+          <DialogFooter className="p-6 sm:p-8 border-t border-line bg-sunken/30 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 shrink-0">
             <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
               <label className="flex items-center gap-2.5 cursor-pointer group">
                 <div
                   className={cn(
                     "h-5 w-5 rounded-md border-2 flex items-center justify-center transition-all shrink-0",
-                    formData.is_public ? "bg-primary border-primary" : "bg-card border-border",
+                    formData.is_public ? "bg-primary border-primary" : "bg-raised border-line",
                   )}
                 >
                   {formData.is_public && <CheckCircle2 size={12} className="text-white" />}
@@ -880,7 +880,7 @@ export default function ProductBundles() {
                   checked={!!formData.is_public}
                   onChange={(e) => setFormData((p: any) => ({ ...p, is_public: e.target.checked }))}
                 />
-                <span className="text-xs font-black text-main group-hover:text-primary transition-colors flex items-center gap-1">
+                <span className="text-xs font-black text-content group-hover:text-primary transition-colors flex items-center gap-1">
                   <Globe size={12} /> {t("productBundles.publishInWebsite")}
                 </span>
               </label>
@@ -888,7 +888,7 @@ export default function ProductBundles() {
                 <div
                   className={cn(
                     "h-5 w-5 rounded-md border-2 flex items-center justify-center transition-all shrink-0",
-                    formData.is_active ? "bg-success border-success" : "bg-card border-border",
+                    formData.is_active ? "bg-success border-success" : "bg-raised border-line",
                   )}
                 >
                   {formData.is_active && <CheckCircle2 size={12} className="text-white" />}
@@ -899,7 +899,7 @@ export default function ProductBundles() {
                   checked={!!formData.is_active}
                   onChange={(e) => setFormData((p: any) => ({ ...p, is_active: e.target.checked }))}
                 />
-                <span className="text-xs font-black text-main group-hover:text-success transition-colors flex items-center gap-1">
+                <span className="text-xs font-black text-content group-hover:text-success transition-colors flex items-center gap-1">
                   {formData.is_active ? <Eye size={12} /> : <Archive size={12} />} {formData.is_active ? t("productBundles.active") : t("productBundles.inactive")}
                 </span>
               </label>
@@ -909,7 +909,7 @@ export default function ProductBundles() {
               <Button
                 variant="ghost"
                 onClick={() => setIsModalOpen(false)}
-                className="flex-1 sm:flex-none h-11 px-6 rounded-xl font-black border border-transparent hover:border-border bg-card"
+                className="flex-1 sm:flex-none h-11 px-6 rounded-xl font-black border border-transparent hover:border-line bg-raised"
               >
                 {t("productBundles.cancel")}
               </Button>

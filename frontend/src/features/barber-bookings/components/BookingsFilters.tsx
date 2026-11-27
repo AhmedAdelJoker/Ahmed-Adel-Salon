@@ -20,12 +20,12 @@ export const BookingsFilters = ({
   setStatusFilter,
 }: BookingsFiltersProps) => {
   return (
-    <div className="rounded-2xl border border-border bg-card p-3 shadow-soft">
+    <div className="rounded-2xl border border-line bg-raised p-3 shadow-soft">
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
           <Search
             size={14}
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted/60"
+            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary/60"
           />
           <Input
             value={searchTerm}
@@ -39,12 +39,12 @@ export const BookingsFilters = ({
             type="date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
-            className="h-10 rounded-xl border border-border bg-soft px-3 text-xs font-bold"
+            className="h-10 rounded-xl border border-line bg-sunken px-3 text-xs font-bold"
           />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-10 rounded-xl border border-border bg-soft px-2 text-xs font-bold"
+            className="h-10 rounded-xl border border-line bg-sunken px-2 text-xs font-bold"
           >
             <option value="all">كل الحالات</option>
             <option value="waiting">في الانتظار</option>

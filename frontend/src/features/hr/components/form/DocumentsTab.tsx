@@ -34,10 +34,10 @@ export default function DocumentsTab({
                 <Archive size={32} />
               </div>
               <div className="flex-1 text-center md:text-start">
-                <h3 className="text-xl font-black text-main">
+                <h3 className="text-xl font-black text-content">
                    {t("hr.digitalVault")}
                 </h3>
-                <p className="text-xs font-bold text-muted mt-1">
+                <p className="text-xs font-bold text-content-secondary mt-1">
                    {t("hr.digitalVaultDesc")}
 
                 </p>
@@ -100,20 +100,20 @@ export default function DocumentsTab({
                 employeeDocs.map((doc: DocumentRecord) => (
                   <div
                     key={doc.id}
-                    className="group flex items-center justify-between p-5 rounded-[2rem] bg-card border border-border hover:border-accent/40 hover:shadow-xl hover:shadow-accent/5 transition-all"
+                    className="group flex items-center justify-between p-5 rounded-[2rem] bg-raised border border-line hover:border-accent/40 hover:shadow-xl hover:shadow-accent/5 transition-all"
                   >
                     <div className="flex items-center gap-5">
-                      <div className="h-12 w-12 rounded-xl bg-soft text-muted flex items-center justify-center group-hover:bg-accent/5 group-hover:text-accent transition-colors">
+                      <div className="h-12 w-12 rounded-xl bg-sunken text-content-secondary flex items-center justify-center group-hover:bg-accent/5 group-hover:text-accent transition-colors">
                         <FileText size={24} />
                       </div>
                       <div>
-                        <div className="text-sm font-black text-main">
+                        <div className="text-sm font-black text-content">
                           {(doc as DocumentRecord).title || ""}
                         </div>
                         <div className="flex items-center gap-3 mt-1">
                           <Badge
                             variant="outline"
-                            className="rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest border-border text-muted"
+                            className="rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest border-line text-content-secondary"
                           >
                             {(doc as DocumentRecord).file_type || "OTHER"}
                           </Badge>
@@ -141,7 +141,7 @@ export default function DocumentsTab({
                         onClick={() =>
                           window.open(`${staticURL}${doc.file_url}`, "_blank")
                         }
-                        className="h-10 w-10 rounded-xl text-muted hover:bg-accent/5 hover:text-accent"
+                        className="h-10 w-10 rounded-xl text-content-secondary hover:bg-accent/5 hover:text-accent"
                       >
                         <Eye size={18} />
                       </Button>
@@ -159,7 +159,7 @@ export default function DocumentsTab({
                             }
                           }
                         }}
-                        className="h-10 w-10 rounded-xl text-muted hover:bg-danger-soft hover:text-danger"
+                        className="h-10 w-10 rounded-xl text-content-secondary hover:bg-danger-soft hover:text-danger"
                       >
                         <Trash2 size={18} />
                       </Button>

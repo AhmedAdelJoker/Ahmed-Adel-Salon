@@ -142,11 +142,11 @@ export const CheckoutTotals = ({
   const methodLabel = (id: string) => t(`payments.${id}`);
 
   return (
-    <div className="sticky bottom-0 z-20 shrink-0 space-y-3 border-t border-border/60 bg-card p-3 sm:p-4">
+    <div className="sticky bottom-0 z-20 shrink-0 space-y-3 border-t border-line/60 bg-raised p-3 sm:p-4">
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[10px] font-bold text-muted">
+        <div className="flex items-center justify-between text-[10px] font-bold text-content-secondary">
           <span>{t("totals.subtotal")}</span>
-          <span className="font-black tabular-nums text-main">
+          <span className="font-black tabular-nums text-content">
             {formatCurrency(subtotal)}
           </span>
         </div>
@@ -154,11 +154,11 @@ export const CheckoutTotals = ({
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="pos-discount"
-            className="text-[10px] font-bold text-muted"
+            className="text-[10px] font-bold text-content-secondary"
           >
             {t("totals.discount")}
           </label>
-          <div className="flex items-center gap-1 rounded-lg border border-border/60 bg-soft/50 px-2 py-0.5 focus-within:border-primary/50">
+          <div className="flex items-center gap-1 rounded-lg border border-line/60 bg-sunken/50 px-2 py-0.5 focus-within:border-primary/50">
             <input
               id="pos-discount"
               type="number"
@@ -167,9 +167,9 @@ export const CheckoutTotals = ({
               value={discount}
               onChange={(event) => handleDiscountChange(event.target.value)}
               aria-label={t("totals.discount_amount")}
-              className="h-8 w-14 bg-transparent text-end text-xs font-black tabular-nums text-main outline-none touch-target"
+              className="h-8 w-14 bg-transparent text-end text-xs font-black tabular-nums text-content outline-none touch-target"
             />
-            <span className="text-[9px] font-black text-muted">
+            <span className="text-[9px] font-black text-content-secondary">
               {currencyLabel()}
             </span>
           </div>
@@ -194,7 +194,7 @@ export const CheckoutTotals = ({
         )}
 
         {taxRate > 0 && (
-          <div className="flex items-center justify-between text-muted">
+          <div className="flex items-center justify-between text-content-secondary">
             <span className="text-[10px] font-black">
               {t("totals.tax", {
                 rate: taxRate > 1 ? taxRate : (taxRate * 100).toFixed(0),
@@ -206,8 +206,8 @@ export const CheckoutTotals = ({
           </div>
         )}
 
-        <div className="flex items-baseline justify-between border-t border-border/50 pt-2">
-          <span className="text-[10px] font-black uppercase tracking-widest text-muted">
+        <div className="flex items-baseline justify-between border-t border-line/50 pt-2">
+          <span className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
             {t("totals.total")}
           </span>
           <span className="text-2xl font-black tabular-nums tracking-tight text-primary">
@@ -222,7 +222,7 @@ export const CheckoutTotals = ({
           <div className="space-y-1">
             <label
               htmlFor="pos-cash-received"
-              className="text-[10px] font-bold text-muted"
+              className="text-[10px] font-bold text-content-secondary"
             >
               {t("totals.cash_received")}
             </label>
@@ -235,11 +235,11 @@ export const CheckoutTotals = ({
               value={cashReceived}
               onChange={(event) => setCashReceived(event.target.value)}
               aria-label={t("totals.cash_received")}
-              className="h-10 w-full rounded-lg border border-border/60 bg-background px-2 text-xs font-black tabular-nums text-main outline-none focus:border-primary/50 touch-target"
+              className="h-10 w-full rounded-lg border border-line/60 bg-background px-2 text-xs font-black tabular-nums text-content outline-none focus:border-primary/50 touch-target"
             />
           </div>
           <div className="space-y-1">
-            <span className="text-[10px] font-bold text-muted">
+            <span className="text-[10px] font-bold text-content-secondary">
               {t("totals.change")}
             </span>
             <div
@@ -247,7 +247,7 @@ export const CheckoutTotals = ({
                 "flex h-10 w-full items-center rounded-lg border px-2 text-xs font-black tabular-nums",
                 cashReceived && Number(cashReceived) >= finalTotal
                   ? "border-success/30 bg-success/10 text-success"
-                  : "border-border/60 bg-soft/40 text-muted",
+                  : "border-line/60 bg-sunken/40 text-content-secondary",
               )}
             >
               {cashReceived
@@ -296,7 +296,7 @@ export const CheckoutTotals = ({
                   "flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg border transition-colors touch-target",
                   isActive
                     ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                    : "border-border/60 bg-soft/30 text-muted hover:border-primary/40 hover:text-primary",
+                    : "border-line/60 bg-sunken/30 text-content-secondary hover:border-primary/40 hover:text-primary",
                 )}
               >
                 <method.icon size={14} aria-hidden="true" />
@@ -309,7 +309,7 @@ export const CheckoutTotals = ({
         </div>
 
         {isSplitPayment && (
-          <div className="space-y-2 rounded-xl border border-border/60 bg-soft/25 p-2.5">
+          <div className="space-y-2 rounded-xl border border-line/60 bg-sunken/25 p-2.5">
             {splitLines.map((line, index) => {
               const meta = SPLIT_METHODS.find(
                 (method) => method.id === line.method,
@@ -334,7 +334,7 @@ export const CheckoutTotals = ({
                   >
                     <SelectTrigger
                       aria-label={t("split.method", { n: index + 1 })}
-                      className="h-9 w-[6.5rem] shrink-0 rounded-lg border-border/60 bg-card px-2 text-[11px] font-black"
+                      className="h-9 w-[6.5rem] shrink-0 rounded-lg border-line/60 bg-raised px-2 text-[11px] font-black"
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -352,7 +352,7 @@ export const CheckoutTotals = ({
                       min="0"
                       step="0.01"
                       inputMode="decimal"
-                      className="h-9 w-full rounded-lg border border-border/60 bg-card pe-2 ps-7 text-xs font-black tabular-nums text-main outline-none focus:border-primary/50 touch-target"
+                      className="h-9 w-full rounded-lg border border-line/60 bg-raised pe-2 ps-7 text-xs font-black tabular-nums text-content outline-none focus:border-primary/50 touch-target"
                       value={line.amount}
                       onChange={(event) =>
                         updateSplitLine(index, {
@@ -363,7 +363,7 @@ export const CheckoutTotals = ({
                         label: meta ? methodLabel(meta.id) : "",
                       })}
                     />
-                    <span className="absolute start-2 top-1/2 -translate-y-1/2 text-[9px] font-black text-muted">
+                    <span className="absolute start-2 top-1/2 -translate-y-1/2 text-[9px] font-black text-content-secondary">
                       {currencyLabel()}
                     </span>
                   </div>
@@ -378,7 +378,7 @@ export const CheckoutTotals = ({
                       )
                     }
                     disabled={splitLines.length === 1}
-                    className="flex h-9 w-7 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger/10 hover:text-danger disabled:cursor-not-allowed disabled:opacity-30 touch-target"
+                    className="flex h-9 w-7 shrink-0 items-center justify-center rounded-lg text-content-secondary transition-colors hover:bg-danger/10 hover:text-danger disabled:cursor-not-allowed disabled:opacity-30 touch-target"
                   >
                     <X size={14} aria-hidden="true" />
                   </button>
@@ -396,14 +396,14 @@ export const CheckoutTotals = ({
                     { method: availableSplitMethods[0].id, amount: "0.00" },
                   ])
                 }
-                className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border/70 text-[11px] font-black text-muted transition-colors hover:border-primary/40 hover:text-primary touch-target"
+                className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line/70 text-[11px] font-black text-content-secondary transition-colors hover:border-primary/40 hover:text-primary touch-target"
               >
                 <Plus size={12} aria-hidden="true" /> {t("split.add_method")}
               </button>
             )}
 
-            <div className="flex items-center justify-between border-t border-border/40 pt-1.5">
-              <div className="text-[10px] font-bold text-muted">
+            <div className="flex items-center justify-between border-t border-line/40 pt-1.5">
+              <div className="text-[10px] font-bold text-content-secondary">
                 {t("split.remaining")}:{" "}
                 <span
                   className={cn(
@@ -441,7 +441,7 @@ export const CheckoutTotals = ({
           "group h-14 w-full rounded-xl text-base font-black shadow-lg transition-all",
           isReady
             ? "bg-primary text-primary-foreground shadow-primary/20 hover:bg-primary-strong"
-            : "cursor-not-allowed bg-soft text-muted shadow-none",
+            : "cursor-not-allowed bg-sunken text-content-secondary shadow-none",
         )}
         disabled={!isReady || isSubmitting}
         onClick={onCheckout}

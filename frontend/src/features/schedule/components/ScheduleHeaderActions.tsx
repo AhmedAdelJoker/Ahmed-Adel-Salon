@@ -45,8 +45,8 @@ export function ScheduleHeaderActions({
               className="justify-between gap-6"
               onSelect={(e) => e.preventDefault()}
             >
-              <span className="text-muted text-[10px] font-bold">{desc}</span>
-              <kbd className="px-2 py-0.5 rounded-md bg-soft border border-border/60 text-[9px] font-black tabular-nums">
+              <span className="text-content-secondary text-[10px] font-bold">{desc}</span>
+              <kbd className="px-2 py-0.5 rounded-md bg-sunken border border-line/60 text-[9px] font-black tabular-nums">
                 {k}
               </kbd>
             </DropdownMenuItem>

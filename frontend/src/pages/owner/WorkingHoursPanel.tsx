@@ -300,9 +300,9 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
   if (loadError) {
     return (
       <div className="space-y-6">
-        <div className="rounded-2xl border border-dashed border-border bg-card p-8 flex flex-col items-center gap-4 text-center">
-          <p className="text-sm font-black text-main">{t("workingHours.loadTitle")}</p>
-          <p className="text-xs font-bold text-muted max-w-md">{loadError}</p>
+        <div className="rounded-2xl border border-dashed border-line bg-raised p-8 flex flex-col items-center gap-4 text-center">
+          <p className="text-sm font-black text-content">{t("workingHours.loadTitle")}</p>
+          <p className="text-xs font-bold text-content-secondary max-w-md">{loadError}</p>
           <Button onClick={fetchHours} className="h-11 rounded-xl px-6 text-xs font-black">
             <RotateCcw size={14} className="ms-2" /> {t("workingHours.retry")}
           </Button>
@@ -452,14 +452,14 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
           noPadding
           hoverable={false}
           animate={false}
-          className="overflow-hidden border-border/60 mb-6"
+          className="overflow-hidden border-line/60 mb-6"
         >
           <div className="p-4 sm:p-5">
             <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
-              <h4 className="text-[11px] font-black uppercase tracking-widest text-muted flex items-center gap-2">
+              <h4 className="text-[11px] font-black uppercase tracking-widest text-content-secondary flex items-center gap-2">
                 <Sparkles size={14} className="text-primary" /> {t("workingHours.weekPreview")}
               </h4>
-              <span className="text-[10px] font-bold text-muted hidden sm:inline">
+              <span className="text-[10px] font-bold text-content-secondary hidden sm:inline">
                 {t("workingHours.weekPreviewHint")}
               </span>
             </div>
@@ -476,8 +476,8 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                     key={day}
                     className={cn(
                       "relative flex flex-col items-center gap-2 rounded-2xl border p-2 sm:p-3 transition-all",
-                      isToday ? "border-primary/30 bg-primary/5 shadow-sm" : "border-border bg-card",
-                      !cfg.is_open && "bg-soft/40",
+                      isToday ? "border-primary/30 bg-primary/5 shadow-sm" : "border-line bg-raised",
+                      !cfg.is_open && "bg-sunken/40",
                       err && "border-rose-200 bg-rose-50/60",
                     )}
                   >
@@ -486,7 +486,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                         {t("workingHours.todayLabel")}
                       </span>
                     )}
-                    <div className="text-[10px] font-black text-main mt-1">{dayName(day)}</div>
+                    <div className="text-[10px] font-black text-content mt-1">{dayName(day)}</div>
                     <div className="w-full flex-1 flex items-end justify-center" style={{ minHeight: 56 }}>
                       <div
                         className={cn(
@@ -495,7 +495,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                             ? overnight
                               ? "bg-indigo-500 text-white shadow-sm"
                               : "bg-primary text-white shadow-sm"
-                            : "bg-border text-muted border border-dashed",
+                            : "bg-border text-content-secondary border border-dashed",
                           err && cfg.is_open && "bg-rose-500",
                         )}
                         style={{ height: `${pct}%`, minHeight: cfg.is_open ? 28 : 22 }}
@@ -516,7 +516,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                         )}
                       </div>
                     </div>
-                    <div className="text-[9px] font-bold tabular-nums text-muted h-3">
+                    <div className="text-[9px] font-bold tabular-nums text-content-secondary h-3">
                       {cfg.is_open ? fmtDur(windowMinutes(cfg)) || "—" : "—"}
                     </div>
                     {err && (
@@ -537,11 +537,11 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
           noPadding
           hoverable={false}
           animate={false}
-          className="overflow-hidden border-border/60 mb-6"
+          className="overflow-hidden border-line/60 mb-6"
         >
           <div className="p-4 flex flex-col gap-4">
             <div className="flex flex-col gap-3">
-              <span className="text-[10px] font-black uppercase tracking-widest text-muted flex items-center gap-1.5">
+              <span className="text-[10px] font-black uppercase tracking-widest text-content-secondary flex items-center gap-1.5">
                 <Wand2 size={12} className="text-primary" /> {t("workingHours.quickTemplates")}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
@@ -550,12 +550,12 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                     key={preset.id}
                     type="button"
                     onClick={() => confirmPreset(preset.id)}
-                    className="group flex flex-col items-start gap-0.5 rounded-xl border border-border bg-card px-3 py-2.5 text-right transition-all hover:border-primary/40 hover:bg-primary-soft/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    className="group flex flex-col items-start gap-0.5 rounded-xl border border-line bg-raised px-3 py-2.5 text-right transition-all hover:border-primary/40 hover:bg-primary-soft/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   >
-                    <span className="text-[11px] font-black text-main group-hover:text-primary transition-colors">
+                    <span className="text-[11px] font-black text-content group-hover:text-primary transition-colors">
                       {presetLabel(preset.id)}
                     </span>
-                    <span className="text-[9px] font-bold text-muted leading-snug">
+                    <span className="text-[9px] font-bold text-content-secondary leading-snug">
                       {presetDesc(preset.id)}
                     </span>
                   </button>
@@ -563,19 +563,19 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
               </div>
             </div>
 
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-t border-border/60 pt-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-t border-line/60 pt-4">
               <div className="flex items-center gap-2 w-full lg:w-auto">
-                <div className="flex items-center gap-2 flex-1 lg:flex-none bg-soft rounded-xl border border-border p-1">
+                <div className="flex items-center gap-2 flex-1 lg:flex-none bg-sunken rounded-xl border border-line p-1">
                   <label
                     htmlFor="working-hours-copy-source"
-                    className="text-[10px] font-black text-muted px-2 whitespace-nowrap"
+                    className="text-[10px] font-black text-content-secondary px-2 whitespace-nowrap"
                   >
                     {t("workingHours.copyFromLabel")}
                   </label>
                   <Select value={applySource} onValueChange={(v) => setApplySource(v as DayKey)}>
                     <SelectTrigger
                       id="working-hours-copy-source"
-                      className="h-8 flex-1 min-w-[160px] rounded-lg bg-card border-border text-[11px] font-black"
+                      className="h-8 flex-1 min-w-[160px] rounded-lg bg-raised border-line text-[11px] font-black"
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -597,7 +597,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                   </Button>
                 </div>
               </div>
-              <p className="text-[10px] font-bold text-muted leading-relaxed lg:text-left">
+              <p className="text-[10px] font-bold text-content-secondary leading-relaxed lg:text-left">
                 {t("workingHours.templatesNote")}
               </p>
             </div>
@@ -618,7 +618,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                   key={day}
                   className={cn(
                     "p-4 sm:p-5 flex flex-col gap-4 transition-colors",
-                    cfg.is_open ? "bg-card" : "bg-soft/20",
+                    cfg.is_open ? "bg-raised" : "bg-sunken/20",
                     isToday && "ring-1 ring-primary/15 ring-inset",
                     err && "bg-rose-50/40",
                   )}
@@ -630,7 +630,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                           "h-12 w-12 rounded-2xl flex items-center justify-center font-black text-sm shrink-0 border shadow-sm transition-colors",
                           cfg.is_open
                             ? "bg-primary text-white border-primary"
-                            : "bg-soft text-muted border-border",
+                            : "bg-sunken text-content-secondary border-line",
                           isToday && cfg.is_open && "ring-2 ring-primary/20",
                         )}
                       >
@@ -638,7 +638,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-black text-main">{dayName(day)}</span>
+                          <span className="text-sm font-black text-content">{dayName(day)}</span>
                           {isToday && (
                             <Badge variant="primary" className="h-5 text-[9px] px-2">
                               {t("workingHours.todayLabel")}
@@ -649,7 +649,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                               "inline-flex items-center gap-1 h-5 rounded-full border px-2 text-[9px] font-black",
                               cfg.is_open
                                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : "bg-soft text-muted border-border",
+                                : "bg-sunken text-content-secondary border-line",
                             )}
                           >
                             <span
@@ -671,7 +671,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] font-bold text-muted mt-1 tabular-nums">
+                        <div className="text-[10px] font-bold text-content-secondary mt-1 tabular-nums">
                           {cfg.is_open
                             ? `${range} — ${dur}`
                             : t("workingHours.weeklyOff")}
@@ -684,12 +684,12 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                         <motion.div
                           initial={{ opacity: 0, scale: 0.98 }}
                           animate={{ opacity: 1, scale: 1 }}
-                          className="flex items-center gap-2 sm:gap-3 bg-soft/50 rounded-2xl border border-border p-2 sm:p-3"
+                          className="flex items-center gap-2 sm:gap-3 bg-sunken/50 rounded-2xl border border-line p-2 sm:p-3"
                         >
                           <div className="flex-1 sm:flex-none space-y-1">
                             <label
                               htmlFor={`open-${day}`}
-                              className="text-[9px] font-black text-muted uppercase tracking-widest me-1 block"
+                              className="text-[9px] font-black text-content-secondary uppercase tracking-widest me-1 block"
                             >
                               {t("workingHours.openLabel")}
                             </label>
@@ -702,16 +702,16 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                               aria-invalid={Boolean(err)}
                               aria-describedby={err ? `err-${day}` : undefined}
                               className={cn(
-                                "h-10 rounded-xl bg-card border-border font-black text-xs w-full sm:w-32 tabular-nums",
+                                "h-10 rounded-xl bg-raised border-line font-black text-xs w-full sm:w-32 tabular-nums",
                                 err && "border-rose-300 focus-visible:ring-rose-200",
                               )}
                             />
                           </div>
-                          <div className="text-muted font-black text-xs mt-5 hidden sm:block">—</div>
+                          <div className="text-content-secondary font-black text-xs mt-5 hidden sm:block">—</div>
                           <div className="flex-1 sm:flex-none space-y-1">
                             <label
                               htmlFor={`close-${day}`}
-                              className="text-[9px] font-black text-muted uppercase tracking-widest me-1 flex items-center gap-1"
+                              className="text-[9px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1"
                             >
                               {t("workingHours.closeLabel")}
                               {overnight && (
@@ -727,19 +727,19 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                               aria-invalid={Boolean(err)}
                               aria-describedby={err ? `err-${day}` : undefined}
                               className={cn(
-                                "h-10 rounded-xl bg-card border-border font-black text-xs w-full sm:w-32 tabular-nums",
+                                "h-10 rounded-xl bg-raised border-line font-black text-xs w-full sm:w-32 tabular-nums",
                                 err && "border-rose-300 focus-visible:ring-rose-200",
                               )}
                             />
                           </div>
                         </motion.div>
                       ) : (
-                        <div className="hidden sm:flex h-10 items-center rounded-xl bg-soft border border-dashed border-border px-4 text-[11px] font-black text-muted">
+                        <div className="hidden sm:flex h-10 items-center rounded-xl bg-sunken border border-dashed border-line px-4 text-[11px] font-black text-content-secondary">
                           {t("workingHours.closedNoSlots")}
                         </div>
                       )}
 
-                      <div className="flex items-center justify-between sm:justify-end gap-2 sm:pe-4 sm:border-r border-border bg-card sm:bg-transparent rounded-xl sm:rounded-none border sm:border-0 p-2 sm:p-0">
+                      <div className="flex items-center justify-between sm:justify-end gap-2 sm:pe-4 sm:border-r border-line bg-raised sm:bg-transparent rounded-xl sm:rounded-none border sm:border-0 p-2 sm:p-0">
                         <div className="flex items-center gap-2">
                           <Button
                             variant="ghost"
@@ -747,7 +747,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                             onClick={() => confirmCopyAll(day)}
                             title={t("workingHours.copyAllTitle", { day: dayName(day) })}
                             aria-label={t("workingHours.copyAllAria", { day: dayName(day) })}
-                            className="h-8 w-8 p-0 rounded-xl border border-border bg-card hover:bg-soft"
+                            className="h-8 w-8 p-0 rounded-xl border border-line bg-raised hover:bg-sunken"
                           >
                             <Copy size={14} />
                           </Button>
@@ -757,14 +757,14 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                             onClick={() => handleResetDay(day)}
                             title={t("workingHours.resetDayTitle")}
                             aria-label={t("workingHours.resetDayAria", { day: dayName(day) })}
-                            className="h-8 w-8 p-0 rounded-xl border border-border bg-card hover:bg-soft"
+                            className="h-8 w-8 p-0 rounded-xl border border-line bg-raised hover:bg-sunken"
                           >
                             <RotateCcw size={14} />
                           </Button>
                         </div>
                         <div className="h-6 w-px bg-border hidden sm:block" />
                         <div className="flex items-center gap-2">
-                          <span className={cn("text-[11px] font-black", cfg.is_open ? "text-primary" : "text-muted")}>
+                          <span className={cn("text-[11px] font-black", cfg.is_open ? "text-primary" : "text-content-secondary")}>
                             {cfg.is_open ? t("workingHours.open") : t("workingHours.closed")}
                           </span>
                           <Switch
@@ -798,13 +798,13 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
             "rounded-2xl border p-4 flex gap-3 transition-colors",
             isDirty
               ? "border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-200"
-              : "border-border bg-soft/30 text-muted",
+              : "border-line bg-sunken/30 text-content-secondary",
           )}
         >
           <div
             className={cn(
               "h-9 w-9 rounded-xl flex items-center justify-center shrink-0 border",
-              isDirty ? "bg-amber-500 text-white border-amber-500" : "bg-card text-muted border-border",
+              isDirty ? "bg-amber-500 text-white border-amber-500" : "bg-raised text-content-secondary border-line",
             )}
           >
             {isDirty ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
@@ -819,7 +819,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
           </div>
         </div>
 
-        <p className="text-center text-[10px] font-bold text-muted">
+        <p className="text-center text-[10px] font-bold text-content-secondary">
           {t("workingHours.tip")}
         </p>
       </ContentPanel>
@@ -881,11 +881,11 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
       noPadding
       hoverable={false}
       animate={false}
-      className="overflow-hidden border-border/60 mb-6"
+      className="overflow-hidden border-line/60 mb-6"
     >
       <div className="p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h4 className="text-[11px] font-black uppercase tracking-widest text-muted flex items-center gap-2">
+          <h4 className="text-[11px] font-black uppercase tracking-widest text-content-secondary flex items-center gap-2">
             <CalendarRange size={14} className="text-primary" /> {t("workingHours.weekTimeline")}
           </h4>
           <div className="flex flex-wrap items-center gap-2">
@@ -906,7 +906,7 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
 
         <div className="relative">
           <div
-            className="relative h-11 w-full overflow-hidden rounded-xl border border-border bg-soft/40"
+            className="relative h-11 w-full overflow-hidden rounded-xl border border-line bg-sunken/40"
             role="img"
             aria-label={t("workingHours.coverageAria", { pct: coverage })}
           >
@@ -949,7 +949,7 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
             )}
           </div>
 
-          <div className="mt-1.5 grid grid-cols-7 text-center text-[8px] font-black text-muted">
+          <div className="mt-1.5 grid grid-cols-7 text-center text-[8px] font-black text-content-secondary">
             {WORKING_HOURS_DAYS.map((day) => (
               <span key={day} className={cn(day === todayKey && "text-primary")}>
                 {dayShort(day)}
@@ -958,7 +958,7 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
           </div>
         </div>
 
-        <p className="text-[10px] font-bold text-muted leading-relaxed">
+        <p className="text-[10px] font-bold text-content-secondary leading-relaxed">
           {t("workingHours.timelineNote")}
         </p>
       </div>

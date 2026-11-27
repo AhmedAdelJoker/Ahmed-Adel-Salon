@@ -139,8 +139,8 @@ function CustomersInner() {
       />
 
         {isSomeSelected && (
-          <div className="p-4 bg-soft border border-border/40 rounded-xl flex items-center justify-between">
-            <span className="font-bold text-main">
+          <div className="p-4 bg-sunken border border-line/40 rounded-xl flex items-center justify-between">
+            <span className="font-bold text-content">
               {t("bulk.selected", { count: selectedIds.size })}
             </span>
             <div className="flex items-center gap-2">
@@ -192,7 +192,7 @@ function CustomersInner() {
         }}
       />
 
-      <Card className="overflow-hidden border-none bg-transparent shadow-none lg:border lg:bg-card lg:shadow-sm">
+      <Card className="overflow-hidden border-none bg-transparent shadow-none lg:border lg:bg-raised lg:shadow-sm">
         {/* Table View */}
         {viewMode === "table" && (
           <CustomerTable

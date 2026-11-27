@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
  */
 export function CashboxSkeleton() {
   const { t } = useTranslation("owner");
-  const block = "animate-pulse rounded-xl border border-line-subtle bg-sunken";
+  const block = "animate-pulse rounded-xl border border-line bg-sunken";
 
   return (
     <div role="status" aria-busy="true" aria-label={t("inventory.loading")} className="flex flex-col gap-5 sm:gap-6">
@@ -22,15 +22,15 @@ export function CashboxSkeleton() {
 
       <div className={`${block} h-8 w-full`} />
       <div className={`${block} h-12 w-full`} />
-      <div className="h-64 animate-pulse rounded-3xl border border-line-subtle bg-sunken" />
+      <div className="h-64 animate-pulse rounded-3xl border border-line bg-sunken" />
 
-      <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-line-subtle bg-raised sm:grid-cols-4">
+      <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-line bg-raised sm:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className={`${block} m-3 h-24 border-0`} />
         ))}
       </div>
 
-      <div className="h-72 animate-pulse rounded-3xl border border-line-subtle bg-sunken" />
+      <div className="h-72 animate-pulse rounded-3xl border border-line bg-sunken" />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
         <div className={`${block} h-72 xl:col-span-3`} />

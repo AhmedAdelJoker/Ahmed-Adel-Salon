@@ -166,11 +166,11 @@ const BarberClients = () => {
         />
 
         {/* Search */}
-        <div className="rounded-2xl border border-border bg-card p-3 shadow-soft">
+        <div className="rounded-2xl border border-line bg-raised p-3 shadow-soft">
           <div className="relative flex-1 max-w-md">
             <Search
               size={14}
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted/60"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary/60"
             />
             <Input
               value={searchTerm}
@@ -187,7 +187,7 @@ const BarberClients = () => {
             [...Array(6)].map((_, i) => (
               <div
                 key={i}
-                className="h-40 rounded-xl bg-card border border-border animate-pulse"
+                className="h-40 rounded-xl bg-raised border border-line animate-pulse"
               />
             ))
           ) : filteredClients.length === 0 ? (
@@ -199,7 +199,7 @@ const BarberClients = () => {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.03 }}
-                className="rounded-xl border border-border bg-card p-4 shadow-soft hover:shadow-premium transition-all"
+                className="rounded-xl border border-line bg-raised p-4 shadow-soft hover:shadow-premium transition-all"
               >
                 <div className="flex items-start gap-3">
                   <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -207,7 +207,7 @@ const BarberClients = () => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <p className="text-sm font-black text-main truncate">
+                      <p className="text-sm font-black text-content truncate">
                         {client.name}
                       </p>
                       {canEditClients && (
@@ -222,7 +222,7 @@ const BarberClients = () => {
                         </Button>
                       )}
                     </div>
-                    <p className="text-[10px] font-bold text-muted mt-0.5">
+                    <p className="text-[10px] font-bold text-content-secondary mt-0.5">
                       {client.phone}
                     </p>
                     <div className="flex items-center gap-2 mt-2">
@@ -235,13 +235,13 @@ const BarberClients = () => {
                         </Badge>
                       )}
                       {client.total_visits > 0 && (
-                        <span className="text-[9px] font-bold text-muted flex items-center gap-1">
+                        <span className="text-[9px] font-bold text-content-secondary flex items-center gap-1">
                           <Star size={10} /> {client.total_visits} زيارة
                         </span>
                       )}
                     </div>
                     {client.notes && (
-                      <p className="text-[9px] font-bold text-muted mt-2 line-clamp-1">
+                      <p className="text-[9px] font-bold text-content-secondary mt-2 line-clamp-1">
                         {client.notes}
                       </p>
                     )}
@@ -263,7 +263,7 @@ const BarberClients = () => {
             </DialogHeader>
             <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   الاسم *
                 </label>
                 <Input
@@ -276,7 +276,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   الهاتف *
                 </label>
                 <Input
@@ -289,7 +289,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   الإيميل
                 </label>
                 <Input
@@ -303,7 +303,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   الخدمة المفضلة
                 </label>
                 <Select
@@ -325,7 +325,7 @@ const BarberClients = () => {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   الموعد المفضل
                 </label>
                 <Input
@@ -338,7 +338,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   تاريخ الميلاد
                 </label>
                 <Input
@@ -351,7 +351,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   ملاحظات
                 </label>
                 <Textarea

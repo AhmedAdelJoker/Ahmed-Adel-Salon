@@ -33,7 +33,7 @@ export const PremiumCard = ({
   const content = (
     <div
       className={cn(
-        "relative rounded-premium border border-border bg-card shadow-soft transition-all duration-300 overflow-hidden",
+        "relative rounded-premium border border-line bg-raised shadow-soft transition-all duration-300 overflow-hidden",
         hoverable && "hover:shadow-premium",
         !noPadding && "p-6",
         className,
@@ -92,11 +92,11 @@ export const PageHeader = ({
           </div>
         )}
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-main">
+          <h1 className="text-2xl font-extrabold tracking-tight text-content">
             {title}
           </h1>
           {subtitle && (
-            <p className="text-sm font-medium text-muted">{subtitle}</p>
+            <p className="text-sm font-medium text-content-secondary">{subtitle}</p>
           )}
         </div>
       </div>
@@ -136,7 +136,7 @@ export const StatCard = ({
     warning: "bg-warning-soft text-warning border-warning/10",
     danger: "bg-danger-soft text-danger border-danger/10",
     info: "bg-info-soft text-info border-info/10",
-    secondary: "bg-soft text-muted border-border",
+    secondary: "bg-sunken text-content-secondary border-line",
   };
 
   return (
@@ -145,14 +145,14 @@ export const StatCard = ({
       className={cn("group border-s-4", variants[variant] || variants.primary)}
     >
       <div className="flex items-center gap-3 sm:gap-4">
-        <div className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-card shadow-sm transition-transform group-hover:scale-105 border border-border/30">
+        <div className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-raised shadow-sm transition-transform group-hover:scale-105 border border-line/30">
           {Icon && <Icon size={20} />}
         </div>
         <div className="min-w-0 flex-1 overflow-hidden">
           <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest opacity-60 truncate mb-0.5">
             {label}
           </div>
-          <div className="text-lg sm:text-xl lg:text-2xl font-black tracking-tight text-main tabular-nums truncate leading-none">
+          <div className="text-lg sm:text-xl lg:text-2xl font-black tracking-tight text-content tabular-nums truncate leading-none">
             {value}
           </div>
         </div>
@@ -164,7 +164,7 @@ export const StatCard = ({
                 ? "bg-success-soft text-success border border-success/20"
                 : trend === "negative"
                 ? "bg-danger-soft text-danger border border-danger/20"
-                : "bg-soft text-muted",
+                : "bg-sunken text-content-secondary",
             )}
           >
             {trend === "positive" ? (
@@ -205,15 +205,15 @@ export const ContentPanel = ({
   return (
     <div className={cn("content-panel overflow-hidden", className)}>
       {(title || actions) && (
-        <div className="flex flex-col gap-4 border-b border-border/50 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 border-b border-line/50 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             {title && (
-              <h3 className="text-lg font-black tracking-tight text-main">
+              <h3 className="text-lg font-black tracking-tight text-content">
                 {title}
               </h3>
             )}
             {subtitle && (
-              <p className="text-[10px] font-bold text-muted uppercase tracking-wider mt-1">
+              <p className="text-[10px] font-bold text-content-secondary uppercase tracking-wider mt-1">
                 {subtitle}
               </p>
             )}
@@ -243,20 +243,20 @@ export const SkeletonCard = ({ variant = "stats", height = 200, className }: Ske
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className={cn("rounded-premium border border-border bg-card shadow-soft p-6 group", className)}
+        className={cn("rounded-premium border border-line bg-raised shadow-soft p-6 group", className)}
       >
         <div className="flex items-center gap-4">
-          <div className={cn("flex h-11 w-11 items-center justify-center rounded-lg bg-card shadow-sm border border-border/30", pulse)} />
+          <div className={cn("flex h-11 w-11 items-center justify-center rounded-lg bg-raised shadow-sm border border-line/30", pulse)} />
           <div className="min-w-0 flex-1">
             <div className={cn("text-[10px] font-bold uppercase tracking-widest opacity-50 truncate h-4 w-3/4 mb-2", pulse)} />
-            <div className={cn("text-xl font-extrabold tracking-tight text-main tabular-nums h-8 w-1/2", pulse)} />
+            <div className={cn("text-xl font-extrabold tracking-tight text-content tabular-nums h-8 w-1/2", pulse)} />
           </div>
         </div>
       </motion.div>
     ),
     chart: (
-      <div className={cn("h-full w-full rounded-premium border border-border bg-card shadow-soft", className)}>
-        <div className="h-10 w-1/3 mx-auto my-6 rounded border border-border/50 bg-soft/50" />
+      <div className={cn("h-full w-full rounded-premium border border-line bg-raised shadow-soft", className)}>
+        <div className="h-10 w-1/3 mx-auto my-6 rounded border border-line/50 bg-sunken/50" />
         <div className={cn("h-full w-full p-6", pulse)} />
       </div>
     ),
@@ -264,12 +264,12 @@ export const SkeletonCard = ({ variant = "stats", height = 200, className }: Ske
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className={cn("rounded-premium border border-border bg-card shadow-soft p-6 space-y-4", className)}
+        className={cn("rounded-premium border border-line bg-raised shadow-soft p-6 space-y-4", className)}
       >
-        <div className={cn("h-8 w-1/4 rounded border border-border/50 bg-soft/50", pulse)} />
-        <div className={cn("h-6 w-full rounded border border-border/50 bg-soft/50", pulse)} />
-        <div className={cn("h-6 w-2/3 rounded border border-border/50 bg-soft/50", pulse)} />
-        <div className={cn("h-6 w-1/2 rounded border border-border/50 bg-soft/50", pulse)} />
+        <div className={cn("h-8 w-1/4 rounded border border-line/50 bg-sunken/50", pulse)} />
+        <div className={cn("h-6 w-full rounded border border-line/50 bg-sunken/50", pulse)} />
+        <div className={cn("h-6 w-2/3 rounded border border-line/50 bg-sunken/50", pulse)} />
+        <div className={cn("h-6 w-1/2 rounded border border-line/50 bg-sunken/50", pulse)} />
       </motion.div>
     ),
   };

@@ -118,7 +118,7 @@ export function CashboxTable({ rows, onView, onPrint }: Props) {
                   </button>
                 </div>
                 {row.notes && (
-                  <p className="mt-2 line-clamp-2 rounded-xl border border-line-subtle bg-sunken p-2 text-xs font-bold text-content-secondary">
+                  <p className="mt-2 line-clamp-2 rounded-xl border border-line bg-sunken p-2 text-xs font-bold text-content-secondary">
                     {row.notes}
                   </p>
                 )}

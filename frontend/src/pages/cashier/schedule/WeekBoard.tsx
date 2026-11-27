@@ -101,20 +101,20 @@ const WeekBoard = memo(function WeekBoard({
                 "rounded-2xl p-4 flex flex-col gap-3 min-h-[420px] lg:min-h-[480px] transition-all",
                 isToday
                   ? "bg-accent/5 ring-2 ring-accent/20 shadow-premium"
-                  : "bg-soft/40 border border-border/60",
+                  : "bg-sunken/40 border border-line/60",
               )}
             >
               <div className="text-center space-y-0.5">
                 <p
                   className={cn(
                     "text-[11px] font-black uppercase tracking-widest",
-                    isToday ? "text-accent" : "text-muted",
+                    isToday ? "text-accent" : "text-content-secondary",
                   )}
                 >
                   {day.label}
                 </p>
-                <p className="text-lg font-black text-main">{day.shortLabel}</p>
-                <p className="text-[9px] font-bold text-muted">
+                <p className="text-lg font-black text-content">{day.shortLabel}</p>
+                <p className="text-[9px] font-bold text-content-secondary">
                   {countLabel}
                 </p>
               </div>
@@ -122,7 +122,7 @@ const WeekBoard = memo(function WeekBoard({
               <div className="flex-1 space-y-2.5 overflow-y-auto custom-scrollbar pe-0.5">
                 {dayAppts.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center opacity-30">
-                    <CalendarDays size={32} className="text-muted" />
+                    <CalendarDays size={32} className="text-content-secondary" />
                     <p className="text-[10px] font-bold mt-2">
                       {t("weekBoard.noAppointments")}
                     </p>
@@ -142,13 +142,13 @@ const WeekBoard = memo(function WeekBoard({
                             onOpenDetails?.(appt);
                           }
                         }}
-                        className="p-3.5 bg-card rounded-2xl shadow-sm border border-border/60 space-y-2.5 hover:shadow-md hover:border-accent/30 transition-all group relative overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                        className="p-3.5 bg-raised rounded-2xl shadow-sm border border-line/60 space-y-2.5 hover:shadow-md hover:border-accent/30 transition-all group relative overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                       >
                         {appt.booking_source === "online" && (
                           <div className="absolute top-0 left-0 w-1 h-full bg-sky-500" />
                         )}
                         <div className="flex justify-between items-start gap-2 min-w-0">
-                          <p className="text-xs font-black text-main truncate">
+                          <p className="text-xs font-black text-content truncate">
                             {appt.customer_name || t("appointmentCard.unknownCustomer")}
                           </p>
                           <span className="text-[10px] font-black text-accent bg-accent/5 px-2 py-0.5 rounded-lg tabular-nums shrink-0">
@@ -170,7 +170,7 @@ const WeekBoard = memo(function WeekBoard({
                           >
                             {i18n.t("schedule:" + status.label)}
                           </Badge>
-                          <p className="text-[9px] font-bold text-muted truncate max-w-[90px]">
+                          <p className="text-[9px] font-bold text-content-secondary truncate max-w-[90px]">
                             {appt.barber_name || appt.employee_name || "—"}
                           </p>
                         </div>

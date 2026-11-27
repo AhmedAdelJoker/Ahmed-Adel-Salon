@@ -87,10 +87,10 @@ export function ImagePicker({
 
   return (
     <div className={`space-y-2 ${className ?? ""}`}>
-      <label className="text-xs font-black text-main">{label}</label>
+      <label className="text-xs font-black text-content">{label}</label>
       <div className="flex items-center gap-4">
         <div
-          className={`relative ${aspect} w-28 shrink-0 overflow-hidden rounded-2xl border border-border bg-soft`}
+          className={`relative ${aspect} w-28 shrink-0 overflow-hidden rounded-2xl border border-line bg-sunken`}
         >
           {showPreview ? (
             <img
@@ -100,7 +100,7 @@ export function ImagePicker({
               onError={() => setFailed(true)}
             />
           ) : (
-            <div className="grid h-full w-full place-items-center text-muted">
+            <div className="grid h-full w-full place-items-center text-content-secondary">
               <ImagePlus size={22} aria-hidden="true" />
             </div>
           )}
@@ -129,7 +129,7 @@ export function ImagePicker({
                 variant="ghost"
                 size="icon"
                 aria-label="إزالة الصورة"
-                className="h-9 w-9 rounded-xl text-muted hover:text-rose-500"
+                className="h-9 w-9 rounded-xl text-content-secondary hover:text-rose-500"
                 onClick={() => {
                   onChange("");
                   setFailed(false);
@@ -139,7 +139,7 @@ export function ImagePicker({
               </Button>
             ) : null}
           </div>
-          <p className="text-[10px] font-bold leading-relaxed text-muted">
+          <p className="text-[10px] font-bold leading-relaxed text-content-secondary">
             PNG أو JPG أو WEBP، بحد أقصى 5 ميجابايت.
           </p>
         </div>

@@ -56,10 +56,10 @@ const BarberDashboard = () => {
               <Scissors className="text-inverse w-7 h-7" />
             </div>
             <div>
-              <h1 className="text-2xl font-black text-main tracking-tight">
+              <h1 className="text-2xl font-black text-content tracking-tight">
                 مرحباً، {user?.full_name || "حلاق"} 👋
               </h1>
-              <p className="text-sm text-muted font-bold">لوحة التحكم الخاصة بك - تابع أداءك وإدارة عملك</p>
+              <p className="text-sm text-content-secondary font-bold">لوحة التحكم الخاصة بك - تابع أداءك وإدارة عملك</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -81,7 +81,7 @@ const BarberDashboard = () => {
 
         {/* Main Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-card border border-border p-1">
+          <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-raised border border-line p-1">
             <TabsTrigger
               value="queue"
               className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"

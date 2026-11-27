@@ -122,28 +122,28 @@ export default function ReviewTab({
                   className="animate-bounce"
                 />
               </div>
-              <h3 className="text-2xl font-black text-main">
+              <h3 className="text-2xl font-black text-content">
                  {t("hr.reviewTitle")}
               </h3>
-              <p className="text-sm font-bold text-muted">
+              <p className="text-sm font-bold text-content-secondary">
                  {t("hr.reviewDesc")}
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="rounded-3xl border border-border bg-soft/30 p-6 space-y-4">
-                <h4 className="text-xs font-black text-muted uppercase tracking-[0.2em] border-b border-border pb-2">
+              <div className="rounded-3xl border border-line bg-sunken/30 p-6 space-y-4">
+                <h4 className="text-xs font-black text-content-secondary uppercase tracking-[0.2em] border-b border-line pb-2">
                    {t("hr.identityWork")}
                 </h4>
                 <div className="space-y-3">
                   <div className="flex justify-between">
-                    <span className="text-xs font-bold text-muted">{t("hr.nameLabel")}</span>
-                    <span className="text-xs font-black text-main">
+                    <span className="text-xs font-bold text-content-secondary">{t("hr.nameLabel")}</span>
+                    <span className="text-xs font-black text-content">
                       {formData.fullName}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-xs font-bold text-muted">
+                    <span className="text-xs font-bold text-content-secondary">
                        {t("hr.jobTitleLabel")}
                     </span>
                     <Badge
@@ -154,20 +154,20 @@ export default function ReviewTab({
                     </Badge>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-xs font-bold text-muted">
+                    <span className="text-xs font-bold text-content-secondary">
                        {t("hr.phoneLabel")}
                     </span>
-                    <span className="text-xs font-black text-main" dir="ltr">
+                    <span className="text-xs font-black text-content" dir="ltr">
                       {formData.phonePrimary}
                     </span>
                   </div>
                   {formData.email ? (
                     <div className="flex justify-between gap-4">
-                      <span className="text-xs font-bold text-muted shrink-0">
+                      <span className="text-xs font-bold text-content-secondary shrink-0">
                          {t("hr.emailLabel")}
                       </span>
                       <span
-                        className="text-xs font-black text-main truncate"
+                        className="text-xs font-black text-content truncate"
                         dir="ltr"
                         title={String(formData.email)}
                       >
@@ -183,37 +183,37 @@ export default function ReviewTab({
                   */}
                   {formData.nationalId ? (
                     <div className="flex justify-between gap-4">
-                      <span className="text-xs font-bold text-muted shrink-0">
+                      <span className="text-xs font-bold text-content-secondary shrink-0">
                          {t("hr.nationalIdLabel")}
                       </span>
-                      <span className="text-xs font-black text-main" dir="ltr">
+                      <span className="text-xs font-black text-content" dir="ltr">
                         {String(formData.nationalId)}
                       </span>
                     </div>
                   ) : null}
                   {formData.birthDate ? (
                     <div className="flex justify-between gap-4">
-                      <span className="text-xs font-bold text-muted shrink-0">
+                      <span className="text-xs font-bold text-content-secondary shrink-0">
                          {t("hr.birthDateLabel")}
                       </span>
-                      <span className="text-xs font-black text-main">
+                      <span className="text-xs font-black text-content">
                         {formatReviewDate(formData.birthDate, locale)}
                       </span>
                     </div>
                   ) : null}
                   <div className="flex justify-between gap-4">
-                    <span className="text-xs font-bold text-muted shrink-0">
+                    <span className="text-xs font-bold text-content-secondary shrink-0">
                        {t("hr.hireDateLabel")}
                     </span>
-                    <span className="text-xs font-black text-main">
+                    <span className="text-xs font-black text-content">
                       {formatReviewDate(formData.hireDate, locale) || "—"}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-xs font-bold text-muted">
+                    <span className="text-xs font-bold text-content-secondary">
                        {t("hr.contractTypeLabel")}
                     </span>
-                    <span className="text-xs font-black text-main">
+                    <span className="text-xs font-black text-content">
                       {employmentTypeLabel(formData.employmentType, t)}
                     </span>
                   </div>
@@ -224,13 +224,13 @@ export default function ReviewTab({
                   */}
                   {contractEnd && contractEnd.imminent && (
                     <div className="flex justify-between gap-4">
-                      <span className="text-xs font-bold text-muted shrink-0">
+                      <span className="text-xs font-bold text-content-secondary shrink-0">
                          {t("hr.contractEndLabel")}
                       </span>
                       <span
                         className={cn(
                           "text-xs font-black",
-                          contractEnd.imminent ? "text-warning" : "text-main",
+                          contractEnd.imminent ? "text-warning" : "text-content",
                         )}
                       >
                         {contractEnd.text}
@@ -239,10 +239,10 @@ export default function ReviewTab({
                   )}
                   {formData.department ? (
                     <div className="flex justify-between gap-4">
-                      <span className="text-xs font-bold text-muted shrink-0">
+                      <span className="text-xs font-bold text-content-secondary shrink-0">
                          {t("hr.departmentLabel")}
                       </span>
-                      <span className="text-xs font-black text-main truncate">
+                      <span className="text-xs font-black text-content truncate">
                         {formData.department}
                       </span>
                     </div>
@@ -250,13 +250,13 @@ export default function ReviewTab({
                 </div>
               </div>
 
-              <div className="rounded-3xl border border-border bg-soft/30 p-6 space-y-4">
-                <h4 className="text-xs font-black text-muted uppercase tracking-[0.2em] border-b border-border pb-2">
+              <div className="rounded-3xl border border-line bg-sunken/30 p-6 space-y-4">
+                <h4 className="text-xs font-black text-content-secondary uppercase tracking-[0.2em] border-b border-line pb-2">
                    {t("hr.financialStructure")}
                 </h4>
                 <div className="space-y-3">
                   <div className="flex justify-between">
-                    <span className="text-xs font-bold text-muted">
+                    <span className="text-xs font-bold text-content-secondary">
                        {t("hr.baseSalaryLabel")}
                     </span>
                     <span className="text-xs font-black text-success">
@@ -268,28 +268,28 @@ export default function ReviewTab({
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-xs font-bold text-muted">
+                    <span className="text-xs font-bold text-content-secondary">
                        {t("hr.commissionLabel2")}
                     </span>
-                    <span className="text-xs font-black text-main">
+                    <span className="text-xs font-black text-content">
                       {formData.commissionRate}%
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-xs font-bold text-muted">
+                    <span className="text-xs font-bold text-content-secondary">
                        {t("hr.paymentMethodLabel")}
                     </span>
-                    <span className="text-xs font-black text-main uppercase">
+                    <span className="text-xs font-black text-content uppercase">
                       {formData.paymentMethod}
                     </span>
                   </div>
                   {String(formData.paymentMethod ?? "") === "wallet" &&
                   formData.walletNumber ? (
                     <div className="flex justify-between gap-4">
-                      <span className="text-xs font-bold text-muted shrink-0">
+                      <span className="text-xs font-bold text-content-secondary shrink-0">
                          {t("hr.walletNumberLabel")}
                       </span>
-                      <span className="text-xs font-black text-main" dir="ltr">
+                      <span className="text-xs font-black text-content" dir="ltr">
                         {String(formData.walletNumber)}
                       </span>
                     </div>
@@ -297,11 +297,11 @@ export default function ReviewTab({
                   {String(formData.paymentMethod ?? "") === "bank" &&
                   formData.bankAccount ? (
                     <div className="flex justify-between gap-4">
-                      <span className="text-xs font-bold text-muted shrink-0">
+                      <span className="text-xs font-bold text-content-secondary shrink-0">
                          {t("hr.bankAccountLabel")}
                       </span>
                       <span
-                        className="text-xs font-black text-main truncate"
+                        className="text-xs font-black text-content truncate"
                         dir="ltr"
                         title={String(formData.bankAccount)}
                       >
@@ -321,21 +321,21 @@ export default function ReviewTab({
                 omitted the actual decision.
               */}
               {serviceSummary && (
-                <div className="rounded-3xl border border-border bg-soft/30 p-6 space-y-4">
-                  <h4 className="text-xs font-black text-muted uppercase tracking-[0.2em] border-b border-border pb-2">
+                <div className="rounded-3xl border border-line bg-sunken/30 p-6 space-y-4">
+                  <h4 className="text-xs font-black text-content-secondary uppercase tracking-[0.2em] border-b border-line pb-2">
                      {t("hr.qualifications")}
                   </h4>
                   <div className="space-y-3">
                     <div className="flex justify-between gap-4">
-                      <span className="text-xs font-bold text-muted shrink-0">
+                      <span className="text-xs font-bold text-content-secondary shrink-0">
                          {t("hr.registeredServices")}
                       </span>
-                      <span className="text-xs font-black text-main">
+                      <span className="text-xs font-black text-content">
                          {t("hr.servicesCount", {"count": serviceSummary.count})}
                       </span>
                     </div>
                     {serviceSummary.names.length > 0 && (
-                      <p className="text-[11px] font-bold leading-relaxed text-muted">
+                      <p className="text-[11px] font-bold leading-relaxed text-content-secondary">
                         {serviceSummary.names.join(", ")}
                       </p>
                     )}
@@ -344,29 +344,29 @@ export default function ReviewTab({
               )}
 
               {formData.assistantOfBarberId ? (
-                <div className="rounded-3xl border border-border bg-soft/30 p-6 space-y-4">
-                  <h4 className="text-xs font-black text-muted uppercase tracking-[0.2em] border-b border-border pb-2">
+                <div className="rounded-3xl border border-line bg-sunken/30 p-6 space-y-4">
+                  <h4 className="text-xs font-black text-content-secondary uppercase tracking-[0.2em] border-b border-line pb-2">
                      {t("hr.assistantSystem")}
                   </h4>
                   <div className="space-y-3">
                     <div className="flex justify-between gap-4">
-                      <span className="text-xs font-bold text-muted shrink-0">
+                      <span className="text-xs font-bold text-content-secondary shrink-0">
                          {t("hr.assistantLinkedTo")}
                       </span>
-                      <span className="text-xs font-black text-main" dir="ltr">
+                      <span className="text-xs font-black text-content" dir="ltr">
                         {formData.assistantOfBarberId}
                       </span>
                     </div>
                     <div className="flex justify-between gap-4">
-                      <span className="text-xs font-bold text-muted shrink-0">
+                      <span className="text-xs font-bold text-content-secondary shrink-0">
                          {t("hr.receivesCommission")}
                       </span>
-                      <span className="text-xs font-black text-main">
+                      <span className="text-xs font-black text-content">
                          {formData.receivesCommission ? t("hr.yes") : t("hr.no")}
                       </span>
                     </div>
                     {assistantTaskNames.length > 0 && (
-                      <p className="text-[11px] font-bold leading-relaxed text-muted">
+                      <p className="text-[11px] font-bold leading-relaxed text-content-secondary">
                          {t("hr.tasks")} {assistantTaskNames.join(", ")}
                       </p>
                     )}
@@ -378,32 +378,32 @@ export default function ReviewTab({
                 POS and booking visibility decide whether this person shows up
                 to customers at all. Worth seeing on the last screen.
               */}
-              <div className="rounded-3xl border border-border bg-soft/30 p-6 space-y-4">
-                <h4 className="text-xs font-black text-muted uppercase tracking-[0.2em] border-b border-border pb-2">
+              <div className="rounded-3xl border border-line bg-sunken/30 p-6 space-y-4">
+                <h4 className="text-xs font-black text-content-secondary uppercase tracking-[0.2em] border-b border-line pb-2">
                    {t("hr.visibilityStatus")}
                 </h4>
                 <div className="space-y-3">
                   <div className="flex justify-between">
-                    <span className="text-xs font-bold text-muted">
+                    <span className="text-xs font-bold text-content-secondary">
                        {t("hr.inPos")}
                     </span>
-                    <span className="text-xs font-black text-main">
+                    <span className="text-xs font-black text-content">
                        {formData.showInPos === false ? t("hr.hidden") : t("hr.visible")}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-xs font-bold text-muted">
+                    <span className="text-xs font-bold text-content-secondary">
                        {t("hr.inBooking")}
                     </span>
-                    <span className="text-xs font-black text-main">
+                    <span className="text-xs font-black text-content">
                        {formData.showInBooking === false ? t("hr.hidden") : t("hr.visible")}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-xs font-bold text-muted">
+                    <span className="text-xs font-bold text-content-secondary">
                        {t("hr.status")}
                     </span>
-                    <span className="text-xs font-black text-main">
+                    <span className="text-xs font-black text-content">
                       {formData.status || "active"}
                     </span>
                   </div>
@@ -417,10 +417,10 @@ export default function ReviewTab({
                       <ShieldCheck size={24} />
                     </div>
                     <div>
-                      <h4 className="text-sm font-black text-main">
+                      <h4 className="text-sm font-black text-content">
                          {t("hr.systemAccountReady")}
                       </h4>
-                      <p className="text-xs font-bold text-muted">
+                      <p className="text-xs font-bold text-content-secondary">
                          {t("hr.usernameLabel")}{" "}
                         <span className="font-black text-accent">
                           {formData.username}
@@ -454,7 +454,7 @@ export default function ReviewTab({
             the desktop sidebar, so on a phone the way to finish the form was a
             button in a column that was not on screen.
           */}
-          <div className="pt-8 border-t border-border">
+          <div className="pt-8 border-t border-line">
             <Button
               onClick={onSubmit}
               disabled={isActionLoading}
@@ -469,7 +469,7 @@ export default function ReviewTab({
                   : t("hr.approveNew")
               }
             </Button>
-            <p className="mt-3 text-center text-[11px] font-bold leading-relaxed text-muted">
+            <p className="mt-3 text-center text-[11px] font-bold leading-relaxed text-content-secondary">
                {t("hr.approveNote")}
             </p>
           </div>

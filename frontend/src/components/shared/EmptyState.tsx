@@ -81,7 +81,7 @@ const SIZES: Record<
     message: "text-[11px]",
   },
   board: {
-    wrap: "h-32 sm:h-40 p-4 sm:p-6 border-2 border-dashed border-border/40 rounded-2xl sm:rounded-3xl bg-soft/30",
+    wrap: "h-32 sm:h-40 p-4 sm:p-6 border-2 border-dashed border-line/40 rounded-2xl sm:rounded-3xl bg-sunken/30",
     iconWrap: "w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl",
     icon: 20,
     title: "text-xs sm:text-sm",
@@ -131,7 +131,7 @@ export function EmptyState({
       <div
         aria-hidden="true"
         className={cn(
-          "flex shrink-0 items-center justify-center bg-soft text-muted",
+          "flex shrink-0 items-center justify-center bg-sunken text-content-secondary",
           size.iconWrap,
         )}
       >
@@ -145,9 +145,9 @@ export function EmptyState({
       </div>
 
       <div className="max-w-md space-y-1">
-        <h3 className={cn("font-black text-main", size.title)}>{title}</h3>
+        <h3 className={cn("font-black text-content", size.title)}>{title}</h3>
         {message ? (
-          <p className={cn("font-bold text-muted leading-relaxed", size.message)}>
+          <p className={cn("font-bold text-content-secondary leading-relaxed", size.message)}>
             {message}
           </p>
         ) : null}

@@ -296,9 +296,9 @@ export default function ActivityLogs() {
         <PremiumCard className="p-5" hoverable={false} animate={false}>
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[10px] font-black tracking-widest text-muted uppercase">إجمالي السجلات في النطاق</div>
-              <div className="text-2xl font-black tabular-nums text-main mt-1">{formatNumber(totalCount)}</div>
-              <div className="text-[11px] font-bold text-muted mt-1">يعكس الفلاتر الحالية</div>
+              <div className="text-[10px] font-black tracking-widest text-content-secondary uppercase">إجمالي السجلات في النطاق</div>
+              <div className="text-2xl font-black tabular-nums text-content mt-1">{formatNumber(totalCount)}</div>
+              <div className="text-[11px] font-bold text-content-secondary mt-1">يعكس الفلاتر الحالية</div>
             </div>
             <div className="h-11 w-11 rounded-2xl bg-primary/10 border border-primary/10 flex items-center justify-center text-primary shrink-0">
               <ClipboardList size={20} />
@@ -308,13 +308,13 @@ export default function ActivityLogs() {
         <PremiumCard className="p-5" hoverable={false} animate={false}>
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[10px] font-black tracking-widest text-muted uppercase">نتائج الصفحة الحالية</div>
-              <div className="text-2xl font-black tabular-nums text-main mt-1">{formatNumber(logs.length)}</div>
-              <div className="text-[11px] font-bold text-muted mt-1">
+              <div className="text-[10px] font-black tracking-widest text-content-secondary uppercase">نتائج الصفحة الحالية</div>
+              <div className="text-2xl font-black tabular-nums text-content mt-1">{formatNumber(logs.length)}</div>
+              <div className="text-[11px] font-bold text-content-secondary mt-1">
                 صفحة {formatNumber(page)} من {formatNumber(totalPages)}
               </div>
             </div>
-            <div className="h-11 w-11 rounded-2xl bg-soft border border-border flex items-center justify-center text-muted shrink-0">
+            <div className="h-11 w-11 rounded-2xl bg-sunken border border-line flex items-center justify-center text-content-secondary shrink-0">
               <Activity size={20} />
             </div>
           </div>
@@ -325,7 +325,7 @@ export default function ActivityLogs() {
       <PremiumCard className="p-4 sm:p-5 print:hidden" hoverable={false} animate={false}>
         <div className="flex items-center gap-2 mb-3">
           <ShieldCheck size={14} className="text-primary" />
-          <span className="text-[11px] font-black tracking-widest text-muted uppercase">فلاتر السجل</span>
+          <span className="text-[11px] font-black tracking-widest text-content-secondary uppercase">فلاتر السجل</span>
           {hasActiveFilters && (
             <Button variant="ghost" size="sm" onClick={handleReset} className="me-auto h-8 gap-1 rounded-xl text-xs font-black">
               <RotateCcw size={12} /> إعادة ضبط
@@ -334,23 +334,23 @@ export default function ActivityLogs() {
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]">
           <div className="space-y-1.5">
-            <label htmlFor="activity-search" className="text-[10px] font-black tracking-widest text-muted uppercase">
+            <label htmlFor="activity-search" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
               بحث
             </label>
             <div className="relative">
-              <Search size={14} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted" />
+              <Search size={14} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-content-secondary" />
               <Input
                 id="activity-search"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="ابحث بالإجراء، الكيان، أو الوصف..."
                 aria-label="بحث في سجل النشاط"
-                className="h-11 pe-10 rounded-xl bg-soft border-border font-bold"
+                className="h-11 pe-10 rounded-xl bg-sunken border-line font-bold"
               />
             </div>
           </div>
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black tracking-widest text-muted uppercase">الإجراء</label>
+            <label className="text-[10px] font-black tracking-widest text-content-secondary uppercase">الإجراء</label>
             <Select
               value={actionFilter}
               onValueChange={(v) => {
@@ -358,7 +358,7 @@ export default function ActivityLogs() {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-11 rounded-xl bg-soft border-border font-bold">
+              <SelectTrigger className="h-11 rounded-xl bg-sunken border-line font-bold">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -371,7 +371,7 @@ export default function ActivityLogs() {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black tracking-widest text-muted uppercase">الكيان</label>
+            <label className="text-[10px] font-black tracking-widest text-content-secondary uppercase">الكيان</label>
             <Select
               value={entityFilter}
               onValueChange={(v) => {
@@ -379,7 +379,7 @@ export default function ActivityLogs() {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-11 rounded-xl bg-soft border-border font-bold">
+              <SelectTrigger className="h-11 rounded-xl bg-sunken border-line font-bold">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -392,7 +392,7 @@ export default function ActivityLogs() {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="activity-from" className="text-[10px] font-black tracking-widest text-muted uppercase">
+            <label htmlFor="activity-from" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
               من تاريخ
             </label>
             <Input
@@ -405,11 +405,11 @@ export default function ActivityLogs() {
                 setPage(1);
               }}
               aria-label="من تاريخ"
-              className="h-11 rounded-xl bg-soft border-border font-bold"
+              className="h-11 rounded-xl bg-sunken border-line font-bold"
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="activity-to" className="text-[10px] font-black tracking-widest text-muted uppercase">
+            <label htmlFor="activity-to" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
               إلى تاريخ
             </label>
             <Input
@@ -422,11 +422,11 @@ export default function ActivityLogs() {
                 setPage(1);
               }}
               aria-label="إلى تاريخ"
-              className="h-11 rounded-xl bg-soft border-border font-bold"
+              className="h-11 rounded-xl bg-sunken border-line font-bold"
             />
           </div>
         </div>
-        <div className="mt-3 flex items-center gap-2 text-[11px] font-bold text-muted">
+        <div className="mt-3 flex items-center gap-2 text-[11px] font-bold text-content-secondary">
           <span className="tabular-nums">
             {formatNumber(totalCount)} سجل في النطاق
           </span>
@@ -442,8 +442,8 @@ export default function ActivityLogs() {
               <AlertTriangle size={22} />
             </div>
             <div>
-              <p className="text-sm font-black text-main">تعذر تحميل سجل النشاط</p>
-              <p className="text-xs font-bold text-muted mt-1 max-w-md">{loadError}</p>
+              <p className="text-sm font-black text-content">تعذر تحميل سجل النشاط</p>
+              <p className="text-xs font-bold text-content-secondary mt-1 max-w-md">{loadError}</p>
             </div>
             <Button onClick={() => fetchLogs()} loading={loading} className="h-11 rounded-xl px-6 text-xs font-black">
               <RefreshCw size={14} className="ms-1.5" /> إعادة المحاولة
@@ -455,47 +455,47 @@ export default function ActivityLogs() {
           {/* Desktop table */}
           <div className="hidden lg:block overflow-x-auto custom-scrollbar">
             <Table>
-              <TableHeader className="bg-soft/30">
-                <TableRow className="hover:bg-transparent border-border/40 h-12">
-                  <TableHead className="font-black text-muted px-5 text-right text-[10px] tracking-widest whitespace-nowrap">
+              <TableHeader className="bg-sunken/30">
+                <TableRow className="hover:bg-transparent border-line/40 h-12">
+                  <TableHead className="font-black text-content-secondary px-5 text-right text-[10px] tracking-widest whitespace-nowrap">
                     المستخدم
                   </TableHead>
-                  <TableHead className="font-black text-muted text-right text-[10px] tracking-widest whitespace-nowrap">
+                  <TableHead className="font-black text-content-secondary text-right text-[10px] tracking-widest whitespace-nowrap">
                     الإجراء
                   </TableHead>
-                  <TableHead className="font-black text-muted text-right text-[10px] tracking-widest whitespace-nowrap">
+                  <TableHead className="font-black text-content-secondary text-right text-[10px] tracking-widest whitespace-nowrap">
                     الكيان
                   </TableHead>
-                  <TableHead className="font-black text-muted text-right text-[10px] tracking-widest">الوصف</TableHead>
-                  <TableHead className="font-black text-muted text-right text-[10px] tracking-widest whitespace-nowrap">
+                  <TableHead className="font-black text-content-secondary text-right text-[10px] tracking-widest">الوصف</TableHead>
+                  <TableHead className="font-black text-content-secondary text-right text-[10px] tracking-widest whitespace-nowrap">
                     التوقيت
                   </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {logs.map((log: any) => (
-                  <TableRow key={log.id} className="border-border/40 hover:bg-soft/30">
+                  <TableRow key={log.id} className="border-line/40 hover:bg-sunken/30">
                     <TableCell className="px-5 py-4 max-w-[180px]">
-                      <span className="font-bold text-main text-sm truncate block" title={String(log.user_name || "مستخدم النظام")}>
+                      <span className="font-bold text-content text-sm truncate block" title={String(log.user_name || "مستخدم النظام")}>
                         {log.user_name || "مستخدم النظام"}
                       </span>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      <Badge variant="outline" className="rounded-full border-border bg-soft px-2.5 py-1 text-[11px] font-black">
+                      <Badge variant="outline" className="rounded-full border-line bg-sunken px-2.5 py-1 text-[11px] font-black">
                         {formatAction(log.action)}
                       </Badge>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      <span className="inline-flex rounded-full bg-soft border border-border px-2.5 py-1 text-[11px] font-bold text-muted">
+                      <span className="inline-flex rounded-full bg-sunken border border-line px-2.5 py-1 text-[11px] font-bold text-content-secondary">
                         {formatEntity(log.entity_type)}
                       </span>
                     </TableCell>
                     <TableCell className="max-w-[420px]">
-                      <span className="block truncate text-sm font-bold text-main" title={String(log.description || "لا يوجد وصف إضافي")}>
+                      <span className="block truncate text-sm font-bold text-content" title={String(log.description || "لا يوجد وصف إضافي")}>
                         {log.description || "لا يوجد وصف إضافي"}
                       </span>
                     </TableCell>
-                    <TableCell className="whitespace-nowrap text-xs font-bold tabular-nums text-muted" title={log.created_at ? formatDateTime(log.created_at) : ""}>
+                    <TableCell className="whitespace-nowrap text-xs font-bold tabular-nums text-content-secondary" title={log.created_at ? formatDateTime(log.created_at) : ""}>
                       {log.created_at ? formatDateTime(log.created_at) : "—"}
                     </TableCell>
                   </TableRow>
@@ -533,13 +533,13 @@ export default function ActivityLogs() {
               />
             ) : (
               logs.map((log: any) => (
-                <div key={log.id} className="rounded-2xl border border-border bg-card p-4 space-y-3">
+                <div key={log.id} className="rounded-2xl border border-line bg-raised p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-sm font-black text-main truncate" title={String(log.user_name || "مستخدم النظام")}>
+                      <div className="text-sm font-black text-content truncate" title={String(log.user_name || "مستخدم النظام")}>
                         {log.user_name || "مستخدم النظام"}
                       </div>
-                      <div className="text-[11px] font-bold text-muted tabular-nums mt-0.5">
+                      <div className="text-[11px] font-bold text-content-secondary tabular-nums mt-0.5">
                         {log.created_at ? formatDateTime(log.created_at) : "—"}
                       </div>
                     </div>
@@ -548,11 +548,11 @@ export default function ActivityLogs() {
                     </Badge>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex rounded-full bg-soft border px-2.5 py-1 text-[11px] font-bold text-muted">
+                    <span className="inline-flex rounded-full bg-sunken border px-2.5 py-1 text-[11px] font-bold text-content-secondary">
                       {formatEntity(log.entity_type)}
                     </span>
                   </div>
-                  <p className="text-sm font-bold leading-relaxed text-main line-clamp-3" title={String(log.description || "")}>
+                  <p className="text-sm font-bold leading-relaxed text-content line-clamp-3" title={String(log.description || "")}>
                     {log.description || "لا يوجد وصف إضافي"}
                   </p>
                 </div>
@@ -568,14 +568,14 @@ export default function ActivityLogs() {
               total: totalCount,
             });
             return (
-              <div className="border-t border-border bg-soft/30 print:hidden">
+              <div className="border-t border-line bg-sunken/30 print:hidden">
                 <Pagination
                   paginator={paginator}
                   onPageChange={(p) => setPage(p)}
                   showSizeChanger={false}
                   locale="ar"
                 />
-                <div className="px-3 pb-2 text-center text-[10px] font-bold text-muted">
+                <div className="px-3 pb-2 text-center text-[10px] font-bold text-content-secondary">
                   عرض {formatNumber(logs.length)} من أصل {formatNumber(totalCount)} سجل • صفحة {formatNumber(page)} / {formatNumber(totalPages)}
                 </div>
               </div>

@@ -63,12 +63,12 @@ const DayBoard = memo(function DayBoard({
   if (barbers.length === 0) {
     return (
       <div className="py-32 text-center flex flex-col items-center gap-8">
-        <div className="bg-soft p-12 rounded-[4rem] border border-border shadow-inner">
-          <User size={80} className="text-muted/30" />
+        <div className="bg-sunken p-12 rounded-[4rem] border border-line shadow-inner">
+          <User size={80} className="text-content-secondary/30" />
         </div>
         <div className="space-y-2">
-          <p className="text-2xl font-black text-main">{t("dayBoard.noStaffTitle")}</p>
-          <p className="text-muted font-bold max-w-md mx-auto">{t("dayBoard.noStaffMessage")}</p>
+          <p className="text-2xl font-black text-content">{t("dayBoard.noStaffTitle")}</p>
+          <p className="text-content-secondary font-bold max-w-md mx-auto">{t("dayBoard.noStaffMessage")}</p>
         </div>
       </div>
     );
@@ -86,7 +86,7 @@ const DayBoard = memo(function DayBoard({
           className="grid gap-3 mb-3 sticky top-0 z-40"
           style={{ gridTemplateColumns: gridTemplate }}
         >
-          <div className="sticky right-0 z-50 bg-card backdrop-blur-xl rounded-2xl border border-border shadow-sm flex items-center justify-center gap-2 text-[10px] font-black text-muted uppercase tracking-widest">
+          <div className="sticky right-0 z-50 bg-raised backdrop-blur-xl rounded-2xl border border-line shadow-sm flex items-center justify-center gap-2 text-[10px] font-black text-content-secondary uppercase tracking-widest">
             <CalendarClock size={14} className="text-accent" />
             <span className="hidden 2xl:inline">{t("dayBoard.headerLabel")}</span>
           </div>
@@ -117,7 +117,7 @@ const DayBoard = memo(function DayBoard({
             return (
               <div
                 key={barber.id}
-                className="bg-card/95 backdrop-blur-xl rounded-2xl border border-border shadow-sm px-4 py-3 flex items-center gap-4 group hover:border-accent/40 transition-all duration-300"
+                className="bg-raised/95 backdrop-blur-xl rounded-2xl border border-line shadow-sm px-4 py-3 flex items-center gap-4 group hover:border-accent/40 transition-all duration-300"
               >
                 <div className="relative shrink-0">
                   <EmployeeAvatar
@@ -138,7 +138,7 @@ const DayBoard = memo(function DayBoard({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-black text-main truncate">
+                    <p className="text-sm font-black text-content truncate">
                       {(barber.display_name as string | undefined) ??
                         (barber.full_name as string | undefined)}
                     </p>
@@ -159,7 +159,7 @@ const DayBoard = memo(function DayBoard({
                         style={{ width: `${loadPercent}%` }}
                       />
                     </div>
-                    <span className="text-[8px] font-black text-muted tabular-nums w-7 text-left">
+                    <span className="text-[8px] font-black text-content-secondary tabular-nums w-7 text-left">
                       {loadPercent}%
                     </span>
                   </div>
@@ -176,7 +176,7 @@ const DayBoard = memo(function DayBoard({
           <div
             ref={gutterRef}
             className={cn(
-              "relative rounded-2xl sticky z-30 bg-card backdrop-blur-xl",
+              "relative rounded-2xl sticky z-30 bg-raised backdrop-blur-xl",
               dirIsRtl ? "right-0" : "left-0",
             )}
             style={{ height: bodyHeight }}
@@ -192,8 +192,8 @@ const DayBoard = memo(function DayBoard({
                     >[0],
                     now,
                   )
-                    ? "text-muted/40"
-                    : "text-muted group-hover:bg-card",
+                    ? "text-content-secondary/40"
+                    : "text-content-secondary group-hover:bg-raised",
                 )}
                 style={{ top: i * ROW_BLOCK, height: ROW_HEIGHT }}
               >
@@ -201,13 +201,13 @@ const DayBoard = memo(function DayBoard({
                   className={cn(
                     "font-black tabular-nums",
                     i % 2 === 0
-                      ? "text-[13px] text-main"
-                      : "text-[10px] text-muted",
+                      ? "text-[13px] text-content"
+                      : "text-[10px] text-content-secondary",
                   )}
                 >
                   {slot.split(" ")[0]}
                 </span>
-                <span className="text-[8px] text-muted uppercase mt-0.5 tracking-widest">
+                <span className="text-[8px] text-content-secondary uppercase mt-0.5 tracking-widest">
                   {slot.split(" ")[1]}
                 </span>
               </div>

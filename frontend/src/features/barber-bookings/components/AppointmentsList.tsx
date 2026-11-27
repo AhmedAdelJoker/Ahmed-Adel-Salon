@@ -38,7 +38,7 @@ export const AppointmentsList = ({
         {[1, 2, 3].map((i) => (
           <div
             key={i}
-            className="h-24 rounded-xl bg-card border border-border animate-pulse"
+            className="h-24 rounded-xl bg-raised border border-line animate-pulse"
           />
         ))}
       </div>
@@ -57,7 +57,7 @@ export const AppointmentsList = ({
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([date, dayApps]) => (
           <div key={date} className="space-y-2">
-            <p className="text-xs font-black text-muted px-1">
+            <p className="text-xs font-black text-content-secondary px-1">
               {new Date(date).toLocaleDateString(locale, {
                 weekday: "long",
                 day: "numeric",
@@ -72,7 +72,7 @@ export const AppointmentsList = ({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.03 }}
-                  className="rounded-xl border border-border bg-card p-4 shadow-soft hover:shadow-premium transition-all"
+                  className="rounded-xl border border-line bg-raised p-4 shadow-soft hover:shadow-premium transition-all"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -86,7 +86,7 @@ export const AppointmentsList = ({
                               : apt.status === "completed" ||
                                   apt.status === "ready_for_payment"
                                 ? "bg-success/10 text-success"
-                                : "bg-soft text-muted",
+                                : "bg-sunken text-content-secondary",
                         )}
                       >
                         {apt.status === "waiting" ? (
@@ -98,7 +98,7 @@ export const AppointmentsList = ({
                         )}
                       </div>
                       <div>
-                        <p className="text-sm font-black text-main">
+                        <p className="text-sm font-black text-content">
                           {apt.customer_name || "عميل"}
                         </p>
                         <div className="flex items-center gap-2 mt-0.5">
@@ -108,7 +108,7 @@ export const AppointmentsList = ({
                           >
                             {apt.service_name || "خدمة"}
                           </Badge>
-                          <span className="text-[10px] font-bold text-muted">
+                          <span className="text-[10px] font-bold text-content-secondary">
                             {apt.start_time || "--:--"}
                           </span>
                           {(typeof apt.total_amount === "number"
@@ -135,7 +135,7 @@ export const AppointmentsList = ({
                     </div>
                   </div>
                   {apt.notes && (
-                    <p className="mt-2 text-[10px] font-bold text-muted me-13">
+                    <p className="mt-2 text-[10px] font-bold text-content-secondary me-13">
                       📝 {String(apt.notes)}
                     </p>
                   )}

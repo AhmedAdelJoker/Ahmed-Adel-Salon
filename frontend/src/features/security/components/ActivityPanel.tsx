@@ -34,12 +34,12 @@ export default function ActivityPanel({ logs }: ActivityPanelProps) {
   );
 
   return (
-    <Card className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm  ">
-      <div className="border-b border-border p-5 ">
-        <h2 className="text-xl font-black text-main">
+    <Card className="overflow-hidden rounded-3xl border border-line bg-raised shadow-sm  ">
+      <div className="border-b border-line p-5 ">
+        <h2 className="text-xl font-black text-content">
           سجل المخاطر والعمليات الحساسة
         </h2>
-        <p className="mt-1 text-xs font-bold text-muted">
+        <p className="mt-1 text-xs font-bold text-content-secondary">
           آخر العمليات المرتبطة بالحذف، الخصومات، التصدير، الصلاحيات، وتسجيل
           الدخول.
         </p>
@@ -56,19 +56,19 @@ export default function ActivityPanel({ logs }: ActivityPanelProps) {
           </TableHeader>
           <TableBody>
             {sensitiveLogs.map((log) => (
-              <TableRow key={String(log.id || `${log.action}-${log.created_at}`)} className="hover:bg-soft/30">
+              <TableRow key={String(log.id || `${log.action}-${log.created_at}`)} className="hover:bg-sunken/30">
                 <TableCell>
                   <Badge variant="warning" className="rounded-xl px-3 py-1">
                     {log.action || "عملية"}
                   </Badge>
                 </TableCell>
-                <TableCell className="max-w-105 truncate font-bold text-main">
+                <TableCell className="max-w-105 truncate font-bold text-content">
                   {log.description || "لا يوجد وصف"}
                 </TableCell>
-                <TableCell className="text-xs text-muted">
+                <TableCell className="text-xs text-content-secondary">
                   {log.entity_type || "عام"}
                 </TableCell>
-                <TableCell className="text-xs text-muted">
+                <TableCell className="text-xs text-content-secondary">
                   {formatDate((log.created_at || log.createdAt) as string | null | undefined)}
                 </TableCell>
               </TableRow>

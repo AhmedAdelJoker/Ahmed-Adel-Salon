@@ -114,18 +114,18 @@ export default function CommandPalette() {
           {t("ui.searchDescription")}
         </DialogDescription>
 
-        <div className="overflow-hidden rounded-premium border border-border bg-card shadow-premium">
-          <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+        <div className="overflow-hidden rounded-premium border border-line bg-raised shadow-premium">
+          <div className="flex items-center gap-3 border-b border-line px-5 py-4">
             <Search size={18} className="text-primary" />
             <input
               autoFocus
               aria-label={t("ui.searchLabel")}
               placeholder={t("ui.searchPlaceholder")}
-              className="flex-1 bg-transparent text-start text-sm font-bold text-main outline-none placeholder:text-muted/60"
+              className="flex-1 bg-transparent text-start text-sm font-bold text-content outline-none placeholder:text-content-secondary/60"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
-            <span className="rounded border border-border bg-soft px-1.5 py-0.5 text-[10px] font-bold text-muted">
+            <span className="rounded border border-line bg-sunken px-1.5 py-0.5 text-[10px] font-bold text-content-secondary">
               ESC
             </span>
           </div>
@@ -134,7 +134,7 @@ export default function CommandPalette() {
             {filteredLinks.length ? (
               groupedLinks.map((group) => (
                 <section key={group.category} className="mb-2 last:mb-0">
-                  <div className="mb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-muted/60">
+                  <div className="mb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-content-secondary/60">
                     {group.label}
                   </div>
                   <div className="space-y-0.5">
@@ -145,21 +145,21 @@ export default function CommandPalette() {
                           key={link.to}
                           type="button"
                           onClick={() => handleSelect(link.to)}
-                          className="group flex w-full items-center justify-between rounded-lg px-3 py-2 text-start transition hover:bg-soft"
+                          className="group flex w-full items-center justify-between rounded-lg px-3 py-2 text-start transition hover:bg-sunken"
                         >
                           <div className="flex items-center gap-3">
-                            <div className="flex h-8 w-8 items-center justify-center rounded bg-soft text-muted group-hover:text-primary">
+                            <div className="flex h-8 w-8 items-center justify-center rounded bg-sunken text-content-secondary group-hover:text-primary">
                               <Icon size={16} />
                             </div>
                             <div className="text-start">
-                              <div className="text-sm font-bold text-main">
+                              <div className="text-sm font-bold text-content">
                                 {link.label}
                               </div>
                             </div>
                           </div>
                           <ChevronRight
                             size={14}
-                            className="text-muted/40 rtl:rotate-180"
+                            className="text-content-secondary/40 rtl:rotate-180"
                           />
                         </button>
                       );
@@ -168,7 +168,7 @@ export default function CommandPalette() {
                 </section>
               ))
             ) : (
-              <div className="flex min-h-40 flex-col items-center justify-center p-6 text-center text-muted">
+              <div className="flex min-h-40 flex-col items-center justify-center p-6 text-center text-content-secondary">
                 <Search size={32} className="mb-2 opacity-20" />
                 <p className="text-sm font-bold">{t("ui.noResults")}</p>
               </div>

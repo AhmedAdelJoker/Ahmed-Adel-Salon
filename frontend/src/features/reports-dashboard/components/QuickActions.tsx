@@ -60,10 +60,10 @@ export function QuickActions({ onNavigate }: QuickActionsProps) {
             <ArrowUpRight size={20} />
           </div>
           <div className="min-w-0">
-            <h3 className="text-lg font-black tracking-tight text-main truncate">
+            <h3 className="text-lg font-black tracking-tight text-content truncate">
               {t("ui.quickAccess")}
             </h3>
-            <p className="text-xs font-bold text-muted">
+            <p className="text-xs font-bold text-content-secondary">
               {t("ui.quickAccessSubtitle")}
             </p>
           </div>
@@ -76,7 +76,7 @@ export function QuickActions({ onNavigate }: QuickActionsProps) {
             type="button"
             onClick={() => onNavigate(item.to)}
             className={cn(
-              "group flex flex-col items-center justify-center gap-3 rounded-2xl border bg-card p-4 transition-all duration-300",
+              "group flex flex-col items-center justify-center gap-3 rounded-2xl border bg-raised p-4 transition-all duration-300",
               "hover:border-primary/20 hover:bg-primary/5 hover:shadow-lg hover:-translate-y-0.5",
               TONES[idx % TONES.length],
             )}
@@ -90,7 +90,7 @@ export function QuickActions({ onNavigate }: QuickActionsProps) {
             >
               <item.icon size={22} strokeWidth={2} />
             </div>
-            <span className="text-[10px] font-black tracking-wider text-muted group-hover:text-primary truncate">
+            <span className="text-[10px] font-black tracking-wider text-content-secondary group-hover:text-primary truncate">
               {item.label}
             </span>
           </button>

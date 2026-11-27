@@ -227,7 +227,7 @@ export const EmployeeQuickView = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="relative max-h-[92vh] overflow-hidden border border-line-strong/70 bg-card p-0 shadow-premium sm:max-w-[680px] sm:rounded-2xl"
+        className="relative max-h-[92vh] overflow-hidden border border-line-strong/70 bg-raised p-0 shadow-premium sm:max-w-[680px] sm:rounded-2xl"
         data-testid="employee-quick-view"
       >
         <DialogTitle className="sr-only">
@@ -256,7 +256,7 @@ export const EmployeeQuickView = ({
             <button
               type="button"
               onClick={close}
-              className="absolute end-4 top-4 z-10 rounded-lg border border-line/70 bg-card/80 p-2 text-content-tertiary backdrop-blur-sm transition-colors hover:bg-card hover:text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="absolute end-4 top-4 z-10 rounded-lg border border-line/70 bg-raised/80 p-2 text-content-tertiary backdrop-blur-sm transition-colors hover:bg-raised hover:text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               aria-label={t("hr.close")}
             >
               <X size={18} />
@@ -321,13 +321,13 @@ export const EmployeeQuickView = ({
                           </Badge>
                         )}
                         {hireDateText && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-raised px-2 py-1 text-[10px] font-medium text-content-tertiary">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2 py-1 text-[10px] font-medium text-content-tertiary">
                             <CalendarDays size={11} className="opacity-70" />
                             {hireDateText}
                           </span>
                         )}
                         {tenure && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-line-subtle bg-raised px-2 py-1 text-[10px] font-medium text-content-tertiary">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2 py-1 text-[10px] font-medium text-content-tertiary">
                             {tenure}
                           </span>
                         )}
@@ -477,15 +477,15 @@ export const EmployeeQuickView = ({
                           </div>
                         )}
                       </div>
-                      <div className="rounded-lg border border-line-subtle bg-card p-2.5 text-xs">
+                      <div className="rounded-lg border border-line bg-raised p-2.5 text-xs">
                         <div className="text-content-tertiary">{t("hr.earnedBase")}</div>
                         <div className="font-mono font-semibold tabular-nums text-content">{formatEmployeeMoney(payroll.earned_base_salary, locale, language)}</div>
                       </div>
-                      <div className="rounded-lg border border-line-subtle bg-card p-2.5 text-xs">
+                      <div className="rounded-lg border border-line bg-raised p-2.5 text-xs">
                         <div className="text-content-tertiary">{t("hr.commissionThisMonth")}</div>
                         <div className="font-mono font-semibold tabular-nums text-content">{formatEmployeeMoney(payroll.commission_amount, locale, language)}</div>
                       </div>
-                      <div className="rounded-lg border border-line-subtle bg-card p-2.5 text-xs sm:col-span-2">
+                      <div className="rounded-lg border border-line bg-raised p-2.5 text-xs sm:col-span-2">
                         <div className="flex items-center justify-between gap-3">
                           <span className="text-content-tertiary">{t("hr.totalDeductions")}</span>
                           <span className="font-mono font-semibold tabular-nums text-content">{formatEmployeeMoney(totalDeductions, locale, language)}</span>
@@ -585,7 +585,7 @@ function VisibilityChip({
         "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold",
         on
           ? "border-line bg-raised text-content-secondary"
-          : "border-line-subtle bg-sunken text-content-disabled line-through",
+          : "border-line bg-sunken text-content-disabled line-through",
       )}
     >
       <Eye size={11} className={on ? "text-success" : "text-content-disabled"} />

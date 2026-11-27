@@ -30,7 +30,7 @@ function SidebarLink({ item, active, collapsed, onNavigate }) {
         collapsed ? "justify-center" : "justify-start",
         active
           ? "bg-accent/10 text-accent shadow-[0_0_20px_rgba(212,175,55,0.1)] ring-1 ring-accent/20"
-          : "text-muted hover:bg-white/5 hover:text-main",
+          : "text-content-secondary hover:bg-white/5 hover:text-content",
       )}
     >
       {active && (
@@ -47,7 +47,7 @@ function SidebarLink({ item, active, collapsed, onNavigate }) {
           "h-5 w-5 shrink-0 transition-all duration-300 group-hover:scale-110",
           active
             ? "text-accent drop-shadow-[0_0_5px_rgba(212,175,55,0.3)]"
-            : "text-muted/70 group-hover:text-accent",
+            : "text-content-secondary/70 group-hover:text-accent",
         )}
         strokeWidth={2.5}
       />
@@ -56,7 +56,7 @@ function SidebarLink({ item, active, collapsed, onNavigate }) {
         <span
           className={cn(
             "truncate transition-colors duration-300",
-            active ? "text-accent" : "text-muted/80 group-hover:text-main",
+            active ? "text-accent" : "text-content-secondary/80 group-hover:text-content",
           )}
         >
           {item.label}
@@ -181,7 +181,7 @@ export default function Sidebar({
       onMouseLeave={() => setHoverExpanded(false)}
     >
       {/* Premium Glass Surface */}
-      <div className="absolute inset-0 bg-bg-card/95 border-l border-border/10 shadow-2xl" />
+      <div className="absolute inset-0 bg-bg-card/95 border-l border-line/10 shadow-2xl" />
 
       {/* Decorative Gold Glow */}
       <div className="absolute -top-20 -right-20 h-64 w-64 rounded-full bg-accent/5 blur-[100px]" />
@@ -198,12 +198,12 @@ export default function Sidebar({
             >
               <div className="relative group">
                 <div className="absolute inset-0 rounded-2xl bg-accent/20 blur-md group-hover:bg-accent/40 transition-all duration-500" />
-                <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-bg-card to-bg-soft border border-accent/30 text-accent shadow-xl shadow-black/20">
+                <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-bg-raised to-bg-sunken border border-accent/30 text-accent shadow-xl shadow-black/20">
                   <Scissors size={24} strokeWidth={2.5} />
                 </div>
               </div>
               <div className="flex flex-col">
-                <span className="text-xl font-black tracking-tight text-main leading-tight">
+                <span className="text-xl font-black tracking-tight text-content leading-tight">
                   Salon Pro
                 </span>
                 <span className="text-[10px] font-black uppercase tracking-[0.2em] text-accent/60">
@@ -214,7 +214,7 @@ export default function Sidebar({
           ) : (
             <div className="mx-auto relative group">
               <div className="absolute inset-0 rounded-xl bg-accent/20 blur-sm" />
-              <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-bg-card to-bg-soft border border-accent/30 text-accent">
+              <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-bg-raised to-bg-sunken border border-accent/30 text-accent">
                 <Scissors size={20} strokeWidth={2.5} />
               </div>
             </div>
@@ -223,7 +223,7 @@ export default function Sidebar({
           {!visuallyCollapsed && (
             <button
               onClick={onToggleCollapsed}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-border/50 bg-white/5 text-muted hover:text-accent hover:border-accent/40 hover:bg-accent/5 transition-all group"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-line/50 bg-white/5 text-content-secondary hover:text-accent hover:border-accent/40 hover:bg-accent/5 transition-all group"
             >
               <ChevronRight
                 size={18}
@@ -245,7 +245,7 @@ export default function Sidebar({
                 {!visuallyCollapsed && (
                   <button
                     onClick={() => toggleGroup(group.title)}
-                    className="flex w-full items-center justify-between px-3 py-1 text-right text-[11px] font-black uppercase tracking-[0.25em] text-muted/40 hover:text-accent transition-colors group/title"
+                    className="flex w-full items-center justify-between px-3 py-1 text-right text-[11px] font-black uppercase tracking-[0.25em] text-content-secondary/40 hover:text-accent transition-colors group/title"
                   >
                     <span className="group-hover/title:translate-x-1 transition-transform">
                       {groupTitle}
@@ -298,10 +298,10 @@ export default function Sidebar({
           {!visuallyCollapsed && (
             <div className="relative group p-[1px] rounded-2xl overflow-hidden">
               <div className="absolute inset-0 bg-gradient-to-r from-accent/20 via-transparent to-accent/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-              <div className="relative bg-bg-soft/50 backdrop-blur-xl flex items-center gap-4 rounded-[calc(1rem-1px)] p-4 border border-border/50 transition-all group-hover:bg-bg-soft/80">
+              <div className="relative bg-bg-soft/50 backdrop-blur-xl flex items-center gap-4 rounded-[calc(1rem-1px)] p-4 border border-line/50 transition-all group-hover:bg-bg-soft/80">
                 <div className="relative h-12 w-12 shrink-0">
                   <div className="absolute inset-0 rounded-xl bg-accent/30 blur-md opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                  <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-bg-card to-bg-soft text-accent font-bold border border-accent/20 shadow-lg">
+                  <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-bg-raised to-bg-sunken text-accent font-bold border border-accent/20 shadow-lg">
                     {getAvatarUrl() && !avatarFailed ? (
                       <img
                         src={getAvatarUrl() ?? ""}
@@ -326,7 +326,7 @@ export default function Sidebar({
                   <div className="absolute -bottom-1 -left-1 h-4 w-4 rounded-full border-2 border-bg-main bg-success shadow-sm shadow-success/40" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-black text-main tracking-tight leading-none mb-1.5">
+                  <p className="truncate text-[14px] font-black text-content tracking-tight leading-none mb-1.5">
                     {user?.full_name || user?.username}
                   </p>
                   <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-accent/10 border border-accent/20">

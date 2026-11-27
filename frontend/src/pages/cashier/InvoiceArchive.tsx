@@ -151,7 +151,7 @@ function InvoiceArchive() {
                 {[1, 2, 3].map((item) => (
                   <div
                     key={item}
-                    className="h-28 animate-pulse rounded-3xl border border-border/70 bg-card"
+                    className="h-28 animate-pulse rounded-3xl border border-line/70 bg-raised"
                   />
                 ))}
               </div>
@@ -160,10 +160,10 @@ function InvoiceArchive() {
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-danger-soft text-danger">
                   <AlertTriangle size={22} />
                 </div>
-                <p className="mt-3 text-sm font-black text-main">
+                <p className="mt-3 text-sm font-black text-content">
                   تعذر تحميل الأرشيف
                 </p>
-                <p className="mt-1 max-w-sm text-[11px] font-bold text-muted">
+                <p className="mt-1 max-w-sm text-[11px] font-bold text-content-secondary">
                   {error}
                 </p>
                 <Button

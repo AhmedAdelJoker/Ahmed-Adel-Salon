@@ -68,7 +68,7 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
                 variant="outline"
                 disabled={loading}
                 onClick={() => loadSecurityData({ background: true })}
-                className="h-11 rounded-2xl border-border bg-card/50"
+                className="h-11 rounded-2xl border-line bg-raised/50"
               >
                 <RefreshCw
                   size={16}
@@ -81,7 +81,7 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
                 variant="outline"
                 disabled={loading}
                 onClick={exportSecurityReport}
-                className="h-11 rounded-2xl border-border bg-card/50"
+                className="h-11 rounded-2xl border-line bg-raised/50"
               >
                 <Download size={16} className="ms-2" />
                 {t("security.exportReport")}
@@ -99,12 +99,12 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
           }
         />
       ) : (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-border">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-line">
           <div>
-            <h3 className="text-sm font-black text-main flex items-center gap-2">
+            <h3 className="text-sm font-black text-content flex items-center gap-2">
               <ShieldCheck size={16} className="text-primary" /> {t("security.title")}
             </h3>
-            <p className="text-[11px] font-bold text-muted mt-1">{t("security.embeddedDesc")}</p>
+            <p className="text-[11px] font-bold text-content-secondary mt-1">{t("security.embeddedDesc")}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => loadSecurityData({ background: true })} className="h-9 rounded-xl">
@@ -167,7 +167,7 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
       {!embedded && (
         <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
           <div className="flex flex-wrap items-center gap-2 p-3 sm:p-4">
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-black tracking-widest text-muted uppercase ms-2">
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-black tracking-widest text-content-secondary uppercase ms-2">
               <ShieldCheck size={12} className="text-accent" /> {t("security.quickNav")}
             </span>
             {[
@@ -179,14 +179,14 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
               <button
                 key={l.href}
                 onClick={() => navigate(l.href)}
-                className="inline-flex items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2.5 text-right hover:border-accent/20 hover:bg-soft transition-colors group"
+                className="inline-flex items-center gap-2.5 rounded-xl border border-line bg-raised px-3.5 py-2.5 text-right hover:border-accent/20 hover:bg-sunken transition-colors group"
               >
                 <span className={cn("h-8 w-8 rounded-lg flex items-center justify-center shrink-0", l.color)}>
                   <l.icon size={14} />
                 </span>
                 <span className="text-right">
-                  <span className="block text-xs font-black text-main group-hover:text-accent transition-colors">{l.label}</span>
-                  <span className="block text-[10px] font-bold text-muted leading-none">{l.desc}</span>
+                  <span className="block text-xs font-black text-content group-hover:text-accent transition-colors">{l.label}</span>
+                  <span className="block text-[10px] font-bold text-content-secondary leading-none">{l.desc}</span>
                 </span>
               </button>
             ))}
@@ -211,7 +211,7 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
         </InlineNotice>
       ) : null}
 
-      <Card className="rounded-3xl border border-border bg-card p-2 shadow-sm">
+      <Card className="rounded-3xl border border-line bg-raised p-2 shadow-sm">
         <div className="flex gap-2 overflow-x-auto custom-scrollbar p-1">
           {tabs.map((tab) => {
             const Icon = tab.icon === "Shield" ? Shield : tab.icon === "Users" ? Users : tab.icon === "Lock" ? Lock : Activity;
@@ -221,7 +221,7 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
                 type="button"
                 disabled={loading}
                 onClick={() => setActiveTab(tab.id)}
-                className={cn("flex shrink-0 items-center gap-2 rounded-2xl border px-5 py-3 text-xs font-black transition", activeTab === tab.id ? "bg-accent text-white shadow-md border-accent" : "text-muted hover:bg-soft border-transparent")}
+                className={cn("flex shrink-0 items-center gap-2 rounded-2xl border px-5 py-3 text-xs font-black transition", activeTab === tab.id ? "bg-accent text-white shadow-md border-accent" : "text-content-secondary hover:bg-sunken border-transparent")}
               >
                 <Icon size={16} />
                 {tab.label}

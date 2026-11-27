@@ -47,26 +47,26 @@ export default function BookingsToolbar({
 }: any) {
   const { t } = useTranslation("bookings");
   return (
-    <div className="p-4 sm:p-6 border-b border-border space-y-4">
+    <div className="p-4 sm:p-6 border-b border-line space-y-4">
       <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full xl:w-auto">
           {/* Search Bar */}
           <div className="relative w-full sm:w-64 md:w-72">
             <Search
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted/60"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-content-secondary/60"
               size={16}
             />
             <Input
               ref={searchInputRef}
               placeholder={t("toolbar.search")}
-              className="h-10 sm:h-11 pe-10 text-xs font-bold rounded-xl bg-soft/50 border-border focus:bg-card"
+              className="h-10 sm:h-11 pe-10 text-xs font-bold rounded-xl bg-sunken/50 border-line focus:bg-raised"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm("")}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted hover:text-main"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-content-secondary hover:text-content"
                 aria-label={t("toolbar.clearSearch")}
               >
                 <X size={14} />
@@ -79,10 +79,10 @@ export default function BookingsToolbar({
             value={selectedEmployeeId}
             onValueChange={setSelectedEmployeeId}
           >
-            <SelectTrigger className="h-10 sm:h-11 bg-soft/50 border-border font-bold text-xs rounded-xl w-full sm:w-48">
+            <SelectTrigger className="h-10 sm:h-11 bg-sunken/50 border-line font-bold text-xs rounded-xl w-full sm:w-48">
               <SelectValue placeholder={t("toolbar.allExperts")} />
             </SelectTrigger>
-            <SelectContent className="rounded-xl border-border shadow-premium">
+            <SelectContent className="rounded-xl border-line shadow-premium">
               <SelectItem value="all" className="font-bold text-xs py-2.5">
                 {t("toolbar.allExperts")}
               </SelectItem>
@@ -101,7 +101,7 @@ export default function BookingsToolbar({
 
         {/* Right Controls: Date Filters */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 justify-end">
-          <div className="flex items-center flex-wrap gap-1 bg-soft p-1 rounded-xl border border-border">
+          <div className="flex items-center flex-wrap gap-1 bg-sunken p-1 rounded-xl border border-line">
             {DATE_FILTERS.map((f: any) => (
               <button
                 key={f.id}
@@ -109,8 +109,8 @@ export default function BookingsToolbar({
                 className={cn(
                   "px-3 py-1.5 rounded-lg text-xs font-black transition-all whitespace-nowrap",
                   dateFilter === f.id
-                    ? "bg-card text-primary shadow-sm"
-                    : "text-muted hover:text-main",
+                    ? "bg-raised text-primary shadow-sm"
+                    : "text-content-secondary hover:text-content",
                 )}
               >
                 {t(`dateFilters.${f.id}`)}
@@ -119,17 +119,17 @@ export default function BookingsToolbar({
           </div>
 
           {dateFilter === "custom" && (
-            <div className="flex items-center gap-2 bg-soft/50 p-1.5 rounded-xl border border-border mt-2 sm:mt-0">
+            <div className="flex items-center gap-2 bg-sunken/50 p-1.5 rounded-xl border border-line mt-2 sm:mt-0">
               <Input
                 type="date"
-                className="h-8 px-2 text-xs font-bold w-32 bg-card rounded-lg"
+                className="h-8 px-2 text-xs font-bold w-32 bg-raised rounded-lg"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
               />
-              <span className="text-xs font-bold text-muted">{t("toolbar.to")}</span>
+              <span className="text-xs font-bold text-content-secondary">{t("toolbar.to")}</span>
               <Input
                 type="date"
-                className="h-8 px-2 text-xs font-bold w-32 bg-card rounded-lg"
+                className="h-8 px-2 text-xs font-bold w-32 bg-raised rounded-lg"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
               />
@@ -139,7 +139,7 @@ export default function BookingsToolbar({
       </div>
 
       {/* Status Tabs with Live Counters (wrap so all tabs stay visible) */}
-      <div className="flex flex-wrap bg-soft p-1 rounded-xl border border-border w-full">
+      <div className="flex flex-wrap bg-sunken p-1 rounded-xl border border-line w-full">
         {TAB_CATEGORIES.map((tab: any) => (
           <button
             key={tab.id}
@@ -150,8 +150,8 @@ export default function BookingsToolbar({
             className={cn(
               "flex-1 min-w-[7rem] px-3 sm:px-4 py-2 rounded-lg text-xs font-black transition-all whitespace-nowrap text-center flex items-center justify-center gap-1.5",
               activeTab === tab.id
-                ? "bg-card text-primary shadow-sm"
-                : "text-muted hover:text-main",
+                ? "bg-raised text-primary shadow-sm"
+                : "text-content-secondary hover:text-content",
             )}
           >
             <span>{t(TAB_LABEL_KEYS[tab.id] ?? tab.id)}</span>
@@ -160,7 +160,7 @@ export default function BookingsToolbar({
                 "text-[10px] font-black px-1.5 py-0.5 rounded-md leading-none tabular-nums",
                 activeTab === tab.id
                   ? "bg-primary/10 text-primary"
-                  : "bg-soft/80 text-muted",
+                  : "bg-sunken/80 text-content-secondary",
               )}
             >
               {tabCounts[tab.id] ?? 0}
@@ -170,8 +170,8 @@ export default function BookingsToolbar({
       </div>
 
       {/* SMART QUICK CHIPS FILTER ROW (wrap so all chips stay visible) */}
-      <div className="flex items-center flex-wrap gap-2 pt-2 border-t border-border/40">
-        <span className="text-[10px] font-black text-muted uppercase flex items-center gap-1 shrink-0">
+      <div className="flex items-center flex-wrap gap-2 pt-2 border-t border-line/40">
+        <span className="text-[10px] font-black text-content-secondary uppercase flex items-center gap-1 shrink-0">
           <Filter size={12} /> {t("toolbar.quickFilter")}
         </span>
 
@@ -206,7 +206,7 @@ export default function BookingsToolbar({
               "px-3 py-1 rounded-full text-[10px] font-black transition-all whitespace-nowrap border",
               quickFilter === chip.id
                 ? "bg-primary text-white border-primary shadow-sm"
-                : "bg-soft/60 text-muted border-border hover:border-primary/40 hover:text-main",
+                : "bg-sunken/60 text-content-secondary border-line hover:border-primary/40 hover:text-content",
             )}
           >
             {t(`chips.${chip.id}`)}
@@ -215,8 +215,8 @@ export default function BookingsToolbar({
       </div>
 
       {/* Live status strip: connection + last update + manual refresh */}
-      <div className="flex items-center justify-between gap-3 pt-1 border-t border-border/40">
-        <div className="flex items-center gap-2 text-[11px] font-bold text-muted min-w-0">
+      <div className="flex items-center justify-between gap-3 pt-1 border-t border-line/40">
+        <div className="flex items-center gap-2 text-[11px] font-bold text-content-secondary min-w-0">
           <span
             className={cn(
               "flex items-center gap-1.5 px-2.5 py-1 rounded-full border",
@@ -245,7 +245,7 @@ export default function BookingsToolbar({
           disabled={refreshing}
           aria-label={t("toolbar.refreshAria")}
           aria-busy={refreshing}
-          className="h-8 px-3 rounded-lg text-[11px] font-black text-muted hover:text-primary gap-1.5 shrink-0"
+          className="h-8 px-3 rounded-lg text-[11px] font-black text-content-secondary hover:text-primary gap-1.5 shrink-0"
         >
           <RefreshCw size={13} className={cn(refreshing && "animate-spin")} />
           {t("toolbar.refresh")}

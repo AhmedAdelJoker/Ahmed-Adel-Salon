@@ -55,8 +55,8 @@ export const inventoryTokens = {
     // Surface / Background
     surface: {
       page: "var(--bg-main)", // #FDFBF7
-      card: "var(--bg-card)", // rgba(255,255,255,0.95)
-      soft: "var(--bg-soft)", // #F5F2EB
+      card: "var(--bg-raised)", // rgba(255,255,255,0.95)
+      soft: "var(--bg-sunken)", // #F5F2EB
       overlay: "var(--bg-overlay)", // rgba(253,251,247,0.85)
       border: "var(--border)", // rgba(166,139,92,0.12)
       borderStrong: "var(--border-strong)", // if defined
@@ -64,8 +64,8 @@ export const inventoryTokens = {
 
     // Text
     text: {
-      main: "var(--text-main)", // #1C1917
-      muted: "var(--text-muted)", // #57534E
+      main: "var(--text-content)", // #1C1917
+      muted: "var(--text-content-secondary)", // #57534E
       soft: "var(--text-soft)", // #A8A29E
       inverse: "var(--inverse)", // #09090B
     },
@@ -359,13 +359,13 @@ export const cssVars = {
   "--inv-archived-soft": "var(--muted-soft)",
 
   // Surface
-  "--inv-surface": "var(--bg-card)",
-  "--inv-surface-soft": "var(--bg-soft)",
+  "--inv-surface": "var(--bg-raised)",
+  "--inv-surface-soft": "var(--bg-sunken)",
   "--inv-border": "var(--border)",
 
   // Text
-  "--inv-text": "var(--text-main)",
-  "--inv-text-muted": "var(--text-muted)",
+  "--inv-text": "var(--text-content)",
+  "--inv-text-content-secondary": "var(--text-content-secondary)",
   "--inv-text-soft": "var(--text-soft)",
 
   // Radius

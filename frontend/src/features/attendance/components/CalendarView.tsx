@@ -35,16 +35,16 @@ export default function CalendarView({
     <div className="space-y-4" id="attendance-panel-calendar" role="tabpanel" aria-labelledby="attendance-tab-calendar">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="flex items-center gap-2 text-base font-black text-main">
+          <h3 className="flex items-center gap-2 text-base font-black text-content">
             <CalendarDays size={18} className="text-primary" /> {t("attendance.calendarTitle")}
           </h3>
-          <p className="mt-1 text-xs font-medium text-muted">{t("attendance.calendarHint")}</p>
+          <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.calendarHint")}</p>
         </div>
-        <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-1">
+        <div className="flex items-center gap-2 rounded-xl border border-line bg-raised p-1">
           <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))} aria-label="Previous month">
             <ChevronRight size={16} className="rtl:rotate-180" />
           </Button>
-          <div className="min-w-[140px] px-2 text-center text-sm font-black text-main">
+          <div className="min-w-[140px] px-2 text-center text-sm font-black text-content">
             {calendarMonth.toLocaleDateString(locale, { month: "long", year: "numeric" })}
           </div>
           <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))} aria-label="Next month">
@@ -53,10 +53,10 @@ export default function CalendarView({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card p-3 sm:p-4">
+      <div className="overflow-hidden rounded-2xl border border-line bg-raised p-3 sm:p-4">
         <div className="grid grid-cols-7 gap-1.5">
           {weekDayKeys.map((d, i) => (
-            <div key={i} className="pb-1 text-center text-[10px] font-black uppercase tracking-wide text-muted">
+            <div key={i} className="pb-1 text-center text-[10px] font-black uppercase tracking-wide text-content-secondary">
               {d}
             </div>
           ))}
@@ -76,14 +76,14 @@ export default function CalendarView({
                   "min-h-[92px] rounded-xl border p-2 transition-colors",
                   day.isToday
                     ? "border-primary/30 bg-primary/5 ring-1 ring-primary/10"
-                    : "border-border/70 bg-card hover:bg-muted/5",
+                    : "border-line/70 bg-raised hover:bg-muted/5",
                   onSelectDay ? "cursor-pointer" : "cursor-default",
                   hasActivity && onSelectDay && "hover:bg-primary/5",
                 )}
               >
                 <div className="flex items-center justify-between">
-                  <span className={cn("text-sm font-black tabular-nums", day.isToday ? "text-primary" : "text-main")}>{day.day}</span>
-                  {closed && <span className="text-[9px] font-bold text-muted">{t("attendance.dayOff")}</span>}
+                  <span className={cn("text-sm font-black tabular-nums", day.isToday ? "text-primary" : "text-content")}>{day.day}</span>
+                  {closed && <span className="text-[9px] font-bold text-content-secondary">{t("attendance.dayOff")}</span>}
                 </div>
                 <div className="mt-1 space-y-1">
                   {day.presentCount > 0 && (

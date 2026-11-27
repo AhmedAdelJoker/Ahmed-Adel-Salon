@@ -324,7 +324,7 @@ const CustomerArchive = () => {
               onClick={() => navigate("/customers")}
               title={t("custArch.backButton")}
               aria-label={t("custArch.backButtonAria")}
-              className="h-12 w-12 rounded-2xl border-border/60 bg-soft text-muted shadow-sm hover:border-primary hover:bg-primary/10 hover:text-primary"
+              className="h-12 w-12 rounded-2xl border-line/60 bg-sunken text-content-secondary shadow-sm hover:border-primary hover:bg-primary/10 hover:text-primary"
             >
               <ChevronRight size={24} />
             </Button>
@@ -360,7 +360,7 @@ const CustomerArchive = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted/60"
+            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary/60"
             size={16}
           />
           <Input
@@ -387,19 +387,19 @@ const CustomerArchive = () => {
 
       {/* Select visible / Bulk Actions */}
       {filteredCustomers.length > 0 && (
-        <div className="flex items-center justify-between rounded-xl border border-border bg-card px-3 py-2 shadow-soft">
+        <div className="flex items-center justify-between rounded-xl border border-line bg-raised px-3 py-2 shadow-soft">
           <button
             type="button"
             onClick={toggleSelectVisible}
             aria-pressed={allVisibleSelected}
-            className="flex cursor-pointer items-center gap-2 rounded-lg text-xs font-bold text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="flex cursor-pointer items-center gap-2 rounded-lg text-xs font-bold text-content-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             <span
               className={cn(
                 "flex h-5 w-5 items-center justify-center rounded border transition-colors",
                 allVisibleSelected
                   ? "border-primary bg-primary"
-                  : "border-border hover:border-primary",
+                  : "border-line hover:border-primary",
               )}
             >
               {allVisibleSelected && <Check size={12} className="text-white" />}
@@ -408,7 +408,7 @@ const CustomerArchive = () => {
           </button>
           {selectedIds.size > 0 && (
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold tabular-nums text-muted">
+              <span className="text-[10px] font-bold tabular-nums text-content-secondary">
                 {t("custArch.selectedCount", { count: selectedIds.size })}
               </span>
               <Button
@@ -484,7 +484,7 @@ const CustomerArchive = () => {
               <div
                 key={customer.customer_id}
                 className={cn(
-                  "rounded-2xl border border-border bg-card p-3 shadow-soft transition-all sm:p-4",
+                  "rounded-2xl border border-line bg-raised p-3 shadow-soft transition-all sm:p-4",
                   isSelected && "border-primary/40 bg-primary-soft/10 ring-2 ring-primary/40",
                 )}
               >
@@ -499,7 +499,7 @@ const CustomerArchive = () => {
                       "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                       isSelected
                         ? "border-primary bg-primary"
-                        : "border-border hover:border-primary",
+                        : "border-line hover:border-primary",
                     )}
                   >
                     {isSelected && (
@@ -511,34 +511,34 @@ const CustomerArchive = () => {
                   </div>
                   <div className="min-w-0 flex-1">
                     <h3
-                      className="truncate text-sm font-black text-main sm:text-base"
+                      className="truncate text-sm font-black text-content sm:text-base"
                       title={`${customer.first_name} ${customer.last_name}`}
                     >
                       {customer.first_name} {customer.last_name}
                     </h3>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted">
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-content-secondary">
                       <Calendar size={10} />
                       <span>{t("custArch.deletedAt", { date: customer.deleted_at ? formatDateTime(customer.deleted_at) : "---" })}</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-3 space-y-1.5 rounded-lg bg-soft p-2 sm:p-2.5">
-                  <div className="flex items-center gap-2 text-[10px] font-bold text-muted">
+                <div className="mt-3 space-y-1.5 rounded-lg bg-sunken p-2 sm:p-2.5">
+                  <div className="flex items-center gap-2 text-[10px] font-bold text-content-secondary">
                     <Phone size={10} className="shrink-0" />
                     <span dir="ltr" className="truncate">
                       {customer.phone || "---"}
                     </span>
                   </div>
                   {customer.email && (
-                    <div className="flex items-center gap-2 text-[10px] font-bold text-muted">
+                    <div className="flex items-center gap-2 text-[10px] font-bold text-content-secondary">
                       <Mail size={10} className="shrink-0" />
                       <span dir="ltr" className="truncate">
                         {customer.email}
                       </span>
                     </div>
                   )}
-                  <div className="flex items-center gap-2 text-[10px] font-bold text-muted">
+                  <div className="flex items-center gap-2 text-[10px] font-bold text-content-secondary">
                     <ShieldCheck size={10} className="shrink-0" />
                     <span>
                       {customer.current_tier || "Bronze"} •{" "}

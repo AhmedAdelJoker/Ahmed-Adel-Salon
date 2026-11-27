@@ -101,7 +101,7 @@ export default function RescheduleBookingDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="sm:max-w-[520px] rounded-[2rem] p-0 border-0 bg-card shadow-premium overflow-hidden flex flex-col max-h-[90vh]"
+        className="sm:max-w-[520px] rounded-[2rem] p-0 border-0 bg-raised shadow-premium overflow-hidden flex flex-col max-h-[90vh]"
       >
         <DialogHeader
           className="p-6 sm:p-8 pb-5 bg-gradient-to-br from-accent to-accent-strong relative overflow-hidden shrink-0"
@@ -131,14 +131,14 @@ export default function RescheduleBookingDialog({
           <div className="space-y-6">
             <div className="space-y-3">
               <label
-                className="text-xs font-black text-muted uppercase tracking-wider block"
+                className="text-xs font-black text-content-secondary uppercase tracking-wider block"
               >
                 {t("reschedule.newDate")}
               </label>
               <Input
                 type="date"
                 min={new Date().toISOString().slice(0, 10)}
-                className="h-12 rounded-xl bg-soft border-border font-black text-xs px-3"
+                className="h-12 rounded-xl bg-sunken border-line font-black text-xs px-3"
                 value={newDate}
                 onChange={(e) => handleDateChange(e.target.value)}
               />
@@ -146,18 +146,18 @@ export default function RescheduleBookingDialog({
 
             <div className="space-y-3">
               <label
-                className="text-xs font-black text-muted uppercase tracking-wider block"
+                className="text-xs font-black text-content-secondary uppercase tracking-wider block"
               >
                 {t("reschedule.barber")}
               </label>
               <Select value={newBarberId} onValueChange={handleBarberChange}>
                 <SelectTrigger
-                  className="h-12 rounded-xl bg-soft border-border font-bold text-xs"
+                  className="h-12 rounded-xl bg-sunken border-line font-bold text-xs"
                 >
                   <SelectValue placeholder={t("reschedule.barberPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent
-                  className="rounded-xl border-border shadow-premium"
+                  className="rounded-xl border-line shadow-premium"
                 >
                   {employees.map((e: any) => (
                     <SelectItem
@@ -183,12 +183,12 @@ export default function RescheduleBookingDialog({
             {availableSlots.length > 0 && (
               <div className="space-y-2">
                 <label
-                  className="text-xs font-black text-muted uppercase tracking-wider block"
+                  className="text-xs font-black text-content-secondary uppercase tracking-wider block"
                 >
                   {t("reschedule.availableSlots")}
                 </label>
                 <div
-                  className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-48 overflow-y-auto custom-scrollbar p-1 border border-border/40 rounded-xl bg-soft/30"
+                  className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-48 overflow-y-auto custom-scrollbar p-1 border border-line/40 rounded-xl bg-sunken/30"
                 >
                   {availableSlots.map((slot: string) => (
                     <button
@@ -198,7 +198,7 @@ export default function RescheduleBookingDialog({
                         "p-2 rounded-lg text-xs font-bold border transition-all text-center dir-ltr",
                         newTime === slot
                           ? "bg-accent border-accent text-white shadow-sm"
-                          : "bg-card border-border text-main hover:border-accent/50",
+                          : "bg-raised border-line text-content hover:border-accent/50",
                       )}
                     >
                       {slot}
@@ -225,21 +225,21 @@ export default function RescheduleBookingDialog({
           <div className="space-y-6">
             <div className="space-y-3">
               <label
-                className="text-xs font-black text-muted uppercase tracking-wider block"
+                className="text-xs font-black text-content-secondary uppercase tracking-wider block"
               >
                 {t("reschedule.chosenTime")}
               </label>
               <div
-                className="flex items-center gap-3 p-4 rounded-xl bg-soft border border-border"
+                className="flex items-center gap-3 p-4 rounded-xl bg-sunken border border-line"
               >
                 <Clock size={24} className="text-primary shrink-0" />
                 <div>
                   <p
-                    className="text-[11px] font-black text-muted uppercase"
+                    className="text-[11px] font-black text-content-secondary uppercase"
                   >
                     {t("reschedule.appointmentTime")}
                   </p>
-                  <p className="text-2xl font-black text-main tabular-nums dir-ltr shrink-0">
+                  <p className="text-2xl font-black text-content tabular-nums dir-ltr shrink-0">
                     {newTime || "—"}
                   </p>
                 </div>
@@ -248,15 +248,15 @@ export default function RescheduleBookingDialog({
 
             <div className="bg-accent/5 border border-accent/10 rounded-2xl p-4">
               <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-black text-muted">
+                <span className="text-[11px] font-black text-content-secondary">
                   {t("reschedule.currentAppointment")}
                 </span>
-                <span className="text-xs font-bold text-muted dir-ltr">
+                <span className="text-xs font-bold text-content-secondary dir-ltr">
                   {formatTime12h(timeOnly(booking.appointment_time))}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black text-muted">
+                <span className="text-[11px] font-black text-content-secondary">
                   {t("reschedule.newAppointment")}
                 </span>
                 <span className="text-xs font-bold text-primary dir-ltr">
@@ -271,7 +271,7 @@ export default function RescheduleBookingDialog({
         </div>
 
         <DialogFooter
-          className="p-4 sm:p-6 bg-soft/40 border-t border-border/50 flex flex-row items-center justify-between gap-3 shrink-0"
+          className="p-4 sm:p-6 bg-sunken/40 border-t border-line/50 flex flex-row items-center justify-between gap-3 shrink-0"
         >
           <Button
             variant="ghost"

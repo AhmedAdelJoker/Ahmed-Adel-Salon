@@ -118,7 +118,7 @@ export default function WorkTab({
                   a silent data loss.
                 */}
                 {hiddenSteps.length > 0 && (
-                  <p className="mt-2 flex items-start gap-1.5 text-[10px] font-bold leading-relaxed text-muted">
+                  <p className="mt-2 flex items-start gap-1.5 text-[10px] font-bold leading-relaxed text-content-secondary">
                     <Info size={12} className="mt-0.5 shrink-0" />
                     <span>
                       {t("hr.hiddenStepsNote")}{" "}
@@ -230,12 +230,12 @@ export default function WorkTab({
                   </SelectContent>
                 </Select>
               </div>
-              <div className="flex items-center justify-between p-4 rounded-2xl bg-soft border border-border">
+              <div className="flex items-center justify-between p-4 rounded-2xl bg-sunken border border-line">
                 <div>
-                  <div className="text-xs font-black text-main">
+                  <div className="text-xs font-black text-content">
                     {t("hr.showInPos")}
                   </div>
-                  <div className="text-xs font-bold text-muted">
+                  <div className="text-xs font-bold text-content-secondary">
                     {t("hr.showInPosDesc")}
                   </div>
                 </div>
@@ -253,12 +253,12 @@ export default function WorkTab({
                 ignore is worse than explaining why it is not there.
               */}
               {isServiceProviderJobTitle(formData.jobTitle) ? (
-                <div className="flex items-center justify-between p-4 rounded-2xl bg-soft border border-border">
+                <div className="flex items-center justify-between p-4 rounded-2xl bg-sunken border border-line">
                   <div>
-                    <div className="text-xs font-black text-main">
+                    <div className="text-xs font-black text-content">
                       {t("hr.showInBooking")}
                     </div>
-                    <div className="text-xs font-bold text-muted">
+                    <div className="text-xs font-bold text-content-secondary">
                       {t("hr.showInBookingDesc")}
                     </div>
                   </div>
@@ -270,13 +270,13 @@ export default function WorkTab({
                   />
                 </div>
               ) : (
-                <div className="flex items-start gap-2 p-4 rounded-2xl bg-soft border border-border">
-                  <Info size={14} className="mt-0.5 shrink-0 text-muted" />
+                <div className="flex items-start gap-2 p-4 rounded-2xl bg-sunken border border-line">
+                  <Info size={14} className="mt-0.5 shrink-0 text-content-secondary" />
                   <div>
-                    <div className="text-xs font-black text-muted">
+                    <div className="text-xs font-black text-content-secondary">
                       {t("hr.bookingOnline")}
                     </div>
-                    <div className="text-xs font-bold text-muted leading-relaxed">
+                    <div className="text-xs font-bold text-content-secondary leading-relaxed">
                       {t("hr.bookingOnlineDesc")}
                     </div>
                   </div>

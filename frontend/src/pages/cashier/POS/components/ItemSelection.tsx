@@ -87,11 +87,11 @@ const ItemSelection = () => {
     <div className="flex h-full min-h-0 flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-1.5 text-sm font-black text-main">
+          <h2 className="flex items-center gap-1.5 text-sm font-black text-content">
             <LayoutGrid size={16} className="text-primary" aria-hidden="true" />
             {isProductsMode ? t("catalog.products_title") : t("catalog.title")}
           </h2>
-          <p className="mt-0.5 text-[10px] font-bold leading-relaxed text-muted">
+          <p className="mt-0.5 text-[10px] font-bold leading-relaxed text-content-secondary">
             {isProductsMode
               ? t("catalog.products_subtitle")
               : t("catalog.subtitle")}
@@ -114,7 +114,7 @@ const ItemSelection = () => {
             className="mt-0.5 shrink-0 text-info"
             aria-hidden="true"
           />
-          <p className="text-[10px] font-bold leading-relaxed text-muted">
+          <p className="text-[10px] font-bold leading-relaxed text-content-secondary">
             {t("products_sale.no_barber_hint")}
           </p>
         </div>
@@ -122,7 +122,7 @@ const ItemSelection = () => {
 
       <div className="relative">
         <Search
-          className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted"
+          className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-content-secondary"
           size={16}
           aria-hidden="true"
         />
@@ -134,7 +134,7 @@ const ItemSelection = () => {
               ? t("products_sale.search_ph")
               : t("items.search_ph")
           }
-          className="h-10 rounded-xl border-border/60 ps-9 text-xs font-bold focus:ring-primary/20"
+          className="h-10 rounded-xl border-line/60 ps-9 text-xs font-bold focus:ring-primary/20"
           value={itemSearchQuery}
           onChange={(event) => setItemSearchQuery(event.target.value)}
         />
@@ -156,7 +156,7 @@ const ItemSelection = () => {
                     "flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-[11px] font-black transition-colors touch-target",
                     isActive
                       ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                      : "border-border/60 bg-soft/40 text-muted hover:border-primary/30 hover:text-main",
+                      : "border-line/60 bg-sunken/40 text-content-secondary hover:border-primary/30 hover:text-content",
                   )}
                 >
                   <Icon size={11} aria-hidden="true" />
@@ -166,7 +166,7 @@ const ItemSelection = () => {
                       "min-w-4 rounded px-1 py-0.5 text-[9px] tabular-nums",
                       isActive
                         ? "bg-primary-foreground/15"
-                        : "bg-card/80 text-muted",
+                        : "bg-raised/80 text-content-secondary",
                     )}
                   >
                     {productTabCounts[tab.id]}
@@ -193,7 +193,7 @@ const ItemSelection = () => {
                   "whitespace-nowrap rounded-lg border px-3 py-2 text-[11px] font-black transition-colors touch-target",
                   activeCategory === tab
                     ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                    : "border-border/60 bg-soft/40 text-muted hover:border-primary/30 hover:text-main",
+                    : "border-line/60 bg-sunken/40 text-content-secondary hover:border-primary/30 hover:text-content",
                 )}
               >
                 {/* Tabs carry canonical ids ("all"/"offers"/"products" or a
@@ -217,10 +217,10 @@ const ItemSelection = () => {
               <div className="col-span-full py-12 text-center opacity-50">
                 <ShoppingBag
                   size={30}
-                  className="mx-auto mb-2 text-muted"
+                  className="mx-auto mb-2 text-content-secondary"
                   aria-hidden="true"
                 />
-                <p className="text-[10px] font-black uppercase tracking-widest text-muted">
+                <p className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
                   {t("items.no_results")}
                 </p>
               </div>
@@ -278,10 +278,10 @@ const ItemSelection = () => {
                       className={cn(
                         "group flex h-full min-h-[7.75rem] w-full flex-col justify-between rounded-xl border p-2.5 text-start transition-all touch-target",
                         outOfStock
-                          ? "cursor-not-allowed border-border/40 bg-soft/30 opacity-60"
+                          ? "cursor-not-allowed border-line/40 bg-sunken/30 opacity-60"
                           : isOffer
                             ? "border-info/25 bg-info/5 shadow-sm hover:-translate-y-0.5 hover:border-info/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/30"
-                            : "border-border/60 bg-card shadow-sm hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                            : "border-line/60 bg-raised shadow-sm hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                       )}
                     >
                       <div className="w-full space-y-1.5">
@@ -317,7 +317,7 @@ const ItemSelection = () => {
                           )}
                         </div>
 
-                        <h3 className="line-clamp-2 min-h-[2.1rem] text-xs font-black leading-snug text-main transition-colors group-hover:text-primary">
+                        <h3 className="line-clamp-2 min-h-[2.1rem] text-xs font-black leading-snug text-content transition-colors group-hover:text-primary">
                           {name}
                         </h3>
 
@@ -342,8 +342,8 @@ const ItemSelection = () => {
                             className={cn(
                               "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors",
                               outOfStock
-                                ? "bg-soft text-muted"
-                                : "bg-soft text-muted group-hover:bg-primary group-hover:text-primary-foreground",
+                                ? "bg-sunken text-content-secondary"
+                                : "bg-sunken text-content-secondary group-hover:bg-primary group-hover:text-primary-foreground",
                             )}
                             aria-hidden="true"
                           >
@@ -351,7 +351,7 @@ const ItemSelection = () => {
                           </span>
                         </div>
                         {savings > 0 && (
-                          <p className="flex items-center gap-1.5 text-[9px] font-bold text-muted">
+                          <p className="flex items-center gap-1.5 text-[9px] font-bold text-content-secondary">
                             <span className="line-through tabular-nums">
                               {formatCurrency(originalPrice)}
                             </span>

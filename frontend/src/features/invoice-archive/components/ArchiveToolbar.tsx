@@ -36,27 +36,27 @@ export function ArchiveToolbar({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="sticky top-2 z-20 rounded-2xl border border-border/70 bg-card/95 p-2.5 shadow-soft backdrop-blur"
+      className="sticky top-2 z-20 rounded-2xl border border-line/70 bg-raised/95 p-2.5 shadow-soft backdrop-blur"
     >
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <div className="relative min-w-0 flex-1">
           <Search
             size={15}
-            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-content-secondary"
           />
           <input
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="ابحث بالشهر أو السنة..."
             aria-label="البحث في الأشهر المؤرشفة"
-            className="h-10 w-full rounded-xl border border-border bg-soft/40 pe-8 ps-9 text-xs font-bold text-main outline-none transition-colors placeholder:text-muted/60 focus:border-primary/60 focus:bg-card focus:ring-2 focus:ring-primary/20"
+            className="h-10 w-full rounded-xl border border-line bg-sunken/40 pe-8 ps-9 text-xs font-bold text-content outline-none transition-colors placeholder:text-content-secondary/60 focus:border-primary/60 focus:bg-raised focus:ring-2 focus:ring-primary/20"
           />
           {search && (
             <button
               type="button"
               onClick={() => onSearchChange("")}
               aria-label="مسح البحث"
-              className="absolute end-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:bg-soft hover:text-main"
+              className="absolute end-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-content-secondary transition-colors hover:bg-sunken hover:text-content"
             >
               <X size={12} />
             </button>
@@ -75,7 +75,7 @@ export function ArchiveToolbar({
                   "h-8 shrink-0 rounded-lg px-3 text-[10px] font-black transition-all",
                   statusFilter === filter.key
                     ? "bg-primary text-white shadow-sm"
-                    : "border border-border/70 bg-card text-muted hover:border-primary/30 hover:text-main",
+                    : "border border-line/70 bg-raised text-content-secondary hover:border-primary/30 hover:text-content",
                 )}
               >
                 {filter.label}
@@ -84,7 +84,7 @@ export function ArchiveToolbar({
           </div>
 
           <div className="ms-auto flex shrink-0 items-center gap-2">
-            <span className="hidden text-[9px] font-bold text-muted sm:inline">
+            <span className="hidden text-[9px] font-bold text-content-secondary sm:inline">
               {resultCount} من {totalCount} شهر
             </span>
             <Button

@@ -60,20 +60,20 @@ export function SalesChart({ rows }: { rows: SalesChartRow[] }) {
             domain={[0, max]}
             axisLine={false}
             tickLine={false}
-            tick={{ fill: "var(--text-muted)", fontSize: 11, fontWeight: 600 }}
+            tick={{ fill: "var(--text-content-secondary)", fontSize: 11, fontWeight: 600 }}
             tickFormatter={(v) => formatCurrency(v)}
           />
-          <YAxis dataKey="name" type="category" orientation="right" axisLine={false} tickLine={false} tick={{ fill: "var(--text-muted)", fontSize: 12, fontWeight: 700 }} width={110} />
+          <YAxis dataKey="name" type="category" orientation="right" axisLine={false} tickLine={false} tick={{ fill: "var(--text-content-secondary)", fontSize: 12, fontWeight: 700 }} width={110} />
           <ReTooltip
             cursor={{ stroke: "var(--primary)" }}
-            contentStyle={{ borderRadius: "12px", border: "1px solid var(--border)", backgroundColor: "var(--bg-card)", boxShadow: "var(--shadow-premium)", fontWeight: 800, padding: 0 }}
+            contentStyle={{ borderRadius: "12px", border: "1px solid var(--border)", backgroundColor: "var(--bg-raised)", boxShadow: "var(--shadow-premium)", fontWeight: 800, padding: 0 }}
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null;
               const d = payload[0]?.payload as { fullName: string } & Record<string, any>;
               if (!d) return null;
               return (
                 <div className="min-w-[230px] p-3 sm:p-4">
-                  <div className="text-[11px] font-black text-muted uppercase tracking-widest">{d.fullName}</div>
+                  <div className="text-[11px] font-black text-content-secondary uppercase tracking-widest">{d.fullName}</div>
                   <div className="mt-1 space-y-0.5">
                     <Row label={t("empReports.totalSales")} value={formatCurrency(Number(d.sales) || 0)} color="text-success" />
                     {d.top_service_name ? (
@@ -101,7 +101,7 @@ export function SalesChart({ rows }: { rows: SalesChartRow[] }) {
 function Row({ label, value, color = "" }: { label: string; value: string; color?: string }) {
   return (
     <div className="flex items-center justify-between gap-3 text-[11px] font-bold">
-      <span className="text-muted">{label}</span>
+      <span className="text-content-secondary">{label}</span>
       <span className={`text-right font-black tabular-nums ${color}`}>{value}</span>
     </div>
   );

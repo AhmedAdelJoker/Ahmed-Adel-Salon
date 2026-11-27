@@ -36,10 +36,10 @@ export default function OfferFormModal({
   return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
-          className="sm:max-w-[520px] bg-card border-border"
+          className="sm:max-w-[520px] bg-raised border-line"
         >
           <DialogHeader className="text-right">
-            <DialogTitle className="text-xl font-black text-main">
+            <DialogTitle className="text-xl font-black text-content">
               {editing ? "تعديل باقة العرض" : "إنشاء باقة عرض جديدة"}
             </DialogTitle>
             <DialogDescription className="sr-only">
@@ -48,7 +48,7 @@ export default function OfferFormModal({
           </DialogHeader>
           <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto ps-2 custom-scrollbar">
             <div className="space-y-2">
-              <label className="text-xs font-black text-main">
+              <label className="text-xs font-black text-content">
                 اسم العرض الترويجي
               </label>
               <Input
@@ -66,7 +66,7 @@ export default function OfferFormModal({
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-xs font-black text-main">
+                <label className="text-xs font-black text-content">
                   سعر العرض (ج.م)
                 </label>
                 <Input
@@ -79,7 +79,7 @@ export default function OfferFormModal({
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-black text-main">
+                <label className="text-xs font-black text-content">
                   السعر الأصلي للمقارنة
                 </label>
                 <Input
@@ -97,7 +97,7 @@ export default function OfferFormModal({
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-xs font-black text-main">
+                <label className="text-xs font-black text-content">
                   تاريخ بداية العرض
                 </label>
                 <Input
@@ -110,7 +110,7 @@ export default function OfferFormModal({
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-black text-main">
+                <label className="text-xs font-black text-content">
                   تاريخ انتهاء العرض
                 </label>
                 <Input
@@ -123,15 +123,15 @@ export default function OfferFormModal({
                 />
               </div>
             </div>
-            <div className="space-y-2 border-t border-border/40 pt-4">
-              <label className="text-xs font-black text-muted block mb-2">
+            <div className="space-y-2 border-t border-line/40 pt-4">
+              <label className="text-xs font-black text-content-secondary block mb-2">
                 اختر الخدمات المشمولة داخل هذا العرض:
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[160px] overflow-y-auto border border-border p-3 rounded-xl bg-soft custom-scrollbar">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[160px] overflow-y-auto border border-line p-3 rounded-xl bg-sunken custom-scrollbar">
                 {services.map((s) => (
                   <label
                     key={s.id}
-                    className="flex items-center gap-2.5 text-xs font-bold p-1.5 cursor-pointer hover:bg-card rounded-lg transition-colors text-main"
+                    className="flex items-center gap-2.5 text-xs font-bold p-1.5 cursor-pointer hover:bg-raised rounded-lg transition-colors text-content"
                   >
                     <input
                       type="checkbox"
@@ -145,7 +145,7 @@ export default function OfferFormModal({
               </div>
             </div>
           </div>
-          <DialogFooter className="gap-2 border-t border-border/40 pt-4">
+          <DialogFooter className="gap-2 border-t border-line/40 pt-4">
             <Button
               variant="outline"
               onClick={() => onOpenChange(false)}

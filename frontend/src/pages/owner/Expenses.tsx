@@ -208,13 +208,13 @@ const ExpensesPage = () => {
             className="overflow-hidden rounded-2xl border border-line bg-raised shadow-soft"
           >
             <div className="hidden md:block">
-              <div className="grid grid-cols-6 gap-3 border-b border-line-subtle bg-sunken/60 px-4 py-3">
+              <div className="grid grid-cols-6 gap-3 border-b border-line bg-sunken/60 px-4 py-3">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div key={`h-${i}`} className="h-3 w-full animate-pulse rounded bg-gradient-to-r from-sunken via-line to-sunken bg-[length:200%_100%]" />
                 ))}
               </div>
               {Array.from({ length: 8 }).map((_, row) => (
-                <div key={`r-${row}`} className="grid grid-cols-6 gap-3 border-b border-line-subtle px-4 py-3.5">
+                <div key={`r-${row}`} className="grid grid-cols-6 gap-3 border-b border-line px-4 py-3.5">
                   {Array.from({ length: 6 }).map((__, col) => (
                     <div key={`c-${row}-${col}`} className="h-3.5 w-full animate-pulse rounded bg-gradient-to-r from-sunken via-line to-sunken bg-[length:200%_100%]" />
                   ))}
@@ -223,7 +223,7 @@ const ExpensesPage = () => {
             </div>
             <div className="space-y-2 p-3 md:hidden">
               {Array.from({ length: 5 }).map((_, i) => (
-                <div key={`m-${i}`} className="space-y-2 rounded-xl border border-line-subtle bg-sunken/40 p-3">
+                <div key={`m-${i}`} className="space-y-2 rounded-xl border border-line bg-sunken/40 p-3">
                   <div className="h-3 w-2/3 animate-pulse rounded bg-gradient-to-r from-sunken via-line to-sunken bg-[length:200%_100%]" />
                   <div className="h-3 w-1/3 animate-pulse rounded bg-gradient-to-r from-sunken via-line to-sunken bg-[length:200%_100%]" />
                 </div>
@@ -327,7 +327,7 @@ const ExpensesPage = () => {
       {/* Add / edit modal — sectioned form, accent chip identity */}
       <Dialog open={isModalOpen} onOpenChange={(open) => { if (!open) resetForm(); setIsModalOpen(open); }}>
         <DialogContent className="max-w-lg overflow-hidden rounded-[1.75rem] border-line bg-raised p-0 shadow-premium" aria-describedby="expense-dialog-desc">
-          <DialogHeader className="border-b border-line-subtle bg-gradient-to-br from-sunken/60 to-raised p-6 pb-4">
+          <DialogHeader className="border-b border-line bg-gradient-to-br from-sunken/60 to-raised p-6 pb-4">
             <DialogTitle className="flex items-center gap-3 text-base font-black text-content">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 text-content-accent"><Wallet size={17} aria-hidden="true" /></span>
               {isEditing ? t("expenses.editExpense") : t("expenses.addExpenseModal")}

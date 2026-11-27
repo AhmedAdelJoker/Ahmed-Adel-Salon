@@ -37,7 +37,7 @@ export default function CancelBookingDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-md rounded-[2rem] p-0 border-0 bg-card shadow-premium overflow-hidden"
+        className="max-w-md rounded-[2rem] p-0 border-0 bg-raised shadow-premium overflow-hidden"
       >
         <div className="p-6 bg-rose-600 relative overflow-hidden text-center text-white">
           <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl" />
@@ -53,36 +53,36 @@ export default function CancelBookingDialog({
         </div>
 
         <div className="p-6 space-y-4">
-          <div className="p-3.5 rounded-xl bg-soft border border-border/50">
-            <p className="text-[11px] font-black text-muted uppercase mb-0.5">
+          <div className="p-3.5 rounded-xl bg-sunken border border-line/50">
+            <p className="text-[11px] font-black text-content-secondary uppercase mb-0.5">
               {t("cancel.customer")}
             </p>
-            <p className="font-bold text-xs text-main break-words">
+            <p className="font-bold text-xs text-content break-words">
               {getBookingCustomerName(bookingToCancel)}
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl bg-soft border border-border/50">
-              <p className="text-[11px] font-black text-muted uppercase mb-0.5">
+            <div className="p-3 rounded-xl bg-sunken border border-line/50">
+              <p className="text-[11px] font-black text-content-secondary uppercase mb-0.5">
                 {t("cancel.date")}
               </p>
-              <p className="font-bold text-xs text-main">
+              <p className="font-bold text-xs text-content">
                 {bookingToCancel?.appointment_date}
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-soft border border-border/50">
-              <p className="text-[11px] font-black text-muted uppercase mb-0.5">
+            <div className="p-3 rounded-xl bg-sunken border border-line/50">
+              <p className="text-[11px] font-black text-content-secondary uppercase mb-0.5">
                 {t("cancel.time")}
               </p>
-              <p className="font-bold text-xs text-main dir-ltr text-right">
+              <p className="font-bold text-xs text-content dir-ltr text-right">
                 {formatTime12h(timeOnly(bookingToCancel?.appointment_time))}
               </p>
             </div>
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs font-black text-muted uppercase block">
+            <label className="text-xs font-black text-content-secondary uppercase block">
               {t("cancel.reasonLabel")}
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -95,7 +95,7 @@ export default function CancelBookingDialog({
                       "p-2.5 rounded-xl text-xs font-bold border transition-all text-center",
                       cancellationReason === reason
                         ? "bg-rose-600 text-white border-rose-600 shadow-sm"
-                        : "bg-card text-muted border-border hover:border-rose-300",
+                        : "bg-raised text-content-secondary border-line hover:border-rose-300",
                     )}
                   >
                     {reason}
@@ -106,7 +106,7 @@ export default function CancelBookingDialog({
             {cancellationReason === otherReasonLabel && (
               <Input
                 placeholder={t("cancel.otherPlaceholder")}
-                className="h-10 rounded-xl bg-soft border-border text-xs mt-2"
+                className="h-10 rounded-xl bg-sunken border-line text-xs mt-2"
                 value={
                   cancellationReason === otherReasonLabel
                     ? ""
@@ -135,7 +135,7 @@ export default function CancelBookingDialog({
               "flex-1 rounded-xl font-black text-xs h-11 shadow-md",
               cancellationReason
                 ? "bg-rose-600 hover:bg-rose-700 text-white"
-                : "bg-muted text-muted-foreground",
+                : "bg-muted text-content-secondary-foreground",
             )}
           >
             {t("cancel.confirm")}

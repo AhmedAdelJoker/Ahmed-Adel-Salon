@@ -27,11 +27,11 @@ export function PreviewCard({ settings }: PreviewCardProps) {
 
   return (
     <PremiumCard hoverable={false} className="space-y-4">
-      <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted">
+      <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-content-secondary">
         <Zap size={14} className="text-accent" /> معاينة حية
       </div>
 
-      <div className="space-y-2 text-sm font-bold leading-relaxed text-main">
+      <div className="space-y-2 text-sm font-bold leading-relaxed text-content">
         <p className="tabular-nums">
           فاتورة {formatNumber(LOYALTY_PREVIEW.amount)} ج ←{" "}
           <span className="text-accent">{trimNum(points)} نقطة</span> ← {trimNum(value)} ج رصيد
@@ -49,16 +49,16 @@ export function PreviewCard({ settings }: PreviewCardProps) {
       </div>
 
       {settings.points_expiry_months > 0 && (
-        <p className="text-[11px] font-bold text-muted">
+        <p className="text-[11px] font-bold text-content-secondary">
           النقاط تنتهي بعد {trimNum(settings.points_expiry_months)} شهر من آخر كسب
         </p>
       )}
 
-      <div className="flex flex-wrap gap-1.5 border-t border-border/60 pt-3">
+      <div className="flex flex-wrap gap-1.5 border-t border-line/60 pt-3">
         {ladder.map((t) => (
           <span
             key={`${t.name}-${t.min_visits}`}
-            className="rounded-full bg-soft px-2.5 py-1 text-[10px] font-bold tabular-nums text-muted"
+            className="rounded-full bg-sunken px-2.5 py-1 text-[10px] font-bold tabular-nums text-content-secondary"
           >
             {t.min_visits}+ {t.name}
             {t.discount_percent > 0 ? ` • ${t.discount_percent}%` : ""}

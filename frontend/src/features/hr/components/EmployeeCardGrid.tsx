@@ -64,7 +64,7 @@ function VisibilityFlag({
         "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[9px] font-semibold",
         on
           ? "border-line bg-raised text-content-secondary"
-          : "border-line-subtle bg-sunken text-content-disabled line-through",
+          : "border-line bg-sunken text-content-disabled line-through",
       )}
     >
       <span
@@ -219,7 +219,7 @@ export default function EmployeeCardGrid({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 rounded-full border border-line/60 bg-card/70 text-content-tertiary backdrop-blur-sm hover:bg-card hover:text-content"
+                        className="h-8 w-8 rounded-full border border-line/60 bg-raised/70 text-content-tertiary backdrop-blur-sm hover:bg-raised hover:text-content"
                         aria-label={t("hr.employeeActions", {
                           name: emp.fullName,
                         })}
@@ -229,7 +229,7 @@ export default function EmployeeCardGrid({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
                       align="end"
-                      className="w-52 rounded-xl border-line bg-card p-1.5 shadow-premium"
+                      className="w-52 rounded-xl border-line bg-raised p-1.5 shadow-premium"
                     >
                       <DropdownMenuItem
                         onClick={() => onEdit(emp)}
@@ -343,7 +343,7 @@ export default function EmployeeCardGrid({
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-2">
-                  <div className="rounded-xl border border-line-subtle bg-sunken/50 px-2.5 py-2.5 text-center">
+                  <div className="rounded-xl border border-line bg-sunken/50 px-2.5 py-2.5 text-center">
                     <div className="flex items-center justify-center gap-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
                       <Wallet size={11} className="text-success" aria-hidden="true" />
                       {t("hr.salaryLabel")}
@@ -352,7 +352,7 @@ export default function EmployeeCardGrid({
                       {formatEmployeeMoney(emp.baseSalary, locale, language)}
                     </div>
                   </div>
-                  <div className="rounded-xl border border-line-subtle bg-sunken/50 px-2.5 py-2.5 text-center">
+                  <div className="rounded-xl border border-line bg-sunken/50 px-2.5 py-2.5 text-center">
                     <div className="flex items-center justify-center gap-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
                       <TrendingUp
                         size={11}
@@ -400,7 +400,7 @@ export default function EmployeeCardGrid({
                   )}
                 </div>
 
-                <div className="mt-4 flex items-center gap-2 border-t border-line-subtle pt-3">
+                <div className="mt-4 flex items-center gap-2 border-t border-line pt-3">
                   {emp.phonePrimary ? (
                     <a
                       href={`tel:${emp.phonePrimary}`}

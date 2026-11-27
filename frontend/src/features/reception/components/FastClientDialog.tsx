@@ -57,7 +57,7 @@ export default function FastClientDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="sm:max-w-[850px] p-0 border-none bg-card rounded-[2rem] shadow-premium overflow-hidden"
+        className="sm:max-w-[850px] p-0 border-none bg-raised rounded-[2rem] shadow-premium overflow-hidden"
       >
         <DialogHeader className="p-6 sm:p-8 pb-5 bg-gradient-to-br from-accent to-accent-strong relative overflow-hidden">
           <div className="absolute top-0 right-0 w-full h-full bg-white/10 blur-[80px] pointer-events-none" />
@@ -80,13 +80,13 @@ export default function FastClientDialog({
 
         <form
           onSubmit={onSubmit}
-          className="p-4 sm:p-8 space-y-6 bg-card relative flex-1 min-h-0 overflow-y-auto custom-scrollbar"
+          className="p-4 sm:p-8 space-y-6 bg-raised relative flex-1 min-h-0 overflow-y-auto custom-scrollbar"
         >
           <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-6 lg:gap-10">
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2.5">
-                  <label className="text-[10px] font-black text-muted uppercase tracking-widest me-2 flex items-center gap-2">
+                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-2 flex items-center gap-2">
                     <Phone size={12} className="text-accent" /> {t("fast_client.phone_label")}
                   </label>
                   <div className="relative group">
@@ -99,10 +99,10 @@ export default function FastClientDialog({
                           phone: e.target.value,
                         })
                       }
-                      className="h-11 bg-soft border-border focus:bg-white rounded-xl text-right pe-11 font-black transition-all"
+                      className="h-11 bg-sunken border-line focus:bg-white rounded-xl text-right pe-11 font-black transition-all"
                       required
                     />
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 text-muted">
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 text-content-secondary">
                       {isSearchingCustomer ? (
                         <RefreshCw
                           size={16}
@@ -116,7 +116,7 @@ export default function FastClientDialog({
                 </div>
 
                 <div className="space-y-2.5">
-                  <label className="text-[10px] font-black text-muted uppercase tracking-widest me-2 flex items-center gap-2">
+                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-2 flex items-center gap-2">
                     <User size={12} className="text-accent" /> {t("fast_client.name_label")}
                   </label>
                   <Input
@@ -128,7 +128,7 @@ export default function FastClientDialog({
                         firstName: e.target.value,
                       })
                     }
-                    className="h-11 bg-soft border-border focus:bg-white rounded-xl text-right font-black transition-all"
+                    className="h-11 bg-sunken border-line focus:bg-white rounded-xl text-right font-black transition-all"
                     required
                   />
                 </div>
@@ -161,7 +161,7 @@ export default function FastClientDialog({
 
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
-                  <label className="text-[10px] font-black text-muted uppercase tracking-widest me-2 flex items-center gap-2">
+                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-2 flex items-center gap-2">
                     <Scissors size={12} className="text-accent" /> {t("fast_client.services_label")}
                   </label>
                   <Badge
@@ -182,7 +182,7 @@ export default function FastClientDialog({
                         "px-4 py-2 rounded-xl text-[10px] font-black transition-all border-2 whitespace-nowrap",
                         activeCategory === cat
                           ? "bg-accent border-accent text-white shadow-lg shadow-accent/20"
-                          : "bg-soft border-transparent text-muted hover:text-accent",
+                          : "bg-sunken border-transparent text-content-secondary hover:text-accent",
                       )}
                     >
                       {cat}
@@ -211,7 +211,7 @@ export default function FastClientDialog({
                            "p-4 rounded-2xl border-2 cursor-pointer transition-all duration-300 relative group overflow-hidden",
                            isSelected
                              ? "bg-accent/5 border-accent shadow-sm"
-                             : "bg-soft border-transparent hover:border-border",
+                             : "bg-sunken border-transparent hover:border-line",
                          )} aria-pressed={isSelected}
                       >
                         {isSelected && (
@@ -227,14 +227,14 @@ export default function FastClientDialog({
                           </motion.div>
                         )}
                         <div className="space-y-1 relative z-10">
-                          <p className="font-black text-[13px] text-main group-hover:text-accent transition-colors truncate">
+                          <p className="font-black text-[13px] text-content group-hover:text-accent transition-colors truncate">
                             {srv.name}
                           </p>
                           <div className="flex justify-between items-center mt-2">
                             <span className="text-xs font-black text-accent tabular-nums">
                               {formatCurrency(srv.price)}
                             </span>
-                            <span className="text-[10px] font-bold text-muted flex items-center gap-1">
+                            <span className="text-[10px] font-bold text-content-secondary flex items-center gap-1">
                               <Clock size={10} /> {srv.duration_minutes || 30}{" "}
                               د
                             </span>
@@ -248,7 +248,7 @@ export default function FastClientDialog({
             </div>
 
             <div className="space-y-5">
-              <div className="bg-soft border border-border/40 rounded-[2rem] p-6 space-y-5 relative overflow-hidden">
+              <div className="bg-sunken border border-line/40 rounded-[2rem] p-6 space-y-5 relative overflow-hidden">
                 <div className="space-y-5 relative z-10">
                   <h4 className="text-[11px] font-black text-accent uppercase tracking-widest flex items-center gap-3">
                     <div className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />{" "}
@@ -257,26 +257,26 @@ export default function FastClientDialog({
 
                   <div className="space-y-4">
                     <div className="flex justify-between items-center">
-                      <span className="text-[11px] font-bold text-muted">
+                      <span className="text-[11px] font-bold text-content-secondary">
                         {t("fast_client.summary_services")}
                       </span>
-                      <span className="text-sm font-black text-main">
+                      <span className="text-sm font-black text-content">
                         {fastClientData.serviceIds.length}
                       </span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-[11px] font-bold text-muted">
+                      <span className="text-[11px] font-bold text-content-secondary">
                         {t("fast_client.summary_duration")}
                       </span>
-                      <span className="text-sm font-black text-main flex items-center gap-1.5">
+                      <span className="text-sm font-black text-content flex items-center gap-1.5">
                         {totalDuration}{" "}
-                        <span className="text-[10px] text-muted font-bold">
+                        <span className="text-[10px] text-content-secondary font-bold">
                           {t("fast_client.summary_minutes")}
                         </span>
                       </span>
                     </div>
-                    <div className="pt-4 border-t border-border flex flex-col gap-2">
-                      <span className="text-[10px] font-black text-muted uppercase tracking-widest">
+                    <div className="pt-4 border-t border-line flex flex-col gap-2">
+                      <span className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                         {t("fast_client.summary_total")}
                       </span>
                       <motion.span
@@ -291,9 +291,9 @@ export default function FastClientDialog({
                   </div>
                 </div>
 
-                <div className="space-y-5 pt-5 border-t border-border relative z-10">
+                <div className="space-y-5 pt-5 border-t border-line relative z-10">
                   <div className="space-y-2.5">
-                    <label className="text-[10px] font-black text-muted uppercase tracking-widest me-1">
+                    <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1">
                       {t("fast_client.barber_label")}
                     </label>
                     <Select
@@ -305,7 +305,7 @@ export default function FastClientDialog({
                         })
                       }
                     >
-                      <SelectTrigger className="h-11 bg-white border-border rounded-xl font-bold text-xs">
+                      <SelectTrigger className="h-11 bg-white border-line rounded-xl font-bold text-xs">
                         <SelectValue placeholder={t("fast_client.barber_auto")} />
                       </SelectTrigger>
                       <SelectContent>
@@ -326,7 +326,7 @@ export default function FastClientDialog({
                   </div>
 
                   <div className="space-y-2.5">
-                    <label className="text-[10px] font-black text-muted uppercase tracking-widest me-1">
+                    <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1">
                       {t("fast_client.notes_label")}
                     </label>
                     <Input
@@ -338,13 +338,13 @@ export default function FastClientDialog({
                           notes: e.target.value,
                         })
                       }
-                      className="h-11 bg-white border border-border focus:bg-white rounded-xl text-right text-xs font-bold transition-all shadow-sm"
+                      className="h-11 bg-white border border-line focus:bg-white rounded-xl text-right text-xs font-bold transition-all shadow-sm"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-2.5 pt-4 border-t border-border">
-                  <label className="text-[10px] font-black text-muted uppercase tracking-widest me-1 flex items-center gap-2">
+                <div className="space-y-2.5 pt-4 border-t border-line">
+                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-2">
                     <Clock size={12} className="text-accent" /> {t("time.label")}
                   </label>
                   <div className="relative group">
@@ -352,7 +352,7 @@ export default function FastClientDialog({
                       type="time"
                       value={appointmentTime}
                       onChange={(e) => onTimeChange(e.target.value)}
-                      className="h-11 bg-white border border-border focus:bg-white rounded-xl text-right text-xs font-bold transition-all shadow-sm"
+                      className="h-11 bg-white border border-line focus:bg-white rounded-xl text-right text-xs font-bold transition-all shadow-sm"
                     />
                   </div>
                 </div>

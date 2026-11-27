@@ -27,10 +27,10 @@ export default function SkillsTab({
                 <Scissors size={32} />
               </div>
               <div>
-                <h3 className="text-xl font-black text-main">
+                <h3 className="text-xl font-black text-content">
                   {t("hr.skillsTitle")}
                 </h3>
-                <p className="text-xs font-bold text-muted mt-1">
+                <p className="text-xs font-bold text-content-secondary mt-1">
                   {t("hr.skillsDesc")}
                 </p>
               </div>
@@ -52,7 +52,7 @@ export default function SkillsTab({
                     "flex flex-col p-4 rounded-2xl border transition-all text-right group",
                     ((formData.serviceIds as (string | number)[]) ?? []).includes(service.id as string | number)
                       ? "bg-primary-soft border-primary/40 text-primary shadow-sm"
-                      : "bg-card border-border hover:border-accent/40",
+                      : "bg-raised border-line hover:border-accent/40",
                   )}
                 >
                   <div
@@ -60,7 +60,7 @@ export default function SkillsTab({
                       "text-[13px] font-black",
                       ((formData.serviceIds as (string | number)[]) ?? []).includes(service.id as string | number)
                         ? "text-primary"
-                        : "text-main group-hover:text-accent",
+                        : "text-content group-hover:text-accent",
                     )}
                   >
                     {service.name_ar || service.name}
@@ -70,7 +70,7 @@ export default function SkillsTab({
                       "text-xs font-bold mt-1",
                       ((formData.serviceIds as (string | number)[]) ?? []).includes(service.id as string | number)
                         ? "text-white/70"
-                        : "text-muted",
+                        : "text-content-secondary",
                     )}
                   >
                     {service.category} •{" "}

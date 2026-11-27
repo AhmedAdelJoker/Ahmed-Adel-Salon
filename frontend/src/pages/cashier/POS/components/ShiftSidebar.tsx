@@ -469,10 +469,10 @@ const ShiftSidebar = () => {
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
       {/* Shift Control Card */}
-      {/* bg-card (no backdrop-blur): persistent surface — blur behind a
+      {/* bg-raised (no backdrop-blur): persistent surface — blur behind a
           near-opaque background is a visual no-op but a constant per-frame
           compositor cost on integrated GPUs. */}
-      <Card className="p-4 sm:p-5 rounded-2xl border border-border/50 bg-card shadow-sm relative overflow-hidden group shrink-0">
+      <Card className="p-4 sm:p-5 rounded-2xl border border-line/50 bg-raised shadow-sm relative overflow-hidden group shrink-0">
         <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:bg-primary/10 transition-all duration-700" />
 
         <div className="flex items-center justify-between mb-3 sm:mb-4 relative z-10">
@@ -497,11 +497,11 @@ const ShiftSidebar = () => {
         </div>
 
         {hasOpenShift && (
-          <div className="mb-3 sm:mb-4 p-2 sm:p-2.5 rounded-xl bg-soft/50 border border-border/50 relative z-10">
-            <div className="flex items-center gap-1.5 text-[10px] sm:text-[10px] font-black text-muted uppercase tracking-widest mb-0.5 pe-1">
+          <div className="mb-3 sm:mb-4 p-2 sm:p-2.5 rounded-xl bg-sunken/50 border border-line/50 relative z-10">
+            <div className="flex items-center gap-1.5 text-[10px] sm:text-[10px] font-black text-content-secondary uppercase tracking-widest mb-0.5 pe-1">
               <User size={10} className="text-primary" /> {t("shift_sidebar.responsible")}
             </div>
-            <div className="text-[11px] sm:text-xs font-black text-main truncate">
+            <div className="text-[11px] sm:text-xs font-black text-content truncate">
               {currentShift?.user?.full_name ||
                 currentShift?.user?.username ||
                 t("shift_sidebar.loading")}
@@ -595,7 +595,7 @@ const ShiftSidebar = () => {
 
         <Button
           variant="ghost"
-          className="w-full h-8 rounded-lg font-black text-[10px] sm:text-[10px] text-muted hover:text-primary hover:bg-primary/5 flex gap-1.5 relative z-10"
+          className="w-full h-8 rounded-lg font-black text-[10px] sm:text-[10px] text-content-secondary hover:text-primary hover:bg-primary/5 flex gap-1.5 relative z-10"
           onClick={openHistory}
         >
           <Printer size={12} />
@@ -650,7 +650,7 @@ const ShiftSidebar = () => {
           <Card
             key={i}
             className={cn(
-              "p-3 sm:p-4 rounded-2xl border border-border/40 bg-white dark:bg-white/5 shadow-sm flex items-center justify-between group hover:shadow-md transition-all duration-300 cursor-default overflow-hidden relative",
+              "p-3 sm:p-4 rounded-2xl border border-line/40 bg-white dark:bg-white/5 shadow-sm flex items-center justify-between group hover:shadow-md transition-all duration-300 cursor-default overflow-hidden relative",
               i === 1 && "col-span-2 lg:col-span-1",
             )}
           >
@@ -695,24 +695,24 @@ const ShiftSidebar = () => {
             <DialogTitle className="text-3xl font-black tracking-tight">
               {t("shift_sidebar.close_dialog_title")}
             </DialogTitle>
-            <DialogDescription className="font-bold text-muted text-base">
+            <DialogDescription className="font-bold text-content-secondary text-base">
               {t("shift_sidebar.close_dialog_desc")}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-6">
             <div className="grid grid-cols-1 gap-4">
-              <div className="p-5 rounded-premium bg-soft/50 border border-border/50 backdrop-blur-sm">
+              <div className="p-5 rounded-premium bg-sunken/50 border border-line/50 backdrop-blur-sm">
                 <div className="flex justify-between items-center text-sm font-bold">
-                  <span className="text-muted">{t("shift_sidebar.expected_label")}</span>
-                  <span className="text-xl font-black text-main">
+                  <span className="text-content-secondary">{t("shift_sidebar.expected_label")}</span>
+                  <span className="text-xl font-black text-content">
                     {expectedAmount == null ? "—" : formatCurrency(expectedAmount)}
                   </span>
                 </div>
               </div>
 
               <div className="space-y-3">
-                <label className="text-xs font-black text-main uppercase tracking-widest me-1">
+                <label className="text-xs font-black text-content uppercase tracking-widest me-1">
                   {t("shift_sidebar.counted_cash_label")}
                 </label>
                 <div className="relative">
@@ -723,13 +723,13 @@ const ShiftSidebar = () => {
                     placeholder="0.00"
                     className="h-16 rounded-2xl font-black text-2xl border-2 border-primary/10 focus:border-primary/40 bg-white dark:bg-white/5 pe-4 ps-12 transition-all shadow-sm touch-target"
                   />
-                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted font-bold text-sm">{currencyLabel()}</div>
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-content-secondary font-bold text-sm">{currencyLabel()}</div>
                 </div>
               </div>
 
               {(difference !== 0 || closingNote || overDiscrepancyLimit) && (
                 <div className="space-y-3">
-                  <label className="text-[10px] font-black text-muted uppercase tracking-widest me-1">
+                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1">
                     {t("shift_sidebar.closing_note_label")}
                     {(difference !== 0 || overDiscrepancyLimit) &&
                       t("shift_sidebar.note_required_hint")}
@@ -773,7 +773,7 @@ const ShiftSidebar = () => {
                 className={cn(
                   "p-5 rounded-premium border-2 transition-all duration-500 flex justify-between items-center",
                   expectedAmount == null
-                    ? "bg-soft/50 border-border text-muted"
+                    ? "bg-sunken/50 border-line text-content-secondary"
                     : difference === 0
                       ? "bg-success/5 border-success/20 text-success"
                       : difference > 0
@@ -817,7 +817,7 @@ const ShiftSidebar = () => {
             <Button
               variant="ghost"
               onClick={() => setShowCloseShift(false)}
-              className="rounded-2xl h-14 px-8 font-black text-muted hover:bg-soft transition-all"
+              className="rounded-2xl h-14 px-8 font-black text-content-secondary hover:bg-sunken transition-all"
             >
               {t("shift_sidebar.cancel")}
             </Button>
@@ -832,18 +832,18 @@ const ShiftSidebar = () => {
             <DialogTitle className="text-xl font-black tracking-tight">
               {t("shift_sidebar.history_title")}
             </DialogTitle>
-            <DialogDescription className="font-bold text-muted text-xs">
+            <DialogDescription className="font-bold text-content-secondary text-xs">
               {t("shift_sidebar.history_desc")}
             </DialogDescription>
           </DialogHeader>
 
           <div className="max-h-[50vh] overflow-y-auto no-scrollbar space-y-2">
             {historyLoading ? (
-              <div className="py-10 flex items-center justify-center text-muted">
+              <div className="py-10 flex items-center justify-center text-content-secondary">
                 <RefreshCw className="animate-spin" size={20} />
               </div>
             ) : historyShifts.length === 0 ? (
-              <div className="py-10 text-center text-xs font-bold text-muted">
+              <div className="py-10 text-center text-xs font-bold text-content-secondary">
                 {t("shift_sidebar.history_empty")}
               </div>
             ) : (
@@ -855,13 +855,13 @@ const ShiftSidebar = () => {
                 return (
                   <div
                     key={s.id}
-                    className="flex items-center justify-between gap-2 p-3 rounded-xl border border-border/50 bg-soft/40"
+                    className="flex items-center justify-between gap-2 p-3 rounded-xl border border-line/50 bg-sunken/40"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-black text-main truncate">
+                      <p className="text-xs font-black text-content truncate">
                         #{s.id} • {s.user?.full_name || s.user?.username || "—"}
                       </p>
-                      <p className="text-[10px] font-bold text-muted">
+                      <p className="text-[10px] font-bold text-content-secondary">
                         {closedAt ? closedAt.toLocaleString(locale) : "—"} •{" "}
                         {formatCurrency(Number(s.total_sales || 0))}
                       </p>
@@ -901,7 +901,7 @@ const ShiftSidebar = () => {
             <Button
               variant="ghost"
               onClick={() => setShowHistory(false)}
-              className="h-10 w-full rounded-xl font-black text-muted hover:bg-soft"
+              className="h-10 w-full rounded-xl font-black text-content-secondary hover:bg-sunken"
             >
               {t("shift_sidebar.close")}
             </Button>

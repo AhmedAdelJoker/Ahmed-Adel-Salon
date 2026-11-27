@@ -84,7 +84,7 @@ export default function AssistantTab({
                           "px-4 py-2 rounded-xl text-xs font-black border transition-all",
                           selected
                             ? "bg-primary-soft text-primary border-primary/40 shadow-sm"
-                            : "bg-card text-muted border-border hover:bg-soft",
+                            : "bg-raised text-content-secondary border-line hover:bg-sunken",
                         )}
                       >
                         {t(task.labelKey, { defaultValue: task.value })}

@@ -83,11 +83,11 @@ export function UsersViewContent({
                           className="border-2 border-soft group-hover:border-primary/20 transition-colors shrink-0"
                         />
                         <div className="min-w-0">
-                          <h3 className="text-lg font-black text-main leading-tight mb-1 group-hover:text-primary transition-colors truncate">
+                          <h3 className="text-lg font-black text-content leading-tight mb-1 group-hover:text-primary transition-colors truncate">
                             {user.full_name || user.username}
                           </h3>
                           <p
-                            className="text-[10px] font-black text-muted uppercase tracking-widest truncate"
+                            className="text-[10px] font-black text-content-secondary uppercase tracking-widest truncate"
                             dir="ltr"
                           >
                             @{user.username}
@@ -97,7 +97,7 @@ export function UsersViewContent({
                       <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={() => onEdit(user)}
-                          className="h-8 w-8 rounded-lg bg-soft border border-border text-muted hover:text-primary hover:bg-primary/10 hover:border-primary/20 flex items-center justify-center transition-all"
+                          className="h-8 w-8 rounded-lg bg-sunken border border-line text-content-secondary hover:text-primary hover:bg-primary/10 hover:border-primary/20 flex items-center justify-center transition-all"
                           aria-label={`تعديل ${user.username}`}
                         >
                           <Edit3 size={14} />
@@ -105,7 +105,7 @@ export function UsersViewContent({
                         {user.role !== "OWNER" && (
                           <button
                             onClick={() => onDeleteRequest(user.id)}
-                            className="h-8 w-8 rounded-lg bg-soft border border-border text-muted hover:text-danger hover:bg-danger-soft hover:border-danger/20 flex items-center justify-center transition-all"
+                            className="h-8 w-8 rounded-lg bg-sunken border border-line text-content-secondary hover:text-danger hover:bg-danger-soft hover:border-danger/20 flex items-center justify-center transition-all"
                             aria-label={`حذف ${user.username}`}
                           >
                             <Trash2 size={14} />
@@ -115,8 +115,8 @@ export function UsersViewContent({
                     </div>
 
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between p-3 rounded-xl bg-soft/50 border border-border/40">
-                        <span className="text-[10px] font-black text-muted uppercase tracking-tighter">
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-sunken/50 border border-line/40">
+                        <span className="text-[10px] font-black text-content-secondary uppercase tracking-tighter">
                           الرتبة الوظيفية
                         </span>
                         <Badge
@@ -126,8 +126,8 @@ export function UsersViewContent({
                           {user.role}
                         </Badge>
                       </div>
-                      <div className="flex items-center justify-between p-3 rounded-xl bg-soft/50 border border-border/40">
-                        <span className="text-[10px] font-black text-muted uppercase tracking-tighter">
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-sunken/50 border border-line/40">
+                        <span className="text-[10px] font-black text-content-secondary uppercase tracking-tighter">
                           حالة الوصول
                         </span>
                         <div className="flex items-center gap-2">
@@ -147,10 +147,10 @@ export function UsersViewContent({
                     </div>
                   </div>
 
-                  <div className="p-4 bg-soft/30 border-t border-border/40 mt-auto">
+                  <div className="p-4 bg-sunken/30 border-t border-line/40 mt-auto">
                     <Button
                       onClick={() => onOpenPerms(user)}
-                      className="w-full h-10 rounded-xl font-black text-[10px] uppercase tracking-widest bg-white border border-border hover:bg-primary hover:text-white hover:border-primary transition-all shadow-sm"
+                      className="w-full h-10 rounded-xl font-black text-[10px] uppercase tracking-widest bg-white border border-line hover:bg-primary hover:text-white hover:border-primary transition-all shadow-sm"
                     >
                       <Shield size={14} className="ms-2" /> تعديل بروتوكول
                       الصلاحيات
@@ -166,20 +166,20 @@ export function UsersViewContent({
           <div className="overflow-x-auto">
             <table className="w-full text-right">
               <thead>
-                <tr className="bg-soft/30">
-                  <th className="px-8 py-5 text-[10px] font-black text-muted uppercase tracking-widest border-b border-border/50">
+                <tr className="bg-sunken/30">
+                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary uppercase tracking-widest border-b border-line/50">
                     الموظف
                   </th>
-                  <th className="px-8 py-5 text-[10px] font-black text-muted uppercase tracking-widest border-b border-border/50 text-center">
+                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary uppercase tracking-widest border-b border-line/50 text-center">
                     اسم المستخدم
                   </th>
-                  <th className="px-8 py-5 text-[10px] font-black text-muted uppercase tracking-widest border-b border-border/50 text-center">
+                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary uppercase tracking-widest border-b border-line/50 text-center">
                     الرتبة
                   </th>
-                  <th className="px-8 py-5 text-[10px] font-black text-muted uppercase tracking-widest border-b border-border/50 text-center">
+                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary uppercase tracking-widest border-b border-line/50 text-center">
                     حالة النظام
                   </th>
-                  <th className="px-8 py-5 text-[10px] font-black text-muted uppercase tracking-widest border-b border-border/50 text-center">
+                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary uppercase tracking-widest border-b border-line/50 text-center">
                     الإجراءات
                   </th>
                 </tr>
@@ -188,7 +188,7 @@ export function UsersViewContent({
                 {filteredUsers.map((user) => (
                   <tr
                     key={user.id}
-                    className="hover:bg-soft/20 transition-colors group"
+                    className="hover:bg-sunken/20 transition-colors group"
                   >
                     <td className="px-8 py-5">
                       <div className="flex items-center gap-4">
@@ -201,13 +201,13 @@ export function UsersViewContent({
                           size="sm"
                           className="rounded-lg"
                         />
-                        <div className="font-black text-main text-sm">
+                        <div className="font-black text-content text-sm">
                           {user.full_name || user.username}
                         </div>
                       </div>
                     </td>
                     <td
-                      className="px-8 py-5 text-xs text-muted font-bold"
+                      className="px-8 py-5 text-xs text-content-secondary font-bold"
                       dir="ltr"
                     >
                       @{user.username}
@@ -215,7 +215,7 @@ export function UsersViewContent({
                     <td className="px-8 py-5 text-center">
                       <Badge
                         variant="outline"
-                        className="font-black text-[10px] uppercase border-border bg-white shadow-sm px-2"
+                        className="font-black text-[10px] uppercase border-line bg-white shadow-sm px-2"
                       >
                         {user.role}
                       </Badge>
@@ -239,20 +239,20 @@ export function UsersViewContent({
                       <div className="flex items-center justify-center gap-2">
                         <button
                           onClick={() => onEdit(user)}
-                          className="h-9 w-9 rounded-xl bg-white border border-border text-muted hover:text-primary hover:border-primary transition-all flex items-center justify-center shadow-sm"
+                          className="h-9 w-9 rounded-xl bg-white border border-line text-content-secondary hover:text-primary hover:border-primary transition-all flex items-center justify-center shadow-sm"
                         >
                           <Edit3 size={16} />
                         </button>
                         <button
                           onClick={() => onOpenPerms(user)}
-                          className="h-9 w-9 rounded-xl bg-white border border-border text-muted hover:text-primary hover:border-primary transition-all flex items-center justify-center shadow-sm"
+                          className="h-9 w-9 rounded-xl bg-white border border-line text-content-secondary hover:text-primary hover:border-primary transition-all flex items-center justify-center shadow-sm"
                         >
                           <Shield size={16} />
                         </button>
                         {user.role !== "OWNER" && (
                           <button
                             onClick={() => onDeleteRequest(user.id)}
-                            className="h-9 w-9 rounded-xl bg-white border border-border text-muted hover:text-rose-600 hover:border-rose-600 transition-all flex items-center justify-center shadow-sm"
+                            className="h-9 w-9 rounded-xl bg-white border border-line text-content-secondary hover:text-rose-600 hover:border-rose-600 transition-all flex items-center justify-center shadow-sm"
                           >
                             <Trash2 size={16} />
                           </button>

@@ -59,7 +59,7 @@ export function LoadingState({
         ].join(" ")}
         aria-hidden="true"
       />
-      <span className="text-sm font-bold text-muted truncate-1">{label}</span>
+      <span className="text-sm font-bold text-content-secondary truncate-1">{label}</span>
     </div>
   );
 }
@@ -109,14 +109,14 @@ export function ErrorState({
       <div className="space-y-1 max-w-md">
         <h3
           className={[
-            "font-black text-main truncate-1",
+            "font-black text-content truncate-1",
             isPage ? "text-lg sm:text-xl" : "text-base",
           ].join(" ")}
         >
           {title}
         </h3>
         {message ? (
-          <p className="text-xs sm:text-sm font-bold text-muted leading-relaxed truncate-2">
+          <p className="text-xs sm:text-sm font-bold text-content-secondary leading-relaxed truncate-2">
             {message}
           </p>
         ) : null}

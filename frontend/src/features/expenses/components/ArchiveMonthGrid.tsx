@@ -109,7 +109,7 @@ export function ArchiveMonthGrid({ year, onYearChange, onSelectMonth, onYearDeta
       {loading ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {Array.from({ length: 12 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-2xl border border-line bg-soft" />
+            <div key={i} className="h-24 animate-pulse rounded-2xl border border-line bg-sunken" />
           ))}
         </div>
       ) : (
@@ -120,12 +120,12 @@ export function ArchiveMonthGrid({ year, onYearChange, onSelectMonth, onYearDeta
               type="button"
               onClick={() => onSelectMonth(year, stat.month)}
               className={cn(
-                "group relative overflow-hidden rounded-2xl border border-line bg-card p-4 text-start shadow-soft transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-premium",
+                "group relative overflow-hidden rounded-2xl border border-line bg-raised p-4 text-start shadow-soft transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-premium",
                 stat.count === 0 && "opacity-70",
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-black text-main">{t(`expensesArch.m${stat.month}`)}</span>
+                <span className="text-xs font-black text-content">{t(`expensesArch.m${stat.month}`)}</span>
                 {lockedKeys.has(`${year}-${String(stat.month).padStart(2, "0")}`) ? (
                   <Badge className="rounded-full bg-warning-soft text-warning-content text-[9px] font-black"><LockKeyhole size={9} className="me-0.5" /> {t("expensesArch.lockedMonth")}</Badge>
                 ) : (
@@ -134,7 +134,7 @@ export function ArchiveMonthGrid({ year, onYearChange, onSelectMonth, onYearDeta
               </div>
               <div className="mt-2 text-sm font-black tabular-nums text-success">{formatCurrency(stat.amount)}</div>
               <div className="mt-0.5 text-[10px] font-bold text-content-tertiary">{t("expensesArch.monthCount", { count: stat.count })}</div>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-soft">
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sunken">
                 <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${Math.max(2, (stat.amount / max) * 100)}%` }} />
               </div>
             </button>

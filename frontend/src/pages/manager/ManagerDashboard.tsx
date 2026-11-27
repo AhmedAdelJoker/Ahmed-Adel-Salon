@@ -93,7 +93,7 @@ const ManagerDashboard = () => {
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-accent">
           <Monitor className="w-10 h-10 animate-pulse" />
-          <p className="text-muted font-bold text-[10px] uppercase tracking-widest text-center">
+          <p className="text-content-secondary font-bold text-[10px] uppercase tracking-widest text-center">
             {t("manager.loading")}
           </p>
         </div>
@@ -170,20 +170,20 @@ const ManagerDashboard = () => {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="border-b border-border bg-soft/50">
-                  <TableHead className="px-4 py-4 text-right text-[10px] font-black uppercase tracking-widest text-muted sm:px-6">
+                <TableRow className="border-b border-line bg-sunken/50">
+                  <TableHead className="px-4 py-4 text-right text-[10px] font-black uppercase tracking-widest text-content-secondary sm:px-6">
                     {t("manager.barber")}
                   </TableHead>
-                  <TableHead className="px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-muted">
+                  <TableHead className="px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary">
                     {t("manager.status")}
                   </TableHead>
-                  <TableHead className="hidden px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-muted md:table-cell">
+                  <TableHead className="hidden px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary md:table-cell">
                     {t("manager.commission")}
                   </TableHead>
-                  <TableHead className="hidden px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-muted lg:table-cell">
+                  <TableHead className="hidden px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary lg:table-cell">
                     {t("manager.joinDate")}
                   </TableHead>
-                  <TableHead className="px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-muted sm:px-6">
+                  <TableHead className="px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary sm:px-6">
                     {t("manager.action")}
                   </TableHead>
                 </TableRow>
@@ -192,7 +192,7 @@ const ManagerDashboard = () => {
                 {barberRows.map((barber) => (
                   <TableRow
                     key={barber.id}
-                    className="group transition-all hover:bg-soft/30"
+                    className="group transition-all hover:bg-sunken/30"
                   >
                     <TableCell className="px-4 py-4 sm:px-6">
                       <div className="flex items-center gap-3">
@@ -200,10 +200,10 @@ const ManagerDashboard = () => {
                           {barber.display_name?.charAt(0) || "U"}
                         </div>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-black text-main">
+                          <p className="truncate text-sm font-black text-content">
                             {barber.display_name || t("manager.notSpecified")}
                           </p>
-                          <p className="text-[9px] font-bold uppercase text-muted">
+                          <p className="text-[9px] font-bold uppercase text-content-secondary">
                             {t("manager.certifiedExpert")}
                           </p>
                         </div>
@@ -223,7 +223,7 @@ const ManagerDashboard = () => {
                       </span>
                     </TableCell>
                     <TableCell className="hidden px-4 py-4 text-center lg:table-cell">
-                      <span className="text-[10px] font-bold tabular-nums text-muted">
+                      <span className="text-[10px] font-bold tabular-nums text-content-secondary">
                         {barber.created_at
                           ? new Date(barber.created_at).toLocaleDateString(
                               getIntlLocale(i18n.language),
@@ -280,7 +280,7 @@ const ManagerDashboard = () => {
                 <button
                   key={i}
                   onClick={() => navigate(btn.to)}
-                  className="group flex w-full items-center justify-between rounded-2xl border border-border bg-card/60 p-4 text-right transition-all hover:bg-card hover:shadow-md"
+                  className="group flex w-full items-center justify-between rounded-2xl border border-line bg-raised/60 p-4 text-right transition-all hover:bg-raised hover:shadow-md"
                 >
                   <div className="flex items-center gap-4">
                     <div
@@ -295,20 +295,20 @@ const ManagerDashboard = () => {
                     >
                       <btn.icon size={18} />
                     </div>
-                    <span className="text-[11px] font-black text-muted uppercase tracking-wider group-hover:text-main">
+                    <span className="text-[11px] font-black text-content-secondary uppercase tracking-wider group-hover:text-content">
                       {btn.label}
                     </span>
                   </div>
                   <ChevronRight
                     size={14}
-                    className="text-muted/30 rotate-180 group-hover:text-main"
+                    className="text-content-secondary/30 rotate-180 group-hover:text-content"
                   />
                 </button>
               ))}
             </div>
           </ContentPanel>
 
-          <PremiumCard className="bg-card border-2 border-warning/20 relative overflow-hidden group">
+          <PremiumCard className="bg-raised border-2 border-warning/20 relative overflow-hidden group">
             <div className="absolute top-0 right-0 w-24 h-24 bg-warning/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:scale-150 transition-transform" />
             <div className="relative z-10 space-y-6">
               <div className="flex items-center justify-between">
@@ -326,10 +326,10 @@ const ManagerDashboard = () => {
               {(stats?.pending_discounts ?? 0) > 0 ? (
                 <div className="space-y-4">
                   <div>
-                    <h4 className="text-2xl font-black text-main tracking-tight leading-none mb-1">
+                    <h4 className="text-2xl font-black text-content tracking-tight leading-none mb-1">
                       {stats?.pending_discounts} {t("manager.requests")}
                     </h4>
-                    <p className="text-[10px] font-bold text-muted uppercase tracking-widest">
+                    <p className="text-[10px] font-bold text-content-secondary uppercase tracking-widest">
                       {t("manager.awaitingDecision")}
                     </p>
                   </div>

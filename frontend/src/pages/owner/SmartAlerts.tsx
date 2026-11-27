@@ -146,10 +146,10 @@ const SmartAlerts = () => {
             <ShieldCheck className="h-6 w-6 text-inverse sm:h-7 sm:w-7" />
           </div>
           <div>
-            <h1 className="text-2xl font-black tracking-tight text-main sm:text-3xl">
+            <h1 className="text-2xl font-black tracking-tight text-content sm:text-3xl">
               {t("smartAlerts.title")}
             </h1>
-            <p className="text-xs text-muted sm:text-sm">
+            <p className="text-xs text-content-secondary sm:text-sm">
               {t("smartAlerts.subtitle")}
             </p>
           </div>
@@ -159,7 +159,7 @@ const SmartAlerts = () => {
           <Button
             variant="outline"
             onClick={() => setShowCriticalOnly((value) => !value)}
-            className="h-11 flex-1 rounded-xl border-border px-6 text-[10px] font-black uppercase tracking-widest md:flex-none"
+            className="h-11 flex-1 rounded-xl border-line px-6 text-[10px] font-black uppercase tracking-widest md:flex-none"
           >
             <Filter className="me-2" size={14} />
             {showCriticalOnly ? t("smartAlerts.allAlerts") : t("smartAlerts.criticalOnly")}
@@ -168,7 +168,7 @@ const SmartAlerts = () => {
             variant="outline"
             onClick={loadAlerts}
             disabled={loading}
-            className="h-11 flex-1 rounded-xl border-border px-6 text-[10px] font-black uppercase tracking-widest md:flex-none"
+            className="h-11 flex-1 rounded-xl border-line px-6 text-[10px] font-black uppercase tracking-widest md:flex-none"
           >
             {loading ? (
               <Loader2 className="me-2 animate-spin" size={14} />
@@ -187,7 +187,7 @@ const SmartAlerts = () => {
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-danger" />
               <div>
                 <p className="text-sm font-black text-danger">{loadError}</p>
-                <p className="mt-1 text-xs text-muted">
+                <p className="mt-1 text-xs text-content-secondary">
                   {t("smartAlerts.fetchFailed")}
                 </p>
               </div>
@@ -229,12 +229,12 @@ const SmartAlerts = () => {
           return (
             <Card
               key={alert.key}
-              className="group relative overflow-hidden rounded-[26px] border border-border bg-card shadow-soft transition-all hover:border-accent/20"
+              className="group relative overflow-hidden rounded-[26px] border border-line bg-raised shadow-soft transition-all hover:border-accent/20"
             >
               <CardContent className="relative flex flex-col items-start justify-between gap-6 p-6 sm:p-8 lg:flex-row lg:items-center lg:gap-10">
                 <div className="flex w-full flex-1 items-start gap-6 sm:gap-8">
                   <div
-                    className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-border/30 shadow-soft sm:h-16 sm:w-16 ${
+                    className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-line/30 shadow-soft sm:h-16 sm:w-16 ${
                       alert.priority === "high"
                         ? "bg-danger-soft text-danger"
                         : alert.priority === "medium"
@@ -247,7 +247,7 @@ const SmartAlerts = () => {
 
                   <div className="min-w-0 space-y-3">
                     <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-                      <h3 className="text-base font-black tracking-tight text-main sm:text-lg">
+                      <h3 className="text-base font-black tracking-tight text-content sm:text-lg">
                         {alert.title}
                       </h3>
                       <Badge
@@ -257,24 +257,24 @@ const SmartAlerts = () => {
                       </Badge>
                     </div>
                     {alert.message && (
-                      <p className="max-w-4xl text-xs font-medium leading-relaxed text-muted sm:text-sm">
+                      <p className="max-w-4xl text-xs font-medium leading-relaxed text-content-secondary sm:text-sm">
                         {alert.message}
                       </p>
                     )}
-                    <div className="flex items-center gap-2 pt-2 text-[9px] font-black uppercase tracking-widest text-muted">
+                    <div className="flex items-center gap-2 pt-2 text-[9px] font-black uppercase tracking-widest text-content-secondary">
                       <Clock className="h-3.5 w-3.5 text-accent" />
                       {formatWhen(alert.occurred_at, t, locale)}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex w-full items-center gap-3 border-t border-border/50 pt-6 lg:w-auto lg:border-t-0 lg:pt-0">
+                <div className="flex w-full items-center gap-3 border-t border-line/50 pt-6 lg:w-auto lg:border-t-0 lg:pt-0">
                   {canDismiss && (
                     <Button
                       variant="ghost"
                       disabled={busyKey === alert.key}
                       onClick={() => dismissNotification(alert)}
-                      className="h-11 flex-1 rounded-xl px-6 text-[10px] font-black uppercase tracking-widest text-muted hover:bg-soft lg:flex-none"
+                      className="h-11 flex-1 rounded-xl px-6 text-[10px] font-black uppercase tracking-widest text-content-secondary hover:bg-sunken lg:flex-none"
                     >
                       {busyKey === alert.key ? "…" : t("smartAlerts.markRead")}
                     </Button>
@@ -294,7 +294,7 @@ const SmartAlerts = () => {
         })}
 
         {!loading && !loadError && alertRows.length === 0 && (
-          <Card className="rounded-[26px] border border-border bg-card p-8 shadow-soft">
+          <Card className="rounded-[26px] border border-line bg-raised p-8 shadow-soft">
             <EmptyState
               variant="table"
               icon={ShieldCheck}
@@ -309,7 +309,7 @@ const SmartAlerts = () => {
         )}
       </div>
 
-      <Card className="group relative overflow-hidden rounded-[26px] border border-border bg-primary p-8 shadow-premium sm:p-12">
+      <Card className="group relative overflow-hidden rounded-[26px] border border-line bg-primary p-8 shadow-premium sm:p-12">
         <div className="absolute left-0 top-0 -ml-48 -mt-48 h-96 w-96 rounded-full bg-white/5 blur-3xl transition-transform duration-1000 group-hover:scale-110" />
         <div className="relative z-10 flex flex-col items-center justify-between gap-10 xl:flex-row">
           <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:items-start sm:text-right sm:gap-8">
@@ -350,11 +350,11 @@ function StatusCard({ icon: Icon, label, value, tone }: any) {
     <Card
       className={`flex items-center gap-4 rounded-[22px] border p-5 sm:p-6 ${classes}`}
     >
-      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-card/60 shadow-soft">
+      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-raised/60 shadow-soft">
         <Icon className="h-6 w-6" />
       </div>
       <div>
-        <div className="text-[9px] font-black uppercase tracking-widest text-muted">
+        <div className="text-[9px] font-black uppercase tracking-widest text-content-secondary">
           {label}
         </div>
         <div className="text-sm font-black">{value}</div>

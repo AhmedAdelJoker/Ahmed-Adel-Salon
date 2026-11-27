@@ -74,18 +74,18 @@ function RouteLoader() {
   // does not exist on the login page or during the first paint.
   return (
     <div
-      className="flex min-h-[100dvh] w-full flex-col items-center justify-center bg-card animate-fade-in"
+      className="flex min-h-[100dvh] w-full flex-col items-center justify-center bg-raised animate-fade-in"
       role="status"
       aria-live="polite"
       aria-busy="true"
     >
       <div className="flex flex-col items-center gap-4 text-accent">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-border bg-card shadow-soft">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-line bg-raised shadow-soft">
           <Scissors className="h-8 w-8 animate-pulse" />
         </div>
         <div className="space-y-1 text-center">
-          <p className="text-sm font-black text-main">Salon Pro Pro</p>
-          <p className="text-xs font-bold tracking-widest text-muted uppercase">
+          <p className="text-sm font-black text-content">Salon Pro Pro</p>
+          <p className="text-xs font-bold tracking-widest text-content-secondary uppercase">
             {t("actions.securingSession")}
           </p>
         </div>
@@ -267,7 +267,7 @@ function MainLayout() {
       </aside>
 
       <div className="app-shell__body relative z-20 flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        <header className="z-30 shrink-0 border-b border-border/40 bg-white/90 dark:bg-slate-900/90">
+        <header className="z-30 shrink-0 border-b border-line/40 bg-white/90 dark:bg-slate-900/90">
           <Header
             title={pageTitle}
             subtitle={pageSubtitle}

@@ -128,11 +128,11 @@ const ScheduleModal = memo(function ScheduleModal({
       <DialogContent className="max-w-[560px]">
         <DialogHeader className="flex flex-row items-center justify-between">
           <div>
-            <DialogTitle className="text-lg font-black text-main flex items-center gap-2">
+            <DialogTitle className="text-lg font-black text-content flex items-center gap-2">
               <User size={18} className="text-accent" />
               {appointment.customer_name || t("appointmentCard.unknownCustomer")}
             </DialogTitle>
-            <DialogDescription className="text-xs font-bold text-muted mt-1">
+            <DialogDescription className="text-xs font-bold text-content-secondary mt-1">
               {t("scheduleModal.title")}
             </DialogDescription>
           </div>
@@ -149,15 +149,15 @@ const ScheduleModal = memo(function ScheduleModal({
 
         <div className="p-6 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="flex items-center gap-3 bg-soft rounded-2xl p-4 border border-border/60">
+            <div className="flex items-center gap-3 bg-sunken rounded-2xl p-4 border border-line/60">
               <div className="w-10 h-10 rounded-xl bg-accent/10 text-accent flex items-center justify-center shrink-0">
                 <Clock3 size={18} />
               </div>
               <div>
-                <p className="text-[9px] font-black text-muted uppercase">
+                <p className="text-[9px] font-black text-content-secondary uppercase">
                   {t("scheduleModal.time")}
                 </p>
-                <p className="text-sm font-black text-main tabular-nums">
+                <p className="text-sm font-black text-content tabular-nums">
                   {formatTime12h(
                     String(
                       appointment.appointment_time ||
@@ -169,15 +169,15 @@ const ScheduleModal = memo(function ScheduleModal({
               </div>
             </div>
 
-            <div className="flex items-center gap-3 bg-soft rounded-2xl p-4 border border-border/60">
+            <div className="flex items-center gap-3 bg-sunken rounded-2xl p-4 border border-line/60">
               <div className="w-10 h-10 rounded-xl bg-accent/10 text-accent flex items-center justify-center shrink-0">
                 <CalendarDays size={18} />
               </div>
               <div>
-                <p className="text-[9px] font-black text-muted uppercase">
+                <p className="text-[9px] font-black text-content-secondary uppercase">
                   {t("scheduleModal.date")}
                 </p>
-                <p className="text-sm font-black text-main tabular-nums">
+                <p className="text-sm font-black text-content tabular-nums">
                   {new Date(
                     appointment.appointment_date + "T00:00:00",
                   ).toLocaleDateString(
@@ -192,29 +192,29 @@ const ScheduleModal = memo(function ScheduleModal({
               </div>
             </div>
 
-            <div className="flex items-center gap-3 bg-soft rounded-2xl p-4 border border-border/60">
+            <div className="flex items-center gap-3 bg-sunken rounded-2xl p-4 border border-line/60">
               <div className="w-10 h-10 rounded-xl bg-accent/10 text-accent flex items-center justify-center shrink-0">
                 <Scissors size={18} />
               </div>
               <div>
-                <p className="text-[9px] font-black text-muted uppercase">
+                <p className="text-[9px] font-black text-content-secondary uppercase">
                   {t("scheduleModal.barber")}
                 </p>
-                <p className="text-sm font-black text-main truncate">
+                <p className="text-sm font-black text-content truncate">
                   {barberName}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3 bg-soft rounded-2xl p-4 border border-border/60">
+            <div className="flex items-center gap-3 bg-sunken rounded-2xl p-4 border border-line/60">
               <div className="w-10 h-10 rounded-xl bg-accent/10 text-accent flex items-center justify-center shrink-0">
                 <Phone size={18} />
               </div>
               <div className="min-w-0">
-                <p className="text-[9px] font-black text-muted uppercase">
+                <p className="text-[9px] font-black text-content-secondary uppercase">
                   {t("scheduleModal.phone")}
                 </p>
-                <p className="text-sm font-black text-main truncate" dir="ltr">
+                <p className="text-sm font-black text-content truncate" dir="ltr">
                   {phone || "—"}
                 </p>
               </div>
@@ -222,10 +222,10 @@ const ScheduleModal = memo(function ScheduleModal({
           </div>
 
           {services.length > 0 && (
-            <div className="bg-soft rounded-2xl border border-border/60 overflow-hidden">
-              <div className="flex items-center gap-2 px-4 py-3 bg-card/60 border-b border-border/60">
+            <div className="bg-sunken rounded-2xl border border-line/60 overflow-hidden">
+              <div className="flex items-center gap-2 px-4 py-3 bg-raised/60 border-b border-line/60">
                 <Scissors size={14} className="text-accent" />
-                <p className="text-[10px] font-black text-main">
+                <p className="text-[10px] font-black text-content">
                   {t("scheduleModal.servicesRequired")}
                 </p>
               </div>
@@ -235,7 +235,7 @@ const ScheduleModal = memo(function ScheduleModal({
                     key={i}
                     className="flex items-center justify-between px-4 py-3"
                   >
-                    <span className="text-xs font-black text-main">
+                    <span className="text-xs font-black text-content">
                       {s.name}
                     </span>
                     {s.price != null && (
@@ -249,13 +249,13 @@ const ScheduleModal = memo(function ScheduleModal({
             </div>
           )}
 
-          <div className="flex items-start gap-3 bg-soft rounded-2xl p-4 border border-border/60">
+          <div className="flex items-start gap-3 bg-sunken rounded-2xl p-4 border border-line/60">
             <StickyNote size={16} className="text-accent mt-0.5 shrink-0" />
             <div className="min-w-0">
-              <p className="text-[9px] font-black text-muted uppercase mb-1">
+              <p className="text-[9px] font-black text-content-secondary uppercase mb-1">
                 {t("scheduleModal.notes")}
               </p>
-              <p className="text-xs font-bold text-main leading-relaxed">
+              <p className="text-xs font-bold text-content leading-relaxed">
                 {appointment.notes || t("scheduleModal.noNotes")}
               </p>
             </div>
@@ -278,7 +278,7 @@ const ScheduleModal = memo(function ScheduleModal({
               </Badge>
             )}
             {appointment.created_at && (
-              <span className="text-[9px] font-bold text-muted">
+              <span className="text-[9px] font-bold text-content-secondary">
                 {t("scheduleModal.createdAt")}{" "}
                 {new Date(appointment.created_at).toLocaleDateString(
                   i18n.language === "ar" ? "ar-EG" : "en-US",
@@ -339,8 +339,8 @@ const ScheduleModal = memo(function ScheduleModal({
 
         {/* Quick status change buttons */}
         {statusOpen && (
-          <div className="absolute top-0 right-0 mt-2 w-48 bg-card border border-border rounded-2xl shadow-lg p-2 z-50">
-            <p className="text-xs font-black text-muted uppercase tracking-widest mb-2 px-2">
+          <div className="absolute top-0 right-0 mt-2 w-48 bg-raised border border-line rounded-2xl shadow-lg p-2 z-50">
+            <p className="text-xs font-black text-content-secondary uppercase tracking-widest mb-2 px-2">
               {t("scheduleModal.changeStatus")}
             </p>
             {statusOptions.map((opt) => (

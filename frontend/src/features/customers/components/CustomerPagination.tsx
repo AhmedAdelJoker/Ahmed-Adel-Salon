@@ -43,7 +43,7 @@ export default function CustomerPagination({
         sizePosition="right"
         locale={i18n.language.startsWith("ar") ? "ar" : "en"}
       />
-      <div className="px-3 pb-2 text-center text-[10px] text-muted sm:text-end">
+      <div className="px-3 pb-2 text-center text-[10px] text-content-secondary sm:text-end">
         {t("pagination.showing", { count: filteredCount, total: totalCount })} — {t("pagination.pageOf", { page: currentPage, total: totalPages })}
       </div>
     </div>

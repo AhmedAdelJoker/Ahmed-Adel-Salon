@@ -52,47 +52,47 @@ export function RankingTable({
   return (
     <div
       className={cn(
-        "flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card",
+        "flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-raised",
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <h4 className="text-[10px] font-black uppercase tracking-widest text-muted">
+      <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <h4 className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
           {title}
         </h4>
         {rows && rows.length > 0 && (
-          <span className="text-[9px] font-black text-muted">{rows.length}</span>
+          <span className="text-[9px] font-black text-content-secondary">{rows.length}</span>
         )}
       </div>
 
       {unavailable ? (
-        <p className="px-4 py-6 text-center text-[10px] font-bold text-muted">
+        <p className="px-4 py-6 text-center text-[10px] font-bold text-content-secondary">
           {t("rankingTable.loadFailed")}
         </p>
       ) : !rows || rows.length === 0 ? (
-        <p className="px-4 py-6 text-center text-[10px] font-bold text-muted">
+        <p className="px-4 py-6 text-center text-[10px] font-bold text-content-secondary">
           {resolvedEmpty}
         </p>
       ) : (
         <table className="w-full border-collapse text-right">
           <caption className="sr-only">{title}</caption>
           <thead>
-            <tr className="border-b border-border">
+            <tr className="border-b border-line">
               <th
                 scope="col"
-                className="px-4 py-2 text-[9px] font-black uppercase tracking-widest text-muted"
+                className="px-4 py-2 text-[9px] font-black uppercase tracking-widest text-content-secondary"
               >
                 #
               </th>
               <th
                 scope="col"
-                className="px-2 py-2 text-[9px] font-black uppercase tracking-widest text-muted"
+                className="px-2 py-2 text-[9px] font-black uppercase tracking-widest text-content-secondary"
               >
                 {t("rankingTable.name")}
               </th>
               <th
                 scope="col"
-                className="px-4 py-2 text-[9px] font-black uppercase tracking-widest text-muted"
+                className="px-4 py-2 text-[9px] font-black uppercase tracking-widest text-content-secondary"
               >
                 {t("rankingTable.revenue")}
               </th>
@@ -106,14 +106,14 @@ export function RankingTable({
               return (
                 <tr
                   key={row.name}
-                  className="group border-b border-border/50 transition-colors last:border-0 hover:bg-soft"
+                  className="group border-b border-line/50 transition-colors last:border-0 hover:bg-sunken"
                 >
                   <td className="w-8 py-1.5 pe-1 ps-4 align-middle">
                     <span className="flex items-center justify-center">
                       {isLeader ? (
                         <Trophy size={12} className="text-accent" aria-label={t("rankingTable.top")} />
                       ) : (
-                        <span className="text-[10px] font-black tabular-nums text-muted">
+                        <span className="text-[10px] font-black tabular-nums text-content-secondary">
                           {index + 1}
                         </span>
                       )}
@@ -123,14 +123,14 @@ export function RankingTable({
                   <td className="py-1.5 pe-4 ps-2 align-middle">
                     <div className="flex min-w-0 flex-col gap-1">
                       <span className="flex items-baseline gap-2">
-                        <span className="truncate text-[11px] font-black text-main">
+                        <span className="truncate text-[11px] font-black text-content">
                           {row.name}
                         </span>
-                        <span className="shrink-0 text-[9px] font-bold text-muted">
+                        <span className="shrink-0 text-[9px] font-bold text-content-secondary">
                           {row.count.toLocaleString("ar-EG-u-nu-latn")} {row.countLabel}
                         </span>
                       </span>
-                      <span className="h-1 w-full overflow-hidden rounded-full bg-soft">
+                      <span className="h-1 w-full overflow-hidden rounded-full bg-sunken">
                         <span
                           className="block h-full rounded-full bg-accent/70 transition-all"
                           style={{ width: `${Math.max(share, row.revenue > 0 ? 3 : 0)}%` }}
@@ -140,7 +140,7 @@ export function RankingTable({
                   </td>
 
                   <td className="py-1.5 pe-4 ps-2 text-end align-middle">
-                    <span className="text-[11px] font-black tabular-nums text-main">
+                    <span className="text-[11px] font-black tabular-nums text-content">
                       {money(row.revenue)}
                     </span>
                   </td>
@@ -169,7 +169,7 @@ export function Delta({
   // never measured is the single most misleading thing a delta can do.
   if (value === null) {
     return (
-      <span className={cn("text-[9px] font-black text-muted", className)}>
+      <span className={cn("text-[9px] font-black text-content-secondary", className)}>
         {t("rankingTable.noComparison")}
       </span>
     );
@@ -182,7 +182,7 @@ export function Delta({
     <span
       className={cn(
         "inline-flex items-center gap-0.5 text-[9px] font-black tabular-nums",
-        flat ? "text-muted" : up ? "text-success" : "text-danger",
+        flat ? "text-content-secondary" : up ? "text-success" : "text-danger",
         className,
       )}
     >

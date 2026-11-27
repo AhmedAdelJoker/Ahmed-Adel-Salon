@@ -97,7 +97,7 @@ export default function CustomerTable({
         <button
           type="button"
           onClick={() => toggleSort(sort)}
-          className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-muted transition-colors hover:text-main"
+          className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-content-secondary transition-colors hover:text-content"
         >
           {label}
           {sortKey === sort ? (
@@ -111,7 +111,7 @@ export default function CustomerTable({
           )}
         </button>
       ) : (
-        <span className="text-[10px] font-black uppercase tracking-widest text-muted">
+        <span className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
           {label}
         </span>
       )}
@@ -122,7 +122,7 @@ export default function CustomerTable({
           <div className="scroll-x">
             <table className="min-w-[52rem] w-full text-end">
               <thead>
-                <tr className="border-b border-border bg-soft">
+                <tr className="border-b border-line bg-sunken">
                   <th className="px-4 py-3 text-center">
                     <input
                       type="checkbox"
@@ -132,12 +132,12 @@ export default function CustomerTable({
                     />
                   </th>
                   <SortHeader label={t("table.customerProfile")} sort="name" />
-                  <th className="px-4 py-3 text-[10px] font-black uppercase tracking-widest text-muted">
+                  <th className="px-4 py-3 text-[10px] font-black uppercase tracking-widest text-content-secondary">
                     {t("table.contact")}
                   </th>
                   <SortHeader label={t("table.visits")} sort="visits" />
                   <SortHeader label={t("table.spend")} sort="spend" />
-                  <th className="px-4 py-3 text-center text-[10px] font-black uppercase tracking-widest text-muted">
+                  <th className="px-4 py-3 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary">
                     {t("table.actions")}
                   </th>
                 </tr>
@@ -152,7 +152,7 @@ export default function CustomerTable({
                   <tr
                     key={customerId(customer) || index}
                     className={cn(
-                      "cursor-pointer transition hover:bg-soft/60",
+                      "cursor-pointer transition hover:bg-sunken/60",
                       loading && "pointer-events-none opacity-50",
                     )}
                     role="button"
@@ -183,7 +183,7 @@ export default function CustomerTable({
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-black text-main">
+                            <span className="font-black text-content">
                               {customerName(customer)}
                             </span>
                             <span
@@ -196,16 +196,16 @@ export default function CustomerTable({
                               <tier.icon size={9} /> {t(tier.label)}
                             </span>
                           </div>
-                          <div className="text-[10px] font-bold text-muted">
+                          <div className="text-[10px] font-bold text-content-secondary">
                             #{customerId(customer) || "---"}
                           </div>
                         </div>
                       </div>
                     </td>
                     <td className="px-4 py-3 text-xs font-black" dir="ltr">
-                      <div className="text-main">{customer.phone || "---"}</div>
+                      <div className="text-content">{customer.phone || "---"}</div>
                       {secondPhone(customer) ? (
-                        <div className="mt-0.5 text-[10px] font-bold text-muted">
+                        <div className="mt-0.5 text-[10px] font-bold text-content-secondary">
                           {secondPhone(customer)}
                         </div>
                       ) : null}

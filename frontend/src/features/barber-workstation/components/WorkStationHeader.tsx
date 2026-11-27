@@ -19,7 +19,7 @@ export const WorkStationHeader = ({ status, onBack }: WorkStationHeaderProps) =>
 
 
   return (
-    <div className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-border">
+    <div className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-line">
       <div className="mx-auto max-w-7xl px-4 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -32,8 +32,8 @@ export const WorkStationHeader = ({ status, onBack }: WorkStationHeaderProps) =>
               <ArrowLeft size={20} />
             </Button>
             <div>
-              <h1 className="text-xl font-black text-main">محطة العمل</h1>
-              <p className="text-sm text-muted">جلسة خدمة نشطة</p>
+              <h1 className="text-xl font-black text-content">محطة العمل</h1>
+              <p className="text-sm text-content-secondary">جلسة خدمة نشطة</p>
             </div>
           </div>
           <div className="flex items-center gap-2">

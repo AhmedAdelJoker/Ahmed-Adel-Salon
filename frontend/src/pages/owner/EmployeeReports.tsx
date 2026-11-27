@@ -99,8 +99,8 @@ function SortableHead({
         type="button"
         onClick={() => onSort(field)}
         className={cn(
-          "group inline-flex items-center gap-1.5 uppercase tracking-widest transition-colors hover:text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded",
-          active ? "text-primary" : "text-muted",
+          "group inline-flex items-center gap-1.5 uppercase tracking-widest transition-colors hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded",
+          active ? "text-primary" : "text-content-secondary",
           align === "center" && "mx-auto",
         )}
       >
@@ -299,7 +299,7 @@ export default function EmployeeReports() {
             <AlertTriangle size={18} className="text-danger shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-black text-danger">{t("empReports.loadError")}</p>
-              <p className="text-xs font-bold text-muted mt-0.5">
+              <p className="text-xs font-bold text-content-secondary mt-0.5">
                 {t("empReports.loadErrorSub")}
               </p>
             </div>
@@ -317,13 +317,13 @@ export default function EmployeeReports() {
 
       {/* Filters — presets + dates + search */}
       <PremiumCard className="p-4 sm:p-5">
-        <div className="flex items-center gap-2 text-xs font-black text-muted uppercase tracking-widest mb-3">
+        <div className="flex items-center gap-2 text-xs font-black text-content-secondary uppercase tracking-widest mb-3">
           <CalendarDays size={14} className="text-primary" /> {t("empReports.rangeSection")}
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-muted uppercase">{t("empReports.period")}</label>
-            <div className="flex h-11 items-center rounded-xl bg-soft border border-border p-1 gap-1">
+            <label className="text-[10px] font-black text-content-secondary uppercase">{t("empReports.period")}</label>
+            <div className="flex h-11 items-center rounded-xl bg-sunken border border-line p-1 gap-1">
               {PRESET_OPTIONS.filter((o) => o.value !== "custom").map((o) => (
                 <button
                   key={o.value}
@@ -331,42 +331,42 @@ export default function EmployeeReports() {
                   className={cn(
                     "h-full flex-1 whitespace-nowrap rounded-lg px-3 text-xs font-black transition-all",
                     preset === o.value
-                      ? "bg-card text-primary shadow-sm"
-                      : "text-muted hover:text-main",
+                      ? "bg-raised text-primary shadow-sm"
+                      : "text-content-secondary hover:text-content",
                   )}
                 >
                   {t(o.key)}
                 </button>
               ))}
               {preset === "custom" && (
-                <span className="h-full flex items-center whitespace-nowrap rounded-lg px-3 text-xs font-black bg-card text-primary shadow-sm">
+                <span className="h-full flex items-center whitespace-nowrap rounded-lg px-3 text-xs font-black bg-raised text-primary shadow-sm">
                   {t("empReports.custom")}
                 </span>
               )}
             </div>
           </div>
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-muted uppercase">{t("empReports.fromDate")}</label>
+            <label className="text-[10px] font-black text-content-secondary uppercase">{t("empReports.fromDate")}</label>
             <Input
               type="date"
               value={fromDate}
               onChange={handleDateChange(setFromDate)}
-              className="h-11 rounded-xl bg-soft border-border font-bold"
+              className="h-11 rounded-xl bg-sunken border-line font-bold"
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-muted uppercase">{t("empReports.toDate")}</label>
+            <label className="text-[10px] font-black text-content-secondary uppercase">{t("empReports.toDate")}</label>
             <Input
               type="date"
               value={toDate}
               onChange={handleDateChange(setToDate)}
-              className="h-11 rounded-xl bg-soft border-border font-bold"
+              className="h-11 rounded-xl bg-sunken border-line font-bold"
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-muted uppercase">{t("empReports.searchLabel")}</label>
+            <label className="text-[10px] font-black text-content-secondary uppercase">{t("empReports.searchLabel")}</label>
             <div className="relative">
-              <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted" />
+              <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-content-secondary" />
               <Input
                 value={query}
                 onChange={(e) => {
@@ -374,7 +374,7 @@ export default function EmployeeReports() {
                   setPage(1);
                 }}
                 placeholder={t("empReports.searchPlaceholder")}
-                className="h-11 pe-10 rounded-xl bg-soft border-border font-bold"
+                className="h-11 pe-10 rounded-xl bg-sunken border-line font-bold"
               />
             </div>
           </div>
@@ -420,13 +420,13 @@ export default function EmployeeReports() {
             <h2 className="text-sm font-black flex items-center gap-2">
               <BarChart3 size={16} className="text-primary" /> {t("empReports.salesCompare")}
             </h2>
-            <Badge variant="outline" className="rounded-full text-[10px] font-black bg-soft">
+            <Badge variant="outline" className="rounded-full text-[10px] font-black bg-sunken">
               {t("empReports.top8")}
             </Badge>
           </div>
           {topLoading ? (
             <div className="h-[280px] sm:h-[320px] flex items-center justify-center">
-              <RefreshCw className="animate-spin text-muted" />
+              <RefreshCw className="animate-spin text-content-secondary" />
             </div>
           ) : (
             <SalesChart rows={topRows} />
@@ -437,13 +437,13 @@ export default function EmployeeReports() {
             <h2 className="text-sm font-black flex items-center gap-2">
               <Trophy size={16} className="text-warning" /> {t("empReports.podium")}
             </h2>
-            <Badge variant="outline" className="rounded-full text-[10px] font-black bg-soft">
+            <Badge variant="outline" className="rounded-full text-[10px] font-black bg-sunken">
               Top 3
             </Badge>
           </div>
           {topLoading ? (
             <div className="h-[280px] flex items-center justify-center">
-              <RefreshCw className="animate-spin text-muted" />
+              <RefreshCw className="animate-spin text-content-secondary" />
             </div>
           ) : (
             <Podium rows={topRows} />
@@ -453,12 +453,12 @@ export default function EmployeeReports() {
 
       {/* Detailed Table — responsive */}
       <PremiumCard noPadding className="overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-border bg-soft/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 border-b border-line bg-sunken/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h2 className="text-sm font-black flex items-center gap-2">
             <UserCheck size={16} className="text-primary" /> {t("empReports.detailsTitle")}
           </h2>
           <div className="flex items-center gap-2 text-[11px] font-bold">
-            <span className="hidden sm:inline text-muted">{t("empReports.showing")}</span>
+            <span className="hidden sm:inline text-content-secondary">{t("empReports.showing")}</span>
             <Badge variant="primary" className="rounded-full">
               {t("empReports.ofTotal", { shown: rows.length, total: sortedRows.length })}
             </Badge>
@@ -466,16 +466,16 @@ export default function EmployeeReports() {
         </div>
 
         {isLoading ? (
-          <div className="flex min-h-[200px] items-center justify-center gap-2 text-muted">
+          <div className="flex min-h-[200px] items-center justify-center gap-2 text-content-secondary">
             <RefreshCw className="h-5 w-5 animate-spin" /> {t("empReports.loadingReport")}
           </div>
         ) : rows.length === 0 ? (
           <div className="flex min-h-[200px] flex-col items-center justify-center text-center p-8">
-            <div className="h-14 w-14 rounded-2xl bg-soft border border-border flex items-center justify-center">
-              <UserCheck size={20} className="text-muted/40" />
+            <div className="h-14 w-14 rounded-2xl bg-sunken border border-line flex items-center justify-center">
+              <UserCheck size={20} className="text-content-secondary/40" />
             </div>
-            <p className="mt-3 font-black text-main">{t("empReports.noDataTitle")}</p>
-            <p className="text-xs font-bold text-muted">{t("empReports.noDataSub")}</p>
+            <p className="mt-3 font-black text-content">{t("empReports.noDataTitle")}</p>
+            <p className="text-xs font-bold text-content-secondary">{t("empReports.noDataSub")}</p>
           </div>
         ) : (
           <>
@@ -483,7 +483,7 @@ export default function EmployeeReports() {
             <div className="hidden lg:block overflow-x-auto custom-scrollbar">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-soft/50 text-[10px] font-black uppercase tracking-widest text-muted">
+                  <TableRow className="bg-sunken/50 text-[10px] font-black uppercase tracking-widest text-content-secondary">
                     <SortableHead label={t("empReports.thEmployee")} field="employee_name" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
                     <SortableHead label={t("empReports.thSales")} field="sales" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
                     <SortableHead label={t("empReports.thCommission")} field="commission" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
@@ -508,7 +508,7 @@ export default function EmployeeReports() {
                         avg_ticket: Number(row.avg_ticket || 0),
                         top_service_name: row.top_service_name || null,
                       })}
-                      className="cursor-pointer hover:bg-soft/30 transition-colors"
+                      className="cursor-pointer hover:bg-sunken/30 transition-colors"
                       title={t("reportsHub.drillOpen")}
                     >
                       <TableCell className="px-4 py-4 sm:px-5">
@@ -518,15 +518,15 @@ export default function EmployeeReports() {
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <div className="font-black text-main truncate">{row.employee_name}</div>
+                              <div className="font-black text-content truncate">{row.employee_name}</div>
                               {salesRank.get(Number(row.employee_id)) != null && (
-                                <span className="shrink-0 rounded-full bg-soft px-1.5 py-0.5 text-[9px] font-black tabular-nums text-muted">
+                                <span className="shrink-0 rounded-full bg-sunken px-1.5 py-0.5 text-[9px] font-black tabular-nums text-content-secondary">
                                   #{salesRank.get(Number(row.employee_id))}
                                 </span>
                               )}
                             </div>
                             {row.job_title && (
-                              <div className="text-[10px] font-bold text-muted truncate">
+                              <div className="text-[10px] font-bold text-content-secondary truncate">
                                 {row.job_title}
                               </div>
                             )}
@@ -535,18 +535,18 @@ export default function EmployeeReports() {
                       </TableCell>
                       <TableCell className="px-4 py-4 sm:px-5">
                         <div className="font-black text-success">{formatCurrency(row.sales)}</div>
-                        <div className="mt-1.5 flex h-1 w-24 items-center overflow-hidden rounded-full bg-soft">
+                        <div className="mt-1.5 flex h-1 w-24 items-center overflow-hidden rounded-full bg-sunken">
                           <div
                             className="h-full rounded-full bg-gradient-to-r from-primary to-primary-strong"
                             style={{ width: `${shareOf(row.sales)}%` }}
                           />
                         </div>
-                        <div className="mt-1 text-[9px] font-bold text-muted tabular-nums">{shareOf(row.sales)}%</div>
+                        <div className="mt-1 text-[9px] font-bold text-content-secondary tabular-nums">{shareOf(row.sales)}%</div>
                       </TableCell>
                       <TableCell className="px-4 py-4 sm:px-5">
                         <div className="font-black text-warning">{formatCurrency(row.commission)}</div>
                         {row.commission_rate ? (
-                          <div className="text-[10px] font-bold text-muted mt-0.5">
+                          <div className="text-[10px] font-bold text-content-secondary mt-0.5">
                             {t("empReports.rateLabel")} {(row.commission_rate * 100).toFixed(0)}%
                           </div>
                         ) : null}
@@ -563,7 +563,7 @@ export default function EmployeeReports() {
                       <TableCell className="px-4 py-4 sm:px-5">
                         <Badge
                           variant="outline"
-                          className="rounded-full bg-soft font-bold text-xs max-w-[140px] truncate"
+                          className="rounded-full bg-sunken font-bold text-xs max-w-[140px] truncate"
                         >
                           {row.top_service_name}
                         </Badge>
@@ -571,7 +571,7 @@ export default function EmployeeReports() {
                     </TableRow>
                   ))}
                 </TableBody>
-                <TableFooter className="border-t-2 border-border bg-soft/40">
+                <TableFooter className="border-t-2 border-line bg-sunken/40">
                   <TableRow className="text-xs font-black">
                     <TableCell className="px-4 py-3.5 sm:px-5">
                       <span className="flex items-center gap-2">
@@ -600,7 +600,7 @@ export default function EmployeeReports() {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: Math.min(idx * 0.03, 0.3) }}
-                      className="rounded-2xl border border-border bg-card p-4 shadow-sm cursor-pointer hover:border-primary/40 hover:shadow-premium transition-all"
+                      className="rounded-2xl border border-line bg-raised p-4 shadow-sm cursor-pointer hover:border-primary/40 hover:shadow-premium transition-all"
                       onClick={() => setDrill({
                         employee_id: Number(row.employee_id),
                         employee_name: row.employee_name,
@@ -621,7 +621,7 @@ export default function EmployeeReports() {
                           <div className="min-w-0">
                             <div className="text-sm font-black truncate">{row.employee_name}</div>
                             {row.job_title && (
-                              <div className="text-[10px] font-bold text-muted truncate">
+                              <div className="text-[10px] font-bold text-content-secondary truncate">
                                 {row.job_title}
                               </div>
                             )}
@@ -633,7 +633,7 @@ export default function EmployeeReports() {
                       </div>
                       <div className="mt-3 grid grid-cols-2 gap-2">
                         <div className="rounded-xl bg-success-soft border border-success/20 p-3">
-                          <div className="text-[9px] font-black text-muted uppercase">{t("empReports.thSales")}</div>
+                          <div className="text-[9px] font-black text-content-secondary uppercase">{t("empReports.thSales")}</div>
                           <div className="text-sm font-black text-success">
                             {formatCurrency(row.sales)}
                           </div>
@@ -642,7 +642,7 @@ export default function EmployeeReports() {
                           </div>
                         </div>
                         <div className="rounded-xl bg-warning-soft border border-warning/20 p-3">
-                          <div className="text-[9px] font-black text-muted uppercase">{t("empReports.thCommission")}</div>
+                          <div className="text-[9px] font-black text-content-secondary uppercase">{t("empReports.thCommission")}</div>
                           <div className="text-sm font-black text-warning">
                             {formatCurrency(row.commission)}
                           </div>
@@ -652,22 +652,22 @@ export default function EmployeeReports() {
                             </div>
                           )}
                         </div>
-                        <div className="rounded-xl bg-soft border border-border p-3 text-center">
-                          <div className="text-[9px] font-black text-muted uppercase">{t("empReports.thServices")}</div>
+                        <div className="rounded-xl bg-sunken border border-line p-3 text-center">
+                          <div className="text-[9px] font-black text-content-secondary uppercase">{t("empReports.thServices")}</div>
                           <div className="font-black">{formatNumber(row.service_count)}</div>
                         </div>
-                        <div className="rounded-xl bg-soft border border-border p-3 text-center">
-                          <div className="text-[9px] font-black text-muted uppercase">{t("empReports.thInvoices")}</div>
+                        <div className="rounded-xl bg-sunken border border-line p-3 text-center">
+                          <div className="text-[9px] font-black text-content-secondary uppercase">{t("empReports.thInvoices")}</div>
                           <div className="font-black">{formatNumber(row.invoice_count)}</div>
                         </div>
                       </div>
-                      <div className="mt-2 flex items-center justify-between rounded-xl bg-soft border border-border p-3">
-                        <span className="text-[11px] font-bold text-muted">{t("empReports.avgInvoice")}</span>
+                      <div className="mt-2 flex items-center justify-between rounded-xl bg-sunken border border-line p-3">
+                        <span className="text-[11px] font-bold text-content-secondary">{t("empReports.avgInvoice")}</span>
                         <span className="text-sm font-black">{formatCurrency(row.avg_ticket)}</span>
                       </div>
                       {row.top_service_name && (
-                        <div className="mt-2 flex items-center justify-between rounded-xl bg-soft border border-border p-3">
-                          <span className="text-[11px] font-bold text-muted">{t("empReports.topService")}</span>
+                        <div className="mt-2 flex items-center justify-between rounded-xl bg-sunken border border-line p-3">
+                          <span className="text-[11px] font-bold text-content-secondary">{t("empReports.topService")}</span>
                           <Badge
                             variant="outline"
                             className="rounded-full font-bold text-[10px] max-w-[140px] truncate"
@@ -689,14 +689,14 @@ export default function EmployeeReports() {
                 total: sortedRows.length,
               });
               return (
-                <div className="border-t border-border px-2 py-3">
+                <div className="border-t border-line px-2 py-3">
                   <Pagination
                     paginator={paginator}
                     onPageChange={(p) => setPage(p)}
                     showSizeChanger={false}
                     locale={lang}
                   />
-                  <p className="text-center text-[10px] font-bold text-muted">
+                  <p className="text-center text-[10px] font-bold text-content-secondary">
                     {t("empReports.pageOf", { page: safePage, totalPages, count: sortedRows.length })}
                   </p>
                 </div>
@@ -709,14 +709,14 @@ export default function EmployeeReports() {
       {/* Quick links strip */}
       <PremiumCard className="p-3 sm:p-4 print:hidden">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[11px] font-black text-muted uppercase tracking-widest shrink-0">
+          <span className="text-[11px] font-black text-content-secondary uppercase tracking-widest shrink-0">
             {t("empReports.quickLinks")}
           </span>
           {SYSTEM_LINKS.map((l) => (
             <button
               key={l.labelKey}
               onClick={() => navigate(l.href)}
-              className="group flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pe-1.5 ps-4 hover:border-primary/40 hover:shadow-sm transition-all"
+              className="group flex items-center gap-2 rounded-full border border-line bg-raised py-1.5 pe-1.5 ps-4 hover:border-primary/40 hover:shadow-sm transition-all"
             >
               <span
                 className={cn(
@@ -726,7 +726,7 @@ export default function EmployeeReports() {
               >
                 <l.icon size={14} />
               </span>
-              <span className="text-xs font-black text-main group-hover:text-primary">
+              <span className="text-xs font-black text-content group-hover:text-primary">
                 {t(l.labelKey)}
               </span>
             </button>

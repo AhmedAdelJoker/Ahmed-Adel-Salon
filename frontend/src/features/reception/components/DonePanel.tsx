@@ -24,7 +24,7 @@ export default function DonePanel({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 12 }}
-          className="rounded-[2rem] border border-border/60 bg-card/60 backdrop-blur-xl p-5 sm:p-6"
+          className="rounded-[2rem] border border-line/60 bg-raised/60 backdrop-blur-xl p-5 sm:p-6"
         >
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
@@ -32,10 +32,10 @@ export default function DonePanel({
                 <CheckCircle2 size={18} />
               </div>
               <div>
-                <h3 className="text-sm font-black text-main">
+                <h3 className="text-sm font-black text-content">
                   {t("done_panel.title")}
                 </h3>
-                <p className="text-[10px] font-bold text-muted">
+                <p className="text-[10px] font-bold text-content-secondary">
                   {t("done_panel.subtitle", { count: list.length })}
                 </p>
               </div>

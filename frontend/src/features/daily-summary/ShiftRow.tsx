@@ -69,7 +69,7 @@ export function ShiftRow({ shift, labels, daySales }: ShiftRowProps) {
 
   return (
     <li
-      className="min-w-0 border-t border-line-subtle pt-3 first:border-t-0 first:pt-0 print:break-inside-avoid"
+      className="min-w-0 border-t border-line pt-3 first:border-t-0 first:pt-0 print:break-inside-avoid"
       data-shift-id={shift.id}
     >
       <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-center md:justify-between">

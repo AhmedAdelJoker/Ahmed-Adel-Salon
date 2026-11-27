@@ -25,7 +25,7 @@ export function ProductThumb({
   return (
     <div
       className={cn(
-        "flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-soft",
+        "flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line/60 bg-sunken",
         className,
       )}
       aria-hidden="true"
@@ -39,7 +39,7 @@ export function ProductThumb({
           onError={() => setBroken(true)}
         />
       ) : (
-        <Package size={18} className={cn("text-muted", fallbackClassName)} />
+        <Package size={18} className={cn("text-content-secondary", fallbackClassName)} />
       )}
     </div>
   );

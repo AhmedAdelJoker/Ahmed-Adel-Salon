@@ -148,7 +148,7 @@ export function ExpenseLedger({
   );
 
   const footerStrip = (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle bg-sunken/50 px-4 py-2.5 text-[10px] font-bold text-content-secondary sm:px-5">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-sunken/50 px-4 py-2.5 text-[10px] font-bold text-content-secondary sm:px-5">
       <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="inline-flex items-center gap-1.5">
           <CheckCircle2 size={11} className="text-success" aria-hidden="true" />
@@ -177,7 +177,7 @@ export function ExpenseLedger({
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-raised shadow-soft">
       {/* Modern ledger header — identity + live count on a branded band */}
-      <div className="relative overflow-hidden border-b border-line-subtle bg-gradient-to-l from-accent/10 via-raised to-raised px-4 py-3 sm:px-5">
+      <div className="relative overflow-hidden border-b border-line bg-gradient-to-l from-accent/10 via-raised to-raised px-4 py-3 sm:px-5">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)", backgroundSize: "18px 18px" }} />
         <div className="relative flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -194,7 +194,7 @@ export function ExpenseLedger({
       </div>
 
       {/* Horizontal-scroll cue — only where the table can actually overflow */}
-      <div aria-hidden="true" className="hidden items-center justify-end gap-1.5 border-b border-line-subtle bg-sunken/40 px-4 py-1.5 text-content-tertiary md:flex xl:hidden">
+      <div aria-hidden="true" className="hidden items-center justify-end gap-1.5 border-b border-line bg-sunken/40 px-4 py-1.5 text-content-tertiary md:flex xl:hidden">
         <MoveHorizontal size={12} />
       </div>
 
@@ -222,7 +222,7 @@ export function ExpenseLedger({
                 <TableRow
                   key={String(exp.id)}
                   className={cn(
-                    "group border-b border-line-subtle transition-colors focus-within:bg-primary-soft/40 hover:bg-primary-soft/40",
+                    "group border-b border-line transition-colors focus-within:bg-primary-soft/40 hover:bg-primary-soft/40",
                     idx % 2 === 1 && "bg-sunken/40",
                     isPending && "bg-warning-soft/60",
                     isRejected && "opacity-60",
@@ -234,7 +234,7 @@ export function ExpenseLedger({
                   </TableCell>
                   <TableCell>
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line-subtle" style={{ backgroundColor: `color-mix(in srgb, ${catColor} 12%, transparent)`, color: catColor }}>
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line" style={{ backgroundColor: `color-mix(in srgb, ${catColor} 12%, transparent)`, color: catColor }}>
                         <CatIcon size={17} aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
@@ -305,7 +305,7 @@ export function ExpenseLedger({
                     </div>
                   </div>
                 </div>
-                <div className="mt-3 flex items-center justify-end border-t border-line-subtle pt-3">
+                <div className="mt-3 flex items-center justify-end border-t border-line pt-3">
                   {actionCluster(exp)}
                 </div>
               </motion.div>

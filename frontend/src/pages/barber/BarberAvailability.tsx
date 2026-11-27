@@ -173,9 +173,9 @@ const BarberAvailability = () => {
         />
 
         {/* Working Hours */}
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
+        <div className="rounded-2xl border border-line bg-raised p-5 shadow-soft">
           <div className="flex items-center justify-between mb-5">
-            <h3 className="text-sm font-black text-main flex items-center gap-2">
+            <h3 className="text-sm font-black text-content flex items-center gap-2">
               <Sun size={16} className="text-warning" /> ساعات العمل الأسبوعية
             </h3>
             <Badge className="h-6 px-3 text-[9px] font-black" variant="outline">
@@ -196,16 +196,16 @@ const BarberAvailability = () => {
                   initial={{ opacity: 0, x: 10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: DAYS_AR.indexOf(day) * 0.03 }}
-                  className="flex items-center gap-3 p-3 rounded-xl bg-soft/50 hover:bg-soft transition-colors"
+                  className="flex items-center gap-3 p-3 rounded-xl bg-sunken/50 hover:bg-sunken transition-colors"
                 >
                   <div className="w-20 text-right">
-                    <span className="text-xs font-black text-main">
+                    <span className="text-xs font-black text-content">
                       {day.label}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 flex-1">
                     <div className="flex items-center gap-2">
-                      <Label className="text-xs font-bold text-muted">
+                      <Label className="text-xs font-bold text-content-secondary">
                         مفتوح
                       </Label>
                       <Switch
@@ -222,7 +222,7 @@ const BarberAvailability = () => {
                         hours.is_open === false && "opacity-50",
                       )}
                     >
-                      <Label className="text-xs font-bold text-muted">من</Label>
+                      <Label className="text-xs font-bold text-content-secondary">من</Label>
                       <Input
                         type="time"
                         value={hours.open_time}
@@ -232,7 +232,7 @@ const BarberAvailability = () => {
                         className="h-8 w-24 text-xs font-bold"
                         disabled={hours.is_open === false}
                       />
-                      <Label className="text-xs font-bold text-muted">
+                      <Label className="text-xs font-bold text-content-secondary">
                         إلى
                       </Label>
                       <Input
@@ -261,9 +261,9 @@ const BarberAvailability = () => {
         </div>
 
         {/* Time Off */}
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
+        <div className="rounded-2xl border border-line bg-raised p-5 shadow-soft">
           <div className="flex items-center justify-between mb-5">
-            <h3 className="text-sm font-black text-main flex items-center gap-2">
+            <h3 className="text-sm font-black text-content flex items-center gap-2">
               <Moon size={16} className="text-info" /> الإجازات والراحات
             </h3>
             <Button
@@ -285,11 +285,11 @@ const BarberAvailability = () => {
 
           {timeOff.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <Star size={40} className="mb-3 text-muted" />
-              <p className="text-base font-black text-main">
+              <Star size={40} className="mb-3 text-content-secondary" />
+              <p className="text-base font-black text-content">
                 لا توجد إجازات مجدولة
               </p>
-              <p className="mt-1 text-xs font-bold text-muted">
+              <p className="mt-1 text-xs font-bold text-content-secondary">
                 يمكنك إضافة إجازات مستقبلية
               </p>
             </div>
@@ -301,7 +301,7 @@ const BarberAvailability = () => {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.03 }}
-                  className="flex items-center justify-between p-3 rounded-xl border border-border bg-soft/50"
+                  className="flex items-center justify-between p-3 rounded-xl border border-line bg-sunken/50"
                 >
                   <div className="flex items-center gap-3">
                     <div
@@ -319,11 +319,11 @@ const BarberAvailability = () => {
                       )}
                     </div>
                     <div>
-                      <p className="text-sm font-black text-main">
+                      <p className="text-sm font-black text-content">
                         {item.reason ||
                           (item.type === "vacation" ? "إجازة" : "راحة")}
                       </p>
-                      <p className="text-[10px] font-bold text-muted">
+                      <p className="text-[10px] font-bold text-content-secondary">
                         {new Date(item.start_date).toLocaleDateString(locale, {
                           weekday: "long",
                           day: "numeric",
@@ -376,7 +376,7 @@ const BarberAvailability = () => {
           </DialogHeader>
           <div className="p-5 space-y-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                 النوع
               </label>
               <Select
@@ -398,7 +398,7 @@ const BarberAvailability = () => {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   من تاريخ
                 </label>
                 <Input
@@ -415,7 +415,7 @@ const BarberAvailability = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   إلى تاريخ
                 </label>
                 <Input
@@ -430,7 +430,7 @@ const BarberAvailability = () => {
               </div>
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                 السبب
               </label>
               <Input

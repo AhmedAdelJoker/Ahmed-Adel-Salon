@@ -47,14 +47,14 @@ export function CategoryChips({
         "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
         isActive
           ? "border-primary bg-primary text-primary-foreground shadow-soft"
-          : "border-border bg-card text-main hover:border-primary/40 hover:text-primary",
+          : "border-line bg-raised text-content hover:border-primary/40 hover:text-primary",
       )}
     >
       <span className="max-w-[10rem] truncate">{label}</span>
       <span
         className={cn(
           "rounded-full px-1.5 text-[9px] font-black tabular-nums",
-          isActive ? "bg-white/20 text-white" : "bg-soft text-muted",
+          isActive ? "bg-white/20 text-white" : "bg-sunken text-content-secondary",
         )}
       >
         {count}

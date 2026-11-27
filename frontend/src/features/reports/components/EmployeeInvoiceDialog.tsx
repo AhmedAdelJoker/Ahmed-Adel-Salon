@@ -202,36 +202,36 @@ export function EmployeeInvoiceDialog({
 
   return (
     <Dialog open={!!employee} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl rounded-2xl border-border bg-card p-0 shadow-premium">
-        <DialogHeader className="border-b border-border/50 bg-gradient-to-br from-primary/10 to-card p-5 pb-4">
-          <DialogTitle className="flex items-center gap-2 text-base font-black text-main">
+      <DialogContent className="max-w-2xl rounded-2xl border-line bg-raised p-0 shadow-premium">
+        <DialogHeader className="border-b border-line/50 bg-gradient-to-br from-primary/10 to-card p-5 pb-4">
+          <DialogTitle className="flex items-center gap-2 text-base font-black text-content">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Receipt size={16} /></span>
             {t("reportsHub.drillTitle")}
           </DialogTitle>
-          <DialogDescription className="text-[11px] font-bold text-muted">
+          <DialogDescription className="text-[11px] font-bold text-content-secondary">
             {t("reportsHub.drillSubtitle", { name: employee?.employee_name || "" })}
           </DialogDescription>
         </DialogHeader>
 
         {/* Meta chips — commission / avg ticket / top service / rate */}
         {meta.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 border-b border-border/50 bg-soft/30 px-5 py-2.5">
+          <div className="flex flex-wrap gap-1.5 border-b border-line/50 bg-sunken/30 px-5 py-2.5">
             {meta.map((m, i) => (
               <span
                 key={i}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[10px] font-bold text-muted"
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-2.5 py-1 text-[10px] font-bold text-content-secondary"
               >
                 <m.icon size={11} className="text-primary" />
-                {m.label}: <b className="text-main">{m.value}</b>
+                {m.label}: <b className="text-content">{m.value}</b>
               </span>
             ))}
           </div>
         )}
 
         {/* 6-month trend */}
-        <div className="border-b border-border/50 px-5 py-3">
+        <div className="border-b border-line/50 px-5 py-3">
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-muted">
+            <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-content-secondary">
               <TrendingUp size={12} className="text-primary" /> {t("empReports.trend6m")}
             </p>
             {trendTotal > 0 && (
@@ -240,7 +240,7 @@ export function EmployeeInvoiceDialog({
           </div>
           {trendLoading ? (
             <div className="flex h-[88px] items-center justify-center">
-              <RefreshCw size={16} className="animate-spin text-muted" />
+              <RefreshCw size={16} className="animate-spin text-content-secondary" />
             </div>
           ) : trendMax > 0 ? (
             <div className="h-[88px] w-full">
@@ -250,18 +250,18 @@ export function EmployeeInvoiceDialog({
                     dataKey="label"
                     tickLine={false}
                     axisLine={false}
-                    tick={{ fontSize: 10, fill: "var(--text-muted)" }}
+                    tick={{ fontSize: 10, fill: "var(--text-content-secondary)" }}
                   />
                   <YAxis hide domain={[0, "dataMax"]} />
                   <ReTooltip
-                    cursor={{ fill: "var(--bg-soft)" }}
+                    cursor={{ fill: "var(--bg-sunken)" }}
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
                       const p = payload[0].payload as TrendPoint;
                       return (
-                        <div className="rounded-xl border border-border bg-card/95 px-3 py-2 text-[11px] font-black shadow-premium backdrop-blur">
-                          <div className="text-muted">{p.label}</div>
-                          <div className="tabular-nums text-main">{formatCurrency(p.sales)}</div>
+                        <div className="rounded-xl border border-line bg-raised/95 px-3 py-2 text-[11px] font-black shadow-premium backdrop-blur">
+                          <div className="text-content-secondary">{p.label}</div>
+                          <div className="tabular-nums text-content">{formatCurrency(p.sales)}</div>
                         </div>
                       );
                     }}
@@ -278,12 +278,12 @@ export function EmployeeInvoiceDialog({
               </ResponsiveContainer>
             </div>
           ) : (
-            <p className="flex h-[44px] items-center text-[10px] font-bold text-muted">{t("empReports.trend6mEmpty")}</p>
+            <p className="flex h-[44px] items-center text-[10px] font-bold text-content-secondary">{t("empReports.trend6mEmpty")}</p>
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-b border-border/50 bg-soft/40 px-5 py-3">
-          <p className="text-[11px] font-bold text-muted">
+        <div className="flex items-center justify-between gap-3 border-b border-line/50 bg-sunken/40 px-5 py-3">
+          <p className="text-[11px] font-bold text-content-secondary">
             {loading ? <span className="inline-flex items-center gap-2"><RefreshCw size={12} className="animate-spin" />…</span> : `${rows.length} ${t("empReports.csvInvoices")}`}
           </p>
           <p className="text-sm font-black tabular-nums text-success">{formatCurrency(total)}</p>
@@ -293,14 +293,14 @@ export function EmployeeInvoiceDialog({
           {error ? (
             <p className="py-10 text-center text-xs font-bold text-danger">{t("reportsHub.drillLoadFailed")}</p>
           ) : !loading && rows.length === 0 ? (
-            <p className="py-10 text-center text-xs font-bold text-muted">{t("reportsHub.drillNoData")}</p>
+            <p className="py-10 text-center text-xs font-bold text-content-secondary">{t("reportsHub.drillNoData")}</p>
           ) : (
             rows.map((inv) => (
-              <div key={inv.id} className="rounded-xl border border-border bg-card p-3">
+              <div key={inv.id} className="rounded-xl border border-line bg-raised p-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-black text-main">{inv.invoice_no}</p>
-                    <p className="text-[10px] font-bold text-muted">{formatDate(inv.created_at)}</p>
+                    <p className="truncate text-xs font-black text-content">{inv.invoice_no}</p>
+                    <p className="text-[10px] font-bold text-content-secondary">{formatDate(inv.created_at)}</p>
                   </div>
                   <span className="text-sm font-black tabular-nums text-success">{formatCurrency(inv.total_amount)}</span>
                 </div>

@@ -90,7 +90,7 @@ function VisibilityCell({
           className={
             part.on
               ? "inline-flex items-center gap-1 rounded-md border border-line bg-raised px-1.5 py-0.5 text-[10px] font-semibold text-content-secondary"
-              : "inline-flex items-center gap-1 rounded-md border border-line-subtle bg-sunken px-1.5 py-0.5 text-[10px] font-semibold text-content-disabled line-through"
+              : "inline-flex items-center gap-1 rounded-md border border-line bg-sunken px-1.5 py-0.5 text-[10px] font-semibold text-content-disabled line-through"
           }
         >
           <span

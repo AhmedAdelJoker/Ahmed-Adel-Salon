@@ -97,19 +97,19 @@ export function ExpensesSummaryCards({
                 key={link.key}
                 type="button"
                 onClick={() => onSystemLinkClick(link.href)}
-                className="group relative overflow-hidden rounded-2xl border border-border bg-card p-4 text-start transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-premium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="group relative overflow-hidden rounded-2xl border border-line bg-raised p-4 text-start transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-premium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 <div className="flex items-start justify-between gap-3">
                   <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border", tint.tile)}>
                     <link.icon size={19} strokeWidth={2.2} />
                   </span>
-                  <ArrowUpRight size={15} className="mt-0.5 shrink-0 text-muted transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
+                  <ArrowUpRight size={15} className="mt-0.5 shrink-0 text-content-secondary transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
                 </div>
                 <div className="mt-3 flex items-center gap-2">
-                  <span className="text-[12px] font-black text-main">{t(`expenses.systemLinks.${link.key}Label`)}</span>
+                  <span className="text-[12px] font-black text-content">{t(`expenses.systemLinks.${link.key}Label`)}</span>
                   <span className={cn("inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider", tint.chip)}><Zap size={8} />{t("expenses.linkAuto")}</span>
                 </div>
-                <p className="mt-1 text-[10px] font-bold leading-snug text-muted line-clamp-2">{t(`expenses.systemLinks.${link.key}Desc`)}</p>
+                <p className="mt-1 text-[10px] font-bold leading-snug text-content-secondary line-clamp-2">{t(`expenses.systemLinks.${link.key}Desc`)}</p>
                 <span aria-hidden="true" className={cn("pointer-events-none absolute inset-x-0 bottom-0 h-0.5 opacity-60", tint.rail)} />
               </button>
             );
@@ -129,7 +129,7 @@ export function ExpensesSummaryCards({
             <span className="block">{t("expenses.pendingRibbon", { count: pendingCount, amount: formatCurrency(pendingTotal) })}</span>
             <span className="mt-0.5 block text-[10px] font-bold text-warning-content/80">{t("expenses.pendingRibbonHint")}</span>
           </span>
-          <span className="ms-auto inline-flex shrink-0 items-center gap-1 rounded-xl border border-warning/40 bg-card/70 px-3 py-1.5 text-[10px] font-black text-warning-content">{t("expenses.reviewPending")} <ArrowUpRight size={12} /></span>
+          <span className="ms-auto inline-flex shrink-0 items-center gap-1 rounded-xl border border-warning/40 bg-raised/70 px-3 py-1.5 text-[10px] font-black text-warning-content">{t("expenses.reviewPending")} <ArrowUpRight size={12} /></span>
         </button>
       )}
 
@@ -149,8 +149,8 @@ export function ExpensesSummaryCards({
                 </PieChart>
               </ResponsiveContainer>
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-[9px] font-black uppercase tracking-[0.18em] text-muted">{t("expenses.chartCenterLabel")}</span>
-                <span className="mt-0.5 text-lg font-black tabular-nums tracking-tight text-main">{formatCurrency(pieTotal)}</span>
+                <span className="text-[9px] font-black uppercase tracking-[0.18em] text-content-secondary">{t("expenses.chartCenterLabel")}</span>
+                <span className="mt-0.5 text-lg font-black tabular-nums tracking-tight text-content">{formatCurrency(pieTotal)}</span>
               </div>
             </div>
             <div className="mt-2 max-h-24 space-y-1 overflow-y-auto pe-1">
@@ -159,18 +159,18 @@ export function ExpensesSummaryCards({
                 return (
                   <div key={row.name} className="flex items-center gap-2 text-[10px]">
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
-                    <span className="min-w-0 flex-1 truncate font-bold text-muted">{row.name}</span>
-                    <span className="tabular-nums font-black text-main">{formatCurrency(row.value)}</span>
-                    <span className="w-9 text-end tabular-nums font-bold text-muted">{pct.toFixed(0)}%</span>
+                    <span className="min-w-0 flex-1 truncate font-bold text-content-secondary">{row.name}</span>
+                    <span className="tabular-nums font-black text-content">{formatCurrency(row.value)}</span>
+                    <span className="w-9 text-end tabular-nums font-bold text-content-secondary">{pct.toFixed(0)}%</span>
                   </div>
                 );
               })}
               {restOfCategories > 0 && (
                 <div className="flex items-center gap-2 text-[10px]">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-soft" />
-                  <span className="min-w-0 flex-1 truncate font-bold text-muted">{t("expenses.chartOthers")}</span>
-                  <span className="tabular-nums font-black text-main">{formatCurrency(restOfCategories)}</span>
-                  <span className="w-9 text-end tabular-nums font-bold text-muted">{((restOfCategories / pieTotal) * 100).toFixed(0)}%</span>
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-sunken" />
+                  <span className="min-w-0 flex-1 truncate font-bold text-content-secondary">{t("expenses.chartOthers")}</span>
+                  <span className="tabular-nums font-black text-content">{formatCurrency(restOfCategories)}</span>
+                  <span className="w-9 text-end tabular-nums font-bold text-content-secondary">{((restOfCategories / pieTotal) * 100).toFixed(0)}%</span>
                 </div>
               )}
             </div>
@@ -190,7 +190,7 @@ export function ExpensesSummaryCards({
                 {paymentData.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={`var(--chart-${(index % 6) + 1})`} />
                 ))}
-                <LabelList dataKey="value" position="top" formatter={(v: number) => compact.format(v)} style={{ fill: "var(--text-main)", fontSize: 10, fontWeight: 900 }} />
+                <LabelList dataKey="value" position="top" formatter={(v: number) => compact.format(v)} style={{ fill: "var(--text-content)", fontSize: 10, fontWeight: 900 }} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -222,7 +222,7 @@ export function ExpensesSummaryCards({
                 {trendData.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={index === trendData.length - 1 ? "var(--accent)" : "url(#expenses-trend-fill)"} />
                 ))}
-                <LabelList dataKey="total" position="top" formatter={(v: number) => (v > 0 ? compact.format(v) : "")} style={{ fill: "var(--text-muted)", fontSize: 9, fontWeight: 800 }} />
+                <LabelList dataKey="total" position="top" formatter={(v: number) => (v > 0 ? compact.format(v) : "")} style={{ fill: "var(--text-content-secondary)", fontSize: 9, fontWeight: 800 }} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -231,17 +231,17 @@ export function ExpensesSummaryCards({
 
       {summary && (
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
-          <span className="text-muted">{t("expenses.totalCountLabel")}</span>
+          <span className="text-content-secondary">{t("expenses.totalCountLabel")}</span>
           <Badge className="bg-primary text-primary-foreground rounded-full px-3 font-black">{summary.count || 0} {t("expenses.recordsSuffix")}</Badge>
           <span className="h-1 w-1 rounded-full bg-border" />
-          <span className="text-muted">{t("expenses.totalAmountLabel")}</span>
-          <span className="font-black text-main">{formatCurrency(summary.total_amount || 0)}</span>
+          <span className="text-content-secondary">{t("expenses.totalAmountLabel")}</span>
+          <span className="font-black text-content">{formatCurrency(summary.total_amount || 0)}</span>
           {hasActiveFilters && <Badge variant="outline" className="rounded-full bg-warning-soft text-warning-content border-warning/30">{t("expenses.filteredBadge")}</Badge>}
           {trendTotal > 0 && (
             <>
               <span className="h-1 w-1 rounded-full bg-border" />
-              <span className="text-muted">{t("expenses.trendTotalLabel")}</span>
-              <span className="font-black text-main inline-flex items-center gap-1"><TrendingDown size={12} className="text-danger" />{formatCurrency(trendTotal)}</span>
+              <span className="text-content-secondary">{t("expenses.trendTotalLabel")}</span>
+              <span className="font-black text-content inline-flex items-center gap-1"><TrendingDown size={12} className="text-danger" />{formatCurrency(trendTotal)}</span>
             </>
           )}
         </div>

@@ -48,10 +48,10 @@ export default function LeavesView({
     <div className="space-y-4" id="attendance-panel-leaves" role="tabpanel" aria-labelledby="attendance-tab-leaves">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="flex items-center gap-2 text-base font-black text-main">
+          <h3 className="flex items-center gap-2 text-base font-black text-content">
             <Plane size={18} className="text-primary" /> {t("attendance.leaveTitle")}
           </h3>
-          <p className="mt-1 text-xs font-medium text-muted">{t("attendance.leaveHint")}</p>
+          <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.leaveHint")}</p>
         </div>
         <Button className="h-10 gap-2 rounded-xl font-bold" onClick={onNewLeave}>
           <Plus size={16} /> {t("attendance.newLeave")}
@@ -68,7 +68,7 @@ export default function LeavesView({
               "rounded-xl px-3 py-2 text-xs font-bold transition-colors",
               leaveFilter === f.id
                 ? "bg-primary text-primary-foreground"
-                : "border border-border bg-card text-muted hover:text-main",
+                : "border border-line bg-raised text-content-secondary hover:text-content",
             )}
           >
             {f.label}
@@ -76,16 +76,16 @@ export default function LeavesView({
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="overflow-hidden rounded-2xl border border-line bg-raised">
         {loading ? (
-          <div className="flex items-center justify-center py-14 text-muted">
+          <div className="flex items-center justify-center py-14 text-content-secondary">
             <Loader2 size={20} className="animate-spin" />
           </div>
         ) : leaves.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-14 text-center">
-            <Plane size={26} className="text-muted/50" />
-            <p className="mt-3 text-sm font-black text-main">{t("attendance.leaveEmpty")}</p>
-            <p className="mt-1 text-xs font-medium text-muted">{t("attendance.leaveEmptyHint")}</p>
+            <Plane size={26} className="text-content-secondary/50" />
+            <p className="mt-3 text-sm font-black text-content">{t("attendance.leaveEmpty")}</p>
+            <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.leaveEmptyHint")}</p>
           </div>
         ) : (
           <div className="divide-y divide-border">
@@ -95,16 +95,16 @@ export default function LeavesView({
                   <EmployeeAvatar name={leave.employee_name || "—"} size="sm" shape="circle" />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-black text-main">{leave.employee_name || "—"}</p>
+                      <p className="text-sm font-black text-content">{leave.employee_name || "—"}</p>
                       <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-[10px] font-black", statusClass(leave.status))}>
                         {statusText(leave.status)}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs font-semibold text-muted">
+                    <p className="mt-1 text-xs font-semibold text-content-secondary">
                       {leave.start_date ? new Date(leave.start_date).toLocaleDateString(loc) : "—"} → {leave.end_date ? new Date(leave.end_date).toLocaleDateString(loc) : "—"}
                       {leave.type ? ` · ${leave.type}` : ""}
                     </p>
-                    {leave.reason ? <p className="mt-1 text-xs text-muted">{leave.reason}</p> : null}
+                    {leave.reason ? <p className="mt-1 text-xs text-content-secondary">{leave.reason}</p> : null}
                   </div>
                 </div>
                 {leave.status === "pending" && canApprove && (

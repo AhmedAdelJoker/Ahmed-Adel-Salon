@@ -63,10 +63,10 @@ export function InventoryCard({
   return (
     <article
       className={cn(
-        "group flex flex-col rounded-2xl border bg-card p-4 shadow-sm transition-all duration-300",
+        "group flex flex-col rounded-2xl border bg-raised p-4 shadow-sm transition-all duration-300",
         selected
           ? "border-primary ring-2 ring-primary/25 shadow-soft"
-          : "border-border hover:border-primary/30 hover:shadow-soft",
+          : "border-line hover:border-primary/30 hover:shadow-soft",
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -81,7 +81,7 @@ export function InventoryCard({
               "mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-all",
               selected
                 ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-card text-transparent hover:border-primary/50",
+                : "border-line bg-raised text-transparent hover:border-primary/50",
             )}
             title={t("inventory.selectItem", { name: product.name })}
           >
@@ -96,10 +96,10 @@ export function InventoryCard({
           </label>
           <ProductThumb product={product} className="h-11 w-11 shrink-0" />
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-black leading-snug text-main sm:text-base">
+            <h3 className="truncate text-sm font-black leading-snug text-content sm:text-base">
               {product.name}
             </h3>
-            <p className="mt-0.5 truncate text-[10px] font-medium leading-tight text-muted">
+            <p className="mt-0.5 truncate text-[10px] font-medium leading-tight text-content-secondary">
               {product.category || t("inventory.categoryFallback")}
               {product.sku ? ` · ${product.sku}` : ""}
             </p>
@@ -121,26 +121,26 @@ export function InventoryCard({
         <StockBar quantity={qty} threshold={minQty} archived={archived} />
       </div>
 
-      <div className="mb-3 mt-3 grid grid-cols-3 gap-2 rounded-xl bg-soft/50 p-2.5">
+      <div className="mb-3 mt-3 grid grid-cols-3 gap-2 rounded-xl bg-sunken/50 p-2.5">
         <div>
-          <p className="text-[8px] font-bold uppercase text-muted">{t("inventory.stock")}</p>
+          <p className="text-[8px] font-bold uppercase text-content-secondary">{t("inventory.stock")}</p>
           <p
             className={cn(
               "text-xs font-black tabular-nums",
-              isLow && !archived ? "text-danger" : "text-main",
+              isLow && !archived ? "text-danger" : "text-content",
             )}
           >
             {formatQuantity(qty, product.unit)}
           </p>
         </div>
         <div>
-          <p className="text-[8px] font-bold uppercase text-muted">{t("inventory.packs")}</p>
-          <p className="text-xs font-black tabular-nums text-main">
+          <p className="text-[8px] font-bold uppercase text-content-secondary">{t("inventory.packs")}</p>
+          <p className="text-xs font-black tabular-nums text-content">
             {packs === null ? "—" : formatNumber(packs)}
           </p>
         </div>
         <div>
-          <p className="text-[8px] font-bold uppercase text-muted">{t("inventory.sell")}</p>
+          <p className="text-[8px] font-bold uppercase text-content-secondary">{t("inventory.sell")}</p>
           <p className="text-xs font-black tabular-nums text-success">
             {formatCurrency(product.sell_price || 0)}
           </p>
@@ -157,7 +157,7 @@ export function InventoryCard({
         </div>
       )}
 
-      <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-3">
+      <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-line/50 pt-3">
         <Button
           type="button"
           variant="outline"

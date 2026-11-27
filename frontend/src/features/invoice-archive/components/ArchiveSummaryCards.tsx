@@ -247,14 +247,14 @@ export function ArchiveInsights({
   if (!summary) return null;
 
   return (
-    <aside className="rounded-3xl border border-border/70 bg-card p-4 shadow-soft">
-      <div className="flex items-center gap-2 border-b border-border/60 pb-3">
+    <aside className="rounded-3xl border border-line/70 bg-raised p-4 shadow-soft">
+      <div className="flex items-center gap-2 border-b border-line/60 pb-3">
         <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
           <ShieldCheck size={15} />
         </div>
         <div>
-          <h2 className="text-xs font-black text-main">قراءة سريعة</h2>
-          <p className="text-[9px] font-bold text-muted">
+          <h2 className="text-xs font-black text-content">قراءة سريعة</h2>
+          <p className="text-[9px] font-bold text-content-secondary">
             أرقام الشهور النهائية
           </p>
         </div>
@@ -295,9 +295,9 @@ export function ArchiveInsights({
         />
       </div>
 
-      <div className="mt-4 rounded-2xl border border-border/60 bg-soft/50 p-3">
+      <div className="mt-4 rounded-2xl border border-line/60 bg-sunken/50 p-3">
         <div className="flex items-center justify-between text-[10px] font-black">
-          <span className="text-main">الفواتير الملغاة</span>
+          <span className="text-content">الفواتير الملغاة</span>
           <span dir="ltr" className="tabular-nums text-primary">
             {summary.voidRate}%
           </span>
@@ -308,13 +308,13 @@ export function ArchiveInsights({
             style={{ width: `${summary.voidRate}%` }}
           />
         </div>
-        <p className="mt-1.5 text-[9px] font-bold text-muted">
+        <p className="mt-1.5 text-[9px] font-bold text-content-secondary">
           {summary.totalVoidedInvoices} من {summary.totalInvoices} فاتورة
           ملغاة
         </p>
       </div>
 
-      <p className="mt-3 flex items-start gap-1.5 text-[9px] font-bold leading-relaxed text-muted">
+      <p className="mt-3 flex items-start gap-1.5 text-[9px] font-bold leading-relaxed text-content-secondary">
         <FileText size={11} className="mt-0.5 shrink-0" />
         كل الأرقام تستثني المسودات، وقفل الشهر يمنع تعديل فواتيره فقط، والفاتورة
         الملغاة منفردة تبقى ملغاة بعد إعادة فتحه.
@@ -335,8 +335,8 @@ function InsightRow({
   tone?: "up" | "down" | "neutral";
 }) {
   return (
-    <div className="rounded-xl border border-border/50 bg-soft/30 px-3 py-2.5">
-      <p className="text-[9px] font-bold text-muted">{label}</p>
+    <div className="rounded-xl border border-line/50 bg-sunken/30 px-3 py-2.5">
+      <p className="text-[9px] font-bold text-content-secondary">{label}</p>
       <p
         className={cn(
           "mt-0.5 truncate text-xs font-black",
@@ -344,12 +344,12 @@ function InsightRow({
             ? "text-emerald-600 dark:text-emerald-400"
             : tone === "down"
               ? "text-red-500"
-              : "text-main",
+              : "text-content",
         )}
       >
         {value}
       </p>
-      <p className="mt-0.5 truncate text-[9px] font-bold text-muted">
+      <p className="mt-0.5 truncate text-[9px] font-bold text-content-secondary">
         {detail}
       </p>
     </div>

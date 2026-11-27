@@ -60,7 +60,7 @@ const DailySummary = ({ todayRecords, employees }) => {
 
   return (
     <div className="space-y-3">
-      <h3 className="flex items-center gap-2 text-sm font-black text-main">
+      <h3 className="flex items-center gap-2 text-sm font-black text-content">
         <CalendarClock size={16} className="text-accent" /> ملخص اليوم الفوري
       </h3>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -91,7 +91,7 @@ const DailySummary = ({ todayRecords, employees }) => {
             <div className="pt-6 space-y-3">
               {/* Employee Info */}
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-soft/50 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-sunken/50 flex items-center justify-center">
                   {item.empImage ? (
                     <img
                       src={item.empImage}
@@ -100,7 +100,7 @@ const DailySummary = ({ todayRecords, employees }) => {
     onError={(e) => { e.currentTarget.style.display = "none"; }}
                     />
                   ) : (
-                    <span className="text-xs font-black text-muted">
+                    <span className="text-xs font-black text-content-secondary">
                       {item.empName
                         .split(" ")
                         .map((n) => n[0])
@@ -109,7 +109,7 @@ const DailySummary = ({ todayRecords, employees }) => {
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="truncate text-sm font-black text-main">
+                  <p className="truncate text-sm font-black text-content">
                     {item.empName}
                   </p>
                   <Badge
@@ -136,12 +136,12 @@ const DailySummary = ({ todayRecords, employees }) => {
               </div>
 
               {/* Key Metrics */}
-              <div className="grid grid-cols-4 gap-2 pt-2 border-t border-border/30">
+              <div className="grid grid-cols-4 gap-2 pt-2 border-t border-line/30">
                 <div className="text-center">
-                  <p className="text-xl font-black text-main">
+                  <p className="text-xl font-black text-content">
                     {(Number(item.stats.totalHours) || 0).toFixed(1)}
                   </p>
-                  <p className="text-[8px] font-bold uppercase tracking-wider text-muted">
+                  <p className="text-[8px] font-bold uppercase tracking-wider text-content-secondary">
                     ساعات
                   </p>
                 </div>
@@ -149,7 +149,7 @@ const DailySummary = ({ todayRecords, employees }) => {
                   <p className="text-xl font-black text-info">
                     {(Number(item.stats.overtime) || 0).toFixed(1)}
                   </p>
-                  <p className="text-[8px] font-bold uppercase tracking-wider text-muted">
+                  <p className="text-[8px] font-bold uppercase tracking-wider text-content-secondary">
                     إضافي
                   </p>
                 </div>
@@ -164,7 +164,7 @@ const DailySummary = ({ todayRecords, employees }) => {
                   >
                     {item.stats.lateMinutes || 0}
                   </p>
-                  <p className="text-[8px] font-bold uppercase tracking-wider text-muted">
+                  <p className="text-[8px] font-bold uppercase tracking-wider text-content-secondary">
                     تأخير
                   </p>
                 </div>
@@ -172,7 +172,7 @@ const DailySummary = ({ todayRecords, employees }) => {
                   <p className="text-xl font-black text-orange-500">
                     {item.stats.breakMinutes || 0}
                   </p>
-                  <p className="text-[8px] font-bold uppercase tracking-wider text-muted">
+                  <p className="text-[8px] font-bold uppercase tracking-wider text-content-secondary">
                     استراحة
                   </p>
                 </div>
@@ -194,8 +194,8 @@ const DailySummary = ({ todayRecords, employees }) => {
 
               {/* Timeline Preview - First 3 logs */}
               {item.sortedLogs.length > 0 && (
-                <div className="border-t border-border/30 pt-2 space-y-1.5">
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-muted">
+                <div className="border-t border-line/30 pt-2 space-y-1.5">
+                  <p className="text-[9px] font-bold uppercase tracking-wider text-content-secondary">
                     القيود المسجلة:
                   </p>
                   <div className="space-y-1 max-h-20 overflow-y-auto custom-scrollbar">
@@ -214,18 +214,18 @@ const DailySummary = ({ todayRecords, employees }) => {
                                 logStatus.color,
                               )}
                             />
-                            <span className="font-bold text-main">
+                            <span className="font-bold text-content">
                               {logStatus.label}
                             </span>
                           </span>
-                          <span className="font-bold text-muted tabular-nums">
+                          <span className="font-bold text-content-secondary tabular-nums">
                             {formatTime(log.created_at)}
                           </span>
                         </div>
                       );
                     })}
                     {item.sortedLogs.length > 5 && (
-                      <div className="text-center text-[8px] text-muted pt-1">
+                      <div className="text-center text-[8px] text-content-secondary pt-1">
                         +{item.sortedLogs.length - 5} قيد آخر
                       </div>
                     )}
@@ -242,7 +242,7 @@ const DailySummary = ({ todayRecords, employees }) => {
                       سبب التأخير
                     </span>
                   </div>
-                  <p className="text-[9px] font-bold text-main line-clamp-2">
+                  <p className="text-[9px] font-bold text-content line-clamp-2">
                     {item.lateReason}
                   </p>
                 </div>
@@ -257,7 +257,7 @@ const DailySummary = ({ todayRecords, employees }) => {
                       ناقص انصراف
                     </span>
                   </div>
-                  <p className="text-[9px] font-bold text-muted">
+                  <p className="text-[9px] font-bold text-content-secondary">
                     لم يتم تسجيل الانصراف بعد
                   </p>
                 </div>

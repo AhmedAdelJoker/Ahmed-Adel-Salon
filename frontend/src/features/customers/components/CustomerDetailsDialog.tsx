@@ -120,7 +120,7 @@ export default function CustomerDetailsDialog({
           </DialogHeader>
           {customer ? (
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6">
-              <div className="flex items-center gap-4 rounded-2xl bg-gray-50 p-5 bg-soft">
+              <div className="flex items-center gap-4 rounded-2xl bg-gray-50 p-5 bg-sunken">
                 <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-2xl font-black text-primary-foreground">
                   {getInitials(customerName(customer))}
                 </div>
@@ -193,17 +193,17 @@ export default function CustomerDetailsDialog({
                 </div>
               ) : null}
               {customer.email || customer.address || customer.notes ? (
-                <div className="space-y-2 rounded-2xl border border-border/60 bg-card p-4 text-sm">
+                <div className="space-y-2 rounded-2xl border border-line/60 bg-raised p-4 text-sm">
                   {customer.email ? (
-                    <p className="font-bold text-main" dir="ltr">
+                    <p className="font-bold text-content" dir="ltr">
                       {customer.email}
                     </p>
                   ) : null}
                   {customer.address ? (
-                    <p className="font-bold text-muted">{customer.address}</p>
+                    <p className="font-bold text-content-secondary">{customer.address}</p>
                   ) : null}
                   {customer.notes ? (
-                    <p className="text-xs font-bold leading-relaxed text-muted">
+                    <p className="text-xs font-bold leading-relaxed text-content-secondary">
                       {customer.notes}
                     </p>
                   ) : null}
@@ -211,25 +211,25 @@ export default function CustomerDetailsDialog({
               ) : null}
 
               {/* Tier Change History */}
-              <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
-                <h3 className="text-sm font-black text-main mb-3 flex items-center gap-2">
+              <div className="rounded-xl border border-line bg-raised p-4 shadow-soft">
+                <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
                   <ShieldCheck size={14} className="text-warning" /> {t("tierHistory.title")}
                 </h3>
                 {tierChangeHistory.length === 0 ? (
-                  <p className="text-xs font-bold text-muted text-center py-4">
+                  <p className="text-xs font-bold text-content-secondary text-center py-4">
                     {t("tierHistory.noHistory")}
                   </p>
                 ) : (
                   <table className="w-full text-left">
                     <thead>
-                      <tr className="border-b border-border bg-soft/50">
-                        <th className="px-3 py-2 text-[10px] font-black uppercase text-muted w-1/3">
+                      <tr className="border-b border-line bg-sunken/50">
+                        <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary w-1/3">
                           {t("tierHistory.date")}
                         </th>
-                        <th className="px-3 py-2 text-[10px] font-black uppercase text-muted w-1/3">
+                        <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary w-1/3">
                           {t("tierHistory.changedTo")}
                         </th>
-                        <th className="px-3 py-2 text-[10px] font-black uppercase text-muted w-1/3">
+                        <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary w-1/3">
                           {t("tierHistory.changedBy")}
                         </th>
                       </tr>
@@ -237,14 +237,14 @@ export default function CustomerDetailsDialog({
                     <tbody className="divide-y divide-border/30">
                       {tierChangeHistory.map((change) => (
                         <tr key={change.date}>
-                          <td className="px-3 py-2 text-xs font-bold text-muted">
+                          <td className="px-3 py-2 text-xs font-bold text-content-secondary">
                             {new Date(change.date).toLocaleString(dateLocale, {
                               day: "numeric",
                               month: "short",
                               year: "numeric",
                             })}
                           </td>
-                          <td className="px-3 py-2 text-xs font-bold text-main">
+                          <td className="px-3 py-2 text-xs font-bold text-content">
                             <span className={cn(
                               "inline-flex items-center gap-1 rounded-md px-2 py-0.5",
                               change.tier === "gold" ? "bg-amber-100 text-amber-700" :
@@ -254,7 +254,7 @@ export default function CustomerDetailsDialog({
                               {change.tier}
                             </span>
                           </td>
-                          <td className="px-3 py-2 text-xs font-bold text-muted">
+                          <td className="px-3 py-2 text-xs font-bold text-content-secondary">
                             {change.changedBy || "—"}
                           </td>
                         </tr>
@@ -267,28 +267,28 @@ export default function CustomerDetailsDialog({
           ) : null}
 
           {/* Applied Discounts / Coupons */}
-          <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
-            <h3 className="text-sm font-black text-main mb-3 flex items-center gap-2">
+          <div className="rounded-xl border border-line bg-raised p-4 shadow-soft">
+            <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
               <FileText size={14} className="text-emerald-600" /> {t("coupons.title")}
             </h3>
             {appliedDiscounts.length === 0 ? (
-              <p className="text-xs font-bold text-muted text-center py-4">
+              <p className="text-xs font-bold text-content-secondary text-center py-4">
                 {t("coupons.noCoupons")}
               </p>
             ) : (
               <table className="w-full text-left">
                 <thead>
-                  <tr className="border-b border-border bg-soft/50">
-                    <th className="px-3 py-2 text-[10px] font-black uppercase text-muted w-1/4">
+                  <tr className="border-b border-line bg-sunken/50">
+                    <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary w-1/4">
                       {t("coupons.invoice")}
                     </th>
-                    <th className="px-3 py-2 text-[10px] font-black uppercase text-muted w-1/4">
+                    <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary w-1/4">
                       {t("coupons.date")}
                     </th>
-                    <th className="px-3 py-2 text-[10px] font-black uppercase text-muted w-1/4">
+                    <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary w-1/4">
                       {t("coupons.type")}
                     </th>
-                    <th className="px-3 py-2 text-[10px] font-black uppercase text-muted w-1/4 text-right">
+                    <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary w-1/4 text-right">
                       {t("coupons.amount")}
                     </th>
                   </tr>
@@ -296,17 +296,17 @@ export default function CustomerDetailsDialog({
                 <tbody className="divide-y divide-border/30">
                   {appliedDiscounts.map((d: any) => (
                     <tr key={d.invoiceNo}>
-                      <td className="px-3 py-2 text-xs font-bold text-muted">
+                      <td className="px-3 py-2 text-xs font-bold text-content-secondary">
                         {d.invoiceNo}
                       </td>
-                      <td className="px-3 py-2 text-xs font-bold text-muted">
+                      <td className="px-3 py-2 text-xs font-bold text-content-secondary">
                         {new Date(d.date).toLocaleDateString(dateLocale, {
                           day: "numeric",
                           month: "short",
                           year: "numeric",
                         })}
                       </td>
-                      <td className="px-3 py-2 text-xs font-bold text-muted">
+                      <td className="px-3 py-2 text-xs font-bold text-content-secondary">
                         {t(`coupons.discountType.${d.type}`, { defaultValue: d.type })}
                       </td>
                       <td className="px-3 py-2 text-xs font-bold text-emerald-600 text-right">

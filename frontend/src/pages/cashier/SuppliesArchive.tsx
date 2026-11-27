@@ -251,7 +251,7 @@ export default function SuppliesArchive() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-10 rounded-xl border border-border bg-card px-3 text-xs"
+              className="h-10 rounded-xl border border-line bg-raised px-3 text-xs"
               onClick={() => navigate("/inventory")}
               title={t("inventoryArchive.backToInventory")}
               aria-label={t("inventoryArchive.backToInventory")}
@@ -338,7 +338,7 @@ export default function SuppliesArchive() {
         hasFilters={hasFilters}
       />
 
-      <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-muted">
+      <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-content-secondary">
         <span>{t("inventoryArchive.resultsCount", { count: total })}</span>
         {totalPages > 1 && (
           <span>{t("inventoryArchive.showingPage", { page, pages: totalPages })}</span>
@@ -346,12 +346,12 @@ export default function SuppliesArchive() {
       </div>
 
       {loading && logs.length === 0 ? (
-        <div className="flex min-h-[220px] items-center justify-center gap-2 rounded-3xl border border-border bg-card text-sm font-bold text-muted">
+        <div className="flex min-h-[220px] items-center justify-center gap-2 rounded-3xl border border-line bg-raised text-sm font-bold text-content-secondary">
           <Loader2 className="animate-spin" size={17} />
           {t("inventoryArchive.loading")}
         </div>
       ) : logs.length === 0 ? (
-        <div className="rounded-3xl border border-border bg-card p-2 shadow-soft sm:p-4">
+        <div className="rounded-3xl border border-line bg-raised p-2 shadow-soft sm:p-4">
           <EmptyState
             variant="section"
             title={t("inventoryArchive.emptyTitle")}
@@ -388,7 +388,7 @@ export default function SuppliesArchive() {
           >
             <ChevronRight size={15} />
           </Button>
-          <span className="px-2 text-sm font-bold text-muted tabular-nums">
+          <span className="px-2 text-sm font-bold text-content-secondary tabular-nums">
             {t("inventoryArchive.showingPage", { page, pages: totalPages })}
           </span>
           <Button
@@ -405,7 +405,7 @@ export default function SuppliesArchive() {
       )}
 
       <div>
-        <p className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-muted">
+        <p className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-content-secondary">
           {t("inventoryArchive.systemTitle")}
         </p>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -414,15 +414,15 @@ export default function SuppliesArchive() {
               key={href}
               type="button"
               onClick={() => navigate(href)}
-              className="rounded-2xl border border-border bg-card p-3.5 text-start transition-all hover:border-primary/30 hover:shadow-soft"
+              className="rounded-2xl border border-line bg-raised p-3.5 text-start transition-all hover:border-primary/30 hover:shadow-soft"
             >
-              <div className="flex items-center gap-2 text-sm font-black text-main">
+              <div className="flex items-center gap-2 text-sm font-black text-content">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Icon size={14} />
                 </span>
                 {t(labelKey)}
               </div>
-              <div className="mt-1.5 text-[10px] font-medium leading-snug text-muted">
+              <div className="mt-1.5 text-[10px] font-medium leading-snug text-content-secondary">
                 {t(descKey)}
               </div>
             </button>

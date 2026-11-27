@@ -39,9 +39,9 @@ export function CashboxJournal({ rows, onView, onPrint }: Props) {
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-line-subtle bg-raised">
+    <div className="overflow-hidden rounded-2xl border border-line bg-raised">
       {/* Append-only journal note */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-line-subtle bg-sunken/50 px-4 py-2.5 text-[11px] font-bold text-content-secondary">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-sunken/50 px-4 py-2.5 text-[11px] font-bold text-content-secondary">
         <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full bg-accent-500" />
         {t("cashbox.appendOnlyNote")}
       </div>
@@ -54,7 +54,7 @@ export function CashboxJournal({ rows, onView, onPrint }: Props) {
           const before = balanceBefore(row);
           const actor = getCreator(row).name;
           return (
-            <article key={row.id} className={cn("rounded-xl border border-line-subtle bg-raised p-3", voided && "opacity-60")}>
+            <article key={row.id} className={cn("rounded-xl border border-line bg-raised p-3", voided && "opacity-60")}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <span aria-hidden className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border", isIn ? "border-success-line bg-success-bg text-success-content" : "border-danger-line bg-danger-bg text-danger-content")}>
@@ -94,7 +94,7 @@ export function CashboxJournal({ rows, onView, onPrint }: Props) {
       <div role="region" aria-label={t("cashbox.journalTitle")} tabIndex={0} className="premium-table custom-scrollbar hidden max-h-[70vh] overflow-auto lg:block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/50">
         <table className="w-full min-w-[1180px] border-collapse text-start">
           <thead className="sticky top-0 z-10">
-            <tr className="border-b border-line-subtle bg-sunken/70 text-[11px] font-bold uppercase tracking-wider text-content-secondary">
+            <tr className="border-b border-line bg-sunken/70 text-[11px] font-bold uppercase tracking-wider text-content-secondary">
               <th scope="col" className="px-3 py-3 text-start">{t("cashbox.mockColMovement")}</th>
               <th scope="col" className="px-3 py-3 text-start">{t("cashbox.auditReason")}</th>
               <th scope="col" className="px-3 py-3 text-start">{t("cashbox.mockColMethod")}</th>
@@ -128,7 +128,7 @@ export function CashboxJournal({ rows, onView, onPrint }: Props) {
                     </div>
                   </td>
                   <td className="max-w-[220px] px-3 py-3 text-xs font-semibold text-content-secondary"><span className="line-clamp-2" title={row.notes || undefined}>{row.notes || t("cashbox.noNotes")}</span></td>
-                  <td className="px-3 py-3"><Badge variant="outline" className="whitespace-nowrap rounded-lg border-line-subtle bg-sunken text-[11px] font-bold"><CreditCard size={11} className="me-1 inline" aria-hidden />{methodLabel(row.payment_method)}</Badge></td>
+                  <td className="px-3 py-3"><Badge variant="outline" className="whitespace-nowrap rounded-lg border-line bg-sunken text-[11px] font-bold"><CreditCard size={11} className="me-1 inline" aria-hidden />{methodLabel(row.payment_method)}</Badge></td>
                   <td className="px-3 py-3 text-end text-sm font-bold tabular-nums text-content-secondary" dir="ltr">{before != null ? formatCurrency(before) : "—"}</td>
                   <td className="px-3 py-3 text-end text-sm font-bold tabular-nums text-content" dir="ltr">{row.balance_after != null ? formatCurrency(row.balance_after) : "—"}</td>
                   <td className="px-3 py-3 text-[12px] font-semibold tabular-nums text-content-tertiary"><span className="flex items-center gap-1"><Clock size={11} aria-hidden /> {formatDateTimeLocal(row.transaction_date ?? row.created_at)}</span></td>

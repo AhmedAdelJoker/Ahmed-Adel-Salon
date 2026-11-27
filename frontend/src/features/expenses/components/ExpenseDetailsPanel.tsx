@@ -122,48 +122,48 @@ ${item.recipient_name ? `<tr><td>${escapeHtml(t("expenses.fieldRecipient").repla
       {viewItem ? (
         <div className="p-6 space-y-4 max-h-[65vh] overflow-y-auto">
           {/* Creator */}
-          <div className="rounded-2xl border border-border bg-gradient-to-br from-soft to-card p-4 flex items-center gap-3">
+          <div className="rounded-2xl border border-line bg-gradient-to-br from-soft to-card p-4 flex items-center gap-3">
             <div className="h-10 w-10 rounded-xl bg-primary text-white flex items-center justify-center font-black text-xs shrink-0">
               {creatorInitial}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-black text-main truncate">
+              <div className="text-xs font-black text-content truncate">
                 {creatorName}
               </div>
               <div className="flex items-center gap-2 mt-1">
                 <Badge className={cn("h-5 rounded-full px-2 text-[9px] font-black border-0", roleUpper === "OWNER" ? "bg-white text-primary" : roleUpper === "MANAGER" ? "bg-white/25 text-white" : "bg-white/15 text-white/85")}>
                   {creatorRole}
                 </Badge>
-                <span className="text-[11px] font-bold text-muted flex items-center gap-1"><Clock size={10} /><DateText value={viewItem.created_at as string} /></span>
+                <span className="text-[11px] font-bold text-content-secondary flex items-center gap-1"><Clock size={10} /><DateText value={viewItem.created_at as string} /></span>
               </div>
             </div>
-            <div className="text-[10px] font-black text-muted">{t("expenses.creatorLabel")}</div>
+            <div className="text-[10px] font-black text-content-secondary">{t("expenses.creatorLabel")}</div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-soft border border-border p-4 min-w-0">
-              <div className="text-[9px] font-black text-muted uppercase tracking-widest mb-1">{t("expenses.amountLabel")}</div>
-              <div className="text-lg font-black text-main truncate"><CurrencyText value={viewItem.amount} /></div>
-              <div className="text-[11px] font-bold text-muted truncate">{PAYMENT_METHODS.find((m) => m.value === viewItem.payment_method)?.label}</div>
+            <div className="rounded-2xl bg-sunken border border-line p-4 min-w-0">
+              <div className="text-[9px] font-black text-content-secondary uppercase tracking-widest mb-1">{t("expenses.amountLabel")}</div>
+              <div className="text-lg font-black text-content truncate"><CurrencyText value={viewItem.amount} /></div>
+              <div className="text-[11px] font-bold text-content-secondary truncate">{PAYMENT_METHODS.find((m) => m.value === viewItem.payment_method)?.label}</div>
             </div>
-            <div className="rounded-2xl bg-soft border border-border p-4">
-              <div className="text-[9px] font-black text-muted uppercase tracking-widest mb-1">{t("expenses.categoryLabel")}</div>
-              <div className="text-sm font-black text-main flex items-center gap-2">
-                <span className="h-7 w-7 rounded-lg flex items-center justify-center text-white text-xs" style={{ backgroundColor: CATEGORY_COLORS[viewItem.category ?? ""] || "var(--text-muted)" }}>{String(viewItem.category || "?")[0]}</span>
+            <div className="rounded-2xl bg-sunken border border-line p-4">
+              <div className="text-[9px] font-black text-content-secondary uppercase tracking-widest mb-1">{t("expenses.categoryLabel")}</div>
+              <div className="text-sm font-black text-content flex items-center gap-2">
+                <span className="h-7 w-7 rounded-lg flex items-center justify-center text-white text-xs" style={{ backgroundColor: CATEGORY_COLORS[viewItem.category ?? ""] || "var(--text-content-secondary)" }}>{String(viewItem.category || "?")[0]}</span>
                 {String(viewItem.category || "—")}
               </div>
-              {viewItem.recipient_name ? <div className="text-[11px] font-bold text-muted mt-1 truncate">{t("expenses.recipientLabel")} {String(viewItem.recipient_name)}</div> : null}
+              {viewItem.recipient_name ? <div className="text-[11px] font-bold text-content-secondary mt-1 truncate">{t("expenses.recipientLabel")} {String(viewItem.recipient_name)}</div> : null}
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-xl bg-card border border-border p-3 min-w-0">
-              <div className="text-[9px] font-black text-muted uppercase">{t("expenses.dateLabel")}</div>
-              <div className="font-black text-main mt-1 flex items-center gap-1.5"><Calendar size={12} /><DateText value={viewItem.expense_date as string} /></div>
+            <div className="rounded-xl bg-raised border border-line p-3 min-w-0">
+              <div className="text-[9px] font-black text-content-secondary uppercase">{t("expenses.dateLabel")}</div>
+              <div className="font-black text-content mt-1 flex items-center gap-1.5"><Calendar size={12} /><DateText value={viewItem.expense_date as string} /></div>
             </div>
-            <div className="rounded-xl bg-card border border-border p-3">
-              <div className="text-[9px] font-black text-muted uppercase">{t("expenses.paymentMethodLabel")}</div>
-              <div className="font-black text-main mt-1">{PAYMENT_METHODS.find((m) => m.value === viewItem.payment_method)?.label || String(viewItem.payment_method || "—")}</div>
+            <div className="rounded-xl bg-raised border border-line p-3">
+              <div className="text-[9px] font-black text-content-secondary uppercase">{t("expenses.paymentMethodLabel")}</div>
+              <div className="font-black text-content mt-1">{PAYMENT_METHODS.find((m) => m.value === viewItem.payment_method)?.label || String(viewItem.payment_method || "—")}</div>
             </div>
           </div>
 
@@ -185,18 +185,18 @@ ${item.recipient_name ? `<tr><td>${escapeHtml(t("expenses.fieldRecipient").repla
               </div>
             </div>
           )}
-          <div className="rounded-xl border border-border bg-soft/30 p-3 flex items-center gap-2">
-            <Wallet size={14} className="text-muted" />
-            <span className="text-xs font-bold text-muted">{t("expenses.cashboxMovement")}</span>
+          <div className="rounded-xl border border-line bg-sunken/30 p-3 flex items-center gap-2">
+            <Wallet size={14} className="text-content-secondary" />
+            <span className="text-xs font-bold text-content-secondary">{t("expenses.cashboxMovement")}</span>
             <span className="font-black text-xs">EXP-{String(viewItem.id)}</span>
             <button onClick={() => onNavigate("/owner/cashbox")} className="me-auto text-xs font-black text-primary hover:underline">{t("expenses.viewInCashbox")}</button>
           </div>
 
           {viewItem.description ? (
             <div className="space-y-2">
-              <div className="text-[10px] font-black text-muted uppercase tracking-widest">{t("expenses.descriptionLabel")}</div>
-              <div className="rounded-2xl border border-border bg-soft/50 p-4">
-                <p className="text-sm font-bold leading-relaxed text-main whitespace-pre-wrap">{String(viewItem.description)}</p>
+              <div className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.descriptionLabel")}</div>
+              <div className="rounded-2xl border border-line bg-sunken/50 p-4">
+                <p className="text-sm font-bold leading-relaxed text-content whitespace-pre-wrap">{String(viewItem.description)}</p>
               </div>
             </div>
           ) : null}
@@ -210,9 +210,9 @@ ${item.recipient_name ? `<tr><td>${escapeHtml(t("expenses.fieldRecipient").repla
           ) : null}
           {viewItem.invoice_image_url ? (
             <div className="space-y-2">
-              <div className="text-[10px] font-black text-muted uppercase tracking-widest">{t("expenses.invoiceLabel")}</div>
-              <a href={String(viewItem.invoice_image_url).startsWith("http") ? String(viewItem.invoice_image_url) : `${staticURL}${String(viewItem.invoice_image_url)}`} target="_blank" rel="noreferrer" className="block rounded-2xl overflow-hidden border border-border hover:opacity-90 transition-opacity">
-                <img src={String(viewItem.invoice_image_url).startsWith("http") ? String(viewItem.invoice_image_url) : `${staticURL}${String(viewItem.invoice_image_url)}`} alt="" className="w-full max-h-64 object-contain bg-soft" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+              <div className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.invoiceLabel")}</div>
+              <a href={String(viewItem.invoice_image_url).startsWith("http") ? String(viewItem.invoice_image_url) : `${staticURL}${String(viewItem.invoice_image_url)}`} target="_blank" rel="noreferrer" className="block rounded-2xl overflow-hidden border border-line hover:opacity-90 transition-opacity">
+                <img src={String(viewItem.invoice_image_url).startsWith("http") ? String(viewItem.invoice_image_url) : `${staticURL}${String(viewItem.invoice_image_url)}`} alt="" className="w-full max-h-64 object-contain bg-sunken" onError={(e) => { e.currentTarget.style.display = "none"; }} />
               </a>
             </div>
           ) : null}

@@ -371,7 +371,7 @@ export default function ApprovalsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Badge
               variant="outline"
-              className="h-11 rounded-xl border-border px-6 font-black"
+              className="h-11 rounded-xl border-line px-6 font-black"
             >
               <ShieldCheck size={16} className="ms-1.5" /> {t("approvals.statTotalPending")}:{" "}
               {stats.total}
@@ -401,10 +401,10 @@ export default function ApprovalsPage() {
               <FileText size={22} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-black text-muted uppercase tracking-widest truncate">
+              <div className="text-[10px] font-black text-content-secondary uppercase tracking-widest truncate">
                 {t("approvals.statPendingAdjustments")}
               </div>
-              <div className="text-2xl font-black text-main">{stats.adjustments}</div>
+              <div className="text-2xl font-black text-content">{stats.adjustments}</div>
             </div>
             <div className={`h-2 w-2 rounded-full ${stats.adjustments > 0 ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`} />
           </div>
@@ -415,10 +415,10 @@ export default function ApprovalsPage() {
               <Wallet size={22} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-black text-muted uppercase tracking-widest truncate">
+              <div className="text-[10px] font-black text-content-secondary uppercase tracking-widest truncate">
                 {t("approvals.statPendingExpenses")}
               </div>
-              <div className="text-2xl font-black text-main">{stats.expenses}</div>
+              <div className="text-2xl font-black text-content">{stats.expenses}</div>
             </div>
             <div className={`h-2 w-2 rounded-full ${stats.expenses > 0 ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`} />
           </div>
@@ -429,10 +429,10 @@ export default function ApprovalsPage() {
               <Users size={22} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-black text-muted uppercase tracking-widest truncate">
+              <div className="text-[10px] font-black text-content-secondary uppercase tracking-widest truncate">
                 {t("approvals.statPendingPayroll")}
               </div>
-              <div className="text-2xl font-black text-main">{stats.payroll}</div>
+              <div className="text-2xl font-black text-content">{stats.payroll}</div>
             </div>
             <div className={`h-2 w-2 rounded-full ${stats.payroll > 0 ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`} />
           </div>
@@ -486,13 +486,13 @@ export default function ApprovalsPage() {
                     <tr key={getRequestId(r)} className="hover:bg-gray-50/70 dark:hover:bg-white/5">
                       <td className="px-5 py-4 font-black">#{getRequestId(r)}</td>
                       <td className="px-5 py-4 font-black">#{getInvoiceNo(r)}</td>
-                      <td className="px-5 py-4 font-black text-main truncate max-w-[200px]">
+                      <td className="px-5 py-4 font-black text-content truncate max-w-[200px]">
                         {typeLabel(r.request_type)}
                       </td>
                       <td className="px-5 py-4 font-black tabular-nums truncate max-w-[160px]">
                         {adjustmentAmount(r)}
                       </td>
-                      <td className="px-5 py-4 text-sm font-bold text-muted truncate max-w-[240px]">
+                      <td className="px-5 py-4 text-sm font-bold text-content-secondary truncate max-w-[240px]">
                         {r.reason || "—"}
                       </td>
                       <td className="px-5 py-4">
@@ -535,7 +535,7 @@ export default function ApprovalsPage() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={8} className="py-20 text-center font-bold text-muted">
+                    <td colSpan={8} className="py-20 text-center font-bold text-content-secondary">
                       {t("approvals.noPendingAdjustments")}
                     </td>
                   </tr>
@@ -544,7 +544,7 @@ export default function ApprovalsPage() {
             </table>
           </div>
           {totalAdjustments > SIZE && (
-            <div className="border-t border-border bg-soft/20 px-2 py-3">
+            <div className="border-t border-line bg-sunken/20 px-2 py-3">
               <Pagination
                 paginator={createPaginationState({
                   page: pageAdjustments,
@@ -589,13 +589,13 @@ export default function ApprovalsPage() {
                   expenses.map((r) => (
                     <tr key={getRequestId(r)} className="hover:bg-gray-50/70 dark:hover:bg-white/5">
                       <td className="px-5 py-4 font-black">#{getRequestId(r)}</td>
-                      <td className="px-5 py-4 font-black text-main truncate max-w-[200px]">
+                      <td className="px-5 py-4 font-black text-content truncate max-w-[200px]">
                         {r.recipient_name || "—"}
                       </td>
                       <td className="px-5 py-4 font-black tabular-nums truncate max-w-[140px]">
                         {formatCurrency(r.amount)}
                       </td>
-                      <td className="px-5 py-4 text-sm font-bold text-muted truncate max-w-[200px]">
+                      <td className="px-5 py-4 text-sm font-bold text-content-secondary truncate max-w-[200px]">
                         {expenseCatLabelFor(r.category, t)}
                       </td>
                       <td className="px-5 py-4">
@@ -638,7 +638,7 @@ export default function ApprovalsPage() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={7} className="py-20 text-center font-bold text-muted">
+                    <td colSpan={7} className="py-20 text-center font-bold text-content-secondary">
                       {t("approvals.noPendingExpenses")}
                     </td>
                   </tr>
@@ -647,7 +647,7 @@ export default function ApprovalsPage() {
             </table>
           </div>
           {totalExpenses > SIZE && (
-            <div className="border-t border-border bg-soft/20 px-2 py-3">
+            <div className="border-t border-line bg-sunken/20 px-2 py-3">
               <Pagination
                 paginator={createPaginationState({
                   page: pageExpenses,
@@ -691,10 +691,10 @@ export default function ApprovalsPage() {
                   payroll.map((r) => (
                     <tr key={getRequestId(r)} className="hover:bg-gray-50/70 dark:hover:bg-white/5">
                       <td className="px-5 py-4 font-black">#{getRequestId(r)}</td>
-                      <td className="px-5 py-4 font-black text-main truncate max-w-[200px]">
+                      <td className="px-5 py-4 font-black text-content truncate max-w-[200px]">
                         {r.employee_name || "—"}
                       </td>
-                      <td className="px-5 py-4 text-sm font-bold text-muted tabular-nums">
+                      <td className="px-5 py-4 text-sm font-bold text-content-secondary tabular-nums">
                         {monthName(r.period_month)} {r.period_year}
                       </td>
                       <td className="px-5 py-4 font-black tabular-nums truncate max-w-[140px]">
@@ -737,7 +737,7 @@ export default function ApprovalsPage() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="py-20 text-center font-bold text-muted">
+                    <td colSpan={6} className="py-20 text-center font-bold text-content-secondary">
                       {t("approvals.noPendingPayroll")}
                     </td>
                   </tr>
@@ -746,7 +746,7 @@ export default function ApprovalsPage() {
             </table>
           </div>
           {totalPayroll > SIZE && (
-            <div className="border-t border-border bg-soft/20 px-2 py-3">
+            <div className="border-t border-line bg-sunken/20 px-2 py-3">
               <Pagination
                 paginator={createPaginationState({
                   page: pagePayroll,
@@ -772,7 +772,7 @@ export default function ApprovalsPage() {
                 {stats.expenseEdits}
               </Badge>
             </div>
-            <p className="mt-1 text-xs font-bold text-muted">{t("approvals.expenseEditsHint")}</p>
+            <p className="mt-1 text-xs font-bold text-content-secondary">{t("approvals.expenseEditsHint")}</p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-right min-w-[980px]">
@@ -794,13 +794,13 @@ export default function ApprovalsPage() {
                     return (
                       <tr key={r.id} className="hover:bg-gray-50/70 dark:hover:bg-white/5">
                         <td className="px-5 py-4 font-black">#{r.id}</td>
-                        <td className="px-5 py-4 font-black text-main truncate max-w-[220px]">{r.expense_title || `#${r.expense_id}`}</td>
-                        <td className="px-5 py-4 text-sm font-bold text-muted">{r.requested_by_name || "—"}</td>
-                        <td className="px-5 py-4 text-sm font-bold text-muted truncate max-w-[240px]">{r.reason || "—"}</td>
+                        <td className="px-5 py-4 font-black text-content truncate max-w-[220px]">{r.expense_title || `#${r.expense_id}`}</td>
+                        <td className="px-5 py-4 text-sm font-bold text-content-secondary">{r.requested_by_name || "—"}</td>
+                        <td className="px-5 py-4 text-sm font-bold text-content-secondary truncate max-w-[240px]">{r.reason || "—"}</td>
                         <td className="px-5 py-4">
                           <div className="flex flex-wrap gap-1.5">
                             {changes.map((field) => (
-                              <span key={field} className="rounded-full border border-border bg-soft px-2 py-0.5 text-[9px] font-black text-content-secondary">
+                              <span key={field} className="rounded-full border border-line bg-sunken px-2 py-0.5 text-[9px] font-black text-content-secondary">
                                 {field}: <span className="text-danger line-through">{String(r.old_values?.[field] ?? "—").slice(0, 24)}</span> → <span className="text-success">{String(r.requested_values?.[field] ?? "—").slice(0, 24)}</span>
                               </span>
                             ))}
@@ -833,7 +833,7 @@ export default function ApprovalsPage() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={7} className="py-20 text-center font-bold text-muted">
+                    <td colSpan={7} className="py-20 text-center font-bold text-content-secondary">
                       {t("approvals.noPendingExpenseEdits")}
                     </td>
                   </tr>
@@ -842,7 +842,7 @@ export default function ApprovalsPage() {
             </table>
           </div>
           {totalExpenseEdits > SIZE && (
-            <div className="border-t border-border bg-soft/20 px-2 py-3">
+            <div className="border-t border-line bg-sunken/20 px-2 py-3">
               <Pagination
                 paginator={createPaginationState({ page: pageExpenseEdits, size: SIZE, total: totalExpenseEdits })}
                 onPageChange={setPageExpenseEdits}
@@ -859,7 +859,7 @@ export default function ApprovalsPage() {
         <DialogContent className="max-w-2xl rounded-3xl">
           <DialogHeader>
             <DialogTitle className="text-2xl font-black">{t("approvals.detailsTitle")}</DialogTitle>
-            <DialogDescription className="text-xs font-bold text-muted">{t("approvals.detailsSubtitle")}</DialogDescription>
+            <DialogDescription className="text-xs font-bold text-content-secondary">{t("approvals.detailsSubtitle")}</DialogDescription>
           </DialogHeader>
           {detailItem && (
             <div className="space-y-4">

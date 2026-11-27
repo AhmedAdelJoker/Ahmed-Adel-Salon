@@ -247,7 +247,7 @@ export default function Inventory() {
       <PageShell className="flex min-h-[50vh] items-center justify-center">
         <div className="flex flex-col items-center gap-3 text-center">
           <RefreshCw className="animate-spin text-primary" size={30} />
-          <p className="text-sm font-bold text-muted">{t("inventory.loading")}</p>
+          <p className="text-sm font-bold text-content-secondary">{t("inventory.loading")}</p>
         </div>
       </PageShell>
     );
@@ -345,16 +345,16 @@ export default function Inventory() {
           }}
           className="w-full lg:w-auto"
         >
-          <TabsList className="h-11 w-full rounded-2xl bg-soft/60 p-1 sm:w-auto">
+          <TabsList className="h-11 w-full rounded-2xl bg-sunken/60 p-1 sm:w-auto">
             <TabsTrigger
               value="active"
-              className="h-9 flex-1 rounded-xl px-4 text-xs font-bold data-[state=active]:bg-card data-[state=active]:shadow-sm sm:flex-none"
+              className="h-9 flex-1 rounded-xl px-4 text-xs font-bold data-[state=active]:bg-raised data-[state=active]:shadow-sm sm:flex-none"
             >
               {t("inventory.activeTab")} ({formatNumber(stats.active)})
             </TabsTrigger>
             <TabsTrigger
               value="archived"
-              className="h-9 flex-1 rounded-xl px-4 text-xs font-bold data-[state=active]:bg-card data-[state=active]:shadow-sm sm:flex-none"
+              className="h-9 flex-1 rounded-xl px-4 text-xs font-bold data-[state=active]:bg-raised data-[state=active]:shadow-sm sm:flex-none"
             >
               <Archive size={13} className="me-1.5" /> {t("inventory.archivedTab")} ({formatNumber(stats.archived)})
             </TabsTrigger>
@@ -364,21 +364,21 @@ export default function Inventory() {
         <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto lg:justify-end">
           <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
             <Search
-              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted"
+              className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-content-secondary"
               size={15}
             />
             <Input
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder={t("inventory.searchPlaceholder")}
-              className="h-11 rounded-2xl border-border bg-card ps-10 pe-10 text-sm font-medium"
+              className="h-11 rounded-2xl border-line bg-raised ps-10 pe-10 text-sm font-medium"
               aria-label={t("inventory.searchPlaceholder")}
             />
             {searchTerm && (
               <button
                 type="button"
                 onClick={() => setSearchTerm("")}
-                className="absolute end-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted hover:bg-soft hover:text-main"
+                className="absolute end-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-content-secondary hover:bg-sunken hover:text-content"
                 aria-label={t("inventory.clearSearch")}
               >
                 <X size={14} />
@@ -400,7 +400,7 @@ export default function Inventory() {
           <div
             role="group"
             aria-label={t("inventory.viewToggle")}
-            className="flex h-11 items-center rounded-2xl border border-border bg-card p-1"
+            className="flex h-11 items-center rounded-2xl border border-line bg-raised p-1"
           >
             <button
               type="button"
@@ -408,7 +408,7 @@ export default function Inventory() {
               onClick={() => setViewAndPersist("cards")}
               className={cn(
                 "flex h-9 w-9 items-center justify-center rounded-xl transition-colors",
-                view === "cards" ? "bg-primary text-primary-foreground" : "text-muted hover:text-main",
+                view === "cards" ? "bg-primary text-primary-foreground" : "text-content-secondary hover:text-content",
               )}
               title={t("inventory.viewCards")}
               aria-label={t("inventory.viewCards")}
@@ -421,7 +421,7 @@ export default function Inventory() {
               onClick={() => setViewAndPersist("table")}
               className={cn(
                 "flex h-9 w-9 items-center justify-center rounded-xl transition-colors",
-                view === "table" ? "bg-primary text-primary-foreground" : "text-muted hover:text-main",
+                view === "table" ? "bg-primary text-primary-foreground" : "text-content-secondary hover:text-content",
               )}
               title={t("inventory.viewTable")}
               aria-label={t("inventory.viewTable")}
@@ -442,7 +442,7 @@ export default function Inventory() {
         />
       )}
 
-      <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-muted">
+      <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-content-secondary">
         <span>{t("inventory.resultsCount", { count: total })}</span>
         {totalPages > 1 && (
           <span>{t("inventory.showingPage", { page, pages: totalPages })}</span>
@@ -451,7 +451,7 @@ export default function Inventory() {
 
       {/* Results */}
       {filteredProducts.length === 0 ? (
-        <div className="rounded-3xl border border-border bg-card p-2 shadow-soft sm:p-4">
+        <div className="rounded-3xl border border-line bg-raised p-2 shadow-soft sm:p-4">
           <EmptyState
             variant="section"
             title={
@@ -524,7 +524,7 @@ export default function Inventory() {
           >
             {t("common.back", { defaultValue: "??????" })}
           </Button>
-          <span className="px-2 text-sm font-bold text-muted tabular-nums">
+          <span className="px-2 text-sm font-bold text-content-secondary tabular-nums">
             {t("inventory.showingPage", { page, pages: totalPages })}
           </span>
           <Button

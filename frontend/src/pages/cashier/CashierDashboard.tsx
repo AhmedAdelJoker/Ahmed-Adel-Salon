@@ -49,7 +49,7 @@ export default function CashierDashboard() {
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-primary">
           <Zap className="h-10 w-10 animate-pulse" />
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted">
+          <p className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
             جاري تحضير مصفوفة الكاشير...
           </p>
         </div>
@@ -134,10 +134,10 @@ export default function CashierDashboard() {
                     <action.icon size={24} />
                   </div>
                   <div className="space-y-1">
-                    <p className="text-xs font-black text-main">
+                    <p className="text-xs font-black text-content">
                       {action.title}
                     </p>
-                    <p className="text-[9px] font-bold text-muted uppercase">
+                    <p className="text-[9px] font-bold text-content-secondary uppercase">
                       {action.desc}
                     </p>
                   </div>
@@ -225,8 +225,8 @@ export default function CashierDashboard() {
               </div>
             ) : (
               <div className="text-center py-4">
-                <Boxes size={32} className="mx-auto text-muted/30 mb-2" />
-                <p className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <Boxes size={32} className="mx-auto text-content-secondary/30 mb-2" />
+                <p className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   المخزون مستقر
                 </p>
               </div>

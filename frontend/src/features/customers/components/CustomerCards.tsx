@@ -54,7 +54,7 @@ export default function CustomerCards({
                   key={customerId(customer) || index}
                   onClick={() => onOpenDetails(customer)}
                   className={cn(
-                    "group flex flex-col rounded-2xl border border-border/60 bg-card p-4 hover:border-primary/40 hover:shadow-premium transition-all cursor-pointer active:scale-[0.98]",
+                    "group flex flex-col rounded-2xl border border-line/60 bg-raised p-4 hover:border-primary/40 hover:shadow-premium transition-all cursor-pointer active:scale-[0.98]",
                     selectedIds.has(customerId(customer)) &&
                       "ring-2 ring-primary",
                   )}
@@ -76,7 +76,7 @@ export default function CustomerCards({
                       </div>
                       <div>
                         <div className="flex items-center gap-1.5">
-                          <h3 className="font-black text-sm text-main leading-tight">
+                          <h3 className="font-black text-sm text-content leading-tight">
                             {customerName(customer)}
                           </h3>
                           <span
@@ -89,7 +89,7 @@ export default function CustomerCards({
                             <tier.icon size={9} /> {t(tier.label)}
                           </span>
                         </div>
-                        <p className="text-[9px] font-bold text-muted">
+                        <p className="text-[9px] font-bold text-content-secondary">
                           #{customerId(customer) || "---"}
                         </p>
                       </div>
@@ -103,13 +103,13 @@ export default function CustomerCards({
                   </div>
                   <div className="space-y-2 text-xs mb-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-muted font-bold">{t("cards.phoneLabel")}:</span>
-                      <span className="font-black text-main" dir="ltr">
+                      <span className="text-content-secondary font-bold">{t("cards.phoneLabel")}:</span>
+                      <span className="font-black text-content" dir="ltr">
                         {customer.phone || "---"}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-muted font-bold">{t("cards.spendLabel")}:</span>
+                      <span className="text-content-secondary font-bold">{t("cards.spendLabel")}:</span>
                       <span className="font-black text-success">
                         {formatCurrency(
                           customer.lifetime_spend ||
@@ -120,7 +120,7 @@ export default function CustomerCards({
                       </span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 pt-3 border-t border-border/40 mt-auto">
+                  <div className="flex items-center gap-2 pt-3 border-t border-line/40 mt-auto">
                     <Button
                       variant="secondary"
                       className="flex-1 h-9 rounded-xl text-[10px] font-black"

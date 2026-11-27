@@ -27,24 +27,24 @@ export default function PermissionsMatrix({
   onDelete,
 }: Props) {
   return (
-    <Card className="rounded-premium overflow-hidden border-border/60 bg-card shadow-soft transition-all hover:shadow-premium">
-      <div className="p-8 border-b border-border/40 flex flex-col md:flex-row items-center justify-between gap-8 bg-soft/30">
+    <Card className="rounded-premium overflow-hidden border-line/60 bg-raised shadow-soft transition-all hover:shadow-premium">
+      <div className="p-8 border-b border-line/40 flex flex-col md:flex-row items-center justify-between gap-8 bg-sunken/30">
         <div className="space-y-1">
-          <h2 className="text-2xl font-black text-main uppercase tracking-tight leading-none">
+          <h2 className="text-2xl font-black text-content uppercase tracking-tight leading-none">
             مصفوفة الهويات والوصول
           </h2>
-          <p className="text-sm font-medium text-muted">
+          <p className="text-sm font-medium text-content-secondary">
             الرقابة الكاملة على الكوادر الفنية والإدارية المعتمدة في النظام
           </p>
         </div>
         <div className="relative w-full md:w-96 group">
           <Search
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-muted group-focus-within:text-accent transition-colors"
+            className="absolute right-4 top-1/2 -translate-y-1/2 text-content-secondary group-focus-within:text-accent transition-colors"
             size={18}
           />
           <Input
             placeholder="البحث الذكي بالهوية، الاسم أو المسمى الوظيفي..."
-            className="h-12 rounded-xl pe-12 bg-white border-border text-base font-medium shadow-none focus:border-accent"
+            className="h-12 rounded-xl pe-12 bg-white border-line text-base font-medium shadow-none focus:border-accent"
             value={searchTerm || ""}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -53,20 +53,20 @@ export default function PermissionsMatrix({
       <div className="overflow-x-auto custom-scrollbar">
         <table className="w-full text-right">
           <thead>
-            <tr className="border-b border-border bg-soft/50">
-              <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-muted">
+            <tr className="border-b border-line bg-sunken/50">
+              <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-content-secondary">
                 المسؤول المعتمد
               </th>
-              <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-muted">
+              <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-content-secondary">
                 اسم الدخول
               </th>
-              <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-muted text-center">
+              <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-content-secondary text-center">
                 المستوى الأمني
               </th>
-              <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-muted text-center">
+              <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-content-secondary text-center">
                 حالة الحساب
               </th>
-              <th className="px-8 py-5 text-center text-[10px] font-black uppercase tracking-widest text-muted">
+              <th className="px-8 py-5 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary">
                 الإجراءات
               </th>
             </tr>
@@ -80,16 +80,16 @@ export default function PermissionsMatrix({
                       {user.fullName?.charAt(0) || "U"}
                     </div>
                     <div className="space-y-0.5">
-                      <div className="text-base font-black text-main leading-none group-hover:text-accent transition-colors">
+                      <div className="text-base font-black text-content leading-none group-hover:text-accent transition-colors">
                         {user.fullName}
                       </div>
-                      <div className="text-[10px] font-bold text-muted uppercase tracking-widest">
+                      <div className="text-[10px] font-bold text-content-secondary uppercase tracking-widest">
                         معرف: #SEC-{user.id}
                       </div>
                     </div>
                   </div>
                 </td>
-                <td className="px-8 py-5 text-sm font-black text-main/80 tabular-nums uppercase tracking-tight">
+                <td className="px-8 py-5 text-sm font-black text-content/80 tabular-nums uppercase tracking-tight">
                   {user.username}
                 </td>
                 <td className="px-8 py-5 text-center">
@@ -122,7 +122,7 @@ export default function PermissionsMatrix({
                       size="icon"
                       disabled={loading}
                       onClick={() => onEdit(user)}
-                      className="h-10 w-10 rounded-xl border border-border group-hover:border-accent/20 transition-all shadow-sm"
+                      className="h-10 w-10 rounded-xl border border-line group-hover:border-accent/20 transition-all shadow-sm"
                       title="تحديث بيانات الصلاحيات"
                     >
                       <Edit3 size={18} strokeWidth={2} />
@@ -133,7 +133,7 @@ export default function PermissionsMatrix({
                       size="icon"
                       onClick={() => onToggle(user)}
                       disabled={isActionLoading}
-                      className={`h-10 w-10 rounded-xl transition-all ${user.status === "ACTIVE" ? "text-muted hover:text-warning hover:bg-warning-soft" : "text-success hover:bg-success-soft"}`}
+                      className={`h-10 w-10 rounded-xl transition-all ${user.status === "ACTIVE" ? "text-content-secondary hover:text-warning hover:bg-warning-soft" : "text-success hover:bg-success-soft"}`}
                       title={
                         user.status === "ACTIVE"
                           ? "تعليق الصلاحيات الأمنية"
@@ -162,8 +162,8 @@ export default function PermissionsMatrix({
               <tr>
                 <td colSpan={5} className="px-8 py-24 text-center opacity-40">
                   <div className="flex flex-col items-center gap-4">
-                    <Shield size={80} strokeWidth={1} className="text-muted" />
-                    <h4 className="text-2xl font-black text-main uppercase tracking-tight">
+                    <Shield size={80} strokeWidth={1} className="text-content-secondary" />
+                    <h4 className="text-2xl font-black text-content uppercase tracking-tight">
                       لا يوجد هويات موثقة
                     </h4>
                     <p className="text-sm font-medium">

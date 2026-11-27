@@ -41,13 +41,13 @@ export default function OverviewPanel({ settings, logs, sessions }: OverviewPane
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-      <Card className="rounded-3xl border border-border bg-card p-6 shadow-sm xl:col-span-2">
+      <Card className="rounded-3xl border border-line bg-raised p-6 shadow-sm xl:col-span-2">
         <div className="mb-6 flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-black text-main">
+            <h2 className="text-xl font-black text-content">
               حالة الحماية العامة
             </h2>
-            <p className="mt-1 text-xs font-bold text-muted">
+            <p className="mt-1 text-xs font-bold text-content-secondary">
               ملخص سريع لأهم قواعد حماية النظام.
             </p>
           </div>
@@ -90,10 +90,10 @@ export default function OverviewPanel({ settings, logs, sessions }: OverviewPane
         </div>
       </Card>
 
-      <Card className="rounded-3xl border border-border bg-card p-6 shadow-sm">
+      <Card className="rounded-3xl border border-line bg-raised p-6 shadow-sm">
         <div className="mb-5 flex items-center gap-3">
           <ShieldAlert className="text-warning" />
-          <h2 className="text-lg font-black text-main">
+          <h2 className="text-lg font-black text-content">
             آخر تنبيه حساس
           </h2>
         </div>
@@ -102,10 +102,10 @@ export default function OverviewPanel({ settings, logs, sessions }: OverviewPane
             <Badge variant="warning" className="rounded-xl px-3 py-1">
               {lastSensitive.action || "عملية حساسة"}
             </Badge>
-            <p className="text-sm font-bold text-main">
+            <p className="text-sm font-bold text-content">
               {lastSensitive.description || "لا يوجد وصف تفصيلي"}
             </p>
-            <p className="text-xs font-bold text-muted">
+            <p className="text-xs font-bold text-content-secondary">
               {formatDate((lastSensitive.created_at || lastSensitive.createdAt) as string | null | undefined)}
             </p>
           </div>
@@ -117,11 +117,11 @@ export default function OverviewPanel({ settings, logs, sessions }: OverviewPane
             </p>
           </div>
         )}
-        <div className="mt-6 rounded-2xl border border-border bg-soft p-4">
-          <p className="mb-2 text-xs font-black text-muted">
+        <div className="mt-6 rounded-2xl border border-line bg-sunken p-4">
+          <p className="mb-2 text-xs font-black text-content-secondary">
             الجلسات الحالية
           </p>
-          <p className="text-2xl font-black text-main">
+          <p className="text-2xl font-black text-content">
             {sessions.length || "---"}
           </p>
         </div>

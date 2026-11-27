@@ -237,9 +237,9 @@ test.describe("v2 appearance system", () => {
         "--density-control-h",
         "--density-row-y",
         // The v1 bridge, still consumed by ~365 unmigrated files.
-        "--bg-card",
+        "--bg-raised",
         "--bg-elevated",
-        "--text-main",
+        "--text-content",
         "--border-strong",
         "--primary-soft",
         "--secondary-soft",

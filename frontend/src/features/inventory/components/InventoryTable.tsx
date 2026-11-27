@@ -80,7 +80,7 @@ export function InventoryTable({
     <button
       type="button"
       onClick={() => toggleSort(field)}
-      className="inline-flex items-center gap-1 text-start font-black uppercase tracking-wide text-muted transition-colors hover:text-main"
+      className="inline-flex items-center gap-1 text-start font-black uppercase tracking-wide text-content-secondary transition-colors hover:text-content"
     >
       {label}
       {sortIcon(field)}
@@ -88,12 +88,12 @@ export function InventoryTable({
   );
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
+    <div className="overflow-x-auto rounded-2xl border border-line bg-raised shadow-sm">
       <table className="w-full min-w-[820px] border-collapse text-start">
         <thead>
-          <tr className="border-b border-border bg-soft/40 text-[10px]">
+          <tr className="border-b border-line bg-sunken/40 text-[10px]">
             <th scope="col" className="w-12 p-3">
-              <label className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-transparent hover:border-primary/50">
+              <label className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-line bg-raised text-transparent hover:border-primary/50">
                 <input
                   type="checkbox"
                   className="sr-only"
@@ -121,7 +121,7 @@ export function InventoryTable({
             >
               {sortHeader("name", t("inventory.colName"))}
             </th>
-            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-muted">
+            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-content-secondary">
               {t("inventory.colCategory")}
             </th>
             <th
@@ -137,16 +137,16 @@ export function InventoryTable({
             >
               {sortHeader("quantity", t("inventory.colStock"))}
             </th>
-            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-muted">
+            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-content-secondary">
               {t("inventory.colPacks")}
             </th>
-            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-muted">
+            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-content-secondary">
               {t("inventory.colValue")}
             </th>
-            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-muted">
+            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-content-secondary">
               {t("inventory.colSuggestion")}
             </th>
-            <th scope="col" className="w-32 p-3 text-start font-black uppercase tracking-wide text-muted">
+            <th scope="col" className="w-32 p-3 text-start font-black uppercase tracking-wide text-content-secondary">
               <span className="sr-only">{t("inventory.colActions")}</span>
             </th>
           </tr>
@@ -170,7 +170,7 @@ export function InventoryTable({
                 key={product.id}
                 onClick={() => onView(product)}
                 className={cn(
-                  "cursor-pointer border-b border-border/60 align-middle text-xs transition-colors last:border-0 odd:bg-soft/30 hover:bg-primary/5",
+                  "cursor-pointer border-b border-line/60 align-middle text-xs transition-colors last:border-0 odd:bg-sunken/30 hover:bg-primary/5",
                   checked && "bg-primary/5",
                 )}
               >
@@ -180,7 +180,7 @@ export function InventoryTable({
                       "flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border transition-all",
                       checked
                         ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-card text-transparent hover:border-primary/50",
+                        : "border-line bg-raised text-transparent hover:border-primary/50",
                     )}
                   >
                     <input
@@ -197,24 +197,24 @@ export function InventoryTable({
                   <div className="flex items-center gap-2">
                     <ProductThumb product={product} className="h-9 w-9" />
                     <div className="min-w-0">
-                      <p className="truncate font-black text-main" title={product.name}>
+                      <p className="truncate font-black text-content" title={product.name}>
                         {product.name}
                       </p>
-                      <p className="truncate text-[10px] font-medium text-muted">
+                      <p className="truncate text-[10px] font-medium text-content-secondary">
                         {product.sku ? `${product.sku}` : "—"}
                         {archived ? ` · ${t("inventory.archived")}` : ""}
                       </p>
                     </div>
                   </div>
                 </td>
-                <td className="max-w-[10rem] truncate p-3 font-bold text-muted">
+                <td className="max-w-[10rem] truncate p-3 font-bold text-content-secondary">
                   {product.category || t("inventory.categoryFallback")}
                 </td>
                 <td className="p-3">
                   <div className="w-32">
                     <p
                       className={cn(
-                        "font-black tabular-nums text-main",
+                        "font-black tabular-nums text-content",
                         isLow && !archived && "text-danger",
                       )}
                     >
@@ -228,10 +228,10 @@ export function InventoryTable({
                     />
                   </div>
                 </td>
-                <td className="p-3 tabular-nums text-muted">
+                <td className="p-3 tabular-nums text-content-secondary">
                   {packs === null ? "—" : formatNumber(packs)}
                 </td>
-                <td className="p-3 font-black tabular-nums text-main">
+                <td className="p-3 font-black tabular-nums text-content">
                   {formatCurrency(value)}
                 </td>
                 <td className="p-3">
@@ -240,7 +240,7 @@ export function InventoryTable({
                       +{formatNumber(suggestion)} {unit.shortLabel}
                     </span>
                   ) : (
-                    <span className="text-[10px] font-bold text-muted">—</span>
+                    <span className="text-[10px] font-bold text-content-secondary">—</span>
                   )}
                 </td>
                 <td className="p-3">
@@ -252,7 +252,7 @@ export function InventoryTable({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-8 w-8 rounded-lg p-0 text-muted hover:text-main"
+                      className="h-8 w-8 rounded-lg p-0 text-content-secondary hover:text-content"
                       onClick={() => onView(product)}
                       title={t("inventory.viewDetails")}
                       aria-label={t("inventory.viewDetails")}
@@ -276,7 +276,7 @@ export function InventoryTable({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-8 w-8 rounded-lg p-0 text-muted hover:text-main"
+                      className="h-8 w-8 rounded-lg p-0 text-content-secondary hover:text-content"
                       onClick={() => onHistory(product)}
                       title={t("inventory.movementTitle")}
                       aria-label={t("inventory.movementTitle")}

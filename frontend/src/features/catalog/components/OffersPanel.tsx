@@ -84,49 +84,49 @@ export default function OffersPanel({
           >
             {rows.length === 0 ? (
               <div className="py-16 flex flex-col items-center justify-center text-center opacity-60">
-                <div className="h-14 w-14 rounded-2xl bg-soft border flex items-center justify-center mb-3 text-muted">
+                <div className="h-14 w-14 rounded-2xl bg-sunken border flex items-center justify-center mb-3 text-content-secondary">
                   <Gift size={22} />
                 </div>
-                <p className="text-sm font-black text-main">لا توجد عروض</p>
-                <p className="text-xs font-bold text-muted mt-1">أنشئ أول عرض ترويجي من زر الإضافة</p>
+                <p className="text-sm font-black text-content">لا توجد عروض</p>
+                <p className="text-xs font-bold text-content-secondary mt-1">أنشئ أول عرض ترويجي من زر الإضافة</p>
               </div>
             ) : (
               <>
                 <div className="hidden sm:block overflow-x-auto custom-scrollbar">
                   <Table>
-                    <TableHeader className="bg-soft/30">
-                      <TableRow className="hover:bg-transparent border-border/40 h-12">
-                        <TableHead className="font-black text-muted px-5 text-right text-[10px] tracking-widest whitespace-nowrap">
+                    <TableHeader className="bg-sunken/30">
+                      <TableRow className="hover:bg-transparent border-line/40 h-12">
+                        <TableHead className="font-black text-content-secondary px-5 text-right text-[10px] tracking-widest whitespace-nowrap">
                           العرض والوصف
                         </TableHead>
-                        <TableHead className="font-black text-muted text-right text-[10px] tracking-widest whitespace-nowrap">
+                        <TableHead className="font-black text-content-secondary text-right text-[10px] tracking-widest whitespace-nowrap">
                           السعر الجديد
                         </TableHead>
-                        <TableHead className="font-black text-muted text-right text-[10px] tracking-widest whitespace-nowrap">
+                        <TableHead className="font-black text-content-secondary text-right text-[10px] tracking-widest whitespace-nowrap">
                           الخصم
                         </TableHead>
-                        <TableHead className="font-black text-muted text-center text-[10px] tracking-widest whitespace-nowrap">
+                        <TableHead className="font-black text-content-secondary text-center text-[10px] tracking-widest whitespace-nowrap">
                           الحالة
                         </TableHead>
-                        <TableHead className="font-black text-muted text-left px-5 text-[10px] tracking-widest whitespace-nowrap">
+                        <TableHead className="font-black text-content-secondary text-left px-5 text-[10px] tracking-widest whitespace-nowrap">
                           إجراءات
                         </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {rows.map((offer) => (
-                        <TableRow key={offer.id} className="border-border/40 hover:bg-soft/30">
+                        <TableRow key={offer.id} className="border-line/40 hover:bg-sunken/30">
                           <TableCell className="px-5 py-4 max-w-[280px]">
                             <div className="flex items-center gap-3 min-w-0">
                               <OfferThumbnail offer={offer} />
                               <div className="min-w-0">
                                 <div
-                                  className="font-black text-main text-sm leading-none truncate"
+                                  className="font-black text-content text-sm leading-none truncate"
                                   title={(offer.name_ar || offer.name || "") as string}
                                 >
                                   {offer.name_ar || offer.name}
                                 </div>
-                                <div className="text-[11px] font-bold text-muted truncate">
+                                <div className="text-[11px] font-bold text-content-secondary truncate">
                                   {offer.description_ar || offer.description || "بدون وصف إضافي"}
                                 </div>
                               </div>
@@ -139,7 +139,7 @@ export default function OffersPanel({
                                 {currencyLabel()}
                               </span>
                               {offer.original_price && (
-                                <span className="text-[11px] font-bold text-muted line-through me-2">
+                                <span className="text-[11px] font-bold text-content-secondary line-through me-2">
                                   {formatCurrency(offer.original_price)}
                                 </span>
                               )}
@@ -172,7 +172,7 @@ export default function OffersPanel({
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => onEdit(offer)}
-                                className="h-8 w-8 rounded-xl border bg-card text-muted hover:text-primary"
+                                className="h-8 w-8 rounded-xl border bg-raised text-content-secondary hover:text-primary"
                                 aria-label="تعديل العرض"
                               >
                                 <Pencil size={14} />
@@ -181,7 +181,7 @@ export default function OffersPanel({
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => onDelete(offer.id as number | string)}
-                                className="h-8 w-8 rounded-xl border bg-card text-muted hover:text-rose-600"
+                                className="h-8 w-8 rounded-xl border bg-raised text-content-secondary hover:text-rose-600"
                                 aria-label="حذف العرض"
                               >
                                 <Trash2 size={14} />
@@ -196,15 +196,15 @@ export default function OffersPanel({
 
                 <div className="grid gap-3 p-4 sm:hidden">
                   {rows.map((offer) => (
-                    <div key={offer.id} className="rounded-2xl border bg-card p-4 space-y-3">
+                    <div key={offer.id} className="rounded-2xl border bg-raised p-4 space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <OfferThumbnail offer={offer} size={40} />
                           <div className="min-w-0">
-                            <div className="text-sm font-black text-main leading-tight line-clamp-2">
+                            <div className="text-sm font-black text-content leading-tight line-clamp-2">
                               {offer.name_ar || offer.name}
                             </div>
-                            <div className="text-[11px] font-bold text-muted truncate">
+                            <div className="text-[11px] font-bold text-content-secondary truncate">
                               {offer.description_ar || offer.description || "بدون وصف"}
                             </div>
                           </div>
@@ -235,7 +235,7 @@ export default function OffersPanel({
                           variant="ghost"
                           size="sm"
                           onClick={() => onDelete(offer.id as number | string)}
-                          className="h-9 w-9 rounded-xl border text-muted"
+                          className="h-9 w-9 rounded-xl border text-content-secondary"
                           aria-label="حذف العرض"
                         >
                           <Trash2 size={14} />

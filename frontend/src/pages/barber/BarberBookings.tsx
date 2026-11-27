@@ -69,7 +69,7 @@ const BarberBookings = () => {
         <QuickStats appointments={appointments} />
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList className="grid w-full grid-cols-2 rounded-2xl bg-card border border-border p-1 max-w-md">
+          <TabsList className="grid w-full grid-cols-2 rounded-2xl bg-raised border border-line p-1 max-w-md">
             <TabsTrigger
               value="list"
               className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"

@@ -305,8 +305,8 @@ export default function ReportsDashboard() {
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <PremiumCard className="lg:col-span-2 p-0 overflow-hidden" hoverable={false} animate={false}>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-            <h3 className="text-[10px] font-black uppercase tracking-widest text-muted">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+            <h3 className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
               {t("reports.revenueTrend")}
             </h3>
             <Delta value={todayVsBaseline} />
@@ -405,9 +405,9 @@ function KpiCell({
   const unknown = value === null || value === undefined;
 
   const cell = (
-    <div className="group relative overflow-hidden rounded-2xl border border-border bg-card px-4 py-3 transition-colors hover:border-accent/25">
+    <div className="group relative overflow-hidden rounded-2xl border border-line bg-raised px-4 py-3 transition-colors hover:border-accent/25">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted">
+        <span className="inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-content-secondary">
           <Icon size={11} className="text-accent" />
           {label}
         </span>
@@ -420,7 +420,7 @@ function KpiCell({
         <span
           className={cn(
             "text-xl font-black tabular-nums tracking-tight",
-            unknown ? "text-muted" : "text-main",
+            unknown ? "text-content-secondary" : "text-content",
           )}
         >
           {unknown
@@ -434,7 +434,7 @@ function KpiCell({
       </div>
 
       {unknown && (
-        <p className="mt-0.5 text-[9px] font-bold text-muted">{i18n.t("owner:reports.couldNotCalculate")}</p>
+        <p className="mt-0.5 text-[9px] font-bold text-content-secondary">{i18n.t("owner:reports.couldNotCalculate")}</p>
       )}
     </div>
   );
@@ -458,8 +458,8 @@ function MiniPanel({
 }) {
   return (
     <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
-      <div className="border-b border-border px-4 py-3">
-        <h3 className="text-[10px] font-black uppercase tracking-widest text-muted">
+      <div className="border-b border-line px-4 py-3">
+        <h3 className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
           {title}
         </h3>
       </div>
@@ -468,8 +468,8 @@ function MiniPanel({
           const unknown = row.value === null || row.value === undefined;
           return (
             <div key={row.label} className="flex items-center justify-between px-4 py-2">
-              <dt className="text-[10px] font-bold text-muted">{row.label}</dt>
-              <dd className="text-[11px] font-black tabular-nums text-main">
+              <dt className="text-[10px] font-bold text-content-secondary">{row.label}</dt>
+              <dd className="text-[11px] font-black tabular-nums text-content">
                 {loading || unknown
                   ? "—"
                   : row.money

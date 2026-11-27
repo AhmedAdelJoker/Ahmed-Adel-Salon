@@ -52,7 +52,7 @@ export function ExpenseRow({ expense, labels }: ExpenseRowProps) {
   const StatusIcon = ICONS[tone];
 
   return (
-    <li className="group flex min-w-0 flex-col gap-2.5 border-t border-line-subtle pt-3 first:border-t-0 first:pt-0 print:break-inside-avoid">
+    <li className="group flex min-w-0 flex-col gap-2.5 border-t border-line pt-3 first:border-t-0 first:pt-0 print:break-inside-avoid">
       <div className="flex items-start gap-3">
         <span
           aria-hidden="true"

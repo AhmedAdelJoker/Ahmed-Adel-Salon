@@ -194,15 +194,15 @@ const BarberProfile = () => {
               <ArrowLeft size={20} />
             </Button>
             <div>
-              <h1 className="text-2xl font-black text-main">ملفي الشخصي</h1>
-              <p className="text-sm text-muted">إدارة حسابك وإعداداتك</p>
+              <h1 className="text-2xl font-black text-content">ملفي الشخصي</h1>
+              <p className="text-sm text-content-secondary">إدارة حسابك وإعداداتك</p>
             </div>
           </div>
         </div>
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList className="grid w-full grid-cols-4 rounded-2xl bg-card border border-border p-1">
+          <TabsList className="grid w-full grid-cols-4 rounded-2xl bg-raised border border-line p-1">
             <TabsTrigger
               value="profile"
               className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"

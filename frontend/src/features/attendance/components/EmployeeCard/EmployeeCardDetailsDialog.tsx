@@ -71,7 +71,7 @@ export function EmployeeCardDetailsDialog({
       {open && (
         <Dialog open={open} onOpenChange={onOpenChange}>
           <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-            <DialogHeader className="border-b border-border/50 pb-4 mb-4">
+            <DialogHeader className="border-b border-line/50 pb-4 mb-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <EmployeeAvatar
@@ -81,10 +81,10 @@ export function EmployeeCardDetailsDialog({
                     status={status === "in" ? "active" : "inactive"}
                   />
                   <div>
-                    <DialogTitle className="text-lg font-black text-main">
+                    <DialogTitle className="text-lg font-black text-content">
                       {empName}
                     </DialogTitle>
-                    <DialogDescription className="text-sm text-muted">
+                    <DialogDescription className="text-sm text-content-secondary">
                       عرض تفصيلي ليوم{" "}
                       {new Date(rec.created_at).toLocaleDateString("ar-EG", {
                         weekday: "long",
@@ -115,7 +115,7 @@ export function EmployeeCardDetailsDialog({
                 <p className="text-[9px] font-bold uppercase tracking-wider text-primary mb-1">
                   إجمالي الساعات
                 </p>
-                <p className="text-xl font-black text-main">
+                <p className="text-xl font-black text-content">
                   {(Number(rec.stats?.totalHours) || 0).toFixed(1)}
                 </p>
               </div>
@@ -154,7 +154,7 @@ export function EmployeeCardDetailsDialog({
                     سبب التأخير
                   </span>
                 </div>
-                <p className="text-sm font-bold text-main">{rec.late_reason}</p>
+                <p className="text-sm font-bold text-content">{rec.late_reason}</p>
               </div>
             )}
 
@@ -167,7 +167,7 @@ export function EmployeeCardDetailsDialog({
                     ناقص انصراف!
                   </span>
                 </div>
-                <p className="text-sm font-bold text-muted">
+                <p className="text-sm font-bold text-content-secondary">
                   لم يتم تسجيل انصراف لهذا اليوم
                 </p>
               </div>
@@ -175,7 +175,7 @@ export function EmployeeCardDetailsDialog({
 
             {/* Timeline of logs */}
             <div className="space-y-3">
-              <h4 className="flex items-center gap-2 text-sm font-black text-main">
+              <h4 className="flex items-center gap-2 text-sm font-black text-content">
                 <History size={16} className="text-accent" /> التسلسل الزمني
               </h4>
               {allLogs.length > 0 ? (
@@ -196,7 +196,7 @@ export function EmployeeCardDetailsDialog({
                           initial={{ opacity: 0, x: 20 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ delay: index * 0.05 }}
-                          className="flex items-center gap-3 p-3 rounded-xl bg-soft/50 border border-border/50"
+                          className="flex items-center gap-3 p-3 rounded-xl bg-sunken/50 border border-line/50"
                         >
                           <div
                             className={cn(
@@ -210,10 +210,10 @@ export function EmployeeCardDetailsDialog({
                             <Icon size={16} className={color} />
                           </div>
                           <div className="flex-1">
-                            <p className="text-sm font-black text-main">
+                            <p className="text-sm font-black text-content">
                               {label}
                             </p>
-                            <p className="text-[10px] font-bold text-muted">
+                            <p className="text-[10px] font-bold text-content-secondary">
                               {formatDateTime(log.created_at)}
                             </p>
                           </div>
@@ -234,7 +234,7 @@ export function EmployeeCardDetailsDialog({
                     })}
                 </div>
               ) : (
-                <p className="text-sm font-bold text-muted text-center py-4">
+                <p className="text-sm font-bold text-content-secondary text-center py-4">
                   لا توجد قيود مسجلة
                 </p>
               )}

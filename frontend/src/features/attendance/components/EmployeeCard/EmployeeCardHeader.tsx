@@ -41,7 +41,7 @@ export function EmployeeCardHeader({
         />
         <div className="min-w-0">
           <h3
-            className="truncate text-base font-black text-main sm:text-lg"
+            className="truncate text-base font-black text-content sm:text-lg"
             title={empName}
           >
             {empName}
@@ -65,7 +65,7 @@ export function EmployeeCardHeader({
             statusInfo.color,
           )}
         />
-        <span className="text-[10px] font-bold text-muted sm:text-xs">
+        <span className="text-[10px] font-bold text-content-secondary sm:text-xs">
           {statusInfo.label}
         </span>
       </div>

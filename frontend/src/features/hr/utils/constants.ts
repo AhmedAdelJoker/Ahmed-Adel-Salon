@@ -59,7 +59,7 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     accent: "bg-primary",
     colors: { primary: "primary", secondary: "info" },
     icon: Briefcase,
-    cardBg: "bg-soft",
+    cardBg: "bg-sunken",
     badgeClass: "bg-primary-soft text-primary border-primary/20",
   },
   accountant: {
@@ -71,7 +71,7 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     accent: "bg-info",
     colors: { primary: "info", secondary: "primary" },
     icon: Banknote,
-    cardBg: "bg-soft",
+    cardBg: "bg-sunken",
     badgeClass: "bg-info-soft text-info border-info/20",
   },
   barber: {
@@ -83,7 +83,7 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     accent: "bg-warning",
     colors: { primary: "warning", secondary: "primary" },
     icon: Scissors,
-    cardBg: "bg-soft",
+    cardBg: "bg-sunken",
     badgeClass: "bg-warning-soft text-warning border-warning/20",
   },
   cashier: {
@@ -95,7 +95,7 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     accent: "bg-success",
     colors: { primary: "success", secondary: "info" },
     icon: Receipt,
-    cardBg: "bg-soft",
+    cardBg: "bg-sunken",
     badgeClass: "bg-success-soft text-success border-success/20",
   },
   hairstylist: {
@@ -107,7 +107,7 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     accent: "bg-warning",
     colors: { primary: "warning", secondary: "success" },
     icon: Scissors,
-    cardBg: "bg-soft",
+    cardBg: "bg-sunken",
     badgeClass: "bg-warning-soft text-warning border-warning/20",
   },
   colorist: {
@@ -119,7 +119,7 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     accent: "bg-primary",
     colors: { primary: "primary", secondary: "info" },
     icon: Sparkles,
-    cardBg: "bg-soft",
+    cardBg: "bg-sunken",
     badgeClass: "bg-primary-soft text-primary border-primary/20",
   },
   esthetician: {
@@ -131,7 +131,7 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     accent: "bg-info",
     colors: { primary: "info", secondary: "success" },
     icon: Sparkles,
-    cardBg: "bg-soft",
+    cardBg: "bg-sunken",
     badgeClass: "bg-info-soft text-info border-info/20",
   },
   nail_technician: {
@@ -143,7 +143,7 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     accent: "bg-info",
     colors: { primary: "info", secondary: "success" },
     icon: Sparkles,
-    cardBg: "bg-soft",
+    cardBg: "bg-sunken",
     badgeClass: "bg-info-soft text-info border-info/20",
   },
   barber_assistant: {
@@ -155,7 +155,7 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     accent: "bg-info",
     colors: { primary: "info", secondary: "success" },
     icon: UserPlus,
-    cardBg: "bg-soft",
+    cardBg: "bg-sunken",
     badgeClass: "bg-info-soft text-info border-info/20",
   },
   receptionist: {
@@ -166,7 +166,7 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     accent: "bg-info",
     colors: { primary: "info", secondary: "success" },
     icon: Phone,
-    cardBg: "bg-soft",
+    cardBg: "bg-sunken",
     badgeClass: "bg-info-soft text-info border-info/20",
   },
   cleaner: {
@@ -178,8 +178,8 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     accent: "bg-muted",
     colors: { primary: "muted", secondary: "muted" },
     icon: Trash2,
-    cardBg: "bg-soft",
-    badgeClass: "bg-soft text-muted border-border",
+    cardBg: "bg-sunken",
+    badgeClass: "bg-sunken text-content-secondary border-line",
   },
   owner: {
     eyebrow: "القيادة العليا",
@@ -189,7 +189,7 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     accent: "bg-main",
     colors: { primary: "main", secondary: "muted" },
     icon: Crown,
-    cardBg: "bg-soft",
+    cardBg: "bg-sunken",
     badgeClass: "bg-main text-inverse border-main",
   },
   other: {
@@ -200,8 +200,8 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     accent: "bg-muted/50",
     colors: { primary: "muted", secondary: "muted" },
     icon: User,
-    cardBg: "bg-soft",
-    badgeClass: "bg-soft text-muted border-border",
+    cardBg: "bg-sunken",
+    badgeClass: "bg-sunken text-content-secondary border-line",
   },
 };
 
@@ -403,10 +403,10 @@ export const ARCHIVE_REASON_LABEL_KEY: Record<string, string> = {
 };
 
 export const FIELD_LABEL_CLASS =
-  "flex items-center gap-2 text-[10px] font-black tracking-widest text-muted uppercase";
+  "flex items-center gap-2 text-[10px] font-black tracking-widest text-content-secondary uppercase";
 export const FIELD_INPUT_CLASS =
-  "h-12 rounded-xl border-border bg-soft px-4 font-bold text-main shadow-sm transition-all focus:border-accent focus:bg-card focus:ring-4 focus:ring-accent/10";
+  "h-12 rounded-xl border-line bg-sunken px-4 font-bold text-content shadow-sm transition-all focus:border-accent focus:bg-raised focus:ring-4 focus:ring-accent/10";
 export const FIELD_TEXTAREA_CLASS =
-  "w-full rounded-xl border-border bg-soft p-4 text-sm font-bold text-main shadow-sm transition-all focus:border-accent focus:bg-card focus:ring-4 focus:ring-accent/10 resize-none";
+  "w-full rounded-xl border-line bg-sunken p-4 text-sm font-bold text-content shadow-sm transition-all focus:border-accent focus:bg-raised focus:ring-4 focus:ring-accent/10 resize-none";
 export const FIELD_SELECT_CLASS =
-  "h-12 rounded-xl border-border bg-soft px-4 font-bold text-main shadow-sm focus:border-accent focus:ring-4 focus:ring-accent/10";
+  "h-12 rounded-xl border-line bg-sunken px-4 font-bold text-content shadow-sm focus:border-accent focus:ring-4 focus:ring-accent/10";

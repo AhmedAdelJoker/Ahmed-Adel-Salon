@@ -31,9 +31,9 @@ export default function BoardColumn({
   return (
     <div
       className={cn(
-        "flex flex-col h-full rounded-[2rem] border overflow-hidden bg-card/60 backdrop-blur-xl shadow-soft transition-all duration-300 min-h-0",
+        "flex flex-col h-full rounded-[2rem] border overflow-hidden bg-raised/60 backdrop-blur-xl shadow-soft transition-all duration-300 min-h-0",
         col.theme.border,
-        isOver && cn("ring-2 ring-inset bg-soft/80", col.theme.dropRing),
+        isOver && cn("ring-2 ring-inset bg-sunken/80", col.theme.dropRing),
       )}
       onDragOver={handleDragOver}
       onDragLeave={(e) => {
@@ -64,10 +64,10 @@ export default function BoardColumn({
             <col.icon size={16} className="hidden sm:block" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-xs sm:text-sm font-black text-main truncate">
+            <h3 className="text-xs sm:text-sm font-black text-content truncate">
               {t(`columns.${col.key}.title`) ?? col.title}
             </h3>
-            <p className="hidden sm:block text-[10px] font-bold text-muted truncate">
+            <p className="hidden sm:block text-[10px] font-bold text-content-secondary truncate">
               {t(`columns.${col.key}.desc`) ?? col.desc}
             </p>
           </div>

@@ -45,7 +45,7 @@ const DialogContent = React.forwardRef<
           <DialogPrimitive.Content
             ref={ref}
             className={cn(
-              "relative z-50 flex max-h-[min(92dvh,62rem)] w-[min(96vw,72rem)] max-w-[72rem] flex-col overflow-hidden rounded-[1.5rem] border border-border bg-white/96 text-slate-900 shadow-premium duration-300 data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95 sm:rounded-[1.9rem] dark:border-slate-800/60 dark:bg-slate-950/96 dark:text-slate-50",
+              "relative z-50 flex max-h-[min(92dvh,62rem)] w-[min(96vw,72rem)] max-w-[72rem] flex-col overflow-hidden rounded-[1.5rem] border border-line bg-white/96 text-slate-900 shadow-premium duration-300 data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95 sm:rounded-[1.9rem] dark:border-slate-800/60 dark:bg-slate-950/96 dark:text-slate-50",
               className,
             )}
             {...props}
@@ -68,7 +68,7 @@ function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   return (
     <div
       className={cn(
-        "shrink-0 border-b border-border bg-soft px-5 py-5 text-right sm:px-8 sm:py-7 dark:border-slate-800/50 dark:bg-white/5",
+        "shrink-0 border-b border-line bg-sunken px-5 py-5 text-right sm:px-8 sm:py-7 dark:border-slate-800/50 dark:bg-white/5",
         className,
       )}
       {...props}
@@ -80,7 +80,7 @@ function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   return (
     <div
       className={cn(
-        "flex shrink-0 flex-col-reverse gap-3 border-t border-border bg-soft px-5 py-5 sm:flex-row sm:justify-end sm:px-8 sm:py-6 dark:border-slate-800/50 dark:bg-white/5",
+        "flex shrink-0 flex-col-reverse gap-3 border-t border-line bg-sunken px-5 py-5 sm:flex-row sm:justify-end sm:px-8 sm:py-6 dark:border-slate-800/50 dark:bg-white/5",
         className,
       )}
       {...props}

@@ -154,11 +154,11 @@ export function CashboxMonthlyReport({
   return (
     <section
       aria-label={t("cashbox.monthlyTitle")}
-      className="relative overflow-hidden rounded-3xl border border-line-subtle bg-raised shadow-premium"
+      className="relative overflow-hidden rounded-3xl border border-line bg-raised shadow-premium"
     >
-      <header className="flex flex-col gap-4 border-b border-line-subtle bg-sunken/40 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
+      <header className="flex flex-col gap-4 border-b border-line bg-sunken/40 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 items-center gap-3">
-          <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line-subtle bg-raised text-content-accent shadow-soft">
+          <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-raised text-content-accent shadow-soft">
             <CalendarDays size={19} strokeWidth={2.1} />
           </span>
           <div className="min-w-0">
@@ -168,7 +168,7 @@ export function CashboxMonthlyReport({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-xl border border-line-subtle bg-raised p-1 shadow-soft">
+          <div className="flex items-center gap-1 rounded-xl border border-line bg-raised p-1 shadow-soft">
             <Button
               type="button"
               variant="ghost"
@@ -260,7 +260,7 @@ export function CashboxMonthlyReport({
       ) : report ? (
         <div className="space-y-5 p-5 sm:p-6">
           {/* The ledger line: one surface, one decisive accent cell. */}
-          <div key={selectedKey} className="animate-slide-up overflow-hidden rounded-2xl border border-line-subtle bg-sunken/40">
+          <div key={selectedKey} className="animate-slide-up overflow-hidden rounded-2xl border border-line bg-sunken/40">
             <div className="grid lg:grid-cols-[minmax(0,1fr)_320px]">
               <div className="min-w-0">
                 <div className="grid grid-cols-2 lg:grid-cols-4">
@@ -298,7 +298,7 @@ export function CashboxMonthlyReport({
                     </div>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-subtle px-4 py-2 text-body-xs font-bold text-content-secondary sm:px-5">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-4 py-2 text-body-xs font-bold text-content-secondary sm:px-5">
                   <span className="text-content-tertiary">{t("cashbox.monthlyDailyFlowHint")}</span>
                   <span className="font-mono tabular-nums text-content">{formatMonthLabel(selected.year, selected.month, i18n.language)}</span>
                   <span>{report.start_date} — {report.end_date}</span>
@@ -310,7 +310,7 @@ export function CashboxMonthlyReport({
           </div>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-            <section className="min-w-0 rounded-2xl border border-line-subtle bg-raised p-4 xl:col-span-3">
+            <section className="min-w-0 rounded-2xl border border-line bg-raised p-4 xl:col-span-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="truncate text-title-sm font-black text-content">{t("cashbox.monthlyDailyFlow")}</h3>
@@ -335,13 +335,13 @@ export function CashboxMonthlyReport({
             </section>
 
             <div className="grid gap-4 xl:col-span-2">
-              <section className="min-w-0 rounded-2xl border border-line-subtle bg-raised p-4">
+              <section className="min-w-0 rounded-2xl border border-line bg-raised p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="truncate text-title-sm font-black text-content">{t("cashbox.distribution")}</h3>
                     <p className="mt-0.5 truncate text-body-xs font-bold text-content-secondary">{t("cashbox.monthlyTypesHint")}</p>
                   </div>
-                  <Badge variant="outline" className="shrink-0 rounded-full border-line-subtle bg-sunken text-[9px] font-black">
+                  <Badge variant="outline" className="shrink-0 rounded-full border-line bg-sunken text-[9px] font-black">
                     {breakdownIn.length + breakdownOut.length} {t("cashbox.typesCount")}
                   </Badge>
                 </div>
@@ -351,7 +351,7 @@ export function CashboxMonthlyReport({
                 </div>
               </section>
 
-              <section className="min-w-0 rounded-2xl border border-line-subtle bg-raised p-4">
+              <section className="min-w-0 rounded-2xl border border-line bg-raised p-4">
                 <h3 className="text-title-sm font-black text-content">{t("cashbox.distributionMethods")}</h3>
                 <p className="mt-0.5 truncate text-body-xs font-bold text-content-secondary">{t("cashbox.monthlyMethodsHint")}</p>
                 <div className="mt-3 grid grid-cols-2 gap-4">
@@ -398,7 +398,7 @@ export function CashboxMonthlyReport({
               <SummaryCell label={t("cashbox.tabIn")} value={formatCurrency(displayIn)} tone="success" />
               <SummaryCell label={t("cashbox.tabOut")} value={formatCurrency(displayOut)} tone="danger" />
             </div>
-            <div className="flex items-start gap-2 rounded-xl border border-line-subtle bg-sunken/60 p-2.5 text-body-xs font-bold leading-relaxed text-content-secondary">
+            <div className="flex items-start gap-2 rounded-xl border border-line bg-sunken/60 p-2.5 text-body-xs font-bold leading-relaxed text-content-secondary">
               <ShieldCheck size={13} aria-hidden className="mt-0.5 shrink-0 text-content-accent" />
               <span>{t("cashbox.monthlyApproveNote")}</span>
             </div>
@@ -454,13 +454,13 @@ function ApprovalBadge({ status, t }: { status: string; t: Translator }) {
   }
   if (status === "current") {
     return (
-      <Badge variant="outline" className="gap-1 rounded-full border-line-subtle bg-raised px-2.5 py-1 text-[10px] font-black text-content-secondary">
+      <Badge variant="outline" className="gap-1 rounded-full border-line bg-raised px-2.5 py-1 text-[10px] font-black text-content-secondary">
         <Clock size={11} aria-hidden /> {t("cashbox.monthlyInProgress")}
       </Badge>
     );
   }
   return (
-    <Badge variant="outline" className="rounded-full border-line-subtle bg-raised px-2.5 py-1 text-[10px] font-black text-content-secondary">
+    <Badge variant="outline" className="rounded-full border-line bg-raised px-2.5 py-1 text-[10px] font-black text-content-secondary">
       {t("cashbox.monthlyFuture")}
     </Badge>
   );
@@ -480,7 +480,7 @@ function EquationCell({
   tone?: "success" | "danger";
 }) {
   return (
-    <div className="min-w-0 border-b border-e border-line-subtle p-4 sm:p-5 lg:border-b-0">
+    <div className="min-w-0 border-b border-e border-line p-4 sm:p-5 lg:border-b-0">
       <div className="flex items-center gap-1.5 text-body-xs font-bold text-content-tertiary">
         <Icon size={13} aria-hidden className={tone === "success" ? "text-success-content" : tone === "danger" ? "text-danger-content" : "text-content-tertiary"} />
         <span className="truncate">{label}</span>
@@ -517,7 +517,7 @@ function ApprovalPanel({
 }) {
   if (status === "approved" && official) {
     return (
-      <div className="flex flex-col justify-between gap-3 border-t border-line-subtle bg-success-bg p-4 text-success-content lg:border-s lg:border-t-0 lg:p-5">
+      <div className="flex flex-col justify-between gap-3 border-t border-line bg-success-bg p-4 text-success-content lg:border-s lg:border-t-0 lg:p-5">
         <div>
           <div className="flex items-center gap-2">
             <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl border border-success-line bg-raised/60">
@@ -553,7 +553,7 @@ function ApprovalPanel({
 
   if (status === "ready" || report.can_approve) {
     return (
-      <div className="flex flex-col justify-between gap-3 border-t border-line-subtle bg-warning-bg p-4 text-warning-content lg:border-s lg:border-t-0 lg:p-5">
+      <div className="flex flex-col justify-between gap-3 border-t border-line bg-warning-bg p-4 text-warning-content lg:border-s lg:border-t-0 lg:p-5">
         <div>
           <div className="flex items-center gap-2">
             <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl border border-warning-line bg-raised/60">
@@ -577,10 +577,10 @@ function ApprovalPanel({
   }
 
   return (
-    <div className="flex flex-col justify-between gap-3 border-t border-line-subtle bg-raised p-4 lg:border-s lg:border-t-0 lg:p-5">
+    <div className="flex flex-col justify-between gap-3 border-t border-line bg-raised p-4 lg:border-s lg:border-t-0 lg:p-5">
       <div>
         <div className="flex items-center gap-2">
-          <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl border border-line-subtle bg-sunken text-content-secondary">
+          <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-sunken text-content-secondary">
             {status === "future" ? <CalendarDays size={16} /> : <Clock size={16} />}
           </span>
           <div className="min-w-0">
@@ -592,7 +592,7 @@ function ApprovalPanel({
             </p>
           </div>
         </div>
-        <div className="mt-4 flex items-end justify-between gap-2 rounded-xl border border-line-subtle bg-sunken/60 p-2.5">
+        <div className="mt-4 flex items-end justify-between gap-2 rounded-xl border border-line bg-sunken/60 p-2.5">
           <span className="text-label-sm font-black uppercase tracking-widest text-content-tertiary">{t("cashbox.monthlyRemaining")}</span>
           <span className="font-mono text-title-lg font-bold tabular-nums text-content">{formatCurrency(report.closing_balance)}</span>
         </div>
@@ -613,7 +613,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 
 function SummaryCell({ label, value, tone, strong }: { label: string; value: string; tone?: "success" | "danger"; strong?: boolean }) {
   return (
-    <div className="rounded-xl border border-line-subtle bg-sunken/60 p-2.5">
+    <div className="rounded-xl border border-line bg-sunken/60 p-2.5">
       <p className="text-label-sm font-black uppercase tracking-widest text-content-tertiary">{label}</p>
       <p
         className={cn(
@@ -652,7 +652,7 @@ function TypeList({
           {rows.slice(0, 6).map((row, index) => {
             const pct = total > 0 ? (row.value / total) * 100 : 0;
             return (
-              <li key={row.type} className="relative min-w-0 border-b border-line-subtle pb-1.5 last:border-b-0" title={`${getTypeLabel(row.type, t)} · ${formatCurrency(row.value)}`}>
+              <li key={row.type} className="relative min-w-0 border-b border-line pb-1.5 last:border-b-0" title={`${getTypeLabel(row.type, t)} · ${formatCurrency(row.value)}`}>
                 <span
                   aria-hidden
                   className={cn("absolute bottom-0 h-0.5 rounded-full opacity-70", tone === "success" ? "bg-success" : "bg-danger")}
@@ -694,7 +694,7 @@ function MethodList({
           {rows.slice(0, 5).map((row) => {
             const pct = total > 0 ? (row.value / total) * 100 : 0;
             return (
-              <li key={row.method} className="min-w-0 border-b border-line-subtle pb-1.5 last:border-b-0">
+              <li key={row.method} className="min-w-0 border-b border-line pb-1.5 last:border-b-0">
                 <span className="flex min-w-0 items-center justify-between gap-1.5">
                   <span className="min-w-0 truncate text-body-xs font-bold text-content">{getPaymentLabel(row.method, t)}</span>
                   <span className="shrink-0 font-mono text-[9px] font-bold tabular-nums text-content-secondary">{Math.round(pct)}%</span>
@@ -751,7 +751,7 @@ function DailyBars({
           })}
         </div>
       </div>
-      <div className="mt-2 flex items-center justify-between border-t border-line-subtle pt-2 text-body-xs font-bold tabular-nums text-content-tertiary">
+      <div className="mt-2 flex items-center justify-between border-t border-line pt-2 text-body-xs font-bold tabular-nums text-content-tertiary">
         <span>{days[0]?.day ?? 1}</span>
         <span>
           {t("cashbox.monthlyNetShort")}:{" "}
@@ -768,12 +768,12 @@ function DailyBars({
 function MonthlySkeleton() {
   return (
     <div className="space-y-5 p-5 sm:p-6" role="status" aria-busy="true">
-      <div className="h-44 animate-pulse rounded-2xl border border-line-subtle bg-sunken" />
+      <div className="h-44 animate-pulse rounded-2xl border border-line bg-sunken" />
       <div className="grid gap-4 xl:grid-cols-5">
-        <div className="h-48 animate-pulse rounded-2xl border border-line-subtle bg-sunken xl:col-span-3" />
+        <div className="h-48 animate-pulse rounded-2xl border border-line bg-sunken xl:col-span-3" />
         <div className="grid gap-4 xl:col-span-2">
-          <div className="h-32 animate-pulse rounded-2xl border border-line-subtle bg-sunken" />
-          <div className="h-32 animate-pulse rounded-2xl border border-line-subtle bg-sunken" />
+          <div className="h-32 animate-pulse rounded-2xl border border-line bg-sunken" />
+          <div className="h-32 animate-pulse rounded-2xl border border-line bg-sunken" />
         </div>
       </div>
     </div>

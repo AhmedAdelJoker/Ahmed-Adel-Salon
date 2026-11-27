@@ -42,7 +42,7 @@ export default function CustomerToolbar({
           ? "regular"
           : "new";
   return (
-      <Card className="border-border p-4 shadow-sm">
+      <Card className="border-line p-4 shadow-sm">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
           <div className="chip-scroller">
             {CUSTOMER_FILTER_TABS.map((tab) => {
@@ -58,7 +58,7 @@ export default function CustomerToolbar({
                     "flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2.5 text-[10px] font-black uppercase tracking-widest transition-all",
                     active
                       ? "bg-primary text-white shadow-lg shadow-primary/30"
-                      : "bg-soft text-muted hover:text-main",
+                      : "bg-sunken text-content-secondary hover:text-content",
                   )}
                 >
                   {t(`filterTabs.${tabKey(tab)}`)}
@@ -67,7 +67,7 @@ export default function CustomerToolbar({
                       "rounded-md px-1.5 py-0.5 text-[8px] font-black leading-none",
                       active
                         ? "bg-white/20"
-                        : "bg-card border border-border/60",
+                        : "bg-raised border border-line/60",
                     )}
                   >
                     {count ?? "—"}
@@ -77,15 +77,15 @@ export default function CustomerToolbar({
             })}
           </div>
           <div className="relative flex-1">
-            <Search className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <Search className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-content-secondary" />
             <Input
               placeholder={t("toolbar.search")}
-              className="pe-11 h-12 rounded-xl bg-soft border-border/60 font-bold"
+              className="pe-11 h-12 rounded-xl bg-sunken border-line/60 font-bold"
               value={searchTerm || ""}
               onChange={(event) => onSearch(event.target.value)}
             />
           </div>
-          <div className="flex items-center gap-1 rounded-xl bg-soft p-1 border border-border/40">
+          <div className="flex items-center gap-1 rounded-xl bg-sunken p-1 border border-line/40">
             <button
               type="button"
               onClick={() => onViewMode("cards")}
@@ -93,7 +93,7 @@ export default function CustomerToolbar({
                 "h-9 w-9 rounded-lg flex items-center justify-center transition-all",
                 viewMode === "cards"
                   ? "bg-primary text-white shadow-sm"
-                  : "text-muted hover:text-main",
+                  : "text-content-secondary hover:text-content",
               )}
               title={t("toolbar.cardsView")}
             >
@@ -118,7 +118,7 @@ export default function CustomerToolbar({
                 "h-9 w-9 rounded-lg flex items-center justify-center transition-all",
                 viewMode === "table"
                   ? "bg-primary text-white shadow-sm"
-                  : "text-muted hover:text-main",
+                  : "text-content-secondary hover:text-content",
               )}
               title={t("toolbar.tableView")}
             >

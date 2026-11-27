@@ -263,20 +263,20 @@ export default function Invoices() {
         </div>
       )}
 
-      <div className="mt-4 overflow-hidden rounded-3xl border border-border/70 bg-card shadow-soft">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
+      <div className="mt-4 overflow-hidden rounded-3xl border border-line/70 bg-raised shadow-soft">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/60 px-4 py-3">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-black text-main">{t("table.ledger")}</h2>
+            <h2 className="text-sm font-black text-content">{t("table.ledger")}</h2>
             <Badge variant="secondary" size="sm">
               {totalCount}
             </Badge>
             {searchPending && (
-              <span className="text-[10px] font-bold text-muted">
+              <span className="text-[10px] font-bold text-content-secondary">
                 {t("table.searching")}
               </span>
             )}
             {lastUpdated && !loading && (
-              <span className="hidden text-[10px] font-bold text-muted sm:inline">
+              <span className="hidden text-[10px] font-bold text-content-secondary sm:inline">
                 {t("toasts.lastUpdated", {
                   time: lastUpdated.toLocaleTimeString(locale, {
                     hour: "2-digit",
@@ -300,7 +300,7 @@ export default function Invoices() {
         </div>
 
         {error && filteredInvoices.length > 0 && (
-          <div className="border-b border-border/60 p-2">
+          <div className="border-b border-line/60 p-2">
             <InlineNotice tone="warning">{error}</InlineNotice>
           </div>
         )}

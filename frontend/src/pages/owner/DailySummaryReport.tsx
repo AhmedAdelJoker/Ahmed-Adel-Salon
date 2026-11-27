@@ -381,7 +381,7 @@ const DailySummaryReport = () => {
         </section>
 
         {/* Source / meta strip — honesty about where the numbers come from */}
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line-subtle bg-inset/60 px-4 py-2.5 text-label-sm font-semibold text-content-tertiary">
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-inset/60 px-4 py-2.5 text-label-sm font-semibold text-content-tertiary">
           <Badge
             variant={summary?.day_state === "open" ? "success" : "outline"}
             className="rounded-pill px-2.5 py-1 text-label-sm font-bold"

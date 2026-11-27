@@ -493,8 +493,8 @@ const Settings = () => {
         />
         <PremiumCard className="border-dashed">
           <div className="flex flex-col items-center gap-4 py-14 text-center">
-            <p className="text-lg font-black text-main">{ot("settings.loadErrorTitle")}</p>
-            <p className="max-w-md text-sm font-bold text-muted">{loadError}</p>
+            <p className="text-lg font-black text-content">{ot("settings.loadErrorTitle")}</p>
+            <p className="max-w-md text-sm font-bold text-content-secondary">{loadError}</p>
             <Button onClick={fetchData} loading={loading}>
               <Activity size={16} /> {ot("settings.retry")}
             </Button>
@@ -561,7 +561,7 @@ const Settings = () => {
             role="tablist"
             aria-label={ot("settings.tabsAria")}
             aria-orientation="vertical"
-            className="sticky top-24 space-y-2 flex lg:flex-col overflow-x-auto pb-4 lg:pb-0 no-scrollbar snap-x snap-mandatory bg-card/40 lg:bg-transparent p-2 rounded-2xl border border-border/40 lg:border-none lg:p-0"
+            className="sticky top-24 space-y-2 flex lg:flex-col overflow-x-auto pb-4 lg:pb-0 no-scrollbar snap-x snap-mandatory bg-raised/40 lg:bg-transparent p-2 rounded-2xl border border-line/40 lg:border-none lg:p-0"
           >
             {visibleTabs.map((tab) => {
               const Icon = tab.icon;
@@ -582,7 +582,7 @@ const Settings = () => {
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                     isActive
                       ? "bg-primary text-white shadow-premium scale-[1.02] z-10"
-                      : "bg-card text-muted hover:bg-soft hover:text-primary border border-border/40 lg:border-transparent",
+                      : "bg-raised text-content-secondary hover:bg-sunken hover:text-primary border border-line/40 lg:border-transparent",
                   )}
                 >
                   <div className="flex items-center gap-4">
@@ -591,7 +591,7 @@ const Settings = () => {
                         "flex h-9 w-9 items-center justify-center rounded-xl transition-all",
                         isActive
                           ? "bg-white/20"
-                          : "bg-soft group-hover:bg-primary/10",
+                          : "bg-sunken group-hover:bg-primary/10",
                       )}
                     >
                       <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
@@ -628,7 +628,7 @@ const Settings = () => {
                 <Zap size={16} strokeWidth={3} className="animate-pulse" />{" "}
                 {ot("settings.dataProtection")}
               </div>
-              <p className="text-[11px] font-bold text-muted leading-relaxed relative z-10">
+              <p className="text-[11px] font-bold text-content-secondary leading-relaxed relative z-10">
                 {ot("settings.dataProtectionText")}
               </p>
             </PremiumCard>
@@ -745,9 +745,9 @@ const Settings = () => {
                             const f = e.dataTransfer.files?.[0];
                             if (f) void uploadLogoFile(f);
                           }}
-                          className="rounded-2xl border-2 border-dashed border-border bg-soft/30 p-5 flex flex-col items-center gap-4 text-center transition-colors"
+                          className="rounded-2xl border-2 border-dashed border-line bg-sunken/30 p-5 flex flex-col items-center gap-4 text-center transition-colors"
                         >
-                          <div className="h-24 w-24 rounded-2xl bg-card border border-border flex items-center justify-center overflow-hidden shadow-sm shrink-0">
+                          <div className="h-24 w-24 rounded-2xl bg-raised border border-line flex items-center justify-center overflow-hidden shadow-sm shrink-0">
                             {getLogoPreviewUrl() ? (
                               <img
                                 src={getLogoPreviewUrl() ?? ""}
@@ -755,12 +755,12 @@ const Settings = () => {
                                 alt={ot("settings.logoAlt")}
                               />
                             ) : (
-                              <ImageIcon className="text-muted/30 w-10 h-10" />
+                              <ImageIcon className="text-content-secondary/30 w-10 h-10" />
                             )}
                           </div>
                           <div className="space-y-1">
-                            <p className="text-sm font-black text-main">{ot("settings.logoTitle")}</p>
-                            <p className="text-[11px] font-bold leading-relaxed text-muted">
+                            <p className="text-sm font-black text-content">{ot("settings.logoTitle")}</p>
+                            <p className="text-[11px] font-bold leading-relaxed text-content-secondary">
                               {ot("settings.logoHint")}
                             </p>
                           </div>
@@ -797,30 +797,30 @@ const Settings = () => {
                         </div>
 
                         {/* Receipt preview */}
-                        <div className="rounded-2xl border border-border bg-card overflow-hidden">
-                          <div className="px-4 py-3 border-b border-border/60 bg-soft/40 flex items-center gap-2">
-                            <Receipt size={14} className="text-muted" />
-                            <span className="text-[10px] font-black uppercase tracking-widest text-muted">
+                        <div className="rounded-2xl border border-line bg-raised overflow-hidden">
+                          <div className="px-4 py-3 border-b border-line/60 bg-sunken/40 flex items-center gap-2">
+                            <Receipt size={14} className="text-content-secondary" />
+                            <span className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
                               {ot("settings.receiptPreview")}
                             </span>
-                            <span className="me-auto text-[10px] font-bold text-muted">{ot("settings.live")}</span>
+                            <span className="me-auto text-[10px] font-bold text-content-secondary">{ot("settings.live")}</span>
                           </div>
                           <div className="p-4 flex flex-col items-center gap-2 text-center">
                             {getLogoPreviewUrl() ? (
                               <img
                                 src={getLogoPreviewUrl() ?? ""}
                                 alt=""
-                                className="h-10 w-10 object-contain rounded-lg border border-border bg-card p-1"
+                                className="h-10 w-10 object-contain rounded-lg border border-line bg-raised p-1"
                               />
                             ) : (
-                              <div className="h-10 w-10 rounded-lg border border-dashed border-border bg-soft flex items-center justify-center">
-                                <Store size={16} className="text-muted/40" />
+                              <div className="h-10 w-10 rounded-lg border border-dashed border-line bg-sunken flex items-center justify-center">
+                                <Store size={16} className="text-content-secondary/40" />
                               </div>
                             )}
-                            <p className="text-sm font-black text-main leading-tight truncate max-w-full">
+                            <p className="text-sm font-black text-content leading-tight truncate max-w-full">
                               {shopSettings.salon_name.trim() || ot("settings.shopNameFallback")}
                             </p>
-                            <p className="text-[11px] font-bold text-muted tabular-nums leading-relaxed">
+                            <p className="text-[11px] font-bold text-content-secondary tabular-nums leading-relaxed">
                               {[shopSettings.shop_phone.trim(), shopSettings.shop_whatsapp.trim()].filter(Boolean).join(" • ") || ot("settings.contactFallback")}
                               {shopSettings.address.trim() ? ` • ${shopSettings.address.trim()}` : ""}
                             </p>
@@ -834,13 +834,13 @@ const Settings = () => {
                                 <MapPin size={12} /> {ot("settings.openMap")} <ExternalLink size={10} />
                               </a>
                             )}
-                            <div className="w-full border-t border-dashed border-border my-1" />
-                            <p className="text-[11px] font-bold leading-relaxed text-muted whitespace-pre-wrap break-words max-w-full">
+                            <div className="w-full border-t border-dashed border-line my-1" />
+                            <p className="text-[11px] font-bold leading-relaxed text-content-secondary whitespace-pre-wrap break-words max-w-full">
                               {shopSettings.receipt_footer.trim() || ot("settings.footerFallback")}
                             </p>
-                            <p className="text-[10px] font-bold text-muted/60">{ot("settings.currencyLine", { code: shopSettings.currency || "EGP" })}</p>
+                            <p className="text-[10px] font-bold text-content-secondary/60">{ot("settings.currencyLine", { code: shopSettings.currency || "EGP" })}</p>
                             {Number(shopSettings.tax_rate || 0) > 0 && (
-                              <p className="text-[10px] font-bold text-muted/60">
+                              <p className="text-[10px] font-bold text-content-secondary/60">
                                 {t("pos:settings_tax.preview_tax", {
                                   rate: Number(shopSettings.tax_rate),
                                 })}
@@ -854,7 +854,7 @@ const Settings = () => {
                       <div className="space-y-5 min-w-0">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-salon-name" className="text-[10px] font-black text-muted uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-salon-name" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
                               <Store size={11} /> {ot("settings.tradeName")} <span className="text-danger">*</span>
                             </label>
                             <Input
@@ -863,14 +863,14 @@ const Settings = () => {
                               onChange={(e) => setShopSettings({ ...shopSettings, salon_name: e.target.value })}
                               maxLength={255}
                               placeholder={ot("settings.salonNamePlaceholder")}
-                              className="h-11 rounded-xl bg-soft border-border/60 font-bold px-4 focus:bg-card transition-all"
+                              className="h-11 rounded-xl bg-sunken border-line/60 font-bold px-4 focus:bg-raised transition-all"
                             />
-                            <p className="text-[10px] font-bold text-muted me-1 tabular-nums">
+                            <p className="text-[10px] font-bold text-content-secondary me-1 tabular-nums">
                               {shopSettings.salon_name.length}/255
                             </p>
                           </div>
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-shop-phone" className="text-[10px] font-black text-muted uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-shop-phone" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
                               <Bell size={11} /> {ot("settings.contactLabel")}
                             </label>
                             <Input
@@ -880,13 +880,13 @@ const Settings = () => {
                               maxLength={30}
                               inputMode="tel"
                               placeholder={ot("settings.phonePlaceholder")}
-                              className="h-11 rounded-xl bg-soft border-border/60 font-bold px-4 focus:bg-card transition-all"
+                              className="h-11 rounded-xl bg-sunken border-line/60 font-bold px-4 focus:bg-raised transition-all"
                               dir="ltr"
                             />
-                            <p className="text-[10px] font-bold text-muted me-1">{ot("settings.thermalHint")}</p>
+                            <p className="text-[10px] font-bold text-content-secondary me-1">{ot("settings.thermalHint")}</p>
                           </div>
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-shop-whatsapp" className="text-[10px] font-black text-muted uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-shop-whatsapp" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
                               <MessageCircle size={11} /> {ot("settings.whatsappLabel")}
                             </label>
                             <Input
@@ -896,20 +896,20 @@ const Settings = () => {
                               maxLength={30}
                               inputMode="tel"
                               placeholder={ot("settings.whatsappPlaceholder")}
-                              className="h-11 rounded-xl bg-soft border-border/60 font-bold px-4 focus:bg-card transition-all"
+                              className="h-11 rounded-xl bg-sunken border-line/60 font-bold px-4 focus:bg-raised transition-all"
                               dir="ltr"
                             />
-                            <p className="text-[10px] font-bold text-muted me-1">{ot("settings.bookingHint")}</p>
+                            <p className="text-[10px] font-bold text-content-secondary me-1">{ot("settings.bookingHint")}</p>
                           </div>
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-currency" className="text-[10px] font-black text-muted uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-currency" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
                               <Coins size={11} /> {ot("settings.currencyLabel")}
                             </label>
                             <Select
                               value={shopSettings.currency || "EGP"}
                               onValueChange={(v) => setShopSettings({ ...shopSettings, currency: v })}
                             >
-                              <SelectTrigger id="settings-currency" className="h-11 rounded-xl bg-soft border-border/60 font-bold">
+                              <SelectTrigger id="settings-currency" className="h-11 rounded-xl bg-sunken border-line/60 font-bold">
                                 <SelectValue placeholder={ot("settings.currencyPlaceholder")} />
                               </SelectTrigger>
                               <SelectContent>
@@ -923,10 +923,10 @@ const Settings = () => {
                                     The codes above are the contract. */}
                               </SelectContent>
                             </Select>
-                            <p className="text-[10px] font-bold text-muted me-1">{ot("settings.invoicesReportsHint")}</p>
+                            <p className="text-[10px] font-bold text-content-secondary me-1">{ot("settings.invoicesReportsHint")}</p>
                           </div>
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-tax-rate" className="text-[10px] font-black text-muted uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-tax-rate" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
                               <Percent size={11} /> {t("pos:settings_tax.label")}
                             </label>
                             <div className="relative">
@@ -941,12 +941,12 @@ const Settings = () => {
                                 onChange={(e) => setShopSettings({ ...shopSettings, tax_rate: e.target.value })}
                                 placeholder="0"
                                 aria-label={t("pos:settings_tax.aria")}
-                                className="h-11 rounded-xl bg-soft border-border/60 font-bold ps-4 pe-9 focus:bg-card transition-all"
+                                className="h-11 rounded-xl bg-sunken border-line/60 font-bold ps-4 pe-9 focus:bg-raised transition-all"
                                 dir="ltr"
                               />
-                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-muted">%</span>
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-content-secondary">%</span>
                             </div>
-                            <p className="text-[10px] font-bold text-muted me-1">
+                            <p className="text-[10px] font-bold text-content-secondary me-1">
                               {t("pos:settings_tax.help")}
                             </p>
                           </div>
@@ -955,14 +955,14 @@ const Settings = () => {
                           <div className="space-y-1.5">
                             <label
                               htmlFor="settings-cashier-discount-limit"
-                              className="text-[10px] font-black text-muted uppercase tracking-widest me-1 flex items-center gap-1.5"
+                              className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5"
                             >
                               <Percent size={11} />
                               {t("pos:settings_tax.cashier_discount_limit")}
                             </label>
                             <div
                               id="settings-cashier-discount-limit"
-                              className="flex items-center gap-2 bg-soft border border-border/60 rounded-lg h-11 px-3 font-bold text-muted"
+                              className="flex items-center gap-2 bg-sunken border border-line/60 rounded-lg h-11 px-3 font-bold text-content-secondary"
                             >
                               {shopSettings.cashier_discount_limit_type === "percent"
                                 ? t("pos:logic.discount_limit_percent", {
@@ -972,7 +972,7 @@ const Settings = () => {
                                     shopSettings.currency || "EGP"
                                   }`}
                             </div>
-                            <p className="text-[10px] font-bold text-muted me-1">
+                            <p className="text-[10px] font-bold text-content-secondary me-1">
                               {t("pos:settings_tax.cashier_discount_limit_help")}
                             </p>
                           </div>
@@ -980,14 +980,14 @@ const Settings = () => {
                           <div className="space-y-1.5">
                             <label
                               htmlFor="settings-monthly-sales-target"
-                              className="text-[10px] font-black text-muted uppercase tracking-widest me-1 flex items-center gap-1.5"
+                              className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5"
                             >
                               <Target size={11} />
                               {t("pos:settings_tax.monthly_sales_target")}
                             </label>
                             <div
                               id="settings-monthly-sales-target"
-                              className="flex items-center gap-2 bg-soft border border-border/60 rounded-lg h-11 px-3 font-bold text-muted"
+                              className="flex items-center gap-2 bg-sunken border border-line/60 rounded-lg h-11 px-3 font-bold text-content-secondary"
                             >
                               {Number(shopSettings.monthly_revenue_target || 0) > 0
                                 ? `${Number(
@@ -1000,12 +1000,12 @@ const Settings = () => {
                                   }`
                                 : "—"}
                             </div>
-                            <p className="text-[10px] font-bold text-muted me-1">
+                            <p className="text-[10px] font-bold text-content-secondary me-1">
                               {t("pos:settings_tax.monthly_sales_target_help")}
                             </p>
                           </div>
                           <div className="md:col-span-2 space-y-1.5">
-                            <label htmlFor="settings-address" className="text-[10px] font-black text-muted uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-address" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
                               <MapPin size={11} /> {ot("settings.addressLabel")}
                             </label>
                             <Input
@@ -1014,12 +1014,12 @@ const Settings = () => {
                               onChange={(e) => setShopSettings({ ...shopSettings, address: e.target.value })}
                               maxLength={500}
                               placeholder={ot("settings.addressPlaceholder")}
-                              className="h-11 rounded-xl bg-soft border-border/60 font-bold px-4 focus:bg-card transition-all"
+                              className="h-11 rounded-xl bg-sunken border-line/60 font-bold px-4 focus:bg-raised transition-all"
                             />
-                            <p className="text-[10px] font-bold text-muted me-1 tabular-nums">{shopSettings.address.length}/500</p>
+                            <p className="text-[10px] font-bold text-content-secondary me-1 tabular-nums">{shopSettings.address.length}/500</p>
                           </div>
                           <div className="md:col-span-2 space-y-1.5">
-                            <label htmlFor="settings-maps-url" className="text-[10px] font-black text-muted uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-maps-url" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
                               <Globe size={11} /> {ot("settings.mapsLabel")}
                             </label>
                             <div className="flex gap-2">
@@ -1029,7 +1029,7 @@ const Settings = () => {
                                 onChange={(e) => setShopSettings({ ...shopSettings, google_maps_url: e.target.value, googleMapsUrl: e.target.value })}
                                 maxLength={1000}
                                 placeholder={ot("settings.mapsPlaceholder")}
-                                className="h-11 flex-1 rounded-xl bg-soft border-border/60 font-bold px-4 focus:bg-card transition-all"
+                                className="h-11 flex-1 rounded-xl bg-sunken border-line/60 font-bold px-4 focus:bg-raised transition-all"
                                 dir="ltr"
                               />
                               {shopSettings.google_maps_url.trim() && (
@@ -1046,10 +1046,10 @@ const Settings = () => {
                                 </Button>
                               )}
                             </div>
-                            <p className="text-[10px] font-bold text-muted me-1">{ot("settings.mapButtonHint")}</p>
+                            <p className="text-[10px] font-bold text-content-secondary me-1">{ot("settings.mapButtonHint")}</p>
                           </div>
                           <div className="md:col-span-2 space-y-1.5">
-                            <label htmlFor="settings-receipt-footer" className="text-[10px] font-black text-muted uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-receipt-footer" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
                               <Receipt size={11} /> {ot("settings.footerLabel")}
                             </label>
                             <Textarea
@@ -1059,9 +1059,9 @@ const Settings = () => {
                               maxLength={500}
                               rows={3}
                               placeholder={ot("settings.footerPlaceholder")}
-                              className="rounded-xl bg-soft border-border/60 font-bold"
+                              className="rounded-xl bg-sunken border-line/60 font-bold"
                             />
-                            <p className="text-[10px] font-bold text-muted me-1 tabular-nums">
+                            <p className="text-[10px] font-bold text-content-secondary me-1 tabular-nums">
                               {ot("settings.footerCounter", { count: shopSettings.receipt_footer.length })}
                             </p>
                           </div>
@@ -1071,7 +1071,7 @@ const Settings = () => {
                           <div className="h-8 w-8 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
                             <Store size={14} />
                           </div>
-                          <p className="text-xs font-bold leading-relaxed text-muted">
+                          <p className="text-xs font-bold leading-relaxed text-content-secondary">
                             {ot("settings.autoApplyText")}
                           </p>
                         </div>
@@ -1080,7 +1080,7 @@ const Settings = () => {
                   </ContentPanel>
 
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs font-bold text-muted hidden sm:inline">
+                    <span className="text-xs font-bold text-content-secondary hidden sm:inline">
                       {shopIsDirty ? ot("settings.unsavedChanges") : ot("settings.savedState")}
                     </span>
                     <div className="flex gap-2 me-auto">
@@ -1125,9 +1125,9 @@ const Settings = () => {
                   subtitle={ot("settings.movedSubtitle")}
                 >
                   <div className="flex flex-col sm:flex-row items-center gap-4 p-2">
-                    <p className="text-sm font-bold text-muted flex-1">
+                    <p className="text-sm font-bold text-content-secondary flex-1">
                       {ot("settings.movedText")}{" "}
-                      <span dir="ltr" className="font-mono text-xs bg-soft border rounded px-2 py-1">
+                      <span dir="ltr" className="font-mono text-xs bg-sunken border rounded px-2 py-1">
                         /settings
                       </span>{" "}
                     </p>

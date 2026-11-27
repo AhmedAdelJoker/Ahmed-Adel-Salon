@@ -113,7 +113,7 @@ function CustomerDetailPage() {
       <div className="min-h-screen flex items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-center">
           <AlertCircle size={48} className="text-rose-400" />
-          <h3 className="text-lg font-black text-main">{t("customerDetail.notFound")}</h3>
+          <h3 className="text-lg font-black text-content">{t("customerDetail.notFound")}</h3>
           <div className="flex items-center justify-center gap-2">
             <Button
               variant="primary"
@@ -265,7 +265,7 @@ function CustomerDetailPage() {
         />
 
         {/* Customer Info Card */}
-        <div className="rounded-xl border border-border bg-card p-4 shadow-soft sm:p-5">
+        <div className="rounded-xl border border-line bg-raised p-4 shadow-soft sm:p-5">
           <div className="flex items-start gap-4">
             <div
               className={cn(
@@ -280,7 +280,7 @@ function CustomerDetailPage() {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg font-black text-main">
+                <h2 className="text-lg font-black text-content">
                   {customer.first_name} {customer.last_name}
                 </h2>
                 <Badge
@@ -297,7 +297,7 @@ function CustomerDetailPage() {
                 {customer.phone && (
                   <a
                     href={`tel:${customer.phone}`}
-                    className="flex items-center gap-1 text-muted hover:text-primary"
+                    className="flex items-center gap-1 text-content-secondary hover:text-primary"
                   >
                     <Phone size={12} /> <span dir="ltr">{customer.phone}</span>
                   </a>
@@ -305,7 +305,7 @@ function CustomerDetailPage() {
                 {customer.second_phone && (
                   <a
                     href={`tel:${customer.second_phone}`}
-                    className="flex items-center gap-1 text-muted hover:text-primary"
+                    className="flex items-center gap-1 text-content-secondary hover:text-primary"
                   >
                     <Phone size={12} /> <span dir="ltr">{customer.second_phone}</span>
                   </a>
@@ -313,13 +313,13 @@ function CustomerDetailPage() {
                 {customer.email && (
                   <a
                     href={`mailto:${customer.email}`}
-                    className="flex items-center gap-1 text-muted hover:text-primary"
+                    className="flex items-center gap-1 text-content-secondary hover:text-primary"
                   >
                     <Mail size={12} /> <span dir="ltr">{customer.email}</span>
                   </a>
                 )}
                 {customer.created_at && (
-                  <span className="flex items-center gap-1 text-muted">
+                  <span className="flex items-center gap-1 text-content-secondary">
                     <Calendar size={12} /> {t("details.since")}{" "}
                     {new Date(customer.created_at).toLocaleDateString(dateLocale, {
                       year: "numeric",
@@ -328,12 +328,12 @@ function CustomerDetailPage() {
                   </span>
                 )}
                 {customer.address && (
-                  <span className="flex items-center gap-1 text-muted">
+                  <span className="flex items-center gap-1 text-content-secondary">
                     <FileText size={12} /> {customer.address}
                   </span>
                 )}
                 {customer.notes && (
-                  <span className="flex items-center gap-1 text-muted" title={customer.notes}>
+                  <span className="flex items-center gap-1 text-content-secondary" title={customer.notes}>
                     <Send size={12} /> {customer.notes}
                   </span>
                 )}
@@ -345,92 +345,92 @@ function CustomerDetailPage() {
         {/* Stats */}
         {stats && (
           <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-6">
-            <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+            <div className="rounded-xl border border-line bg-raised p-3 sm:p-4">
               <div className="flex items-center gap-2">
                 <TrendingUp size={16} className="text-primary" />
                 <div>
-                  <p className="text-[8px] font-bold uppercase text-muted sm:text-[10px]">
+                  <p className="text-[8px] font-bold uppercase text-content-secondary sm:text-[10px]">
                     {t("overview.totalSpend")}
                   </p>
-                  <p className="text-base font-black text-main sm:text-lg">
+                  <p className="text-base font-black text-content sm:text-lg">
                     {formatCurrency(stats.totalSpend)}
                   </p>
                 </div>
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+            <div className="rounded-xl border border-line bg-raised p-3 sm:p-4">
               <div className="flex items-center gap-2">
                 <CalendarClock size={16} className="text-info" />
                 <div>
-                  <p className="text-[8px] font-bold uppercase text-muted sm:text-[10px]">
+                  <p className="text-[8px] font-bold uppercase text-content-secondary sm:text-[10px]">
                     {t("overview.visits")}
                   </p>
-                  <p className="text-base font-black text-main sm:text-lg">
+                  <p className="text-base font-black text-content sm:text-lg">
                     {stats.visits}
                   </p>
                 </div>
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+            <div className="rounded-xl border border-line bg-raised p-3 sm:p-4">
               <div className="flex items-center gap-2">
                 <Trophy size={16} className="text-warning" />
                 <div>
-                  <p className="text-[8px] font-bold uppercase text-muted sm:text-[10px]">
+                  <p className="text-[8px] font-bold uppercase text-content-secondary sm:text-[10px]">
                     {t("overview.points")}
                   </p>
-                  <p className="text-base font-black text-main sm:text-lg">
+                  <p className="text-base font-black text-content sm:text-lg">
                     {stats.points}
                   </p>
                 </div>
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+            <div className="rounded-xl border border-line bg-raised p-3 sm:p-4">
               <div className="flex items-center gap-2">
                 <CreditCard size={16} className="text-success" />
                 <div>
-                  <p className="text-[8px] font-bold uppercase text-muted sm:text-[10px]">
+                  <p className="text-[8px] font-bold uppercase text-content-secondary sm:text-[10px]">
                     {t("overview.paid")}
                   </p>
-                  <p className="text-base font-black text-main sm:text-lg">
+                  <p className="text-base font-black text-content sm:text-lg">
                     {formatCurrency(stats.totalPaid)}
                   </p>
                 </div>
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+            <div className="rounded-xl border border-line bg-raised p-3 sm:p-4">
               <div className="flex items-center gap-2">
                 <FileText size={16} className="text-info" />
                 <div>
-                  <p className="text-[8px] font-bold uppercase text-muted sm:text-[10px]">
+                  <p className="text-[8px] font-bold uppercase text-content-secondary sm:text-[10px]">
                     {t("overview.avgSpend")}
                   </p>
-                  <p className="text-base font-black text-main sm:text-lg">
+                  <p className="text-base font-black text-content sm:text-lg">
                     {formatCurrency(stats.avgSpend)}
                   </p>
                 </div>
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+            <div className="rounded-xl border border-line bg-raised p-3 sm:p-4">
               <div className="flex items-center gap-2">
                 <AlertCircle size={16} className="text-warning" />
                 <div>
-                  <p className="text-[8px] font-bold uppercase text-muted sm:text-[10px]">
+                  <p className="text-[8px] font-bold uppercase text-content-secondary sm:text-[10px]">
                     {t("overview.noShowRate")}
                   </p>
-                  <p className="text-base font-black text-main sm:text-lg">
+                  <p className="text-base font-black text-content sm:text-lg">
                     {stats.noShowRate}%
                   </p>
                 </div>
               </div>
             </div>
-            <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+            <div className="rounded-xl border border-line bg-raised p-3 sm:p-4">
               <div className="flex items-center gap-2">
                 <Clock size={16} className="text-primary" />
                 <div>
-                  <p className="text-[8px] font-bold uppercase text-muted sm:text-[10px]">
+                  <p className="text-[8px] font-bold uppercase text-content-secondary sm:text-[10px]">
                     {t("overview.upcomingAppointments")}
                   </p>
-                  <p className="text-base font-black text-main sm:text-lg">
+                  <p className="text-base font-black text-content sm:text-lg">
                     {stats.upcomingCount}
                   </p>
                 </div>
@@ -441,7 +441,7 @@ function CustomerDetailPage() {
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="h-10 px-1 rounded-xl bg-soft border border-border gap-1 w-full flex-wrap justify-start">
+          <TabsList className="h-10 px-1 rounded-xl bg-sunken border border-line gap-1 w-full flex-wrap justify-start">
             {[
               { key: "overview", label: t("tabs.overview"), icon: User },
               {
@@ -460,7 +460,7 @@ function CustomerDetailPage() {
               <TabsTrigger
                 key={key}
                 value={key}
-                className="h-8 px-3 rounded-lg text-[10px] font-black gap-1.5 data-[state=active]:bg-card data-[state=active]:shadow-sm"
+                className="h-8 px-3 rounded-lg text-[10px] font-black gap-1.5 data-[state=active]:bg-raised data-[state=active]:shadow-sm"
               >
                 <Icon size={12} /> {label}
                 {count != null && (

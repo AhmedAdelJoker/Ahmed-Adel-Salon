@@ -46,17 +46,17 @@ export function ArchiveTable({ logs, onOpen }: ArchiveTableProps) {
         : t("inventoryArchive.creatorSystem");
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
+    <div className="overflow-x-auto rounded-2xl border border-line bg-raised shadow-sm">
       <table className="w-full min-w-[780px] border-collapse text-start">
         <thead>
-          <tr className="border-b border-border bg-soft/40 text-[10px]">
-            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-muted">{t("inventoryArchive.colMovement")}</th>
-            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-muted">{t("inventoryArchive.colProduct")}</th>
-            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-muted">{t("inventoryArchive.colChange")}</th>
-            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-muted">{t("inventoryArchive.colBalance")}</th>
-            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-muted">{t("inventoryArchive.colUser")}</th>
-            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-muted">{t("inventoryArchive.colDate")}</th>
-            <th scope="col" className="w-24 p-3 text-start font-black uppercase tracking-wide text-muted">
+          <tr className="border-b border-line bg-sunken/40 text-[10px]">
+            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-content-secondary">{t("inventoryArchive.colMovement")}</th>
+            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-content-secondary">{t("inventoryArchive.colProduct")}</th>
+            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-content-secondary">{t("inventoryArchive.colChange")}</th>
+            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-content-secondary">{t("inventoryArchive.colBalance")}</th>
+            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-content-secondary">{t("inventoryArchive.colUser")}</th>
+            <th scope="col" className="p-3 text-start font-black uppercase tracking-wide text-content-secondary">{t("inventoryArchive.colDate")}</th>
+            <th scope="col" className="w-24 p-3 text-start font-black uppercase tracking-wide text-content-secondary">
               <span className="sr-only">{t("inventoryArchive.colActions")}</span>
             </th>
           </tr>
@@ -79,7 +79,7 @@ export function ArchiveTable({ logs, onOpen }: ArchiveTableProps) {
                   }
                 }}
                 aria-label={t("inventoryArchive.movementNo", { id: log.id })}
-                className="cursor-pointer border-b border-border/60 align-middle text-xs transition-colors last:border-0 odd:bg-soft/30 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+                className="cursor-pointer border-b border-line/60 align-middle text-xs transition-colors last:border-0 odd:bg-sunken/30 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
               >
                 <td className="p-3">
                   <div className="flex items-center gap-2">
@@ -87,7 +87,7 @@ export function ArchiveTable({ logs, onOpen }: ArchiveTableProps) {
                       <Icon size={14} strokeWidth={2.2} />
                     </span>
                     <div>
-                      <div className="text-xs font-black tabular-nums text-main">
+                      <div className="text-xs font-black tabular-nums text-content">
                         {t("inventoryArchive.movementNo", { id: log.id })}
                       </div>
                       <Badge variant={meta.badge} className="mt-0.5 rounded-md px-1.5 py-0 text-[9px] font-bold">
@@ -97,10 +97,10 @@ export function ArchiveTable({ logs, onOpen }: ArchiveTableProps) {
                   </div>
                 </td>
                 <td className="max-w-[220px] p-3">
-                  <div className="truncate text-sm font-bold text-main" title={log.product_name || undefined}>
+                  <div className="truncate text-sm font-bold text-content" title={log.product_name || undefined}>
                     {log.product_name || t("inventoryArchive.unknownProduct", { id: log.product_id })}
                   </div>
-                  <div className="truncate text-[10px] font-medium text-muted">
+                  <div className="truncate text-[10px] font-medium text-content-secondary">
                     {log.product_category || t("inventoryArchive.unknownCategory")}
                     {log.note ? ` • ${log.note}` : ""}
                   </div>
@@ -108,21 +108,21 @@ export function ArchiveTable({ logs, onOpen }: ArchiveTableProps) {
                 <td
                   className={cn(
                     "p-3 font-black tabular-nums",
-                    change > 0 ? "text-success" : change < 0 ? "text-danger" : "text-main",
+                    change > 0 ? "text-success" : change < 0 ? "text-danger" : "text-content",
                   )}
                 >
                   {change > 0 ? "+" : ""}
                   {formatNumber(change)} {log.product_unit || ""}
                 </td>
-                <td className="p-3 text-xs font-bold tabular-nums text-muted">
+                <td className="p-3 text-xs font-bold tabular-nums text-content-secondary">
                   {log.stock_before != null && log.stock_after != null
                     ? `${formatNumber(log.stock_before)} → ${formatNumber(log.stock_after)}`
                     : t("inventoryArchive.balanceUnknown")}
                 </td>
-                <td className="p-3 text-xs font-medium text-main">
+                <td className="p-3 text-xs font-medium text-content">
                   {creatorOf(log)}
                 </td>
-                <td className="p-3 text-xs font-medium tabular-nums text-muted">
+                <td className="p-3 text-xs font-medium tabular-nums text-content-secondary">
                   {log.created_at ? formatDate(log.created_at) : "—"}
                 </td>
                 <td className="p-3">

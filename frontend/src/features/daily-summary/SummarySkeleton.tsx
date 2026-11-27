@@ -53,7 +53,7 @@ export function SummarySkeleton() {
             key={i}
             className={cn(
               "space-y-3 p-6",
-              i > 0 && "border-t border-line-subtle lg:border-s lg:border-t-0",
+              i > 0 && "border-t border-line lg:border-s lg:border-t-0",
             )}
           >
             <div className={cn(block, "h-3 w-20")} />

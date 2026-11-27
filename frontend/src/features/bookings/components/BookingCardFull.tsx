@@ -89,7 +89,7 @@ export default function BookingCardFull({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95 }}
       className={cn(
-        "group relative bg-card border border-border rounded-3xl p-4 sm:p-5 transition-all duration-300 hover:shadow-premium hover:border-primary/30 flex flex-col justify-between gap-3.5 overflow-x-hidden overflow-y-visible min-w-0",
+        "group relative bg-raised border border-line rounded-3xl p-4 sm:p-5 transition-all duration-300 hover:shadow-premium hover:border-primary/30 flex flex-col justify-between gap-3.5 overflow-x-hidden overflow-y-visible min-w-0",
         isLateHour &&
           "bg-rose-500/[0.05] border-rose-500/40 ring-2 ring-rose-500/30",
         isLate &&
@@ -127,7 +127,7 @@ export default function BookingCardFull({
                    onOpenCustomer(booking.customer_id);
                  }
                }}
-               className="text-sm sm:text-base font-black text-main group-hover:text-primary transition-colors cursor-pointer flex items-center gap-1"
+               className="text-sm sm:text-base font-black text-content group-hover:text-primary transition-colors cursor-pointer flex items-center gap-1"
 
               aria-label={t("card.viewCustomerAria", {
                 name: getBookingCustomerName(booking),
@@ -158,7 +158,7 @@ export default function BookingCardFull({
 
           {/* Phone & WhatsApp Quick Menu */}
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-bold text-muted dir-ltr text-right">
+            <span className="text-xs font-bold text-content-secondary dir-ltr text-right">
               {booking.customer_phone || t("card.phoneUnavailable")}
             </span>
 
@@ -176,7 +176,7 @@ export default function BookingCardFull({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="start"
-                  className="rounded-2xl p-1.5 shadow-premium border-border"
+                  className="rounded-2xl p-1.5 shadow-premium border-line"
                 >
                   <DropdownMenuItem
                     onClick={() => sendWhatsAppMessage(booking, "reminder")}
@@ -230,7 +230,7 @@ export default function BookingCardFull({
             "flex items-center justify-between px-3 py-2 rounded-xl text-xs font-black border transition-all dir-ltr gap-2",
             isLate
               ? "bg-rose-600 text-white border-rose-600 shadow-md"
-              : "bg-soft/70 border-border/60 text-main",
+              : "bg-sunken/70 border-line/60 text-content",
           )}
         >
           <div className="flex items-center gap-1.5 min-w-0">
@@ -248,7 +248,7 @@ export default function BookingCardFull({
             ({duration} {t("card.minutesShort")})
           </span>
         </div>
-        <div className="flex justify-between items-center text-[11px] font-bold text-muted px-1 gap-2">
+        <div className="flex justify-between items-center text-[11px] font-bold text-content-secondary px-1 gap-2">
           <span className="flex items-center gap-1 min-w-0 truncate">
             <Calendar size={11} /> {booking.appointment_date}
           </span>
@@ -274,7 +274,7 @@ export default function BookingCardFull({
             <Badge
               key={i}
               variant="secondary"
-              className="rounded-lg py-0.5 px-2 bg-soft border border-border/40 text-[11px] font-bold text-muted h-6 flex items-center"
+              className="rounded-lg py-0.5 px-2 bg-sunken border border-line/40 text-[11px] font-bold text-content-secondary h-6 flex items-center"
             >
               {s.service_name_snapshot || t("card.service")}
             </Badge>
@@ -301,7 +301,7 @@ export default function BookingCardFull({
       </div>
 
       {/* Row 4: Barber Info & Status */}
-      <div className="p-2.5 rounded-xl bg-soft/40 border border-border/50 flex items-center justify-between gap-2">
+      <div className="p-2.5 rounded-xl bg-sunken/40 border border-line/50 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <EmployeeAvatar
             name={booking.barber_name}
@@ -311,10 +311,10 @@ export default function BookingCardFull({
             role={undefined}
           />
           <div className="min-w-0">
-            <p className="text-[10px] font-bold text-muted leading-none mb-0.5">
+            <p className="text-[10px] font-bold text-content-secondary leading-none mb-0.5">
               {t("card.barberLabel")}
             </p>
-            <p className="text-xs font-black text-main break-words leading-tight">
+            <p className="text-xs font-black text-content break-words leading-tight">
               {booking.barber_name || t("card.barberUnassigned")}
             </p>
           </div>
@@ -332,7 +332,7 @@ export default function BookingCardFull({
       </div>
 
       {/* Row 5: Dynamic Integrated Actions (POS / Activation / Edit) */}
-      <div className="flex flex-col gap-2 pt-1 border-t border-border/40">
+      <div className="flex flex-col gap-2 pt-1 border-t border-line/40">
         <div className="flex items-center gap-2">
           {status !== "DONE" && status !== "CANCELLED" ? (
             <>
@@ -366,7 +366,7 @@ export default function BookingCardFull({
                   <Button
                     variant="ghost"
                     onClick={onEdit}
-                    className="h-10 w-10 p-0 rounded-xl bg-soft text-muted hover:bg-card hover:text-primary border border-border/50"
+                    className="h-10 w-10 p-0 rounded-xl bg-sunken text-content-secondary hover:bg-raised hover:text-primary border border-line/50"
                     title={t("card.edit")}
                     aria-label={t("card.edit")}
                   >
@@ -396,7 +396,7 @@ export default function BookingCardFull({
               </div>
             </>
           ) : (
-            <div className="flex-1 flex items-center justify-center h-10 rounded-xl bg-soft/40 border border-dashed border-border text-xs font-black text-muted">
+            <div className="flex-1 flex items-center justify-center h-10 rounded-xl bg-sunken/40 border border-dashed border-line text-xs font-black text-content-secondary">
               {status === "DONE"
                 ? t("card.done")
                 : t("card.cancelledByUs")}

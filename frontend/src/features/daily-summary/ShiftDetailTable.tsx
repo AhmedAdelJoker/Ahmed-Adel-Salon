@@ -76,7 +76,7 @@ export function ShiftDetailTable({
                   ? num(expected) - num(actual)
                   : null;
             return (
-              <tr key={shift.id} className="border-t border-line-subtle" data-shift-id={shift.id}>
+              <tr key={shift.id} className="border-t border-line" data-shift-id={shift.id}>
                 <td className="px-3 py-2.5 font-bold text-content">{name}</td>
                 <td className="px-3 py-2.5 tabular-nums text-content-secondary" dir="ltr">{salonTime(shift.opened_at)}</td>
                 <td className="px-3 py-2.5 tabular-nums text-content-secondary" dir="ltr">

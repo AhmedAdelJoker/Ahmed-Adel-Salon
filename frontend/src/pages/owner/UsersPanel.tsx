@@ -75,12 +75,12 @@ export default function UsersPanel({ embedded = false }: { embedded?: boolean })
         />
       )}
       {embedded && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-border">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-line">
           <div>
-            <h3 className="text-sm font-black text-main flex items-center gap-2">
+            <h3 className="text-sm font-black text-content flex items-center gap-2">
               <ShieldCheck size={16} className="text-primary" /> {t("usersPanel.embeddedTitle")}
             </h3>
-            <p className="text-[11px] font-bold text-muted mt-1">{t("usersPanel.embeddedDesc")}</p>
+            <p className="text-[11px] font-bold text-content-secondary mt-1">{t("usersPanel.embeddedDesc")}</p>
           </div>
           <Button
             onClick={() => {

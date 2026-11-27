@@ -92,7 +92,7 @@ export function ArchiveFilters({
                 "inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-[11px] font-black transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                 active
                   ? "border-primary bg-primary text-primary-foreground shadow-soft"
-                  : "border-border bg-card text-main hover:border-primary/40 hover:text-primary",
+                  : "border-line bg-raised text-content hover:border-primary/40 hover:text-primary",
               )}
             >
               <Icon size={13} strokeWidth={2.5} aria-hidden />
@@ -100,7 +100,7 @@ export function ArchiveFilters({
               <span
                 className={cn(
                   "rounded-full px-1.5 text-[9px] tabular-nums",
-                  active ? "bg-white/20 text-white" : "bg-soft text-muted",
+                  active ? "bg-white/20 text-white" : "bg-sunken text-content-secondary",
                 )}
               >
                 {counts[value]}
@@ -114,21 +114,21 @@ export function ArchiveFilters({
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <div className="relative min-w-0 flex-1">
           <Search
-            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-content-secondary"
             size={15}
           />
           <Input
             value={searchTerm}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={t("inventoryArchive.searchPlaceholder")}
-            className="h-11 rounded-2xl border-border bg-card ps-10 pe-10 text-sm font-medium"
+            className="h-11 rounded-2xl border-line bg-raised ps-10 pe-10 text-sm font-medium"
             aria-label={t("inventoryArchive.searchPlaceholder")}
           />
           {searchTerm && (
             <button
               type="button"
               onClick={() => onSearchChange("")}
-              className="absolute end-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted hover:bg-soft hover:text-main"
+              className="absolute end-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-content-secondary hover:bg-sunken hover:text-content"
               aria-label={t("inventory.clearSearch")}
             >
               <X size={14} />
@@ -141,14 +141,14 @@ export function ArchiveFilters({
             type="date"
             value={fromDate}
             onChange={(e) => onFromDate(e.target.value)}
-            className="h-11 w-36 rounded-2xl border-border text-xs"
+            className="h-11 w-36 rounded-2xl border-line text-xs"
             aria-label={t("inventoryArchive.fromDate")}
           />
           <Input
             type="date"
             value={toDate}
             onChange={(e) => onToDate(e.target.value)}
-            className="h-11 w-36 rounded-2xl border-border text-xs"
+            className="h-11 w-36 rounded-2xl border-line text-xs"
             aria-label={t("inventoryArchive.toDate")}
           />
           {PRESETS.map(({ value, labelKey }) => (
@@ -161,7 +161,7 @@ export function ArchiveFilters({
                 "h-11 rounded-2xl border px-3 text-[11px] font-black transition-all",
                 preset === value
                   ? "border-primary bg-primary/10 text-primary"
-                  : "border-border bg-card text-muted hover:text-main",
+                  : "border-line bg-raised text-content-secondary hover:text-content",
               )}
             >
               {t(labelKey)}

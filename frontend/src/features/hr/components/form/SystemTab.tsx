@@ -47,7 +47,7 @@ export default function SystemTab({
 
   return (
           <div className="space-y-8 animate-in fade-in duration-500">
-            <div className="flex flex-wrap items-center justify-between gap-4 p-6 rounded-2xl border border-primary/20 bg-primary-soft text-main">
+            <div className="flex flex-wrap items-center justify-between gap-4 p-6 rounded-2xl border border-primary/20 bg-primary-soft text-content">
               <div className="flex items-center gap-4">
                 <div className="h-12 w-12 shrink-0 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
                   <Fingerprint size={24} />
@@ -56,7 +56,7 @@ export default function SystemTab({
                   <div className="text-sm font-black uppercase tracking-widest">
                     {t("hr.loginAccount")}
                   </div>
-                  <div className="text-xs font-medium text-muted leading-relaxed">
+                  <div className="text-xs font-medium text-content-secondary leading-relaxed">
                     {t("hr.enablePermissions")}
                   </div>
                 </div>
@@ -71,7 +71,7 @@ export default function SystemTab({
             </div>
 
             {formData.hasLoginAccount && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 rounded-3xl border border-border bg-soft/50">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 rounded-3xl border border-line bg-sunken/50">
                 <div className="space-y-2">
                   <label className={FIELD_LABEL_CLASS} htmlFor="employee-username">
                     {t("hr.username")}
@@ -92,7 +92,7 @@ export default function SystemTab({
                   {usernameError ? (
                     <FieldError id="username-error">{usernameError}</FieldError>
                   ) : (
-                    <p className="text-[11px] font-bold text-muted">
+                    <p className="text-[11px] font-bold text-content-secondary">
                       {t("hr.usernameHint")}
                     </p>
                   )}
@@ -128,7 +128,7 @@ export default function SystemTab({
                           key={check.label}
                           className={cn(
                             "flex items-center gap-1.5 text-[11px] font-bold",
-                            check.met ? "text-success" : "text-muted",
+                            check.met ? "text-success" : "text-content-secondary",
                           )}
                         >
                           {check.met ? (

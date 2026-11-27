@@ -59,8 +59,8 @@ export const CartItemsList = ({
 
   return (
     <>
-      <div className="flex items-center justify-between border-b border-border/50 bg-soft/25 px-3 py-2">
-        <h2 className="flex items-center gap-1.5 text-xs font-black text-main">
+      <div className="flex items-center justify-between border-b border-line/50 bg-sunken/25 px-3 py-2">
+        <h2 className="flex items-center gap-1.5 text-xs font-black text-content">
           <ShoppingCart size={14} className="text-primary" />
           {t("cart.title")}
         </h2>
@@ -69,11 +69,11 @@ export const CartItemsList = ({
         </Badge>
       </div>
 
-      <div className="custom-scrollbar flex-1 space-y-1.5 overflow-y-auto bg-soft/20 p-2">
+      <div className="custom-scrollbar flex-1 space-y-1.5 overflow-y-auto bg-sunken/20 p-2">
         {cart.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center py-8 text-center opacity-50">
             <ShoppingBag size={30} className="mb-2 text-primary opacity-30" />
-            <p className="text-[10px] font-black uppercase tracking-widest text-main">
+            <p className="text-[10px] font-black uppercase tracking-widest text-content">
               {t("cart.empty")}
             </p>
           </div>
@@ -101,10 +101,10 @@ export const CartItemsList = ({
             return (
               <div
                 key={item.uid}
-                className={`rounded-xl border bg-card transition-colors ${
+                className={`rounded-xl border bg-raised transition-colors ${
                   missingBarber
                     ? "border-danger/40"
-                    : "border-border/50 hover:border-primary/30"
+                    : "border-line/50 hover:border-primary/30"
                 }`}
               >
                 <div className="flex items-start gap-2 p-2">
@@ -115,10 +115,10 @@ export const CartItemsList = ({
                   </span>
 
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-black leading-tight text-main">
+                    <p className="truncate text-xs font-black leading-tight text-content">
                       {item.name}
                     </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] font-bold text-muted">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] font-bold text-content-secondary">
                       <span>{typeLabel}</span>
                       {isService && item.durationMinutes ? (
                         <span className="inline-flex items-center gap-0.5">
@@ -156,7 +156,7 @@ export const CartItemsList = ({
                       type="button"
                       onClick={() => removeFromCart(item.uid)}
                       aria-label={t("cart.remove", { name: item.name })}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger/10 hover:text-danger touch-target"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-content-secondary transition-colors hover:bg-danger/10 hover:text-danger touch-target"
                     >
                       <Trash2 size={13} aria-hidden="true" />
                     </button>
@@ -164,14 +164,14 @@ export const CartItemsList = ({
                 </div>
 
                 {isStocked ? (
-                  <div className="flex items-center justify-between gap-2 border-t border-border/30 px-2 py-1.5">
-                    <div className="flex items-center gap-1 rounded-lg bg-soft p-0.5">
+                  <div className="flex items-center justify-between gap-2 border-t border-line/30 px-2 py-1.5">
+                    <div className="flex items-center gap-1 rounded-lg bg-sunken p-0.5">
                       <button
                         type="button"
                         onClick={() => updateCartItemQuantity(item.uid, -1)}
                         disabled={qty <= 1}
                         aria-label={t("cart.decrease_qty")}
-                        className="flex h-8 w-8 items-center justify-center rounded-md bg-card text-main transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40 touch-target"
+                        className="flex h-8 w-8 items-center justify-center rounded-md bg-raised text-content transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40 touch-target"
                       >
                         <Minus size={12} aria-hidden="true" />
                       </button>
@@ -183,12 +183,12 @@ export const CartItemsList = ({
                         onClick={() => updateCartItemQuantity(item.uid, 1)}
                         disabled={stock > 0 && qty >= stock}
                         aria-label={t("cart.increase_qty")}
-                        className="flex h-8 w-8 items-center justify-center rounded-md bg-card text-main transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40 touch-target"
+                        className="flex h-8 w-8 items-center justify-center rounded-md bg-raised text-content transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40 touch-target"
                       >
                         <Plus size={12} aria-hidden="true" />
                       </button>
                     </div>
-                    <span className="text-[9px] font-bold tabular-nums text-muted">
+                    <span className="text-[9px] font-bold tabular-nums text-content-secondary">
                       {t("cart.per_unit", { price: formatCurrency(item.price) })}
                     </span>
                   </div>
@@ -197,7 +197,7 @@ export const CartItemsList = ({
                     className={`flex items-center gap-1.5 border-t px-2 py-1.5 ${
                       missingBarber
                         ? "border-danger/20 bg-danger/5"
-                        : "border-border/30 bg-soft/20"
+                        : "border-line/30 bg-sunken/20"
                     }`}
                   >
                     <User
@@ -213,7 +213,7 @@ export const CartItemsList = ({
                     >
                       <SelectTrigger
                         aria-label={t("cart.pick_expert_for", { name: item.name })}
-                        className="h-8 flex-1 border-none bg-transparent px-1 text-[10px] font-black text-main"
+                        className="h-8 flex-1 border-none bg-transparent px-1 text-[10px] font-black text-content"
                       >
                         <SelectValue
                           placeholder={

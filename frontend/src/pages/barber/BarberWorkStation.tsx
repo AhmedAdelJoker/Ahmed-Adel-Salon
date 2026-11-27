@@ -71,7 +71,7 @@ const BarberWorkStation = () => {
           <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center animate-pulse">
             <Scissors size={32} className="text-primary" />
           </div>
-          <p className="text-muted font-bold">جاري تحميل محطة العمل...</p>
+          <p className="text-content-secondary font-bold">جاري تحميل محطة العمل...</p>
         </div>
       </div>
     );
@@ -106,16 +106,16 @@ const BarberWorkStation = () => {
       <div>
         <PageShell contained>
           <div className="text-center mb-8">
-            <h1 className="text-2xl font-black text-main mb-2">محطة العمل</h1>
-            <p className="text-muted">اختر حجزاً لبدء الخدمة</p>
+            <h1 className="text-2xl font-black text-content mb-2">محطة العمل</h1>
+            <p className="text-content-secondary">اختر حجزاً لبدء الخدمة</p>
           </div>
           {appointments.length === 0 ? (
-            <div className="text-center py-12 bg-white rounded-2xl border border-border shadow-sm">
-              <Clock size={48} className="mx-auto mb-4 text-muted" />
-              <p className="text-lg font-black text-main mb-2">
+            <div className="text-center py-12 bg-white rounded-2xl border border-line shadow-sm">
+              <Clock size={48} className="mx-auto mb-4 text-content-secondary" />
+              <p className="text-lg font-black text-content mb-2">
                 لا توجد مواعيد اليوم
               </p>
-              <p className="text-muted mb-6">
+              <p className="text-content-secondary mb-6">
                 عندما يتم حجز موعد لك، سيظهر هنا
               </p>
               <Button onClick={fetchAppointments} variant="outline">
@@ -128,16 +128,16 @@ const BarberWorkStation = () => {
                 <Button
                   key={apt.id}
                   onClick={() => setSearchParams({ appointmentId: apt.id })}
-                  className="w-full h-16 rounded-xl bg-white border border-border hover:border-primary hover:shadow-md transition-all text-right px-6 flex items-center gap-4"
+                  className="w-full h-16 rounded-xl bg-white border border-line hover:border-primary hover:shadow-md transition-all text-right px-6 flex items-center gap-4"
                 >
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <Clock size={20} />
                   </div>
                   <div className="flex-1 text-right">
-                    <p className="font-black text-main">
+                    <p className="font-black text-content">
                       {apt.customer?.name || apt.customer_name || "عميل"}
                     </p>
-                    <p className="text-sm text-muted flex items-center gap-2">
+                    <p className="text-sm text-content-secondary flex items-center gap-2">
                       <Calendar size={14} />
                       {apt.appointment_date
                         ? new Date(apt.appointment_date).toLocaleDateString(locale,
@@ -159,7 +159,7 @@ const BarberWorkStation = () => {
                     </Badge>
                     <ArrowLeft
                       size={20}
-                      className="text-muted hover:text-primary transition-colors"
+                      className="text-content-secondary hover:text-primary transition-colors"
                     />
                   </div>
                 </Button>
@@ -231,7 +231,7 @@ onComplete={() => setShowCompleteDialog(true)}
           </DialogHeader>
           <div className="p-5 space-y-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                 البشكيرش (اختياري)
               </label>
               <Input
@@ -239,7 +239,7 @@ onComplete={() => setShowCompleteDialog(true)}
                 value={tipAmount}
                 onChange={(e) => setTipAmount(e.target.value)}
                 placeholder="0"
-                className="h-10 rounded-xl bg-soft border-border font-bold text-center"
+                className="h-10 rounded-xl bg-sunken border-line font-bold text-center"
               />
             </div>
             <div className="p-3 rounded-xl bg-success/5 border border-success/20">

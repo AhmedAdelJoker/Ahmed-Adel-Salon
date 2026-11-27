@@ -36,7 +36,7 @@ export default function ReceptionToolbar({
       <div className="relative w-full lg:w-auto lg:flex-1 lg:max-w-md min-w-0">
         <Search
           size={16}
-          className="absolute right-4 top-1/2 -translate-y-1/2 text-muted"
+          className="absolute right-4 top-1/2 -translate-y-1/2 text-content-secondary"
         />
         <Input
           value={searchTerm}
@@ -48,7 +48,7 @@ export default function ReceptionToolbar({
         {searchTerm && (
           <button
             onClick={() => onSearchChange("")}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted hover:text-main transition-colors"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-content-secondary hover:text-content transition-colors"
             aria-label={t("board.toolbar_clear")}
           >
             <X size={14} />
@@ -58,7 +58,7 @@ export default function ReceptionToolbar({
 
       <div className="flex items-center gap-3 flex-wrap w-full lg:w-auto">
         <Select value={barberFilter} onValueChange={onBarberFilter}>
-          <SelectTrigger className="h-11 w-full lg:w-52 bg-soft border-border rounded-xl font-bold text-xs">
+          <SelectTrigger className="h-11 w-full lg:w-52 bg-sunken border-line rounded-xl font-bold text-xs">
             <SelectValue placeholder={t("board.toolbar_all_barbers")} />
           </SelectTrigger>
           <SelectContent>

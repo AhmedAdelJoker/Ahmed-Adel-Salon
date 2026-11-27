@@ -23,8 +23,8 @@ export const TYPOGRAPHY = {
   labelSm: "text-[10px] font-bold uppercase tracking-wide", // 10px (use sparingly)
 
   // Captions
-  caption: "text-[11px] font-bold text-muted", // 11px
-  captionSm: "text-[10px] font-bold text-muted", // 10px (use sparingly)
+  caption: "text-[11px] font-bold text-content-secondary", // 11px
+  captionSm: "text-[10px] font-bold text-content-secondary", // 10px (use sparingly)
 
   // Badges
   badgeLg: "text-xs font-black", // 12px
@@ -33,7 +33,7 @@ export const TYPOGRAPHY = {
 
   // Stats
   statValue: "text-3xl font-black tabular-nums", // 30px
-  statLabel: "text-xs font-bold text-muted uppercase", // 12px
+  statLabel: "text-xs font-bold text-content-secondary uppercase", // 12px
 
   // Buttons
   buttonLg: "text-sm font-bold", // 14px
@@ -44,10 +44,10 @@ export const TYPOGRAPHY = {
 // CSS class shortcuts for common patterns
 export const TEXT_CLASSES = {
   // Text colors
-  primary: "text-main",
-  secondary: "text-muted",
+  primary: "text-content",
+  secondary: "text-content-secondary",
   accent: "text-accent",
-  muted: "text-muted/70",
+  muted: "text-content-secondary/70",
 
   // Text alignment
   center: "text-center",

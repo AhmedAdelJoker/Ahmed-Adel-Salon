@@ -202,35 +202,35 @@ export default function MonthlyRegister({
   return (
     <div className="space-y-4">
       {/* Month navigator */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-3 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-raised p-3 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
             <CalendarDays size={20} />
           </div>
           <div>
-            <h3 className="text-sm font-black text-main">{t("attendance.registerMonthlyTitle")}</h3>
-            <p className="text-[10px] font-bold text-muted">{t("attendance.registerSubtitle")}</p>
+            <h3 className="text-sm font-black text-content">{t("attendance.registerMonthlyTitle")}</h3>
+            <p className="text-[10px] font-bold text-content-secondary">{t("attendance.registerSubtitle")}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => shiftMonth(-1)} aria-label={t("attendance.registerPrevMonth")} className="h-10 w-10 rounded-xl border border-border bg-soft text-muted transition-colors hover:text-main">
+          <button type="button" onClick={() => shiftMonth(-1)} aria-label={t("attendance.registerPrevMonth")} className="h-10 w-10 rounded-xl border border-line bg-sunken text-content-secondary transition-colors hover:text-content">
             <ChevronRight size={18} className="mx-auto rtl:rotate-180" />
           </button>
           <div className="min-w-[130px] text-center">
-            <p className="text-sm font-black capitalize text-main">{monthLabel}</p>
+            <p className="text-sm font-black capitalize text-content">{monthLabel}</p>
             {isCurrentMonth && (
               <button type="button" className="text-[9px] font-black text-primary hover:underline" onClick={() => setMonth({ y: now.getFullYear(), m: now.getMonth() + 1 })}>
                 {t("attendance.registerToday")}
               </button>
             )}
           </div>
-          <button type="button" onClick={() => shiftMonth(1)} aria-label={t("attendance.registerNextMonth")} className="h-10 w-10 rounded-xl border border-border bg-soft text-muted transition-colors hover:text-main">
+          <button type="button" onClick={() => shiftMonth(1)} aria-label={t("attendance.registerNextMonth")} className="h-10 w-10 rounded-xl border border-line bg-sunken text-content-secondary transition-colors hover:text-content">
             <ChevronLeft size={18} className="mx-auto rtl:rotate-180" />
           </button>
-          <button type="button" onClick={handleExportCsv} className="flex h-10 items-center gap-1.5 rounded-xl border border-border bg-soft px-3 text-[10px] font-black text-muted transition-colors hover:text-main" aria-label={t("attendance.registerExportCsv")}>
+          <button type="button" onClick={handleExportCsv} className="flex h-10 items-center gap-1.5 rounded-xl border border-line bg-sunken px-3 text-[10px] font-black text-content-secondary transition-colors hover:text-content" aria-label={t("attendance.registerExportCsv")}>
             <FileSpreadsheet size={14} /> {t("attendance.registerExportCsv")}
           </button>
-          <button type="button" onClick={handlePrint} className="flex h-10 items-center gap-1.5 rounded-xl border border-border bg-soft px-3 text-[10px] font-black text-muted transition-colors hover:text-main" aria-label={t("attendance.registerExportPdf")}>
+          <button type="button" onClick={handlePrint} className="flex h-10 items-center gap-1.5 rounded-xl border border-line bg-sunken px-3 text-[10px] font-black text-content-secondary transition-colors hover:text-content" aria-label={t("attendance.registerExportPdf")}>
             <Printer size={14} /> {t("attendance.registerExportPdf")}
           </button>
         </div>
@@ -246,19 +246,19 @@ export default function MonthlyRegister({
 
       {/* Days */}
       {loading ? (
-        <PremiumCard className="flex items-center justify-center rounded-2xl border border-border bg-card py-14">
+        <PremiumCard className="flex items-center justify-center rounded-2xl border border-line bg-raised py-14">
           <div className="h-6 w-6 animate-pulse rounded-full bg-primary/20" />
         </PremiumCard>
       ) : error ? (
-        <PremiumCard className="rounded-2xl border border-border bg-card p-6 text-center text-xs font-bold text-muted">
+        <PremiumCard className="rounded-2xl border border-line bg-raised p-6 text-center text-xs font-bold text-content-secondary">
           {error}
         </PremiumCard>
       ) : (data?.days.length ?? 0) === 0 ? (
-        <PremiumCard className="rounded-2xl border border-border bg-card py-14 text-center text-xs font-bold text-muted">
+        <PremiumCard className="rounded-2xl border border-line bg-raised py-14 text-center text-xs font-bold text-content-secondary">
           {t("attendance.archivePenaltiesEmpty")}
         </PremiumCard>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-line bg-raised shadow-sm">
           {data!.days.map((day) => {
             const isToday = day.date === new Date().toISOString().split("T")[0];
             const isOpen = openDay === day.date;
@@ -266,28 +266,28 @@ export default function MonthlyRegister({
             const dayNum = Number(day.date.slice(8, 10));
             const dim = day.closed || day.future;
             return (
-              <div key={day.date} className={cn("border-b border-border/50 last:border-0", isToday && "bg-primary-soft/30")}>
+              <div key={day.date} className={cn("border-b border-line/50 last:border-0", isToday && "bg-primary-soft/30")}>
                 <button
                   type="button"
                   onClick={() => setOpenDay(isOpen ? null : day.date)}
                   aria-expanded={isOpen}
-                  className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-soft/50"
+                  className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-sunken/50"
                 >
-                  <div className={cn("flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl border", dim ? "border-border bg-soft text-muted" : "border-primary/20 bg-primary-soft text-primary")}>
+                  <div className={cn("flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl border", dim ? "border-line bg-sunken text-content-secondary" : "border-primary/20 bg-primary-soft text-primary")}>
                     <span className="text-[8px] font-black uppercase leading-none opacity-70">{weekday.slice(0, 3)}</span>
                     <span className="text-sm font-black leading-none tabular-nums">{dayNum}</span>
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-[11px] font-black text-main">
+                      <p className="text-[11px] font-black text-content">
                         {new Intl.DateTimeFormat(locale || "ar-EG", { day: "numeric", month: "short" }).format(new Date(day.date + "T00:00:00"))}
                         {isToday && <span className="ms-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[8px] font-black text-primary-foreground">{t("attendance.registerToday")}</span>}
                       </p>
-                      {day.closed && <Badge variant="outline" className="h-5 rounded-full border-border px-2 text-[9px] font-black text-muted">{t("attendance.registerClosedDay")}</Badge>}
-                      {day.future && <Badge variant="outline" className="h-5 rounded-full border-border px-2 text-[9px] font-black text-muted">{t("attendance.registerFutureDay")}</Badge>}
+                      {day.closed && <Badge variant="outline" className="h-5 rounded-full border-line px-2 text-[9px] font-black text-content-secondary">{t("attendance.registerClosedDay")}</Badge>}
+                      {day.future && <Badge variant="outline" className="h-5 rounded-full border-line px-2 text-[9px] font-black text-content-secondary">{t("attendance.registerFutureDay")}</Badge>}
                     </div>
                     {!dim && (
-                      <p className="mt-1 flex flex-wrap items-center gap-2 text-[10px] font-bold text-muted">
+                      <p className="mt-1 flex flex-wrap items-center gap-2 text-[10px] font-bold text-content-secondary">
                         <span className="inline-flex items-center gap-1"><CheckCircle2 size={11} className="text-success" />{day.present} {t("attendance.registerPresent")}</span>
                         <span className="inline-flex items-center gap-1"><UserX size={11} className="text-danger" />{day.absent} {t("attendance.registerAbsent")}</span>
                         {day.late > 0 && <span className="inline-flex items-center gap-1"><Hourglass size={11} className="text-warning" />{day.late} {t("attendance.registerLate")}</span>}
@@ -301,23 +301,23 @@ export default function MonthlyRegister({
                         -{formatEmployeeMoney(day.penalty_amount, locale, language)}
                       </span>
                     )}
-                    {!dim && (isOpen ? <ChevronUp size={16} className="text-muted" /> : <ChevronDown size={16} className="text-muted" />)}
+                    {!dim && (isOpen ? <ChevronUp size={16} className="text-content-secondary" /> : <ChevronDown size={16} className="text-content-secondary" />)}
                   </div>
                 </button>
 
                 {isOpen && !dim && (
-                  <div className="border-t border-border/60 bg-soft/30 px-3 pb-3 pt-2">
+                  <div className="border-t border-line/60 bg-sunken/30 px-3 pb-3 pt-2">
                     <div className="mb-2 flex items-center justify-between px-1">
-                      <p className="text-[10px] font-black text-muted">{t("attendance.registerDayDetail", { date: new Intl.DateTimeFormat(locale || "ar-EG", { day: "numeric", month: "long", year: "numeric" }).format(new Date(day.date + "T00:00:00")) })}</p>
-                      <p className="text-[10px] font-bold tabular-nums text-muted">{day.scheduled} {t("attendance.registerScheduled")}</p>
+                      <p className="text-[10px] font-black text-content-secondary">{t("attendance.registerDayDetail", { date: new Intl.DateTimeFormat(locale || "ar-EG", { day: "numeric", month: "long", year: "numeric" }).format(new Date(day.date + "T00:00:00")) })}</p>
+                      <p className="text-[10px] font-bold tabular-nums text-content-secondary">{day.scheduled} {t("attendance.registerScheduled")}</p>
                     </div>
-                    <div className="overflow-hidden rounded-xl border border-border">
+                    <div className="overflow-hidden rounded-xl border border-line">
                       {day.rows.length === 0 ? (
-                        <p className="p-3 text-center text-[10px] font-bold text-muted">{t("attendance.archivePenaltiesEmpty")}</p>
+                        <p className="p-3 text-center text-[10px] font-bold text-content-secondary">{t("attendance.archivePenaltiesEmpty")}</p>
                       ) : (
                         <table className="min-w-full text-[11px]">
                           <thead>
-                            <tr className="border-b border-border bg-card text-[9px] font-black uppercase tracking-wider text-muted">
+                            <tr className="border-b border-line bg-raised text-[9px] font-black uppercase tracking-wider text-content-secondary">
                               <th className="px-2 py-1.5 text-start">{t("attendance.registerColEmployee")}</th>
                               <th className="px-2 py-1.5 text-start">{t("attendance.registerColStatus")}</th>
                               <th className="px-2 py-1.5 text-start">{t("attendance.registerColIn")}</th>
@@ -333,11 +333,11 @@ export default function MonthlyRegister({
                               const leave = row.state === "leave";
                               const timeFmt = (iso: string | null) => (iso ? new Intl.DateTimeFormat(locale || "ar-EG", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "—");
                               return (
-                                <tr key={row.employee_id} className="border-b border-border/40 bg-card last:border-0">
+                                <tr key={row.employee_id} className="border-b border-line/40 bg-raised last:border-0">
                                   <td className="px-2 py-1.5">
                                     <div className="flex items-center gap-2">
                                       <EmployeeAvatar name={row.employee_name} size="xs" shape="circle" />
-                                      <span className="truncate font-bold text-main">{row.employee_name}</span>
+                                      <span className="truncate font-bold text-content">{row.employee_name}</span>
                                     </div>
                                   </td>
                                   <td className="px-2 py-1.5">
@@ -358,13 +358,13 @@ export default function MonthlyRegister({
                                       {leave && t("attendance.onLeaveToday")}
                                     </span>
                                   </td>
-                                  <td className="px-2 py-1.5 tabular-nums text-muted">{timeFmt(row.in_time)}</td>
-                                  <td className="px-2 py-1.5 tabular-nums text-muted">{timeFmt(row.out_time)}</td>
+                                  <td className="px-2 py-1.5 tabular-nums text-content-secondary">{timeFmt(row.in_time)}</td>
+                                  <td className="px-2 py-1.5 tabular-nums text-content-secondary">{timeFmt(row.out_time)}</td>
                                   <td className="px-2 py-1.5 tabular-nums">
                                     {row.penalty_amount > 0 ? (
                                       <span className="font-black text-danger">{formatEmployeeMoney(row.penalty_amount, locale, language)}</span>
                                     ) : (
-                                      <span className="text-muted">—</span>
+                                      <span className="text-content-secondary">—</span>
                                     )}
                                   </td>
                                 </tr>

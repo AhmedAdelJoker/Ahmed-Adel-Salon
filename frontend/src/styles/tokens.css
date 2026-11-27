@@ -18,7 +18,7 @@
    Backwards compatibility
    -----------------------
    Section 7 re-declares every legacy token name (--primary,
-   --bg-main, --text-main, --border, --success …) on top of the
+   --bg-main, --text-content, --border, --success …) on top of the
    new semantics. That keeps all 70 existing pages rendering
    correctly while they are migrated to the v2 names one by one.
    ============================================================ */
@@ -629,16 +629,16 @@
 [data-theme="dark"] {
   /* ---- Surfaces ---- */
   --bg-main: var(--surface-canvas);
-  --bg-soft: var(--surface-sunken);
-  --bg-card: var(--surface-glass);
+  --bg-sunken: var(--surface-sunken);
+  --bg-raised: var(--surface-glass);
   --bg-elevated: var(--surface-raised);
   --bg-overlay: var(--surface-overlay);
   --bg-inset: var(--surface-inset);
   --inverse: var(--content-inverse);
 
   /* ---- Content ---- */
-  --text-main: var(--content-primary);
-  --text-muted: var(--content-secondary);
+  --text-content: var(--content-primary);
+  --text-content-secondary: var(--content-secondary);
   --text-soft: var(--content-tertiary);
   --text-inverse: var(--content-inverse);
   --muted: var(--content-secondary);

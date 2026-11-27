@@ -46,7 +46,7 @@ export function InvoicesPagination({
   if (totalCount === 0) return null;
 
   return (
-    <div className="border-t border-border/60 px-2 py-1.5">
+    <div className="border-t border-line/60 px-2 py-1.5">
       <Pagination
         paginator={paginator}
         onPageChange={onPageChange}

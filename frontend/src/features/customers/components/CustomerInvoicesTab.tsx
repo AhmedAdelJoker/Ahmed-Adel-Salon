@@ -38,24 +38,24 @@ export default function CustomerInvoicesTab({
                 message={t("invoices.emptyMessage")}
               />
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-border">
+              <div className="overflow-x-auto rounded-xl border border-line">
                 <table className="w-full min-w-[500px] text-end">
                   <thead>
-                    <tr className="border-b border-border bg-soft/50">
-                      <th className="px-3 py-2 text-[10px] font-black uppercase text-muted">
+                    <tr className="border-b border-line bg-sunken/50">
+                      <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary">
                         {t("invoices.tableInvoice")}
                       </th>
-                      <th className="px-3 py-2 text-[10px] font-black uppercase text-muted">
+                      <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary">
                         {t("invoices.tableDate")}
                       </th>
-                      <th className="px-3 py-2 text-[10px] font-black uppercase text-muted">
+                      <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary">
                         {t("invoices.tableAmount")}
                       </th>
-                      <th className="px-3 py-2 text-[10px] font-black uppercase text-muted">
+                      <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary">
                         {t("invoices.tableStatus")}
                       </th>
                       {onViewInvoice && (
-                        <th className="px-3 py-2 text-[10px] font-black uppercase text-muted">
+                        <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary">
                           <span className="sr-only">{t("invoices.actions")}</span>
                         </th>
                       )}
@@ -65,11 +65,11 @@ export default function CustomerInvoicesTab({
                     {invoices.map((inv) => {
                       const conf = getInvoiceStatusConfig(inv);
                       return (
-                        <tr key={inv.id} className="hover:bg-soft/30">
-                          <td className="px-3 py-2 text-xs font-black text-main">
+                        <tr key={inv.id} className="hover:bg-sunken/30">
+                          <td className="px-3 py-2 text-xs font-black text-content">
                             {inv.invoice_no || `#${inv.id}`}
                           </td>
-                          <td className="px-3 py-2 text-xs font-bold text-muted">
+                          <td className="px-3 py-2 text-xs font-bold text-content-secondary">
                             {new Date(inv.created_at).toLocaleDateString(
                               dateLocale,
                             )}

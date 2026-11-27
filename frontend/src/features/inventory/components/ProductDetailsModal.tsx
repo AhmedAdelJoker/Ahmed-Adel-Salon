@@ -135,7 +135,7 @@ export function ProductDetailsModal({
                 [t("inventory.modal.company"), viewProduct.company_name || "—"],
                 [t("inventory.modal.unitLabel"), `${unit.label} (${unit.shortLabel})`],
               ].map(([label, value]) => (
-                <div key={String(label)} className="rounded-2xl border border-line-subtle bg-sunken/50 p-3">
+                <div key={String(label)} className="rounded-2xl border border-line bg-sunken/50 p-3">
                   <div className="mb-1 text-[8px] font-black uppercase tracking-widest text-content-tertiary">{label}</div>
                   <div className="line-clamp-2 break-words text-xs font-black leading-snug text-content">{value}</div>
                 </div>

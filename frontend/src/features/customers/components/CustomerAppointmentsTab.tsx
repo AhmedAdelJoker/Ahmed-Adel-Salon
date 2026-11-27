@@ -83,7 +83,7 @@ export default function CustomerAppointmentsTab({
             return (
               <div
                 key={appt.id}
-                className="rounded-xl border bg-card p-3 shadow-soft sm:p-4"
+                className="rounded-xl border bg-raised p-3 shadow-soft sm:p-4"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -96,7 +96,7 @@ export default function CustomerAppointmentsTab({
                       <conf.icon size={14} className={conf.color} />
                     </div>
                     <div>
-                      <p className="text-sm font-black text-main">
+                      <p className="text-sm font-black text-content">
                         {new Date(
                           appt.appointment_date,
                         ).toLocaleDateString(dateLocale, {
@@ -105,7 +105,7 @@ export default function CustomerAppointmentsTab({
                           month: "short",
                         })}
                       </p>
-                      <p className="text-[9px] font-bold text-muted">
+                      <p className="text-[9px] font-bold text-content-secondary">
                         {formatTime12h(
                           String(
                             appt.appointment_time ||
@@ -145,7 +145,7 @@ export default function CustomerAppointmentsTab({
                     {appt.services.map((s, i) => (
                       <span
                         key={i}
-                        className="text-[8px] font-bold bg-soft px-1.5 py-0.5 rounded"
+                        className="text-[8px] font-bold bg-sunken px-1.5 py-0.5 rounded"
                       >
                         {s.service_name_snapshot ||
                           s.service_name ||

@@ -38,10 +38,10 @@ const POSBottomNav = ({
         aria-label={t("nav.label")}
       >
         <div className="mx-auto max-w-xl">
-          {/* bg-card (no backdrop-blur): the bottom bar is a persistent
+          {/* bg-raised (no backdrop-blur): the bottom bar is a persistent
               surface on the mobile till; at 95% opacity the blur was visually
               a no-op while costing compositor time every frame. */}
-          <div className="overflow-hidden rounded-t-[1.75rem] border border-border bg-card shadow-premium">
+          <div className="overflow-hidden rounded-t-[1.75rem] border border-line bg-raised shadow-premium">
             <div className="grid grid-cols-3 gap-1 p-1.5">
               {TABS.map((tab) => {
                 const isActive = activeView === tab.id;
@@ -71,7 +71,7 @@ const POSBottomNav = ({
                       "relative flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 transition-colors touch-target",
                       isActive
                         ? "bg-primary/10 text-primary"
-                        : "text-muted hover:bg-soft hover:text-main",
+                        : "text-content-secondary hover:bg-sunken hover:text-content",
                     )}
                     style={{ minHeight: "56px" }}
                   >

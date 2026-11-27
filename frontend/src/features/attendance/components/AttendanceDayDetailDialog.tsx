@@ -65,12 +65,12 @@ export function AttendanceDayDetailDialog({ open, day, employees, t, onClose }: 
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-3xl rounded-[2rem] border-0 bg-card p-0 shadow-[0_60px_120px_-30px_rgba(0,0,0,0.3)]">
-        <DialogHeader className="p-5 pb-3 border-b border-border/50 bg-gradient-to-br from-primary/10 to-card">
+      <DialogContent className="max-w-3xl rounded-[2rem] border-0 bg-raised p-0 shadow-[0_60px_120px_-30px_rgba(0,0,0,0.3)]">
+        <DialogHeader className="p-5 pb-3 border-b border-line/50 bg-gradient-to-br from-primary/10 to-card">
           <DialogTitle className="text-xl font-black">{t("attendance.dayDetailTitle", { date: day.date })}</DialogTitle>
-          <DialogDescription className="text-sm font-bold text-muted">{t("attendance.dayDetailSubtitle")}</DialogDescription>
+          <DialogDescription className="text-sm font-bold text-content-secondary">{t("attendance.dayDetailSubtitle")}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-wrap gap-2 px-5 py-3 border-b border-border/50 bg-soft/40">
+        <div className="flex flex-wrap gap-2 px-5 py-3 border-b border-line/50 bg-sunken/40">
           <Badge variant="outline" className="rounded-full text-[9px] font-black">
             {day.workingHours?.is_open === false ? t("attendance.dayOff") : t("attendance.dayDetailOpen")}
           </Badge>
@@ -87,8 +87,8 @@ export function AttendanceDayDetailDialog({ open, day, employees, t, onClose }: 
         <div className="max-h-[60vh] overflow-y-auto divide-y divide-border/40">
           {rows.length === 0 ? (
             <div className="p-12 text-center">
-              <Info className="mx-auto h-10 w-10 text-muted/30" />
-              <p className="mt-3 text-sm font-black text-muted">{t("attendance.noLogs")}</p>
+              <Info className="mx-auto h-10 w-10 text-content-secondary/30" />
+              <p className="mt-3 text-sm font-black text-content-secondary">{t("attendance.noLogs")}</p>
             </div>
           ) : (
             rows.map(({ emp, logs }, i) => {
@@ -100,14 +100,14 @@ export function AttendanceDayDetailDialog({ open, day, employees, t, onClose }: 
               return (
                 <div
                   key={emp.id}
-                  className={cn("p-3 sm:p-4 flex flex-col gap-2", present ? "bg-card" : "bg-muted/10 opacity-60")}
+                  className={cn("p-3 sm:p-4 flex flex-col gap-2", present ? "bg-raised" : "bg-muted/10 opacity-60")}
                 >
                   <div className="flex flex-wrap items-center gap-3">
                     <span className={cn(
                       "h-7 w-7 flex items-center justify-center rounded-lg text-white text-[10px] font-black",
                       present ? "bg-primary" : "bg-border",
                     )}>{String(emp.full_name).slice(0, 1).toUpperCase()}</span>
-                    <span className="font-black text-main">{emp.full_name}</span>
+                    <span className="font-black text-content">{emp.full_name}</span>
                     {present ? (
                       <Badge variant="success" className="rounded-full text-[9px] font-black">{t("attendance.statusIn")}</Badge>
                     ) : (
@@ -125,16 +125,16 @@ export function AttendanceDayDetailDialog({ open, day, employees, t, onClose }: 
                     )}
                   </div>
                   {present && (
-                    <div className="space-y-1 rounded-xl border border-border bg-soft px-3 py-2">
+                    <div className="space-y-1 rounded-xl border border-line bg-sunken px-3 py-2">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="flex items-center gap-1.5 text-muted"><Clock size={11} /> {t("attendance.entryTime")}</span>
-                        <span className="text-main font-black tabular-nums">{formatTime(e?.created_at, locale)}</span>
+                        <span className="flex items-center gap-1.5 text-content-secondary"><Clock size={11} /> {t("attendance.entryTime")}</span>
+                        <span className="text-content font-black tabular-nums">{formatTime(e?.created_at, locale)}</span>
                       </div>
                       <div className="flex items-center justify-between text-xs">
-                        <span className="flex items-center gap-1.5 text-muted"><Clock size={11} /> {t("attendance.exitTime")}</span>
-                        <span className="text-main font-black tabular-nums">{formatTime(x?.created_at, locale)}</span>
+                        <span className="flex items-center gap-1.5 text-content-secondary"><Clock size={11} /> {t("attendance.exitTime")}</span>
+                        <span className="text-content font-black tabular-nums">{formatTime(x?.created_at, locale)}</span>
                       </div>
-                      <div className="text-[10px] font-bold text-muted">
+                      <div className="text-[10px] font-bold text-content-secondary">
                         {t("attendance.duration", { text: formatDuration(e?.created_at, x?.created_at) })}
                         {logs.slice(0, 5).map((l) => ` · ${formatTime(l.created_at, locale)} ${statusLabel(l.status, t)}`).join(" / ")}
                       </div>

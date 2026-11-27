@@ -76,10 +76,10 @@ const POSStartPanel = () => {
           </Badge>
 
           <div className="space-y-1.5">
-            <h2 className="text-xl font-black leading-tight tracking-tight text-main sm:text-2xl">
+            <h2 className="text-xl font-black leading-tight tracking-tight text-content sm:text-2xl">
               {t("start.products_title")}
             </h2>
-            <p className="max-w-xl text-[11px] font-bold leading-relaxed text-muted">
+            <p className="max-w-xl text-[11px] font-bold leading-relaxed text-content-secondary">
               {t("start.products_desc")}
             </p>
           </div>
@@ -88,7 +88,7 @@ const POSStartPanel = () => {
             {guarantees.map((label) => (
               <span
                 key={label}
-                className="inline-flex items-center gap-1 rounded-lg border border-border/60 bg-card/80 px-2 py-1 text-[9px] font-black text-muted"
+                className="inline-flex items-center gap-1 rounded-lg border border-line/60 bg-raised/80 px-2 py-1 text-[9px] font-black text-content-secondary"
               >
                 <Check size={10} className="text-success" aria-hidden="true" />
                 {label}
@@ -117,13 +117,13 @@ const POSStartPanel = () => {
             {stats.map((stat) => (
               <div
                 key={stat.id}
-                className="rounded-xl border border-border/50 bg-card/70 px-2.5 py-2"
+                className="rounded-xl border border-line/50 bg-raised/70 px-2.5 py-2"
               >
-                <dt className="flex items-center gap-1 text-[9px] font-black text-muted">
+                <dt className="flex items-center gap-1 text-[9px] font-black text-content-secondary">
                   <stat.icon size={10} aria-hidden="true" />
                   <span className="truncate">{stat.label}</span>
                 </dt>
-                <dd className="mt-0.5 text-lg font-black tabular-nums leading-none text-main">
+                <dd className="mt-0.5 text-lg font-black tabular-nums leading-none text-content">
                   {stat.value}
                 </dd>
               </div>
@@ -133,18 +133,18 @@ const POSStartPanel = () => {
       </section>
 
       {/* Quick Sale — walk-in service sale with no appointment. */}
-      <section className="rounded-2xl border border-border/60 bg-soft/25 p-4">
+      <section className="rounded-2xl border border-line/60 bg-sunken/25 p-4">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card text-primary shadow-sm">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-raised text-primary shadow-sm">
             <Plus size={18} aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <h3 className="text-sm font-black text-main">
+              <h3 className="text-sm font-black text-content">
                 {t("quick_sale.title")}
               </h3>
             </div>
-            <p className="mt-1 text-[10px] font-bold leading-relaxed text-muted">
+            <p className="mt-1 text-[10px] font-bold leading-relaxed text-content-secondary">
               {t("quick_sale.desc")}
             </p>
             <button
@@ -162,14 +162,14 @@ const POSStartPanel = () => {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-border/60 bg-soft/25 p-4">
+      <section className="rounded-2xl border border-line/60 bg-sunken/25 p-4">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-card text-primary shadow-sm">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-raised text-primary shadow-sm">
             <CalendarClock size={18} aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <h3 className="text-sm font-black text-main">
+              <h3 className="text-sm font-black text-content">
                 {t("start.sessions_title")}
               </h3>
               {readyAppointments.length > 0 && (
@@ -178,10 +178,10 @@ const POSStartPanel = () => {
                 </Badge>
               )}
             </div>
-            <p className="mt-1 text-[10px] font-bold leading-relaxed text-muted">
+            <p className="mt-1 text-[10px] font-bold leading-relaxed text-content-secondary">
               {t("start.sessions_desc")}
             </p>
-            <p className="mt-2 text-[10px] font-bold leading-relaxed text-muted/80">
+            <p className="mt-2 text-[10px] font-bold leading-relaxed text-content-secondary/80">
               {t("start.sessions_hint")}
             </p>
           </div>

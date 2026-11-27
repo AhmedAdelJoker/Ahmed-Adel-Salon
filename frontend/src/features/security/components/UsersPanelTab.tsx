@@ -38,33 +38,33 @@ export interface UsersPanelTabProps {
 
 export default function UsersPanelTab({ users, searchTerm, setSearchTerm }: UsersPanelTabProps) {
   return (
-    <Card className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm  ">
-      <div className="flex flex-col gap-4 border-b border-border p-5  md:flex-row md:items-center md:justify-between">
+    <Card className="overflow-hidden rounded-3xl border border-line bg-raised shadow-sm  ">
+      <div className="flex flex-col gap-4 border-b border-line p-5  md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 className="text-xl font-black text-main">
+          <h2 className="text-xl font-black text-content">
             المستخدمون والأدوار
           </h2>
-          <p className="mt-1 text-xs font-bold text-muted">
+          <p className="mt-1 text-xs font-bold text-content-secondary">
             مراجعة الحسابات النشطة ومستويات الوصول.
           </p>
         </div>
         <div className="relative w-full md:w-80">
           <Search
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-muted"
+            className="absolute right-4 top-1/2 -translate-y-1/2 text-content-secondary"
             size={18}
           />
           <Input
             value={searchTerm || ""}
             onChange={(event) => setSearchTerm(event.target.value)}
             placeholder="بحث عن مستخدم أو دور..."
-            className="h-11 pe-11 bg-soft border-border focus:bg-card"
+            className="h-11 pe-11 bg-sunken border-line focus:bg-raised"
           />
         </div>
       </div>
       <div className="overflow-x-auto custom-scrollbar">
         <Table>
           <TableHeader>
-            <TableRow className="bg-soft/50 text-[10px] font-black uppercase tracking-widest text-muted">
+            <TableRow className="bg-sunken/50 text-[10px] font-black uppercase tracking-widest text-content-secondary">
               <TableHead className="px-4 py-3">المستخدم</TableHead>
               <TableHead className="px-4 py-3">الدور</TableHead>
               <TableHead className="px-4 py-3">الحالة</TableHead>
@@ -75,13 +75,13 @@ export default function UsersPanelTab({ users, searchTerm, setSearchTerm }: User
             {users.map((user) => {
               const role = getRole(user);
               return (
-                <TableRow key={String(getId(user) || user.username || user.email || Math.random())} className="hover:bg-soft/30">
+                <TableRow key={String(getId(user) || user.username || user.email || Math.random())} className="hover:bg-sunken/30">
                   <TableCell>
                     <div>
-                      <p className="font-black text-main">
+                      <p className="font-black text-content">
                         {getUserName(user)}
                       </p>
-                      <p className="text-xs font-bold text-muted">
+                      <p className="text-xs font-bold text-content-secondary">
                         {String(user?.email || user?.username || "---")}
                       </p>
                     </div>
@@ -102,7 +102,7 @@ export default function UsersPanelTab({ users, searchTerm, setSearchTerm }: User
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs text-muted">
+                  <TableCell className="text-xs text-content-secondary">
                     {formatDate((user?.updated_at || user?.created_at) as string | null | undefined)}
                   </TableCell>
                 </TableRow>

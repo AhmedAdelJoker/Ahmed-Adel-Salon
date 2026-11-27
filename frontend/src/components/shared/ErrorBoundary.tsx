@@ -49,10 +49,10 @@ export class ErrorBoundary extends Component<SharedErrorBoundaryProps, SharedErr
           <div className="bg-rose-50 dark:bg-rose-950/20 p-8 rounded-[3rem] border border-rose-200 dark:border-rose-800/30 shadow-lg mb-8">
             <AlertTriangle size={64} className="text-rose-400" />
           </div>
-          <h2 className="text-2xl font-black text-main mb-3">
+          <h2 className="text-2xl font-black text-content mb-3">
             حدث خطأ غير متوقع
           </h2>
-          <p className="text-muted font-bold max-w-md mb-1">
+          <p className="text-content-secondary font-bold max-w-md mb-1">
             نعتذر عن هذا الخطأ. يمكنك تحديث الصفحة للمحاولة مرة أخرى.
           </p>
           {this.state.error?.message && (

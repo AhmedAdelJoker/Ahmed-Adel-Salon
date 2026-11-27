@@ -25,7 +25,7 @@ export default function ArchiveView({
         icon={History}
         badge={t("attendance.archiveBadge")}
         actions={
-          <p className="max-w-[280px] text-[10px] font-semibold leading-relaxed text-muted">
+          <p className="max-w-[280px] text-[10px] font-semibold leading-relaxed text-content-secondary">
             {t("attendance.archiveMonthlyNote")}
           </p>
         }

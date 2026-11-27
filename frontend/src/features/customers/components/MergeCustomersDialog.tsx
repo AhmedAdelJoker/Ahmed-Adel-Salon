@@ -122,37 +122,37 @@ export default function MergeCustomersDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl rounded-2xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader className="p-5 pb-3 border-b border-border/40">
+        <DialogHeader className="p-5 pb-3 border-b border-line/40">
           <DialogTitle className="text-base font-black flex items-center gap-2">
             <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
               <GitMerge size={14} className="text-primary" />
             </div>
             {t("mergeDialog.title")}
           </DialogTitle>
-          <DialogDescription className="text-[10px] text-muted">
+          <DialogDescription className="text-[10px] text-content-secondary">
             {t("mergeDialog.subtitle")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="p-5 space-y-3">
           {loading ? (
-            <div className="flex items-center justify-center py-10 gap-2 text-muted">
+            <div className="flex items-center justify-center py-10 gap-2 text-content-secondary">
               <Loader2 size={16} className="animate-spin" />
               <span className="text-xs font-bold">{t("mergeDialog.loading")}</span>
             </div>
           ) : groups.length === 0 ? (
-            <p className="text-xs font-bold text-muted text-center py-10">
+            <p className="text-xs font-bold text-content-secondary text-center py-10">
               {t("mergeDialog.noDuplicates")}
             </p>
           ) : (
             groups.map((group) => (
               <div
                 key={group.phone}
-                className="rounded-xl border border-border bg-soft/40 p-3"
+                className="rounded-xl border border-line bg-sunken/40 p-3"
               >
                 <div className="flex items-center justify-between mb-2">
                   <span
-                    className="text-[10px] font-black text-muted"
+                    className="text-[10px] font-black text-content-secondary"
                     dir="ltr"
                   >
                     {group.phone}
@@ -180,10 +180,10 @@ export default function MergeCustomersDialog({
                       <label
                         key={customer.customer_id}
                         className={cn(
-                          "flex items-center gap-3 rounded-lg border bg-card p-2.5 cursor-pointer transition-colors",
+                          "flex items-center gap-3 rounded-lg border bg-raised p-2.5 cursor-pointer transition-colors",
                           isTarget
                             ? "border-primary/50"
-                            : "border-border/60 hover:border-primary/30",
+                            : "border-line/60 hover:border-primary/30",
                         )}
                       >
                         <input
@@ -205,7 +205,7 @@ export default function MergeCustomersDialog({
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-black text-main truncate">
+                            <span className="text-xs font-black text-content truncate">
                               {customer.first_name} {customer.last_name}
                             </span>
                             <span
@@ -218,7 +218,7 @@ export default function MergeCustomersDialog({
                               <tier.icon size={9} /> {t(tier.label)}
                             </span>
                           </div>
-                          <p className="text-[9px] font-bold text-muted">
+                          <p className="text-[9px] font-bold text-content-secondary">
                             #{customer.customer_id} • {customer.visits_count}{" "}
                             {t("overview.visits")} •{" "}
                             {formatCurrency(customer.lifetime_spend)}
@@ -238,7 +238,7 @@ export default function MergeCustomersDialog({
           )}
         </div>
 
-        <DialogFooter className="p-5 pt-3 border-t border-border/40">
+        <DialogFooter className="p-5 pt-3 border-t border-line/40">
           <Button
             variant="outline"
             onClick={() => loadGroups()}

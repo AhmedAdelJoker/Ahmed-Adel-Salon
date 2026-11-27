@@ -117,7 +117,7 @@ const POSLayout = () => {
       <PageShell fixed className="flex h-[60vh] items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-primary">
           <RefreshCw className="h-10 w-10 animate-spin" />
-          <p className="text-sm font-bold uppercase tracking-widest text-muted">
+          <p className="text-sm font-bold uppercase tracking-widest text-content-secondary">
             {t("boot.activating")}
           </p>
         </div>
@@ -180,7 +180,7 @@ const POSLayout = () => {
                   type="button"
                   onClick={() => void replay()}
                   disabled={replaying || isOffline}
-                  className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-warning/30 bg-soft px-3 text-[11px] font-black transition-all hover:bg-soft/70 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-warning/30 bg-sunken px-3 text-[11px] font-black transition-all hover:bg-sunken/70 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {replaying ? (
                     <RefreshCw size={13} className="animate-spin" />
@@ -208,7 +208,7 @@ const POSLayout = () => {
             mobileView !== "ops" && "hidden",
           )}
         >
-          <Card className="flex h-full min-h-0 flex-col overflow-hidden border-border/60 bg-card p-3 shadow-sm">
+          <Card className="flex h-full min-h-0 flex-col overflow-hidden border-line/60 bg-raised p-3 shadow-sm">
             <SessionsQueue />
           </Card>
         </aside>
@@ -220,7 +220,7 @@ const POSLayout = () => {
             mobileView !== "items" && "hidden lg:block",
           )}
         >
-          <Card className="flex h-full min-h-0 flex-col overflow-hidden border-border/60 bg-card p-3 shadow-sm">
+          <Card className="flex h-full min-h-0 flex-col overflow-hidden border-line/60 bg-raised p-3 shadow-sm">
             {saleMode === "idle" ? <POSStartPanel /> : <ItemSelection />}
           </Card>
         </section>

@@ -30,9 +30,9 @@ export const BarberSelector = ({
 }: BarberSelectorProps) => {
   const { t } = useTranslation("pos");
   return (
-    <Card className="p-3 space-y-2 bg-card border-border/50 shadow-sm shrink-0">
+    <Card className="p-3 space-y-2 bg-raised border-line/50 shadow-sm shrink-0">
       <div className="flex justify-between items-center">
-        <label className="text-[10px] font-black uppercase text-muted flex items-center gap-1">
+        <label className="text-[10px] font-black uppercase text-content-secondary flex items-center gap-1">
           <Zap size={12} /> {t("barber.default_label")}
         </label>
         <Button
@@ -47,7 +47,7 @@ export const BarberSelector = ({
       </div>
       <Select value={selectedBarberId} onValueChange={setSelectedBarberId}>
         <SelectTrigger
-          className="h-12 rounded-xl bg-soft/50 border-none font-bold text-xs touch-target"
+          className="h-12 rounded-xl bg-sunken/50 border-none font-bold text-xs touch-target"
           aria-label={t("barber.select_ph")}
         >
           <SelectValue placeholder={t("barber.select_ph")} />

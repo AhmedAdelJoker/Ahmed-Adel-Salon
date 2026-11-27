@@ -110,7 +110,7 @@ export function EmployeePhoto({
   const isActivatable = Boolean(onActivate);
   const isDisabled = !isActivatable && !canEnlarge;
   const frameClass = cn(
-    "grid place-items-center overflow-hidden border border-border bg-soft font-black text-accent shadow-sm transition",
+    "grid place-items-center overflow-hidden border border-line bg-sunken font-black text-accent shadow-sm transition",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2",
     "disabled:cursor-default disabled:opacity-100",
     SIZE_CLASSES[size],
@@ -173,16 +173,16 @@ export function EmployeePhoto({
         <Dialog open={enlarged} onOpenChange={setEnlarged}>
           <DialogContent className="max-w-md rounded-3xl">
             <DialogHeader>
-              <DialogTitle className="text-right font-black text-main">
+              <DialogTitle className="text-right font-black text-content">
                 {name ?? "صورة الموظف"}
               </DialogTitle>
               {role && (
-                <p className="text-[11px] font-bold text-muted">{role}</p>
+                <p className="text-[11px] font-bold text-content-secondary">{role}</p>
               )}
             </DialogHeader>
             <div
               className={cn(
-                "grid aspect-square w-full place-items-center overflow-hidden border border-border bg-soft",
+                "grid aspect-square w-full place-items-center overflow-hidden border border-line bg-sunken",
                 SHAPE_CLASSES[shape],
               )}
             >

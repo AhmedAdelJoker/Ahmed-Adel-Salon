@@ -151,9 +151,9 @@ export function InvoicesToolbar({
   }));
 
   return (
-    <div className="rounded-3xl border border-border/70 bg-card p-3 shadow-soft sm:p-4">
+    <div className="rounded-3xl border border-line/70 bg-raised p-3 shadow-soft sm:p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl bg-soft/80 p-1">
+        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl bg-sunken/80 p-1">
           {PRESETS.map((preset) => (
             <button
               key={preset.key}
@@ -164,7 +164,7 @@ export function InvoicesToolbar({
                 "h-8 shrink-0 whitespace-nowrap rounded-xl px-3 text-[11px] font-black transition-colors sm:px-4",
                 timePreset === preset.key
                   ? "bg-primary text-white shadow-sm"
-                  : "text-muted hover:bg-card hover:text-main",
+                  : "text-content-secondary hover:bg-raised hover:text-content",
               )}
             >
               {t(`toolbar.${preset.labelKey}`)}
@@ -180,16 +180,16 @@ export function InvoicesToolbar({
             >
               <CalendarDays size={14} className="ms-1" />
               {shortDate(fromDate)} — {shortDate(toDate)}
-              <ChevronDown size={13} className="ms-1 text-muted" />
+              <ChevronDown size={13} className="ms-1 text-content-secondary" />
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-[300px] p-4" align="start">
-            <p className="mb-3 text-[10px] font-black uppercase tracking-widest text-muted">
+            <p className="mb-3 text-[10px] font-black uppercase tracking-widest text-content-secondary">
               {t("toolbar.customRange")}
             </p>
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1">
-                <span className="text-[10px] font-bold text-muted">
+                <span className="text-[10px] font-bold text-content-secondary">
                   {t("toolbar.from")}
                 </span>
                 <Input
@@ -200,7 +200,7 @@ export function InvoicesToolbar({
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[10px] font-bold text-muted">
+                <span className="text-[10px] font-bold text-content-secondary">
                   {t("toolbar.to")}
                 </span>
                 <Input
@@ -270,14 +270,14 @@ export function InvoicesToolbar({
         <div className="relative min-w-0 flex-1">
           <Search
             size={15}
-            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted/60"
+            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-content-secondary/60"
           />
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("toolbar.searchPlaceholder")}
             aria-label={t("toolbar.searchPlaceholder")}
-            className="h-10 w-full border-border/70 bg-soft/50 ps-9 pe-9 text-sm focus-visible:bg-card sm:h-11"
+            className="h-10 w-full border-line/70 bg-sunken/50 ps-9 pe-9 text-sm focus-visible:bg-raised sm:h-11"
           />
           {searchPending && (
             <Loader2
@@ -290,7 +290,7 @@ export function InvoicesToolbar({
               type="button"
               aria-label={t("toolbar.clearSearch")}
               onClick={() => setQuery("")}
-              className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted hover:bg-soft hover:text-main"
+              className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-content-secondary hover:bg-sunken hover:text-content"
             >
               <X size={13} />
             </button>
@@ -366,8 +366,8 @@ export function InvoicesToolbar({
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-52 p-2" side="bottom" align="end">
-            <div className="flex items-center justify-between border-b border-border px-2 py-1.5">
-              <p className="text-[10px] font-black uppercase tracking-widest text-muted">
+            <div className="flex items-center justify-between border-b border-line px-2 py-1.5">
+              <p className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
                 {t("toolbar.columns")}
               </p>
               <Button
@@ -384,15 +384,15 @@ export function InvoicesToolbar({
               {COLUMN_KEYS.map((key) => (
                 <label
                   key={key}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-soft"
+                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-sunken"
                 >
                   <input
                     type="checkbox"
                     checked={Boolean(visibleColumns[key])}
                     onChange={() => toggleColumn(key)}
-                    className="h-3.5 w-3.5 rounded border-border text-primary focus:ring-primary"
+                    className="h-3.5 w-3.5 rounded border-line text-primary focus:ring-primary"
                   />
-                  <span className="text-xs font-bold text-main">
+                  <span className="text-xs font-bold text-content">
                     {t(`columns.${key}`)}
                   </span>
                 </label>
@@ -492,7 +492,7 @@ export function InvoicesToolbar({
           <button
             type="button"
             onClick={resetFilters}
-            className="ms-1 text-[10px] font-black text-muted underline-offset-4 hover:text-danger hover:underline"
+            className="ms-1 text-[10px] font-black text-content-secondary underline-offset-4 hover:text-danger hover:underline"
           >
             {t("toolbar.clearFilters")}
           </button>

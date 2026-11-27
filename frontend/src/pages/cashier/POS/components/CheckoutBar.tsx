@@ -342,10 +342,10 @@ const CheckoutBar = () => {
 
       <CustomerCard />
 
-      {/* bg-card (no backdrop-blur): this card stays mounted all day behind
+      {/* bg-raised (no backdrop-blur): this card stays mounted all day behind
           near-opaque backgrounds where the blur was a visual no-op but a
           constant compositor cost on weak iGPUs. */}
-      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden border-border/50 bg-card shadow-sm">
+      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden border-line/50 bg-raised shadow-sm">
         <CartItemsList
           cart={cart}
           barbers={barbers}

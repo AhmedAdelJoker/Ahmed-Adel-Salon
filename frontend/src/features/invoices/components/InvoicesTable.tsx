@@ -136,7 +136,7 @@ function SortLabel({
       onClick={() => onSort(sortKey)}
       aria-label={t("table.sortBy", { column: label })}
       className={cn(
-        "inline-flex w-full items-center gap-1 rounded-md text-[11px] font-black text-muted transition-colors hover:text-main",
+        "inline-flex w-full items-center gap-1 rounded-md text-[11px] font-black text-content-secondary transition-colors hover:text-content",
         align === "end" ? "justify-end" : "justify-start",
       )}
     >
@@ -234,31 +234,31 @@ function LoadingSkeleton() {
             className="grid grid-cols-[150px_1fr_110px_110px_90px_120px_44px] items-center gap-3 rounded-xl px-3 py-2.5"
             aria-hidden="true"
           >
-            <div className="h-3 w-24 animate-pulse rounded bg-soft" />
+            <div className="h-3 w-24 animate-pulse rounded bg-sunken" />
             <div className="space-y-1.5">
-              <div className="h-3 w-40 animate-pulse rounded bg-soft" />
-              <div className="h-2 w-24 animate-pulse rounded bg-soft" />
+              <div className="h-3 w-40 animate-pulse rounded bg-sunken" />
+              <div className="h-2 w-24 animate-pulse rounded bg-sunken" />
             </div>
-            <div className="h-3 w-16 animate-pulse rounded bg-soft" />
-            <div className="h-5 w-16 animate-pulse rounded bg-soft" />
-            <div className="h-5 w-14 animate-pulse rounded bg-soft" />
-            <div className="ms-auto h-4 w-20 animate-pulse rounded bg-soft" />
-            <div className="h-7 w-7 animate-pulse rounded-lg bg-soft" />
+            <div className="h-3 w-16 animate-pulse rounded bg-sunken" />
+            <div className="h-5 w-16 animate-pulse rounded bg-sunken" />
+            <div className="h-5 w-14 animate-pulse rounded bg-sunken" />
+            <div className="ms-auto h-4 w-20 animate-pulse rounded bg-sunken" />
+            <div className="h-7 w-7 animate-pulse rounded-lg bg-sunken" />
           </div>
         ))}
       </div>
       <div className="space-y-2 p-3 lg:hidden">
         {[1, 2, 3, 4].map((row) => (
-          <div key={row} className="rounded-2xl border border-border/50 p-3" aria-hidden="true">
+          <div key={row} className="rounded-2xl border border-line/50 p-3" aria-hidden="true">
             <div className="flex items-center justify-between gap-3">
               <div className="space-y-2">
-                <div className="h-2.5 w-28 animate-pulse rounded bg-soft" />
-                <div className="h-3.5 w-36 animate-pulse rounded bg-soft" />
-                <div className="h-2 w-24 animate-pulse rounded bg-soft" />
+                <div className="h-2.5 w-28 animate-pulse rounded bg-sunken" />
+                <div className="h-3.5 w-36 animate-pulse rounded bg-sunken" />
+                <div className="h-2 w-24 animate-pulse rounded bg-sunken" />
               </div>
               <div className="space-y-2">
-                <div className="ms-auto h-4 w-20 animate-pulse rounded bg-soft" />
-                <div className="ms-auto h-2.5 w-24 animate-pulse rounded bg-soft" />
+                <div className="ms-auto h-4 w-20 animate-pulse rounded bg-sunken" />
+                <div className="ms-auto h-2.5 w-24 animate-pulse rounded bg-sunken" />
               </div>
             </div>
           </div>
@@ -303,8 +303,8 @@ export function InvoicesTable({
           <AlertTriangle size={24} />
         </div>
         <div>
-          <p className="text-base font-black text-main">{t("table.errorTitle")}</p>
-          <p className="mt-1 max-w-sm text-xs font-bold text-muted">{error}</p>
+          <p className="text-base font-black text-content">{t("table.errorTitle")}</p>
+          <p className="mt-1 max-w-sm text-xs font-bold text-content-secondary">{error}</p>
         </div>
         {onRetry && (
           <Button variant="outline" className="h-9 rounded-xl" onClick={onRetry}>
@@ -318,14 +318,14 @@ export function InvoicesTable({
   if (filteredInvoices.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 px-4 py-16 text-center sm:py-20">
-        <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-soft text-muted">
+        <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-sunken text-content-secondary">
           <FileText size={28} />
         </div>
         <div>
-          <p className="text-base font-black text-main">
+          <p className="text-base font-black text-content">
             {hasFilters ? t("table.emptyTitleFiltered") : t("table.emptyTitleDefault")}
           </p>
-          <p className="mt-1 text-xs font-bold text-muted">
+          <p className="mt-1 text-xs font-bold text-content-secondary">
             {hasFilters ? t("table.emptyDescFiltered") : t("table.emptyDescDefault")}
           </p>
         </div>
@@ -368,7 +368,7 @@ export function InvoicesTable({
       <div className="hidden lg:block">
         <Table className="w-full">
           <TableHeader>
-            <TableRow className="border-border/60 hover:bg-transparent">
+            <TableRow className="border-line/60 hover:bg-transparent">
               {visibleColumns.invoiceNo && (
                 <TableHead scope="col" aria-sort={ariaSort("invoiceNo")} className="w-[150px]">
                   <SortLabel
@@ -381,7 +381,7 @@ export function InvoicesTable({
               )}
               {visibleColumns.customer && (
                 <TableHead scope="col" className="min-w-[190px]">
-                  <span className="text-[11px] font-black text-muted">
+                  <span className="text-[11px] font-black text-content-secondary">
                     {t("table.customerBarber")}
                   </span>
                 </TableHead>
@@ -398,14 +398,14 @@ export function InvoicesTable({
               )}
               {visibleColumns.payment && (
                 <TableHead scope="col" className="w-[120px]">
-                  <span className="text-[11px] font-black text-muted">
+                  <span className="text-[11px] font-black text-content-secondary">
                     {t("table.payment")}
                   </span>
                 </TableHead>
               )}
               {visibleColumns.status && (
                 <TableHead scope="col" className="w-[95px]">
-                  <span className="text-[11px] font-black text-muted">
+                  <span className="text-[11px] font-black text-content-secondary">
                     {t("table.status")}
                   </span>
                 </TableHead>
@@ -437,7 +437,7 @@ export function InvoicesTable({
                   tabIndex={0}
                   role="button"
                   aria-label={`${t("table.invoice")} ${invoiceNo(invoice)} - ${invoiceCustomer(invoice)}`}
-                  className="group/row cursor-pointer border-border/40 transition-colors hover:bg-primary-soft/25 focus-visible:bg-primary-soft/30 focus-visible:outline-none"
+                  className="group/row cursor-pointer border-line/40 transition-colors hover:bg-primary-soft/25 focus-visible:bg-primary-soft/30 focus-visible:outline-none"
                   onClick={() => onSelectInvoice(invoice)}
                   onKeyDown={(event) => handleRowKeyDown(event, invoice)}
                 >
@@ -445,7 +445,7 @@ export function InvoicesTable({
                     <TableCell className="py-2.5">
                       <span
                         dir="ltr"
-                        className="whitespace-nowrap font-mono text-[11px] font-bold tracking-tight text-main"
+                        className="whitespace-nowrap font-mono text-[11px] font-bold tracking-tight text-content"
                       >
                         {invoiceNo(invoice)}
                       </span>
@@ -453,10 +453,10 @@ export function InvoicesTable({
                   )}
                   {visibleColumns.customer && (
                     <TableCell className="py-2.5">
-                      <div className="truncate text-[13px] font-black text-main">
+                      <div className="truncate text-[13px] font-black text-content">
                         {invoiceCustomer(invoice)}
                       </div>
-                      <div className="mt-0.5 truncate text-[10px] font-bold text-muted">
+                      <div className="mt-0.5 truncate text-[10px] font-bold text-content-secondary">
                         {t("table.barberPrefix", {
                           name: invoiceBarber(invoice),
                         })}
@@ -465,10 +465,10 @@ export function InvoicesTable({
                   )}
                   {visibleColumns.date && (
                     <TableCell className="whitespace-nowrap py-2.5">
-                      <div className="text-[11px] font-black text-main">
+                      <div className="text-[11px] font-black text-content">
                         {created.date}
                       </div>
-                      <div className="mt-0.5 text-[10px] font-bold text-muted">
+                      <div className="mt-0.5 text-[10px] font-bold text-content-secondary">
                         {created.time}
                       </div>
                     </TableCell>
@@ -531,17 +531,17 @@ export function InvoicesTable({
                       {visibleColumns.invoiceNo && (
                         <p
                           dir="ltr"
-                          className="truncate font-mono text-[10px] font-bold text-muted"
+                          className="truncate font-mono text-[10px] font-bold text-content-secondary"
                         >
                           {invoiceNo(invoice)}
                         </p>
                       )}
                       {visibleColumns.customer && (
                         <>
-                          <p className="mt-1 truncate text-sm font-black text-main">
+                          <p className="mt-1 truncate text-sm font-black text-content">
                             {invoiceCustomer(invoice)}
                           </p>
-                          <p className="mt-0.5 truncate text-[10px] font-bold text-muted">
+                          <p className="mt-0.5 truncate text-[10px] font-bold text-content-secondary">
                             {t("table.barberPrefix", {
                               name: invoiceBarber(invoice),
                             })}
@@ -556,7 +556,7 @@ export function InvoicesTable({
                         </p>
                       )}
                       {visibleColumns.date && (
-                        <p className="mt-0.5 text-[10px] font-bold text-muted">
+                        <p className="mt-0.5 text-[10px] font-bold text-content-secondary">
                           {created.date} • {created.time}
                         </p>
                       )}

@@ -44,12 +44,12 @@ export function DayStatusBar({ status, unavailable = false, className }: DayStat
     return (
       <div
         className={cn(
-          "flex items-center gap-3 rounded-2xl border border-dashed border-border px-4 py-3",
+          "flex items-center gap-3 rounded-2xl border border-dashed border-line px-4 py-3",
           className,
         )}
       >
-        <Moon size={16} className="shrink-0 text-muted" />
-        <span className="text-[10px] font-black text-muted">
+        <Moon size={16} className="shrink-0 text-content-secondary" />
+        <span className="text-[10px] font-black text-content-secondary">
           {t("dayStatus.unavailable")}
         </span>
       </div>
@@ -62,22 +62,22 @@ export function DayStatusBar({ status, unavailable = false, className }: DayStat
     return (
       <div
         className={cn(
-          "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border bg-card px-4 py-3",
+          "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-raised px-4 py-3",
           className,
         )}
       >
         <span className="inline-flex items-center gap-2">
-          <Moon size={15} className="shrink-0 text-muted" />
-          <span className="text-[11px] font-black text-main">{t("dayStatus.closed")}</span>
+          <Moon size={15} className="shrink-0 text-content-secondary" />
+          <span className="text-[11px] font-black text-content">{t("dayStatus.closed")}</span>
         </span>
 
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-muted">
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-content-secondary">
           <Clock size={12} />
           {t("dayStatus.lastClosed")} {when(status.last_closed_at)}
         </span>
 
         {status.last_closing_cash != null && (
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-muted">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-content-secondary">
             <Wallet size={12} />
             {money(status.last_closing_cash)}
           </span>
@@ -104,12 +104,12 @@ export function DayStatusBar({ status, unavailable = false, className }: DayStat
         </span>
       </span>
 
-      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-muted">
+      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-content-secondary">
         <Clock size={12} />
         {t("dayStatus.since")} {shift.hours_open ?? "—"}{shift.hours_open != null ? t("dayStatus.hours") : ""}
       </span>
 
-      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-muted">
+      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-content-secondary">
         <Wallet size={12} />
         {t("dayStatus.openingCash")} {money(shift.opening_cash)}
       </span>

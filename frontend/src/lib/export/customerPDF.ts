@@ -182,8 +182,8 @@ export function exportCustomerPDF(params: ExportCustomerPDFParams): void {
       color: #9ca3af;
       text-align: center;
     }
-    .text-main { color: #111827; }
-    .text-muted { color: #6b7280; }
+    .text-content { color: #111827; }
+    .text-content-secondary { color: #6b7280; }
     .text-success { color: #059669; }
     .text-warning { color: #d97706; }
     .text-info { color: #0284c7; }

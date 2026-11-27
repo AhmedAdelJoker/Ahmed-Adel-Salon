@@ -68,7 +68,7 @@ export function LogDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg overflow-hidden rounded-2xl border-border bg-card p-0 shadow-premium">
+      <DialogContent className="max-w-lg overflow-hidden rounded-2xl border-line bg-raised p-0 shadow-premium">
         <div className="relative overflow-hidden bg-gradient-to-br from-primary to-primary-strong p-5 text-white">
           <div className="relative flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -80,7 +80,7 @@ export function LogDetailDialog({
                 <DialogDescription className="text-xs font-bold text-white/75">{t("inventoryArchive.detailReadOnly")}</DialogDescription>
               </div>
             </div>
-            <Badge variant={meta.badgeVariant} className="shrink-0 rounded-full border-0 bg-white px-3 py-1 text-[10px] font-black text-main">
+            <Badge variant={meta.badgeVariant} className="shrink-0 rounded-full border-0 bg-white px-3 py-1 text-[10px] font-black text-content">
               {meta.label}
             </Badge>
           </div>
@@ -94,8 +94,8 @@ export function LogDetailDialog({
 
         {log ? (
           <div className="max-h-[70vh] space-y-4 overflow-y-auto p-5">
-            <div className="flex items-center gap-3 rounded-xl border border-border bg-soft/40 p-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-card">
+            <div className="flex items-center gap-3 rounded-xl border border-line bg-sunken/40 p-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-raised">
                 {image ? (
                   <img
                     src={image}
@@ -106,28 +106,28 @@ export function LogDetailDialog({
                     }}
                   />
                 ) : (
-                  <Package size={18} className="text-muted" />
+                  <Package size={18} className="text-content-secondary" />
                 )}
               </div>
               <div className="min-w-0">
-                <div className="truncate text-sm font-black text-main">{product?.name || t("inventoryArchive.unknownProduct", { id: log.product_id })}</div>
-                <div className="truncate text-[11px] font-bold text-muted">{product?.category || t("inventoryArchive.unknownCategory")}</div>
+                <div className="truncate text-sm font-black text-content">{product?.name || t("inventoryArchive.unknownProduct", { id: log.product_id })}</div>
+                <div className="truncate text-[11px] font-bold text-content-secondary">{product?.category || t("inventoryArchive.unknownCategory")}</div>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl border border-border bg-card p-3">
-                <div className="mb-1 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-muted"><Clock size={12} /> {t("inventoryArchive.qtyChange")}</div>
-                <div className={cn("text-xl font-black tabular-nums", Number(log.change_amount) > 0 ? "text-success" : Number(log.change_amount) < 0 ? "text-danger" : "text-main")}>
+              <div className="rounded-xl border border-line bg-raised p-3">
+                <div className="mb-1 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-content-secondary"><Clock size={12} /> {t("inventoryArchive.qtyChange")}</div>
+                <div className={cn("text-xl font-black tabular-nums", Number(log.change_amount) > 0 ? "text-success" : Number(log.change_amount) < 0 ? "text-danger" : "text-content")}>
                   {Number(log.change_amount) > 0 ? "+" : ""}{formatNumber(log.change_amount)}
                 </div>
-                <div className="mt-1 text-[10px] font-bold text-muted">{t("inventoryArchive.unit")}: {product?.unit || log.product_unit || "—"}</div>
+                <div className="mt-1 text-[10px] font-bold text-content-secondary">{t("inventoryArchive.unit")}: {product?.unit || log.product_unit || "—"}</div>
               </div>
-              <div className="rounded-xl border border-border bg-card p-3">
-                <div className="mb-1 text-[10px] font-black uppercase tracking-wider text-muted">{t("inventoryArchive.operationType")}</div>
-                <div className="text-sm font-black text-main">{typeTitle}</div>
+              <div className="rounded-xl border border-line bg-raised p-3">
+                <div className="mb-1 text-[10px] font-black uppercase tracking-wider text-content-secondary">{t("inventoryArchive.operationType")}</div>
+                <div className="text-sm font-black text-content">{typeTitle}</div>
                 {log.stock_before != null && log.stock_after != null && (
-                  <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-muted tabular-nums">
+                  <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-content-secondary tabular-nums">
                     <ArrowLeftRight size={11} /> {formatNumber(log.stock_before)} → {formatNumber(log.stock_after)}
                   </div>
                 )}
@@ -135,21 +135,21 @@ export function LogDetailDialog({
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-muted"><FileText size={12} /> {t("inventoryArchive.notes")}</div>
-              <div className="min-h-[64px] rounded-xl border border-border bg-soft/30 p-3 text-sm font-medium leading-relaxed text-main whitespace-pre-wrap">
+              <div className="mb-1.5 flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-content-secondary"><FileText size={12} /> {t("inventoryArchive.notes")}</div>
+              <div className="min-h-[64px] rounded-xl border border-line bg-sunken/30 p-3 text-sm font-medium leading-relaxed text-content whitespace-pre-wrap">
                 {log.note || t("inventoryArchive.noNotes")}
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-xl border border-border bg-card p-3">
-                <div className="text-[10px] font-black uppercase text-muted">{t("inventoryArchive.createdAt")}</div>
-                <div className="mt-1 font-black text-main tabular-nums">{formatDate(log.created_at)}</div>
-                <div className="text-[10px] font-bold text-muted tabular-nums">{formatTimeOnly(log.created_at)}</div>
+              <div className="rounded-xl border border-line bg-raised p-3">
+                <div className="text-[10px] font-black uppercase text-content-secondary">{t("inventoryArchive.createdAt")}</div>
+                <div className="mt-1 font-black text-content tabular-nums">{formatDate(log.created_at)}</div>
+                <div className="text-[10px] font-bold text-content-secondary tabular-nums">{formatTimeOnly(log.created_at)}</div>
               </div>
-              <div className="rounded-xl border border-border bg-card p-3">
-                <div className="text-[10px] font-black uppercase text-muted">{t("inventoryArchive.createdBy")}</div>
-                <div className="mt-1 flex items-center gap-1.5 font-black text-main"><User size={12} className="text-muted" />{creatorName}</div>
+              <div className="rounded-xl border border-line bg-raised p-3">
+                <div className="text-[10px] font-black uppercase text-content-secondary">{t("inventoryArchive.createdBy")}</div>
+                <div className="mt-1 flex items-center gap-1.5 font-black text-content"><User size={12} className="text-content-secondary" />{creatorName}</div>
               </div>
             </div>
 
@@ -163,7 +163,7 @@ export function LogDetailDialog({
             </div>
           </div>
         ) : (
-          <div className="p-10 text-center font-bold text-muted">{t("inventoryArchive.loading")}</div>
+          <div className="p-10 text-center font-bold text-content-secondary">{t("inventoryArchive.loading")}</div>
         )}
       </DialogContent>
     </Dialog>

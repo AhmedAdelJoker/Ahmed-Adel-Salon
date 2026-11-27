@@ -64,8 +64,8 @@ export function DataField({
   className,
 }: DataFieldProps) {
   const tones = {
-    default: "text-main",
-    muted: "text-muted",
+    default: "text-content",
+    muted: "text-content-secondary",
     danger: "text-rose-600",
     success: "text-emerald-600",
     warning: "text-amber-600",
@@ -89,7 +89,7 @@ export function DataField({
       )}
     >
       {label && (
-        <div className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-muted">
+        <div className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-content-secondary">
           {Icon && <Icon size={11} className="shrink-0" />}
           <span className="truncate">{label}</span>
         </div>
@@ -151,7 +151,7 @@ export function StatCard({
     warning: "bg-amber-50/60 text-amber-700 border-amber-200/60",
     danger: "bg-rose-50/60 text-rose-700 border-rose-200/60",
     info: "bg-sky-50/60 text-sky-700 border-sky-200/60",
-    secondary: "bg-soft text-muted border-border",
+    secondary: "bg-sunken text-content-secondary border-line",
     dark: "bg-slate-900 text-white border-slate-900",
   };
 
@@ -160,7 +160,7 @@ export function StatCard({
       ? "bg-emerald-500/10 text-emerald-700 border-emerald-200"
       : trend === "negative"
         ? "bg-rose-500/10 text-rose-700 border-rose-200"
-        : "bg-soft text-muted border-border";
+        : "bg-sunken text-content-secondary border-line";
 
   const valueText =
     value === null || value === undefined || value === "" ? "—" : value;
@@ -198,7 +198,7 @@ export function StatCard({
       <div
         className={cn(
           "min-w-0 text-lg sm:text-xl lg:text-2xl font-black tabular-nums truncate leading-tight",
-          variant === "dark" ? "text-white" : "text-main",
+          variant === "dark" ? "text-white" : "text-content",
         )}
         title={
           typeof valueText === "string" || typeof valueText === "number"
@@ -295,7 +295,7 @@ export function ChartCard({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border bg-card shadow-sm p-4 sm:p-5 min-w-0 flex flex-col",
+        "rounded-2xl border border-line bg-raised shadow-sm p-4 sm:p-5 min-w-0 flex flex-col",
         className,
       )}
     >
@@ -303,7 +303,7 @@ export function ChartCard({
         <div className="min-w-0 flex-1">
           {title && (
             <div
-              className="text-sm font-black text-main truncate"
+              className="text-sm font-black text-content truncate"
               title={typeof title === "string" ? title : undefined}
             >
               {title}
@@ -311,7 +311,7 @@ export function ChartCard({
           )}
           {subtitle && (
             <div
-              className="text-[11px] font-bold text-muted mt-0.5 line-clamp-2"
+              className="text-[11px] font-bold text-content-secondary mt-0.5 line-clamp-2"
               title={typeof subtitle === "string" ? subtitle : undefined}
             >
               {subtitle}
@@ -343,10 +343,10 @@ function ChartEmptyState({
 }) {
   return (
     <div
-      className="w-full h-full flex flex-col items-center justify-center gap-2 text-muted"
+      className="w-full h-full flex flex-col items-center justify-center gap-2 text-content-secondary"
       style={{ minHeight: 220 }}
     >
-      <div className="h-12 w-12 rounded-2xl bg-soft border border-border flex items-center justify-center">
+      <div className="h-12 w-12 rounded-2xl bg-sunken border border-line flex items-center justify-center">
         <svg
           width="22"
           height="22"
@@ -408,7 +408,7 @@ export function AvatarCircle({
   const wrap = (
     <div
       className={cn(
-        "relative rounded-2xl border-2 border-dashed border-border bg-soft flex items-center justify-center overflow-hidden text-muted shrink-0",
+        "relative rounded-2xl border-2 border-dashed border-line bg-sunken flex items-center justify-center overflow-hidden text-content-secondary shrink-0",
         sizeMap[size] || sizeMap.lg,
         onClick &&
           "cursor-pointer hover:border-slate-900 hover:text-slate-900 transition-colors",
@@ -421,7 +421,7 @@ export function AvatarCircle({
           alt={name || ""}
           className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />
       ) : (
-        <div className="flex flex-col items-center gap-0.5 text-muted">
+        <div className="flex flex-col items-center gap-0.5 text-content-secondary">
           <svg
             width="22"
             height="22"
@@ -475,12 +475,12 @@ export function ProgressBar({
   return (
     <div className={cn("w-full min-w-0", className)}>
       {label && (
-        <div className="flex items-center justify-between text-[10px] font-black text-muted mb-1">
+        <div className="flex items-center justify-between text-[10px] font-black text-content-secondary mb-1">
           <span className="truncate">{label}</span>
           <span className="tabular-nums shrink-0">{safe}%</span>
         </div>
       )}
-      <div className="h-1.5 w-full rounded-full bg-soft overflow-hidden">
+      <div className="h-1.5 w-full rounded-full bg-sunken overflow-hidden">
         <div
           className={cn(
             "h-full rounded-full transition-all",
@@ -517,7 +517,7 @@ export function DateText({
     <span
       className={cn(
         "tabular-nums whitespace-nowrap",
-        muted ? "text-muted" : "text-main",
+        muted ? "text-content-secondary" : "text-content",
         className,
       )}
     >
@@ -547,8 +547,8 @@ export function CurrencyText({
   bold = true,
 }: CurrencyTextProps) {
   const tones = {
-    default: "text-main",
-    muted: "text-muted",
+    default: "text-content",
+    muted: "text-content-secondary",
     success: "text-emerald-600",
     danger: "text-rose-600",
     primary: "text-slate-900",

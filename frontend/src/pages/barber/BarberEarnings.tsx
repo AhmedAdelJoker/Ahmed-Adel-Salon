@@ -137,10 +137,10 @@ const BarberEarnings = () => {
                 <DollarSign size={14} />
               </div>
               <div>
-                <p className="text-[8px] font-bold uppercase text-muted">
+                <p className="text-[8px] font-bold uppercase text-content-secondary">
                   اليوم
                 </p>
-                <p className="text-lg font-black text-main">
+                <p className="text-lg font-black text-content">
                   {formatCurrency(earnings.today)}
                 </p>
               </div>
@@ -152,10 +152,10 @@ const BarberEarnings = () => {
                 <Calendar size={14} />
               </div>
               <div>
-                <p className="text-[8px] font-bold uppercase text-muted">
+                <p className="text-[8px] font-bold uppercase text-content-secondary">
                   الأسبوع
                 </p>
-                <p className="text-lg font-black text-main">
+                <p className="text-lg font-black text-content">
                   {formatCurrency(earnings.week)}
                 </p>
               </div>
@@ -167,10 +167,10 @@ const BarberEarnings = () => {
                 <CalendarDays size={14} />
               </div>
               <div>
-                <p className="text-[8px] font-bold uppercase text-muted">
+                <p className="text-[8px] font-bold uppercase text-content-secondary">
                   الشهر
                 </p>
-                <p className="text-lg font-black text-main">
+                <p className="text-lg font-black text-content">
                   {formatCurrency(earnings.month)}
                 </p>
               </div>
@@ -182,7 +182,7 @@ const BarberEarnings = () => {
                 <Clock size={14} />
               </div>
               <div>
-                <p className="text-[8px] font-bold uppercase text-muted">
+                <p className="text-[8px] font-bold uppercase text-content-secondary">
                   مستحق (معلق)
                 </p>
                 <p className="text-lg font-black text-warning">
@@ -194,9 +194,9 @@ const BarberEarnings = () => {
         </div>
 
         {/* Period Selector */}
-        <div className="rounded-2xl border border-border bg-card p-3 shadow-soft">
+        <div className="rounded-2xl border border-line bg-raised p-3 shadow-soft">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted">الفترة:</span>
+            <span className="text-xs font-bold text-content-secondary">الفترة:</span>
             <div className="flex items-center gap-2">
               {["today", "week", "month", "year"].map((p) => (
                 <button
@@ -206,7 +206,7 @@ const BarberEarnings = () => {
                     "h-8 px-3 rounded-lg text-xs font-black transition-all",
                     selectedPeriod === p
                       ? "bg-primary text-white"
-                      : "bg-soft text-muted hover:bg-card",
+                      : "bg-sunken text-content-secondary hover:bg-raised",
                   )}
                 >
                   {p === "today" && "اليوم"}
@@ -225,7 +225,7 @@ const BarberEarnings = () => {
           onValueChange={setActiveTab}
           className="space-y-4"
         >
-          <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-card border border-border p-1 max-w-md">
+          <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-raised border border-line p-1 max-w-md">
             <TabsTrigger
               value="overview"
               className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
@@ -250,8 +250,8 @@ const BarberEarnings = () => {
           <TabsContent value="overview" className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Earnings Trend Chart */}
-              <div className="lg:col-span-2 rounded-2xl border border-border bg-card p-5 shadow-soft">
-                <h3 className="text-sm font-black text-main mb-4 flex items-center gap-2">
+              <div className="lg:col-span-2 rounded-2xl border border-line bg-raised p-5 shadow-soft">
+                <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
                   <TrendingUp size={16} className="text-primary" /> اتجاه
                   الإيرادات
                 </h3>
@@ -285,8 +285,8 @@ const BarberEarnings = () => {
               </div>
 
               {/* Payment Methods Pie */}
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-                <h3 className="text-sm font-black text-main mb-4 flex items-center gap-2">
+              <div className="rounded-2xl border border-line bg-raised p-5 shadow-soft">
+                <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
                   <CreditCard size={16} className="text-info" /> طرق الدفع
                 </h3>
                 <div className="h-48">
@@ -342,28 +342,28 @@ const BarberEarnings = () => {
               </div>
 
               {/* Commission Rate Info */}
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-                <h3 className="text-sm font-black text-main mb-4 flex items-center gap-2">
+              <div className="rounded-2xl border border-line bg-raised p-5 shadow-soft">
+                <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
                   <ShieldCheck size={16} className="text-primary" /> معدل
                   العمولة
                 </h3>
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-soft">
-                    <span className="text-xs font-bold text-muted">
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-sunken">
+                    <span className="text-xs font-bold text-content-secondary">
                       معدل العمولة
                     </span>
                     <span className="text-lg font-black text-primary">15%</span>
                   </div>
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-soft">
-                    <span className="text-xs font-bold text-muted">
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-sunken">
+                    <span className="text-xs font-bold text-content-secondary">
                       إجمالي المبيعات
                     </span>
-                    <span className="text-lg font-black text-main">
+                    <span className="text-lg font-black text-content">
                       {formatCurrency(earnings.total_sales || 0)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between p-3 rounded-xl bg-success/10">
-                    <span className="text-xs font-bold text-muted">
+                    <span className="text-xs font-bold text-content-secondary">
                       صافي العمولة
                     </span>
                     <span className="text-lg font-black text-success">
@@ -377,9 +377,9 @@ const BarberEarnings = () => {
 
           {/* Commissions Tab */}
           <TabsContent value="commissions" className="space-y-4">
-            <div className="rounded-2xl border border-border bg-card shadow-soft overflow-hidden">
-              <div className="p-4 border-b border-border flex items-center justify-between">
-                <h3 className="text-sm font-black text-main">
+            <div className="rounded-2xl border border-line bg-raised shadow-soft overflow-hidden">
+              <div className="p-4 border-b border-line flex items-center justify-between">
+                <h3 className="text-sm font-black text-content">
                   تفاصيل العمولات
                 </h3>
               </div>
@@ -387,22 +387,22 @@ const BarberEarnings = () => {
                 <Table className="min-w-[700px]">
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="text-[10px] font-bold text-muted">
+                      <TableHead className="text-[10px] font-bold text-content-secondary">
                         التاريخ
                       </TableHead>
-                      <TableHead className="text-[10px] font-bold text-muted">
+                      <TableHead className="text-[10px] font-bold text-content-secondary">
                         العميل
                       </TableHead>
-                      <TableHead className="text-[10px] font-bold text-muted">
+                      <TableHead className="text-[10px] font-bold text-content-secondary">
                         الخدمة
                       </TableHead>
-                      <TableHead className="text-[10px] font-bold text-muted">
+                      <TableHead className="text-[10px] font-bold text-content-secondary">
                         المبلغ
                       </TableHead>
-                      <TableHead className="text-[10px] font-bold text-muted">
+                      <TableHead className="text-[10px] font-bold text-content-secondary">
                         العمولة
                       </TableHead>
-                      <TableHead className="text-[10px] font-bold text-muted">
+                      <TableHead className="text-[10px] font-bold text-content-secondary">
                         الحالة
                       </TableHead>
                     </TableRow>
@@ -422,9 +422,9 @@ const BarberEarnings = () => {
                         <TableCell colSpan={6} className="py-8 text-center">
                           <FileText
                             size={32}
-                            className="mx-auto mb-2 text-muted"
+                            className="mx-auto mb-2 text-content-secondary"
                           />
-                          <p className="text-xs font-bold text-muted">
+                          <p className="text-xs font-bold text-content-secondary">
                             لا توجد عمولات
                           </p>
                         </TableCell>
@@ -432,10 +432,10 @@ const BarberEarnings = () => {
                     ) : (
                       commissions.map((c, i) => (
                         <TableRow key={i}>
-                          <TableCell className="text-[10px] font-bold text-muted">
+                          <TableCell className="text-[10px] font-bold text-content-secondary">
                             {new Date(c.date).toLocaleDateString(locale)}
                           </TableCell>
-                          <TableCell className="font-black text-main">
+                          <TableCell className="font-black text-content">
                             {c.customer_name}
                           </TableCell>
                           <TableCell>
@@ -472,8 +472,8 @@ const BarberEarnings = () => {
           {/* Chart Tab */}
           <TabsContent value="chart" className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-                <h3 className="text-sm font-black text-main mb-4">
+              <div className="rounded-2xl border border-line bg-raised p-5 shadow-soft">
+                <h3 className="text-sm font-black text-content mb-4">
                   إيرادات يومية
                 </h3>
                 <div className="h-64">
@@ -497,8 +497,8 @@ const BarberEarnings = () => {
                   </ResponsiveContainer>
                 </div>
               </div>
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-                <h3 className="text-sm font-black text-main mb-4">
+              <div className="rounded-2xl border border-line bg-raised p-5 shadow-soft">
+                <h3 className="text-sm font-black text-content mb-4">
                   مقارنة الفترات
                 </h3>
                 <div className="h-64">

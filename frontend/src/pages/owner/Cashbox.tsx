@@ -489,7 +489,7 @@ export default function Cashbox() {
                   <div className={cn("relative shrink-0 overflow-hidden border-b p-5", isIn ? "border-success-line bg-success-bg" : "border-danger-line bg-danger-bg")}>
                     <div aria-hidden className={cn("pointer-events-none absolute -end-10 -top-10 h-32 w-32 rounded-full opacity-15", isIn ? "bg-success" : "bg-danger")} />
                     <div className="relative flex items-center gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line-subtle bg-raised shadow-sm">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-raised shadow-sm">
                         {isIn ? <ArrowUpCircle size={20} className="text-success-content" aria-hidden /> : <ArrowDownCircle size={20} className="text-danger-content" aria-hidden />}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -502,7 +502,7 @@ export default function Cashbox() {
                     </div>
                   </div>
                   <div className="flex-1 space-y-4 overflow-y-auto p-5">
-                    <div className="flex items-center gap-3 rounded-xl border border-line-subtle bg-sunken/60 p-3">
+                    <div className="flex items-center gap-3 rounded-xl border border-line bg-sunken/60 p-3">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-raised">
                         {creator.avatar ? (
                           <img src={creator.avatar.startsWith("http") ? creator.avatar : `${staticURL}${creator.avatar}`} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />
@@ -516,16 +516,16 @@ export default function Cashbox() {
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
-                      <div className="rounded-xl border border-line-subtle bg-sunken/60 p-3">
+                      <div className="rounded-xl border border-line bg-sunken/60 p-3">
                         <div className="text-[10px] font-bold uppercase tracking-widest text-content-tertiary">{t("cashbox.amount")}</div>
                         <div className={cn("text-lg font-black tabular-nums", isIn ? "text-success-content" : "text-danger-content")} dir="ltr">{isIn ? "+" : "-"} {formatCurrency(viewTx.amount)}</div>
                       </div>
-                      <div className="rounded-xl border border-line-subtle bg-sunken/60 p-3">
+                      <div className="rounded-xl border border-line bg-sunken/60 p-3">
                         <div className="text-[10px] font-bold uppercase tracking-widest text-content-tertiary">{t("cashbox.balanceAfter")}</div>
                         <div className="text-lg font-black tabular-nums text-content" dir="ltr">{viewTx.balance_after != null ? formatCurrency(viewTx.balance_after) : "—"}</div>
                       </div>
                     </div>
-                    <div className="space-y-2 rounded-xl border border-line-subtle bg-raised p-3 text-xs">
+                    <div className="space-y-2 rounded-xl border border-line bg-raised p-3 text-xs">
                       <div className="flex justify-between gap-3"><span className="font-bold text-content-secondary">{t("cashbox.typeLabel")}</span><span className="font-black text-content">{viewTx.type}</span></div>
                       <div className="flex justify-between gap-3"><span className="font-bold text-content-secondary">{t("cashbox.reference")}</span><span className="font-black text-content">{reference || viewTx.reference_no || "—"}</span></div>
                       <div className="flex justify-between gap-3"><span className="font-bold text-content-secondary">{t("cashbox.date")}</span><span className="font-bold tabular-nums text-content">{formatDateTimeLocal(viewTx.transaction_date ?? viewTx.created_at)}</span></div>
@@ -535,11 +535,11 @@ export default function Cashbox() {
                         {t("cashbox.linked")}: {linked.label}
                       </button>
                     )}
-                    <div className="rounded-xl border border-line-subtle bg-sunken/60 p-3">
+                    <div className="rounded-xl border border-line bg-sunken/60 p-3">
                       <div className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-content-tertiary"><FileText size={10} aria-hidden /> {t("cashbox.notes")}</div>
                       <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-content">{cleanNotes || "—"}</p>
                     </div>
-                    {recipient && <div className="rounded-xl border border-line-subtle bg-sunken/60 p-3 text-xs"><span className="font-bold">{t("cashbox.recipient")}: </span>{recipient}</div>}
+                    {recipient && <div className="rounded-xl border border-line bg-sunken/60 p-3 text-xs"><span className="font-bold">{t("cashbox.recipient")}: </span>{recipient}</div>}
                     {voidedTx(viewTx) && <Badge variant="danger">{t("cashbox.voidedStatus")}</Badge>}
                   </div>
                   <div className="flex gap-2 p-4">
@@ -565,7 +565,7 @@ export default function Cashbox() {
             <DialogDescription className="text-xs text-content-secondary">{t("cashbox.moreDetails")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 p-5 pt-0">
-            <div className="flex rounded-xl border border-line-subtle bg-sunken p-1" role="group" aria-label={t("cashbox.badge")}>
+            <div className="flex rounded-xl border border-line bg-sunken p-1" role="group" aria-label={t("cashbox.badge")}>
               <button type="button" onClick={() => setCashType("in")} aria-pressed={cashType === "in"} className={cn("h-8 flex-1 rounded-lg text-xs font-bold transition-all", cashType === "in" ? "border border-success-line bg-success-bg text-success-content" : "text-content-secondary")}>
                 {t("cashbox.deposit")}
               </button>

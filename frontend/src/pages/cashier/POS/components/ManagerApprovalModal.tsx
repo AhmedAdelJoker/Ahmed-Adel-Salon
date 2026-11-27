@@ -25,7 +25,7 @@ const ManagerApprovalModal = () => {
           <DialogTitle className="text-center text-xl font-black">
             {t("approval.title")}
           </DialogTitle>
-          <DialogDescription className="text-center text-xs font-bold text-muted leading-relaxed">
+          <DialogDescription className="text-center text-xs font-bold text-content-secondary leading-relaxed">
             {t("approval.description", {
               label: discountAllowance?.label ?? t("approval.limit_fallback"),
             })}

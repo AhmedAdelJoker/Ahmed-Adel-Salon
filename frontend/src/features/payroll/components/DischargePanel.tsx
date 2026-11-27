@@ -141,7 +141,7 @@ function DischargePanelView({ data, years }: { data: DischargeHook; years: numbe
           </div>
         </div>
 
-        <div className="border-t border-line-subtle bg-sunken/30 px-5 py-3 sm:px-6">
+        <div className="border-t border-line bg-sunken/30 px-5 py-3 sm:px-6">
           <p className="text-[10px] font-bold text-content-tertiary">{t("payroll.dischargeMonthlyDesc")}</p>
           <p className="mt-1 text-[10px] font-black tabular-nums text-content-accent">
             {t("payroll.dischargeTotal", {

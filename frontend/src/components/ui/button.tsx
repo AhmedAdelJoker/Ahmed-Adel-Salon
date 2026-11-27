@@ -14,8 +14,8 @@ const buttonVariants = cva(
         secondary:
           "bg-accent/10 text-accent border border-accent/20 hover:bg-accent/20",
         outline:
-          "border border-border/60 bg-white/5 backdrop-blur-sm text-main hover:bg-accent/5 hover:border-accent/40",
-        ghost: "text-muted hover:bg-white/5 hover:text-accent",
+          "border border-line/60 bg-white/5 backdrop-blur-sm text-content hover:bg-accent/5 hover:border-accent/40",
+        ghost: "text-content-secondary hover:bg-white/5 hover:text-accent",
         danger:
           "bg-danger text-white shadow-lg shadow-danger/20 hover:opacity-90",
         dangerSoft:

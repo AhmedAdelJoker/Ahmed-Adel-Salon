@@ -34,7 +34,7 @@ const PermissionsManagement = () => {
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4 text-accent">
           <ShieldCheck className="w-10 h-10 animate-pulse" />
-          <p className="text-muted font-bold text-sm">{t("permissions.loading")}</p>
+          <p className="text-content-secondary font-bold text-sm">{t("permissions.loading")}</p>
         </div>
       </div>
     );

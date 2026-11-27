@@ -27,12 +27,12 @@ export default function ReceptionActionDialogs({
         open={!!assigningAppt}
         onOpenChange={() => setAssigningAppt(null)}
       >
-        <DialogContent className="sm:max-w-[400px] bg-card border-none text-main rounded-[2rem] shadow-premium">
+        <DialogContent className="sm:max-w-[400px] bg-raised border-none text-content rounded-[2rem] shadow-premium">
           <DialogHeader>
             <DialogTitle className="text-xl font-black">
               {t("dialogs.reassign_title")}
             </DialogTitle>
-            <DialogDescription className="text-muted font-bold">
+            <DialogDescription className="text-content-secondary font-bold">
               {t("dialogs.reassign_desc")}
             </DialogDescription>
           </DialogHeader>
@@ -42,7 +42,7 @@ export default function ReceptionActionDialogs({
                 key={b.id}
                 variant="outline"
                 onClick={() => onReassignBarber(assigningAppt.id, b.id)}
-                className="justify-start gap-4 h-16 rounded-2xl border-border/40 hover:bg-soft hover:border-accent/40 transition-all group flex-row-reverse"
+                className="justify-start gap-4 h-16 rounded-2xl border-line/40 hover:bg-sunken hover:border-accent/40 transition-all group flex-row-reverse"
               >
                 <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center text-accent font-black group-hover:bg-accent group-hover:text-white transition-colors">
                   {b.display_name?.[0]}
@@ -50,7 +50,7 @@ export default function ReceptionActionDialogs({
                 <div className="text-right flex-1">
                   <p className="font-black text-sm">{b.display_name}</p>
                   {b.job_title && (
-                    <p className="text-[10px] font-bold text-muted uppercase mt-0.5">
+                    <p className="text-[10px] font-bold text-content-secondary uppercase mt-0.5">
                       {b.job_title}
                     </p>
                   )}
@@ -62,13 +62,13 @@ export default function ReceptionActionDialogs({
       </Dialog>
 
       <Dialog open={!!cancelAppt} onOpenChange={() => setCancelAppt(null)}>
-        <DialogContent className="sm:max-w-[420px] bg-card border-none text-main rounded-[2rem] shadow-premium">
+        <DialogContent className="sm:max-w-[420px] bg-raised border-none text-content rounded-[2rem] shadow-premium">
           <DialogHeader>
             <DialogTitle className="text-xl font-black flex items-center gap-2">
               <AlertCircle size={20} className="text-rose-500" />
               {t("dialogs.cancel_title")}
             </DialogTitle>
-            <DialogDescription className="text-muted font-bold">
+            <DialogDescription className="text-content-secondary font-bold">
               {t("dialogs.cancel_desc", { name: cancelAppt?.customer_name || t("card.unknown_customer") })}
             </DialogDescription>
           </DialogHeader>

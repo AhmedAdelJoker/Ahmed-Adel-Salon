@@ -33,7 +33,7 @@ function statusBadgeClass(status?: string) {
     case "out":
       return "border-slate-500/20 bg-slate-500/10 text-slate-700";
     default:
-      return "border-border bg-muted/20 text-muted";
+      return "border-line bg-muted/20 text-content-secondary";
   }
 }
 
@@ -70,7 +70,7 @@ export default function AttendanceDashboardView({
       role="tabpanel"
       aria-labelledby="attendance-tab-today"
     >
-      <p className="text-xs font-semibold text-muted">{t("attendance.todayViewHint")}</p>
+      <p className="text-xs font-semibold text-content-secondary">{t("attendance.todayViewHint")}</p>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
@@ -81,18 +81,18 @@ export default function AttendanceDashboardView({
             label: t("attendance.kpiAbsent"),
             value: absenceAttention,
             icon: UserX,
-            cls: absenceAttention > 0 ? "text-danger bg-danger-soft" : "text-muted bg-soft",
+            cls: absenceAttention > 0 ? "text-danger bg-danger-soft" : "text-content-secondary bg-sunken",
           },
         ].map((item) => {
           const Icon = item.icon;
           return (
-            <div key={item.label} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
+            <div key={item.label} className="flex items-center gap-3 rounded-2xl border border-line bg-raised p-4">
               <div className={cn("flex h-10 w-10 items-center justify-center rounded-xl", item.cls)}>
                 <Icon size={18} />
               </div>
               <div>
-                <p className="text-2xl font-black tabular-nums text-main">{item.value}</p>
-                <p className="text-[10px] font-bold uppercase tracking-wide text-muted">{item.label}</p>
+                <p className="text-2xl font-black tabular-nums text-content">{item.value}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wide text-content-secondary">{item.label}</p>
               </div>
             </div>
           );
@@ -102,13 +102,13 @@ export default function AttendanceDashboardView({
       {shouldShowAbsence && (
         <section
           aria-label={t("attendance.absenceListTitle")}
-          className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm"
+          className="overflow-hidden rounded-2xl border border-line bg-raised shadow-sm"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-soft/40 px-4 py-3 sm:px-5">
-            <h3 className="flex items-center gap-2 text-xs font-black text-main">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/60 bg-sunken/40 px-4 py-3 sm:px-5">
+            <h3 className="flex items-center gap-2 text-xs font-black text-content">
               <UserX size={14} className="text-danger" /> {t("attendance.absenceListTitle")}
             </h3>
-            <p className="text-[10px] font-bold text-muted">
+            <p className="text-[10px] font-bold text-content-secondary">
               {absence?.day_open
                 ? t("attendance.absentUntilClose", { time: closeTimeLabel(absence.closes_at, locale) })
                 : t("attendance.dayEndedAbsent")}
@@ -118,8 +118,8 @@ export default function AttendanceDashboardView({
             {pendingRows.map((row) => (
               <div key={`p-${String(row.employee_id)}`} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
                 <EmployeeAvatar name={row.employee_name} size="xs" shape="circle" />
-                <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-main">{row.employee_name}</span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-soft px-2 py-0.5 text-[9px] font-black text-muted">
+                <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-content">{row.employee_name}</span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-line bg-sunken px-2 py-0.5 text-[9px] font-black text-content-secondary">
                   <Hourglass size={10} /> {t("attendance.notRecordedYet")}
                 </span>
               </div>
@@ -136,7 +136,7 @@ export default function AttendanceDashboardView({
             {leaveRows.map((row) => (
               <div key={`l-${String(row.employee_id)}`} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
                 <EmployeeAvatar name={row.employee_name} size="xs" shape="circle" />
-                <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-main">{row.employee_name}</span>
+                <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-content">{row.employee_name}</span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-info/25 bg-info-soft px-2 py-0.5 text-[9px] font-black text-info">
                   <Plane size={10} /> {t("attendance.onLeaveToday")}
                 </span>
@@ -144,27 +144,27 @@ export default function AttendanceDashboardView({
             ))}
           </div>
           {absentRows.length === 0 && pendingRows.length > 0 && (
-            <div className="flex items-center gap-2 border-t border-border/60 bg-soft/30 px-4 py-2.5 text-[10px] font-bold text-muted sm:px-5">
+            <div className="flex items-center gap-2 border-t border-line/60 bg-sunken/30 px-4 py-2.5 text-[10px] font-bold text-content-secondary sm:px-5">
               <CheckCircle2 size={11} className="text-success" /> {t("attendance.pendingHint")}
             </div>
           )}
         </section>
       )}
 
-      <div className="rounded-2xl border border-border bg-card shadow-sm">
-        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
-          <h3 className="text-sm font-black text-main">{t("attendance.tabToday")}</h3>
-          <span className="rounded-full bg-muted/30 px-2.5 py-1 text-xs font-bold text-muted tabular-nums">
+      <div className="rounded-2xl border border-line bg-raised shadow-sm">
+        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+          <h3 className="text-sm font-black text-content">{t("attendance.tabToday")}</h3>
+          <span className="rounded-full bg-muted/30 px-2.5 py-1 text-xs font-bold text-content-secondary tabular-nums">
             {todayRecords.length}
           </span>
         </div>
         {todayRecords.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/20 text-muted">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/20 text-content-secondary">
               <UserCheck size={24} />
             </div>
-            <p className="mt-4 text-sm font-black text-main">{t("attendance.noDataToday")}</p>
-            <p className="mt-1 max-w-sm text-xs font-medium text-muted">
+            <p className="mt-4 text-sm font-black text-content">{t("attendance.noDataToday")}</p>
+            <p className="mt-1 max-w-sm text-xs font-medium text-content-secondary">
               {t("attendance.noDataTodayHint")}
             </p>
           </div>
@@ -187,7 +187,7 @@ export default function AttendanceDashboardView({
                       shape="circle"
                     />
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-black text-main">
+                      <p className="truncate text-sm font-black text-content">
                         {rec.employee_name || rec.full_name || "—"}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -212,7 +212,7 @@ export default function AttendanceDashboardView({
                         )}
                       </div>
                       {rec.late_reason ? (
-                        <p className="mt-1 truncate text-[11px] font-medium text-muted" title={String(rec.late_reason)}>
+                        <p className="mt-1 truncate text-[11px] font-medium text-content-secondary" title={String(rec.late_reason)}>
                           {t("attendance.lateReason")}: {String(rec.late_reason)}
                         </p>
                       ) : null}
@@ -220,10 +220,10 @@ export default function AttendanceDashboardView({
                   </div>
                   <div className="flex items-center justify-between gap-3 sm:justify-end">
                     <div className="text-start sm:text-end">
-                      <p className="text-xs font-bold text-main tabular-nums">
+                      <p className="text-xs font-bold text-content tabular-nums">
                         {formatTime(rec.created_at, locale)}
                       </p>
-                      <p className="text-[10px] font-semibold text-muted">
+                      <p className="text-[10px] font-semibold text-content-secondary">
                         {Number(rec.stats?.totalHours || 0).toFixed(1)} {t("attendance.hours")}
                       </p>
                     </div>

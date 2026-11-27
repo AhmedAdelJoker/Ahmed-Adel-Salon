@@ -24,10 +24,10 @@ export default function DuplicatesAlert({
               <Users size={18} className="text-warning" />
             </div>
             <div className="flex-1">
-              <p className="text-sm font-black text-main">
+              <p className="text-sm font-black text-content">
                 {t("duplicatesAlert.title", { groupCount })}
               </p>
-              <p className="text-[10px] font-bold text-muted">
+              <p className="text-[10px] font-bold text-content-secondary">
                 {t("duplicatesAlert.hint")}
               </p>
             </div>

@@ -382,7 +382,7 @@ const AttendanceManagement = () => {
             {/* ===== ساعات العمل لكل يوم ===== */}
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-black uppercase tracking-wide text-muted">{t("attendance.hoursPerDay")}</p>
+                <p className="text-[11px] font-black uppercase tracking-wide text-content-secondary">{t("attendance.hoursPerDay")}</p>
                 <Button variant="outline" size="sm" className="h-8 rounded-lg text-[11px] font-bold" onClick={applyToAllOpenDays}>
                   {t("attendance.applyToAllDays")}
                 </Button>
@@ -394,7 +394,7 @@ const AttendanceManagement = () => {
                   <div
                     key={day}
                     className={cn(
-                      "flex items-center gap-2 rounded-xl border border-border bg-muted/5 p-2",
+                      "flex items-center gap-2 rounded-xl border border-line bg-muted/5 p-2",
                       !isOpen && "opacity-60",
                     )}
                   >
@@ -403,7 +403,7 @@ const AttendanceManagement = () => {
                       onCheckedChange={(v: boolean) => updateDay(day, { is_open: v })}
                       aria-label={t("workingHours.toggleAria", { day: t(`workingHours.day.${day}`) })}
                     />
-                    <span className="w-16 shrink-0 text-xs font-black text-main">
+                    <span className="w-16 shrink-0 text-xs font-black text-content">
                       {t(`workingHours.day.${day}`)}
                     </span>
                     <Input
@@ -414,7 +414,7 @@ const AttendanceManagement = () => {
                       aria-label={t("attendance.openingTime")}
                       className="h-9 rounded-lg text-sm"
                     />
-                    <span className="text-muted">←</span>
+                    <span className="text-content-secondary">←</span>
                     <Input
                       type="time"
                       value={dayForm?.close_time || "22:00"}
@@ -429,38 +429,38 @@ const AttendanceManagement = () => {
             </div>
 
             {/* ===== سياسة التأخير ===== */}
-            <div className="space-y-3 border-t border-border pt-4">
-              <p className="text-[11px] font-black uppercase tracking-wide text-muted">{t("attendance.policyTitle")}</p>
+            <div className="space-y-3 border-t border-line pt-4">
+              <p className="text-[11px] font-black uppercase tracking-wide text-content-secondary">{t("attendance.policyTitle")}</p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="set-late" className="mb-1 block text-[11px] font-bold text-muted">
+                  <label htmlFor="set-late" className="mb-1 block text-[11px] font-bold text-content-secondary">
                     {t("attendance.lateLimit")}
                   </label>
                   <Input id="set-late" type="number" min={0} max={240} value={settingsForm.late_threshold} onChange={(e) => setSettingsForm({ ...settingsForm, late_threshold: Number(e.target.value) })} className="h-11 rounded-xl" />
                 </div>
                 <div>
-                  <label htmlFor="set-penalty" className="mb-1 block text-[11px] font-bold text-muted">
+                  <label htmlFor="set-penalty" className="mb-1 block text-[11px] font-bold text-content-secondary">
                     {t("attendance.penaltyPerMinute")}
                   </label>
                   <Input id="set-penalty" type="number" min={0} max={100} step="0.25" value={settingsForm.late_penalty_per_minute} onChange={(e) => setSettingsForm({ ...settingsForm, late_penalty_per_minute: Number(e.target.value) })} className="h-11 rounded-xl" />
                 </div>
               </div>
-              <p className="text-[11px] font-medium text-muted">{t("attendance.penaltyPerMinuteHint")}</p>
-              <label htmlFor="set-auto-penalty" className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-muted/10 p-3">
+              <p className="text-[11px] font-medium text-content-secondary">{t("attendance.penaltyPerMinuteHint")}</p>
+              <label htmlFor="set-auto-penalty" className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-muted/10 p-3">
                 <Switch
                   id="set-auto-penalty"
                   checked={settingsForm.auto_penalty_enabled}
                   onCheckedChange={(v: boolean) => setSettingsForm({ ...settingsForm, auto_penalty_enabled: v })}
                 />
                 <span className="min-w-0">
-                  <span className="block text-xs font-black text-main">{t("attendance.autoPenaltyLabel")}</span>
-                  <span className="mt-0.5 block text-[11px] font-medium text-muted">{t("attendance.autoPenaltyHint")}</span>
+                  <span className="block text-xs font-black text-content">{t("attendance.autoPenaltyLabel")}</span>
+                  <span className="mt-0.5 block text-[11px] font-medium text-content-secondary">{t("attendance.autoPenaltyHint")}</span>
                 </span>
               </label>
 
               {/* ===== رقم إلغاء الجزاء (4 أرقام) ===== */}
-              <div className="space-y-1.5 rounded-xl border border-border bg-muted/10 p-3">
-                <label htmlFor="set-pin" className="flex items-center justify-between gap-2 text-xs font-black text-main">
+              <div className="space-y-1.5 rounded-xl border border-line bg-muted/10 p-3">
+                <label htmlFor="set-pin" className="flex items-center justify-between gap-2 text-xs font-black text-content">
                   <span>{t("attendance.penaltyPinLabel")}</span>
                   <span className={cn(
                     "rounded-full px-2 py-0.5 text-[10px] font-black",
@@ -481,7 +481,7 @@ const AttendanceManagement = () => {
                   className="h-11 rounded-xl tracking-[0.5em]"
                   aria-label={t("attendance.penaltyPinLabel")}
                 />
-                <p className="text-[11px] font-medium text-muted">{t("attendance.penaltyPinHint")}</p>
+                <p className="text-[11px] font-medium text-content-secondary">{t("attendance.penaltyPinHint")}</p>
               </div>
             </div>
 
@@ -504,7 +504,7 @@ const AttendanceManagement = () => {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <label htmlFor="lv-emp" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+              <label htmlFor="lv-emp" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                 {t("attendance.employee")}
               </label>
               <Select value={leaveForm.employee_id} onValueChange={(v) => setLeaveForm({ ...leaveForm, employee_id: v })}>
@@ -521,7 +521,7 @@ const AttendanceManagement = () => {
               </Select>
             </div>
             <div>
-              <label htmlFor="lv-type" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+              <label htmlFor="lv-type" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                 {t("attendance.leaveType")}
               </label>
               <Select value={leaveForm.type} onValueChange={(v) => setLeaveForm({ ...leaveForm, type: v })}>
@@ -537,27 +537,27 @@ const AttendanceManagement = () => {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="lv-from" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+                <label htmlFor="lv-from" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                   {t("attendance.from")}
                 </label>
                 <Input id="lv-from" type="date" value={leaveForm.start_date} onChange={(e) => setLeaveForm({ ...leaveForm, start_date: e.target.value })} className="h-11 rounded-xl" />
               </div>
               <div>
-                <label htmlFor="lv-to" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+                <label htmlFor="lv-to" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                   {t("attendance.to")}
                 </label>
                 <Input id="lv-to" type="date" value={leaveForm.end_date} onChange={(e) => setLeaveForm({ ...leaveForm, end_date: e.target.value })} className="h-11 rounded-xl" />
               </div>
             </div>
             <div>
-              <label htmlFor="lv-reason" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-muted">
+              <label htmlFor="lv-reason" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
                 {t("attendance.reason")}
               </label>
               <textarea
                 id="lv-reason"
                 value={leaveForm.reason}
                 onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
-                className="mt-1 min-h-[88px] w-full rounded-xl border border-border bg-card p-3 text-sm font-medium"
+                className="mt-1 min-h-[88px] w-full rounded-xl border border-line bg-raised p-3 text-sm font-medium"
                 placeholder={t("attendance.reasonPlaceholder")}
               />
             </div>

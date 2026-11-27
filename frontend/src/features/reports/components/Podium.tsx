@@ -60,7 +60,7 @@ export function Podium({ rows }: { rows: PodiumRow[] }) {
           <div
             key={row.employee_id}
             className={cn(
-              "rounded-2xl border border-border bg-card p-4 text-center transition-all",
+              "rounded-2xl border border-line bg-raised p-4 text-center transition-all",
               medal.card,
               order[i],
               isWinner && "sm:-mt-4 sm:py-6 sm:shadow-premium",
@@ -74,21 +74,21 @@ export function Podium({ rows }: { rows: PodiumRow[] }) {
             >
               <medal.Icon size={isWinner ? 22 : 18} />
             </div>
-            <div className="mt-1 text-[10px] font-black uppercase tracking-widest text-muted">
+            <div className="mt-1 text-[10px] font-black uppercase tracking-widest text-content-secondary">
               {medal.label}
             </div>
             <div className="mt-1 flex items-center justify-center gap-2 min-w-0">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-white font-black text-xs">
                 {row.employee_name.charAt(0)}
               </span>
-              <span className="truncate text-sm font-black text-main">
+              <span className="truncate text-sm font-black text-content">
                 {row.employee_name}
               </span>
             </div>
             <div className="mt-2 text-lg font-black text-success tabular-nums">
               {formatCurrency(row.sales)}
             </div>
-            <div className="mt-1 flex items-center justify-center gap-2 text-[10px] font-bold text-muted">
+            <div className="mt-1 flex items-center justify-center gap-2 text-[10px] font-bold text-content-secondary">
               {row.commission !== undefined && (
                 <span>عمولة {formatCurrency(row.commission)}</span>
               )}

@@ -10,8 +10,8 @@ import { TierRow } from "@/features/loyalty";
 import { LOYALTY_LIMITS, useLoyaltySettings } from "@/features/loyalty";
 import { useTranslation } from "react-i18next";
 
-const labelCls = "text-[10px] font-bold uppercase tracking-wider text-muted";
-const hintCls = "text-[10px] font-medium text-muted";
+const labelCls = "text-[10px] font-bold uppercase tracking-wider text-content-secondary";
+const hintCls = "text-[10px] font-medium text-content-secondary";
 
 export default function LoyaltySettingsPanel({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation("owner");
@@ -30,7 +30,7 @@ export default function LoyaltySettingsPanel({ embedded = false }: { embedded?: 
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="h-20 animate-pulse rounded-2xl border border-border bg-soft" />
+        <div className="h-20 animate-pulse rounded-2xl border border-line bg-sunken" />
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
           <SkeletonCard variant="content" className="xl:col-span-8" />
           <div className="space-y-6 xl:col-span-4">
@@ -51,8 +51,8 @@ export default function LoyaltySettingsPanel({ embedded = false }: { embedded?: 
           badge={t("loyalty.badge")}
           icon={Trophy}
           actions={
-            <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-2.5">
-              <span className="text-xs font-black text-main">{t("loyalty.systemStatus")}</span>
+            <div className="flex items-center gap-3 rounded-2xl border border-line bg-raised px-4 py-2.5">
+              <span className="text-xs font-black text-content">{t("loyalty.systemStatus")}</span>
               <Switch checked={settings.enabled} onCheckedChange={setEnabled} />
               <Badge variant={settings.enabled ? "success" : "secondary"} className="rounded-xl px-3 py-1">
                 {settings.enabled ? t("loyalty.active") : t("loyalty.inactive")}
@@ -61,15 +61,15 @@ export default function LoyaltySettingsPanel({ embedded = false }: { embedded?: 
           }
         />
       ) : (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-border">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-line">
           <div>
-            <h3 className="text-sm font-black text-main flex items-center gap-2">
+            <h3 className="text-sm font-black text-content flex items-center gap-2">
               <Trophy size={16} className="text-primary" /> {t("loyalty.title")}
             </h3>
-            <p className="text-[11px] font-bold text-muted mt-1">{t("loyalty.systemStatusDesc")}</p>
+            <p className="text-[11px] font-bold text-content-secondary mt-1">{t("loyalty.systemStatusDesc")}</p>
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2">
-            <span className="text-xs font-black text-main hidden sm:inline">{t("loyalty.systemStatus")}</span>
+          <div className="flex items-center gap-2 rounded-xl border border-line bg-raised px-3 py-2">
+            <span className="text-xs font-black text-content hidden sm:inline">{t("loyalty.systemStatus")}</span>
             <Switch checked={settings.enabled} onCheckedChange={setEnabled} />
             <Badge variant={settings.enabled ? "success" : "secondary"} className="rounded-full text-[10px]"> {settings.enabled ? t("loyalty.active") : t("loyalty.inactive")} </Badge>
           </div>
@@ -162,7 +162,7 @@ export default function LoyaltySettingsPanel({ embedded = false }: { embedded?: 
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-dashed border-border/60 bg-soft/40 px-5 py-3 text-[11px] font-bold text-muted">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-dashed border-line/60 bg-sunken/40 px-5 py-3 text-[11px] font-bold text-content-secondary">
         <span className="flex items-center gap-1.5">
           <ShieldCheck size={14} className="text-success" /> {t("loyalty.autoCalcNote")}
         </span>

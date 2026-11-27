@@ -74,8 +74,8 @@ export default function CustomerOverviewTab({
     <TabsContent value="overview" className="mt-4 space-y-4">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Recent Appointments */}
-        <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
-          <h3 className="text-sm font-black text-main mb-3 flex items-center gap-2">
+        <div className="rounded-xl border border-line bg-raised p-4 shadow-soft">
+          <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
             <CalendarClock size={14} className="text-primary" />{" "}
             {t("overview.recentAppointments")}
           </h3>
@@ -86,7 +86,7 @@ export default function CustomerOverviewTab({
               ))}
             </div>
           ) : appointments.length === 0 ? (
-            <p className="text-xs font-bold text-muted text-center py-6">
+            <p className="text-xs font-bold text-content-secondary text-center py-6">
               {t("overview.noAppointments")}
             </p>
           ) : (
@@ -101,7 +101,7 @@ export default function CustomerOverviewTab({
                     <div>
                       <div className="flex items-center gap-2">
                         <conf.icon size={12} className={conf.color} />
-                        <p className="text-xs font-black text-main">
+                        <p className="text-xs font-black text-content">
                           {new Date(
                             appt.appointment_date,
                           ).toLocaleDateString(dateLocale, {
@@ -111,7 +111,7 @@ export default function CustomerOverviewTab({
                           })}
                         </p>
                       </div>
-                      <p className="text-[9px] font-bold text-muted">
+                      <p className="text-[9px] font-bold text-content-secondary">
                         {formatTime12h(
                           String(
                             appt.appointment_time ||
@@ -136,8 +136,8 @@ export default function CustomerOverviewTab({
         </div>
 
         {/* Recent Invoices */}
-        <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
-          <h3 className="text-sm font-black text-main mb-3 flex items-center gap-2">
+        <div className="rounded-xl border border-line bg-raised p-4 shadow-soft">
+          <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
             <Receipt size={14} className="text-primary" />{" "}
             {t("overview.recentInvoices")}
           </h3>
@@ -148,7 +148,7 @@ export default function CustomerOverviewTab({
               ))}
             </div>
           ) : invoices.length === 0 ? (
-            <p className="text-xs font-bold text-muted text-center py-6">
+            <p className="text-xs font-bold text-content-secondary text-center py-6">
               {t("overview.noInvoices")}
             </p>
           ) : (
@@ -166,10 +166,10 @@ export default function CustomerOverviewTab({
                     <div className="flex items-center gap-2">
                       <Receipt size={12} className={conf.color} />
                       <div>
-                        <p className="text-xs font-black text-main">
+                        <p className="text-xs font-black text-content">
                           {inv.invoice_no || `#${inv.id}`}
                         </p>
-                        <p className="text-[9px] font-bold text-muted">
+                        <p className="text-[9px] font-bold text-content-secondary">
                           {new Date(inv.created_at).toLocaleDateString(
                             dateLocale,
                           )}
@@ -197,9 +197,9 @@ export default function CustomerOverviewTab({
         </div>
 
         {/* Activity Log */}
-        <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
+        <div className="rounded-xl border border-line bg-raised p-4 shadow-soft">
           <div className="flex items-start gap-2">
-            <h3 className="text-sm font-black text-main mb-3 flex items-center gap-2">
+            <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
               <Activity size={14} className="text-primary" />{" "}
               {t("overview.activityLog")}
             </h3>
@@ -212,7 +212,7 @@ export default function CustomerOverviewTab({
                     "px-2 py-1 rounded-md text-[9px] font-bold transition-colors",
                     activityFilter === key
                       ? "bg-primary text-white"
-                      : "bg-soft text-muted hover:text-main",
+                      : "bg-sunken text-content-secondary hover:text-content",
                   )}
                 >
                   {label}
@@ -227,7 +227,7 @@ export default function CustomerOverviewTab({
               ))}
             </div>
           ) : filteredLogs.length === 0 ? (
-            <p className="text-xs font-bold text-muted text-center py-4">
+            <p className="text-xs font-bold text-content-secondary text-center py-4">
               {activityFilter === "all"
                 ? t("overview.noActivity")
                 : "لا توجد أنشطة مطابقة لهذا النوع"}
@@ -237,14 +237,14 @@ export default function CustomerOverviewTab({
               {filteredLogs.slice(0, 8).map((log) => (
                 <div
                   key={log.id}
-                  className="flex items-start gap-2.5 rounded-lg bg-soft/60 p-2.5"
+                  className="flex items-start gap-2.5 rounded-lg bg-sunken/60 p-2.5"
                 >
                   <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary/60" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-bold text-main">
+                    <p className="truncate text-xs font-bold text-content">
                       {log.description || log.action}
                     </p>
-                    <p className="text-[9px] font-bold text-muted">
+                    <p className="text-[9px] font-bold text-content-secondary">
                       {log.created_at
                         ? new Date(log.created_at).toLocaleString(dateLocale, {
                             day: "numeric",
@@ -263,14 +263,14 @@ export default function CustomerOverviewTab({
         </div>
 
         {/* Heatmap - Peak Visit Hours */}
-        <div className="rounded-xl border border-border bg-card p-4 shadow-soft">
-          <h3 className="text-sm font-black text-main mb-3 flex items-center gap-2">
+        <div className="rounded-xl border border-line bg-raised p-4 shadow-soft">
+          <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
             <Activity size={14} className="text-primary" />{" "}
             {t("heatmap.title")}
           </h3>
           {heatmapData.length === 0 ||
             heatmapData.every((h) => h.count === 0) ? (
-            <p className="text-xs font-bold text-muted text-center py-6">
+            <p className="text-xs font-bold text-content-secondary text-center py-6">
               {t("heatmap.noData")}
             </p>
           ) : (
@@ -284,7 +284,7 @@ export default function CustomerOverviewTab({
                     className={cn(
                       "w-6 rounded-t-sm transition-colors",
                       h.count === 0
-                        ? "bg-soft/30"
+                        ? "bg-sunken/30"
                         : h.count < 3
                         ? "bg-emerald-100"
                         : h.count < 6
@@ -296,16 +296,16 @@ export default function CustomerOverviewTab({
                     )}
                     style={{ height: `${Math.max(10, h.count * 8)}px` }}
                   />
-                  <span className="text-[9px] font-black text-muted">
+                  <span className="text-[9px] font-black text-content-secondary">
                     {h.hour}:00
                   </span>
-                  <span className="text-[9px] font-black text-main">
+                  <span className="text-[9px] font-black text-content">
                     {h.count}
                   </span>
                 </div>
               ))}
               <div className="flex flex-col items-center gap-1">
-                <span className="text-[9px] font-black text-muted text-center">
+                <span className="text-[9px] font-black text-content-secondary text-center">
                   {t("heatmap.visits")}
                 </span>
               </div>

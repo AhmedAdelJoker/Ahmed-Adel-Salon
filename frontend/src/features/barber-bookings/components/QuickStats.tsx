@@ -15,8 +15,8 @@ export const QuickStats = ({ appointments }: QuickStatsProps) => {
             <Calendar size={14} />
           </div>
           <div>
-            <p className="text-[8px] font-bold uppercase text-muted">الكلي</p>
-            <p className="text-lg font-black text-main">{appointments.length}</p>
+            <p className="text-[8px] font-bold uppercase text-content-secondary">الكلي</p>
+            <p className="text-lg font-black text-content">{appointments.length}</p>
           </div>
         </div>
       </PremiumCard>
@@ -26,8 +26,8 @@ export const QuickStats = ({ appointments }: QuickStatsProps) => {
             <Clock size={14} />
           </div>
           <div>
-            <p className="text-[8px] font-bold uppercase text-muted">قيد الانتظار</p>
-            <p className="text-lg font-black text-main">
+            <p className="text-[8px] font-bold uppercase text-content-secondary">قيد الانتظار</p>
+            <p className="text-lg font-black text-content">
               {appointments.filter((a) => a.status === "waiting").length}
             </p>
           </div>
@@ -39,8 +39,8 @@ export const QuickStats = ({ appointments }: QuickStatsProps) => {
             <Scissors size={14} />
           </div>
           <div>
-            <p className="text-[8px] font-bold uppercase text-muted">قيد الخدمة</p>
-            <p className="text-lg font-black text-main">
+            <p className="text-[8px] font-bold uppercase text-content-secondary">قيد الخدمة</p>
+            <p className="text-lg font-black text-content">
               {appointments.filter((a) => a.status === "in-service").length}
             </p>
           </div>
@@ -52,8 +52,8 @@ export const QuickStats = ({ appointments }: QuickStatsProps) => {
             <CheckCircle size={14} />
           </div>
           <div>
-            <p className="text-[8px] font-bold uppercase text-muted">مكتمل</p>
-            <p className="text-lg font-black text-main">
+            <p className="text-[8px] font-bold uppercase text-content-secondary">مكتمل</p>
+            <p className="text-lg font-black text-content">
               {
                 appointments.filter(
                   (a) =>

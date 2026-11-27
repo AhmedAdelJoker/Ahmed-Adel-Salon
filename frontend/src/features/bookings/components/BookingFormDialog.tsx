@@ -69,7 +69,7 @@ export default function BookingFormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-4xl w-[95vw] sm:w-full rounded-[2rem] p-0 border-0 bg-card shadow-premium overflow-hidden flex flex-col max-h-[90vh]"
+        className="max-w-4xl w-[95vw] sm:w-full rounded-[2rem] p-0 border-0 bg-raised shadow-premium overflow-hidden flex flex-col max-h-[90vh]"
       >
         {/* Modal Header */}
         <DialogHeader className="p-6 sm:p-8 pb-5 bg-gradient-to-br from-accent to-accent-strong relative overflow-hidden shrink-0">
@@ -95,7 +95,7 @@ export default function BookingFormDialog({
           <div className="space-y-6">
             {/* Customer Phone Search */}
             <div className="space-y-3">
-              <label className="text-xs font-black text-muted uppercase tracking-wider block">
+              <label className="text-xs font-black text-content-secondary uppercase tracking-wider block">
                 {t("form.phoneLabel")}
               </label>
               <div className="relative w-full">
@@ -106,19 +106,19 @@ export default function BookingFormDialog({
                   placeholder="01xxxxxxxxx"
                   maxLength={11}
                   dir="ltr"
-                  className="h-12 sm:h-14 rounded-2xl bg-soft border-border focus:bg-card font-black text-lg text-center"
+                  className="h-12 sm:h-14 rounded-2xl bg-sunken border-line focus:bg-raised font-black text-lg text-center"
                   value={formData.customerPhone}
                   onChange={(e) => onPhoneChange(e.target.value)}
                 />
 
                 {/* Phone Suggestions Popup */}
                 {customerSuggestions.length > 0 && (
-                  <div className="absolute z-50 w-full mt-2 bg-card border border-border rounded-2xl shadow-premium overflow-hidden max-h-56 overflow-y-auto custom-scrollbar">
+                  <div className="absolute z-50 w-full mt-2 bg-raised border border-line rounded-2xl shadow-premium overflow-hidden max-h-56 overflow-y-auto custom-scrollbar">
                     {customerSuggestions.map((cus: any) => (
                       <button
                         key={cus.customer_id}
                         onClick={() => selectSuggestedCustomer(cus)}
-                        className="w-full p-3 text-right flex items-center gap-3 hover:bg-soft border-b border-border/40 last:border-0 transition-colors"
+                        className="w-full p-3 text-right flex items-center gap-3 hover:bg-sunken border-b border-line/40 last:border-0 transition-colors"
                       >
                         <EmployeeAvatar
                           name={cus.first_name}
@@ -128,10 +128,10 @@ export default function BookingFormDialog({
                           className={undefined}
                         />
                         <div className="flex flex-col min-w-0">
-                          <span className="text-xs font-black text-main truncate">
+                          <span className="text-xs font-black text-content truncate">
                             {cus.first_name} {cus.last_name}
                           </span>
-                          <span className="text-[11px] font-bold text-muted dir-ltr">
+                          <span className="text-[11px] font-bold text-content-secondary dir-ltr">
                             {cus.phone}
                           </span>
                         </div>
@@ -168,10 +168,10 @@ export default function BookingFormDialog({
                           </Badge>
                         )}
                       </div>
-                      <h5 className="text-base font-black text-main break-words">
+                      <h5 className="text-base font-black text-content break-words">
                         {foundCustomer.first_name || foundCustomer.name}
                       </h5>
-                      <p className="text-xs font-bold text-muted flex items-center gap-1 dir-ltr justify-end">
+                      <p className="text-xs font-bold text-content-secondary flex items-center gap-1 dir-ltr justify-end">
                         <Phone size={11} /> {foundCustomer.phone}
                       </p>
                     </div>
@@ -190,7 +190,7 @@ export default function BookingFormDialog({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <Input
                         placeholder={t("form.firstNamePlaceholder")}
-                        className="h-11 rounded-xl bg-card border-border font-bold text-xs"
+                        className="h-11 rounded-xl bg-raised border-line font-bold text-xs"
                         value={formData.customerName}
                         onChange={(e) =>
                           setFormData({
@@ -201,7 +201,7 @@ export default function BookingFormDialog({
                       />
                       <Input
                         placeholder={t("form.lastNamePlaceholder")}
-                        className="h-11 rounded-xl bg-card border-border font-bold text-xs"
+                        className="h-11 rounded-xl bg-raised border-line font-bold text-xs"
                         value={formData.customerLastName}
                         onChange={(e) =>
                           setFormData({
@@ -226,16 +226,16 @@ export default function BookingFormDialog({
             </div>
 
             {/* Date & Time Selection */}
-            <div className="space-y-4 pt-4 border-t border-border/40">
+            <div className="space-y-4 pt-4 border-t border-line/40">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-black text-muted uppercase">
+                  <label className="text-xs font-black text-content-secondary uppercase">
                     {t("form.dateLabel")}
                   </label>
                   <Input
                     type="date"
                     min={TODAY}
-                    className="h-11 rounded-xl bg-soft border-border font-black text-xs px-3"
+                    className="h-11 rounded-xl bg-sunken border-line font-black text-xs px-3"
                     value={formData.appointmentDate}
                     onChange={(e) => {
                       const newDate = e.target.value;
@@ -257,7 +257,7 @@ export default function BookingFormDialog({
 
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
-                    <label className="text-xs font-black text-muted uppercase">
+                    <label className="text-xs font-black text-content-secondary uppercase">
                       {t("form.timeLabel")}
                     </label>
                     {formData.appointmentTime && (
@@ -281,7 +281,7 @@ export default function BookingFormDialog({
                               newTime,
                             );
                           }}
-                          className="h-6 px-2 rounded-md bg-soft text-main hover:text-accent text-[11px] font-black border border-border"
+                          className="h-6 px-2 rounded-md bg-sunken text-content hover:text-accent text-[11px] font-black border border-line"
                         >
                           {t("form.minus15")}
                         </button>
@@ -304,7 +304,7 @@ export default function BookingFormDialog({
                               newTime,
                             );
                           }}
-                          className="h-6 px-2 rounded-md bg-soft text-main hover:text-accent text-[11px] font-black border border-border"
+                          className="h-6 px-2 rounded-md bg-sunken text-content hover:text-accent text-[11px] font-black border border-line"
                         >
                           {t("form.plus15")}
                         </button>
@@ -319,7 +319,7 @@ export default function BookingFormDialog({
                   )}
 
                   {availableSlots.length > 0 ? (
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-40 overflow-y-auto custom-scrollbar p-1 border border-border/40 rounded-xl bg-soft/30">
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-40 overflow-y-auto custom-scrollbar p-1 border border-line/40 rounded-xl bg-sunken/30">
                       {availableSlots.map((slot: any) => (
                         <button
                           key={slot.time}
@@ -339,8 +339,8 @@ export default function BookingFormDialog({
                             formData.appointmentTime === slot.time
                               ? "bg-accent border-accent text-white shadow-sm"
                               : slot.available
-                                ? "bg-card border-border text-main hover:border-accent"
-                                : "bg-soft text-muted border-transparent opacity-40 cursor-not-allowed line-through decoration-rose-500/70",
+                                ? "bg-raised border-line text-content hover:border-accent"
+                                : "bg-sunken text-content-secondary border-transparent opacity-40 cursor-not-allowed line-through decoration-rose-500/70",
                           )}
                           disabled={!slot.available}
                           title={
@@ -361,7 +361,7 @@ export default function BookingFormDialog({
                   ) : (
                     <Input
                       type="time"
-                      className="h-11 rounded-xl bg-soft border-border font-black text-xs px-3"
+                      className="h-11 rounded-xl bg-sunken border-line font-black text-xs px-3"
                       value={formData.appointmentTime}
                       onChange={(e) => {
                         setFormData({
@@ -380,7 +380,7 @@ export default function BookingFormDialog({
               </div>
 
               {formData.appointmentTime && (
-                <div className="p-3 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-between text-xs font-bold text-main">
+                <div className="p-3 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-between text-xs font-bold text-content">
                   <span className="flex items-center gap-1.5 text-accent font-black">
                     <Clock size={14} /> {t("form.expectedEnd")}
                   </span>
@@ -392,7 +392,7 @@ export default function BookingFormDialog({
 
               {/* Barber Select */}
               <div className="space-y-2">
-                <label className="text-xs font-black text-muted uppercase">
+                <label className="text-xs font-black text-content-secondary uppercase">
                   {t("reschedule.barber")}
                 </label>
                 <Select
@@ -409,14 +409,14 @@ export default function BookingFormDialog({
                 >
                   <SelectTrigger
                     className={cn(
-                      "h-12 rounded-xl bg-soft border-border font-bold text-xs",
+                      "h-12 rounded-xl bg-sunken border-line font-bold text-xs",
                       conflictMsg &&
                         "border-rose-500 bg-rose-50 dark:bg-rose-950/20",
                     )}
                   >
                     <SelectValue placeholder={t("reschedule.barberPlaceholder")} />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl border-border shadow-premium">
+                  <SelectContent className="rounded-xl border-line shadow-premium">
                     {employees.map((e: any) => (
                       <SelectItem
                         key={e.id}
@@ -441,7 +441,7 @@ export default function BookingFormDialog({
           {/* Right Column: Service Selection & Notes */}
           <div className="space-y-6">
             <div className="space-y-3">
-              <label className="text-xs font-black text-muted uppercase tracking-wider block">
+              <label className="text-xs font-black text-content-secondary uppercase tracking-wider block">
                 {t("form.servicesLabel")}
               </label>
 
@@ -451,10 +451,10 @@ export default function BookingFormDialog({
                 onValueChange={setSelectedServiceCategory}
                 className="w-full"
               >
-                <TabsList className="bg-soft p-1 rounded-xl flex overflow-x-auto no-scrollbar gap-1 mb-3 h-auto border border-border">
+                <TabsList className="bg-sunken p-1 rounded-xl flex overflow-x-auto no-scrollbar gap-1 mb-3 h-auto border border-line">
                   <TabsTrigger
                     value="all"
-                    className="rounded-lg px-3 py-1.5 text-xs font-black data-[state=active]:bg-card data-[state=active]:text-primary"
+                    className="rounded-lg px-3 py-1.5 text-xs font-black data-[state=active]:bg-raised data-[state=active]:text-primary"
                   >
                     {t("chips.all")}
                   </TabsTrigger>
@@ -462,7 +462,7 @@ export default function BookingFormDialog({
                     <TabsTrigger
                       key={c.id}
                       value={String(c.id)}
-                      className="rounded-lg px-3 py-1.5 text-xs font-black data-[state=active]:bg-card"
+                      className="rounded-lg px-3 py-1.5 text-xs font-black data-[state=active]:bg-raised"
                     >
                       {c.name_ar || c.name}
                     </TabsTrigger>
@@ -470,7 +470,7 @@ export default function BookingFormDialog({
                 </TabsList>
 
                 {/* Services Grid */}
-                <div className="bg-soft/40 rounded-2xl border border-border p-4 space-y-4">
+                <div className="bg-sunken/40 rounded-2xl border border-line p-4 space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto custom-scrollbar p-1">
                     {(groupedServices[selectedServiceCategory] || []).map(
                       (s: any) => {
@@ -501,7 +501,7 @@ export default function BookingFormDialog({
                               "p-3 rounded-xl text-xs font-black border transition-all text-right flex items-center justify-between gap-2",
                               active
                                 ? "bg-accent border-accent text-white shadow-md"
-                                : "bg-card border-border/60 text-main hover:border-accent/50",
+                                : "bg-raised border-line/60 text-content hover:border-accent/50",
                             )}
                           >
                             <span className="break-words min-w-0">
@@ -522,9 +522,9 @@ export default function BookingFormDialog({
                   </div>
 
                   {/* Cost Summary Box */}
-                  <div className="pt-3 border-t border-border/40 flex justify-between items-center">
+                  <div className="pt-3 border-t border-line/40 flex justify-between items-center">
                     <div>
-                      <p className="text-[11px] font-black text-muted uppercase">
+                      <p className="text-[11px] font-black text-content-secondary uppercase">
                         {t("form.expectedAmount")}
                       </p>
                       <p className="text-2xl font-black text-accent tabular-nums">
@@ -547,12 +547,12 @@ export default function BookingFormDialog({
 
             {/* Special Notes */}
             <div className="space-y-2">
-              <label className="text-xs font-black text-muted uppercase tracking-wider block">
+              <label className="text-xs font-black text-content-secondary uppercase tracking-wider block">
                 {t("form.notesLabel")}
               </label>
               <textarea
                 placeholder={t("form.notesPlaceholder")}
-                className="w-full h-20 rounded-xl bg-soft border border-border p-3 font-bold text-xs focus:bg-card focus:border-accent outline-none resize-none transition-all"
+                className="w-full h-20 rounded-xl bg-sunken border border-line p-3 font-bold text-xs focus:bg-raised focus:border-accent outline-none resize-none transition-all"
                 value={formData.notes}
                 onChange={(e) =>
                   setFormData({ ...formData, notes: e.target.value })
@@ -563,7 +563,7 @@ export default function BookingFormDialog({
         </div>
 
         {/* Modal Footer */}
-        <DialogFooter className="p-4 sm:p-6 bg-soft/40 border-t border-border/50 flex flex-row items-center justify-between gap-3 shrink-0">
+        <DialogFooter className="p-4 sm:p-6 bg-sunken/40 border-t border-line/50 flex flex-row items-center justify-between gap-3 shrink-0">
           <Button
             variant="secondary"
             onClick={() => onOpenChange(false)}

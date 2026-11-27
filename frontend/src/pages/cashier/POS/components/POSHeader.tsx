@@ -87,24 +87,24 @@ const POSHeader = ({
       : t("shift_sidebar.status_closed");
 
   return (
-    <div className="mx-2 shrink-0 rounded-2xl border border-border/60 bg-card px-2.5 py-2 shadow-sm lg:mx-0">
+    <div className="mx-2 shrink-0 rounded-2xl border border-line/60 bg-raised px-2.5 py-2 shadow-sm lg:mx-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Store size={18} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[9px] font-black uppercase tracking-widest text-muted">
+            <p className="truncate text-[9px] font-black uppercase tracking-widest text-content-secondary">
               {brandName}
             </p>
-            <h1 className="truncate text-base font-black leading-tight tracking-tight text-main sm:text-lg">
+            <h1 className="truncate text-base font-black leading-tight tracking-tight text-content sm:text-lg">
               {t("header.title")}
             </h1>
           </div>
         </div>
 
         <div
-          className="order-3 flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-border/50 bg-soft/40 p-1 no-scrollbar lg:order-none lg:w-auto"
+          className="order-3 flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-line/50 bg-sunken/40 p-1 no-scrollbar lg:order-none lg:w-auto"
           role="group"
           aria-label={t("header.mode_label")}
         >
@@ -120,8 +120,8 @@ const POSHeader = ({
                 className={cn(
                   "flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-[11px] font-black transition-colors touch-target lg:flex-none",
                   isActive
-                    ? "bg-card text-primary shadow-sm"
-                    : "text-muted hover:text-main",
+                    ? "bg-raised text-primary shadow-sm"
+                    : "text-content-secondary hover:text-content",
                 )}
               >
                 <mode.icon size={14} aria-hidden="true" />
@@ -189,7 +189,7 @@ const POSHeader = ({
           <time
             dateTime={now.toISOString()}
             aria-label={t("header.clock")}
-            className="hidden items-center gap-1 rounded-lg bg-soft/50 px-2 py-2 text-[10px] font-black tabular-nums text-muted md:flex"
+            className="hidden items-center gap-1 rounded-lg bg-sunken/50 px-2 py-2 text-[10px] font-black tabular-nums text-content-secondary md:flex"
           >
             <Clock3 size={12} aria-hidden="true" />
             {now.toLocaleTimeString(locale, {

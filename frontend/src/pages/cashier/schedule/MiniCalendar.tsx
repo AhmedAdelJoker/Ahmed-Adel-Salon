@@ -65,7 +65,7 @@ function DayCell({
         selected &&
           isToday &&
           "bg-accent text-white shadow-md shadow-accent/30 ring-0",
-        !selected && !isToday && "hover:bg-soft text-main",
+        !selected && !isToday && "hover:bg-sunken text-content",
         highlighted && "bg-accent/20 ring-2 ring-accent",
       )}
       role="gridcell"
@@ -181,15 +181,15 @@ const MiniCalendar = memo(function MiniCalendar({
       <div className="flex items-center justify-between mb-4">
         <button
           onClick={() => setViewMonth((m) => shiftMonth(m, -1))}
-          className="h-8 w-8 flex items-center justify-center rounded-lg bg-soft text-muted hover:text-accent hover:bg-card transition-all border border-border/60"
+          className="h-8 w-8 flex items-center justify-center rounded-lg bg-sunken text-content-secondary hover:text-accent hover:bg-raised transition-all border border-line/60"
           aria-label={i18n.t("miniCalendar.prevMonth")}
         >
           <ChevronRight size={16} />
         </button>
-        <p className="text-sm font-black text-main">{monthLabel}</p>
+        <p className="text-sm font-black text-content">{monthLabel}</p>
         <button
           onClick={() => setViewMonth((m) => shiftMonth(m, 1))}
-          className="h-8 w-8 flex items-center justify-center rounded-lg bg-soft text-muted hover:text-accent hover:bg-card transition-all border border-border/60"
+          className="h-8 w-8 flex items-center justify-center rounded-lg bg-sunken text-content-secondary hover:text-accent hover:bg-raised transition-all border border-line/60"
           aria-label={i18n.t("miniCalendar.nextMonth")}
         >
           <ChevronLeft size={16} />
@@ -200,7 +200,7 @@ const MiniCalendar = memo(function MiniCalendar({
         {DAY_LABELS.map((label) => (
           <div
             key={label}
-            className="text-center text-[9px] font-black text-muted uppercase tracking-wider py-1"
+            className="text-center text-[9px] font-black text-content-secondary uppercase tracking-wider py-1"
           >
             {label}
           </div>

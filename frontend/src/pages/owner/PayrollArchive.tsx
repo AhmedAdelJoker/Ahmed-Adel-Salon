@@ -216,7 +216,7 @@ const PayrollArchive = () => {
               <Printer size={16} className="ms-1.5" /> {t("payrollArch.print")}
             </Button>
             <Link to="/owner/payroll">
-              <Button variant="ghost" className="h-11 rounded-xl border border-border bg-card px-4 font-black text-xs">
+              <Button variant="ghost" className="h-11 rounded-xl border border-line bg-raised px-4 font-black text-xs">
                 <ArrowRight size={16} className="ms-1.5" /> {t("payrollArch.backToPayroll")}
               </Button>
             </Link>
@@ -227,19 +227,19 @@ const PayrollArchive = () => {
       {/* KPI */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <PremiumCard className="p-5 flex flex-col gap-2" animate={false}>
-          <div className="text-[10px] font-black uppercase tracking-widest text-muted flex items-center gap-2"><Wallet size={12} className="text-primary" /> {t("payrollArch.statTotal")}</div>
-          <div className="text-2xl font-black tabular-nums text-main">{formatCurrency(kpis.sum)}</div>
-          <div className="text-[11px] font-bold text-muted">{t("payrollArch.statTotalHint", { count: kpis.count, total: kpis.total })}</div>
+          <div className="text-[10px] font-black uppercase tracking-widest text-content-secondary flex items-center gap-2"><Wallet size={12} className="text-primary" /> {t("payrollArch.statTotal")}</div>
+          <div className="text-2xl font-black tabular-nums text-content">{formatCurrency(kpis.sum)}</div>
+          <div className="text-[11px] font-bold text-content-secondary">{t("payrollArch.statTotalHint", { count: kpis.count, total: kpis.total })}</div>
         </PremiumCard>
         <PremiumCard className="p-5 flex flex-col gap-2" animate={false}>
-          <div className="text-[10px] font-black uppercase tracking-widest text-muted flex items-center gap-2"><Users size={12} className="text-sky-600" /> {t("payrollArch.statAvg")}</div>
+          <div className="text-[10px] font-black uppercase tracking-widest text-content-secondary flex items-center gap-2"><Users size={12} className="text-sky-600" /> {t("payrollArch.statAvg")}</div>
           <div className="text-2xl font-black tabular-nums">{formatCurrency(kpis.avg)}</div>
-          <div className="text-[11px] font-bold text-muted">{t("payrollArch.statAvgHint")}</div>
+          <div className="text-[11px] font-bold text-content-secondary">{t("payrollArch.statAvgHint")}</div>
         </PremiumCard>
         <PremiumCard className="p-5 flex flex-col gap-2" animate={false}>
-          <div className="text-[10px] font-black uppercase tracking-widest text-muted flex items-center gap-2"><TrendingUp size={12} className="text-emerald-600" /> {t("payrollArch.statPaid")}</div>
+          <div className="text-[10px] font-black uppercase tracking-widest text-content-secondary flex items-center gap-2"><TrendingUp size={12} className="text-emerald-600" /> {t("payrollArch.statPaid")}</div>
           <div className="text-2xl font-black tabular-nums text-emerald-600">{t("payrollArch.paidCount", { count: kpis.paid })}</div>
-          <div className="text-[11px] font-bold text-muted">{t("payrollArch.paidOf", { count: kpis.count })}</div>
+          <div className="text-[11px] font-bold text-content-secondary">{t("payrollArch.paidOf", { count: kpis.count })}</div>
         </PremiumCard>
       </div>
 
@@ -250,7 +250,7 @@ const PayrollArchive = () => {
             <div className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><Filter size={14} /></div>
             <div>
               <h3 className="text-sm font-black">{t("payrollArch.filterTitle")}</h3>
-              <p className="text-[11px] font-bold text-muted">{t("payrollArch.filterSubtitle")}</p>
+              <p className="text-[11px] font-bold text-content-secondary">{t("payrollArch.filterSubtitle")}</p>
             </div>
             <Button variant="ghost" size="sm" onClick={handleReset} className="me-auto h-8 rounded-xl text-xs font-black gap-1"><X size={12} /> {t("payrollArch.resetFilters")}</Button>
           </div>
@@ -258,7 +258,7 @@ const PayrollArchive = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <Field label={t("payrollArch.fromYear")}>
               <Select value={String(filters.start_year)} onValueChange={(v) => setFilters((p) => ({ ...p, start_year: v === "all" ? "all" : Number(v), page: 1 }))}>
-                <SelectTrigger className="h-11 rounded-xl bg-soft border-border font-black"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-11 rounded-xl bg-sunken border-line font-black"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t("payrollArch.all")}</SelectItem>
                   {YEARS.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
@@ -267,7 +267,7 @@ const PayrollArchive = () => {
             </Field>
             <Field label={t("payrollArch.toYear")}>
               <Select value={String(filters.end_year)} onValueChange={(v) => setFilters((p) => ({ ...p, end_year: v === "all" ? "all" : Number(v), page: 1 }))}>
-                <SelectTrigger className="h-11 rounded-xl bg-soft border-border font-black"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-11 rounded-xl bg-sunken border-line font-black"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t("payrollArch.all")}</SelectItem>
                   {YEARS.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
@@ -276,7 +276,7 @@ const PayrollArchive = () => {
             </Field>
             <Field label={t("payrollArch.month")}>
               <Select value={String(filters.period_month)} onValueChange={(v) => setFilters((p) => ({ ...p, period_month: v === "all" ? "all" : Number(v), page: 1 }))}>
-                <SelectTrigger className="h-11 rounded-xl bg-soft border-border font-black"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-11 rounded-xl bg-sunken border-line font-black"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t("payrollArch.allMonths")}</SelectItem>{MONTH_VALUES.map((n) => <SelectItem key={String(n)} value={String(n)}>{monthLabel(n)}</SelectItem>)}
                 </SelectContent>
@@ -284,7 +284,7 @@ const PayrollArchive = () => {
             </Field>
             <Field label={t("payrollArch.status")}>
               <Select value={filters.status} onValueChange={(v) => setFilters((p) => ({ ...p, status: v, page: 1 }))}>
-                <SelectTrigger className="h-11 rounded-xl bg-soft border-border font-black"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-11 rounded-xl bg-sunken border-line font-black"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t("payrollArch.all")}</SelectItem>
                   <SelectItem value="paid">{t("payrollArch.statusPaid")}</SelectItem>
@@ -296,7 +296,7 @@ const PayrollArchive = () => {
             </Field>
             <Field label={t("payrollArch.fieldLimit")}>
               <Select value={String(filters.limit)} onValueChange={(v) => setFilters((p) => ({ ...p, limit: Number(v), page: 1 }))}>
-                <SelectTrigger className="h-11 rounded-xl bg-soft border-border font-black"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-11 rounded-xl bg-sunken border-line font-black"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {LIMITS.map((n) => <SelectItem key={n} value={String(n)}>{t("payrollArch.perPage", { n })}</SelectItem>)}
                 </SelectContent>
@@ -306,17 +306,17 @@ const PayrollArchive = () => {
 
           <Field label={t("payrollArch.searchField")}>
             <div className="relative">
-              <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
-              <Input value={qDraft} onChange={(e) => setQDraft(e.target.value)} placeholder={t("payrollArch.searchPlaceholder")} className="h-11 pe-9 rounded-xl bg-soft border-border font-bold" />
+              <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary" />
+              <Input value={qDraft} onChange={(e) => setQDraft(e.target.value)} placeholder={t("payrollArch.searchPlaceholder")} className="h-11 pe-9 rounded-xl bg-sunken border-line font-bold" />
               {qDraft && (
-                <button onClick={() => setQDraft("")} className="absolute left-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-lg bg-card border flex items-center justify-center text-muted">
+                <button onClick={() => setQDraft("")} className="absolute left-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-lg bg-raised border flex items-center justify-center text-content-secondary">
                   <X size={12} />
                 </button>
               )}
             </div>
           </Field>
 
-          <div className="flex items-center gap-2 text-[11px] font-bold text-muted">
+          <div className="flex items-center gap-2 text-[11px] font-bold text-content-secondary">
             <span className="hidden sm:inline">{t("payrollArch.autoUpdate")}</span>
             <span>{t("payrollArch.pageOf", { total, page: filters.page, totalPages })}</span>
           </div>
@@ -324,7 +324,7 @@ const PayrollArchive = () => {
       </PremiumCard>
 
       {/* Table / Cards */}
-      <Card className="overflow-hidden rounded-[24px] border-border bg-card p-0 shadow-soft">
+      <Card className="overflow-hidden rounded-[24px] border-line bg-raised p-0 shadow-soft">
         {loading ? (
           <div className="p-6 space-y-3">
             <SkeletonCard variant="stats" />
@@ -336,30 +336,30 @@ const PayrollArchive = () => {
             {/* Desktop table */}
             <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-start">
-                <thead className="sticky top-0 z-10 bg-soft/70 backdrop-blur border-b border-border">
+                <thead className="sticky top-0 z-10 bg-sunken/70 backdrop-blur border-b border-line">
                   <tr>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-muted">{t("payrollArch.thEmployee")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-muted">{t("payrollArch.thPeriod")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-muted">{t("payrollArch.thNet")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-muted">{t("payrollArch.thMethod")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-muted">{t("payrollArch.thPaidDate")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-muted">{t("payrollArch.thStatus")}</th>
-                    <th className="px-6 py-4 text-center text-[10px] font-black uppercase tracking-widest text-muted print:hidden">{t("payrollArch.thActions")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("payrollArch.thEmployee")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("payrollArch.thPeriod")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("payrollArch.thNet")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("payrollArch.thMethod")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("payrollArch.thPaidDate")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("payrollArch.thStatus")}</th>
+                    <th className="px-6 py-4 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary print:hidden">{t("payrollArch.thActions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/40">
                   {(items as Array<Record<string, unknown>>).map((item) => (
-                    <tr key={String(item.id)} className="hover:bg-soft/20 transition-colors">
+                    <tr key={String(item.id)} className="hover:bg-sunken/20 transition-colors">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="h-9 w-9 rounded-xl bg-soft border flex items-center justify-center font-black text-accent text-xs shrink-0">{(String(item.employee_name_snapshot || "U"))[0]}</div>
-                          <div className="min-w-0"><div className="text-sm font-black truncate">{String(item.employee_name_snapshot || t("payrollArch.unspecified"))}</div><div className="text-[10px] font-bold text-muted truncate">{String(item.role_snapshot || "—")}</div></div>
+                          <div className="h-9 w-9 rounded-xl bg-sunken border flex items-center justify-center font-black text-accent text-xs shrink-0">{(String(item.employee_name_snapshot || "U"))[0]}</div>
+                          <div className="min-w-0"><div className="text-sm font-black truncate">{String(item.employee_name_snapshot || t("payrollArch.unspecified"))}</div><div className="text-[10px] font-bold text-content-secondary truncate">{String(item.role_snapshot || "—")}</div></div>
                         </div>
                       </td>
                       <td className="px-6 py-4 text-xs font-black tabular-nums">{monthLabel(item.period_month) || String(item.period_month)} {String(item.period_year)}</td>
                       <td className="px-6 py-4 text-sm font-black tabular-nums">{formatCurrency(item.net_salary)}</td>
                       <td className="px-6 py-4 text-xs font-bold">{methodLabel(item.payment_method)}</td>
-                      <td className="px-6 py-4 text-xs font-bold text-muted">{item.payment_date ? new Date(String(item.payment_date)).toLocaleDateString(locale) : "—"}</td>
+                      <td className="px-6 py-4 text-xs font-bold text-content-secondary">{item.payment_date ? new Date(String(item.payment_date)).toLocaleDateString(locale) : "—"}</td>
                       <td className="px-6 py-4"><StatusBadge status={String(item.status || "")} /></td>
                       <td className="px-6 py-4 text-center print:hidden">
                         <div className="flex items-center justify-center gap-1">
@@ -375,7 +375,7 @@ const PayrollArchive = () => {
                     </tr>
                   ))}
                   {items.length === 0 && (
-                    <tr><td colSpan={7} className="py-20 text-center"><Archive size={40} className="mx-auto text-muted/20 mb-3" /><p className="text-sm font-black text-muted">{t("payrollArch.noResults")}</p><p className="text-[11px] font-bold text-muted/70">{t("payrollArch.noResultsSub")}</p></td></tr>
+                    <tr><td colSpan={7} className="py-20 text-center"><Archive size={40} className="mx-auto text-content-secondary/20 mb-3" /><p className="text-sm font-black text-content-secondary">{t("payrollArch.noResults")}</p><p className="text-[11px] font-bold text-content-secondary/70">{t("payrollArch.noResultsSub")}</p></td></tr>
                   )}
                 </tbody>
               </table>
@@ -386,12 +386,12 @@ const PayrollArchive = () => {
               {(items as Array<Record<string, unknown>>).map((item) => (
                 <PremiumCard key={String(item.id)} className="p-4 space-y-3" animate={false} hoverable={false}>
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3"><div className="h-10 w-10 rounded-xl bg-soft border flex items-center justify-center font-black text-accent">{(String(item.employee_name_snapshot || "U"))[0]}</div><div><div className="text-sm font-black">{String(item.employee_name_snapshot || "—")}</div><div className="text-[10px] font-bold text-muted">{String(item.role_snapshot || "—")} • {monthLabel(item.period_month)} {String(item.period_year)}</div></div></div>
+                    <div className="flex items-center gap-3"><div className="h-10 w-10 rounded-xl bg-sunken border flex items-center justify-center font-black text-accent">{(String(item.employee_name_snapshot || "U"))[0]}</div><div><div className="text-sm font-black">{String(item.employee_name_snapshot || "—")}</div><div className="text-[10px] font-bold text-content-secondary">{String(item.role_snapshot || "—")} • {monthLabel(item.period_month)} {String(item.period_year)}</div></div></div>
                     <StatusBadge status={String(item.status || "")} />
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-xl bg-soft p-3 border"><div className="text-[9px] font-black text-muted uppercase">{t("payrollArch.net")}</div><div className="font-black tabular-nums">{formatCurrency(item.net_salary)}</div></div>
-                    <div className="rounded-xl bg-soft p-3 border"><div className="text-[9px] font-black text-muted uppercase">{t("payrollArch.method")}</div><div className="font-black">{methodLabel(item.payment_method)}</div></div>
+                    <div className="rounded-xl bg-sunken p-3 border"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.net")}</div><div className="font-black tabular-nums">{formatCurrency(item.net_salary)}</div></div>
+                    <div className="rounded-xl bg-sunken p-3 border"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.method")}</div><div className="font-black">{methodLabel(item.payment_method)}</div></div>
                   </div>
                   <div className="flex gap-2">
                     <Button variant="outline" onClick={() => { setDetailItem(item); setDetailOpen(true); }} className="flex-1 h-9 rounded-xl text-xs font-black">{t("payrollArch.details")}</Button>
@@ -404,7 +404,7 @@ const PayrollArchive = () => {
                   </div>
                 </PremiumCard>
               ))}
-              {items.length === 0 && <div className="py-10 text-center font-bold text-muted">{t("payrollArch.noResultsShort")}</div>}
+              {items.length === 0 && <div className="py-10 text-center font-bold text-content-secondary">{t("payrollArch.noResultsShort")}</div>}
             </div>
 
             {/* Pagination — Phase 2: unified <Pagination /> */}
@@ -415,14 +415,14 @@ const PayrollArchive = () => {
                 total,
               });
               return (
-                <div className="border-t border-border bg-soft/20 px-2 py-3 print:hidden">
+                <div className="border-t border-line bg-sunken/20 px-2 py-3 print:hidden">
                   <Pagination
                     paginator={paginator}
                     onPageChange={(p) => setFilters((prev) => ({ ...prev, page: p }))}
                     onSizeChange={(s) => setFilters((prev) => ({ ...prev, limit: s, page: 1 }))}
                     locale={lang}
                   />
-                  <div className="flex items-center justify-center gap-2 px-3 pb-1 text-[10px] font-bold text-muted">
+                  <div className="flex items-center justify-center gap-2 px-3 pb-1 text-[10px] font-bold text-content-secondary">
                     <span>{t("payrollArch.pageOnly", { page: filters.page, total: totalPages })}</span>
                     <span className="hidden sm:inline">•</span>
                     <span>{t("payrollArch.recordCount", { count: total })}</span>
@@ -436,7 +436,7 @@ const PayrollArchive = () => {
 
       {/* Detail Dialog */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-w-lg rounded-[24px] border-0 p-0 overflow-hidden bg-card shadow-[0_50px_100px_-20px_rgba(0,0,0,0.3)]">
+        <DialogContent className="max-w-lg rounded-[24px] border-0 p-0 overflow-hidden bg-raised shadow-[0_50px_100px_-20px_rgba(0,0,0,0.3)]">
           <div className="bg-gradient-to-br from-slate-900 to-slate-800 p-6 text-white relative overflow-hidden">
             <div className="absolute -left-10 -top-10 h-32 w-32 rounded-full bg-white/5" />
             <div className="relative flex items-center gap-3">
@@ -456,26 +456,26 @@ const PayrollArchive = () => {
           {detailItem ? (
             <div className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-soft border p-4"><div className="text-[9px] font-black text-muted uppercase">{t("payrollArch.baseSalary")}</div><div className="font-black tabular-nums">{formatCurrency(detailItem.base_salary)}</div></div>
-                <div className="rounded-2xl bg-sky-50 border border-sky-100 p-4"><div className="text-[9px] font-black text-muted uppercase">{t("payrollArch.commission")}</div><div className="font-black text-sky-700 tabular-nums">{formatCurrency(detailItem.commission_amount)}</div></div>
-                <div className="rounded-2xl bg-emerald-50 border border-emerald-100 p-4"><div className="text-[9px] font-black text-muted uppercase">{t("payrollArch.bonuses")}</div><div className="font-black text-emerald-700 tabular-nums">{formatCurrency(detailItem.bonus_amount)}</div></div>
-                <div className="rounded-2xl bg-rose-50 border border-rose-100 p-4"><div className="text-[9px] font-black text-muted uppercase">{t("payrollArch.deductions")}</div><div className="font-black text-rose-700 tabular-nums">{formatCurrency(Number(detailItem.deduction_amount || 0) + Number(detailItem.advance_amount || 0))}</div></div>
+                <div className="rounded-2xl bg-sunken border p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.baseSalary")}</div><div className="font-black tabular-nums">{formatCurrency(detailItem.base_salary)}</div></div>
+                <div className="rounded-2xl bg-sky-50 border border-sky-100 p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.commission")}</div><div className="font-black text-sky-700 tabular-nums">{formatCurrency(detailItem.commission_amount)}</div></div>
+                <div className="rounded-2xl bg-emerald-50 border border-emerald-100 p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.bonuses")}</div><div className="font-black text-emerald-700 tabular-nums">{formatCurrency(detailItem.bonus_amount)}</div></div>
+                <div className="rounded-2xl bg-rose-50 border border-rose-100 p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.deductions")}</div><div className="font-black text-rose-700 tabular-nums">{formatCurrency(Number(detailItem.deduction_amount || 0) + Number(detailItem.advance_amount || 0))}</div></div>
               </div>
               <div className="rounded-2xl bg-slate-900 text-white p-4 flex items-center justify-between">
                 <span className="text-[11px] font-black text-white/60 uppercase">{t("payrollArch.net")}</span><span className="text-xl font-black tabular-nums">{formatCurrency(detailItem.net_salary)}</span>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-soft border p-3"><div className="text-[9px] font-black text-muted uppercase">{t("payrollArch.method")}</div><div className="font-black text-sm">{methodLabel(detailItem.payment_method)}</div></div>
-                <div className="rounded-xl bg-soft border p-3"><div className="text-[9px] font-black text-muted uppercase">{t("payrollArch.paidDate")}</div><div className="font-black text-sm">{detailItem.payment_date ? new Date(String(detailItem.payment_date)).toLocaleDateString(locale) : "—"}</div></div>
+                <div className="rounded-xl bg-sunken border p-3"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.method")}</div><div className="font-black text-sm">{methodLabel(detailItem.payment_method)}</div></div>
+                <div className="rounded-xl bg-sunken border p-3"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.paidDate")}</div><div className="font-black text-sm">{detailItem.payment_date ? new Date(String(detailItem.payment_date)).toLocaleDateString(locale) : "—"}</div></div>
               </div>
-              {detailItem.notes != null && String(detailItem.notes).trim() ? <div className="rounded-xl border bg-card p-3"><div className="text-[10px] font-black text-muted uppercase">{t("payrollArch.notes")}</div><p className="text-sm font-bold leading-relaxed whitespace-pre-wrap">{String((detailItem as any).notes)}</p></div> : null}
+              {detailItem.notes != null && String(detailItem.notes).trim() ? <div className="rounded-xl border bg-raised p-3"><div className="text-[10px] font-black text-content-secondary uppercase">{t("payrollArch.notes")}</div><p className="text-sm font-bold leading-relaxed whitespace-pre-wrap">{String((detailItem as any).notes)}</p></div> : null}
               <div className="flex gap-2">
                 <Button variant="outline" onClick={() => setDetailOpen(false)} className="flex-1 h-11 rounded-xl font-black">{t("payrollArch.close")}</Button>
                 <Button onClick={() => exportService.downloadPdf(`/exports/payroll/${String(detailItem.id)}/pdf`, `payslip_${String(detailItem.employee_name_snapshot)}_${String(detailItem.period_month)}_${String(detailItem.period_year)}`)} className="flex-1 h-11 rounded-xl bg-emerald-600 text-white font-black">{t("payrollArch.downloadPdf")}</Button>
               </div>
             </div>
           ) : (
-            <div className="p-10 text-center font-bold text-muted">{t("payrollArch.loading")}</div>
+            <div className="p-10 text-center font-bold text-content-secondary">{t("payrollArch.loading")}</div>
           )}
         </DialogContent>
       </Dialog>
@@ -484,7 +484,7 @@ const PayrollArchive = () => {
 };
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="space-y-2"><label className="me-1 text-[11px] font-black uppercase tracking-widest text-muted">{label}</label>{children}</div>;
+  return <div className="space-y-2"><label className="me-1 text-[11px] font-black uppercase tracking-widest text-content-secondary">{label}</label>{children}</div>;
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -495,7 +495,7 @@ function StatusBadge({ status }: { status: string }) {
     calculated: { label: t("payrollArch.statusCalculatedShort"), cls: "bg-amber-50 text-amber-700 border-amber-200" },
     audited: { label: t("payrollArch.statusAudited"), cls: "bg-sky-50 text-sky-700 border-sky-200" },
   };
-  const cur = map[status] || { label: status || t("payrollArch.statusDraft"), cls: "bg-soft text-muted border-border" };
+  const cur = map[status] || { label: status || t("payrollArch.statusDraft"), cls: "bg-sunken text-content-secondary border-line" };
   return <Badge className={`rounded-full border px-2.5 py-0.5 text-[10px] font-black ${cur.cls}`}>{cur.label}</Badge>;
 }
 

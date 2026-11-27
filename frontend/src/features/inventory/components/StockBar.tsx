@@ -31,7 +31,7 @@ export function StockBar({
   return (
     <div
       className={cn(
-        "h-1.5 w-full overflow-hidden rounded-full bg-soft",
+        "h-1.5 w-full overflow-hidden rounded-full bg-sunken",
         className,
       )}
       role="presentation"

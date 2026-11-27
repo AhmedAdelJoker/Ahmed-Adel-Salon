@@ -73,7 +73,7 @@ export function ExpenseApprovalsPanel({
     <section className="space-y-4" aria-label={t("expenses.editRequestsTitle")}>
       {/* Pending edit requests */}
       <div className="overflow-hidden rounded-[1.75rem] border border-line bg-raised shadow-soft">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle bg-gradient-to-br from-accent/10 via-raised to-raised p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-gradient-to-br from-accent/10 via-raised to-raised p-5">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 text-content-accent">
               <ShieldCheck size={20} />
@@ -130,7 +130,7 @@ export function ExpenseApprovalsPanel({
                           <span className="font-black text-content-secondary">{fieldLabels[key]}</span>
                           <span className="flex items-center gap-2 font-bold">
                             <span className="text-danger line-through">{displayValue(req.old_values?.[key])}</span>
-                            <span className="text-muted">→</span>
+                            <span className="text-content-secondary">→</span>
                             <span className="text-success">{displayValue(req.requested_values?.[key])}</span>
                           </span>
                         </div>
@@ -168,7 +168,7 @@ export function ExpenseApprovalsPanel({
 
       {/* Month approval / immutability */}
       <div className="overflow-hidden rounded-[1.75rem] border border-line bg-raised shadow-soft">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle bg-gradient-to-br from-info/10 via-raised to-raised p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-gradient-to-br from-info/10 via-raised to-raised p-5">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-info/25 bg-info/10 text-info">
               <LockKeyhole size={20} />

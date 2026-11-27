@@ -8,7 +8,7 @@ export function ProductCardSkeleton({ className }) {
   return (
     <div
       className={cn(
-        "relative rounded-premium border border-border bg-card shadow-soft overflow-hidden",
+        "relative rounded-premium border border-line bg-raised shadow-soft overflow-hidden",
         "animate-pulse",
         className,
       )}
@@ -34,7 +34,7 @@ export function ProductCardSkeleton({ className }) {
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="rounded-xl border border-border/60 bg-soft/50 p-4"
+              className="rounded-xl border border-line/60 bg-sunken/50 p-4"
             >
               <div className="h-2 w-1/3 bg-border/50 rounded mb-1" />
               <div className="h-5 w-2/3 bg-border/50 rounded" />
@@ -43,7 +43,7 @@ export function ProductCardSkeleton({ className }) {
         </div>
 
         {/* Additional info row skeleton */}
-        <div className="rounded-2xl border border-border/60 bg-soft/50 p-4 flex items-center justify-between">
+        <div className="rounded-2xl border border-line/60 bg-sunken/50 p-4 flex items-center justify-between">
           <div>
             <div className="h-2 w-1/4 bg-border/50 rounded mb-1" />
             <div className="h-5 w-1/3 bg-border/50 rounded" />
@@ -70,7 +70,7 @@ export function StatCardSkeleton({ className, delay = 0 }: { className?: string;
   return (
     <div
       className={cn(
-        "group border-s-4 border-border/50 rounded-premium border border-border bg-card shadow-soft transition-all duration-300 overflow-hidden animate-pulse",
+        "group border-s-4 border-line/50 rounded-premium border border-line bg-raised shadow-soft transition-all duration-300 overflow-hidden animate-pulse",
         className,
       )}
       style={delay ? { animationDelay: `${delay}s` } : undefined}
@@ -115,7 +115,7 @@ export function ToolbarSkeleton({ className }) {
         <div className="h-12 rounded-xl bg-border/50 pe-11" />
       </div>
       <div className="w-full xl:w-auto">
-        <div className="bg-soft/50 border border-border p-1 rounded-xl h-12">
+        <div className="bg-sunken/50 border border-line p-1 rounded-xl h-12">
           <div className="flex gap-1.5 h-full">
             <div className="flex-1 h-full rounded-lg bg-border/50" />
             <div className="flex-1 h-full rounded-lg bg-border/50" />

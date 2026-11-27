@@ -13,10 +13,10 @@ export default function PermissionsHeader({ onCreate }: Props) {
           <ShieldCheck className="text-white w-8 h-8" strokeWidth={2} />
         </div>
         <div className="space-y-1">
-          <h1 className="text-4xl font-black text-main uppercase tracking-tight leading-none">
+          <h1 className="text-4xl font-black text-content uppercase tracking-tight leading-none">
             الأمان والصلاحيات
           </h1>
-          <p className="text-base font-medium text-muted">
+          <p className="text-base font-medium text-content-secondary">
             إدارة مصفوفة الوصول، الهويات الرقمية، والرقابة الأمنية للمنظومة
           </p>
         </div>

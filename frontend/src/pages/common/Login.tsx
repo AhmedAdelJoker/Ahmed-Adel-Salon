@@ -23,7 +23,7 @@ function InfoChip({ icon, title, label }) {
         {icon}
       </div>
       <div>
-        <div className="text-[13px] font-black text-main leading-tight mb-1 tracking-tight">
+        <div className="text-[13px] font-black text-content leading-tight mb-1 tracking-tight">
           {title}
         </div>
         <div className="text-[9px] font-black uppercase tracking-[0.2em] text-accent/60">
@@ -71,10 +71,10 @@ export default function Login() {
 
   return (
     <main
-      className="relative min-h-screen overflow-hidden bg-bg-main text-main selection:bg-accent selection:text-bg-main"
+      className="relative min-h-screen overflow-hidden bg-bg-main text-content selection:bg-accent selection:text-bg-main"
     >
       {/* Premium Background Elements */}
-      <div className="absolute inset-0 bg-gradient-to-br from-bg-main via-bg-soft to-bg-main" />
+      <div className="absolute inset-0 bg-gradient-to-br from-bg-main via-bg-sunken to-bg-main" />
       <div className="absolute top-[-10%] right-[-10%] h-[50%] w-[50%] rounded-full bg-accent/5 blur-[120px] animate-pulse" />
       <div className="absolute bottom-[-10%] left-[-10%] h-[50%] w-[50%] rounded-full bg-accent/5 blur-[120px] animate-pulse" />
 
@@ -98,12 +98,12 @@ export default function Login() {
           >
             <div className="relative group">
               <div className="absolute inset-0 rounded-2xl bg-accent/20 blur-md group-hover:bg-accent/40 transition-all duration-500" />
-              <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-bg-card to-bg-soft border border-accent/30 text-accent shadow-2xl">
+              <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-bg-raised to-bg-sunken border border-accent/30 text-accent shadow-2xl">
                 <Scissors size={28} strokeWidth={2.5} />
               </div>
             </div>
             <div>
-              <div className="text-2xl font-black tracking-tighter text-main leading-tight">
+              <div className="text-2xl font-black tracking-tighter text-content leading-tight">
                 Salon Pro
               </div>
               <div className="text-[10px] font-black uppercase tracking-[0.3em] text-accent/70">
@@ -125,14 +125,14 @@ export default function Login() {
               </span>
             </div>
 
-            <h1 className="text-5xl font-black leading-[1.1] tracking-tight text-main xl:text-7xl">
+            <h1 className="text-5xl font-black leading-[1.1] tracking-tight text-content xl:text-7xl">
               إدارة صالونك <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-l from-accent via-accent-strong to-accent/60">
                 بمعايير عالمية
               </span>
             </h1>
 
-            <p className="max-w-md text-lg font-bold leading-relaxed text-muted/80">
+            <p className="max-w-md text-lg font-bold leading-relaxed text-content-secondary/80">
               ارتقِ بتجربة عملائك وأدر عملياتك التشغيلية والمالية بدقة متناهية
               من خلال منصة متكاملة صُممت خصيصاً للنخبة.
             </p>
@@ -158,7 +158,7 @@ export default function Login() {
 
           <div className="flex items-center gap-6">
             <div className="h-[1px] w-12 bg-accent/20" />
-            <div className="text-[11px] font-black text-muted/40 uppercase tracking-[0.4em]">
+            <div className="text-[11px] font-black text-content-secondary/40 uppercase tracking-[0.4em]">
               Salon Pro Elite · MMXXVI
             </div>
           </div>
@@ -173,10 +173,10 @@ export default function Login() {
             className="w-full max-w-md"
           >
             <div className="flex flex-col items-center mb-10 lg:hidden">
-              <div className="relative h-16 w-16 mb-4 flex items-center justify-center rounded-3xl bg-gradient-to-br from-bg-card to-bg-soft border border-accent/30 text-accent shadow-2xl">
+              <div className="relative h-16 w-16 mb-4 flex items-center justify-center rounded-3xl bg-gradient-to-br from-bg-raised to-bg-sunken border border-accent/30 text-accent shadow-2xl">
                 <Scissors size={32} strokeWidth={2.5} />
               </div>
-              <div className="text-2xl font-black tracking-tighter text-main">
+              <div className="text-2xl font-black tracking-tighter text-content">
                 Salon Pro
               </div>
               <div className="text-[9px] font-black uppercase tracking-[0.3em] text-accent/70 mt-1">
@@ -184,7 +184,7 @@ export default function Login() {
               </div>
             </div>
 
-            <Card className="relative overflow-hidden border-border/10 bg-bg-card/40 shadow-[0_50px_100px_-20px_rgba(0,0,0,0.5)] backdrop-blur-3xl rounded-[2.5rem] px-4 py-8">
+            <Card className="relative overflow-hidden border-line/10 bg-bg-card/40 shadow-[0_50px_100px_-20px_rgba(0,0,0,0.5)] backdrop-blur-3xl rounded-[2.5rem] px-4 py-8">
               {/* Subtle inner gold stroke */}
               <div className="absolute inset-0 pointer-events-none rounded-[2.5rem] border border-accent/10 m-[1px]" />
 
@@ -196,10 +196,10 @@ export default function Login() {
                   </div>
                 </div>
                 <div>
-                  <CardTitle className="text-2xl font-black text-main tracking-tight">
+                  <CardTitle className="text-2xl font-black text-content tracking-tight">
                     تسجيل الدخول
                   </CardTitle>
-                  <CardDescription className="text-xs font-bold text-muted mt-2">
+                  <CardDescription className="text-xs font-bold text-content-secondary mt-2">
                     يرجى إدخال بيانات الاعتماد للوصول إلى المركز القيادي
                   </CardDescription>
                 </div>
@@ -208,17 +208,17 @@ export default function Login() {
               <CardContent className="mt-6">
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="space-y-2">
-                    <span className="text-[11px] font-black text-muted uppercase tracking-widest me-2">
+                    <span className="text-[11px] font-black text-content-secondary uppercase tracking-widest me-2">
                       اسم المستخدم
                     </span>
                     <div className="relative group">
-                      <div className="absolute inset-y-0 right-5 flex items-center text-muted group-focus-within:text-accent transition-colors">
+                      <div className="absolute inset-y-0 right-5 flex items-center text-content-secondary group-focus-within:text-accent transition-colors">
                         <User size={18} strokeWidth={2.5} />
                       </div>
                       <Input
                         value={username || ""}
                         onChange={(event) => setUsername(event.target.value)}
-                        className="h-14 pe-14 bg-bg-main/50 border-border/40 focus:border-accent/40 rounded-2xl text-[14px] font-bold"
+                        className="h-14 pe-14 bg-bg-main/50 border-line/40 focus:border-accent/40 rounded-2xl text-[14px] font-bold"
                         placeholder="أدخل اسم المستخدم..."
                         autoComplete="username"
                         required
@@ -228,7 +228,7 @@ export default function Login() {
 
                   <div className="space-y-2">
                     <div className="flex items-center justify-between me-2">
-                      <span className="text-[11px] font-black text-muted uppercase tracking-widest">
+                      <span className="text-[11px] font-black text-content-secondary uppercase tracking-widest">
                         كلمة المرور
                       </span>
                       <button
@@ -242,14 +242,14 @@ export default function Login() {
                       </button>
                     </div>
                     <div className="relative group">
-                      <div className="absolute inset-y-0 right-5 flex items-center text-muted group-focus-within:text-accent transition-colors">
+                      <div className="absolute inset-y-0 right-5 flex items-center text-content-secondary group-focus-within:text-accent transition-colors">
                         <Lock size={18} strokeWidth={2.5} />
                       </div>
                       <Input
                         type="password"
                         value={password || ""}
                         onChange={(event) => setPassword(event.target.value)}
-                        className="h-14 pe-14 bg-bg-main/50 border-border/40 focus:border-accent/40 rounded-2xl text-[14px] font-bold"
+                        className="h-14 pe-14 bg-bg-main/50 border-line/40 focus:border-accent/40 rounded-2xl text-[14px] font-bold"
                         placeholder="••••••••••••"
                         autoComplete="current-password"
                         required
@@ -259,11 +259,11 @@ export default function Login() {
 
                   {totpRequired && (
                     <div className="space-y-2">
-                      <span className="text-[11px] font-black text-muted uppercase tracking-widest me-2">
+                      <span className="text-[11px] font-black text-content-secondary uppercase tracking-widest me-2">
                         رمز التحقق (6 أرقام)
                       </span>
                       <div className="relative group">
-                        <div className="absolute inset-y-0 right-5 flex items-center text-muted group-focus-within:text-accent transition-colors">
+                        <div className="absolute inset-y-0 right-5 flex items-center text-content-secondary group-focus-within:text-accent transition-colors">
                           <ShieldCheck size={18} strokeWidth={2.5} />
                         </div>
                         <Input
@@ -271,7 +271,7 @@ export default function Login() {
                           onChange={(event) =>
                             setTotp(event.target.value.replace(/\D/g, "").slice(0, 6))
                           }
-                          className="h-14 pe-14 bg-bg-main/50 border-border/40 focus:border-accent/40 rounded-2xl text-[14px] font-bold text-center tracking-[0.5em]"
+                          className="h-14 pe-14 bg-bg-main/50 border-line/40 focus:border-accent/40 rounded-2xl text-[14px] font-bold text-center tracking-[0.5em]"
                           placeholder="••••••"
                           autoComplete="one-time-code"
                           inputMode="numeric"
@@ -292,10 +292,10 @@ export default function Login() {
                   </Button>
                 </form>
 
-                <div className="mt-10 pt-6 border-t border-border/10 flex items-center justify-between">
+                <div className="mt-10 pt-6 border-t border-line/10 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <div className="h-1.5 w-1.5 rounded-full bg-success" />
-                    <span className="text-[10px] font-black text-muted uppercase tracking-widest">
+                    <span className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                       System Online
                     </span>
                   </div>
@@ -305,7 +305,7 @@ export default function Login() {
             </Card>
 
             <div className="mt-8 text-center">
-              <p className="text-[10px] font-bold text-muted/40 uppercase tracking-[0.2em]">
+              <p className="text-[10px] font-bold text-content-secondary/40 uppercase tracking-[0.2em]">
                 Powered by Salon Pro Digital Architecture
               </p>
             </div>

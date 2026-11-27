@@ -153,8 +153,8 @@ export const BarberColumn = memo(function BarberColumn({
             className={cn(
               "w-full",
               hourLineClass(i + 1)
-                ? "bg-border/80 border-t border-border/70"
-                : "bg-border/40 border-t border-dashed border-border/40",
+                ? "bg-border/80 border-t border-line/70"
+                : "bg-border/40 border-t border-dashed border-line/40",
             )}
           />
         </div>

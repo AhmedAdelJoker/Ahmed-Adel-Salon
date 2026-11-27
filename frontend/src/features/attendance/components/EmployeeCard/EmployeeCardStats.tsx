@@ -25,25 +25,25 @@ export function EmployeeCardStats({
   return (
     <>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3">
-        <div className="rounded-xl bg-soft p-2.5 sm:p-3">
-          <p className="text-[8px] font-bold uppercase tracking-wider text-muted sm:text-[9px]">
+        <div className="rounded-xl bg-sunken p-2.5 sm:p-3">
+          <p className="text-[8px] font-bold uppercase tracking-wider text-content-secondary sm:text-[9px]">
             توقيت القيد
           </p>
-          <span className="mt-0.5 block text-xs font-black tabular-nums text-main sm:text-sm">
+          <span className="mt-0.5 block text-xs font-black tabular-nums text-content sm:text-sm">
             {formatTime(rec.created_at)}
           </span>
         </div>
-        <div className="rounded-xl bg-soft p-2.5 sm:p-3">
-          <p className="text-[8px] font-bold uppercase tracking-wider text-muted sm:text-[9px]">
+        <div className="rounded-xl bg-sunken p-2.5 sm:p-3">
+          <p className="text-[8px] font-bold uppercase tracking-wider text-content-secondary sm:text-[9px]">
             ساعات العمل
           </p>
-          <span className="mt-0.5 block text-xs font-black tabular-nums text-main sm:text-sm">
+          <span className="mt-0.5 block text-xs font-black tabular-nums text-content sm:text-sm">
             {(Number(rec.stats?.totalHours) || 0).toFixed(1)} ساعة
           </span>
         </div>
       </div>
 
-      <div className="mt-3 flex items-center justify-between border-t border-border/40 pt-3">
+      <div className="mt-3 flex items-center justify-between border-t border-line/40 pt-3">
         <p
           className={cn(
             "text-[10px] font-black uppercase sm:text-xs",

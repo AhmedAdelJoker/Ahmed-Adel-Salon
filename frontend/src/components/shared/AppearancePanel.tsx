@@ -79,7 +79,7 @@ function Section({
 }) {
   return (
     <section className="surface-solid overflow-hidden">
-      <header className="flex items-start gap-3 border-b border-line-subtle px-5 py-4">
+      <header className="flex items-start gap-3 border-b border-line px-5 py-4">
         <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-500/12 text-accent-600 dark:text-accent-400">
           <Icon className="size-4.5" aria-hidden="true" />
         </span>
@@ -127,7 +127,7 @@ function Segmented<T extends string>({
               "group flex flex-col items-start gap-0.5 rounded-lg border p-3 text-start transition-all duration-base",
               selected
                 ? "border-accent-500 bg-accent-500/10 shadow-elev-1"
-                : "border-line-subtle bg-surface hover:border-line-strong hover:bg-surface-hover",
+                : "border-line bg-surface hover:border-line-strong hover:bg-surface-hover",
             ].join(" ")}
           >
             <span className="flex w-full items-center justify-between gap-2">
@@ -202,7 +202,7 @@ function ThemeSection({
                 "flex items-center gap-3 rounded-lg border p-3 text-start transition-all duration-base",
                 selected
                   ? "border-accent-500 bg-accent-500/10 shadow-elev-1"
-                  : "border-line-subtle bg-surface hover:border-line-strong hover:bg-surface-hover",
+                  : "border-line bg-surface hover:border-line-strong hover:bg-surface-hover",
               ].join(" ")}
             >
               <span
@@ -373,7 +373,7 @@ export function AppearancePanel({ showHeader = true }: { showHeader?: boolean })
         title={t("sections.contrast.title")}
         description={t("sections.contrast.description")}
       >
-        <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-line-subtle p-3.5">
+        <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-line p-3.5">
           <span className="min-w-0">
             <span className="block text-title-sm text-content">
               {t("sections.contrast.title")}

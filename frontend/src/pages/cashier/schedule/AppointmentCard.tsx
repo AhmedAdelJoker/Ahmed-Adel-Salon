@@ -144,7 +144,7 @@ const AppointmentCard = memo(function AppointmentCard({
         </Badge>
         <div
           className={cn(
-            "flex items-center gap-1.5 font-black text-main bg-card/80 backdrop-blur-md rounded-lg border border-border/40 tabular-nums shadow-sm shrink-0",
+            "flex items-center gap-1.5 font-black text-content bg-raised/80 backdrop-blur-md rounded-lg border border-line/40 tabular-nums shadow-sm shrink-0",
             ultraCompact
               ? "text-[9px] px-1.5 py-0.5"
               : "text-[10px] px-2.5 py-1",
@@ -157,7 +157,7 @@ const AppointmentCard = memo(function AppointmentCard({
             ).slice(0, 5),
           )}
           {!ultraCompact && duration != null && (
-            <span className="text-[8px] text-muted font-bold">
+            <span className="text-[8px] text-content-secondary font-bold">
               ({duration} {t("listView.minuteShort")})
             </span>
           )}
@@ -167,7 +167,7 @@ const AppointmentCard = memo(function AppointmentCard({
       <div className="relative z-10 mt-1.5 min-w-0">
         <h4
           className={cn(
-            "font-black text-main truncate group-hover/card:text-accent transition-colors",
+            "font-black text-content truncate group-hover/card:text-accent transition-colors",
             ultraCompact ? "text-xs" : "text-sm",
           )}
         >
@@ -176,7 +176,7 @@ const AppointmentCard = memo(function AppointmentCard({
       </div>
 
       {!compact && !ultraCompact && serviceSummary && (
-        <div className="relative z-10 mt-1.5 flex items-center gap-1.5 text-[9px] font-bold text-muted bg-card/60 backdrop-blur-sm px-2 py-1 rounded-lg border border-border/40 truncate">
+        <div className="relative z-10 mt-1.5 flex items-center gap-1.5 text-[9px] font-bold text-content-secondary bg-raised/60 backdrop-blur-sm px-2 py-1 rounded-lg border border-line/40 truncate">
           <Scissors size={10} className="text-accent shrink-0" />
           <span className="truncate">{serviceSummary}</span>
         </div>
@@ -185,13 +185,13 @@ const AppointmentCard = memo(function AppointmentCard({
       {!ultraCompact && (
         <div className="relative z-10 mt-auto pt-1.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 overflow-hidden flex-1">
-            <GripVertical size={12} className="text-muted/20 shrink-0" />
-            <p className="text-[9px] font-black text-muted/60 truncate italic">
+            <GripVertical size={12} className="text-content-secondary/20 shrink-0" />
+            <p className="text-[9px] font-black text-content-secondary/60 truncate italic">
               {appointment.notes ||
                 (compact ? "" : t("appointmentCard.details"))}
             </p>
           </div>
-          <div className="w-7 h-7 rounded-xl bg-card/80 flex items-center justify-center text-accent shadow-sm border border-border/40 group-hover/card:bg-accent group-hover/card:text-white transition-all duration-300 shrink-0">
+          <div className="w-7 h-7 rounded-xl bg-raised/80 flex items-center justify-center text-accent shadow-sm border border-line/40 group-hover/card:bg-accent group-hover/card:text-white transition-all duration-300 shrink-0">
             <GripVertical size={14} className="rotate-90" />
           </div>
         </div>

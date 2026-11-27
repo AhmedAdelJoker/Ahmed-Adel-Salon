@@ -40,17 +40,17 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
   return (
     <section
       aria-label={t("inventory.insightsTitle")}
-      className="flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-soft"
+      className="flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-raised shadow-soft"
     >
-      <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
+      <div className="flex items-center justify-between gap-3 border-b border-line/60 px-4 py-3">
         <div className="flex items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <BarChart3 size={16} strokeWidth={2.2} />
           </span>
-          <h2 className="text-sm font-black text-main">{t("inventory.insightsTitle")}</h2>
+          <h2 className="text-sm font-black text-content">{t("inventory.insightsTitle")}</h2>
         </div>
         {insights?.days ? (
-          <span className="rounded-full border border-border bg-soft px-2 py-1 text-[9px] font-black uppercase tracking-wide text-muted">
+          <span className="rounded-full border border-line bg-sunken px-2 py-1 text-[9px] font-black uppercase tracking-wide text-content-secondary">
             {t("inventory.insightsDays", { days: insights.days })}
           </span>
         ) : null}
@@ -59,7 +59,7 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
       <div
         role="tablist"
         aria-label={t("inventory.insightsTitle")}
-        className="mx-3 mt-3 flex rounded-xl bg-soft p-1"
+        className="mx-3 mt-3 flex rounded-xl bg-sunken p-1"
       >
         {TABS.map(({ key, icon: Icon, labelKey }) => {
           const active = tab === key;
@@ -74,8 +74,8 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
               className={cn(
                 "flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide transition-all",
                 active
-                  ? "bg-card text-primary shadow-sm"
-                  : "text-muted hover:text-main",
+                  ? "bg-raised text-primary shadow-sm"
+                  : "text-content-secondary hover:text-content",
               )}
             >
               <Icon size={12} strokeWidth={2.4} />
@@ -87,7 +87,7 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
 
       <div className="flex-1 overflow-y-auto p-3">
         {loading ? (
-          <div className="flex h-full min-h-[9rem] items-center justify-center gap-2 text-xs font-bold text-muted">
+          <div className="flex h-full min-h-[9rem] items-center justify-center gap-2 text-xs font-bold text-content-secondary">
             <Loader2 size={15} className="animate-spin" />
             {t("inventory.loading")}
           </div>
@@ -104,7 +104,7 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
             emptyTitle={t("inventory.insightsEmptyValue")}
             renderMeta={(row) => (
               <>
-                <span className="text-[10px] font-bold tabular-nums text-muted">
+                <span className="text-[10px] font-bold tabular-nums text-content-secondary">
                   {formatNumber(row.quantity)} {row.unit}
                 </span>
                 <span className="text-xs font-black tabular-nums text-success">
@@ -118,7 +118,7 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
             rows={insights.most_consumed}
             emptyTitle={t("inventory.insightsEmptyConsumed")}
             renderMeta={(row) => (
-              <span className="text-xs font-black tabular-nums text-main">
+              <span className="text-xs font-black tabular-nums text-content">
                 {formatNumber(row.consumed)} {row.unit ?? ""}
               </span>
             )}
@@ -142,7 +142,7 @@ function InsightList<Row extends { id: number; name: string }>({
 }) {
   if (rows.length === 0) {
     return (
-      <div className="flex h-full min-h-[9rem] items-center justify-center text-xs font-bold text-muted">
+      <div className="flex h-full min-h-[9rem] items-center justify-center text-xs font-bold text-content-secondary">
         {emptyTitle}
       </div>
     );
@@ -156,11 +156,11 @@ function InsightList<Row extends { id: number; name: string }>({
         >
           <span
             aria-hidden
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-soft text-[10px] font-black tabular-nums text-muted"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-sunken text-[10px] font-black tabular-nums text-content-secondary"
           >
             {index + 1}
           </span>
-          <span className="min-w-0 flex-1 truncate text-xs font-bold text-main" title={row.name}>
+          <span className="min-w-0 flex-1 truncate text-xs font-bold text-content" title={row.name}>
             {row.name}
           </span>
           <span className="flex shrink-0 flex-col items-end gap-0.5">
@@ -180,7 +180,7 @@ function StagnantList({
   const { t } = useTranslation("owner");
   if (rows.length === 0) {
     return (
-      <div className="flex h-full min-h-[9rem] items-center justify-center text-xs font-bold text-muted">
+      <div className="flex h-full min-h-[9rem] items-center justify-center text-xs font-bold text-content-secondary">
         {t("inventory.insightsEmptyStagnant")}
       </div>
     );
@@ -191,15 +191,15 @@ function StagnantList({
         <li key={row.id} className="flex items-center gap-2.5 py-2.5 first:pt-1 last:pb-1">
           <span
             aria-hidden
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-soft text-[10px] font-black tabular-nums text-muted"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-sunken text-[10px] font-black tabular-nums text-content-secondary"
           >
             {index + 1}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-bold text-main" title={row.name}>
+            <span className="block truncate text-xs font-bold text-content" title={row.name}>
               {row.name}
             </span>
-            <span className="block text-[9px] font-bold tabular-nums text-muted">
+            <span className="block text-[9px] font-bold tabular-nums text-content-secondary">
               {row.last_movement_at
                 ? t("inventory.stagnantLastMove", {
                     date: formatDate(row.last_movement_at),
@@ -207,7 +207,7 @@ function StagnantList({
                 : t("inventory.stagnantNever")}
             </span>
           </span>
-          <span className="shrink-0 text-xs font-black tabular-nums text-main">
+          <span className="shrink-0 text-xs font-black tabular-nums text-content">
             {formatNumber(row.quantity)} {row.unit}
           </span>
         </li>

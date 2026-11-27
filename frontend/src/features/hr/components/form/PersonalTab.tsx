@@ -81,7 +81,7 @@ export default function PersonalTab({
           <div className="space-y-8 animate-in fade-in duration-500">
             <div className="flex flex-col items-center gap-5">
               <div className="relative group">
-                <div className="h-36 w-36 sm:h-40 sm:w-40 overflow-hidden rounded-[1.75rem] border-[5px] border-card bg-soft shadow-xl ring-1 ring-border/50">
+                <div className="h-36 w-36 sm:h-40 sm:w-40 overflow-hidden rounded-[1.75rem] border-[5px] border-card bg-sunken shadow-xl ring-1 ring-border/50">
                   {imagePreview ? (
                     <img
                       src={imagePreview}
@@ -93,15 +93,15 @@ export default function PersonalTab({
                       }}
                     />
                   ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-muted/40 bg-gradient-to-br from-soft to-card">
-                      <div className="h-14 w-14 rounded-2xl bg-card border border-border flex items-center justify-center shadow-sm">
-                        <ImageIcon size={26} className="text-muted/30" />
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-content-secondary/40 bg-gradient-to-br from-soft to-card">
+                      <div className="h-14 w-14 rounded-2xl bg-raised border border-line flex items-center justify-center shadow-sm">
+                        <ImageIcon size={26} className="text-content-secondary/30" />
                       </div>
                       <span className="text-xs font-black uppercase tracking-widest">{t("hr.addPhoto")}</span>
                     </div>
                   )}
                   {uploading && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-card/70 backdrop-blur-sm">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-raised/70 backdrop-blur-sm">
                       <div className="h-8 w-8 rounded-full border-2 border-accent/20 border-t-accent animate-spin" />
                       <span className="text-xs font-black text-accent animate-pulse">{t("hr.uploading")}</span>
                     </div>
@@ -126,13 +126,13 @@ export default function PersonalTab({
                 )}
               </div>
               <div className="text-center space-y-1">
-                <h3 className="text-[17px] font-black text-main leading-tight">
+                <h3 className="text-[17px] font-black text-content leading-tight">
                   {formData.fullName || t("hr.noName")}
                 </h3>
                 <p className="text-[11px] font-bold text-accent uppercase tracking-widest flex items-center justify-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-accent" /> {blueprint.title}
                 </p>
-                <p className="text-xs font-bold text-muted">{t("hr.photoHint")}</p>
+                <p className="text-xs font-bold text-content-secondary">{t("hr.photoHint")}</p>
               </div>
             </div>
 
@@ -240,7 +240,7 @@ export default function PersonalTab({
                     {t("hr.birthDateAuto", { date: idAnalysis.info.birthDate, governorate: idAnalysis.info.governorateName })}
                   </p>
                 ) : (
-                  <p className="text-[11px] font-bold text-muted">
+                  <p className="text-[11px] font-bold text-content-secondary">
                     {t("hr.idInfo")}
 
                   </p>

@@ -46,7 +46,7 @@ function LiveClock() {
   }, []);
 
   return (
-    <span className="text-[13px] font-black text-main tabular-nums tracking-tight">
+    <span className="text-[13px] font-black text-content tabular-nums tracking-tight">
       {now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
     </span>
   );
@@ -93,7 +93,7 @@ export default function Header({
 
   return (
     <header
-      className="relative z-50 flex min-h-16 w-full min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border/5 bg-bg-card/40 px-3 py-3 sm:min-h-20 sm:px-6 lg:flex-nowrap lg:px-8"
+      className="relative z-50 flex min-h-16 w-full min-w-0 flex-wrap items-center justify-between gap-3 border-b border-line/5 bg-bg-card/40 px-3 py-3 sm:min-h-20 sm:px-6 lg:flex-nowrap lg:px-8"
     >
       {/* Decorative Top Glow */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[1px] w-1/2 bg-gradient-to-r from-transparent via-accent/30 to-transparent" />
@@ -102,7 +102,7 @@ export default function Header({
         <button
           onClick={onOpenSidebar}
           aria-label={t("open_sidebar")}
-          className="focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 border border-border/50 text-muted hover:text-accent hover:border-accent/40 lg:hidden transition-all"
+          className="focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 border border-line/50 text-content-secondary hover:text-accent hover:border-accent/40 lg:hidden transition-all"
         >
           <Menu size={20} />
         </button>
@@ -112,7 +112,7 @@ export default function Header({
           animate={{ opacity: 1, y: 0 }}
           className="flex min-w-0 flex-col"
         >
-          <h1 className="text-[14px] font-black tracking-normal text-main leading-tight drop-shadow-sm sm:text-[15px]">
+          <h1 className="text-[14px] font-black tracking-normal text-content leading-tight drop-shadow-sm sm:text-[15px]">
             {title}
           </h1>
           {subtitle && (
@@ -131,14 +131,14 @@ export default function Header({
         <button
           onClick={openCommandPalette}
           aria-label={t("open_search")}
-          className="focus-ring flex h-11 w-11 items-center justify-center rounded-2xl bg-white/5 border border-border/40 text-muted hover:text-accent hover:border-accent/30 hover:bg-accent/5 transition-all lg:hidden"
+          className="focus-ring flex h-11 w-11 items-center justify-center rounded-2xl bg-white/5 border border-line/40 text-content-secondary hover:text-accent hover:border-accent/30 hover:bg-accent/5 transition-all lg:hidden"
         >
           <Search size={18} />
         </button>
         <button
           onClick={openCommandPalette}
           aria-label={t("open_search")}
-          className="focus-ring hidden lg:flex items-center gap-3 px-4 py-2 rounded-2xl bg-white/5 border border-border/40 text-muted/60 hover:text-main hover:border-accent/50 hover:bg-accent/5 transition-all group shadow-sm"
+          className="focus-ring hidden lg:flex items-center gap-3 px-4 py-2 rounded-2xl bg-white/5 border border-line/40 text-content-secondary/60 hover:text-content hover:border-accent/50 hover:bg-accent/5 transition-all group shadow-sm"
         >
           <Search
             size={14}
@@ -147,14 +147,14 @@ export default function Header({
           <span className="text-[11px] font-black uppercase tracking-widest">
             {t("smart_search")}
           </span>
-          <div className="flex items-center gap-1 rounded-lg border border-border/50 bg-bg-main/50 px-2 py-0.5 text-[9px] font-black text-muted/80 group-hover:text-accent transition-colors">
+          <div className="flex items-center gap-1 rounded-lg border border-line/50 bg-bg-main/50 px-2 py-0.5 text-[9px] font-black text-content-secondary/80 group-hover:text-accent transition-colors">
             <Command size={9} /> K
           </div>
         </button>
 
         {/* Real-time Status Widgets */}
         <div className="hidden xl:flex min-w-0 items-center gap-4">
-          <div className="flex items-center gap-3 px-5 py-2.5 rounded-2xl bg-bg-soft/40 border border-border/30 shadow-inner group">
+          <div className="flex items-center gap-3 px-5 py-2.5 rounded-2xl bg-bg-soft/40 border border-line/30 shadow-inner group">
             <div className="relative">
               <div className="absolute inset-0 bg-accent/20 blur-sm rounded-full animate-pulse" />
               <ClockIcon size={14} className="relative text-accent" />
@@ -179,10 +179,10 @@ export default function Header({
                 <span className="text-[9px] font-black text-accent/60 uppercase tracking-widest">
                   {t("vault")}
                 </span>
-                <span className="text-[14px] font-black text-main tabular-nums drop-shadow-sm">
+                <span className="text-[14px] font-black text-content tabular-nums drop-shadow-sm">
                   {formatCurrency(valutBalance)}
                 </span>
-                <span className="text-[9px] font-bold text-muted hidden xl:block">
+                <span className="text-[9px] font-bold text-content-secondary hidden xl:block">
                   {t("cash")} {formatCurrency(vaultCashBalance)}
                 </span>
               </div>
@@ -199,7 +199,7 @@ export default function Header({
           <button
             onClick={toggleTheme}
             aria-label={t(isDark ? "switch_light" : "switch_dark")}
-            className="focus-ring flex h-11 w-11 items-center justify-center rounded-2xl bg-white/5 border border-border/40 text-muted hover:text-accent hover:border-accent/30 hover:bg-accent/5 transition-all"
+            className="focus-ring flex h-11 w-11 items-center justify-center rounded-2xl bg-white/5 border border-line/40 text-content-secondary hover:text-accent hover:border-accent/30 hover:bg-accent/5 transition-all"
           >
             {isDark ? (
               <Sun size={18} strokeWidth={2.5} />
@@ -213,10 +213,10 @@ export default function Header({
               <button
                 aria-label={t("user_menu")}
                 aria-haspopup="menu"
-                className="flex min-w-0 items-center gap-2 rounded-2xl border border-transparent p-1.5 transition-all hover:border-border/40 hover:bg-white/5 sm:gap-4 sm:ps-4 group">
+                className="flex min-w-0 items-center gap-2 rounded-2xl border border-transparent p-1.5 transition-all hover:border-line/40 hover:bg-white/5 sm:gap-4 sm:ps-4 group">
                 <div className="relative">
                   <div className="absolute inset-0 rounded-xl bg-accent/20 blur-sm opacity-0 group-hover:opacity-100 transition-opacity" />
-                  <div className="relative h-10 w-10 overflow-hidden rounded-xl bg-gradient-to-br from-bg-card to-bg-soft text-accent font-black border border-accent/30 shadow-md">
+                  <div className="relative h-10 w-10 overflow-hidden rounded-xl bg-gradient-to-br from-bg-raised to-bg-sunken text-accent font-black border border-accent/30 shadow-md">
                     {getAvatarUrl() && !avatarFailed ? (
                       <img
                         src={getAvatarUrl() ?? ""}
@@ -237,10 +237,10 @@ export default function Header({
                       </span>
                     )}
                   </div>
-                  <div className="absolute -bottom-1 -left-1 h-3.5 w-3.5 rounded-full border-2 border-bg-card bg-success" />
+                  <div className="absolute -bottom-1 -left-1 h-3.5 w-3.5 rounded-full border-2 border-bg-raised bg-success" />
                 </div>
                 <div className="hidden min-w-0 max-w-36 flex-col items-start text-right sm:flex lg:max-w-44">
-                  <span className="max-w-full text-[13px] font-black text-main leading-tight group-hover:text-accent transition-colors">
+                  <span className="max-w-full text-[13px] font-black text-content leading-tight group-hover:text-accent transition-colors">
                     {displayName}
                   </span>
                   <span className="max-w-full text-[10px] font-bold text-accent/60 uppercase tracking-normal mt-0.5">
@@ -249,7 +249,7 @@ export default function Header({
                 </div>
                 <ChevronDown
                   size={16}
-                  className="text-muted/40 group-hover:text-accent transition-all"
+                  className="text-content-secondary/40 group-hover:text-accent transition-all"
                 />
               </button>
             </DropdownMenuTrigger>
@@ -259,7 +259,7 @@ export default function Header({
             >
               <DropdownMenuLabel className="px-3 pb-3 pt-1">
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-black text-main tracking-tight">
+                  <span className="text-sm font-black text-content tracking-tight">
                     {displayName}
                   </span>
                   <div className="inline-flex w-fit items-center gap-1.5 px-2 py-0.5 rounded-full bg-accent/10 border border-accent/20">
@@ -278,7 +278,7 @@ export default function Header({
                 >
                   <LayoutDashboard
                     size={16}
-                    className="ms-3 text-muted/60 group-hover:text-accent transition-colors"
+                    className="ms-3 text-content-secondary/60 group-hover:text-accent transition-colors"
                   />
                   <span className="text-[13px]">{t("dashboard")}</span>
                 </DropdownMenuItem>
@@ -288,7 +288,7 @@ export default function Header({
                 >
                   <User
                     size={16}
-                    className="ms-3 text-muted/60 group-hover:text-accent transition-colors"
+                    className="ms-3 text-content-secondary/60 group-hover:text-accent transition-colors"
                   />
                   <span className="text-[13px]">{t("account_settings")}</span>
                 </DropdownMenuItem>

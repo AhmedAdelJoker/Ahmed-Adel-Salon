@@ -33,7 +33,7 @@ export const CalendarView = ({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
+      <div className="rounded-2xl border border-line bg-raised p-4 shadow-soft">
         <div className="flex items-center justify-between mb-4">
           <button
             onClick={() =>
@@ -44,11 +44,11 @@ export const CalendarView = ({
                 ),
               )
             }
-            className="h-9 w-9 rounded-lg border border-border hover:bg-soft flex items-center justify-center"
+            className="h-9 w-9 rounded-lg border border-line hover:bg-sunken flex items-center justify-center"
           >
             <ChevronRight size={16} />
           </button>
-          <span className="text-sm font-black text-main">
+          <span className="text-sm font-black text-content">
             {calendarMonth.toLocaleDateString(locale, {
               year: "numeric",
               month: "long",
@@ -63,7 +63,7 @@ export const CalendarView = ({
                 ),
               )
             }
-            className="h-9 w-9 rounded-lg border border-border hover:bg-soft flex items-center justify-center"
+            className="h-9 w-9 rounded-lg border border-line hover:bg-sunken flex items-center justify-center"
           >
             <ChevronLeft size={16} />
           </button>
@@ -72,7 +72,7 @@ export const CalendarView = ({
           {["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"].map((d) => (
             <div
               key={d}
-              className="text-center text-[10px] font-black text-muted py-2"
+              className="text-center text-[10px] font-black text-content-secondary py-2"
             >
               {d}
             </div>
@@ -88,7 +88,7 @@ export const CalendarView = ({
                 day
                   ? day.isToday
                     ? "border-primary bg-primary/5"
-                    : "border-border/50 hover:bg-soft"
+                    : "border-line/50 hover:bg-sunken"
                   : "border-transparent",
                 selectedDate === day?.date && "ring-2 ring-primary",
               )}
@@ -98,7 +98,7 @@ export const CalendarView = ({
                   <span
                     className={cn(
                       "text-[10px] font-black",
-                      day.isToday ? "text-primary" : "text-main",
+                      day.isToday ? "text-primary" : "text-content",
                     )}
                   >
                     {day.day}
@@ -111,7 +111,7 @@ export const CalendarView = ({
                       {day.hasCompleted && (
                         <div className="w-1.5 h-1.5 rounded-full bg-success" />
                       )}
-                      <span className="text-[8px] font-bold text-muted">
+                      <span className="text-[8px] font-bold text-content-secondary">
                         {day.count}
                       </span>
                     </div>
@@ -124,9 +124,9 @@ export const CalendarView = ({
       </div>
 
       {selectedDate && (
-        <div className="rounded-2xl border border-border bg-card shadow-soft overflow-hidden">
-          <div className="p-4 border-b border-border">
-            <h3 className="text-sm font-black text-main">
+        <div className="rounded-2xl border border-line bg-raised shadow-soft overflow-hidden">
+          <div className="p-4 border-b border-line">
+            <h3 className="text-sm font-black text-content">
               مواعيد{" "}
               {new Date(selectedDate).toLocaleDateString(locale, {
                 weekday: "long",
@@ -144,14 +144,14 @@ export const CalendarView = ({
                   <div key={apt.id} className="p-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="h-8 w-8 rounded-lg bg-soft flex items-center justify-center">
-                          <User size={14} className="text-muted" />
+                        <div className="h-8 w-8 rounded-lg bg-sunken flex items-center justify-center">
+                          <User size={14} className="text-content-secondary" />
                         </div>
                         <div>
-                          <p className="text-sm font-black text-main">
+                          <p className="text-sm font-black text-content">
                             {apt.customer_name}
                           </p>
-                          <p className="text-[10px] font-bold text-muted">
+                          <p className="text-[10px] font-bold text-content-secondary">
                             {apt.service_name} • {apt.start_time}
                           </p>
                         </div>
@@ -167,8 +167,8 @@ export const CalendarView = ({
                 ))
             ) : (
               <div className="p-8 text-center">
-                <Calendar size={32} className="mx-auto mb-2 text-muted" />
-                <p className="text-xs font-bold text-muted">لا توجد مواعيد في هذا اليوم</p>
+                <Calendar size={32} className="mx-auto mb-2 text-content-secondary" />
+                <p className="text-xs font-bold text-content-secondary">لا توجد مواعيد في هذا اليوم</p>
               </div>
             )}
           </div>

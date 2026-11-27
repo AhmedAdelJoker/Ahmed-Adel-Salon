@@ -52,7 +52,7 @@ export const CATEGORY_COLORS: Record<string, string> = {
   تسويق: "var(--chart-1)",
   ضيافة: "var(--warning)",
   سلف: "var(--info)",
-  أخرى: "var(--text-muted)",
+  أخرى: "var(--text-content-secondary)",
 };
 
 export const CATEGORY_ICONS: Record<string, typeof Users> = {

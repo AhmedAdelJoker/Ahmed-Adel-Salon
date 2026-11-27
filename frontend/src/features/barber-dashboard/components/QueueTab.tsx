@@ -40,30 +40,30 @@ export const QueueTab = ({
         <div className="rounded-xl border border-warning/20 bg-warning/5 p-3">
           <div className="flex items-center gap-2">
             <Clock size={14} className="text-warning" />
-            <span className="text-[10px] font-bold text-muted">في الانتظار</span>
+            <span className="text-[10px] font-bold text-content-secondary">في الانتظار</span>
           </div>
           <p className="text-2xl font-black text-warning mt-1">{waitingCount}</p>
         </div>
         <div className="rounded-xl border border-success/20 bg-success/5 p-3">
           <div className="flex items-center gap-2">
             <CheckCircle size={14} className="text-success" />
-            <span className="text-[10px] font-bold text-muted">مكتمل</span>
+            <span className="text-[10px] font-bold text-content-secondary">مكتمل</span>
           </div>
           <p className="text-2xl font-black text-success mt-1">{completedCount}</p>
         </div>
         <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 col-span-2 md:col-span-1">
           <div className="flex items-center gap-2">
             <UserCheck size={14} className="text-primary" />
-            <span className="text-[10px] font-bold text-muted">الإجمالي</span>
+            <span className="text-[10px] font-bold text-content-secondary">الإجمالي</span>
           </div>
           <p className="text-2xl font-black text-primary mt-1">{queueRows.length}</p>
         </div>
       </div>
 
       {/* Queue Table */}
-      <div className="rounded-2xl border border-border bg-card shadow-soft overflow-hidden">
-        <div className="p-4 border-b border-border flex items-center justify-between">
-          <h3 className="text-sm font-black text-main flex items-center gap-2">
+      <div className="rounded-2xl border border-line bg-raised shadow-soft overflow-hidden">
+        <div className="p-4 border-b border-line flex items-center justify-between">
+          <h3 className="text-sm font-black text-content flex items-center gap-2">
             <Zap size={16} className="text-primary animate-pulse" /> قائمة العمليات المباشرة
           </h3>
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={fetchDashboardData}>
@@ -79,7 +79,7 @@ export const QueueTab = ({
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.05 }}
-                  className="p-4 hover:bg-soft/50 transition-colors"
+                  className="p-4 hover:bg-sunken/50 transition-colors"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -102,14 +102,14 @@ export const QueueTab = ({
                         )}
                       </div>
                       <div>
-                        <p className="text-sm font-black text-main">
+                        <p className="text-sm font-black text-content">
                           {item.customer_name || "عميل نقدي"}
                         </p>
                         <div className="flex items-center gap-2 mt-0.5">
                           <Badge variant="outline" className="h-5 px-2 text-[8px] font-black">
                             {item.service_name || "خدمة صالون"}
                           </Badge>
-                          <span className="text-[10px] font-bold text-muted">
+                          <span className="text-[10px] font-bold text-content-secondary">
                             {/*
                               The API already sends `"HH:MM"` — a pre-formatted
                               wall-clock string, not a timestamp. Running it
@@ -142,9 +142,9 @@ export const QueueTab = ({
             </AnimatePresence>
           ) : (
             <div className="p-8 text-center">
-              <Activity size={40} className="mx-auto mb-3 text-muted" />
-              <p className="text-sm font-black text-main">لا توجد حجوزات</p>
-              <p className="text-xs font-bold text-muted">لم يتم إسناد أي عملاء لقائمتك حالياً</p>
+              <Activity size={40} className="mx-auto mb-3 text-content-secondary" />
+              <p className="text-sm font-black text-content">لا توجد حجوزات</p>
+              <p className="text-xs font-bold text-content-secondary">لم يتم إسناد أي عملاء لقائمتك حالياً</p>
             </div>
           )}
         </div>

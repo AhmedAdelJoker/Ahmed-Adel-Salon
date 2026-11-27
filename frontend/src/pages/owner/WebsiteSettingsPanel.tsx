@@ -266,25 +266,25 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
       </div>
 
       {/* Sub-tabs — professional Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-2 border-b border-border">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-2 border-b border-line">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-primary/10 text-primary rounded-xl border border-primary/10">
             <ActiveTabIcon size={18} />
           </div>
           <div>
-            <h3 className="text-sm font-black text-main">{t(activeTabMeta.key)}</h3>
-            <p className="text-[11px] font-bold text-muted">{t(activeTabMeta.descKey)}</p>
+            <h3 className="text-sm font-black text-content">{t(activeTabMeta.key)}</h3>
+            <p className="text-[11px] font-bold text-content-secondary">{t(activeTabMeta.descKey)}</p>
           </div>
         </div>
         <Tabs value={activeSubTab} onValueChange={setActiveSubTab} className="w-full sm:w-auto">
-          <TabsList className="w-full sm:w-auto flex flex-wrap gap-1 h-auto p-1.5 rounded-2xl bg-soft border border-border">
+          <TabsList className="w-full sm:w-auto flex flex-wrap gap-1 h-auto p-1.5 rounded-2xl bg-sunken border border-line">
             {SUB_TABS.map((tab) => {
               const TabIcon = TAB_ICONS[tab.id] || Layout;
               return (
                 <TabsTrigger
                   key={tab.id}
                   value={tab.id}
-                  className="gap-1.5 rounded-xl text-[11px] font-black data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm data-[state=active]:border data-[state=active]:border-border px-3 py-2.5 flex-1 sm:flex-none justify-center"
+                  className="gap-1.5 rounded-xl text-[11px] font-black data-[state=active]:bg-raised data-[state=active]:text-primary data-[state=active]:shadow-sm data-[state=active]:border data-[state=active]:border-line px-3 py-2.5 flex-1 sm:flex-none justify-center"
                 >
                   <TabIcon size={14} />
                   <span className="hidden sm:inline">{t(tab.key)}</span>
@@ -310,38 +310,38 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                 <SectionGroup title={t("website.heroSection")} />
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <label htmlFor="hero-badge" className="text-[10px] font-black text-muted uppercase tracking-widest">
+                    <label htmlFor="hero-badge" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                       {t("website.heroBadgeLabel")}
                     </label>
                     <Input
                       id="hero-badge"
                       value={settings.landingHeroBadge || ""}
                       onChange={(e) => updateField("landingHeroBadge", e.target.value)}
-                      className="h-11 bg-soft border-border font-bold rounded-xl"
+                      className="h-11 bg-sunken border-line font-bold rounded-xl"
                       placeholder={t("website.heroBadgePlaceholder")}
                     />
                   </div>
                   <div className="space-y-2">
-                    <label htmlFor="hero-title" className="text-[10px] font-black text-muted uppercase tracking-widest">
+                    <label htmlFor="hero-title" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                       {t("website.heroTitleLabel")}
                     </label>
                     <Input
                       id="hero-title"
                       value={settings.landingHeroTitle || ""}
                       onChange={(e) => updateField("landingHeroTitle", e.target.value)}
-                      className="h-11 bg-soft border-border font-black rounded-xl"
+                      className="h-11 bg-sunken border-line font-black rounded-xl"
                       placeholder={t("website.heroTitlePlaceholder")}
                     />
                   </div>
                   <div className="space-y-2">
-                    <label htmlFor="hero-subtitle" className="text-[10px] font-black text-muted uppercase tracking-widest">
+                    <label htmlFor="hero-subtitle" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                       {t("website.heroSubtitleLabel")}
                     </label>
                     <textarea
                       id="hero-subtitle"
                       value={settings.landingHeroSubtitle || ""}
                       onChange={(e) => updateField("landingHeroSubtitle", e.target.value)}
-                      className="w-full min-h-[100px] rounded-xl bg-soft border border-border p-4 text-xs font-bold outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+                      className="w-full min-h-[100px] rounded-xl bg-sunken border border-line p-4 text-xs font-bold outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
                       placeholder={t("website.heroSubtitlePlaceholder")}
                     />
                   </div>
@@ -352,26 +352,26 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                 <SectionGroup title={t("website.aboutSection")} />
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <label htmlFor="about-title" className="text-[10px] font-black text-muted uppercase tracking-widest">
+                    <label htmlFor="about-title" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                       {t("website.aboutTitleLabel")}
                     </label>
                     <Input
                       id="about-title"
                       value={settings.landingAboutTitle || ""}
                       onChange={(e) => updateField("landingAboutTitle", e.target.value)}
-                      className="h-11 bg-soft border-border font-bold rounded-xl"
+                      className="h-11 bg-sunken border-line font-bold rounded-xl"
                       placeholder={t("website.aboutTitlePlaceholder")}
                     />
                   </div>
                   <div className="space-y-2">
-                    <label htmlFor="about-content" className="text-[10px] font-black text-muted uppercase tracking-widest">
+                    <label htmlFor="about-content" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                       {t("website.aboutContentLabel")}
                     </label>
                     <textarea
                       id="about-content"
                       value={settings.landingAboutContent || ""}
                       onChange={(e) => updateField("landingAboutContent", e.target.value)}
-                      className="w-full min-h-[150px] rounded-xl bg-soft border border-border p-4 text-xs font-bold outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+                      className="w-full min-h-[150px] rounded-xl bg-sunken border border-line p-4 text-xs font-bold outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
                       placeholder={t("website.aboutContentPlaceholder")}
                     />
                   </div>
@@ -392,18 +392,18 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
               <SectionGroup title={t("website.statsSection")}>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   {(settings.landingStats as { value?: string; label?: string }[]).map((item, index) => (
-                    <div key={index} className="space-y-3 rounded-2xl border border-border bg-soft/40 p-4">
+                    <div key={index} className="space-y-3 rounded-2xl border border-line bg-sunken/40 p-4">
                       <Input
                         value={item.value || ""}
                         onChange={(e) => updateArrayItem("landingStats", index, "value", e.target.value)}
-                        className="h-10 bg-card border-border font-black text-sm rounded-xl"
+                        className="h-10 bg-raised border-line font-black text-sm rounded-xl"
                         placeholder={t("website.statValuePlaceholder")}
                         aria-label={t("website.statValueAria", { n: index + 1 })}
                       />
                       <Input
                         value={item.label || ""}
                         onChange={(e) => updateArrayItem("landingStats", index, "label", e.target.value)}
-                        className="h-10 bg-card border-border font-bold text-xs rounded-xl"
+                        className="h-10 bg-raised border-line font-bold text-xs rounded-xl"
                         placeholder={t("website.statLabelPlaceholder")}
                         aria-label={t("website.statLabelAria", { n: index + 1 })}
                       />
@@ -415,18 +415,18 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
               <SectionGroup title={t("website.featuresSection")}>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   {(settings.landingFeatures as { title?: string; description?: string }[]).map((item, index) => (
-                    <div key={index} className="space-y-3 rounded-2xl border border-border bg-soft/40 p-4">
+                    <div key={index} className="space-y-3 rounded-2xl border border-line bg-sunken/40 p-4">
                       <Input
                         value={item.title || ""}
                         onChange={(e) => updateArrayItem("landingFeatures", index, "title", e.target.value)}
-                        className="h-10 bg-card border-border font-black text-sm rounded-xl"
+                        className="h-10 bg-raised border-line font-black text-sm rounded-xl"
                         placeholder={t("website.featureTitlePlaceholder")}
                         aria-label={t("website.featureTitleAria", { n: index + 1 })}
                       />
                       <textarea
                         value={item.description || ""}
                         onChange={(e) => updateArrayItem("landingFeatures", index, "description", e.target.value)}
-                        className="min-h-[80px] w-full rounded-xl border border-border bg-card p-3 text-[11px] font-bold outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+                        className="min-h-[80px] w-full rounded-xl border border-line bg-raised p-3 text-[11px] font-bold outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
                         placeholder={t("website.featureDescPlaceholder")}
                       />
                     </div>
@@ -448,18 +448,18 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                     ] as [string, string, boolean][]
                   ).map(([key, label, multiline]) => (
                     <div key={key} className="space-y-2">
-                      <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t(label)}</label>
+                      <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t(label)}</label>
                       {multiline ? (
                         <textarea
                           value={String(settings[key] ?? "")}
                           onChange={(e) => updateField(key, e.target.value)}
-                          className="min-h-[80px] w-full rounded-xl border border-border bg-soft p-4 text-[11px] font-bold outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
+                          className="min-h-[80px] w-full rounded-xl border border-line bg-sunken p-4 text-[11px] font-bold outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 transition-all"
                         />
                       ) : (
                         <Input
                           value={String(settings[key] ?? "")}
                           onChange={(e) => updateField(key, e.target.value)}
-                          className="h-11 bg-soft border-border font-bold rounded-xl"
+                          className="h-11 bg-sunken border-line font-bold rounded-xl"
                         />
                       )}
                     </div>
@@ -479,9 +479,9 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
           >
             <PremiumCard className="space-y-8">
               <div className="grid gap-6 lg:grid-cols-2">
-                <div className="space-y-4 rounded-2xl border border-border bg-soft/40 p-5">
+                <div className="space-y-4 rounded-2xl border border-line bg-sunken/40 p-5">
                   <SectionGroup title={t("website.coverSection")} />
-                  <p className="text-xs font-bold leading-relaxed text-muted">{t("website.coverHint")}</p>
+                  <p className="text-xs font-bold leading-relaxed text-content-secondary">{t("website.coverHint")}</p>
                   <div className="flex flex-wrap gap-2 pt-2">
                     <label className="h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-6 text-[11px] font-black text-white shadow-md hover:bg-primary/90 transition-colors flex">
                       <Plus size={14} /> {settings.landingCoverImageUrl ? t("website.coverReplace") : t("website.coverUpload")}
@@ -492,7 +492,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                         variant="outline"
                         size="sm"
                         onClick={removeCoverImage}
-                        className="text-danger border-danger/20 bg-card hover:bg-danger-soft hover:text-danger text-[11px] rounded-xl h-10"
+                        className="text-danger border-danger/20 bg-raised hover:bg-danger-soft hover:text-danger text-[11px] rounded-xl h-10"
                       >
                         <Trash2 size={14} className="ms-1" /> {t("website.delete")}
                       </Button>
@@ -505,7 +505,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                   )}
                 </div>
 
-                <div className="overflow-hidden rounded-2xl border border-border bg-soft aspect-video flex items-center justify-center">
+                <div className="overflow-hidden rounded-2xl border border-line bg-sunken aspect-video flex items-center justify-center">
                   {settings.landingCoverImageUrl && !coverFailed ? (
                     <img
                       src={settings.landingCoverImageUrl.startsWith("http") ? settings.landingCoverImageUrl : `${staticURL}${settings.landingCoverImageUrl}`}
@@ -514,12 +514,12 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                       onError={() => setCoverFailed(true)}
                     />
                   ) : (
-                    <div className="text-center text-muted p-6">
-                      <div className="h-14 w-14 rounded-2xl bg-card border border-border flex items-center justify-center mx-auto mb-3 shadow-sm">
+                    <div className="text-center text-content-secondary p-6">
+                      <div className="h-14 w-14 rounded-2xl bg-raised border border-line flex items-center justify-center mx-auto mb-3 shadow-sm">
                         <ImageIcon size={22} className="opacity-60" />
                       </div>
                       <p className="text-[11px] font-black uppercase tracking-widest opacity-60">{t("website.noCover")}</p>
-                      <p className="text-[10px] font-bold text-muted mt-1">{t("website.uploadToPreview")}</p>
+                      <p className="text-[10px] font-bold text-content-secondary mt-1">{t("website.uploadToPreview")}</p>
                     </div>
                   )}
                 </div>
@@ -529,9 +529,9 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                   Sits next to the cover image because they occupy the same slot
                   on the page: the poster is what shows before the clip loads,
                   and if the owner clears the video the poster is what remains. */}
-              <div className="space-y-4 rounded-2xl border border-border bg-soft/40 p-5">
+              <div className="space-y-4 rounded-2xl border border-line bg-sunken/40 p-5">
                 <SectionGroup title={t("website.videoSection")} />
-                <p className="text-xs font-bold leading-relaxed text-muted">
+                <p className="text-xs font-bold leading-relaxed text-content-secondary">
                   {t("website.videoHint")}
                   <span className="block mt-1 text-danger/80">
                     {t("website.videoPosterNote")}
@@ -553,7 +553,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                       variant="outline"
                       size="sm"
                       onClick={removeHeroVideo}
-                      className="text-danger border-danger/20 bg-card hover:bg-danger-soft hover:text-danger text-[11px] rounded-xl h-10"
+                      className="text-danger border-danger/20 bg-raised hover:bg-danger-soft hover:text-danger text-[11px] rounded-xl h-10"
                     >
                       <Trash2 size={14} className="ms-1" /> {t("website.delete")}
                     </Button>
@@ -576,7 +576,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                     {/* Preview. `muted` + `playsInline` mirror the public hero,
                         because an autoplaying preview would otherwise be refused
                         by the browser and look broken in the panel. */}
-                    <div className="overflow-hidden rounded-xl border border-border bg-black aspect-video">
+                    <div className="overflow-hidden rounded-xl border border-line bg-black aspect-video">
                       <video
                         key={settings.landingHeroVideoUrl}
                         src={
@@ -598,8 +598,8 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                       />
                     </div>
 
-                    <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 cursor-pointer">
-                      <span className="text-[11px] font-black text-main">{t("website.autoplay")}</span>
+                    <label className="flex items-center justify-between gap-3 rounded-xl border border-line bg-raised px-4 py-3 cursor-pointer">
+                      <span className="text-[11px] font-black text-content">{t("website.autoplay")}</span>
                       <input
                         type="checkbox"
                         checked={settings.landingVideoAutoplay}
@@ -617,13 +617,13 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                   visitor's device setting" because an owner who turns this on
                   expects animation everywhere, and it still will not be — the
                   OS preference wins, always. */}
-              <div className="space-y-4 rounded-2xl border border-border bg-soft/40 p-5">
+              <div className="space-y-4 rounded-2xl border border-line bg-sunken/40 p-5">
                 <SectionGroup title={t("website.motionSection")} />
-                <p className="text-xs font-bold leading-relaxed text-muted">
+                <p className="text-xs font-bold leading-relaxed text-content-secondary">
                   {t("website.motionHint")}
                 </p>
-                <label className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 cursor-pointer">
-                  <span className="text-[11px] font-black text-main">{t("website.motionEnable")}</span>
+                <label className="flex items-center justify-between gap-3 rounded-xl border border-line bg-raised px-4 py-3 cursor-pointer">
+                  <span className="text-[11px] font-black text-content">{t("website.motionEnable")}</span>
                   <input
                     type="checkbox"
                     checked={settings.landingMotionEnabled}
@@ -642,7 +642,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                     <Badge variant="primary" className="rounded-full tabular-nums">
                       {settings.landingPortfolio.length}/20
                     </Badge>
-                    <label className={`h-10 cursor-pointer items-center justify-center gap-2 rounded-xl px-6 text-[11px] font-black shadow-md flex transition-colors ${settings.landingPortfolio.length >= 20 ? "bg-soft text-muted border border-border cursor-not-allowed" : "bg-primary text-white hover:bg-primary/90"}`}>
+                    <label className={`h-10 cursor-pointer items-center justify-center gap-2 rounded-xl px-6 text-[11px] font-black shadow-md flex transition-colors ${settings.landingPortfolio.length >= 20 ? "bg-sunken text-content-secondary border border-line cursor-not-allowed" : "bg-primary text-white hover:bg-primary/90"}`}>
                       <Plus size={14} /> {t("website.addImage")}
                       <input type="file" className="hidden" accept="image/*" onChange={handleAddPortfolioImage} disabled={settings.landingPortfolio.length >= 20} />
                     </label>
@@ -652,7 +652,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                 {settings.landingPortfolio.length > 0 ? (
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                     {settings.landingPortfolio.map((url: string, idx: number) => (
-                      <div key={`${url}-${idx}`} className="group relative aspect-square rounded-2xl overflow-hidden border border-border bg-soft shadow-sm">
+                      <div key={`${url}-${idx}`} className="group relative aspect-square rounded-2xl overflow-hidden border border-line bg-sunken shadow-sm">
                         {!failedPortfolio[idx] ? (
                           <img
                             src={url.startsWith("http") ? url : `${staticURL}${url}`}
@@ -661,7 +661,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                             onError={() => setFailedPortfolio((p) => ({ ...p, [idx]: true }))}
                           />
                         ) : (
-                          <div className="h-full w-full flex flex-col items-center justify-center gap-2 text-muted p-4">
+                          <div className="h-full w-full flex flex-col items-center justify-center gap-2 text-content-secondary p-4">
                             <ImageIcon size={20} className="opacity-40" />
                             <span className="text-[10px] font-bold">{t("website.loadFailedSmall")}</span>
                           </div>
@@ -706,22 +706,22 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
           >
             <PremiumCard>
               <SectionGroup title={t("website.socialSection")} />
-              <p className="text-xs font-bold text-muted -mt-3 mb-6">{t("website.socialHint")}</p>
+              <p className="text-xs font-bold text-content-secondary -mt-3 mb-6">{t("website.socialHint")}</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {(
                   [
                     { id: "socialFacebook", label: "Facebook", icon: Facebook, color: "text-[#1877F2]" },
                     { id: "socialInstagram", label: "Instagram", icon: Instagram, color: "text-[#E4405F]" },
-                    { id: "socialTiktok", label: "TikTok", icon: Music2, color: "text-main" },
+                    { id: "socialTiktok", label: "TikTok", icon: Music2, color: "text-content" },
                     { id: "socialYoutube", label: "YouTube", icon: Youtube, color: "text-[#FF0000]" },
                   ] as { id: string; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; color: string }[]
                 ).map((social) => (
                   <div key={social.id} className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <div className="h-7 w-7 rounded-lg bg-soft border border-border flex items-center justify-center">
+                      <div className="h-7 w-7 rounded-lg bg-sunken border border-line flex items-center justify-center">
                         <social.icon size={14} className={social.color} />
                       </div>
-                      <label htmlFor={social.id} className="text-[10px] font-black text-muted uppercase tracking-widest">
+                      <label htmlFor={social.id} className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                         {social.label}
                       </label>
                       {String(settings[social.id] || "").trim() && <Badge variant="success" size="sm" className="me-auto rounded-full text-[9px]">{t("website.enabled")}</Badge>}
@@ -730,7 +730,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                       id={social.id}
                       value={String(settings[social.id] ?? "")}
                       onChange={(e) => updateField(social.id, e.target.value)}
-                      className="h-11 bg-soft border-border font-bold rounded-xl ltr"
+                      className="h-11 bg-sunken border-line font-bold rounded-xl ltr"
                       placeholder={`https://${social.label.toLowerCase()}.com/...`}
                       dir="ltr"
                     />
@@ -765,11 +765,11 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                   ] as [string, string][]
                 ).map(([key, label]) => (
                   <div key={key} className="space-y-1.5">
-                    <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t(label)}</label>
+                    <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t(label)}</label>
                     <Input
                       value={String(settings[key] ?? "")}
                       onChange={(e) => updateField(key, e.target.value)}
-                      className="h-11 bg-soft border-border font-bold rounded-xl"
+                      className="h-11 bg-sunken border-line font-bold rounded-xl"
                       placeholder={t(label)}
                     />
                   </div>
@@ -782,21 +782,21 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                 <SectionGroup title={t("website.heroHighlightSection")} />
                 <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.heroHighlightTitle")}</label>
-                    <Input value={String(settings.landingHeroHighlightTitle ?? "")} onChange={(e) => updateField("landingHeroHighlightTitle", e.target.value)} className="h-11 bg-soft border-border font-black rounded-xl" />
+                    <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.heroHighlightTitle")}</label>
+                    <Input value={String(settings.landingHeroHighlightTitle ?? "")} onChange={(e) => updateField("landingHeroHighlightTitle", e.target.value)} className="h-11 bg-sunken border-line font-black rounded-xl" />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.heroHighlightSubtitle")}</label>
-                    <textarea value={String(settings.landingHeroHighlightSubtitle ?? "")} onChange={(e) => updateField("landingHeroHighlightSubtitle", e.target.value)} className="w-full min-h-[80px] rounded-xl bg-soft border border-border p-3 text-xs font-bold outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" />
+                    <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.heroHighlightSubtitle")}</label>
+                    <textarea value={String(settings.landingHeroHighlightSubtitle ?? "")} onChange={(e) => updateField("landingHeroHighlightSubtitle", e.target.value)} className="w-full min-h-[80px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" />
                   </div>
                   <div className="grid grid-cols-1 gap-3">
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.testimonialsTitle")}</label>
-                      <Input value={String(settings.landingTestimonialsTitle ?? "")} onChange={(e) => updateField("landingTestimonialsTitle", e.target.value)} className="h-11 bg-soft border-border font-bold rounded-xl" />
+                      <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.testimonialsTitle")}</label>
+                      <Input value={String(settings.landingTestimonialsTitle ?? "")} onChange={(e) => updateField("landingTestimonialsTitle", e.target.value)} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.testimonialsSubtitle")}</label>
-                      <textarea value={String(settings.landingTestimonialsSubtitle ?? "")} onChange={(e) => updateField("landingTestimonialsSubtitle", e.target.value)} className="w-full min-h-[70px] rounded-xl bg-soft border border-border p-3 text-xs font-bold outline-none focus:border-primary" />
+                      <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.testimonialsSubtitle")}</label>
+                      <textarea value={String(settings.landingTestimonialsSubtitle ?? "")} onChange={(e) => updateField("landingTestimonialsSubtitle", e.target.value)} className="w-full min-h-[70px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-primary" />
                     </div>
                   </div>
                 </div>
@@ -806,22 +806,22 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                 <SectionGroup title={t("website.locationSection")} />
                 <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.locationDesc")}</label>
-                    <textarea value={String(settings.landingLocationDescription ?? "")} onChange={(e) => updateField("landingLocationDescription", e.target.value)} className="w-full min-h-[80px] rounded-xl bg-soft border border-border p-3 text-xs font-bold outline-none focus:border-primary" />
+                    <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.locationDesc")}</label>
+                    <textarea value={String(settings.landingLocationDescription ?? "")} onChange={(e) => updateField("landingLocationDescription", e.target.value)} className="w-full min-h-[80px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-primary" />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.openText")}</label>
-                      <Input value={String(settings.landingLocationOpenLabel ?? "")} onChange={(e) => updateField("landingLocationOpenLabel", e.target.value)} className="h-11 bg-soft border-border font-bold rounded-xl" />
+                      <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.openText")}</label>
+                      <Input value={String(settings.landingLocationOpenLabel ?? "")} onChange={(e) => updateField("landingLocationOpenLabel", e.target.value)} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.closedText")}</label>
-                      <Input value={String(settings.landingLocationClosedLabel ?? "")} onChange={(e) => updateField("landingLocationClosedLabel", e.target.value)} className="h-11 bg-soft border-border font-bold rounded-xl" />
+                      <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.closedText")}</label>
+                      <Input value={String(settings.landingLocationClosedLabel ?? "")} onChange={(e) => updateField("landingLocationClosedLabel", e.target.value)} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.statusText")}</label>
-                    <Input value={String(settings.landingLocationStatusText ?? "")} onChange={(e) => updateField("landingLocationStatusText", e.target.value)} className="h-11 bg-soft border-border font-bold rounded-xl" />
+                    <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.statusText")}</label>
+                    <Input value={String(settings.landingLocationStatusText ?? "")} onChange={(e) => updateField("landingLocationStatusText", e.target.value)} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                   </div>
                 </div>
               </PremiumCard>
@@ -831,28 +831,28 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
               <SectionGroup title={t("website.contactSection")} />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.contactSubtitle")}</label>
-                  <textarea value={String(settings.landingContactSubtitle ?? "")} onChange={(e) => updateField("landingContactSubtitle", e.target.value)} className="w-full min-h-[70px] rounded-xl bg-soft border border-border p-3 text-xs font-bold outline-none focus:border-primary" />
+                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.contactSubtitle")}</label>
+                  <textarea value={String(settings.landingContactSubtitle ?? "")} onChange={(e) => updateField("landingContactSubtitle", e.target.value)} className="w-full min-h-[70px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-primary" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.quickActionsSubtitle")}</label>
-                  <textarea value={String(settings.landingQuickActionsSubtitle ?? "")} onChange={(e) => updateField("landingQuickActionsSubtitle", e.target.value)} className="w-full min-h-[70px] rounded-xl bg-soft border border-border p-3 text-xs font-bold outline-none focus:border-primary" />
+                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.quickActionsSubtitle")}</label>
+                  <textarea value={String(settings.landingQuickActionsSubtitle ?? "")} onChange={(e) => updateField("landingQuickActionsSubtitle", e.target.value)} className="w-full min-h-[70px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-primary" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.quickActionsTitle")}</label>
-                  <Input value={String(settings.landingQuickActionsTitle ?? "")} onChange={(e) => updateField("landingQuickActionsTitle", e.target.value)} className="h-11 bg-soft border-border font-bold rounded-xl" />
+                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.quickActionsTitle")}</label>
+                  <Input value={String(settings.landingQuickActionsTitle ?? "")} onChange={(e) => updateField("landingQuickActionsTitle", e.target.value)} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.finalButton")}</label>
-                  <Input value={String(settings.landingFinalButtonLabel ?? "")} onChange={(e) => updateField("landingFinalButtonLabel", e.target.value)} className="h-11 bg-soft border-border font-black rounded-xl" placeholder={t("website.finalButtonPlaceholder")} />
+                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.finalButton")}</label>
+                  <Input value={String(settings.landingFinalButtonLabel ?? "")} onChange={(e) => updateField("landingFinalButtonLabel", e.target.value)} className="h-11 bg-sunken border-line font-black rounded-xl" placeholder={t("website.finalButtonPlaceholder")} />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.finalTitle")}</label>
-                  <Input value={String(settings.landingFinalTitle ?? "")} onChange={(e) => updateField("landingFinalTitle", e.target.value)} className="h-11 bg-soft border-border font-bold rounded-xl" />
+                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.finalTitle")}</label>
+                  <Input value={String(settings.landingFinalTitle ?? "")} onChange={(e) => updateField("landingFinalTitle", e.target.value)} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
-                  <label className="text-[10px] font-black text-muted uppercase tracking-widest">{t("website.finalSubtitle")}</label>
-                  <textarea value={String(settings.landingFinalSubtitle ?? "")} onChange={(e) => updateField("landingFinalSubtitle", e.target.value)} className="w-full min-h-[80px] rounded-xl bg-soft border border-border p-3 text-xs font-bold outline-none focus:border-primary" />
+                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("website.finalSubtitle")}</label>
+                  <textarea value={String(settings.landingFinalSubtitle ?? "")} onChange={(e) => updateField("landingFinalSubtitle", e.target.value)} className="w-full min-h-[80px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-primary" />
                 </div>
               </div>
             </PremiumCard>
@@ -868,7 +868,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
           >
             <PremiumCard className="space-y-8">
               <SectionGroup title={t("website.identitySection")} />
-              <p className="-mt-2 text-xs font-bold leading-relaxed text-muted">
+              <p className="-mt-2 text-xs font-bold leading-relaxed text-content-secondary">
                 {t("website.identityHint")}
               </p>
 
@@ -876,10 +876,10 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                 {SITE_PALETTES.map((brand) => (
                   <div key={brand.brand} className="space-y-3">
                     <div className="flex items-baseline gap-3">
-                      <h5 className="text-xs font-black text-main">
+                      <h5 className="text-xs font-black text-content">
                         {t(brand.brandLabel)}
                       </h5>
-                      <span className="text-[11px] font-bold text-muted">
+                      <span className="text-[11px] font-bold text-content-secondary">
                         {t(brand.brandNote)}
                       </span>
                     </div>
@@ -899,7 +899,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                             className={`group overflow-hidden rounded-2xl border-2 text-start transition-all duration-200 ${
                               active
                                 ? "border-primary shadow-md"
-                                : "border-border hover:border-primary/40"
+                                : "border-line hover:border-primary/40"
                             }`}
                           >
                             {/*
@@ -941,12 +941,12 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                               </span>
                             </span>
 
-                            <span className="flex items-center justify-between gap-2 border-t border-border bg-card px-4 py-3">
+                            <span className="flex items-center justify-between gap-2 border-t border-line bg-raised px-4 py-3">
                               <span className="min-w-0">
-                                <span className="block truncate text-xs font-black text-main">
+                                <span className="block truncate text-xs font-black text-content">
                                   {t(option.label)}
                                 </span>
-                                <span className="block truncate text-[10px] font-bold text-muted">
+                                <span className="block truncate text-[10px] font-bold text-content-secondary">
                                   {t(option.note)}
                                 </span>
                               </span>
@@ -986,7 +986,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                     <label
                       key={key}
                       htmlFor={`website-${key}`}
-                      className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-soft/40 p-4 transition-colors hover:border-primary/30"
+                      className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-sunken/40 p-4 transition-colors hover:border-primary/30"
                     >
                       <input
                         id={`website-${key}`}
@@ -996,10 +996,10 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                         className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)]"
                       />
                       <span className="min-w-0">
-                        <span className="block text-xs font-black text-main">
+                        <span className="block text-xs font-black text-content">
                           {t(label)}
                         </span>
-                        <span className="block text-[11px] font-bold text-muted">
+                        <span className="block text-[11px] font-bold text-content-secondary">
                           {t(hint)}
                         </span>
                       </span>
@@ -1013,7 +1013,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                 <div className="space-y-2">
                   <label
                     htmlFor="public-header-badge"
-                    className="text-[10px] font-black text-muted uppercase tracking-widest"
+                    className="text-[10px] font-black text-content-secondary uppercase tracking-widest"
                   >
                     {t("website.badgeText")}
                   </label>
@@ -1025,10 +1025,10 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                     onChange={(e) =>
                       updateField("landingPublicHeaderBadge", e.target.value)
                     }
-                    className="h-11 rounded-xl border-border bg-soft font-bold"
+                    className="h-11 rounded-xl border-line bg-sunken font-bold"
                     placeholder={t("website.badgePlaceholder")}
                   />
-                  <p className="text-[11px] font-bold text-muted">
+                  <p className="text-[11px] font-bold text-content-secondary">
                     {t("website.badgeHint")}
                   </p>
                 </div>
@@ -1038,9 +1038,9 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
         )}
       </AnimatePresence>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-border/60">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-line/60">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[11px] font-bold text-muted">{t("website.draftSaved")}</p>
+          <p className="text-[11px] font-bold text-content-secondary">{t("website.draftSaved")}</p>
           {hasUnsaved && !saving && <Badge variant="warning" className="rounded-full text-[10px] font-black">{t("website.unsaved")}</Badge>}
           {!hasUnsaved && !loading && <Badge variant="secondary" className="rounded-full text-[10px]">{t("website.saved")}</Badge>}
         </div>
@@ -1064,7 +1064,7 @@ function SectionGroup({ title, children }: { title: React.ReactNode; children?: 
     <div className="space-y-4">
       <div className="flex items-center gap-3">
         <div className="h-6 w-1 rounded-full bg-primary" />
-        <h4 className="text-xs font-black uppercase tracking-widest text-main">{title}</h4>
+        <h4 className="text-xs font-black uppercase tracking-widest text-content">{title}</h4>
       </div>
       {children}
     </div>

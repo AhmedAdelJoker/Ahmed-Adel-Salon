@@ -35,7 +35,7 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
     return (
       <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
         <div className="flex items-center gap-2 px-5 pt-5">
-          <span className="text-[10px] font-black tracking-widest text-muted uppercase">
+          <span className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
             {t("needsAttention.title")}
           </span>
         </div>
@@ -73,8 +73,8 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
               <CheckCircle2 size={20} />
             </span>
             <div>
-              <p className="text-sm font-black text-main">{t("needsAttention.allClearTitle")}</p>
-              <p className="text-xs text-muted">
+              <p className="text-sm font-black text-content">{t("needsAttention.allClearTitle")}</p>
+              <p className="text-xs text-content-secondary">
                 {t("needsAttention.allClearBody")}
               </p>
             </div>
@@ -89,14 +89,14 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
 
   return (
     <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-warning-soft text-warning">
             <Bell size={18} />
           </span>
           <div>
-            <p className="text-sm font-black text-main">{t("needsAttention.title")}</p>
-            <p className="text-[10px] font-bold text-muted">
+            <p className="text-sm font-black text-content">{t("needsAttention.title")}</p>
+            <p className="text-[10px] font-bold text-content-secondary">
               {counts.total === 1
                 ? t("needsAttention.oneItem")
                 : t("needsAttention.manyItems", { count: counts.total })}
@@ -120,7 +120,7 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
             <button
               type="button"
               onClick={() => onNavigate(alert.destination)}
-              className="flex w-full items-center gap-3 px-5 py-3.5 text-right transition-colors hover:bg-soft group"
+              className="flex w-full items-center gap-3 px-5 py-3.5 text-right transition-colors hover:bg-sunken group"
             >
               <span
                 className={cn(
@@ -133,18 +133,18 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
                 )}
               />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-black text-main group-hover:text-accent transition-colors">
+                <span className="block truncate text-xs font-black text-content group-hover:text-accent transition-colors">
                   {alert.title}
                 </span>
                 {alert.message && (
-                  <span className="block truncate text-[11px] text-muted">
+                  <span className="block truncate text-[11px] text-content-secondary">
                     {alert.message}
                   </span>
                 )}
               </span>
               <ArrowLeft
                 size={14}
-                className="shrink-0 text-muted transition-transform group-hover:-translate-x-0.5"
+                className="shrink-0 text-content-secondary transition-transform group-hover:-translate-x-0.5"
               />
             </button>
           </li>
@@ -152,7 +152,7 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
       </ul>
 
       {counts.total > alerts.length && (
-        <div className="border-t border-border px-5 py-3">
+        <div className="border-t border-line px-5 py-3">
           <button
             type="button"
             onClick={() => onNavigate("/owner/alerts")}

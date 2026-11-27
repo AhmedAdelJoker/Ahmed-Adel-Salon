@@ -43,8 +43,8 @@ export const ServiceDetailsPanel = ({
   return (
     <div className="lg:col-span-2 space-y-4">
       {/* Service Steps */}
-      <div className="rounded-2xl border border-border bg-white p-5 shadow-soft">
-        <h3 className="text-sm font-black text-main mb-4 flex items-center gap-2">
+      <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+        <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
           <Zap size={16} className="text-primary" /> خطوات الخدمة
         </h3>
         <div className="space-y-3">
@@ -60,7 +60,7 @@ export const ServiceDetailsPanel = ({
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: i * 0.05 }}
-              className="flex items-center gap-3 p-3 rounded-xl bg-soft/50 hover:bg-soft transition-colors"
+              className="flex items-center gap-3 p-3 rounded-xl bg-sunken/50 hover:bg-sunken transition-colors"
             >
               <div
                 className={cn(
@@ -69,12 +69,12 @@ export const ServiceDetailsPanel = ({
                     ? "bg-success/10 text-success"
                     : i === 2
                       ? "bg-primary/10 text-primary"
-                      : "bg-soft text-muted",
+                      : "bg-sunken text-content-secondary",
                 )}
               >
                 <step.icon size={16} />
               </div>
-              <span className="text-sm font-black text-main">
+              <span className="text-sm font-black text-content">
                 {step.label}
               </span>
               <div className="flex-1" />
@@ -87,22 +87,22 @@ export const ServiceDetailsPanel = ({
       </div>
 
       {/* Notes */}
-      <div className="rounded-2xl border border-border bg-white p-5 shadow-soft">
-        <h3 className="text-sm font-black text-main mb-3 flex items-center gap-2">
+      <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+        <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
           <MessageSquare size={16} className="text-info" /> ملاحظات الخدمة
         </h3>
         <Textarea
           value={serviceNotes}
           onChange={(e) => setServiceNotes(e.target.value)}
           placeholder="اكتب ملاحظاتك هنا... (الحساسية، التفضيلات، تعليمات خاصة...)"
-          className="h-28 rounded-xl border border-border bg-soft focus:border-primary focus:ring-2 focus:ring-primary/20"
+          className="h-28 rounded-xl border border-line bg-sunken focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       </div>
 
       {/* Products Used */}
-      <div className="rounded-2xl border border-border bg-white p-5 shadow-soft">
+      <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-black text-main flex items-center gap-2">
+          <h3 className="text-sm font-black text-content flex items-center gap-2">
             <Star size={16} className="text-warning" /> منتجات مستخدمة
           </h3>
           <Button
@@ -115,7 +115,7 @@ export const ServiceDetailsPanel = ({
           </Button>
         </div>
         {productsUsed.length === 0 ? (
-          <div className="text-center py-6 text-muted">
+          <div className="text-center py-6 text-content-secondary">
             <Star size={32} className="mx-auto mb-2 opacity-50" />
             <p className="text-sm">لا توجد منتجات مضافة</p>
           </div>
@@ -126,10 +126,10 @@ export const ServiceDetailsPanel = ({
                 key={p.id}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex items-center justify-between p-3 rounded-xl bg-soft/50"
+                className="flex items-center justify-between p-3 rounded-xl bg-sunken/50"
               >
                 <div className="flex items-center gap-3">
-                  <span className="text-sm font-black text-main">
+                  <span className="text-sm font-black text-content">
                     {p.name}
                   </span>
                   <Badge
@@ -153,8 +153,8 @@ export const ServiceDetailsPanel = ({
                 </Button>
               </motion.div>
             ))}
-            <div className="mt-3 pt-3 border-t border-border flex items-center justify-between">
-              <span className="text-sm font-bold text-muted">
+            <div className="mt-3 pt-3 border-t border-line flex items-center justify-between">
+              <span className="text-sm font-bold text-content-secondary">
                 إجمالي المنتجات
               </span>
               <span className="text-lg font-black text-warning">

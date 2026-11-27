@@ -70,9 +70,9 @@ export const CustomerCard = () => {
   );
 
   return (
-    <Card className="shrink-0 border-border/60 bg-card p-3 shadow-sm">
+    <Card className="shrink-0 border-line/60 bg-raised p-3 shadow-sm">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-xs font-black text-main">
+        <h2 className="flex items-center gap-1.5 text-xs font-black text-content">
           <User size={14} className="text-primary" />
           {t("customer.title")}
         </h2>
@@ -83,7 +83,7 @@ export const CustomerCard = () => {
         <div className="space-y-1">
           <label
             htmlFor="pos-customer-name"
-            className="text-[10px] font-black uppercase tracking-wider text-muted"
+            className="text-[10px] font-black uppercase tracking-wider text-content-secondary"
           >
             {t("customer.name_label")}
           </label>
@@ -91,7 +91,7 @@ export const CustomerCard = () => {
             <User
               size={14}
               aria-hidden="true"
-              className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-muted"
+              className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-content-secondary"
             />
             <Input
               id="pos-customer-name"
@@ -107,7 +107,7 @@ export const CustomerCard = () => {
               placeholder={t("customer.name_ph")}
               className={cn(
                 "h-10 rounded-xl ps-8 text-xs font-bold",
-                isCustomerLocked && "bg-soft/60 text-muted",
+                isCustomerLocked && "bg-sunken/60 text-content-secondary",
               )}
             />
           </div>
@@ -116,10 +116,10 @@ export const CustomerCard = () => {
         <div className="space-y-1">
           <label
             htmlFor="pos-customer-phone"
-            className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-muted"
+            className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-content-secondary"
           >
             {t("customer.phone_label")}
-            <span className="font-bold normal-case text-muted/70">
+            <span className="font-bold normal-case text-content-secondary/70">
               ({t("customer.optional")})
             </span>
           </label>
@@ -127,7 +127,7 @@ export const CustomerCard = () => {
             <Phone
               size={14}
               aria-hidden="true"
-              className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-muted"
+              className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-content-secondary"
             />
             <Input
               id="pos-customer-phone"
@@ -146,14 +146,14 @@ export const CustomerCard = () => {
               placeholder={t("customer.phone_ph")}
               className={cn(
                 "h-10 rounded-xl ps-8 pe-8 text-xs font-bold tabular-nums",
-                isCustomerLocked && "bg-soft/60 text-muted",
+                isCustomerLocked && "bg-sunken/60 text-content-secondary",
               )}
             />
             {customerLookupLoading && (
               <Loader2
                 size={13}
                 aria-hidden="true"
-                className="absolute end-2.5 top-1/2 -translate-y-1/2 animate-spin text-muted"
+                className="absolute end-2.5 top-1/2 -translate-y-1/2 animate-spin text-content-secondary"
               />
             )}
           </div>
@@ -162,7 +162,7 @@ export const CustomerCard = () => {
 
       <div id="pos-customer-hint" className="mt-2 space-y-1">
         {isCustomerLocked ? (
-          <p className="flex items-start gap-1 text-[10px] font-bold leading-relaxed text-muted">
+          <p className="flex items-start gap-1 text-[10px] font-bold leading-relaxed text-content-secondary">
             <Lock size={10} className="mt-0.5 shrink-0" aria-hidden="true" />
             {t("customer.locked_hint")}
           </p>
@@ -181,7 +181,7 @@ export const CustomerCard = () => {
             ) : null}
           </div>
         ) : (
-          <p className="text-[10px] font-bold leading-relaxed text-muted">
+          <p className="text-[10px] font-bold leading-relaxed text-content-secondary">
             {t("customer.three_parts_hint")}
           </p>
         )}
@@ -201,7 +201,7 @@ export const CustomerCard = () => {
           customerPhone.trim() &&
           !customerLookupLoading &&
           !customerLookupError && (
-            <p className="text-[10px] font-bold text-muted">
+            <p className="text-[10px] font-bold text-content-secondary">
               {t("customer.unmatched_hint")}
             </p>
           )}

@@ -150,7 +150,7 @@ export function VerdictBand({ report, labels }: VerdictBandProps) {
         </div>
 
         {/* ——— Collected ——— */}
-        <div className="border-t border-line-subtle p-5 sm:border-s sm:p-6 lg:border-t-0">
+        <div className="border-t border-line p-5 sm:border-s sm:p-6 lg:border-t-0">
           <p className="text-[10px] font-black uppercase tracking-widest text-content-tertiary">
             {t("daily.statRevenue")}
           </p>
@@ -174,7 +174,7 @@ export function VerdictBand({ report, labels }: VerdictBandProps) {
         </div>
 
         {/* ——— Net after expenses + ratio meter ——— */}
-        <div className="border-t border-line-subtle p-5 sm:p-6 lg:border-t-0 lg:border-s">
+        <div className="border-t border-line p-5 sm:p-6 lg:border-t-0 lg:border-s">
           <p className="text-[10px] font-black uppercase tracking-widest text-content-tertiary">
             {t("daily.statNetProfit")}
           </p>

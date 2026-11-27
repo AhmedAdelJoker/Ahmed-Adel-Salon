@@ -337,8 +337,8 @@ export default function ReceptionBoard() {
           <div className="w-16 h-16 rounded-full bg-rose-500/10 flex items-center justify-center mx-auto mb-4">
             <span className="text-3xl">⚠️</span>
           </div>
-          <h2 className="text-xl font-black text-main mb-2">{t("board.error_title")}</h2>
-          <p className="text-muted mb-6 max-w-sm">{t("board.error_message")}</p>
+          <h2 className="text-xl font-black text-content mb-2">{t("board.error_title")}</h2>
+          <p className="text-content-secondary mb-6 max-w-sm">{t("board.error_message")}</p>
           <button
             onClick={refresh}
             className="px-6 py-3 rounded-xl font-black bg-primary text-white hover:bg-accent-strong transition-all shadow-lg shadow-primary/20"

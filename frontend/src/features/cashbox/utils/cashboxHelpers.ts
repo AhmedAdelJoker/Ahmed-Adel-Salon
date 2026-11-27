@@ -56,7 +56,7 @@ export const TYPE_COLORS: Record<string, string> = {
   payroll_payment: "var(--chart-5)",
   salary_advance: "var(--warning)",
   opening_balance: "var(--primary)",
-  closing_balance: "var(--text-muted)",
+  closing_balance: "var(--text-content-secondary)",
 };
 
 export const PAYMENT_LABELS: Record<string, string> = {
@@ -284,8 +284,8 @@ export function getRoleMeta(role?: string | null): { label: string; color: strin
   if (r === "manager") return { label: "مدير", color: "text-info-content", bg: "bg-info-bg border-info-line text-info-content" };
   if (r === "accountant") return { label: "محاسب", color: "text-warning-content", bg: "bg-warning-bg border-warning-line text-warning-content" };
   if (r === "cashier") return { label: "كاشير", color: "text-success-content", bg: "bg-success-bg border-success-line text-success-content" };
-  if (r === "barber") return { label: "حلاق", color: "text-content-secondary", bg: "bg-sunken border-line-subtle text-content-secondary" };
-  return { label: role || "مستخدم", color: "text-content-secondary", bg: "bg-sunken border-line-subtle text-content-secondary" };
+  if (r === "barber") return { label: "حلاق", color: "text-content-secondary", bg: "bg-sunken border-line text-content-secondary" };
+  return { label: role || "مستخدم", color: "text-content-secondary", bg: "bg-sunken border-line text-content-secondary" };
 }
 
 export function getCreator(tx: Transaction): { name: string; role?: string | null; avatar?: string | null } {

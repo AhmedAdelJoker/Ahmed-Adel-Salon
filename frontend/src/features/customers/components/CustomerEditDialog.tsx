@@ -31,7 +31,7 @@ export default function CustomerEditDialog({
   return (
         <Dialog open={open} onOpenChange={onOpenChange}>
           <DialogContent className="max-w-lg rounded-2xl">
-            <DialogHeader className="p-5 pb-3 border-b border-border/40">
+            <DialogHeader className="p-5 pb-3 border-b border-line/40">
               <DialogTitle className="text-base font-black flex items-center gap-2">
                 <Edit3 size={16} className="text-primary" aria-hidden="true" /> {t("form.editTitle")}
               </DialogTitle>
@@ -39,7 +39,7 @@ export default function CustomerEditDialog({
             <div className="p-5 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                     {t("form.firstNameLabel")} {t("form.nameRequired")}
                   </label>
                   <Input
@@ -52,7 +52,7 @@ export default function CustomerEditDialog({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                     {t("form.lastNameLabel")}
                   </label>
                   <Input
@@ -66,7 +66,7 @@ export default function CustomerEditDialog({
                 </div>
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   {t("form.phoneLabel")} {t("form.nameRequired")}
                 </label>
                 <Input
@@ -80,7 +80,7 @@ export default function CustomerEditDialog({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   {t("form.secondPhoneLabel")}
                 </label>
                 <Input
@@ -94,7 +94,7 @@ export default function CustomerEditDialog({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   {t("form.emailLabel")}
                 </label>
                 <Input
@@ -109,7 +109,7 @@ export default function CustomerEditDialog({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
                   {t("form.notesLabel")}
                 </label>
                 <textarea
@@ -117,12 +117,12 @@ export default function CustomerEditDialog({
                   onChange={(e) =>
                     setForm({ ...form, notes: e.target.value })
                   }
-                  className="w-full h-20 rounded-xl border border-border bg-soft p-3 text-sm font-bold resize-none focus:border-primary focus:ring-0"
+                  className="w-full h-20 rounded-xl border border-line bg-sunken p-3 text-sm font-bold resize-none focus:border-primary focus:ring-0"
                   aria-label={t("form.notesLabel")}
                 />
               </div>
             </div>
-            <DialogFooter className="p-5 pt-3 border-t border-border/40 gap-2">
+            <DialogFooter className="p-5 pt-3 border-t border-line/40 gap-2">
               <Button
                 variant="outline"
                 onClick={() => onOpenChange(false)}

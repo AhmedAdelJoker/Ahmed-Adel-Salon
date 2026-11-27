@@ -130,8 +130,8 @@ export function StockAdjustDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md overflow-hidden rounded-2xl border-border bg-card p-0 shadow-premium">
-        <DialogHeader className="relative border-b border-border/40 bg-gradient-to-br from-primary to-primary-strong p-5 text-white">
+      <DialogContent className="max-w-md overflow-hidden rounded-2xl border-line bg-raised p-0 shadow-premium">
+        <DialogHeader className="relative border-b border-line/40 bg-gradient-to-br from-primary to-primary-strong p-5 text-white">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10">
               <PackageCheck size={20} />
@@ -160,7 +160,7 @@ export function StockAdjustDialog({
               }}
               disabled={loadingProducts}
               className={cn(
-                "h-11 w-full rounded-xl border border-border bg-soft px-3 text-sm font-bold text-main outline-none transition-colors",
+                "h-11 w-full rounded-xl border border-line bg-sunken px-3 text-sm font-bold text-content outline-none transition-colors",
                 "focus:border-primary focus:ring-0",
                 "disabled:cursor-wait disabled:opacity-70",
               )}
@@ -179,14 +179,14 @@ export function StockAdjustDialog({
           </div>
 
           {selected && (
-            <div className="flex items-center justify-between rounded-xl border border-border bg-soft/50 px-4 py-3">
+            <div className="flex items-center justify-between rounded-xl border border-line bg-sunken/50 px-4 py-3">
               <div>
-                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-muted">
+                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-content-secondary">
                   {t("inventoryArchive.adjustCurrentQty")}
                 </p>
-                <p className="mt-0.5 text-lg font-black tabular-nums text-main">
+                <p className="mt-0.5 text-lg font-black tabular-nums text-content">
                   {formatNumber(currentQty)}{" "}
-                  <span className="text-xs font-bold text-muted">{unit.shortLabel}</span>
+                  <span className="text-xs font-bold text-content-secondary">{unit.shortLabel}</span>
                 </p>
               </div>
               <button
@@ -195,7 +195,7 @@ export function StockAdjustDialog({
                   setProductId("");
                   setQuantity("");
                 }}
-                className="rounded-lg p-1.5 text-muted transition-colors hover:bg-soft hover:text-main"
+                className="rounded-lg p-1.5 text-content-secondary transition-colors hover:bg-sunken hover:text-content"
                 aria-label={t("inventory.clearSearch")}
               >
                 <X size={16} />
@@ -214,7 +214,7 @@ export function StockAdjustDialog({
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
               placeholder="0"
-              className="h-12 rounded-xl border-border bg-soft text-lg font-black tabular-nums"
+              className="h-12 rounded-xl border-line bg-sunken text-lg font-black tabular-nums"
               disabled={!hasSelection}
               autoFocus
             />
@@ -232,12 +232,12 @@ export function StockAdjustDialog({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={t("inventoryArchive.adjustNotePlaceholder")}
-              className="h-11 rounded-xl border-border bg-soft text-sm font-medium"
+              className="h-11 rounded-xl border-line bg-sunken text-sm font-medium"
             />
           </div>
         </div>
 
-        <DialogFooter className="gap-2 border-t border-border/40 p-4">
+        <DialogFooter className="gap-2 border-t border-line/40 p-4">
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
