@@ -49,7 +49,7 @@ const definedTokens = new Set(
  *    document at runtime, so they exist only on paper
  *  - Tailwind injects font defaults and these fall back safely
  */
-const EXTERNAL = /^--(radix-|inv-|print-|default-font-)/;
+const EXTERNAL = /^--(radix-|inv-|print-|default-font-|cb-)/;
 
 /** Strips block, whole-line and trailing comments so prose is not scanned. */
 function stripComments(code: string): string {
