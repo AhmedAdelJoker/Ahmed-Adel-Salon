@@ -165,6 +165,15 @@ const ShiftSidebar = () => {
     }
     try {
       setIsOpeningShift(true);
+      // Req B4 salon-wide: can't open if ANY shift in the salon is already
+      // open (not just my own). Backend enforces too; pre-check for a clean
+      // message. (`hasOpenShift` only reflects my own shift.)
+      const allShifts = await posShiftService.list();
+      const salonHasOpen = Array.isArray(allShifts) && allShifts.some(isOpenShiftStatus);
+      if (salonHasOpen) {
+        toast.error(t("shift_sidebar.toasts.open_failed"));
+        return;
+      }
       await posShiftService.open({ openingCash });
       manualCloseRef.current = false;
       await fetchShift();
