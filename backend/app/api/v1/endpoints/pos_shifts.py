@@ -603,13 +603,31 @@ def get_daily_summary(
             sales = shift.total_sales or Decimal("0")
             count = shift.invoice_count or 0
             shift_discount = shift.discount_total or Decimal("0")
-        attributed_sales += sales
         # P1-3: a shift that crosses midnight (opens one calendar day, closes
         # another) appears on both days and is flagged.
         _opened_d = opened.date() if opened else None
         _closed = coerce_naive(shift.closed_at)
         _closed_d = _closed.date() if _closed else None
         spans_midnight = bool(_opened_d and _closed_d and _opened_d != _closed_d)
+
+        # `sales`/`total_sales` shown for a closed shift is the full stamped
+        # snapshot; `attributed_sales` must reconcile with `ledger_total_sales`
+        # for THIS day. A closed shift spanning midnight splits its sales
+        # between the days it touches, so re-attribute per-day from invoices.
+        if shift.status != "open" and spans_midnight:
+            window_start = max(opened, start_of_day) if opened else start_of_day
+            window_end = min(_closed, end_of_day) if _closed else end_of_day
+            per_day = shift_window_totals(
+                db,
+                user_id=shift.user_id,
+                start=window_start,
+                end=window_end,
+                shift_id=shift.id,
+            )
+            attributed_today = per_day["total_sales"]
+        else:
+            attributed_today = sales
+        attributed_sales += attributed_today
         # Cash difference = expected till balance minus what was actually counted.
         expected = shift.expected_closing_cash
         actual = shift.actual_closing_cash
