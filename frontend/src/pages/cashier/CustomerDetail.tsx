@@ -112,7 +112,7 @@ function CustomerDetailPage() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-center">
-          <AlertCircle size={48} className="text-rose-400" />
+          <AlertCircle size={48} className="text-danger" />
           <h3 className="text-lg font-black text-content">{t("customerDetail.notFound")}</h3>
           <div className="flex items-center justify-center gap-2">
             <Button
@@ -297,7 +297,7 @@ function CustomerDetailPage() {
                 {customer.phone && (
                   <a
                     href={`tel:${customer.phone}`}
-                    className="flex items-center gap-1 text-content-secondary hover:text-primary"
+                    className="flex items-center gap-1 text-content-secondary hover:text-accent"
                   >
                     <Phone size={12} /> <span dir="ltr">{customer.phone}</span>
                   </a>
@@ -305,7 +305,7 @@ function CustomerDetailPage() {
                 {customer.second_phone && (
                   <a
                     href={`tel:${customer.second_phone}`}
-                    className="flex items-center gap-1 text-content-secondary hover:text-primary"
+                    className="flex items-center gap-1 text-content-secondary hover:text-accent"
                   >
                     <Phone size={12} /> <span dir="ltr">{customer.second_phone}</span>
                   </a>
@@ -313,7 +313,7 @@ function CustomerDetailPage() {
                 {customer.email && (
                   <a
                     href={`mailto:${customer.email}`}
-                    className="flex items-center gap-1 text-content-secondary hover:text-primary"
+                    className="flex items-center gap-1 text-content-secondary hover:text-accent"
                   >
                     <Mail size={12} /> <span dir="ltr">{customer.email}</span>
                   </a>
@@ -347,7 +347,7 @@ function CustomerDetailPage() {
           <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-6">
             <div className="rounded-xl border border-line bg-raised p-3 sm:p-4">
               <div className="flex items-center gap-2">
-                <TrendingUp size={16} className="text-primary" />
+                <TrendingUp size={16} className="text-accent" />
                 <div>
                   <p className="text-[8px] font-bold uppercase text-content-secondary sm:text-[10px]">
                     {t("overview.totalSpend")}
@@ -425,7 +425,7 @@ function CustomerDetailPage() {
             </div>
             <div className="rounded-xl border border-line bg-raised p-3 sm:p-4">
               <div className="flex items-center gap-2">
-                <Clock size={16} className="text-primary" />
+                <Clock size={16} className="text-accent" />
                 <div>
                   <p className="text-[8px] font-bold uppercase text-content-secondary sm:text-[10px]">
                     {t("overview.upcomingAppointments")}
@@ -464,7 +464,7 @@ function CustomerDetailPage() {
               >
                 <Icon size={12} /> {label}
                 {count != null && (
-                  <span className="bg-primary/10 text-primary text-[8px] font-black px-1.5 py-0.5 rounded-md">
+                  <span className="bg-accent/10 text-accent text-[8px] font-black px-1.5 py-0.5 rounded-md">
                     {count}
                   </span>
                 )}

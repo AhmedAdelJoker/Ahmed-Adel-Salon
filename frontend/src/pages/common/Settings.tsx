@@ -329,27 +329,27 @@ export default function Settings() {
 
       {/* Identity hero */}
       <PremiumCard className="overflow-hidden p-0" hoverable={false}>
-        <div className="bg-gradient-to-l from-primary/10 via-primary/5 to-transparent p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-6">
+        <div className="bg-gradient-to-l from-accent/10 via-accent/5 to-transparent p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-6">
           <div className="relative group shrink-0">
             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-[28px] bg-raised border-2 border-line shadow-soft flex items-center justify-center overflow-hidden">
               {getAvatarUrl() ? (
                 <img src={getAvatarUrl()} alt="الصورة الشخصية" className="w-full h-full object-cover" />
               ) : (
-                <span className="text-2xl font-black text-primary">{getInitials()}</span>
+                <span className="text-2xl font-black text-accent">{getInitials()}</span>
               )}
               {avatarLoading && (
                 <div className="absolute inset-0 bg-raised/70 flex items-center justify-center">
-                  <Activity className="animate-spin text-primary" size={22} />
+                  <Activity className="animate-spin text-accent" size={22} />
                 </div>
               )}
-              <label className="absolute inset-0 cursor-pointer bg-primary/0 group-hover:bg-primary/10 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all">
-                <span className="h-9 w-9 rounded-xl bg-primary text-white flex items-center justify-center shadow-lg">
+              <label className="absolute inset-0 cursor-pointer bg-accent/0 group-hover:bg-accent/10 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all">
+                <span className="h-9 w-9 rounded-xl bg-accent text-white flex items-center justify-center shadow-lg">
                   <Camera size={16} />
                 </span>
                 <input type="file" className="hidden" accept="image/*" onChange={handleAvatarUpload} disabled={avatarLoading} />
               </label>
             </div>
-            <div className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-primary border-2 border-card flex items-center justify-center shadow">
+            <div className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-accent border-2 border-card flex items-center justify-center shadow">
               <Upload size={12} className="text-white" />
             </div>
           </div>
@@ -371,7 +371,7 @@ export default function Settings() {
             </div>
           </div>
           <div className="hidden lg:flex items-center gap-2 text-[11px] font-bold text-content-secondary">
-            <Sparkles size={14} className="text-primary" /> لوحة حساب عالمية — نفس التجربة لكل الأدوار
+            <Sparkles size={14} className="text-accent" /> لوحة حساب عالمية — نفس التجربة لكل الأدوار
           </div>
         </div>
       </PremiumCard>
@@ -396,8 +396,8 @@ export default function Settings() {
                   className={cn(
                     "flex items-center justify-between min-w-[160px] lg:min-w-full px-4 py-3.5 rounded-2xl border text-right transition-all snap-start",
                     isActive
-                      ? "bg-primary text-white border-primary shadow-soft"
-                      : "bg-raised text-content-secondary border-line hover:border-primary/20 hover:text-content",
+                      ? "bg-accent text-white border-accent shadow-soft"
+                      : "bg-raised text-content-secondary border-line hover:border-accent/20 hover:text-content",
                   )}
                 >
                   <span className="flex items-center gap-3 min-w-0">
@@ -415,13 +415,13 @@ export default function Settings() {
             })}
           </div>
 
-          <PremiumCard className="hidden lg:block mt-6 bg-gradient-to-br from-primary/5 to-transparent border-dashed p-5" hoverable={false}>
-            <div className="flex items-center gap-2 text-[10px] font-black tracking-widest text-primary mb-2">
+          <PremiumCard className="hidden lg:block mt-6 bg-gradient-to-br from-accent/5 to-transparent border-dashed p-5" hoverable={false}>
+            <div className="flex items-center gap-2 text-[10px] font-black tracking-widest text-accent mb-2">
               <Clock size={14} /> مسار موحد
             </div>
             <p className="text-xs font-bold leading-relaxed text-content-secondary">
               هذه صفحتك الشخصية — نفس الرابط <span className="text-content font-black" dir="ltr">/settings</span> لكل الأدوار. إعدادات المحل (المنشأة، الساعات، الخدمات) في{" "}
-              <button onClick={() => navigate("/owner/settings")} className="text-primary underline font-black">
+              <button onClick={() => navigate("/owner/settings")} className="text-accent underline font-black">
                 لوحة الإدارة
               </button>{" "}
               للمالك فقط.
@@ -494,7 +494,7 @@ export default function Settings() {
                       {isBarber && (
                         <>
                           <div className="space-y-1.5 md:col-span-2">
-                            <label htmlFor="account-displayname" className="text-[10px] font-black tracking-widest text-primary uppercase me-1">
+                            <label htmlFor="account-displayname" className="text-[10px] font-black tracking-widest text-accent uppercase me-1">
                               اسم العرض (للموقع العام)
                             </label>
                             <Input
@@ -507,7 +507,7 @@ export default function Settings() {
                             />
                           </div>
                           <div className="space-y-1.5 md:col-span-2">
-                            <label htmlFor="account-bio" className="text-[10px] font-black tracking-widest text-primary uppercase me-1">
+                            <label htmlFor="account-bio" className="text-[10px] font-black tracking-widest text-accent uppercase me-1">
                               النبذة
                             </label>
                             <Textarea
@@ -600,7 +600,7 @@ export default function Settings() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <PremiumCard className="p-6" hoverable={false}>
                     <div className="flex items-center gap-3 mb-5">
-                      <div className="h-10 w-10 rounded-xl bg-primary/10 border border-primary/10 flex items-center justify-center text-primary">
+                      <div className="h-10 w-10 rounded-xl bg-accent/10 border border-accent/10 flex items-center justify-center text-accent">
                         <Palette size={18} />
                       </div>
                       <h3 className="text-sm font-black text-content">المظهر واللغة</h3>
@@ -632,8 +632,8 @@ export default function Settings() {
                               className={cn(
                                 "h-11 rounded-xl text-xs font-black border transition-all",
                                 preferences.language === lang
-                                  ? "bg-primary text-white border-primary shadow-sm"
-                                  : "bg-sunken border-line text-content-secondary hover:border-primary/20",
+                                  ? "bg-accent text-white border-accent shadow-sm"
+                                  : "bg-sunken border-line text-content-secondary hover:border-accent/20",
                               )}
                             >
                               {lang === "ar" ? "العربية" : "English"}
@@ -646,7 +646,7 @@ export default function Settings() {
 
                   <PremiumCard className="p-6" hoverable={false}>
                     <div className="flex items-center gap-3 mb-5">
-                      <div className="h-10 w-10 rounded-xl bg-amber-500/10 border border-amber-200 flex items-center justify-center text-amber-600">
+                      <div className="h-10 w-10 rounded-xl bg-warning-bg border border-warning-line flex items-center justify-center text-warning">
                         <Bell size={18} />
                       </div>
                       <h3 className="text-sm font-black text-content">الإشعارات</h3>
@@ -660,7 +660,7 @@ export default function Settings() {
                         aria-label="تبديل الإشعارات"
                       />
                     </div>
-                    <p className="text-xs font-bold leading-relaxed text-content-secondary mt-4 p-3 rounded-xl bg-amber-50 border border-amber-100 dark:bg-amber-950/20 dark:border-amber-900 dark:text-amber-200">
+                    <p className="text-xs font-bold leading-relaxed text-content-secondary mt-4 p-3 rounded-xl bg-warning border border-warning-line">
                       ستصلك تنبيهات عند تغييرات المواعيد أو رسائل إدارية جديدة.
                     </p>
                   </PremiumCard>
@@ -670,7 +670,7 @@ export default function Settings() {
                   <Store size={16} className="text-content-secondary shrink-0" />
                   <p className="text-xs font-bold leading-relaxed text-content-secondary">
                     إعدادات المحل (المنشأة، الساعات، الخدمات، الموقع) انتقلت إلى{" "}
-                    <button onClick={() => navigate("/owner/settings")} className="text-primary underline font-black">
+                    <button onClick={() => navigate("/owner/settings")} className="text-accent underline font-black">
                       لوحة الإدارة
                     </button>{" "}
                     — هذه الصفحة لحسابك الشخصي فقط.

@@ -86,7 +86,7 @@ export default function FastClientDialog({
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2.5">
-                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-2 flex items-center gap-2">
+                  <label className="text-[10px] font-black text-content-secondary me-2 flex items-center gap-2">
                     <Phone size={12} className="text-accent" /> {t("fast_client.phone_label")}
                   </label>
                   <div className="relative group">
@@ -116,7 +116,7 @@ export default function FastClientDialog({
                 </div>
 
                 <div className="space-y-2.5">
-                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-2 flex items-center gap-2">
+                  <label className="text-[10px] font-black text-content-secondary me-2 flex items-center gap-2">
                     <User size={12} className="text-accent" /> {t("fast_client.name_label")}
                   </label>
                   <Input
@@ -138,22 +138,22 @@ export default function FastClientDialog({
                 <motion.div
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/10 flex items-center justify-between"
+                  className="p-4 rounded-xl bg-success-bg border border-success-line flex items-center justify-between"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600">
+                    <div className="w-10 h-10 rounded-xl bg-success-bg flex items-center justify-center text-success">
                       <Star size={20} fill="currentColor" />
                     </div>
                     <div>
-                      <p className="text-[11px] font-black text-emerald-600">
+                      <p className="text-[11px] font-black text-success">
                         {t("fast_client.vip_customer")}
                       </p>
-                      <p className="text-[10px] font-bold text-emerald-500/60">
+                      <p className="text-[10px] font-bold text-success">
                         {t("fast_client.visits_count", { count: foundCustomer.visits_count })}
                       </p>
                     </div>
                   </div>
-                  <Badge className="bg-emerald-500 text-white font-black rounded-lg">
+                  <Badge className="bg-success text-white font-black rounded-lg">
                     {t("fast_client.archived_data")}
                   </Badge>
                 </motion.div>
@@ -161,7 +161,7 @@ export default function FastClientDialog({
 
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
-                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-2 flex items-center gap-2">
+                  <label className="text-[10px] font-black text-content-secondary me-2 flex items-center gap-2">
                     <Scissors size={12} className="text-accent" /> {t("fast_client.services_label")}
                   </label>
                   <Badge
@@ -250,7 +250,7 @@ export default function FastClientDialog({
             <div className="space-y-5">
               <div className="bg-sunken border border-line/40 rounded-[2rem] p-6 space-y-5 relative overflow-hidden">
                 <div className="space-y-5 relative z-10">
-                  <h4 className="text-[11px] font-black text-accent uppercase tracking-widest flex items-center gap-3">
+                  <h4 className="text-[11px] font-black text-accent flex items-center gap-3">
                     <div className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />{" "}
                     {t("fast_client.summary_title")}
                   </h4>
@@ -276,14 +276,14 @@ export default function FastClientDialog({
                       </span>
                     </div>
                     <div className="pt-4 border-t border-line flex flex-col gap-2">
-                      <span className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+                      <span className="text-[10px] font-black text-content-secondary">
                         {t("fast_client.summary_total")}
                       </span>
                       <motion.span
                         key={totalPrice}
                         initial={{ scale: 0.95, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
-                        className="text-3xl font-black text-emerald-600 tabular-nums tracking-tighter"
+                        className="text-3xl font-black text-success tabular-nums tracking-tighter"
                       >
                         {formatCurrency(totalPrice)}
                       </motion.span>
@@ -293,7 +293,7 @@ export default function FastClientDialog({
 
                 <div className="space-y-5 pt-5 border-t border-line relative z-10">
                   <div className="space-y-2.5">
-                    <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1">
+                    <label className="text-[10px] font-black text-content-secondary me-1">
                       {t("fast_client.barber_label")}
                     </label>
                     <Select
@@ -326,7 +326,7 @@ export default function FastClientDialog({
                   </div>
 
                   <div className="space-y-2.5">
-                    <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1">
+                    <label className="text-[10px] font-black text-content-secondary me-1">
                       {t("fast_client.notes_label")}
                     </label>
                     <Input
@@ -344,7 +344,7 @@ export default function FastClientDialog({
                 </div>
 
                 <div className="space-y-2.5 pt-4 border-t border-line">
-                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-2">
+                  <label className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-2">
                     <Clock size={12} className="text-accent" /> {t("time.label")}
                   </label>
                   <div className="relative group">

@@ -109,7 +109,7 @@ export default function BookingsToolbar({
                 className={cn(
                   "px-3 py-1.5 rounded-lg text-xs font-black transition-all whitespace-nowrap",
                   dateFilter === f.id
-                    ? "bg-raised text-primary shadow-sm"
+                    ? "bg-raised text-accent shadow-sm"
                     : "text-content-secondary hover:text-content",
                 )}
               >
@@ -150,7 +150,7 @@ export default function BookingsToolbar({
             className={cn(
               "flex-1 min-w-[7rem] px-3 sm:px-4 py-2 rounded-lg text-xs font-black transition-all whitespace-nowrap text-center flex items-center justify-center gap-1.5",
               activeTab === tab.id
-                ? "bg-raised text-primary shadow-sm"
+                ? "bg-raised text-accent shadow-sm"
                 : "text-content-secondary hover:text-content",
             )}
           >
@@ -159,7 +159,7 @@ export default function BookingsToolbar({
               className={cn(
                 "text-[10px] font-black px-1.5 py-0.5 rounded-md leading-none tabular-nums",
                 activeTab === tab.id
-                  ? "bg-primary/10 text-primary"
+                  ? "bg-accent/10 text-accent"
                   : "bg-sunken/80 text-content-secondary",
               )}
             >
@@ -186,7 +186,7 @@ export default function BookingsToolbar({
               setStartDate(TODAY);
               setEndDate(TODAY);
             }}
-            className="px-3 py-1 rounded-full text-[10px] font-black transition-all whitespace-nowrap border bg-rose-500/10 text-rose-600 border-rose-500/30 hover:bg-rose-500/20 flex items-center gap-1"
+            className="px-3 py-1 rounded-full text-[10px] font-black transition-all whitespace-nowrap border bg-danger-bg text-danger border-danger-line hover:bg-danger-bg flex items-center gap-1"
           >
             <X size={12} /> {t("toolbar.clearFilters")}
           </button>
@@ -205,8 +205,8 @@ export default function BookingsToolbar({
             className={cn(
               "px-3 py-1 rounded-full text-[10px] font-black transition-all whitespace-nowrap border",
               quickFilter === chip.id
-                ? "bg-primary text-white border-primary shadow-sm"
-                : "bg-sunken/60 text-content-secondary border-line hover:border-primary/40 hover:text-content",
+                ? "bg-accent text-white border-accent shadow-sm"
+                : "bg-sunken/60 text-content-secondary border-line hover:border-accent/40 hover:text-content",
             )}
           >
             {t(`chips.${chip.id}`)}
@@ -221,8 +221,8 @@ export default function BookingsToolbar({
             className={cn(
               "flex items-center gap-1.5 px-2.5 py-1 rounded-full border",
               connected
-                ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
-                : "bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-400",
+                ? "bg-success-bg border-success-line text-success"
+                : "bg-danger-bg border-danger-line text-danger",
             )}
           >
             {connected ? <Wifi size={12} /> : <WifiOff size={12} />}
@@ -245,7 +245,7 @@ export default function BookingsToolbar({
           disabled={refreshing}
           aria-label={t("toolbar.refreshAria")}
           aria-busy={refreshing}
-          className="h-8 px-3 rounded-lg text-[11px] font-black text-content-secondary hover:text-primary gap-1.5 shrink-0"
+          className="h-8 px-3 rounded-lg text-[11px] font-black text-content-secondary hover:text-accent gap-1.5 shrink-0"
         >
           <RefreshCw size={13} className={cn(refreshing && "animate-spin")} />
           {t("toolbar.refresh")}

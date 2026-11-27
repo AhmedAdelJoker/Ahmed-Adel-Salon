@@ -87,10 +87,10 @@ export const CalendarView = ({
                 "min-h-[50px] rounded-lg border p-1 text-center transition-all",
                 day
                   ? day.isToday
-                    ? "border-primary bg-primary/5"
+                    ? "border-accent bg-accent/5"
                     : "border-line/50 hover:bg-sunken"
                   : "border-transparent",
-                selectedDate === day?.date && "ring-2 ring-primary",
+                selectedDate === day?.date && "ring-2 ring-accent",
               )}
             >
               {day && (
@@ -98,7 +98,7 @@ export const CalendarView = ({
                   <span
                     className={cn(
                       "text-[10px] font-black",
-                      day.isToday ? "text-primary" : "text-content",
+                      day.isToday ? "text-accent" : "text-content",
                     )}
                   >
                     {day.day}

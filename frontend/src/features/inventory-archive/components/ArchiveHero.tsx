@@ -48,8 +48,8 @@ export function ArchiveHero({
     tone: "success" | "danger" | "info" | "primary",
   ) => {
     const tones = {
-      success: "text-emerald-300",
-      danger: "text-rose-300",
+      success: "text-success",
+      danger: "text-danger",
       info: "text-sky-300",
       primary: "text-white",
     } as const;
@@ -71,7 +71,7 @@ export function ArchiveHero({
   return (
     <section
       aria-label={t("inventoryArchive.heroTitle")}
-      className="relative overflow-hidden rounded-3xl border border-primary/25 bg-gradient-to-l from-primary-strong via-primary to-primary-strong text-white shadow-premium"
+      className="relative overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-l from-accent-strong via-accent to-accent-strong text-white shadow-premium"
     >
       <div
         aria-hidden

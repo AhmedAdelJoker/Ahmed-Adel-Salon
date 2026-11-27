@@ -11,7 +11,7 @@ export default function CustomerKpi({ label, value, icon: Icon, color }: any) {
           <Icon size={20} />
         </div>
         <div className="min-w-0">
-          <div className="truncate text-[9px] font-black uppercase tracking-widest text-content-secondary">
+          <div className="truncate text-[9px] font-black text-content-secondary">
             {label}
           </div>
           <div className="mt-0.5 text-lg sm:text-2xl font-black text-content">

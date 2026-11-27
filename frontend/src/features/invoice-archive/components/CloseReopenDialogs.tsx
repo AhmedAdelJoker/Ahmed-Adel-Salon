@@ -41,7 +41,7 @@ export function CloseReopenDialogs({
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-900/30">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-warning text-warning">
               <Lock size={26} />
             </div>
             <DialogTitle className="text-center text-lg font-black">
@@ -69,7 +69,7 @@ export function CloseReopenDialogs({
           </div>
 
           {confirmClose?.draft_count ? (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[10px] font-bold leading-relaxed text-amber-700 dark:border-amber-900/30 dark:bg-amber-900/20 dark:text-amber-300">
+            <div className="flex items-start gap-2 rounded-xl border border-warning-line bg-warning p-3 text-[10px] font-bold leading-relaxed text-warning">
               <FileText size={13} className="mt-0.5 shrink-0" />
               يوجد {confirmClose.draft_count} مسودة في هذا الشهر. أكملها أو
               احذفها قبل القفل.
@@ -89,7 +89,7 @@ export function CloseReopenDialogs({
               إلغاء
             </Button>
             <Button
-              className="h-10 flex-1 rounded-xl bg-amber-600 hover:bg-amber-700"
+              className="h-10 flex-1 rounded-xl bg-warning hover:bg-warning"
               onClick={() => confirmClose && onConfirmClose(confirmClose.key)}
               disabled={
                 closingMonth === confirmClose?.key ||

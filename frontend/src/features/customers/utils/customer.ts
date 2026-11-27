@@ -29,9 +29,9 @@ export function secondPhone(customer) {
 export const TIER_CONFIG = {
   gold: {
     label: "tier.gold",
-    color: "text-amber-500",
-    bg: "bg-amber-500/10",
-    border: "border-amber-400",
+    color: "text-warning",
+    bg: "bg-warning-bg",
+    border: "border-warning-line",
     icon: Crown,
   },
   silver: {
@@ -72,8 +72,8 @@ export function getStatusConfig(status) {
     },
     CONFIRMED: {
       label: "status.CONFIRMED",
-      color: "text-amber-500",
-      bg: "bg-amber-500/10",
+      color: "text-warning",
+      bg: "bg-warning-bg",
       icon: CheckCircle2,
     },
     WAITING: {
@@ -96,26 +96,26 @@ export function getStatusConfig(status) {
     },
     COMPLETED: {
       label: "status.COMPLETED",
-      color: "text-emerald-500",
-      bg: "bg-emerald-500/10",
+      color: "text-success",
+      bg: "bg-success-bg",
       icon: CheckCircle2,
     },
     CANCELLED: {
       label: "status.CANCELLED",
-      color: "text-rose-500",
-      bg: "bg-rose-500/10",
+      color: "text-danger",
+      bg: "bg-danger-bg",
       icon: XCircle,
     },
     AUTO_CANCELLED: {
       label: "status.AUTO_CANCELLED",
-      color: "text-rose-700",
-      bg: "bg-rose-700/10",
+      color: "text-danger",
+      bg: "bg-danger-bg",
       icon: XCircle,
     },
     NO_SHOW: {
       label: "status.NO_SHOW",
-      color: "text-rose-700",
-      bg: "bg-rose-700/10",
+      color: "text-danger",
+      bg: "bg-danger-bg",
       icon: XCircle,
     },
   };

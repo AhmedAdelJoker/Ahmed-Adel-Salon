@@ -120,7 +120,7 @@ export default function Login() {
           >
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent/10 border border-accent/20">
               <Sparkles size={14} className="text-accent animate-pulse" />
-              <span className="text-[11px] font-black uppercase tracking-widest text-accent">
+              <span className="text-[11px] font-black text-accent">
                 The New Era of Salon Excellence
               </span>
             </div>
@@ -208,7 +208,7 @@ export default function Login() {
               <CardContent className="mt-6">
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="space-y-2">
-                    <span className="text-[11px] font-black text-content-secondary uppercase tracking-widest me-2">
+                    <span className="text-[11px] font-black text-content-secondary me-2">
                       اسم المستخدم
                     </span>
                     <div className="relative group">
@@ -228,12 +228,12 @@ export default function Login() {
 
                   <div className="space-y-2">
                     <div className="flex items-center justify-between me-2">
-                      <span className="text-[11px] font-black text-content-secondary uppercase tracking-widest">
+                      <span className="text-[11px] font-black text-content-secondary">
                         كلمة المرور
                       </span>
                       <button
                         type="button"
-                        className="text-[10px] font-black text-accent/60 hover:text-accent transition-colors uppercase tracking-widest"
+                        className="text-[10px] font-black text-accent/60 hover:text-accent transition-colors"
                         onClick={() =>
                           toast("يرجى مراجعة الإدارة لاستعادة كلمة المرور")
                         }
@@ -259,7 +259,7 @@ export default function Login() {
 
                   {totpRequired && (
                     <div className="space-y-2">
-                      <span className="text-[11px] font-black text-content-secondary uppercase tracking-widest me-2">
+                      <span className="text-[11px] font-black text-content-secondary me-2">
                         رمز التحقق (6 أرقام)
                       </span>
                       <div className="relative group">
@@ -295,7 +295,7 @@ export default function Login() {
                 <div className="mt-10 pt-6 border-t border-line/10 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <div className="h-1.5 w-1.5 rounded-full bg-success" />
-                    <span className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+                    <span className="text-[10px] font-black text-content-secondary">
                       System Online
                     </span>
                   </div>

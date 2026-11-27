@@ -23,7 +23,7 @@ export default function SkillsTab({
   return (
           <div className="space-y-8 animate-in fade-in duration-500">
             <div className="p-6 rounded-[2rem] bg-accent/5 border border-accent/10 flex items-center gap-6">
-              <div className="h-16 w-16 shrink-0 rounded-2xl bg-primary-soft text-primary flex items-center justify-center">
+              <div className="h-16 w-16 shrink-0 rounded-2xl bg-accent-soft text-accent flex items-center justify-center">
                 <Scissors size={32} />
               </div>
               <div>
@@ -51,7 +51,7 @@ export default function SkillsTab({
                   className={cn(
                     "flex flex-col p-4 rounded-2xl border transition-all text-right group",
                     ((formData.serviceIds as (string | number)[]) ?? []).includes(service.id as string | number)
-                      ? "bg-primary-soft border-primary/40 text-primary shadow-sm"
+                      ? "bg-accent-soft border-accent/40 text-accent shadow-sm"
                       : "bg-raised border-line hover:border-accent/40",
                   )}
                 >
@@ -59,7 +59,7 @@ export default function SkillsTab({
                     className={cn(
                       "text-[13px] font-black",
                       ((formData.serviceIds as (string | number)[]) ?? []).includes(service.id as string | number)
-                        ? "text-primary"
+                        ? "text-accent"
                         : "text-content group-hover:text-accent",
                     )}
                   >

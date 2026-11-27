@@ -413,7 +413,7 @@ export default function ReviewTab({
               {formData.hasLoginAccount && (
                 <div className="md:col-span-2 rounded-3xl border border-accent/20 bg-accent/5 p-6 flex items-center justify-between">
                   <div className="flex items-center gap-4">
-                    <div className="h-12 w-12 shrink-0 rounded-2xl bg-primary-soft text-primary flex items-center justify-center">
+                    <div className="h-12 w-12 shrink-0 rounded-2xl bg-accent-soft text-accent flex items-center justify-center">
                       <ShieldCheck size={24} />
                     </div>
                     <div>
@@ -428,7 +428,7 @@ export default function ReviewTab({
                       </p>
                     </div>
                   </div>
-                  <Badge className="bg-primary-soft text-primary border border-primary/20 font-black text-xs uppercase tracking-widest">
+                  <Badge className="bg-accent-soft text-accent border border-accent/20 font-black text-xs">
                     {formData.role} ACCESS
                   </Badge>
                 </div>

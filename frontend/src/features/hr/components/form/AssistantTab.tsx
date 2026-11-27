@@ -83,7 +83,7 @@ export default function AssistantTab({
                         className={cn(
                           "px-4 py-2 rounded-xl text-xs font-black border transition-all",
                           selected
-                            ? "bg-primary-soft text-primary border-primary/40 shadow-sm"
+                            ? "bg-accent-soft text-accent border-accent/40 shadow-sm"
                             : "bg-raised text-content-secondary border-line hover:bg-sunken",
                         )}
                       >

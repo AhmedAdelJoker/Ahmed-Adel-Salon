@@ -44,23 +44,23 @@ export function ExpenseFormSections({
       {/* Section 1: Basic */}
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <div className="h-6 w-6 rounded-lg bg-primary text-white flex items-center justify-center text-[10px] font-black">1</div>
-          <span className="text-[11px] font-black uppercase tracking-widest text-content-secondary">{t("expenses.sectionBasic")}</span>
+          <div className="h-6 w-6 rounded-lg bg-accent text-white flex items-center justify-center text-[10px] font-black">1</div>
+          <span className="text-[11px] font-black text-content-secondary">{t("expenses.sectionBasic")}</span>
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="expense-title" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.fieldTitle")}</label>
+          <label htmlFor="expense-title" className="text-[10px] font-black text-content-secondary">{t("expenses.fieldTitle")}</label>
           <Input id="expense-title" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} disabled={readOnlyForVisitor} className="h-11 rounded-xl bg-sunken border-line font-bold" placeholder={t("expenses.fieldTitlePlaceholder")} />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label htmlFor="expense-category" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.fieldCategory")}</label>
+            <label htmlFor="expense-category" className="text-[10px] font-black text-content-secondary">{t("expenses.fieldCategory")}</label>
             <Select disabled={readOnlyForVisitor} value={formData.category} onValueChange={(v) => setFormData({ ...formData, category: v })}>
               <SelectTrigger id="expense-category" className="h-11 rounded-xl bg-sunken border-line font-black"><SelectValue /></SelectTrigger>
               <SelectContent className="rounded-xl">{CATEGORIES.map((c) => <SelectItem key={c} value={c} className="font-bold">{c}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="expense-amount" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.fieldAmount")}</label>
+            <label htmlFor="expense-amount" className="text-[10px] font-black text-content-secondary">{t("expenses.fieldAmount")}</label>
             <div className="relative">
               <Input id="expense-amount" type="number" min="0" step="0.01" value={formData.amount} onChange={(e) => setFormData({ ...formData, amount: e.target.value })} disabled={readOnlyForVisitor} className="h-11 rounded-xl bg-sunken border-line font-black pe-4 ps-12" placeholder="0.00" />
               <span className="absolute start-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-content-secondary">{currencyLabel()}</span>
@@ -68,7 +68,7 @@ export function ExpenseFormSections({
           </div>
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="expense-recipient" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+          <label htmlFor="expense-recipient" className="text-[10px] font-black text-content-secondary">
             {t("expenses.fieldRecipient")} {receiptRequired && <span className="text-danger">*</span>}
           </label>
           <Input id="expense-recipient" value={formData.recipient_name} onChange={(e) => setFormData({ ...formData, recipient_name: e.target.value })} disabled={readOnlyForVisitor} className={cn("h-11 rounded-xl bg-sunken border-line font-bold", receiptRequired && !formData.recipient_name?.trim() && "border-danger/40 focus:border-danger")} placeholder={receiptRequired ? t("expenses.recipientPlaceholderRequired") : t("expenses.recipientPlaceholderOptional")} aria-invalid={receiptRequired && !formData.recipient_name?.trim()} />
@@ -80,24 +80,24 @@ export function ExpenseFormSections({
       <div className="space-y-3 pt-3 border-t border-line/40">
         <div className="flex items-center gap-2">
           <div className="h-6 w-6 rounded-lg bg-info text-primary-foreground flex items-center justify-center text-[10px] font-black">2</div>
-          <span className="text-[11px] font-black uppercase tracking-widest text-content-secondary">{t("expenses.sectionPayment")}</span>
+          <span className="text-[11px] font-black text-content-secondary">{t("expenses.sectionPayment")}</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label htmlFor="expense-payment" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.fieldPaymentMethod")}</label>
+            <label htmlFor="expense-payment" className="text-[10px] font-black text-content-secondary">{t("expenses.fieldPaymentMethod")}</label>
             <Select disabled={readOnlyForVisitor} value={formData.payment_method} onValueChange={(v) => setFormData({ ...formData, payment_method: v })}>
               <SelectTrigger id="expense-payment" className="h-11 rounded-xl bg-sunken border-line font-black"><SelectValue /></SelectTrigger>
               <SelectContent className="rounded-xl">{PAYMENT_METHODS.map((m) => <SelectItem key={m.value} value={m.value} className="font-bold">{m.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="expense-date" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.fieldExpenseDate")}</label>
+            <label htmlFor="expense-date" className="text-[10px] font-black text-content-secondary">{t("expenses.fieldExpenseDate")}</label>
             <Input id="expense-date" type="date" value={formData.expense_date} onChange={(e) => setFormData({ ...formData, expense_date: e.target.value })} disabled={readOnlyForVisitor} className="h-11 rounded-xl bg-sunken border-line font-bold" />
           </div>
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="expense-description" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.fieldDescription")}</label>
-          <textarea id="expense-description" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} disabled={readOnlyForVisitor} className="w-full min-h-[72px] rounded-xl border border-line bg-sunken p-3 text-sm font-bold resize-none focus:border-primary focus:ring-0 outline-none" placeholder={t("expenses.descPlaceholder")} />
+          <label htmlFor="expense-description" className="text-[10px] font-black text-content-secondary">{t("expenses.fieldDescription")}</label>
+          <textarea id="expense-description" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} disabled={readOnlyForVisitor} className="w-full min-h-[72px] rounded-xl border border-line bg-sunken p-3 text-sm font-bold resize-none focus:border-accent focus:ring-0 outline-none" placeholder={t("expenses.descPlaceholder")} />
         </div>
       </div>
 
@@ -105,12 +105,12 @@ export function ExpenseFormSections({
       <div className="space-y-3 pt-3 border-t border-line/40">
         <div className="flex items-center gap-2">
           <div className="h-6 w-6 rounded-lg bg-warning-soft0 text-white flex items-center justify-center text-[10px] font-black">3</div>
-          <span className="text-[11px] font-black uppercase tracking-widest text-content-secondary">{t("expenses.sectionLinking")}</span>
+          <span className="text-[11px] font-black text-content-secondary">{t("expenses.sectionLinking")}</span>
           <Badge variant="outline" className="me-auto rounded-full text-[9px] font-black">{t("expenses.optionalBadge")}</Badge>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label htmlFor="expense-reference-type" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.fieldReferenceType")}</label>
+            <label htmlFor="expense-reference-type" className="text-[10px] font-black text-content-secondary">{t("expenses.fieldReferenceType")}</label>
             <Select disabled={readOnlyForVisitor} value={formData.reference_type || "none"} onValueChange={(v) => setFormData({ ...formData, reference_type: v === "none" ? "" : v, reference_id: v === "none" ? "" : formData.reference_id })}>
               <SelectTrigger id="expense-reference-type" className="h-11 rounded-xl bg-sunken border-line font-black"><SelectValue /></SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -123,18 +123,18 @@ export function ExpenseFormSections({
             </Select>
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="expense-reference-id" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.fieldReferenceId")}</label>
+            <label htmlFor="expense-reference-id" className="text-[10px] font-black text-content-secondary">{t("expenses.fieldReferenceId")}</label>
             <Input id="expense-reference-id" inputMode="numeric" value={formData.reference_id} onChange={(e) => setFormData({ ...formData, reference_id: e.target.value })} disabled={readOnlyForVisitor || !formData.reference_type} className="h-11 rounded-xl bg-sunken border-line font-bold" placeholder={!formData.reference_type ? t("expenses.referencePickTypeFirst") : t("expenses.referencePlaceholder")} />
           </div>
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="expense-internal-notes" className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.fieldInternalNotes")}</label>
+          <label htmlFor="expense-internal-notes" className="text-[10px] font-black text-content-secondary">{t("expenses.fieldInternalNotes")}</label>
           <textarea id="expense-internal-notes" value={formData.internal_notes} onChange={(e) => setFormData({ ...formData, internal_notes: e.target.value })} disabled={readOnlyForVisitor} className="w-full min-h-[64px] rounded-xl border border-warning/30 bg-warning-soft/50 p-3 text-sm font-bold resize-none focus:border-warning/60 outline-none" placeholder={t("expenses.internalNotesPlaceholder")} />
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.fieldInvoiceImage")}</label>
+        <label className="text-[10px] font-black text-content-secondary">{t("expenses.fieldInvoiceImage")}</label>
         <input type="file" id="expense-invoice-input" ref={invoiceInputRef as React.RefObject<HTMLInputElement>} onChange={onInvoiceUpload} className="hidden" accept="image/*" />
          <div
            role="button"

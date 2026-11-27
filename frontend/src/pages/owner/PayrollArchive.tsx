@@ -227,18 +227,18 @@ const PayrollArchive = () => {
       {/* KPI */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <PremiumCard className="p-5 flex flex-col gap-2" animate={false}>
-          <div className="text-[10px] font-black uppercase tracking-widest text-content-secondary flex items-center gap-2"><Wallet size={12} className="text-primary" /> {t("payrollArch.statTotal")}</div>
+          <div className="text-[10px] font-black text-content-secondary flex items-center gap-2"><Wallet size={12} className="text-accent" /> {t("payrollArch.statTotal")}</div>
           <div className="text-2xl font-black tabular-nums text-content">{formatCurrency(kpis.sum)}</div>
           <div className="text-[11px] font-bold text-content-secondary">{t("payrollArch.statTotalHint", { count: kpis.count, total: kpis.total })}</div>
         </PremiumCard>
         <PremiumCard className="p-5 flex flex-col gap-2" animate={false}>
-          <div className="text-[10px] font-black uppercase tracking-widest text-content-secondary flex items-center gap-2"><Users size={12} className="text-sky-600" /> {t("payrollArch.statAvg")}</div>
+          <div className="text-[10px] font-black text-content-secondary flex items-center gap-2"><Users size={12} className="text-sky-600" /> {t("payrollArch.statAvg")}</div>
           <div className="text-2xl font-black tabular-nums">{formatCurrency(kpis.avg)}</div>
           <div className="text-[11px] font-bold text-content-secondary">{t("payrollArch.statAvgHint")}</div>
         </PremiumCard>
         <PremiumCard className="p-5 flex flex-col gap-2" animate={false}>
-          <div className="text-[10px] font-black uppercase tracking-widest text-content-secondary flex items-center gap-2"><TrendingUp size={12} className="text-emerald-600" /> {t("payrollArch.statPaid")}</div>
-          <div className="text-2xl font-black tabular-nums text-emerald-600">{t("payrollArch.paidCount", { count: kpis.paid })}</div>
+          <div className="text-[10px] font-black text-content-secondary flex items-center gap-2"><TrendingUp size={12} className="text-success" /> {t("payrollArch.statPaid")}</div>
+          <div className="text-2xl font-black tabular-nums text-success">{t("payrollArch.paidCount", { count: kpis.paid })}</div>
           <div className="text-[11px] font-bold text-content-secondary">{t("payrollArch.paidOf", { count: kpis.count })}</div>
         </PremiumCard>
       </div>
@@ -247,7 +247,7 @@ const PayrollArchive = () => {
       <PremiumCard noPadding className="overflow-hidden" animate={false}>
         <div className="p-5 sm:p-6 space-y-5">
           <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><Filter size={14} /></div>
+            <div className="h-8 w-8 rounded-xl bg-accent/10 text-accent flex items-center justify-center"><Filter size={14} /></div>
             <div>
               <h3 className="text-sm font-black">{t("payrollArch.filterTitle")}</h3>
               <p className="text-[11px] font-bold text-content-secondary">{t("payrollArch.filterSubtitle")}</p>
@@ -338,13 +338,13 @@ const PayrollArchive = () => {
               <table className="w-full text-start">
                 <thead className="sticky top-0 z-10 bg-sunken/70 backdrop-blur border-b border-line">
                   <tr>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("payrollArch.thEmployee")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("payrollArch.thPeriod")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("payrollArch.thNet")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("payrollArch.thMethod")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("payrollArch.thPaidDate")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("payrollArch.thStatus")}</th>
-                    <th className="px-6 py-4 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary print:hidden">{t("payrollArch.thActions")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black text-content-secondary">{t("payrollArch.thEmployee")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black text-content-secondary">{t("payrollArch.thPeriod")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black text-content-secondary">{t("payrollArch.thNet")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black text-content-secondary">{t("payrollArch.thMethod")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black text-content-secondary">{t("payrollArch.thPaidDate")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black text-content-secondary">{t("payrollArch.thStatus")}</th>
+                    <th className="px-6 py-4 text-center text-[10px] font-black text-content-secondary print:hidden">{t("payrollArch.thActions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/40">
@@ -364,9 +364,9 @@ const PayrollArchive = () => {
                       <td className="px-6 py-4 text-center print:hidden">
                         <div className="flex items-center justify-center gap-1">
                           <Button variant="outline" size="sm" onClick={() => { setDetailItem(item); setDetailOpen(true); }} className="h-8 rounded-xl text-[11px] font-black">{t("payrollArch.details")}</Button>
-                          <Button variant="ghost" size="sm" onClick={() => exportService.downloadPdf(`/exports/payroll/${String(item.id)}/pdf`, `payslip_${String(item.employee_name_snapshot)}_${String(item.period_month)}_${String(item.period_year)}`)} className="h-8 rounded-xl border border-emerald-100 bg-emerald-50 text-emerald-700 text-[11px] font-black">PDF</Button>
+                          <Button variant="ghost" size="sm" onClick={() => exportService.downloadPdf(`/exports/payroll/${String(item.id)}/pdf`, `payslip_${String(item.employee_name_snapshot)}_${String(item.period_month)}_${String(item.period_year)}`)} className="h-8 rounded-xl border border-success-line bg-success text-success text-[11px] font-black">PDF</Button>
                           {isOwner && (
-                            <Button variant="ghost" size="sm" onClick={() => setDeleteId(String(item.id))} disabled={String(item.status) === "paid"} title={String(item.status) === "paid" ? t("payrollArch.cannotDeletePaid") : t("payrollArch.deleteFromArchive")} className="h-8 w-8 p-0 rounded-xl border border-rose-100 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white disabled:opacity-40">
+                            <Button variant="ghost" size="sm" onClick={() => setDeleteId(String(item.id))} disabled={String(item.status) === "paid"} title={String(item.status) === "paid" ? t("payrollArch.cannotDeletePaid") : t("payrollArch.deleteFromArchive")} className="h-8 w-8 p-0 rounded-xl border border-danger-line bg-danger text-danger hover:bg-danger hover:text-white disabled:opacity-40">
                               <Trash2 size={14} />
                             </Button>
                           )}
@@ -395,9 +395,9 @@ const PayrollArchive = () => {
                   </div>
                   <div className="flex gap-2">
                     <Button variant="outline" onClick={() => { setDetailItem(item); setDetailOpen(true); }} className="flex-1 h-9 rounded-xl text-xs font-black">{t("payrollArch.details")}</Button>
-                    <Button variant="ghost" onClick={() => exportService.downloadPdf(`/exports/payroll/${String(item.id)}/pdf`, `payslip_${String(item.employee_name_snapshot)}`)} className="flex-1 h-9 rounded-xl border border-emerald-100 bg-emerald-50 text-emerald-700 text-xs font-black">PDF</Button>
+                    <Button variant="ghost" onClick={() => exportService.downloadPdf(`/exports/payroll/${String(item.id)}/pdf`, `payslip_${String(item.employee_name_snapshot)}`)} className="flex-1 h-9 rounded-xl border border-success-line bg-success text-success text-xs font-black">PDF</Button>
                     {isOwner && (
-                      <Button variant="ghost" onClick={() => setDeleteId(String(item.id))} disabled={String(item.status) === "paid"} className="h-9 w-9 p-0 rounded-xl border border-rose-100 bg-rose-50 text-rose-600 disabled:opacity-40 shrink-0">
+                      <Button variant="ghost" onClick={() => setDeleteId(String(item.id))} disabled={String(item.status) === "paid"} className="h-9 w-9 p-0 rounded-xl border border-danger-line bg-danger text-danger disabled:opacity-40 shrink-0">
                         <Trash2 size={14} />
                       </Button>
                     )}
@@ -458,8 +458,8 @@ const PayrollArchive = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-2xl bg-sunken border p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.baseSalary")}</div><div className="font-black tabular-nums">{formatCurrency(detailItem.base_salary)}</div></div>
                 <div className="rounded-2xl bg-sky-50 border border-sky-100 p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.commission")}</div><div className="font-black text-sky-700 tabular-nums">{formatCurrency(detailItem.commission_amount)}</div></div>
-                <div className="rounded-2xl bg-emerald-50 border border-emerald-100 p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.bonuses")}</div><div className="font-black text-emerald-700 tabular-nums">{formatCurrency(detailItem.bonus_amount)}</div></div>
-                <div className="rounded-2xl bg-rose-50 border border-rose-100 p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.deductions")}</div><div className="font-black text-rose-700 tabular-nums">{formatCurrency(Number(detailItem.deduction_amount || 0) + Number(detailItem.advance_amount || 0))}</div></div>
+                <div className="rounded-2xl bg-success border border-success-line p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.bonuses")}</div><div className="font-black text-success tabular-nums">{formatCurrency(detailItem.bonus_amount)}</div></div>
+                <div className="rounded-2xl bg-danger border border-danger-line p-4"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payrollArch.deductions")}</div><div className="font-black text-danger tabular-nums">{formatCurrency(Number(detailItem.deduction_amount || 0) + Number(detailItem.advance_amount || 0))}</div></div>
               </div>
               <div className="rounded-2xl bg-slate-900 text-white p-4 flex items-center justify-between">
                 <span className="text-[11px] font-black text-white/60 uppercase">{t("payrollArch.net")}</span><span className="text-xl font-black tabular-nums">{formatCurrency(detailItem.net_salary)}</span>
@@ -471,7 +471,7 @@ const PayrollArchive = () => {
               {detailItem.notes != null && String(detailItem.notes).trim() ? <div className="rounded-xl border bg-raised p-3"><div className="text-[10px] font-black text-content-secondary uppercase">{t("payrollArch.notes")}</div><p className="text-sm font-bold leading-relaxed whitespace-pre-wrap">{String((detailItem as any).notes)}</p></div> : null}
               <div className="flex gap-2">
                 <Button variant="outline" onClick={() => setDetailOpen(false)} className="flex-1 h-11 rounded-xl font-black">{t("payrollArch.close")}</Button>
-                <Button onClick={() => exportService.downloadPdf(`/exports/payroll/${String(detailItem.id)}/pdf`, `payslip_${String(detailItem.employee_name_snapshot)}_${String(detailItem.period_month)}_${String(detailItem.period_year)}`)} className="flex-1 h-11 rounded-xl bg-emerald-600 text-white font-black">{t("payrollArch.downloadPdf")}</Button>
+                <Button onClick={() => exportService.downloadPdf(`/exports/payroll/${String(detailItem.id)}/pdf`, `payslip_${String(detailItem.employee_name_snapshot)}_${String(detailItem.period_month)}_${String(detailItem.period_year)}`)} className="flex-1 h-11 rounded-xl bg-success text-white font-black">{t("payrollArch.downloadPdf")}</Button>
               </div>
             </div>
           ) : (
@@ -484,15 +484,15 @@ const PayrollArchive = () => {
 };
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="space-y-2"><label className="me-1 text-[11px] font-black uppercase tracking-widest text-content-secondary">{label}</label>{children}</div>;
+  return <div className="space-y-2"><label className="me-1 text-[11px] font-black text-content-secondary">{label}</label>{children}</div>;
 }
 
 function StatusBadge({ status }: { status: string }) {
   const { t } = useTranslation("owner");
   const map: Record<string, { label: string; cls: string }> = {
-    paid: { label: t("payrollArch.statusPaid"), cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-    cancelled: { label: t("payrollArch.statusCancelled"), cls: "bg-rose-50 text-rose-700 border-rose-200" },
-    calculated: { label: t("payrollArch.statusCalculatedShort"), cls: "bg-amber-50 text-amber-700 border-amber-200" },
+    paid: { label: t("payrollArch.statusPaid"), cls: "bg-success text-success border-success-line" },
+    cancelled: { label: t("payrollArch.statusCancelled"), cls: "bg-danger text-danger border-danger-line" },
+    calculated: { label: t("payrollArch.statusCalculatedShort"), cls: "bg-warning text-warning border-warning-line" },
     audited: { label: t("payrollArch.statusAudited"), cls: "bg-sky-50 text-sky-700 border-sky-200" },
   };
   const cur = map[status] || { label: status || t("payrollArch.statusDraft"), cls: "bg-sunken text-content-secondary border-line" };

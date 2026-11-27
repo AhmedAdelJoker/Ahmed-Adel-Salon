@@ -52,7 +52,7 @@ const BarberDashboard = () => {
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 bg-gradient-to-br from-primary to-primary/70 rounded-2xl flex items-center justify-center shadow-lg">
+            <div className="w-14 h-14 bg-gradient-to-br from-accent to-accent/70 rounded-2xl flex items-center justify-center shadow-lg">
               <Scissors className="text-inverse w-7 h-7" />
             </div>
             <div>
@@ -63,7 +63,7 @@ const BarberDashboard = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Badge className="h-10 px-4 rounded-xl bg-success-soft text-success border-none font-black text-[10px] uppercase tracking-widest gap-2">
+            <Badge className="h-10 px-4 rounded-xl bg-success-soft text-success border-none font-black text-[10px] gap-2">
               <div className="h-2 w-2 rounded-full bg-success animate-pulse" />
               الوردية نشطة
             </Badge>
@@ -84,19 +84,19 @@ const BarberDashboard = () => {
           <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-raised border border-line p-1">
             <TabsTrigger
               value="queue"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
               <Zap size={14} className="ms-1.5" /> قائمة الانتظار
             </TabsTrigger>
             <TabsTrigger
               value="performance"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
               <BarChart3 size={14} className="ms-1.5" /> الأداء
             </TabsTrigger>
             <TabsTrigger
               value="schedule"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
               <CalendarDays size={14} className="ms-1.5" /> الجدول
             </TabsTrigger>

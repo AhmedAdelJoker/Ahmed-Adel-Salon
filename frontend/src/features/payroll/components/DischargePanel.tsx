@@ -72,7 +72,7 @@ function DischargePanelView({ data, years }: { data: DischargeHook; years: numbe
           <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div className="min-w-0">
               <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-primary-soft text-content-accent">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-accent-soft text-content-accent">
                   <Wallet size={18} aria-hidden />
                 </span>
                 <div>
@@ -133,7 +133,7 @@ function DischargePanelView({ data, years }: { data: DischargeHook; years: numbe
                 size="sm"
                 onClick={() => void buildSheet()}
                 disabled={building}
-                className="h-9 rounded-xl bg-primary font-black text-[11px] text-white hover:bg-primary-strong focus-visible:ring-2 focus-visible:ring-accent-500/60"
+                className="h-9 rounded-xl bg-accent font-black text-[11px] text-white hover:bg-accent-strong focus-visible:ring-2 focus-visible:ring-accent-500/60"
               >
                 {building ? t("payroll.dischargeBuilding") : t("payroll.dischargeBuildButton")}
               </Button>

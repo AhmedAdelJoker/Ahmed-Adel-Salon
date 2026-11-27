@@ -151,7 +151,7 @@ export function VerdictBand({ report, labels }: VerdictBandProps) {
 
         {/* ——— Collected ——— */}
         <div className="border-t border-line p-5 sm:border-s sm:p-6 lg:border-t-0">
-          <p className="text-[10px] font-black uppercase tracking-widest text-content-tertiary">
+          <p className="text-[10px] font-black text-content-tertiary">
             {t("daily.statRevenue")}
           </p>
           <p
@@ -175,7 +175,7 @@ export function VerdictBand({ report, labels }: VerdictBandProps) {
 
         {/* ——— Net after expenses + ratio meter ——— */}
         <div className="border-t border-line p-5 sm:p-6 lg:border-t-0 lg:border-s">
-          <p className="text-[10px] font-black uppercase tracking-widest text-content-tertiary">
+          <p className="text-[10px] font-black text-content-tertiary">
             {t("daily.statNetProfit")}
           </p>
           <p
@@ -188,7 +188,7 @@ export function VerdictBand({ report, labels }: VerdictBandProps) {
             <span dir="ltr">{formatCurrency(net)}</span>
           </p>
           <div className="mt-3">
-            <div className="flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-widest text-content-tertiary">
+            <div className="flex items-center justify-between gap-2 text-[9px] font-bold text-content-tertiary">
               <span>{labels.expenseRatio}</span>
               <span className="tabular-nums" dir="ltr">
                 {ratioPct === null ? "—" : `${ratioPct}%`}

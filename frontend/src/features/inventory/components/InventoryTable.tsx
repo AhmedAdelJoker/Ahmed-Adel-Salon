@@ -93,7 +93,7 @@ export function InventoryTable({
         <thead>
           <tr className="border-b border-line bg-sunken/40 text-[10px]">
             <th scope="col" className="w-12 p-3">
-              <label className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-line bg-raised text-transparent hover:border-primary/50">
+              <label className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-line bg-raised text-transparent hover:border-accent/50">
                 <input
                   type="checkbox"
                   className="sr-only"
@@ -109,7 +109,7 @@ export function InventoryTable({
                   strokeWidth={3.5}
                   aria-hidden
                   className={cn(
-                    allSelected || someSelected ? "text-primary" : "text-transparent",
+                    allSelected || someSelected ? "text-accent" : "text-transparent",
                   )}
                 />
               </label>
@@ -170,8 +170,8 @@ export function InventoryTable({
                 key={product.id}
                 onClick={() => onView(product)}
                 className={cn(
-                  "cursor-pointer border-b border-line/60 align-middle text-xs transition-colors last:border-0 odd:bg-sunken/30 hover:bg-primary/5",
-                  checked && "bg-primary/5",
+                  "cursor-pointer border-b border-line/60 align-middle text-xs transition-colors last:border-0 odd:bg-sunken/30 hover:bg-accent/5",
+                  checked && "bg-accent/5",
                 )}
               >
                 <td className="p-3" onClick={(event) => event.stopPropagation()}>
@@ -179,8 +179,8 @@ export function InventoryTable({
                     className={cn(
                       "flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border transition-all",
                       checked
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-line bg-raised text-transparent hover:border-primary/50",
+                        ? "border-accent bg-accent text-primary-foreground"
+                        : "border-line bg-raised text-transparent hover:border-accent/50",
                     )}
                   >
                     <input
@@ -264,7 +264,7 @@ export function InventoryTable({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="h-8 w-8 rounded-lg p-0 text-primary hover:text-primary"
+                        className="h-8 w-8 rounded-lg p-0 text-accent hover:text-accent"
                         onClick={() => onSupply(product)}
                         title={t("inventory.supply")}
                         aria-label={t("inventory.supply")}

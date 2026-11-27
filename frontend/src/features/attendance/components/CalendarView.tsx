@@ -36,7 +36,7 @@ export default function CalendarView({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="flex items-center gap-2 text-base font-black text-content">
-            <CalendarDays size={18} className="text-primary" /> {t("attendance.calendarTitle")}
+            <CalendarDays size={18} className="text-accent" /> {t("attendance.calendarTitle")}
           </h3>
           <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.calendarHint")}</p>
         </div>
@@ -75,19 +75,19 @@ export default function CalendarView({
                 className={cn(
                   "min-h-[92px] rounded-xl border p-2 transition-colors",
                   day.isToday
-                    ? "border-primary/30 bg-primary/5 ring-1 ring-primary/10"
+                    ? "border-accent/30 bg-accent/5 ring-1 ring-accent/10"
                     : "border-line/70 bg-raised hover:bg-muted/5",
                   onSelectDay ? "cursor-pointer" : "cursor-default",
-                  hasActivity && onSelectDay && "hover:bg-primary/5",
+                  hasActivity && onSelectDay && "hover:bg-accent/5",
                 )}
               >
                 <div className="flex items-center justify-between">
-                  <span className={cn("text-sm font-black tabular-nums", day.isToday ? "text-primary" : "text-content")}>{day.day}</span>
+                  <span className={cn("text-sm font-black tabular-nums", day.isToday ? "text-accent" : "text-content")}>{day.day}</span>
                   {closed && <span className="text-[9px] font-bold text-content-secondary">{t("attendance.dayOff")}</span>}
                 </div>
                 <div className="mt-1 space-y-1">
                   {day.presentCount > 0 && (
-                    <div className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                    <div className="rounded-md bg-success-bg px-1.5 py-0.5 text-[10px] font-bold text-success">
                       {t("attendance.presentCount", { count: day.presentCount })}
                     </div>
                   )}
@@ -97,7 +97,7 @@ export default function CalendarView({
                     </div>
                   )}
                   {day.absentCount > 0 && (
-                    <div className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
+                    <div className="rounded-md bg-danger px-1.5 py-0.5 text-[10px] font-bold text-danger">
                       {t("attendance.absentCount", { count: day.absentCount })}
                     </div>
                   )}

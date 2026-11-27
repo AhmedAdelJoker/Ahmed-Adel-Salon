@@ -54,9 +54,9 @@ export default function CustomerCards({
                   key={customerId(customer) || index}
                   onClick={() => onOpenDetails(customer)}
                   className={cn(
-                    "group flex flex-col rounded-2xl border border-line/60 bg-raised p-4 hover:border-primary/40 hover:shadow-premium transition-all cursor-pointer active:scale-[0.98]",
+                    "group flex flex-col rounded-2xl border border-line/60 bg-raised p-4 hover:border-accent/40 hover:shadow-premium transition-all cursor-pointer active:scale-[0.98]",
                     selectedIds.has(customerId(customer)) &&
-                      "ring-2 ring-primary",
+                      "ring-2 ring-accent",
                   )}
                 >
                   <div className="flex items-start justify-between mb-3">
@@ -71,7 +71,7 @@ export default function CustomerCards({
                       className="mt-0.5"
                     />
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-sm font-black text-primary">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-sm font-black text-accent">
                         {getInitials(customerName(customer))}
                       </div>
                       <div>

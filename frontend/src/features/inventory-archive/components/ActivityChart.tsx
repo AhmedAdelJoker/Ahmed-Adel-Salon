@@ -49,11 +49,11 @@ export function ActivityChart({
         </p>
         <div className="flex items-center gap-3 text-[9px] font-black uppercase tracking-wide text-white/70">
           <span className="flex items-center gap-1.5">
-            <span aria-hidden className="h-2 w-2 rounded-sm bg-emerald-400/90" />
+            <span aria-hidden className="h-2 w-2 rounded-sm bg-success/90" />
             {t("inventoryArchive.legendAdds")}
           </span>
           <span className="flex items-center gap-1.5">
-            <span aria-hidden className="h-2 w-2 rounded-sm bg-rose-400/90" />
+            <span aria-hidden className="h-2 w-2 rounded-sm bg-danger/90" />
             {t("inventoryArchive.legendRemoves")}
           </span>
         </div>
@@ -73,14 +73,14 @@ export function ActivityChart({
                 >
                   <div className="flex h-1/2 w-full items-end justify-center">
                     <div
-                      className="w-full max-w-[10px] rounded-t-[3px] bg-emerald-400/90 transition-colors group-hover:bg-emerald-300"
+                      className="w-full max-w-[10px] rounded-t-[3px] bg-success/90 transition-colors group-hover:bg-success"
                       style={{ height: `${addHeight}%` }}
                       title={`${row.day}: +${formatNumber(row.adds)}`}
                     />
                   </div>
                   <div className="flex h-1/2 w-full items-start justify-center">
                     <div
-                      className="w-full max-w-[10px] rounded-b-[3px] bg-rose-400/90 transition-colors group-hover:bg-rose-300"
+                      className="w-full max-w-[10px] rounded-b-[3px] bg-danger/90 transition-colors group-hover:bg-danger"
                       style={{ height: `${removeHeight}%` }}
                       title={`${row.day}: -${formatNumber(row.removes)}`}
                     />

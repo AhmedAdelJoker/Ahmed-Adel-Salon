@@ -347,10 +347,10 @@ const ExpensesPage = () => {
             />
             {isEditing && (
               <div className="space-y-2 rounded-2xl border border-accent/25 bg-accent/5 p-4">
-                <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-content-accent">
+                <p className="flex items-center gap-2 text-[10px] font-black text-content-accent">
                   <FileText size={12} /> {t("expenses.editRequestedBy")}: <span className="text-content">{user?.full_name || user?.username || "—"}</span>
                 </p>
-                <label className="block text-[10px] font-black uppercase tracking-widest text-content-tertiary" htmlFor="expense-edit-reason">
+                <label className="block text-[10px] font-black text-content-tertiary" htmlFor="expense-edit-reason">
                   {t("expenses.editReasonLabel")}
                 </label>
                 <textarea

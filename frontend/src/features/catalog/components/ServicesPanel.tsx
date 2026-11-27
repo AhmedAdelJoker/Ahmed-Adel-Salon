@@ -123,7 +123,7 @@ export default function ServicesPanel({
                         >
                           <TableCell className="px-5 py-4 max-w-[260px]">
                             <div className="flex items-center gap-3 min-w-0">
-                              <div className="h-9 w-9 rounded-xl bg-sunken border border-line flex items-center justify-center text-primary/50 shrink-0">
+                              <div className="h-9 w-9 rounded-xl bg-sunken border border-line flex items-center justify-center text-accent/50 shrink-0">
                                 <Scissors size={16} />
                               </div>
                               <div className="min-w-0">
@@ -134,7 +134,7 @@ export default function ServicesPanel({
                                   {service.name_ar || service.name}
                                 </div>
                                 {(service.ingredients || []).length > 0 && (
-                                  <span className="text-[10px] font-bold text-primary/60">
+                                  <span className="text-[10px] font-bold text-accent/60">
                                     {(service.ingredients || []).length} منتجات مربوطة
                                   </span>
                                 )}
@@ -163,8 +163,8 @@ export default function ServicesPanel({
                                 className={cn(
                                   "inline-flex w-fit rounded-full border px-2 py-0.5 text-[11px] font-black",
                                   pricing.getServiceProfit(service) >= 0
-                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                    : "bg-rose-50 text-rose-700 border-rose-200",
+                                    ? "bg-success text-success border-success-line"
+                                    : "bg-danger text-danger border-danger-line",
                                 )}
                               >
                                 ربح {formatCurrency(pricing.getServiceProfit(service))}
@@ -180,7 +180,7 @@ export default function ServicesPanel({
                           <TableCell className="text-center whitespace-nowrap">
                             <div className="flex flex-col items-center gap-1">
                               {isItemActive(service) ? (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-200 px-2.5 py-1 text-[10px] font-black text-emerald-700">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-success-bg border border-success-line px-2.5 py-1 text-[10px] font-black text-success">
                                   <CheckCircle size={11} strokeWidth={3} /> متاحة
                                 </span>
                               ) : (
@@ -189,7 +189,7 @@ export default function ServicesPanel({
                                 </span>
                               )}
                               {pricing.getServiceLowStockCount(service) > 0 && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[9px] font-black text-amber-700">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-warning border border-warning-line px-2 py-0.5 text-[9px] font-black text-warning">
                                   <AlertTriangle size={10} /> نقص مخزون
                                 </span>
                               )}
@@ -201,7 +201,7 @@ export default function ServicesPanel({
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => onEdit(service)}
-                                className="h-8 w-8 rounded-xl border border-line bg-raised text-content-secondary hover:text-primary"
+                                className="h-8 w-8 rounded-xl border border-line bg-raised text-content-secondary hover:text-accent"
                                 aria-label="تعديل الخدمة"
                               >
                                 <Pencil size={14} />
@@ -210,7 +210,7 @@ export default function ServicesPanel({
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => onDelete(service.id as number | string)}
-                                className="h-8 w-8 rounded-xl border border-line bg-raised text-content-secondary hover:text-rose-600 hover:bg-rose-50"
+                                className="h-8 w-8 rounded-xl border border-line bg-raised text-content-secondary hover:text-danger hover:bg-danger"
                                 aria-label="حذف الخدمة"
                               >
                                 <Trash2 size={14} />
@@ -232,7 +232,7 @@ export default function ServicesPanel({
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="h-10 w-10 rounded-xl bg-sunken border border-line flex items-center justify-center text-primary/50 shrink-0">
+                          <div className="h-10 w-10 rounded-xl bg-sunken border border-line flex items-center justify-center text-accent/50 shrink-0">
                             <Scissors size={16} />
                           </div>
                           <div className="min-w-0">
@@ -247,7 +247,7 @@ export default function ServicesPanel({
                           </div>
                         </div>
                         {isItemActive(service) ? (
-                          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-200 px-2 py-1 text-[10px] font-black text-emerald-700">
+                          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-success-bg border border-success-line px-2 py-1 text-[10px] font-black text-success">
                             <CheckCircle size={11} /> متاحة
                           </span>
                         ) : (
@@ -274,15 +274,15 @@ export default function ServicesPanel({
                           className={cn(
                             "rounded-xl border p-2.5",
                             pricing.getServiceProfit(service) >= 0
-                              ? "bg-emerald-50 border-emerald-200"
-                              : "bg-rose-50 border-rose-200",
+                              ? "bg-success border-success-line"
+                              : "bg-danger border-danger-line",
                           )}
                         >
                           <div className="text-[9px] font-black tracking-widest text-content-secondary">الربح</div>
                           <div
                             className={cn(
                               "text-sm font-black tabular-nums mt-1",
-                              pricing.getServiceProfit(service) >= 0 ? "text-emerald-700" : "text-rose-700",
+                              pricing.getServiceProfit(service) >= 0 ? "text-success" : "text-danger",
                             )}
                           >
                             {formatCurrency(pricing.getServiceProfit(service))}
@@ -294,7 +294,7 @@ export default function ServicesPanel({
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-sunken border px-3 py-1.5 text-xs font-black tabular-nums text-content">
                           <Clock size={12} /> {service.duration_minutes || 30} دقيقة
                           {pricing.getServiceLowStockCount(service) > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 text-white px-1.5 py-0.5 text-[9px] me-1">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-warning text-white px-1.5 py-0.5 text-[9px] me-1">
                               <AlertTriangle size={10} /> نقص
                             </span>
                           )}
@@ -312,7 +312,7 @@ export default function ServicesPanel({
                             variant="ghost"
                             size="sm"
                             onClick={() => onDelete(service.id as number | string)}
-                            className="h-9 w-9 rounded-xl border border-line text-content-secondary hover:text-rose-600"
+                            className="h-9 w-9 rounded-xl border border-line text-content-secondary hover:text-danger"
                             aria-label="حذف الخدمة"
                           >
                             <Trash2 size={14} />

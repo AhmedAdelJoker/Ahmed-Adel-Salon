@@ -66,7 +66,7 @@ export function AttendanceDayDetailDialog({ open, day, employees, t, onClose }: 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-3xl rounded-[2rem] border-0 bg-raised p-0 shadow-[0_60px_120px_-30px_rgba(0,0,0,0.3)]">
-        <DialogHeader className="p-5 pb-3 border-b border-line/50 bg-gradient-to-br from-primary/10 to-card">
+        <DialogHeader className="p-5 pb-3 border-b border-line/50 bg-gradient-to-br from-accent/10 to-card">
           <DialogTitle className="text-xl font-black">{t("attendance.dayDetailTitle", { date: day.date })}</DialogTitle>
           <DialogDescription className="text-sm font-bold text-content-secondary">{t("attendance.dayDetailSubtitle")}</DialogDescription>
         </DialogHeader>
@@ -74,13 +74,13 @@ export function AttendanceDayDetailDialog({ open, day, employees, t, onClose }: 
           <Badge variant="outline" className="rounded-full text-[9px] font-black">
             {day.workingHours?.is_open === false ? t("attendance.dayOff") : t("attendance.dayDetailOpen")}
           </Badge>
-          <Badge className="rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-black">
+          <Badge className="rounded-full bg-success text-success text-[9px] font-black">
             {t("attendance.presentCount", { count: formatNumber(day.presentCount) })}
           </Badge>
-          <Badge className="rounded-full bg-rose-100 text-rose-800 text-[9px] font-black">
+          <Badge className="rounded-full bg-danger text-danger text-[9px] font-black">
             {t("attendance.lateCount", { count: formatNumber(day.lateCount) })}
           </Badge>
-          <Badge className="rounded-full bg-rose-50 text-rose-700 text-[9px] font-black">
+          <Badge className="rounded-full bg-danger text-danger text-[9px] font-black">
             {t("attendance.absentCount", { count: formatNumber(day.absentCount) })}
           </Badge>
         </div>
@@ -105,7 +105,7 @@ export function AttendanceDayDetailDialog({ open, day, employees, t, onClose }: 
                   <div className="flex flex-wrap items-center gap-3">
                     <span className={cn(
                       "h-7 w-7 flex items-center justify-center rounded-lg text-white text-[10px] font-black",
-                      present ? "bg-primary" : "bg-border",
+                      present ? "bg-accent" : "bg-border",
                     )}>{String(emp.full_name).slice(0, 1).toUpperCase()}</span>
                     <span className="font-black text-content">{emp.full_name}</span>
                     {present ? (

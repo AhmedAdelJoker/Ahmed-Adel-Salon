@@ -156,7 +156,7 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
           <button
             type="button"
             onClick={() => onNavigate("/owner/alerts")}
-            className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-accent hover:underline"
+            className="inline-flex items-center gap-1.5 text-[10px] font-black text-accent hover:underline"
           >
             <AlertOctagon size={12} />
             {t("needsAttention.remaining", { count: counts.total - alerts.length })}

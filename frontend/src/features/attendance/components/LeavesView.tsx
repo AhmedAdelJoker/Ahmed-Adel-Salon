@@ -34,9 +34,9 @@ export default function LeavesView({
     { id: "rejected", label: t("attendance.leaveStatusRejected") },
   ];
   const statusClass = (status?: string) => {
-    if (status === "approved") return "border-emerald-500/20 bg-emerald-500/10 text-emerald-700";
+    if (status === "approved") return "border-success-line bg-success-bg text-success";
     if (status === "rejected") return "border-red-500/20 bg-red-500/10 text-red-700";
-    return "border-amber-500/20 bg-amber-500/10 text-amber-700";
+    return "border-warning-line bg-warning-bg text-warning";
   };
   const statusText = (status?: string) => {
     if (status === "approved") return t("attendance.leaveStatusApproved");
@@ -49,7 +49,7 @@ export default function LeavesView({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="flex items-center gap-2 text-base font-black text-content">
-            <Plane size={18} className="text-primary" /> {t("attendance.leaveTitle")}
+            <Plane size={18} className="text-accent" /> {t("attendance.leaveTitle")}
           </h3>
           <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.leaveHint")}</p>
         </div>
@@ -67,7 +67,7 @@ export default function LeavesView({
             className={cn(
               "rounded-xl px-3 py-2 text-xs font-bold transition-colors",
               leaveFilter === f.id
-                ? "bg-primary text-primary-foreground"
+                ? "bg-accent text-primary-foreground"
                 : "border border-line bg-raised text-content-secondary hover:text-content",
             )}
           >
@@ -109,7 +109,7 @@ export default function LeavesView({
                 </div>
                 {leave.status === "pending" && canApprove && (
                   <div className="flex items-center gap-2">
-                    <Button size="sm" variant="outline" className="h-9 rounded-xl border-emerald-500/20 text-emerald-700 hover:bg-emerald-500/10" onClick={() => onLeaveAction(leave.id, "approved")}>
+                    <Button size="sm" variant="outline" className="h-9 rounded-xl border-success-line text-success hover:bg-success-bg" onClick={() => onLeaveAction(leave.id, "approved")}>
                       <CheckCircle2 size={14} /> {t("attendance.approve")}
                     </Button>
                     <Button size="sm" variant="outline" className="h-9 rounded-xl border-red-500/20 text-red-700 hover:bg-red-500/10" onClick={() => onLeaveAction(leave.id, "rejected")}>

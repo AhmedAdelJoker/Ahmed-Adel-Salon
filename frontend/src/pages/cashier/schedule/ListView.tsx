@@ -81,7 +81,7 @@ const ListView = memo(function ListView({
       </div>
 
       <div className="bg-raised rounded-3xl border border-line shadow-sm overflow-hidden">
-        <div className="grid grid-cols-12 gap-3 px-5 py-3.5 bg-sunken/70 border-b border-line/60 text-[9px] font-black text-content-secondary uppercase tracking-widest">
+        <div className="grid grid-cols-12 gap-3 px-5 py-3.5 bg-sunken/70 border-b border-line/60 text-[9px] font-black text-content-secondary">
           <div className="col-span-3">{t("listView.time")}</div>
           <div className="col-span-3">{t("listView.customer")}</div>
           <div className="col-span-2 hidden md:block">{t("listView.barber")}</div>

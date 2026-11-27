@@ -44,10 +44,10 @@ export function CategoryChips({
       aria-pressed={isActive}
       onClick={() => onChange(isActive && value ? "" : value)}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
         isActive
-          ? "border-primary bg-primary text-primary-foreground shadow-soft"
-          : "border-line bg-raised text-content hover:border-primary/40 hover:text-primary",
+          ? "border-accent bg-accent text-primary-foreground shadow-soft"
+          : "border-line bg-raised text-content hover:border-accent/40 hover:text-accent",
       )}
     >
       <span className="max-w-[10rem] truncate">{label}</span>

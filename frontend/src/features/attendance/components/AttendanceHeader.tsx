@@ -112,7 +112,7 @@ export function AttendanceStatsCards({
       value: String(presentNow),
       hint: t("attendance.kpiPresentHint"),
       icon: UserCheck,
-      tone: "text-primary bg-primary/10 border-primary/10",
+      tone: "text-accent bg-accent/10 border-accent/10",
     },
     {
       title: t("attendance.kpiLate"),
@@ -133,7 +133,7 @@ export function AttendanceStatsCards({
       value: `${attendanceRate}%`,
       hint: t("attendance.kpiRateHint"),
       icon: BarChart3,
-      tone: "text-emerald-700 bg-emerald-500/10 border-emerald-500/10",
+      tone: "text-success bg-success-bg border-success-line",
     },
   ];
 
@@ -200,9 +200,9 @@ export function AttendanceViewTabs({
             id={`attendance-tab-${tab.id}`}
             onClick={() => onChange(tab.id)}
             className={cn(
-              "flex min-w-fit items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+              "flex min-w-fit items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
               active
-                ? "bg-primary text-primary-foreground shadow-sm"
+                ? "bg-accent text-primary-foreground shadow-sm"
                 : "text-content-secondary hover:bg-muted/40 hover:text-content",
             )}
           >

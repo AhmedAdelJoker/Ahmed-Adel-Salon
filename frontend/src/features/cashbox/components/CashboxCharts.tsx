@@ -120,7 +120,7 @@ export function CashboxCharts({ trend, netValue, netLabel }: Props) {
 function Readout({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
     <div className="min-w-0 border-e border-[var(--line-subtle)] px-3 text-center last:border-e-0">
-      <p className="truncate text-[12px] font-bold uppercase tracking-wider text-[var(--content-tertiary)]">{label}</p>
+      <p className="truncate text-[12px] font-bold text-[var(--content-tertiary)]">{label}</p>
       <p className="cb-number mt-1 truncate text-sm font-bold" style={{ color: tone }} dir="ltr">{formatCurrency(value)}</p>
     </div>
   );

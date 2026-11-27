@@ -366,7 +366,7 @@ export default function PenaltiesView({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="flex items-center gap-2 text-base font-black text-content">
-            <Receipt size={18} className="text-primary" /> {t("attendance.penaltiesTitle")}
+            <Receipt size={18} className="text-accent" /> {t("attendance.penaltiesTitle")}
           </h3>
           <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.penaltiesHint")}</p>
         </div>
@@ -425,18 +425,18 @@ export default function PenaltiesView({
 
       {/* Lock banners: PIN not configured / closed months frozen */}
       {!pinConfigured && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-900">
+        <div className="flex items-center gap-2 rounded-xl border border-warning-line bg-warning-bg px-3 py-2 text-xs font-bold text-warning">
           <Lock size={14} className="shrink-0" />
           {t("attendance.pinNotConfigured")}
         </div>
       )}
 
       {lockedMonths.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-900">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warning-line bg-warning-bg px-3 py-2 text-xs font-bold text-warning">
           <Lock size={14} className="shrink-0" />
           <span>{t("attendance.lockedMonthsHint")}</span>
           {lockedMonths.map((m) => (
-            <span key={m} className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px]">{m}</span>
+            <span key={m} className="rounded-full border border-warning-line bg-warning-bg px-2 py-0.5 font-mono text-[11px]">{m}</span>
           ))}
         </div>
       )}
@@ -498,7 +498,7 @@ export default function PenaltiesView({
       <div className="overflow-hidden rounded-2xl border border-line bg-raised">
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 size={22} className="animate-spin text-primary" />
+            <Loader2 size={22} className="animate-spin text-accent" />
           </div>
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-14 text-center">
@@ -533,7 +533,7 @@ export default function PenaltiesView({
                   </TableCell>
                   <TableCell className="tabular-nums">
                     <div className="flex items-center gap-1.5">
-                      {rowLocked(row) && <Lock size={12} className="text-amber-700" aria-label={t("attendance.monthLocked")} />}
+                      {rowLocked(row) && <Lock size={12} className="text-warning" aria-label={t("attendance.monthLocked")} />}
                       {formatDateTime(row.date, locale, {
                         year: "numeric",
                         month: "short",
@@ -618,7 +618,7 @@ export default function PenaltiesView({
               {t("attendance.waiveWarning", { amount: waiveTarget ? formatEmployeeMoney(waiveTarget.penalty_amount, locale, language) : "" })}
             </div>
             {!pinConfigured ? (
-              <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs font-bold text-amber-900">
+              <div className="rounded-xl border border-warning-line bg-warning-bg p-3 text-xs font-bold text-warning">
                 {t("attendance.pinNotConfigured")}
               </div>
             ) : (
@@ -685,7 +685,7 @@ export default function PenaltiesView({
               />
             </div>
             {!pinConfigured ? (
-              <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs font-bold text-amber-900">
+              <div className="rounded-xl border border-warning-line bg-warning-bg p-3 text-xs font-bold text-warning">
                 {t("attendance.pinNotConfigured")}
               </div>
             ) : (
@@ -778,7 +778,7 @@ export default function PenaltiesView({
               <Input id="pn-reason" value={addReason} onChange={(e) => setAddReason(e.target.value)} placeholder={t("attendance.penaltyReasonPlaceholder")} className="h-11 rounded-xl" autoFocus />
             </div>
             {lockedMonths.includes(addDate.slice(0, 7)) && (
-              <p className="text-[11px] font-bold text-amber-800">{t("attendance.addPenaltyLockedMonth")}</p>
+              <p className="text-[11px] font-bold text-warning">{t("attendance.addPenaltyLockedMonth")}</p>
             )}
             <div className="flex gap-2 pt-1">
               <Button variant="outline" className="h-11 flex-1 rounded-xl" onClick={() => setShowAddForm(false)}>

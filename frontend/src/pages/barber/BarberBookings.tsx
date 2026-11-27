@@ -72,13 +72,13 @@ const BarberBookings = () => {
           <TabsList className="grid w-full grid-cols-2 rounded-2xl bg-raised border border-line p-1 max-w-md">
             <TabsTrigger
               value="list"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
               <FileText size={14} className="ms-1.5" /> قائمة المواعيد
             </TabsTrigger>
             <TabsTrigger
               value="calendar"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
               <Calendar size={14} className="ms-1.5" /> التقويم
             </TabsTrigger>

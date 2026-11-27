@@ -39,7 +39,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
     <ContentPanel className="xl:col-span-2" title={undefined} subtitle={undefined} actions={undefined}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
+          <div className="p-2.5 rounded-xl bg-accent/10 text-accent">
             <Activity size={20} />
           </div>
           <div className="min-w-0">

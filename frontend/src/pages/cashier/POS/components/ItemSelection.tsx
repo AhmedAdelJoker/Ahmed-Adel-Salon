@@ -88,7 +88,7 @@ const ItemSelection = () => {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="flex items-center gap-1.5 text-sm font-black text-content">
-            <LayoutGrid size={16} className="text-primary" aria-hidden="true" />
+            <LayoutGrid size={16} className="text-accent" aria-hidden="true" />
             {isProductsMode ? t("catalog.products_title") : t("catalog.title")}
           </h2>
           <p className="mt-0.5 text-[10px] font-bold leading-relaxed text-content-secondary">
@@ -134,7 +134,7 @@ const ItemSelection = () => {
               ? t("products_sale.search_ph")
               : t("items.search_ph")
           }
-          className="h-10 rounded-xl border-line/60 ps-9 text-xs font-bold focus:ring-primary/20"
+          className="h-10 rounded-xl border-line/60 ps-9 text-xs font-bold focus:ring-accent/20"
           value={itemSearchQuery}
           onChange={(event) => setItemSearchQuery(event.target.value)}
         />
@@ -155,8 +155,8 @@ const ItemSelection = () => {
                   className={cn(
                     "flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-[11px] font-black transition-colors touch-target",
                     isActive
-                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                      : "border-line/60 bg-sunken/40 text-content-secondary hover:border-primary/30 hover:text-content",
+                      ? "border-accent bg-accent text-primary-foreground shadow-sm"
+                      : "border-line/60 bg-sunken/40 text-content-secondary hover:border-accent/30 hover:text-content",
                   )}
                 >
                   <Icon size={11} aria-hidden="true" />
@@ -192,8 +192,8 @@ const ItemSelection = () => {
                 className={cn(
                   "whitespace-nowrap rounded-lg border px-3 py-2 text-[11px] font-black transition-colors touch-target",
                   activeCategory === tab
-                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                    : "border-line/60 bg-sunken/40 text-content-secondary hover:border-primary/30 hover:text-content",
+                    ? "border-accent bg-accent text-primary-foreground shadow-sm"
+                    : "border-line/60 bg-sunken/40 text-content-secondary hover:border-accent/30 hover:text-content",
                 )}
               >
                 {/* Tabs carry canonical ids ("all"/"offers"/"products" or a
@@ -220,7 +220,7 @@ const ItemSelection = () => {
                   className="mx-auto mb-2 text-content-secondary"
                   aria-hidden="true"
                 />
-                <p className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
+                <p className="text-[10px] font-black text-content-secondary">
                   {t("items.no_results")}
                 </p>
               </div>
@@ -281,7 +281,7 @@ const ItemSelection = () => {
                           ? "cursor-not-allowed border-line/40 bg-sunken/30 opacity-60"
                           : isOffer
                             ? "border-info/25 bg-info/5 shadow-sm hover:-translate-y-0.5 hover:border-info/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/30"
-                            : "border-line/60 bg-raised shadow-sm hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                            : "border-line/60 bg-raised shadow-sm hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                       )}
                     >
                       <div className="w-full space-y-1.5">
@@ -293,7 +293,7 @@ const ItemSelection = () => {
                                 ? "bg-warning/10 text-warning"
                                 : isOffer
                                   ? "bg-info/10 text-info"
-                                  : "bg-primary/10 text-primary",
+                                  : "bg-accent/10 text-accent",
                             )}
                           >
                             <Icon size={15} aria-hidden="true" />
@@ -317,7 +317,7 @@ const ItemSelection = () => {
                           )}
                         </div>
 
-                        <h3 className="line-clamp-2 min-h-[2.1rem] text-xs font-black leading-snug text-content transition-colors group-hover:text-primary">
+                        <h3 className="line-clamp-2 min-h-[2.1rem] text-xs font-black leading-snug text-content transition-colors group-hover:text-accent">
                           {name}
                         </h3>
 
@@ -335,7 +335,7 @@ const ItemSelection = () => {
 
                       <div className="mt-2 w-full space-y-0.5">
                         <div className="flex w-full items-center justify-between gap-1">
-                          <span className="whitespace-nowrap text-[13px] font-black tabular-nums text-primary">
+                          <span className="whitespace-nowrap text-[13px] font-black tabular-nums text-accent">
                             {formatCurrency(price)}
                           </span>
                           <span
@@ -343,7 +343,7 @@ const ItemSelection = () => {
                               "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors",
                               outOfStock
                                 ? "bg-sunken text-content-secondary"
-                                : "bg-sunken text-content-secondary group-hover:bg-primary group-hover:text-primary-foreground",
+                                : "bg-sunken text-content-secondary group-hover:bg-accent group-hover:text-primary-foreground",
                             )}
                             aria-hidden="true"
                           >

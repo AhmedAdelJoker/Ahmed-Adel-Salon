@@ -96,7 +96,7 @@ export default function CategoriesPanel({
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => onEdit(cat)}
-                                className="h-8 w-8 rounded-xl border bg-raised text-content-secondary hover:text-primary"
+                                className="h-8 w-8 rounded-xl border bg-raised text-content-secondary hover:text-accent"
                                 aria-label="تعديل التصنيف"
                               >
                                 <Pencil size={14} />
@@ -105,7 +105,7 @@ export default function CategoriesPanel({
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => onDelete(cat.id as number | string)}
-                                className="h-8 w-8 rounded-xl border bg-raised text-content-secondary hover:text-rose-600"
+                                className="h-8 w-8 rounded-xl border bg-raised text-content-secondary hover:text-danger"
                                 aria-label="حذف التصنيف"
                               >
                                 <Trash2 size={14} />

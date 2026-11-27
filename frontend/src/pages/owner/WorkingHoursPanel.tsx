@@ -368,9 +368,9 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         {conflict && (
           <div
             role="alert"
-            className="mb-4 flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950/30"
+            className="mb-4 flex flex-col gap-3 rounded-xl border border-warning-line bg-warning px-4 py-3"
           >
-            <div className="flex items-center gap-2 text-[11px] font-black text-amber-800 dark:text-amber-200">
+            <div className="flex items-center gap-2 text-[11px] font-black text-warning">
               <AlertTriangle size={16} className="shrink-0" />
               {conflict}
             </div>
@@ -379,11 +379,11 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                 variant="outline"
                 size="sm"
                 onClick={fetchHours}
-                className="h-8 rounded-xl border-amber-300 px-3 text-[11px] font-black text-amber-800 dark:border-amber-700 dark:text-amber-200"
+                className="h-8 rounded-xl border-warning-line px-3 text-[11px] font-black text-warning"
               >
                 <RotateCcw size={13} className="ms-1" /> {t("workingHours.fetchLatest")}
               </Button>
-              <span className="text-[10px] font-bold text-amber-700/80 dark:text-amber-300/80">
+              <span className="text-[10px] font-bold text-warning">
                 {t("workingHours.conflictNote")}</span>
             </div>
           </div>
@@ -392,9 +392,9 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         {saveErrors.length > 0 && (
           <div
             role="alert"
-            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 dark:border-rose-900 dark:bg-rose-950/30"
+            className="mb-4 rounded-xl border border-danger-line bg-danger px-4 py-3"
           >
-            <div className="flex items-center gap-2 text-[11px] font-black text-rose-700 dark:text-rose-300">
+            <div className="flex items-center gap-2 text-[11px] font-black text-danger">
               <AlertTriangle size={16} className="shrink-0" />
               {saveErrors.length === 1
                 ? t("workingHours.saveFailedOne")
@@ -404,7 +404,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
               {saveErrors.map((line, index) => (
                 <li
                   key={`${line.field ?? "err"}-${index}`}
-                  className="text-[11px] font-bold text-rose-700/90 dark:text-rose-300/90"
+                  className="text-[11px] font-bold text-danger"
                 >
                   {line.field ? <span className="font-black">{line.field}: </span> : null}
                   {line.message}
@@ -441,7 +441,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         {hasErrors && (
           <div
             role="alert"
-            className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] font-black text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300"
+            className="mb-4 flex items-center gap-2 rounded-xl border border-danger-line bg-danger px-4 py-3 text-[11px] font-black text-danger"
           >
             <AlertTriangle size={16} className="shrink-0" />
             {t("workingHours.dayErrorBanner")}
@@ -456,8 +456,8 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         >
           <div className="p-4 sm:p-5">
             <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
-              <h4 className="text-[11px] font-black uppercase tracking-widest text-content-secondary flex items-center gap-2">
-                <Sparkles size={14} className="text-primary" /> {t("workingHours.weekPreview")}
+              <h4 className="text-[11px] font-black text-content-secondary flex items-center gap-2">
+                <Sparkles size={14} className="text-accent" /> {t("workingHours.weekPreview")}
               </h4>
               <span className="text-[10px] font-bold text-content-secondary hidden sm:inline">
                 {t("workingHours.weekPreviewHint")}
@@ -476,13 +476,13 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                     key={day}
                     className={cn(
                       "relative flex flex-col items-center gap-2 rounded-2xl border p-2 sm:p-3 transition-all",
-                      isToday ? "border-primary/30 bg-primary/5 shadow-sm" : "border-line bg-raised",
+                      isToday ? "border-accent/30 bg-accent/5 shadow-sm" : "border-line bg-raised",
                       !cfg.is_open && "bg-sunken/40",
-                      err && "border-rose-200 bg-rose-50/60",
+                      err && "border-danger-line bg-danger/60",
                     )}
                   >
                     {isToday && (
-                      <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-primary px-2 py-0.5 text-[8px] font-black text-white shadow">
+                      <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-accent px-2 py-0.5 text-[8px] font-black text-white shadow">
                         {t("workingHours.todayLabel")}
                       </span>
                     )}
@@ -494,9 +494,9 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                           cfg.is_open
                             ? overnight
                               ? "bg-indigo-500 text-white shadow-sm"
-                              : "bg-primary text-white shadow-sm"
+                              : "bg-accent text-white shadow-sm"
                             : "bg-border text-content-secondary border border-dashed",
-                          err && cfg.is_open && "bg-rose-500",
+                          err && cfg.is_open && "bg-danger",
                         )}
                         style={{ height: `${pct}%`, minHeight: cfg.is_open ? 28 : 22 }}
                         title={cfg.is_open ? range ?? "" : t("workingHours.closed")}
@@ -520,7 +520,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                       {cfg.is_open ? fmtDur(windowMinutes(cfg)) || "—" : "—"}
                     </div>
                     {err && (
-                      <div className="text-[8px] font-black text-rose-600 text-center leading-tight">
+                      <div className="text-[8px] font-black text-danger text-center leading-tight">
                         {errLabel(err)}
                       </div>
                     )}
@@ -541,8 +541,8 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         >
           <div className="p-4 flex flex-col gap-4">
             <div className="flex flex-col gap-3">
-              <span className="text-[10px] font-black uppercase tracking-widest text-content-secondary flex items-center gap-1.5">
-                <Wand2 size={12} className="text-primary" /> {t("workingHours.quickTemplates")}
+              <span className="text-[10px] font-black text-content-secondary flex items-center gap-1.5">
+                <Wand2 size={12} className="text-accent" /> {t("workingHours.quickTemplates")}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
                 {PRESETS.map((preset) => (
@@ -550,9 +550,9 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                     key={preset.id}
                     type="button"
                     onClick={() => confirmPreset(preset.id)}
-                    className="group flex flex-col items-start gap-0.5 rounded-xl border border-line bg-raised px-3 py-2.5 text-right transition-all hover:border-primary/40 hover:bg-primary-soft/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    className="group flex flex-col items-start gap-0.5 rounded-xl border border-line bg-raised px-3 py-2.5 text-right transition-all hover:border-accent/40 hover:bg-accent-soft/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
-                    <span className="text-[11px] font-black text-content group-hover:text-primary transition-colors">
+                    <span className="text-[11px] font-black text-content group-hover:text-accent transition-colors">
                       {presetLabel(preset.id)}
                     </span>
                     <span className="text-[9px] font-bold text-content-secondary leading-snug">
@@ -619,8 +619,8 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                   className={cn(
                     "p-4 sm:p-5 flex flex-col gap-4 transition-colors",
                     cfg.is_open ? "bg-raised" : "bg-sunken/20",
-                    isToday && "ring-1 ring-primary/15 ring-inset",
-                    err && "bg-rose-50/40",
+                    isToday && "ring-1 ring-accent/15 ring-inset",
+                    err && "bg-danger/40",
                   )}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -629,9 +629,9 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                         className={cn(
                           "h-12 w-12 rounded-2xl flex items-center justify-center font-black text-sm shrink-0 border shadow-sm transition-colors",
                           cfg.is_open
-                            ? "bg-primary text-white border-primary"
+                            ? "bg-accent text-white border-accent"
                             : "bg-sunken text-content-secondary border-line",
-                          isToday && cfg.is_open && "ring-2 ring-primary/20",
+                          isToday && cfg.is_open && "ring-2 ring-accent/20",
                         )}
                       >
                         {dayName(day).charAt(0)}
@@ -648,20 +648,20 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                             className={cn(
                               "inline-flex items-center gap-1 h-5 rounded-full border px-2 text-[9px] font-black",
                               cfg.is_open
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                ? "bg-success text-success border-success-line"
                                 : "bg-sunken text-content-secondary border-line",
                             )}
                           >
                             <span
                               className={cn(
                                 "h-1.5 w-1.5 rounded-full",
-                                cfg.is_open ? "bg-emerald-500" : "bg-muted",
+                                cfg.is_open ? "bg-success" : "bg-muted",
                               )}
                             />
                             {cfg.is_open ? t("workingHours.open") : t("workingHours.closed")}
                           </span>
                           {dur && (
-                            <span className="inline-flex h-5 items-center rounded-full bg-primary/10 border border-primary/15 px-2 text-[9px] font-black text-primary tabular-nums">
+                            <span className="inline-flex h-5 items-center rounded-full bg-accent/10 border border-accent/15 px-2 text-[9px] font-black text-accent tabular-nums">
                               {dur}
                             </span>
                           )}
@@ -689,7 +689,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                           <div className="flex-1 sm:flex-none space-y-1">
                             <label
                               htmlFor={`open-${day}`}
-                              className="text-[9px] font-black text-content-secondary uppercase tracking-widest me-1 block"
+                              className="text-[9px] font-black text-content-secondary me-1 block"
                             >
                               {t("workingHours.openLabel")}
                             </label>
@@ -703,7 +703,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                               aria-describedby={err ? `err-${day}` : undefined}
                               className={cn(
                                 "h-10 rounded-xl bg-raised border-line font-black text-xs w-full sm:w-32 tabular-nums",
-                                err && "border-rose-300 focus-visible:ring-rose-200",
+                                err && "border-danger-line focus-visible:ring-danger",
                               )}
                             />
                           </div>
@@ -711,7 +711,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                           <div className="flex-1 sm:flex-none space-y-1">
                             <label
                               htmlFor={`close-${day}`}
-                              className="text-[9px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1"
+                              className="text-[9px] font-black text-content-secondary me-1 flex items-center gap-1"
                             >
                               {t("workingHours.closeLabel")}
                               {overnight && (
@@ -728,7 +728,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                               aria-describedby={err ? `err-${day}` : undefined}
                               className={cn(
                                 "h-10 rounded-xl bg-raised border-line font-black text-xs w-full sm:w-32 tabular-nums",
-                                err && "border-rose-300 focus-visible:ring-rose-200",
+                                err && "border-danger-line focus-visible:ring-danger",
                               )}
                             />
                           </div>
@@ -764,13 +764,13 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                         </div>
                         <div className="h-6 w-px bg-border hidden sm:block" />
                         <div className="flex items-center gap-2">
-                          <span className={cn("text-[11px] font-black", cfg.is_open ? "text-primary" : "text-content-secondary")}>
+                          <span className={cn("text-[11px] font-black", cfg.is_open ? "text-accent" : "text-content-secondary")}>
                             {cfg.is_open ? t("workingHours.open") : t("workingHours.closed")}
                           </span>
                           <Switch
                             checked={cfg.is_open}
                             onCheckedChange={() => handleToggle(day)}
-                            className="data-[state=checked]:bg-primary"
+                            className="data-[state=checked]:bg-accent"
                             aria-label={t("workingHours.toggleAria", { day: dayName(day) })}
                           />
                         </div>
@@ -781,7 +781,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                     <div
                       id={`err-${day}`}
                       role="alert"
-                      className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-black text-rose-700"
+                      className="flex items-center gap-2 rounded-xl border border-danger-line bg-danger px-3 py-2 text-[11px] font-black text-danger"
                     >
                       <AlertTriangle size={14} className="shrink-0" />
                       {errLabel(err)}
@@ -797,14 +797,14 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
           className={cn(
             "rounded-2xl border p-4 flex gap-3 transition-colors",
             isDirty
-              ? "border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-200"
+              ? "border-warning-line bg-warning/80 text-warning"
               : "border-line bg-sunken/30 text-content-secondary",
           )}
         >
           <div
             className={cn(
               "h-9 w-9 rounded-xl flex items-center justify-center shrink-0 border",
-              isDirty ? "bg-amber-500 text-white border-amber-500" : "bg-raised text-content-secondary border-line",
+              isDirty ? "bg-warning text-white border-warning-line" : "bg-raised text-content-secondary border-line",
             )}
           >
             {isDirty ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
@@ -885,8 +885,8 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
     >
       <div className="p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h4 className="text-[11px] font-black uppercase tracking-widest text-content-secondary flex items-center gap-2">
-            <CalendarRange size={14} className="text-primary" /> {t("workingHours.weekTimeline")}
+          <h4 className="text-[11px] font-black text-content-secondary flex items-center gap-2">
+            <CalendarRange size={14} className="text-accent" /> {t("workingHours.weekTimeline")}
           </h4>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary" className="rounded-full px-2.5 py-1 text-[9px] font-black tabular-nums">
@@ -918,7 +918,7 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
                   block.kind === "open"
                     ? block.overnight
                       ? "bg-indigo-500/90 text-white"
-                      : "bg-primary/90 text-white"
+                      : "bg-accent/90 text-white"
                     : "bg-border/50",
                 )}
                 style={{
@@ -942,7 +942,7 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
 
             {nowPosition >= 0 && nowPosition <= 100 && (
               <div
-                className="pointer-events-none absolute top-0 h-full w-0.5 bg-rose-500"
+                className="pointer-events-none absolute top-0 h-full w-0.5 bg-danger"
                 style={{ left: `${nowPosition}%` }}
                 aria-hidden="true"
               />
@@ -951,7 +951,7 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
 
           <div className="mt-1.5 grid grid-cols-7 text-center text-[8px] font-black text-content-secondary">
             {WORKING_HOURS_DAYS.map((day) => (
-              <span key={day} className={cn(day === todayKey && "text-primary")}>
+              <span key={day} className={cn(day === todayKey && "text-accent")}>
                 {dayShort(day)}
               </span>
             ))}

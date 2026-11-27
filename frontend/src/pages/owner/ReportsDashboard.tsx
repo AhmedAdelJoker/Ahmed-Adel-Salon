@@ -306,7 +306,7 @@ export default function ReportsDashboard() {
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <PremiumCard className="lg:col-span-2 p-0 overflow-hidden" hoverable={false} animate={false}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-            <h3 className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
+            <h3 className="text-[10px] font-black text-content-secondary">
               {t("reports.revenueTrend")}
             </h3>
             <Delta value={todayVsBaseline} />
@@ -407,7 +407,7 @@ function KpiCell({
   const cell = (
     <div className="group relative overflow-hidden rounded-2xl border border-line bg-raised px-4 py-3 transition-colors hover:border-accent/25">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-content-secondary">
+        <span className="inline-flex items-center gap-1.5 text-[9px] font-black text-content-secondary">
           <Icon size={11} className="text-accent" />
           {label}
         </span>
@@ -459,7 +459,7 @@ function MiniPanel({
   return (
     <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
       <div className="border-b border-line px-4 py-3">
-        <h3 className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
+        <h3 className="text-[10px] font-black text-content-secondary">
           {title}
         </h3>
       </div>

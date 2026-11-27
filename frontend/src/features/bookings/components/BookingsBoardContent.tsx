@@ -114,7 +114,7 @@ export default function BookingsBoardContent({
                 <div className="flex justify-center">
                   <button
                     onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-                    className="h-10 px-6 rounded-xl bg-sunken text-content font-black text-xs border border-line hover:border-primary hover:text-primary transition-all"
+                    className="h-10 px-6 rounded-xl bg-sunken text-content font-black text-xs border border-line hover:border-accent hover:text-accent transition-all"
                     aria-label={t("board.showMoreAria", {
                       count: filteredBookings.length - visibleCount,
                     })}
@@ -188,7 +188,7 @@ export default function BookingsBoardContent({
                                 <span className="text-xs font-black text-content break-words min-w-0">
                                   {getBookingCustomerName(b)}
                                 </span>
-                                <Badge className="text-[11px] font-black h-5 px-2 bg-primary text-white border-none shrink-0 dir-ltr">
+                                <Badge className="text-[11px] font-black h-5 px-2 bg-accent text-white border-none shrink-0 dir-ltr">
                                   {formatTime12h(timeOnly(b.appointment_time))}
                                 </Badge>
                               </div>
@@ -197,7 +197,7 @@ export default function BookingsBoardContent({
                                 <span className="flex items-center gap-1 min-w-0 truncate">
                                   <Calendar size={12} /> {b.appointment_date}
                                 </span>
-                                <span className="flex items-center gap-1 text-primary shrink-0">
+                                <span className="flex items-center gap-1 text-accent shrink-0">
                                   <Clock size={12} />{" "}
                                   {b.total_estimated_duration_minutes || 30}{" "}
                                   {t("card.minutesShort")}
@@ -218,7 +218,7 @@ export default function BookingsBoardContent({
                                 </div>
                                 <button
                                   onClick={() => openEdit(b)}
-                                  className="p-1.5 rounded-lg bg-sunken text-content-secondary hover:bg-primary hover:text-white transition-all shrink-0"
+                                  className="p-1.5 rounded-lg bg-sunken text-content-secondary hover:bg-accent hover:text-white transition-all shrink-0"
                                   title={t("card.edit")}
                                   aria-label={t("card.edit")}
                                 >
@@ -232,7 +232,7 @@ export default function BookingsBoardContent({
 
                       <div className="pt-3 mt-1 border-t border-line/40 flex items-center justify-between text-[11px] font-black text-content-secondary shrink-0">
                         <span>{t("board.expectedRevenue")}</span>
-                        <span className="text-primary tabular-nums">
+                        <span className="text-accent tabular-nums">
                           {formatCurrency(empRevenue)}
                         </span>
                       </div>

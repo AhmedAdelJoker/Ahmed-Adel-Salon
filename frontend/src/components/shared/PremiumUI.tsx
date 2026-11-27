@@ -86,7 +86,7 @@ export const PageHeader = ({
     >
       <div className="space-y-1">
         {badge && (
-          <div className="inline-flex items-center gap-2 rounded-md border border-primary-soft bg-primary-soft px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">
+          <div className="inline-flex items-center gap-2 rounded-md border border-accent-soft bg-accent-soft px-2.5 py-1 text-[10px] font-bold text-accent">
             {Icon && <Icon size={12} />}
             {badge}
           </div>
@@ -131,7 +131,7 @@ export const StatCard = ({
   delay = 0,
 }: StatCardProps) => {
   const variants: Record<string, string> = {
-    primary: "bg-primary-soft text-primary border-primary/10",
+    primary: "bg-accent-soft text-accent border-accent/10",
     success: "bg-success-soft text-success border-success/10",
     warning: "bg-warning-soft text-warning border-warning/10",
     danger: "bg-danger-soft text-danger border-danger/10",
@@ -149,7 +149,7 @@ export const StatCard = ({
           {Icon && <Icon size={20} />}
         </div>
         <div className="min-w-0 flex-1 overflow-hidden">
-          <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest opacity-60 truncate mb-0.5">
+          <div className="text-[10px] sm:text-[11px] font-bold opacity-60 truncate mb-0.5">
             {label}
           </div>
           <div className="text-lg sm:text-xl lg:text-2xl font-black tracking-tight text-content tabular-nums truncate leading-none">
@@ -213,7 +213,7 @@ export const ContentPanel = ({
               </h3>
             )}
             {subtitle && (
-              <p className="text-[10px] font-bold text-content-secondary uppercase tracking-wider mt-1">
+              <p className="text-[10px] font-bold text-content-secondary mt-1">
                 {subtitle}
               </p>
             )}
@@ -248,7 +248,7 @@ export const SkeletonCard = ({ variant = "stats", height = 200, className }: Ske
         <div className="flex items-center gap-4">
           <div className={cn("flex h-11 w-11 items-center justify-center rounded-lg bg-raised shadow-sm border border-line/30", pulse)} />
           <div className="min-w-0 flex-1">
-            <div className={cn("text-[10px] font-bold uppercase tracking-widest opacity-50 truncate h-4 w-3/4 mb-2", pulse)} />
+            <div className={cn("text-[10px] font-bold opacity-50 truncate h-4 w-3/4 mb-2", pulse)} />
             <div className={cn("text-xl font-extrabold tracking-tight text-content tabular-nums h-8 w-1/2", pulse)} />
           </div>
         </div>

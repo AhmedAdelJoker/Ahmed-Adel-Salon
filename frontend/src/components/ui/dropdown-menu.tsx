@@ -14,7 +14,7 @@ const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 // app (header user menu, settings, all forms) carried a focus ring in a colour
 // that appears nowhere else in the product.
 const itemClass =
-  "relative flex cursor-pointer select-none items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 text-content focus:bg-primary-soft focus:text-primary";
+  "relative flex cursor-pointer select-none items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 text-content focus:bg-accent-soft focus:text-accent";
 
 const contentClass =
   "z-[9999] overflow-hidden rounded-2xl border border-line bg-raised p-2 text-content shadow-premium backdrop-blur-md data-[state=open]:animate-scale-in";
@@ -115,7 +115,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
       checked={checked}
       {...props}
     >
-      <span className="absolute right-3 flex h-3.5 w-3.5 items-center justify-center text-primary">
+      <span className="absolute right-3 flex h-3.5 w-3.5 items-center justify-center text-accent">
         <DropdownMenuPrimitive.ItemIndicator>
           <CheckIcon className="size-4" />
         </DropdownMenuPrimitive.ItemIndicator>
@@ -137,7 +137,7 @@ const DropdownMenuRadioItem = React.forwardRef<
       className={cn(itemClass, "ps-4 pe-10", className)}
       {...props}
     >
-      <span className="absolute right-3 flex h-3.5 w-3.5 items-center justify-center text-primary">
+      <span className="absolute right-3 flex h-3.5 w-3.5 items-center justify-center text-accent">
         <DropdownMenuPrimitive.ItemIndicator>
           <CircleIcon className="size-2 fill-current" />
         </DropdownMenuPrimitive.ItemIndicator>
@@ -161,7 +161,7 @@ const DropdownMenuLabel = React.forwardRef<
     <DropdownMenuPrimitive.Label
       ref={ref}
       className={cn(
-        "px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400",
+        "px-4 py-3 text-[10px] font-black text-gray-500 dark:text-gray-400",
         inset && "pe-10",
         className,
       )}

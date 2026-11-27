@@ -74,7 +74,7 @@ function ServiceTooltip({ active, payload, label, t }: any) {
   const row = payload[0]?.payload;
   return (
     <div className="min-w-[200px] rounded-2xl border border-line bg-raised/95 p-4 shadow-premium backdrop-blur-md">
-      <p className="mb-2 truncate text-[10px] font-black uppercase tracking-widest text-content-secondary">
+      <p className="mb-2 truncate text-[10px] font-black text-content-secondary">
         {row?.name || label || t("opRep.tooltip.fallback")}
       </p>
       <div className="space-y-1.5">
@@ -100,7 +100,7 @@ function HourTooltip({ active, payload, label, t }: any) {
   if (!active || !payload?.length) return null;
   return (
     <div className="min-w-[150px] rounded-2xl border border-line bg-raised/95 p-4 shadow-premium backdrop-blur-md">
-      <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-content-secondary">
+      <p className="mb-1 text-[10px] font-black text-content-secondary">
         {t("opRep.tooltip.hour", { hour: label })}
       </p>
       <p className="text-sm font-black tabular-nums text-content">
@@ -163,7 +163,7 @@ export default function OperationalReports() {
     return (
       <div className="erp-page-container space-y-6 pb-16">
         <div className="flex flex-col items-center gap-4 py-16 text-center">
-          <Sparkles className="h-10 w-10 animate-pulse text-primary" />
+          <Sparkles className="h-10 w-10 animate-pulse text-accent" />
           <p className="text-[11px] font-black uppercase tracking-[0.3em] text-content-secondary">
             {t("opRep.loading")}
           </p>
@@ -231,8 +231,8 @@ export default function OperationalReports() {
                 className={cn(
                   "h-9 rounded-xl border px-4 text-[11px] font-black transition-all",
                   preset === p.id
-                    ? "border-primary bg-primary text-white shadow-lg shadow-primary/20"
-                    : "border-line bg-raised text-content-secondary hover:border-primary/40 hover:text-content",
+                    ? "border-accent bg-accent text-white shadow-lg shadow-accent/20"
+                    : "border-line bg-raised text-content-secondary hover:border-accent/40 hover:text-content",
                 )}
               >
                 {t(p.label)}
@@ -350,7 +350,7 @@ export default function OperationalReports() {
             className={cn(
               "flex h-10 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-xs font-black transition-all sm:flex-none",
               activeTab === tab.id
-                ? "bg-primary text-white shadow-lg shadow-primary/20"
+                ? "bg-accent text-white shadow-lg shadow-accent/20"
                 : "text-content-secondary hover:bg-sunken hover:text-content",
             )}
           >
@@ -375,10 +375,10 @@ export default function OperationalReports() {
                 actions={
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500" /> الدخل
+                      <span className="h-2 w-2 rounded-full bg-success" /> الدخل
                     </Badge>
                     <Badge variant="outline" className="gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-rose-500" /> المصروفات
+                      <span className="h-2 w-2 rounded-full bg-danger" /> المصروفات
                     </Badge>
                   </div>
                 }
@@ -469,7 +469,7 @@ export default function OperationalReports() {
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
+                    <span className="text-[10px] font-black text-content-secondary">
                       {t("opRep.expenseChart.total")}
                     </span>
                     <span className="max-w-[170px] truncate-1 text-lg font-black tabular-nums text-content">
@@ -645,7 +645,7 @@ export default function OperationalReports() {
               <div className="space-y-6">
                 <ContentPanel title={t("opRep.peak.title")} subtitle={t("opRep.peak.subtitle")}>
                   <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
                       <Clock size={20} />
                     </div>
                     <div className="min-w-0">
@@ -664,7 +664,7 @@ export default function OperationalReports() {
                 </ContentPanel>
                 <ContentPanel title={t("opRep.growth.title")} subtitle={t("opRep.growth.subtitle")}>
                   <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-success-bg text-success">
                       <TrendingUp size={20} />
                     </div>
                     <div className="min-w-0">
@@ -682,13 +682,13 @@ export default function OperationalReports() {
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <div className="rounded-2xl border border-line/60 bg-sunken/60 p-3 text-center">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-content-secondary">{t("opRep.growth.avgTicket")}</p>
+                      <p className="text-[9px] font-black text-content-secondary">{t("opRep.growth.avgTicket")}</p>
                       <p className="mt-1 truncate text-sm font-black tabular-nums text-content">
                         {formatCurrency(operationalMetrics.avgTicket)}
                       </p>
                     </div>
                     <div className="rounded-2xl border border-line/60 bg-sunken/60 p-3 text-center">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-content-secondary">{t("opRep.growth.activeCustomers")}</p>
+                      <p className="text-[9px] font-black text-content-secondary">{t("opRep.growth.activeCustomers")}</p>
                       <p className="mt-1 truncate text-sm font-black tabular-nums text-content">
                         {formatNumber(operationalMetrics.totalCustomers)}
                       </p>
@@ -784,8 +784,8 @@ export default function OperationalReports() {
                               className={cn(
                                 "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-black",
                                 isIn
-                                  ? "bg-emerald-500/10 text-emerald-700"
-                                  : "bg-rose-500/10 text-rose-700",
+                                  ? "bg-success-bg text-success"
+                                  : "bg-danger-bg text-danger",
                               )}
                             >
                               {isIn ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
@@ -796,7 +796,7 @@ export default function OperationalReports() {
                             <span
                               className={cn(
                                 "text-xs font-black tabular-nums",
-                                isIn ? "text-emerald-700" : "text-rose-700",
+                                isIn ? "text-success" : "text-danger",
                               )}
                             >
                               {isIn ? "+" : "-"}
@@ -837,7 +837,7 @@ export default function OperationalReports() {
       </div>
 
       {loadError && hasData && (
-        <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800 print:hidden dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+        <div className="flex items-center gap-3 rounded-2xl border border-warning-line bg-warning px-4 py-3 text-warning print:hidden">
           <AlertTriangle size={18} className="shrink-0" />
           <p className="flex-1 text-xs font-bold">
             {t("opRep.refreshFail")}

@@ -101,7 +101,7 @@ ${item.recipient_name ? `<tr><td>${escapeHtml(t("expenses.fieldRecipient").repla
 
   return (
     <>
-      <div className="bg-gradient-to-br from-primary-strong via-primary to-primary-strong p-6 text-white relative overflow-hidden">
+      <div className="bg-gradient-to-br from-accent-strong via-accent to-accent-strong p-6 text-white relative overflow-hidden">
         <div className="absolute -left-10 -top-10 h-32 w-32 rounded-full bg-white/5" />
         <div className="absolute -right-10 -bottom-10 h-24 w-24 rounded-full bg-white/5" />
         <div className="relative flex items-start justify-between gap-3">
@@ -123,7 +123,7 @@ ${item.recipient_name ? `<tr><td>${escapeHtml(t("expenses.fieldRecipient").repla
         <div className="p-6 space-y-4 max-h-[65vh] overflow-y-auto">
           {/* Creator */}
           <div className="rounded-2xl border border-line bg-gradient-to-br from-soft to-card p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-primary text-white flex items-center justify-center font-black text-xs shrink-0">
+            <div className="h-10 w-10 rounded-xl bg-accent text-white flex items-center justify-center font-black text-xs shrink-0">
               {creatorInitial}
             </div>
             <div className="min-w-0 flex-1">
@@ -131,7 +131,7 @@ ${item.recipient_name ? `<tr><td>${escapeHtml(t("expenses.fieldRecipient").repla
                 {creatorName}
               </div>
               <div className="flex items-center gap-2 mt-1">
-                <Badge className={cn("h-5 rounded-full px-2 text-[9px] font-black border-0", roleUpper === "OWNER" ? "bg-white text-primary" : roleUpper === "MANAGER" ? "bg-white/25 text-white" : "bg-white/15 text-white/85")}>
+                <Badge className={cn("h-5 rounded-full px-2 text-[9px] font-black border-0", roleUpper === "OWNER" ? "bg-white text-accent" : roleUpper === "MANAGER" ? "bg-white/25 text-white" : "bg-white/15 text-white/85")}>
                   {creatorRole}
                 </Badge>
                 <span className="text-[11px] font-bold text-content-secondary flex items-center gap-1"><Clock size={10} /><DateText value={viewItem.created_at as string} /></span>
@@ -142,12 +142,12 @@ ${item.recipient_name ? `<tr><td>${escapeHtml(t("expenses.fieldRecipient").repla
 
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-2xl bg-sunken border border-line p-4 min-w-0">
-              <div className="text-[9px] font-black text-content-secondary uppercase tracking-widest mb-1">{t("expenses.amountLabel")}</div>
+              <div className="text-[9px] font-black text-content-secondary mb-1">{t("expenses.amountLabel")}</div>
               <div className="text-lg font-black text-content truncate"><CurrencyText value={viewItem.amount} /></div>
               <div className="text-[11px] font-bold text-content-secondary truncate">{PAYMENT_METHODS.find((m) => m.value === viewItem.payment_method)?.label}</div>
             </div>
             <div className="rounded-2xl bg-sunken border border-line p-4">
-              <div className="text-[9px] font-black text-content-secondary uppercase tracking-widest mb-1">{t("expenses.categoryLabel")}</div>
+              <div className="text-[9px] font-black text-content-secondary mb-1">{t("expenses.categoryLabel")}</div>
               <div className="text-sm font-black text-content flex items-center gap-2">
                 <span className="h-7 w-7 rounded-lg flex items-center justify-center text-white text-xs" style={{ backgroundColor: CATEGORY_COLORS[viewItem.category ?? ""] || "var(--text-content-secondary)" }}>{String(viewItem.category || "?")[0]}</span>
                 {String(viewItem.category || "—")}
@@ -170,7 +170,7 @@ ${item.recipient_name ? `<tr><td>${escapeHtml(t("expenses.fieldRecipient").repla
           {/* Reference + Cashbox linkage */}
           {(viewItem.reference_type || viewItem.reference_id) && (
             <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2">
-              <div className="text-[10px] font-black text-indigo-700 uppercase tracking-widest flex items-center gap-2"><ArrowUpRight size={12} /> {t("expenses.linkedTo")}</div>
+              <div className="text-[10px] font-black text-indigo-700 flex items-center gap-2"><ArrowUpRight size={12} /> {t("expenses.linkedTo")}</div>
               <div className="flex items-center gap-2">
                 <Badge className="bg-indigo-600 text-white rounded-full text-[10px] font-black">{String(viewItem.reference_type)}</Badge>
                 <span className="font-black text-sm">#{String(viewItem.reference_id)}</span>
@@ -189,12 +189,12 @@ ${item.recipient_name ? `<tr><td>${escapeHtml(t("expenses.fieldRecipient").repla
             <Wallet size={14} className="text-content-secondary" />
             <span className="text-xs font-bold text-content-secondary">{t("expenses.cashboxMovement")}</span>
             <span className="font-black text-xs">EXP-{String(viewItem.id)}</span>
-            <button onClick={() => onNavigate("/owner/cashbox")} className="me-auto text-xs font-black text-primary hover:underline">{t("expenses.viewInCashbox")}</button>
+            <button onClick={() => onNavigate("/owner/cashbox")} className="me-auto text-xs font-black text-accent hover:underline">{t("expenses.viewInCashbox")}</button>
           </div>
 
           {viewItem.description ? (
             <div className="space-y-2">
-              <div className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.descriptionLabel")}</div>
+              <div className="text-[10px] font-black text-content-secondary">{t("expenses.descriptionLabel")}</div>
               <div className="rounded-2xl border border-line bg-sunken/50 p-4">
                 <p className="text-sm font-bold leading-relaxed text-content whitespace-pre-wrap">{String(viewItem.description)}</p>
               </div>
@@ -202,7 +202,7 @@ ${item.recipient_name ? `<tr><td>${escapeHtml(t("expenses.fieldRecipient").repla
           ) : null}
           {viewItem.internal_notes ? (
             <div className="space-y-2">
-              <div className="text-[10px] font-black text-warning-content uppercase tracking-widest flex items-center gap-1"><ShieldCheck size={12} /> {t("expenses.internalNotesLabel")}</div>
+              <div className="text-[10px] font-black text-warning-content flex items-center gap-1"><ShieldCheck size={12} /> {t("expenses.internalNotesLabel")}</div>
               <div className="rounded-2xl border border-warning/30 bg-warning-soft p-4">
                 <p className="text-sm font-bold leading-relaxed text-warning-content whitespace-pre-wrap">{String(viewItem.internal_notes)}</p>
               </div>
@@ -210,7 +210,7 @@ ${item.recipient_name ? `<tr><td>${escapeHtml(t("expenses.fieldRecipient").repla
           ) : null}
           {viewItem.invoice_image_url ? (
             <div className="space-y-2">
-              <div className="text-[10px] font-black text-content-secondary uppercase tracking-widest">{t("expenses.invoiceLabel")}</div>
+              <div className="text-[10px] font-black text-content-secondary">{t("expenses.invoiceLabel")}</div>
               <a href={String(viewItem.invoice_image_url).startsWith("http") ? String(viewItem.invoice_image_url) : `${staticURL}${String(viewItem.invoice_image_url)}`} target="_blank" rel="noreferrer" className="block rounded-2xl overflow-hidden border border-line hover:opacity-90 transition-opacity">
                 <img src={String(viewItem.invoice_image_url).startsWith("http") ? String(viewItem.invoice_image_url) : `${staticURL}${String(viewItem.invoice_image_url)}`} alt="" className="w-full max-h-64 object-contain bg-sunken" onError={(e) => { e.currentTarget.style.display = "none"; }} />
               </a>
@@ -225,7 +225,7 @@ ${item.recipient_name ? `<tr><td>${escapeHtml(t("expenses.fieldRecipient").repla
               <Printer size={15} />
             </Button>
             <Button variant="outline" className="flex-1 h-11 rounded-xl font-black" onClick={onClose}>{t("expenses.close")}</Button>
-            {isOwner && <Button className="flex-1 h-11 rounded-xl bg-primary text-white font-black" onClick={() => { onClose(); onEdit(viewItem); }}>{t("expenses.edit")} <FileText size={14} className="me-2" /></Button>}
+            {isOwner && <Button className="flex-1 h-11 rounded-xl bg-accent text-white font-black" onClick={() => { onClose(); onEdit(viewItem); }}>{t("expenses.edit")} <FileText size={14} className="me-2" /></Button>}
           </div>
         </div>
       ) : null}

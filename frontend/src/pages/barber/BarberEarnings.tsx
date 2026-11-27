@@ -148,7 +148,7 @@ const BarberEarnings = () => {
           </PremiumCard>
           <PremiumCard className="p-3 group" delay={0.1}>
             <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:scale-105 transition-transform">
+              <div className="h-8 w-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center group-hover:scale-105 transition-transform">
                 <Calendar size={14} />
               </div>
               <div>
@@ -205,7 +205,7 @@ const BarberEarnings = () => {
                   className={cn(
                     "h-8 px-3 rounded-lg text-xs font-black transition-all",
                     selectedPeriod === p
-                      ? "bg-primary text-white"
+                      ? "bg-accent text-white"
                       : "bg-sunken text-content-secondary hover:bg-raised",
                   )}
                 >
@@ -228,19 +228,19 @@ const BarberEarnings = () => {
           <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-raised border border-line p-1 max-w-md">
             <TabsTrigger
               value="overview"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
               <TrendingUp size={14} className="ms-1.5" /> نظرة عامة
             </TabsTrigger>
             <TabsTrigger
               value="commissions"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
               <Wallet size={14} className="ms-1.5" /> العمولات
             </TabsTrigger>
             <TabsTrigger
               value="chart"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
               <PieIcon size={14} className="ms-1.5" /> الرسوم البيانية
             </TabsTrigger>
@@ -252,7 +252,7 @@ const BarberEarnings = () => {
               {/* Earnings Trend Chart */}
               <div className="lg:col-span-2 rounded-2xl border border-line bg-raised p-5 shadow-soft">
                 <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
-                  <TrendingUp size={16} className="text-primary" /> اتجاه
+                  <TrendingUp size={16} className="text-accent" /> اتجاه
                   الإيرادات
                 </h3>
                 <div className="h-64">
@@ -344,7 +344,7 @@ const BarberEarnings = () => {
               {/* Commission Rate Info */}
               <div className="rounded-2xl border border-line bg-raised p-5 shadow-soft">
                 <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
-                  <ShieldCheck size={16} className="text-primary" /> معدل
+                  <ShieldCheck size={16} className="text-accent" /> معدل
                   العمولة
                 </h3>
                 <div className="space-y-3">
@@ -352,7 +352,7 @@ const BarberEarnings = () => {
                     <span className="text-xs font-bold text-content-secondary">
                       معدل العمولة
                     </span>
-                    <span className="text-lg font-black text-primary">15%</span>
+                    <span className="text-lg font-black text-accent">15%</span>
                   </div>
                   <div className="flex items-center justify-between p-3 rounded-xl bg-sunken">
                     <span className="text-xs font-bold text-content-secondary">
@@ -446,7 +446,7 @@ const BarberEarnings = () => {
                               {c.service_name}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-primary font-black">
+                          <TableCell className="text-accent font-black">
                             {formatCurrency(c.amount)}
                           </TableCell>
                           <TableCell className="text-success font-black">

@@ -115,7 +115,7 @@ export default function Payroll() {
     return (
       <div className="erp-page-container space-y-6 pb-10">
         <div className="flex flex-col items-center gap-3 py-10">
-          <Sparkles className="h-10 w-10 animate-pulse text-primary" />
+          <Sparkles className="h-10 w-10 animate-pulse text-accent" />
           <p className="text-[11px] font-black uppercase tracking-[0.3em] text-content-secondary">{t("payroll.auditing")}</p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -148,9 +148,9 @@ export default function Payroll() {
               <Button variant="outline" onClick={handlePrint} className="h-9 rounded-xl px-3 text-[11px] font-black"><Printer size={14} className="ms-1.5" /> {t("payroll.print")}</Button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" onClick={() => setIsAdvanceModalOpen(true)} className="h-9 rounded-xl px-3 text-[11px] font-black text-rose-600 border-rose-200 bg-rose-50 hover:bg-rose-600 hover:text-white"><MinusCircle size={14} className="ms-1.5" /> {t("payroll.advance")}</Button>
+              <Button variant="outline" onClick={() => setIsAdvanceModalOpen(true)} className="h-9 rounded-xl px-3 text-[11px] font-black text-danger border-danger-line bg-danger hover:bg-danger hover:text-white"><MinusCircle size={14} className="ms-1.5" /> {t("payroll.advance")}</Button>
               <Button variant="outline" onClick={() => navigate("/owner/payroll/archive")} className="h-9 rounded-xl px-3 text-[11px] font-black"><Archive size={14} className="ms-1.5" /> {t("payroll.archive")}</Button>
-              <Button onClick={handleCalculate} disabled={loading || refreshing} className="h-9 rounded-xl px-5 bg-primary hover:bg-primary-strong text-white font-black shadow-lg"><RefreshCw size={14} className={cn("ms-1.5", refreshing && "animate-spin")} /> {t("payroll.recalculate")}</Button>
+              <Button onClick={handleCalculate} disabled={loading || refreshing} className="h-9 rounded-xl px-5 bg-accent hover:bg-accent-strong text-white font-black shadow-lg"><RefreshCw size={14} className={cn("ms-1.5", refreshing && "animate-spin")} /> {t("payroll.recalculate")}</Button>
             </div>
           </div>
         }
@@ -160,15 +160,15 @@ export default function Payroll() {
       <PremiumCard noPadding className="overflow-hidden border-dashed bg-gradient-to-br from-card via-card to-soft/20" animate={false}>
         <div className="p-4 sm:p-5 space-y-4">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-primary text-white flex items-center justify-center"><Building2 size={16} /></div>
+            <div className="h-9 w-9 rounded-xl bg-accent text-white flex items-center justify-center"><Building2 size={16} /></div>
             <div><h3 className="text-sm font-black text-content">{t("payroll.linkTitle")}</h3><p className="text-[11px] font-bold text-content-secondary">{t("payroll.linkDesc")}</p></div>
-            <Badge className="me-auto hidden rounded-full border-primary/20 bg-primary-soft text-primary text-[10px] font-black sm:flex">{t("payroll.autoSync")} • {t(`payroll.months.m${period.month}`)} {period.year}</Badge>
+            <Badge className="me-auto hidden rounded-full border-accent/20 bg-accent-soft text-accent text-[10px] font-black sm:flex">{t("payroll.autoSync")} • {t(`payroll.months.m${period.month}`)} {period.year}</Badge>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
             {systemLinks.map((l) => (
-              <button key={l.label} onClick={() => { if (l.href.includes("#advances")) document.getElementById("advances")?.scrollIntoView({ behavior: "smooth" }); else navigate(l.href); }} className="group flex items-center gap-3 rounded-2xl border border-line bg-raised p-3 text-right hover:border-primary hover:shadow-md transition-all">
+              <button key={l.label} onClick={() => { if (l.href.includes("#advances")) document.getElementById("advances")?.scrollIntoView({ behavior: "smooth" }); else navigate(l.href); }} className="group flex items-center gap-3 rounded-2xl border border-line bg-raised p-3 text-right hover:border-accent hover:shadow-md transition-all">
                 <div className={cn("h-10 w-10 rounded-xl text-white flex items-center justify-center shrink-0", l.color)}><l.icon size={18} /></div>
-                <div className="min-w-0 flex-1"><div className="text-xs font-black text-content flex items-center gap-1">{l.label} <span className="me-auto rounded-full bg-sunken border border-line px-2 py-0.5 text-[9px] font-black">{l.badge}</span> <ArrowUpRight size={12} className="text-content-secondary group-hover:text-primary shrink-0" /></div><div className="text-[10px] font-bold text-content-secondary leading-tight mt-0.5 line-clamp-2 text-start">{l.desc}</div></div>
+                <div className="min-w-0 flex-1"><div className="text-xs font-black text-content flex items-center gap-1">{l.label} <span className="me-auto rounded-full bg-sunken border border-line px-2 py-0.5 text-[9px] font-black">{l.badge}</span> <ArrowUpRight size={12} className="text-content-secondary group-hover:text-accent shrink-0" /></div><div className="text-[10px] font-bold text-content-secondary leading-tight mt-0.5 line-clamp-2 text-start">{l.desc}</div></div>
               </button>
             ))}
           </div>
@@ -225,8 +225,8 @@ export default function Payroll() {
       />
 
       {employeeIdFilter && (
-        <PremiumCard className="flex flex-col gap-3 border-primary/20 bg-primary-soft/40 p-4 sm:flex-row sm:items-center justify-between" animate={false}>
-          <div><div className="text-[10px] font-black uppercase text-primary">{t("payroll.filterEmployeeTitle")}</div><div className="font-black text-content">{employeeNameFilter || t("payroll.employeeWithId", { id: employeeIdFilter })}</div></div>
+        <PremiumCard className="flex flex-col gap-3 border-accent/20 bg-accent-soft/40 p-4 sm:flex-row sm:items-center justify-between" animate={false}>
+          <div><div className="text-[10px] font-black uppercase text-accent">{t("payroll.filterEmployeeTitle")}</div><div className="font-black text-content">{employeeNameFilter || t("payroll.employeeWithId", { id: employeeIdFilter })}</div></div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => navigate(`/manager/hr?employeeId=${employeeIdFilter}`)} className="rounded-xl font-black">{t("payroll.viewEmployee")}</Button>
             <Button variant="outline" size="sm" onClick={() => navigate("/owner/payroll")} className="rounded-xl font-black">{t("payroll.clearFilter")}</Button>
@@ -274,8 +274,8 @@ export default function Payroll() {
       <div id="advances">
         <PremiumCard noPadding className="overflow-hidden" animate={false}>
           <div className="p-5 border-b border-line bg-sunken/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div><h3 className="font-black flex items-center gap-2"><Banknote size={16} className="text-rose-600" /> {t("payroll.advancesTitle")} <Badge className="bg-rose-500 text-white rounded-full">{advances.length}</Badge></h3><p className="text-xs font-bold text-content-secondary">{t("payroll.advancesDesc")}</p></div>
-          <Button variant="outline" size="sm" onClick={() => setIsAdvanceModalOpen(true)} className="rounded-xl font-black text-rose-600 border-rose-200">{t("payroll.advanceNew")}</Button>
+          <div><h3 className="font-black flex items-center gap-2"><Banknote size={16} className="text-danger" /> {t("payroll.advancesTitle")} <Badge className="bg-danger text-white rounded-full">{advances.length}</Badge></h3><p className="text-xs font-bold text-content-secondary">{t("payroll.advancesDesc")}</p></div>
+          <Button variant="outline" size="sm" onClick={() => setIsAdvanceModalOpen(true)} className="rounded-xl font-black text-danger border-danger-line">{t("payroll.advanceNew")}</Button>
         </div>
         <div className="overflow-x-auto custom-scrollbar">
           <table className="w-full text-start min-w-[640px]">
@@ -284,10 +284,10 @@ export default function Payroll() {
               {advances.length === 0 ? <tr><td colSpan={5} className="py-12 text-center font-bold text-content-secondary">{t("payroll.noAdvances")}</td></tr> : advances.map((adv) => (
                 <tr key={String(adv.id)} className="hover:bg-sunken/20">
                   <td className="px-6 py-4 font-black text-sm">{String((adv as unknown as { employee_name?: string }).employee_name || t("payroll.employeeWithId", { id: String(adv.employee_id) }))}</td>
-                  <td className="px-6 py-4 font-black text-rose-600 tabular-nums">{formatCurrency(adv.amount)}</td>
+                  <td className="px-6 py-4 font-black text-danger tabular-nums">{formatCurrency(adv.amount)}</td>
                   <td className="px-6 py-4 text-xs font-bold text-content-secondary">{adv.advance_date ? new Date(String(adv.advance_date)).toLocaleDateString(locale) : "—"}</td>
                   <td className="px-6 py-4 text-xs font-bold text-content-secondary truncate max-w-[220px]">{String(adv.description || "—")}</td>
-                  <td className="px-6 py-4 text-center"><Button variant="ghost" size="icon" onClick={() => handleDeleteAdvance(adv.id as number | string)} className="h-8 w-8 text-rose-400 hover:text-rose-600"><Trash2 size={14} /></Button></td>
+                  <td className="px-6 py-4 text-center"><Button variant="ghost" size="icon" onClick={() => handleDeleteAdvance(adv.id as number | string)} className="h-8 w-8 text-danger hover:text-danger"><Trash2 size={14} /></Button></td>
                 </tr>
               ))}
             </tbody>

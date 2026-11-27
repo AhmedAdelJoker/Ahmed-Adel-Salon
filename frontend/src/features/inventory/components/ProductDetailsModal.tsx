@@ -108,7 +108,7 @@ export function ProductDetailsModal({
                 <div key={i} className="rounded-2xl border border-line bg-sunken/50 p-2.5 text-center">
                   <tile.icon size={13} className="mx-auto mb-1 text-content-tertiary" aria-hidden />
                   <div className={cn("text-[11px] font-black tabular-nums sm:text-xs", tile.tone)}>{tile.value}</div>
-                  <div className="mt-0.5 text-[8px] font-black uppercase tracking-widest text-content-tertiary">{tile.label}</div>
+                  <div className="mt-0.5 text-[8px] font-black text-content-tertiary">{tile.label}</div>
                 </div>
               ))}
             </section>
@@ -116,12 +116,12 @@ export function ProductDetailsModal({
             {/* ─── Unit economics + projected returns ────────────────── */}
             <section className="grid grid-cols-2 gap-2">
               <div className="rounded-2xl border border-success-line bg-success-bg p-3">
-                <div className="text-[9px] font-black uppercase tracking-widest text-success-content">{t("inventory.modal.sellValue")}</div>
+                <div className="text-[9px] font-black text-success-content">{t("inventory.modal.sellValue")}</div>
                 <div className="mt-1 text-base font-black tabular-nums text-success-content">{formatCurrency(projected)}</div>
                 <p className="mt-0.5 text-[9px] font-bold text-success-content/80">{t("inventory.modal.sellValueHint")}</p>
               </div>
               <div className="rounded-2xl border border-line bg-inset p-3">
-                <div className="text-[9px] font-black uppercase tracking-widest text-content-tertiary">{t("inventory.modal.stockValue")}</div>
+                <div className="text-[9px] font-black text-content-tertiary">{t("inventory.modal.stockValue")}</div>
                 <div className="mt-1 text-base font-black tabular-nums text-content">{formatCurrency(stockValue)}</div>
                 <p className="mt-0.5 text-[9px] font-bold text-content-tertiary">{t("inventory.modal.stockValueHint")}</p>
               </div>
@@ -136,7 +136,7 @@ export function ProductDetailsModal({
                 [t("inventory.modal.unitLabel"), `${unit.label} (${unit.shortLabel})`],
               ].map(([label, value]) => (
                 <div key={String(label)} className="rounded-2xl border border-line bg-sunken/50 p-3">
-                  <div className="mb-1 text-[8px] font-black uppercase tracking-widest text-content-tertiary">{label}</div>
+                  <div className="mb-1 text-[8px] font-black text-content-tertiary">{label}</div>
                   <div className="line-clamp-2 break-words text-xs font-black leading-snug text-content">{value}</div>
                 </div>
               ))}
@@ -145,7 +145,7 @@ export function ProductDetailsModal({
             {/* ─── Alert health ────────────────────────────────────── */}
             <div className="rounded-2xl border border-line bg-raised p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-content-tertiary">
+                <span className="flex items-center gap-1.5 text-[10px] font-black text-content-tertiary">
                   <AlertCircle size={12} aria-hidden /> {t("inventory.modal.alertLimit")}
                 </span>
                 <span className={cn(
@@ -175,7 +175,7 @@ export function ProductDetailsModal({
 
             {/* ─── Description ─────────────────────────────────────── */}
             <div className="space-y-1.5">
-              <div className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-content-tertiary"><FileText size={12} aria-hidden /> {t("inventory.modal.description")}</div>
+              <div className="flex items-center gap-1 text-[10px] font-black text-content-tertiary"><FileText size={12} aria-hidden /> {t("inventory.modal.description")}</div>
               <div className="rounded-2xl border border-line bg-sunken/50 p-3">
                 <p className="whitespace-pre-wrap text-xs font-bold leading-relaxed text-content">{viewProduct.description || t("inventory.modal.noDescription")}</p>
               </div>
@@ -188,7 +188,7 @@ export function ProductDetailsModal({
                 type="button"
                 onClick={() => { onOpenChange(false); onOpenHistory(viewProduct); }}
                 variant="outline"
-                className="h-11 rounded-xl border-line-accent/40 bg-primary/5 font-black text-content-accent hover:bg-primary/10"
+                className="h-11 rounded-xl border-line-accent/40 bg-accent/5 font-black text-content-accent hover:bg-accent/10"
                 title={t("inventory.modal.movementLog")}
               >
                 <History size={15} aria-hidden /> <span className="ms-1.5 hidden sm:inline">{t("inventory.modal.movementLog")}</span>

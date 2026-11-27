@@ -202,8 +202,8 @@ const BarberClients = () => {
                 className="rounded-xl border border-line bg-raised p-4 shadow-soft hover:shadow-premium transition-all"
               >
                 <div className="flex items-start gap-3">
-                  <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center">
-                    <User size={20} className="text-primary" />
+                  <div className="h-12 w-12 rounded-xl bg-accent/10 flex items-center justify-center">
+                    <User size={20} className="text-accent" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
@@ -263,7 +263,7 @@ const BarberClients = () => {
             </DialogHeader>
             <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   الاسم *
                 </label>
                 <Input
@@ -276,7 +276,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   الهاتف *
                 </label>
                 <Input
@@ -289,7 +289,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   الإيميل
                 </label>
                 <Input
@@ -303,7 +303,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   الخدمة المفضلة
                 </label>
                 <Select
@@ -325,7 +325,7 @@ const BarberClients = () => {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   الموعد المفضل
                 </label>
                 <Input
@@ -338,7 +338,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   تاريخ الميلاد
                 </label>
                 <Input
@@ -351,7 +351,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   ملاحظات
                 </label>
                 <Textarea

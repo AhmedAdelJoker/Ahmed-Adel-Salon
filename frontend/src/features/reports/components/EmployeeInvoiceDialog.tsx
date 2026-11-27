@@ -203,9 +203,9 @@ export function EmployeeInvoiceDialog({
   return (
     <Dialog open={!!employee} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl rounded-2xl border-line bg-raised p-0 shadow-premium">
-        <DialogHeader className="border-b border-line/50 bg-gradient-to-br from-primary/10 to-card p-5 pb-4">
+        <DialogHeader className="border-b border-line/50 bg-gradient-to-br from-accent/10 to-card p-5 pb-4">
           <DialogTitle className="flex items-center gap-2 text-base font-black text-content">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Receipt size={16} /></span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-primary-foreground"><Receipt size={16} /></span>
             {t("reportsHub.drillTitle")}
           </DialogTitle>
           <DialogDescription className="text-[11px] font-bold text-content-secondary">
@@ -221,7 +221,7 @@ export function EmployeeInvoiceDialog({
                 key={i}
                 className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-2.5 py-1 text-[10px] font-bold text-content-secondary"
               >
-                <m.icon size={11} className="text-primary" />
+                <m.icon size={11} className="text-accent" />
                 {m.label}: <b className="text-content">{m.value}</b>
               </span>
             ))}
@@ -231,8 +231,8 @@ export function EmployeeInvoiceDialog({
         {/* 6-month trend */}
         <div className="border-b border-line/50 px-5 py-3">
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-content-secondary">
-              <TrendingUp size={12} className="text-primary" /> {t("empReports.trend6m")}
+            <p className="flex items-center gap-1.5 text-[10px] font-black text-content-secondary">
+              <TrendingUp size={12} className="text-accent" /> {t("empReports.trend6m")}
             </p>
             {trendTotal > 0 && (
               <p className="text-[10px] font-black tabular-nums text-success">{formatCurrency(trendTotal)}</p>

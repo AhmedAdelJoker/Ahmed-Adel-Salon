@@ -280,7 +280,7 @@ export function weekdayLabel(dateKey: string, language: string, width: "short" |
 
 export function getRoleMeta(role?: string | null): { label: string; color: string; bg: string } {
   const r = String(role ?? "").toLowerCase();
-  if (["owner", "admin"].includes(r)) return { label: "مالك", color: "text-content-accent", bg: "bg-primary-subtle border-line-accent text-content-accent" };
+  if (["owner", "admin"].includes(r)) return { label: "مالك", color: "text-content-accent", bg: "bg-accent-subtle border-line-accent text-content-accent" };
   if (r === "manager") return { label: "مدير", color: "text-info-content", bg: "bg-info-bg border-info-line text-info-content" };
   if (r === "accountant") return { label: "محاسب", color: "text-warning-content", bg: "bg-warning-bg border-warning-line text-warning-content" };
   if (r === "cashier") return { label: "كاشير", color: "text-success-content", bg: "bg-success-bg border-success-line text-success-content" };

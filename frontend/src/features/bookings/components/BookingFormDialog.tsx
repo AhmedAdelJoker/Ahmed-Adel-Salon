@@ -95,7 +95,7 @@ export default function BookingFormDialog({
           <div className="space-y-6">
             {/* Customer Phone Search */}
             <div className="space-y-3">
-              <label className="text-xs font-black text-content-secondary uppercase tracking-wider block">
+              <label className="text-xs font-black text-content-secondary block">
                 {t("form.phoneLabel")}
               </label>
               <div className="relative w-full">
@@ -148,22 +148,22 @@ export default function BookingFormDialog({
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
-                    className="p-4 rounded-2xl bg-gradient-to-br from-emerald-500/10 to-accent/5 border border-emerald-500/20 flex items-center gap-4 shadow-sm relative overflow-hidden"
+                    className="p-4 rounded-2xl bg-gradient-to-br from-success/10 to-accent/5 border border-success-line flex items-center gap-4 shadow-sm relative overflow-hidden"
                   >
                     <EmployeeAvatar
                       name={foundCustomer.first_name || foundCustomer.name}
                       size="md"
-                      className="ring-2 ring-emerald-500/30 shrink-0"
+                      className="ring-2 ring-success/30 shrink-0"
                       imageUrl={undefined}
                       role={undefined}
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-0.5">
-                        <p className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
+                        <p className="text-[11px] font-black text-success">
                           {t("form.registeredCustomer")}
                         </p>
                         {foundCustomer.visit_count > 10 && (
-                          <Badge className="bg-amber-500 text-white text-[10px] font-black px-1.5 h-4 border-none">
+                          <Badge className="bg-warning text-white text-[10px] font-black px-1.5 h-4 border-none">
                             VIP
                           </Badge>
                         )}
@@ -216,7 +216,7 @@ export default function BookingFormDialog({
               </AnimatePresence>
 
               {duplicateBooking && (
-                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-start gap-2.5 text-xs font-bold">
+                <div className="p-3.5 rounded-xl bg-warning-bg border border-warning-line text-warning flex items-start gap-2.5 text-xs font-bold">
                   <AlertTriangle size={18} className="shrink-0 mt-0.5" />
                   <div>
                     <p className="font-black">{duplicateBooking.message}</p>
@@ -313,7 +313,7 @@ export default function BookingFormDialog({
                   </div>
 
                   {slotsError && (
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-[11px] font-black text-rose-600 dark:text-rose-400">
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-danger-bg border border-danger-line text-[11px] font-black text-danger">
                       {slotsError}
                     </div>
                   )}
@@ -411,7 +411,7 @@ export default function BookingFormDialog({
                     className={cn(
                       "h-12 rounded-xl bg-sunken border-line font-bold text-xs",
                       conflictMsg &&
-                        "border-rose-500 bg-rose-50 dark:bg-rose-950/20",
+                        "border-danger-line bg-danger",
                     )}
                   >
                     <SelectValue placeholder={t("reschedule.barberPlaceholder")} />
@@ -430,7 +430,7 @@ export default function BookingFormDialog({
                 </Select>
 
                 {conflictMsg && (
-                  <p className="text-xs font-black text-rose-600 dark:text-rose-400 flex items-center gap-2 bg-rose-500/10 p-2.5 rounded-xl border border-rose-500/20">
+                  <p className="text-xs font-black text-danger flex items-center gap-2 bg-danger-bg p-2.5 rounded-xl border border-danger-line">
                     <AlertTriangle size={14} /> {conflictMsg}
                   </p>
                 )}
@@ -441,7 +441,7 @@ export default function BookingFormDialog({
           {/* Right Column: Service Selection & Notes */}
           <div className="space-y-6">
             <div className="space-y-3">
-              <label className="text-xs font-black text-content-secondary uppercase tracking-wider block">
+              <label className="text-xs font-black text-content-secondary block">
                 {t("form.servicesLabel")}
               </label>
 
@@ -454,7 +454,7 @@ export default function BookingFormDialog({
                 <TabsList className="bg-sunken p-1 rounded-xl flex overflow-x-auto no-scrollbar gap-1 mb-3 h-auto border border-line">
                   <TabsTrigger
                     value="all"
-                    className="rounded-lg px-3 py-1.5 text-xs font-black data-[state=active]:bg-raised data-[state=active]:text-primary"
+                    className="rounded-lg px-3 py-1.5 text-xs font-black data-[state=active]:bg-raised data-[state=active]:text-accent"
                   >
                     {t("chips.all")}
                   </TabsTrigger>
@@ -547,7 +547,7 @@ export default function BookingFormDialog({
 
             {/* Special Notes */}
             <div className="space-y-2">
-              <label className="text-xs font-black text-content-secondary uppercase tracking-wider block">
+              <label className="text-xs font-black text-content-secondary block">
                 {t("form.notesLabel")}
               </label>
               <textarea

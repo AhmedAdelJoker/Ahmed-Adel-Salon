@@ -158,7 +158,7 @@ export default function ServiceFormModal({
             {/* Link Ingredients / Products */}
             <div className="space-y-3 border-t border-line/40 pt-4">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-black text-content-secondary uppercase tracking-wider">
+                <h4 className="text-xs font-black text-content-secondary">
                   ربط استهلاك المواد والمنتجات (المخزون التشغيلي)
                 </h4>
                 <Button
@@ -212,7 +212,7 @@ export default function ServiceFormModal({
                     variant="ghost"
                     size="icon"
                     onClick={() => onRemoveIngredient(idx)}
-                    className="h-10 w-10 text-content-secondary hover:text-rose-600 hover:bg-rose-50 rounded-xl"
+                    className="h-10 w-10 text-content-secondary hover:text-danger hover:bg-danger rounded-xl"
                   >
                     <Trash2 size={16} />
                   </Button>

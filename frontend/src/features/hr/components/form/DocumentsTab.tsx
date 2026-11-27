@@ -30,7 +30,7 @@ export default function DocumentsTab({
   return (
           <div className="space-y-8 animate-in fade-in duration-500">
             <div className="p-6 rounded-[2rem] bg-accent/5 border border-accent/10 flex flex-col md:flex-row items-center gap-6">
-              <div className="h-16 w-16 shrink-0 rounded-2xl bg-primary-soft text-primary flex items-center justify-center">
+              <div className="h-16 w-16 shrink-0 rounded-2xl bg-accent-soft text-accent flex items-center justify-center">
                 <Archive size={32} />
               </div>
               <div className="flex-1 text-center md:text-start">
@@ -44,7 +44,7 @@ export default function DocumentsTab({
               </div>
               <Button
                 onClick={() => (document.getElementById("doc-upload") as HTMLInputElement | null)?.click()}
-                className="h-12 px-6 rounded-xl bg-accent font-black text-xs uppercase tracking-widest shadow-lg shadow-accent/20"
+                className="h-12 px-6 rounded-xl bg-accent font-black text-xs shadow-lg shadow-accent/20"
               >
                  <Plus size={18} className="ms-2" /> {t("hr.uploadDoc")}
                 <input
@@ -113,7 +113,7 @@ export default function DocumentsTab({
                         <div className="flex items-center gap-3 mt-1">
                           <Badge
                             variant="outline"
-                            className="rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest border-line text-content-secondary"
+                            className="rounded-lg px-2 py-0.5 text-[10px] font-bold border-line text-content-secondary"
                           >
                             {(doc as DocumentRecord).file_type || "OTHER"}
                           </Badge>

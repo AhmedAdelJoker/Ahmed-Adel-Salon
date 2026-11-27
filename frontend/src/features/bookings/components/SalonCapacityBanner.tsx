@@ -51,8 +51,8 @@ export default function SalonCapacityBanner({
               className={cn(
                 "text-[10px] font-black border-none px-2 h-5",
                 salonCapacity.isBusy
-                  ? "bg-rose-500 text-white animate-pulse"
-                  : "bg-emerald-500 text-white",
+                  ? "bg-danger text-white animate-pulse"
+                  : "bg-success text-white",
               )}
             >
               {salonCapacity.isBusy
@@ -87,9 +87,9 @@ export default function SalonCapacityBanner({
             className={cn(
               "h-full rounded-full transition-all duration-1000",
               percentage > 80
-                ? "bg-rose-500"
+                ? "bg-danger"
                 : percentage > 50
-                  ? "bg-amber-500"
+                  ? "bg-warning"
                   : "bg-indigo-500",
             )}
             style={{ width: `${percentage}%` }}

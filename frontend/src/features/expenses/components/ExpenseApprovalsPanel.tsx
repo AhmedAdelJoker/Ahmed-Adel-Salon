@@ -118,7 +118,7 @@ export function ExpenseApprovalsPanel({
                   </div>
 
                   <div className="mt-3 rounded-xl border border-warning-line bg-warning-soft/60 p-3">
-                    <p className="text-[9px] font-black uppercase tracking-widest text-warning-content">{t("expenses.editReasonLabel")}</p>
+                    <p className="text-[9px] font-black text-warning-content">{t("expenses.editReasonLabel")}</p>
                     <p className="mt-1 text-xs font-bold leading-relaxed text-content">{req.reason}</p>
                     {req.notes && <p className="mt-1 text-[10px] font-bold text-content-tertiary">{req.notes}</p>}
                   </div>
@@ -182,7 +182,7 @@ export function ExpenseApprovalsPanel({
         <div className="p-4">
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex-1 space-y-1">
-              <span className="text-[10px] font-black uppercase tracking-widest text-content-tertiary">{t("expenses.approveMonth")}</span>
+              <span className="text-[10px] font-black text-content-tertiary">{t("expenses.approveMonth")}</span>
               <input
                 type="month"
                 value={monthDraft}
@@ -199,7 +199,7 @@ export function ExpenseApprovalsPanel({
           </div>
 
           <div className="mt-4">
-            <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-content-tertiary">{t("expenses.lockedMonths")}</p>
+            <p className="mb-2 text-[10px] font-black text-content-tertiary">{t("expenses.lockedMonths")}</p>
             {lockedMonths.length === 0 ? (
               <p className="text-xs font-bold text-content-tertiary">{t("expenses.noLockedMonths")}</p>
             ) : (

@@ -414,10 +414,10 @@ export default function SuppliesArchive() {
               key={href}
               type="button"
               onClick={() => navigate(href)}
-              className="rounded-2xl border border-line bg-raised p-3.5 text-start transition-all hover:border-primary/30 hover:shadow-soft"
+              className="rounded-2xl border border-line bg-raised p-3.5 text-start transition-all hover:border-accent/30 hover:shadow-soft"
             >
               <div className="flex items-center gap-2 text-sm font-black text-content">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent/10 text-accent">
                   <Icon size={14} />
                 </span>
                 {t(labelKey)}

@@ -86,7 +86,7 @@ const DayBoard = memo(function DayBoard({
           className="grid gap-3 mb-3 sticky top-0 z-40"
           style={{ gridTemplateColumns: gridTemplate }}
         >
-          <div className="sticky right-0 z-50 bg-raised backdrop-blur-xl rounded-2xl border border-line shadow-sm flex items-center justify-center gap-2 text-[10px] font-black text-content-secondary uppercase tracking-widest">
+          <div className="sticky right-0 z-50 bg-raised backdrop-blur-xl rounded-2xl border border-line shadow-sm flex items-center justify-center gap-2 text-[10px] font-black text-content-secondary">
             <CalendarClock size={14} className="text-accent" />
             <span className="hidden 2xl:inline">{t("dayBoard.headerLabel")}</span>
           </div>
@@ -100,10 +100,10 @@ const DayBoard = memo(function DayBoard({
             );
             const loadColor =
               loadPercent >= 90
-                ? "bg-rose-500"
+                ? "bg-danger"
                 : loadPercent >= 70
-                  ? "bg-amber-500"
-                  : "bg-emerald-500";
+                  ? "bg-warning"
+                  : "bg-success";
             const count = barber.appointments.length;
             const countLabel = count === 0
               ? t("dayBoard.zeroCount")
@@ -134,7 +134,7 @@ const DayBoard = memo(function DayBoard({
                     className="h-12 w-12 rounded-xl border-2 border-accent/20 group-hover:border-accent transition-all duration-500 shadow-md"
                     role={undefined}
                   />
-                  <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 rounded-full border-[3px] border-card shadow-md" />
+                  <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-success rounded-full border-[3px] border-card shadow-md" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">

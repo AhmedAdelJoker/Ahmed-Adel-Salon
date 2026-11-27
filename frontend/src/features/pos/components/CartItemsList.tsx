@@ -33,7 +33,7 @@ export interface CartItemsListProps {
 }
 
 const typeMeta: Record<string, { icon: typeof Zap; tone: string }> = {
-  service: { icon: Zap, tone: "bg-primary/10 text-primary" },
+  service: { icon: Zap, tone: "bg-accent/10 text-accent" },
   product: { icon: Package, tone: "bg-warning/10 text-warning" },
   offer: { icon: Gift, tone: "bg-info/10 text-info" },
 };
@@ -61,7 +61,7 @@ export const CartItemsList = ({
     <>
       <div className="flex items-center justify-between border-b border-line/50 bg-sunken/25 px-3 py-2">
         <h2 className="flex items-center gap-1.5 text-xs font-black text-content">
-          <ShoppingCart size={14} className="text-primary" />
+          <ShoppingCart size={14} className="text-accent" />
           {t("cart.title")}
         </h2>
         <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-black">
@@ -72,8 +72,8 @@ export const CartItemsList = ({
       <div className="custom-scrollbar flex-1 space-y-1.5 overflow-y-auto bg-sunken/20 p-2">
         {cart.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center py-8 text-center opacity-50">
-            <ShoppingBag size={30} className="mb-2 text-primary opacity-30" />
-            <p className="text-[10px] font-black uppercase tracking-widest text-content">
+            <ShoppingBag size={30} className="mb-2 text-accent opacity-30" />
+            <p className="text-[10px] font-black text-content">
               {t("cart.empty")}
             </p>
           </div>
@@ -104,7 +104,7 @@ export const CartItemsList = ({
                 className={`rounded-xl border bg-raised transition-colors ${
                   missingBarber
                     ? "border-danger/40"
-                    : "border-line/50 hover:border-primary/30"
+                    : "border-line/50 hover:border-accent/30"
                 }`}
               >
                 <div className="flex items-start gap-2 p-2">
@@ -149,7 +149,7 @@ export const CartItemsList = ({
                   </div>
 
                   <div className="flex shrink-0 flex-col items-end gap-0.5">
-                    <span className="text-xs font-black tabular-nums text-primary">
+                    <span className="text-xs font-black tabular-nums text-accent">
                       {formatCurrency(lineTotal)}
                     </span>
                     <button
@@ -171,7 +171,7 @@ export const CartItemsList = ({
                         onClick={() => updateCartItemQuantity(item.uid, -1)}
                         disabled={qty <= 1}
                         aria-label={t("cart.decrease_qty")}
-                        className="flex h-8 w-8 items-center justify-center rounded-md bg-raised text-content transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40 touch-target"
+                        className="flex h-8 w-8 items-center justify-center rounded-md bg-raised text-content transition-colors hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-40 touch-target"
                       >
                         <Minus size={12} aria-hidden="true" />
                       </button>
@@ -183,7 +183,7 @@ export const CartItemsList = ({
                         onClick={() => updateCartItemQuantity(item.uid, 1)}
                         disabled={stock > 0 && qty >= stock}
                         aria-label={t("cart.increase_qty")}
-                        className="flex h-8 w-8 items-center justify-center rounded-md bg-raised text-content transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40 touch-target"
+                        className="flex h-8 w-8 items-center justify-center rounded-md bg-raised text-content transition-colors hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-40 touch-target"
                       >
                         <Plus size={12} aria-hidden="true" />
                       </button>
@@ -202,7 +202,7 @@ export const CartItemsList = ({
                   >
                     <User
                       size={10}
-                      className={missingBarber ? "text-danger" : "text-primary"}
+                      className={missingBarber ? "text-danger" : "text-accent"}
                       aria-hidden="true"
                     />
                     <Select

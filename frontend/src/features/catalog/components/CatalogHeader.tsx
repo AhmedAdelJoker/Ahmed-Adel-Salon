@@ -99,7 +99,7 @@ export default function CatalogHeader({
         <div className="flex flex-col lg:flex-row items-center gap-3">
           <div className="relative flex-1 w-full group">
             <Search
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-content-secondary group-focus-within:text-primary transition-colors"
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-content-secondary group-focus-within:text-accent transition-colors"
               size={16}
             />
             <Input

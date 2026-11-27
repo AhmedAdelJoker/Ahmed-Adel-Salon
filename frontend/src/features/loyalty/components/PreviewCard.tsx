@@ -27,7 +27,7 @@ export function PreviewCard({ settings }: PreviewCardProps) {
 
   return (
     <PremiumCard hoverable={false} className="space-y-4">
-      <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-content-secondary">
+      <div className="flex items-center gap-2 text-[10px] font-bold text-content-secondary">
         <Zap size={14} className="text-accent" /> معاينة حية
       </div>
 

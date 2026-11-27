@@ -93,7 +93,7 @@ const ManagerDashboard = () => {
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-accent">
           <Monitor className="w-10 h-10 animate-pulse" />
-          <p className="text-content-secondary font-bold text-[10px] uppercase tracking-widest text-center">
+          <p className="text-content-secondary font-bold text-[10px] text-center">
             {t("manager.loading")}
           </p>
         </div>
@@ -110,7 +110,7 @@ const ManagerDashboard = () => {
         actions={
           <Badge
             variant="success"
-            className="h-10 px-4 rounded-xl font-black text-[10px] uppercase tracking-wider"
+            className="h-10 px-4 rounded-xl font-black text-[10px]"
           >
             <div className="h-1.5 w-1.5 rounded-full ms-2 bg-white animate-pulse" />
             {t("manager.activeBadge")}
@@ -171,19 +171,19 @@ const ManagerDashboard = () => {
             <Table>
               <TableHeader>
                 <TableRow className="border-b border-line bg-sunken/50">
-                  <TableHead className="px-4 py-4 text-right text-[10px] font-black uppercase tracking-widest text-content-secondary sm:px-6">
+                  <TableHead className="px-4 py-4 text-right text-[10px] font-black text-content-secondary sm:px-6">
                     {t("manager.barber")}
                   </TableHead>
-                  <TableHead className="px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary">
+                  <TableHead className="px-4 py-4 text-center text-[10px] font-black text-content-secondary">
                     {t("manager.status")}
                   </TableHead>
-                  <TableHead className="hidden px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary md:table-cell">
+                  <TableHead className="hidden px-4 py-4 text-center text-[10px] font-black text-content-secondary md:table-cell">
                     {t("manager.commission")}
                   </TableHead>
-                  <TableHead className="hidden px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary lg:table-cell">
+                  <TableHead className="hidden px-4 py-4 text-center text-[10px] font-black text-content-secondary lg:table-cell">
                     {t("manager.joinDate")}
                   </TableHead>
-                  <TableHead className="px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary sm:px-6">
+                  <TableHead className="px-4 py-4 text-center text-[10px] font-black text-content-secondary sm:px-6">
                     {t("manager.action")}
                   </TableHead>
                 </TableRow>
@@ -196,7 +196,7 @@ const ManagerDashboard = () => {
                   >
                     <TableCell className="px-4 py-4 sm:px-6">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/10 bg-primary-soft text-xs font-black text-primary shadow-sm transition-transform group-hover:scale-110">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/10 bg-accent-soft text-xs font-black text-accent shadow-sm transition-transform group-hover:scale-110">
                           {barber.display_name?.charAt(0) || "U"}
                         </div>
                         <div className="min-w-0">
@@ -212,13 +212,13 @@ const ManagerDashboard = () => {
                     <TableCell className="px-4 py-4 text-center">
                       <Badge
                         variant={barber.is_active ? "success" : "secondary"}
-                        className="h-5 px-2 text-[8px] font-black uppercase tracking-widest"
+                        className="h-5 px-2 text-[8px] font-black"
                       >
                         {barber.is_active ? t("manager.active") : t("manager.inactive")}
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden px-4 py-4 text-center md:table-cell">
-                      <span className="text-xs font-black text-primary">
+                      <span className="text-xs font-black text-accent">
                         {barber.commission_rate || 0}%
                       </span>
                     </TableCell>
@@ -235,7 +235,7 @@ const ManagerDashboard = () => {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 rounded-lg group-hover:text-primary"
+                        className="h-8 w-8 rounded-lg group-hover:text-accent"
                       >
                         <ChevronRight
                           className="rotate-180"
@@ -295,7 +295,7 @@ const ManagerDashboard = () => {
                     >
                       <btn.icon size={18} />
                     </div>
-                    <span className="text-[11px] font-black text-content-secondary uppercase tracking-wider group-hover:text-content">
+                    <span className="text-[11px] font-black text-content-secondary group-hover:text-content">
                       {btn.label}
                     </span>
                   </div>
@@ -317,7 +317,7 @@ const ManagerDashboard = () => {
                 </div>
                 <Badge
                   variant="warning"
-                  className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5"
+                  className="text-[9px] font-black px-2 py-0.5"
                 >
                   {t("manager.approvalsBadge")}
                 </Badge>
@@ -329,14 +329,14 @@ const ManagerDashboard = () => {
                     <h4 className="text-2xl font-black text-content tracking-tight leading-none mb-1">
                       {stats?.pending_discounts} {t("manager.requests")}
                     </h4>
-                    <p className="text-[10px] font-bold text-content-secondary uppercase tracking-widest">
+                    <p className="text-[10px] font-bold text-content-secondary">
                       {t("manager.awaitingDecision")}
                     </p>
                   </div>
                   <Button
                     onClick={() => navigate("/approvals")}
                     variant="warning"
-                    className="h-11 w-full gap-2 rounded-xl text-xs font-black uppercase tracking-widest"
+                    className="h-11 w-full gap-2 rounded-xl text-xs font-black"
                   >
                     {t("manager.viewRequests")} <ArrowRight size={16} />
                   </Button>

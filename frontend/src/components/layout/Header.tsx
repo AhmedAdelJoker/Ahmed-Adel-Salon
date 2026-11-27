@@ -144,7 +144,7 @@ export default function Header({
             size={14}
             className="group-hover:text-accent group-hover:scale-110 transition-all"
           />
-          <span className="text-[11px] font-black uppercase tracking-widest">
+          <span className="text-[11px] font-black">
             {t("smart_search")}
           </span>
           <div className="flex items-center gap-1 rounded-lg border border-line/50 bg-bg-main/50 px-2 py-0.5 text-[9px] font-black text-content-secondary/80 group-hover:text-accent transition-colors">
@@ -176,7 +176,7 @@ export default function Header({
                 <Wallet size={16} />
               </div>
               <div className="flex min-w-[72px] flex-col gap-0.5">
-                <span className="text-[9px] font-black text-accent/60 uppercase tracking-widest">
+                <span className="text-[9px] font-black text-accent/60">
                   {t("vault")}
                 </span>
                 <span className="text-[14px] font-black text-content tabular-nums drop-shadow-sm">
@@ -264,7 +264,7 @@ export default function Header({
                   </span>
                   <div className="inline-flex w-fit items-center gap-1.5 px-2 py-0.5 rounded-full bg-accent/10 border border-accent/20">
                     <div className="h-1 w-1 rounded-full bg-accent" />
-                    <span className="text-[9px] font-black text-accent uppercase tracking-widest">
+                    <span className="text-[9px] font-black text-accent">
                       {user?.email || roleLabel}
                     </span>
                   </div>

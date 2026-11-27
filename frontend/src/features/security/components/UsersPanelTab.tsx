@@ -64,7 +64,7 @@ export default function UsersPanelTab({ users, searchTerm, setSearchTerm }: User
       <div className="overflow-x-auto custom-scrollbar">
         <Table>
           <TableHeader>
-            <TableRow className="bg-sunken/50 text-[10px] font-black uppercase tracking-widest text-content-secondary">
+            <TableRow className="bg-sunken/50 text-[10px] font-black text-content-secondary">
               <TableHead className="px-4 py-3">المستخدم</TableHead>
               <TableHead className="px-4 py-3">الدور</TableHead>
               <TableHead className="px-4 py-3">الحالة</TableHead>

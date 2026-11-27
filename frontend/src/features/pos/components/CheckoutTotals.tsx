@@ -158,7 +158,7 @@ export const CheckoutTotals = ({
           >
             {t("totals.discount")}
           </label>
-          <div className="flex items-center gap-1 rounded-lg border border-line/60 bg-sunken/50 px-2 py-0.5 focus-within:border-primary/50">
+          <div className="flex items-center gap-1 rounded-lg border border-line/60 bg-sunken/50 px-2 py-0.5 focus-within:border-accent/50">
             <input
               id="pos-discount"
               type="number"
@@ -207,10 +207,10 @@ export const CheckoutTotals = ({
         )}
 
         <div className="flex items-baseline justify-between border-t border-line/50 pt-2">
-          <span className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
+          <span className="text-[10px] font-black text-content-secondary">
             {t("totals.total")}
           </span>
-          <span className="text-2xl font-black tabular-nums tracking-tight text-primary">
+          <span className="text-2xl font-black tabular-nums tracking-tight text-accent">
             {formatCurrency(finalTotal)}
           </span>
         </div>
@@ -235,7 +235,7 @@ export const CheckoutTotals = ({
               value={cashReceived}
               onChange={(event) => setCashReceived(event.target.value)}
               aria-label={t("totals.cash_received")}
-              className="h-10 w-full rounded-lg border border-line/60 bg-background px-2 text-xs font-black tabular-nums text-content outline-none focus:border-primary/50 touch-target"
+              className="h-10 w-full rounded-lg border border-line/60 bg-background px-2 text-xs font-black tabular-nums text-content outline-none focus:border-accent/50 touch-target"
             />
           </div>
           <div className="space-y-1">
@@ -295,8 +295,8 @@ export const CheckoutTotals = ({
                 className={cn(
                   "flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg border transition-colors touch-target",
                   isActive
-                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                    : "border-line/60 bg-sunken/30 text-content-secondary hover:border-primary/40 hover:text-primary",
+                    ? "border-accent bg-accent text-primary-foreground shadow-sm"
+                    : "border-line/60 bg-sunken/30 text-content-secondary hover:border-accent/40 hover:text-accent",
                 )}
               >
                 <method.icon size={14} aria-hidden="true" />
@@ -352,7 +352,7 @@ export const CheckoutTotals = ({
                       min="0"
                       step="0.01"
                       inputMode="decimal"
-                      className="h-9 w-full rounded-lg border border-line/60 bg-raised pe-2 ps-7 text-xs font-black tabular-nums text-content outline-none focus:border-primary/50 touch-target"
+                      className="h-9 w-full rounded-lg border border-line/60 bg-raised pe-2 ps-7 text-xs font-black tabular-nums text-content outline-none focus:border-accent/50 touch-target"
                       value={line.amount}
                       onChange={(event) =>
                         updateSplitLine(index, {
@@ -396,7 +396,7 @@ export const CheckoutTotals = ({
                     { method: availableSplitMethods[0].id, amount: "0.00" },
                   ])
                 }
-                className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line/70 text-[11px] font-black text-content-secondary transition-colors hover:border-primary/40 hover:text-primary touch-target"
+                className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line/70 text-[11px] font-black text-content-secondary transition-colors hover:border-accent/40 hover:text-accent touch-target"
               >
                 <Plus size={12} aria-hidden="true" /> {t("split.add_method")}
               </button>
@@ -423,7 +423,7 @@ export const CheckoutTotals = ({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2 text-[10px] font-black text-primary hover:bg-primary/10 touch-target"
+                className="h-8 px-2 text-[10px] font-black text-accent hover:bg-accent/10 touch-target"
                 onClick={settleSplitRemaining}
                 disabled={Math.abs(splitRemaining) < 0.01}
               >
@@ -440,7 +440,7 @@ export const CheckoutTotals = ({
         className={cn(
           "group h-14 w-full rounded-xl text-base font-black shadow-lg transition-all",
           isReady
-            ? "bg-primary text-primary-foreground shadow-primary/20 hover:bg-primary-strong"
+            ? "bg-accent text-primary-foreground shadow-accent/20 hover:bg-accent-strong"
             : "cursor-not-allowed bg-sunken text-content-secondary shadow-none",
         )}
         disabled={!isReady || isSubmitting}

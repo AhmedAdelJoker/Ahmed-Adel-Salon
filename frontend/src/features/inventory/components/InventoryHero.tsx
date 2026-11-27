@@ -80,7 +80,7 @@ export function InventoryHero({
   return (
     <section
       aria-label={t("inventory.heroValueLabel")}
-      className="relative h-full overflow-hidden rounded-3xl border border-primary/25 bg-gradient-to-l from-primary-strong via-primary to-primary-strong text-white shadow-premium"
+      className="relative h-full overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-l from-accent-strong via-accent to-accent-strong text-white shadow-premium"
     >
       {/* Ambient decoration */}
       <div

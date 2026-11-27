@@ -403,7 +403,7 @@ export function CashboxMonthlyReport({
               <span>{t("cashbox.monthlyApproveNote")}</span>
             </div>
             <div>
-              <label htmlFor="cashbox-approve-notes" className="mb-1 block text-label-sm font-black uppercase tracking-widest text-content-tertiary">
+              <label htmlFor="cashbox-approve-notes" className="mb-1 block text-label-sm font-black text-content-tertiary">
                 {t("cashbox.monthlyApproveNotes")}
               </label>
               <textarea
@@ -565,7 +565,7 @@ function ApprovalPanel({
             </div>
           </div>
           <div className="mt-4 flex items-end justify-between gap-2 rounded-xl border border-warning-line/60 bg-raised/50 p-2.5">
-            <span className="text-label-sm font-black uppercase tracking-widest text-content-secondary">{t("cashbox.monthlyRemaining")}</span>
+            <span className="text-label-sm font-black text-content-secondary">{t("cashbox.monthlyRemaining")}</span>
             <span className="font-mono text-title-lg font-bold tabular-nums text-content">{formatCurrency(report.closing_balance)}</span>
           </div>
         </div>
@@ -593,7 +593,7 @@ function ApprovalPanel({
           </div>
         </div>
         <div className="mt-4 flex items-end justify-between gap-2 rounded-xl border border-line bg-sunken/60 p-2.5">
-          <span className="text-label-sm font-black uppercase tracking-widest text-content-tertiary">{t("cashbox.monthlyRemaining")}</span>
+          <span className="text-label-sm font-black text-content-tertiary">{t("cashbox.monthlyRemaining")}</span>
           <span className="font-mono text-title-lg font-bold tabular-nums text-content">{formatCurrency(report.closing_balance)}</span>
         </div>
       </div>
@@ -614,7 +614,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 function SummaryCell({ label, value, tone, strong }: { label: string; value: string; tone?: "success" | "danger"; strong?: boolean }) {
   return (
     <div className="rounded-xl border border-line bg-sunken/60 p-2.5">
-      <p className="text-label-sm font-black uppercase tracking-widest text-content-tertiary">{label}</p>
+      <p className="text-label-sm font-black text-content-tertiary">{label}</p>
       <p
         className={cn(
           "mt-0.5 truncate font-mono text-body-sm font-bold tabular-nums",
@@ -644,7 +644,7 @@ function TypeList({
 }) {
   return (
     <div className="min-w-0">
-      <p className={cn("mb-2 text-label-sm font-black uppercase tracking-wider", tone === "success" ? "text-success-content" : "text-danger-content")}>
+      <p className={cn("mb-2 text-label-sm font-black", tone === "success" ? "text-success-content" : "text-danger-content")}>
         {title}
       </p>
       {rows.length ? (
@@ -688,7 +688,7 @@ function MethodList({
 }) {
   return (
     <div className="min-w-0">
-      <p className="mb-2 text-label-sm font-black uppercase tracking-wider text-content-tertiary">{title}</p>
+      <p className="mb-2 text-label-sm font-black text-content-tertiary">{title}</p>
       {rows.length ? (
         <ul className="space-y-2">
           {rows.slice(0, 5).map((row) => {

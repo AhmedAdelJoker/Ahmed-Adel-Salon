@@ -70,7 +70,7 @@ const POSBottomNav = ({
                     className={cn(
                       "relative flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 transition-colors touch-target",
                       isActive
-                        ? "bg-primary/10 text-primary"
+                        ? "bg-accent/10 text-accent"
                         : "text-content-secondary hover:bg-sunken hover:text-content",
                     )}
                     style={{ minHeight: "56px" }}
@@ -94,7 +94,7 @@ const POSBottomNav = ({
                     {isActive && (
                       <motion.div
                         layout
-                        className="absolute bottom-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-full bg-primary"
+                        className="absolute bottom-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-full bg-accent"
                         initial={{ scaleX: 0 }}
                         animate={{ scaleX: 1 }}
                         transition={{

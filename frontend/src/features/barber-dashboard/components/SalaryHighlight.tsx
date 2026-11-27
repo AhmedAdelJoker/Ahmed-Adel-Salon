@@ -29,11 +29,11 @@ export const SalaryHighlight = ({ projectedSalary }: SalaryHighlightProps) => {
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
       <PremiumCard className="p-6 bg-gradient-to-l from-slate-900 to-slate-800 border-none overflow-hidden relative">
-        <div className="absolute top-0 left-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl -ml-32 -mt-32" />
+        <div className="absolute top-0 left-0 w-64 h-64 bg-accent/10 rounded-full blur-3xl -ml-32 -mt-32" />
         <div className="relative flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="h-14 w-14 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center">
-              <ShieldCheck size={28} className="text-primary" />
+              <ShieldCheck size={28} className="text-accent" />
             </div>
             <div>
               <h3 className="text-lg font-black text-white">
@@ -52,7 +52,7 @@ export const SalaryHighlight = ({ projectedSalary }: SalaryHighlightProps) => {
             <div className="mt-2 flex items-center gap-2">
               <Badge
                 variant="outline"
-                className="text-[9px] font-black text-emerald-400 border-emerald-500/30"
+                className="text-[9px] font-black text-success border-success-line"
               >
                 نسبة الحضور: {projectedSalary.metrics?.attendance_percent || 0}%
               </Badge>

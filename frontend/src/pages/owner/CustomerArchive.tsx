@@ -324,7 +324,7 @@ const CustomerArchive = () => {
               onClick={() => navigate("/customers")}
               title={t("custArch.backButton")}
               aria-label={t("custArch.backButtonAria")}
-              className="h-12 w-12 rounded-2xl border-line/60 bg-sunken text-content-secondary shadow-sm hover:border-primary hover:bg-primary/10 hover:text-primary"
+              className="h-12 w-12 rounded-2xl border-line/60 bg-sunken text-content-secondary shadow-sm hover:border-accent hover:bg-accent/10 hover:text-accent"
             >
               <ChevronRight size={24} />
             </Button>
@@ -392,14 +392,14 @@ const CustomerArchive = () => {
             type="button"
             onClick={toggleSelectVisible}
             aria-pressed={allVisibleSelected}
-            className="flex cursor-pointer items-center gap-2 rounded-lg text-xs font-bold text-content-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="flex cursor-pointer items-center gap-2 rounded-lg text-xs font-bold text-content-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             <span
               className={cn(
                 "flex h-5 w-5 items-center justify-center rounded border transition-colors",
                 allVisibleSelected
-                  ? "border-primary bg-primary"
-                  : "border-line hover:border-primary",
+                  ? "border-accent bg-accent"
+                  : "border-line hover:border-accent",
               )}
             >
               {allVisibleSelected && <Check size={12} className="text-white" />}
@@ -485,7 +485,7 @@ const CustomerArchive = () => {
                 key={customer.customer_id}
                 className={cn(
                   "rounded-2xl border border-line bg-raised p-3 shadow-soft transition-all sm:p-4",
-                  isSelected && "border-primary/40 bg-primary-soft/10 ring-2 ring-primary/40",
+                  isSelected && "border-accent/40 bg-accent-soft/10 ring-2 ring-accent/40",
                 )}
               >
                 <div className="flex items-start gap-3">
@@ -496,10 +496,10 @@ const CustomerArchive = () => {
                     aria-label={t("custArch.selectForAction", { firstName: customer.first_name || "", lastName: customer.last_name || "" })}
                     title={isSelected ? t("custArch.deselectForAction") : t("custArch.selectForAction", { firstName: customer.first_name || "", lastName: customer.last_name || "" })}
                     className={cn(
-                      "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                      "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                       isSelected
-                        ? "border-primary bg-primary"
-                        : "border-line hover:border-primary",
+                        ? "border-accent bg-accent"
+                        : "border-line hover:border-accent",
                     )}
                   >
                     {isSelected && (
@@ -558,7 +558,7 @@ const CustomerArchive = () => {
                   <Button
                     variant="ghost"
                     onClick={() => setDetailsTarget(customer)}
-                    className="h-8 w-8 shrink-0 rounded-lg text-primary hover:bg-primary/10"
+                    className="h-8 w-8 shrink-0 rounded-lg text-accent hover:bg-accent/10"
                     title={t("custArch.moreDetails")}
                     aria-label={t("custArch.viewDetails", { firstName: customer.first_name || "", lastName: customer.last_name || "" })}
                   >

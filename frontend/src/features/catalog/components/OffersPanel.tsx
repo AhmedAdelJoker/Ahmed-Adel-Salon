@@ -48,7 +48,7 @@ function OfferThumbnail({ offer, size = 36 }: { offer: OfferRecord; size?: numbe
 
   return (
     <div
-      className="flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-emerald-500/10 text-emerald-600"
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-success-bg text-success"
       style={{ height: size, width: size }}
     >
       {showImage ? (
@@ -133,7 +133,7 @@ export default function OffersPanel({
                             </div>
                           </TableCell>
                           <TableCell className="whitespace-nowrap">
-                            <div className="text-sm font-black tabular-nums text-emerald-600">
+                            <div className="text-sm font-black tabular-nums text-success">
                               {offer.offer_price}{" "}
                               <span className="text-[10px] font-bold">
                                 {currencyLabel()}
@@ -146,14 +146,14 @@ export default function OffersPanel({
                             </div>
                           </TableCell>
                           <TableCell className="whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-200 px-2.5 py-1 text-[11px] font-black tabular-nums text-emerald-700">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-success-bg border border-success-line px-2.5 py-1 text-[11px] font-black tabular-nums text-success">
                               <Percent size={11} />
                               {offer.discount_percentage || 0}%
                             </span>
                           </TableCell>
                           <TableCell className="text-center whitespace-nowrap">
                             {isExpired(offer) ? (
-                              <Badge variant="secondary" className="px-3 rounded-full text-[10px] font-black border-amber-300 bg-amber-50 text-amber-700">
+                              <Badge variant="secondary" className="px-3 rounded-full text-[10px] font-black border-warning-line bg-warning text-warning">
                                 منتهي الصلاحية
                               </Badge>
                             ) : isItemActive(offer) ? (
@@ -172,7 +172,7 @@ export default function OffersPanel({
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => onEdit(offer)}
-                                className="h-8 w-8 rounded-xl border bg-raised text-content-secondary hover:text-primary"
+                                className="h-8 w-8 rounded-xl border bg-raised text-content-secondary hover:text-accent"
                                 aria-label="تعديل العرض"
                               >
                                 <Pencil size={14} />
@@ -181,7 +181,7 @@ export default function OffersPanel({
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => onDelete(offer.id as number | string)}
-                                className="h-8 w-8 rounded-xl border bg-raised text-content-secondary hover:text-rose-600"
+                                className="h-8 w-8 rounded-xl border bg-raised text-content-secondary hover:text-danger"
                                 aria-label="حذف العرض"
                               >
                                 <Trash2 size={14} />
@@ -210,7 +210,7 @@ export default function OffersPanel({
                           </div>
                         </div>
                         {isExpired(offer) ? (
-                          <Badge variant="secondary" className="shrink-0 text-[10px] border-amber-300 bg-amber-50 text-amber-700">
+                          <Badge variant="secondary" className="shrink-0 text-[10px] border-warning-line bg-warning text-warning">
                             منتهي
                           </Badge>
                         ) : isItemActive(offer) ? (
@@ -220,10 +220,10 @@ export default function OffersPanel({
                         )}
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-black tabular-nums text-emerald-600">
+                        <span className="text-sm font-black tabular-nums text-success">
                           {formatCurrency(offer.offer_price)}
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-200 px-2 py-1 text-xs font-black text-emerald-700">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-success-bg border border-success-line px-2 py-1 text-xs font-black text-success">
                           <Percent size={11} /> {offer.discount_percentage || 0}%
                         </span>
                       </div>

@@ -66,7 +66,7 @@ export const NotificationsTab = ({
     <TabsContent value="notifications" className="space-y-4">
       <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
         <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
-          <Bell size={16} className="text-primary" /> تفضيلات الإشعارات
+          <Bell size={16} className="text-accent" /> تفضيلات الإشعارات
         </h3>
         <div className="space-y-3">
           {notificationItems.map((item) => (
@@ -75,8 +75,8 @@ export const NotificationsTab = ({
               className="flex items-center justify-between p-3 rounded-xl border border-line bg-sunken/50 hover:bg-sunken transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <item.icon size={16} className="text-primary" />
+                <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center">
+                  <item.icon size={16} className="text-accent" />
                 </div>
                 <div>
                   <p className="font-black text-content">{item.label}</p>

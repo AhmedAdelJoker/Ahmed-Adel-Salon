@@ -219,7 +219,7 @@ const SuccessOverlay = () => {
               <h2 className="text-3xl font-black text-content tracking-tight">
                 {t("success.title")}
               </h2>
-              <p className="text-sm font-bold text-content-secondary flex items-center justify-center gap-2 uppercase tracking-widest">
+              <p className="text-sm font-bold text-content-secondary flex items-center justify-center gap-2">
                 <ShoppingBag size={14} />
                 {t("success.invoice_no", {
                   no: lastInvoice.invoice_no || lastInvoice.id,
@@ -230,7 +230,7 @@ const SuccessOverlay = () => {
             <div className="p-6 rounded-[2.5rem] bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/10 space-y-4">
               <div className="flex justify-between items-center text-right">
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-800 flex items-center justify-center text-primary shadow-sm">
+                  <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-800 flex items-center justify-center text-accent shadow-sm">
                     <User size={20} />
                   </div>
                   <div>
@@ -246,7 +246,7 @@ const SuccessOverlay = () => {
                   <p className="text-[10px] font-black text-content-secondary uppercase">
                     {t("success.expert")}
                   </p>
-                  <p className="text-sm font-black text-primary">
+                  <p className="text-sm font-black text-accent">
                     {completedBarberName || t("success.expert")}
                   </p>
                 </div>
@@ -264,7 +264,7 @@ const SuccessOverlay = () => {
 
             {/* Print Method Selector */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/10 space-y-3">
-              <p className="text-[10px] font-black text-content-secondary uppercase tracking-widest text-right">
+              <p className="text-[10px] font-black text-content-secondary text-right">
                 {t("success.print_method")}
               </p>
               <div className="flex gap-2">
@@ -272,8 +272,8 @@ const SuccessOverlay = () => {
                   onClick={() => setPrintMethod("browser")}
                   className={`flex-1 h-12 rounded-xl font-black text-sm transition-all border-2 ${
                     printMethod === "browser"
-                      ? "bg-primary text-white border-primary shadow-md"
-                      : "bg-white dark:bg-white/5 text-content-secondary border-slate-200 dark:border-white/10 hover:border-primary/30"
+                      ? "bg-accent text-white border-accent shadow-md"
+                      : "bg-white dark:bg-white/5 text-content-secondary border-slate-200 dark:border-white/10 hover:border-accent/30"
                   }`}
                 >
                   <span className="flex items-center justify-center gap-2">
@@ -286,7 +286,7 @@ const SuccessOverlay = () => {
                   className={`flex-1 h-12 rounded-xl font-black text-sm transition-all border-2 ${
                     printMethod === "native"
                       ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
-                      : "bg-white dark:bg-white/5 text-content-secondary border-slate-200 dark:border-white/10 hover:border-primary/30"
+                      : "bg-white dark:bg-white/5 text-content-secondary border-slate-200 dark:border-white/10 hover:border-accent/30"
                   }`}
                 >
                   <span className="flex items-center justify-center gap-2">
@@ -296,7 +296,7 @@ const SuccessOverlay = () => {
                 </button>
               </div>
               {nativePrinterError && (
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[10px] font-bold">
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-danger border border-danger-line text-danger text-[10px] font-bold">
                   <AlertTriangle size={14} />
                   <span>{nativePrinterError}</span>
                 </div>

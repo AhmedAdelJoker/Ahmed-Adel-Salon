@@ -8,7 +8,7 @@ export interface FormFieldProps {
 export function FormField({ label, children }: FormFieldProps) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-[9px] font-black uppercase tracking-widest text-content-secondary sm:text-[10px]">
+      <span className="text-[9px] font-black text-content-secondary sm:text-[10px]">
         {label}
       </span>
       {children}

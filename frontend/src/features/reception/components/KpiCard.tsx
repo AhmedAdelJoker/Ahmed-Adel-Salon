@@ -15,7 +15,7 @@ export default function KpiCard({ label, value, icon: Icon, className }: any) {
           <Icon size={18} className="hidden sm:block" />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-[8px] sm:text-[10px] font-black text-content-secondary uppercase tracking-widest truncate">
+          <div className="text-[8px] sm:text-[10px] font-black text-content-secondary truncate">
             {label}
           </div>
           <div className="text-sm sm:text-lg font-black text-content tabular-nums truncate">

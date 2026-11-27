@@ -74,7 +74,7 @@ const AgendaPanel = memo(function AgendaPanel({
         <div className="absolute top-0 right-0 left-0 h-1 bg-gradient-to-l from-accent via-accent/50 to-transparent" />
         <div className="flex items-center justify-between mb-4">
           <div>
-            <p className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+            <p className="text-[10px] font-black text-content-secondary">
               {t("agenda.quickNav")}
             </p>
             <p className="text-sm font-black text-content mt-0.5">{dateLabel}</p>
@@ -113,7 +113,7 @@ const AgendaPanel = memo(function AgendaPanel({
             <p className="text-[8px] font-black text-content-secondary mt-0.5">{t("agenda.active")}</p>
           </div>
           <div className="rounded-2xl bg-sunken p-3 text-center">
-            <p className="text-xl font-black text-emerald-500 tabular-nums">
+            <p className="text-xl font-black text-success tabular-nums">
               {summary.done}
             </p>
             <p className="text-[8px] font-black text-content-secondary mt-0.5">{t("agenda.done")}</p>

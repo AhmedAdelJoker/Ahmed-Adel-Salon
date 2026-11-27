@@ -76,16 +76,16 @@ export function MonthInvoiceRow({
       type="button"
       onClick={onSelect}
       title="عرض تفاصيل الفاتورة"
-      className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/50 bg-raised px-3 py-2.5 text-right transition-all hover:border-primary/35 hover:bg-primary/[0.03] hover:shadow-sm md:grid-cols-12"
+      className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-xl border border-line/50 bg-raised px-3 py-2.5 text-right transition-all hover:border-accent/35 hover:bg-accent/[0.03] hover:shadow-sm md:grid-cols-12"
     >
       <span className="col-span-1 flex min-w-0 items-center gap-1.5 text-[11px] font-black tabular-nums text-content md:col-span-2">
-        <FileText size={10} className="shrink-0 text-primary" />
+        <FileText size={10} className="shrink-0 text-accent" />
         <span dir="ltr" className="truncate">
           {invoiceNo(invoice)}
         </span>
       </span>
 
-      <span className="col-span-1 flex min-w-0 items-center justify-end gap-1.5 text-[11px] font-black tabular-nums text-emerald-600 dark:text-emerald-400 md:col-span-2 md:justify-start">
+      <span className="col-span-1 flex min-w-0 items-center justify-end gap-1.5 text-[11px] font-black tabular-nums text-success md:col-span-2 md:justify-start">
         <span className="truncate">{formatCurrency(invoiceTotal(invoice))}</span>
         <ChevronLeft
           size={11}
@@ -168,7 +168,7 @@ export function MonthArchiveRow({
       className={cn(
         "scroll-mt-24 overflow-hidden rounded-3xl border bg-raised shadow-soft transition-shadow",
         isExpanded
-          ? "border-primary/40 shadow-premium"
+          ? "border-accent/40 shadow-premium"
           : "border-line/70 hover:shadow-premium",
       )}
     >
@@ -184,10 +184,10 @@ export function MonthArchiveRow({
             className={cn(
               "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 sm:h-12 sm:w-12",
               month.status === "locked"
-                ? "bg-amber-50 text-amber-600 dark:bg-amber-900/20"
+                ? "bg-warning text-warning"
                 : month.status === "partial"
                   ? "bg-sky-50 text-sky-600 dark:bg-sky-900/20"
-                  : "bg-primary-soft text-primary group-hover:scale-105",
+                  : "bg-accent-soft text-accent group-hover:scale-105",
             )}
           >
             <CalendarDays size={22} />
@@ -200,7 +200,7 @@ export function MonthArchiveRow({
               </h3>
               <MonthStatusPill status={month.status} />
               {hasDrafts && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[9px] font-black text-amber-600 dark:bg-amber-900/20 dark:text-amber-300">
+                <span className="inline-flex items-center gap-1 rounded-md bg-warning px-1.5 py-0.5 text-[9px] font-black text-warning">
                   <FileText size={9} />
                   {month.draft_count} مسودة
                 </span>
@@ -211,7 +211,7 @@ export function MonthArchiveRow({
                 {month.key} · {month.invoice_count} فاتورة نهائية
                 {voidedCount > 0 ? ` · ${voidedCount} ملغاة` : ""}
               </p>
-              <p className="shrink-0 text-[10px] font-black tabular-nums text-emerald-600 dark:text-emerald-400 sm:hidden">
+              <p className="shrink-0 text-[10px] font-black tabular-nums text-success sm:hidden">
                 {formatCurrency(month.total_amount)}
               </p>
             </div>
@@ -219,7 +219,7 @@ export function MonthArchiveRow({
 
           <div className="hidden shrink-0 text-left sm:block">
             <p className="text-[9px] font-bold text-content-secondary">المبيعات</p>
-            <p className="mt-0.5 text-sm font-black tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-base">
+            <p className="mt-0.5 text-sm font-black tabular-nums text-success sm:text-base">
               {formatCurrency(month.total_amount)}
             </p>
           </div>
@@ -228,7 +228,7 @@ export function MonthArchiveRow({
             size={18}
             className={cn(
               "mt-1 shrink-0 text-content-secondary transition-transform duration-300",
-              isExpanded && "rotate-180 text-primary",
+              isExpanded && "rotate-180 text-accent",
             )}
           />
         </div>
@@ -250,9 +250,9 @@ export function MonthArchiveRow({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/50 px-4 py-3">
             <div className="flex min-w-0 items-center gap-2">
               {month.is_locked ? (
-                <Lock size={13} className="shrink-0 text-amber-500" />
+                <Lock size={13} className="shrink-0 text-warning" />
               ) : (
-                <Eye size={13} className="shrink-0 text-primary" />
+                <Eye size={13} className="shrink-0 text-accent" />
               )}
               <div className="min-w-0">
                 <h4 className="truncate text-[11px] font-black text-content">
@@ -266,7 +266,7 @@ export function MonthArchiveRow({
               </div>
             </div>
             {month.is_locked && (
-              <span className="flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[9px] font-black text-amber-600 dark:bg-amber-900/20 dark:text-amber-300">
+              <span className="flex items-center gap-1 rounded-lg bg-warning px-2 py-1 text-[9px] font-black text-warning">
                 <Lock size={9} />
                 الشهر مقفل
               </span>
@@ -275,7 +275,7 @@ export function MonthArchiveRow({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 shrink-0 rounded-lg text-[10px] font-black text-primary"
+                className="h-8 shrink-0 rounded-lg text-[10px] font-black text-accent"
                 onClick={() => onOpenLedger(month.key)}
                 title={`عرض فواتير ${month.label_ar ?? month.key} في السجل`}
               >
@@ -286,12 +286,12 @@ export function MonthArchiveRow({
           </div>
 
           {hasDrafts && (
-            <div className="border-b border-line/50 bg-amber-50/50 px-4 py-3 dark:bg-amber-900/10">
+            <div className="border-b border-line/50 bg-warning/50 px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] font-black text-content">
                   مسودات غير مكتملة ({month.draft_count})
                 </p>
-                <p className="text-[9px] font-bold text-amber-700 dark:text-amber-300">
+                <p className="text-[9px] font-bold text-warning">
                   أكملها أو احذفها قبل قفل الشهر
                 </p>
               </div>
@@ -370,10 +370,10 @@ export function MonthArchiveRow({
                     type="button"
                     onClick={() => onLoadMore(month)}
                     disabled={loadingMoreKey === month.key}
-                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line py-2.5 text-[10px] font-black text-primary transition-colors hover:bg-primary/5 disabled:opacity-60"
+                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line py-2.5 text-[10px] font-black text-accent transition-colors hover:bg-accent/5 disabled:opacity-60"
                   >
                     {loadingMoreKey === month.key ? (
-                      <span className="h-3 w-3 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                      <span className="h-3 w-3 animate-spin rounded-full border-2 border-accent border-t-transparent" />
                     ) : (
                       <ChevronDown size={12} />
                     )}
@@ -405,7 +405,7 @@ export function MonthArchiveRow({
                   {canManage ? (
                     <div className="flex flex-wrap items-center gap-2">
                       {!month.is_locked && hasDrafts && (
-                        <span className="text-[9px] font-bold text-amber-600">
+                        <span className="text-[9px] font-bold text-warning">
                           أكمل أو احذف {month.draft_count} مسودة أولًا
                         </span>
                       )}
@@ -428,7 +428,7 @@ export function MonthArchiveRow({
                         <Button
                           type="button"
                           size="sm"
-                          className="h-8 rounded-lg bg-amber-600 px-3 text-[10px] font-black hover:bg-amber-700"
+                          className="h-8 rounded-lg bg-warning px-3 text-[10px] font-black hover:bg-warning"
                           disabled={
                             closingMonth === month.key || hasDrafts
                           }
@@ -482,7 +482,7 @@ function DraftRow({
   const withoutCustomer = Number(draft.customer_id ?? 0) === 1;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/70 bg-raised px-3 py-2 dark:border-amber-900/40">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning-line bg-raised px-3 py-2">
       <div className="min-w-0 flex-1">
         <p
           dir="ltr"
@@ -501,7 +501,7 @@ function DraftRow({
           <Button
             type="button"
             size="sm"
-            className="h-7 rounded-lg bg-emerald-600 px-2.5 text-[9px] font-black hover:bg-emerald-700"
+            className="h-7 rounded-lg bg-success px-2.5 text-[9px] font-black hover:bg-success"
             onClick={onFinalize}
             disabled={busy || withoutItems || withoutCustomer}
             title={
@@ -545,7 +545,7 @@ function MonthLockChip({ month }: { month: ArchiveMonth }) {
   if (month.is_locked) {
     const locked = month.locked_at ? formatDateParts(month.locked_at) : null;
     return (
-      <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[9px] font-black text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
+      <span className="inline-flex items-center gap-1 rounded-lg bg-warning px-2 py-1 text-[9px] font-black text-warning">
         <Lock size={10} />
         مقفل{locked ? ` منذ ${locked.date}` : ""}
       </span>
@@ -566,7 +566,7 @@ function MonthStatusPill({
 }) {
   if (status === "locked") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[9px] font-black text-amber-600 dark:bg-amber-900/20 dark:text-amber-300">
+      <span className="inline-flex items-center gap-1 rounded-md bg-warning px-1.5 py-0.5 text-[9px] font-black text-warning">
         <Lock size={8} />
         مقفل
       </span>
@@ -581,7 +581,7 @@ function MonthStatusPill({
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[9px] font-black text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-300">
+    <span className="inline-flex items-center gap-1 rounded-md bg-success px-1.5 py-0.5 text-[9px] font-black text-success">
       <Unlock size={8} />
       مفتوح
     </span>
@@ -603,7 +603,7 @@ function ChangePill({ value }: { value: number | null }) {
       className={cn(
         "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-black tabular-nums",
         positive
-          ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400"
+          ? "bg-success text-success"
           : "bg-red-50 text-red-500 dark:bg-red-900/20",
       )}
     >

@@ -109,7 +109,7 @@ export function ShiftRow({ shift, labels, daySales }: ShiftRowProps) {
         {/* Money figures + status */}
         <div className="flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 md:w-auto md:justify-end">
           <span className="min-w-0">
-            <span className="block text-label-sm font-bold uppercase tracking-widest text-content-tertiary">
+            <span className="block text-label-sm font-bold text-content-tertiary">
               {t("daily.sales")}
             </span>
             <span className="font-display text-sm font-bold leading-tight tabular-nums text-success-content">
@@ -117,7 +117,7 @@ export function ShiftRow({ shift, labels, daySales }: ShiftRowProps) {
             </span>
           </span>
           <span className="min-w-0">
-            <span className="block text-label-sm font-bold uppercase tracking-widest text-content-tertiary">
+            <span className="block text-label-sm font-bold text-content-tertiary">
               {t("daily.invoices")}
             </span>
             <span className="font-display text-sm font-bold leading-tight tabular-nums text-content">

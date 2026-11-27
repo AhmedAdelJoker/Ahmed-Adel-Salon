@@ -85,9 +85,9 @@ export function EmployeeAvatar({
               shape === "circle" ? "bottom-0 end-0" : "-bottom-0.5 -end-0.5",
               size === "xs" || size === "sm" ? "h-2 w-2" : "h-3 w-3",
               status === "active" || status === "present"
-                ? "bg-emerald-500"
+                ? "bg-success"
                 : status === "suspended"
-                  ? "bg-amber-500"
+                  ? "bg-warning"
                   : "bg-slate-400",
             )}
           />

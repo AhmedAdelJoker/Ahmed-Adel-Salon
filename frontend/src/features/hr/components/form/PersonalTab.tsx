@@ -97,7 +97,7 @@ export default function PersonalTab({
                       <div className="h-14 w-14 rounded-2xl bg-raised border border-line flex items-center justify-center shadow-sm">
                         <ImageIcon size={26} className="text-content-secondary/30" />
                       </div>
-                      <span className="text-xs font-black uppercase tracking-widest">{t("hr.addPhoto")}</span>
+                      <span className="text-xs font-black">{t("hr.addPhoto")}</span>
                     </div>
                   )}
                   {uploading && (
@@ -129,7 +129,7 @@ export default function PersonalTab({
                 <h3 className="text-[17px] font-black text-content leading-tight">
                   {formData.fullName || t("hr.noName")}
                 </h3>
-                <p className="text-[11px] font-bold text-accent uppercase tracking-widest flex items-center justify-center gap-1.5">
+                <p className="text-[11px] font-bold text-accent flex items-center justify-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-accent" /> {blueprint.title}
                 </p>
                 <p className="text-xs font-bold text-content-secondary">{t("hr.photoHint")}</p>

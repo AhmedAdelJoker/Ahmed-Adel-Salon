@@ -87,7 +87,7 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
             disabled={disabled}
             className={cn(
               "flex h-12 w-full items-center justify-between gap-2 rounded-xl border border-line bg-bg-main/50 px-4 py-2 text-sm font-bold outline-none transition-all duration-300",
-              "hover:border-primary/40 focus:border-primary/50 focus:ring-4 focus:ring-primary/10",
+              "hover:border-accent/40 focus:border-accent/50 focus:ring-4 focus:ring-accent/10",
               "disabled:cursor-not-allowed disabled:opacity-50",
               value ? "text-content" : "text-content-secondary",
               className,
@@ -95,7 +95,7 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
             {...props}
           >
             <span className="flex items-center gap-2">
-              <Clock size={16} className="text-primary/60" />
+              <Clock size={16} className="text-accent/60" />
               {formatDisplay()}
             </span>
           </button>
@@ -111,19 +111,19 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
               <button
                 type="button"
                 onClick={() => adjustHour(1)}
-                className="h-7 w-7 rounded-lg flex items-center justify-center text-content-secondary hover:bg-primary/10 hover:text-primary transition-colors"
+                className="h-7 w-7 rounded-lg flex items-center justify-center text-content-secondary hover:bg-accent/10 hover:text-accent transition-colors"
               >
                 <ChevronUp size={14} />
               </button>
-              <div className="h-14 w-14 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center">
-                <span className="text-2xl font-black text-primary tabular-nums">
+              <div className="h-14 w-14 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center">
+                <span className="text-2xl font-black text-accent tabular-nums">
                   {String(hour).padStart(2, "0")}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => adjustHour(-1)}
-                className="h-7 w-7 rounded-lg flex items-center justify-center text-content-secondary hover:bg-primary/10 hover:text-primary transition-colors"
+                className="h-7 w-7 rounded-lg flex items-center justify-center text-content-secondary hover:bg-accent/10 hover:text-accent transition-colors"
               >
                 <ChevronDown size={14} />
               </button>
@@ -132,7 +132,7 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
               </span>
             </div>
 
-            <span className="text-2xl font-black text-primary/30 mt-[-1rem]">
+            <span className="text-2xl font-black text-accent/30 mt-[-1rem]">
               :
             </span>
 
@@ -141,19 +141,19 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
               <button
                 type="button"
                 onClick={() => adjustMinute(minuteStep)}
-                className="h-7 w-7 rounded-lg flex items-center justify-center text-content-secondary hover:bg-primary/10 hover:text-primary transition-colors"
+                className="h-7 w-7 rounded-lg flex items-center justify-center text-content-secondary hover:bg-accent/10 hover:text-accent transition-colors"
               >
                 <ChevronUp size={14} />
               </button>
-              <div className="h-14 w-14 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center">
-                <span className="text-2xl font-black text-primary tabular-nums">
+              <div className="h-14 w-14 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center">
+                <span className="text-2xl font-black text-accent tabular-nums">
                   {String(minute).padStart(2, "0")}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => adjustMinute(-minuteStep)}
-                className="h-7 w-7 rounded-lg flex items-center justify-center text-content-secondary hover:bg-primary/10 hover:text-primary transition-colors"
+                className="h-7 w-7 rounded-lg flex items-center justify-center text-content-secondary hover:bg-accent/10 hover:text-accent transition-colors"
               >
                 <ChevronDown size={14} />
               </button>
@@ -168,7 +168,7 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
                 <span
                   className={cn(
                     "text-[10px] font-black",
-                    hour >= 12 ? "text-content-secondary" : "text-primary",
+                    hour >= 12 ? "text-content-secondary" : "text-accent",
                   )}
                 >
                   ص
@@ -177,7 +177,7 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
                 <span
                   className={cn(
                     "text-[10px] font-black",
-                    hour >= 12 ? "text-primary" : "text-content-secondary",
+                    hour >= 12 ? "text-accent" : "text-content-secondary",
                   )}
                 >
                   م
@@ -188,7 +188,7 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
 
           {/* Quick Times */}
           <div className="p-3 space-y-2">
-            <p className="text-[9px] font-black text-content-secondary uppercase tracking-widest px-1">
+            <p className="text-[9px] font-black text-content-secondary px-1">
               أوقات سريعة
             </p>
             <div className="grid grid-cols-4 gap-1.5">
@@ -216,8 +216,8 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
                     className={cn(
                       "h-8 rounded-lg text-[10px] font-bold transition-all",
                       value === time
-                        ? "bg-primary text-white"
-                        : "bg-sunken text-content hover:bg-primary/10 hover:text-primary",
+                        ? "bg-accent text-white"
+                        : "bg-sunken text-content hover:bg-accent/10 hover:text-accent",
                     )}
                   >
                     {time}
@@ -232,7 +232,7 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
             <button
               type="button"
               onClick={applyTime}
-              className="w-full h-10 rounded-xl bg-primary text-white text-sm font-black hover:opacity-90 transition-opacity"
+              className="w-full h-10 rounded-xl bg-accent text-white text-sm font-black hover:opacity-90 transition-opacity"
             >
               تأكيد
             </button>

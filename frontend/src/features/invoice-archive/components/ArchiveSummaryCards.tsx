@@ -44,13 +44,13 @@ export function ArchiveSummaryCards({
 
   if (loading) {
     return (
-      <div className="h-[218px] animate-pulse rounded-[28px] bg-gradient-to-br from-primary-strong/80 via-primary/70 to-primary-strong/80 shadow-premium" />
+      <div className="h-[218px] animate-pulse rounded-[28px] bg-gradient-to-br from-accent-strong/80 via-accent/70 to-accent-strong/80 shadow-premium" />
     );
   }
 
   if (!summary) {
     return (
-      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-primary-strong via-primary to-primary-strong px-5 py-6 text-white shadow-premium">
+      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-accent-strong via-accent to-accent-strong px-5 py-6 text-white shadow-premium">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10">
             <Archive size={20} />
@@ -74,7 +74,7 @@ export function ArchiveSummaryCards({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }}
-      className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-primary-strong via-primary to-primary-strong px-4 py-4 text-white shadow-premium sm:px-7 sm:py-5"
+      className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-accent-strong via-accent to-accent-strong px-4 py-4 text-white shadow-premium sm:px-7 sm:py-5"
     >
       <div className="pointer-events-none absolute -end-20 -top-24 h-64 w-64 rounded-full border border-white/10" />
       <div className="pointer-events-none absolute -start-14 -bottom-24 h-56 w-56 rounded-full border border-white/10" />
@@ -99,7 +99,7 @@ export function ArchiveSummaryCards({
             <span className="h-1 w-1 rounded-full bg-white/30" />
             <span>{months.length} أشهر</span>
             {summary.totalDrafts > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-amber-300/15 px-2 py-1 text-amber-200">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-warning-bg px-2 py-1 text-warning">
                 <FileText size={10} />
                 {summary.totalDrafts} مسودة غير مؤرشفة
               </span>
@@ -111,7 +111,7 @@ export function ArchiveSummaryCards({
               className={cn(
                 "mt-3 inline-flex max-w-full flex-wrap items-center gap-2 rounded-xl border px-2.5 py-1.5 text-[10px] font-black",
                 comparisonPositive
-                  ? "border-emerald-300/20 bg-emerald-300/10 text-emerald-200"
+                  ? "border-success-line bg-success-bg text-success"
                   : "border-red-300/20 bg-red-300/10 text-red-200",
               )}
             >
@@ -186,10 +186,10 @@ export function ArchiveSummaryCards({
                         className={cn(
                           "w-full max-w-9 rounded-t-md transition-all duration-500",
                           month.status === "locked"
-                            ? "bg-amber-300/75"
+                            ? "bg-warning/75"
                             : month.status === "partial"
                               ? "bg-sky-300/75"
-                              : "bg-emerald-300/70",
+                              : "bg-success/70",
                         )}
                         style={{ height: `${height}%` }}
                       />
@@ -249,7 +249,7 @@ export function ArchiveInsights({
   return (
     <aside className="rounded-3xl border border-line/70 bg-raised p-4 shadow-soft">
       <div className="flex items-center gap-2 border-b border-line/60 pb-3">
-        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-soft text-primary">
+        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
           <ShieldCheck size={15} />
         </div>
         <div>
@@ -298,13 +298,13 @@ export function ArchiveInsights({
       <div className="mt-4 rounded-2xl border border-line/60 bg-sunken/50 p-3">
         <div className="flex items-center justify-between text-[10px] font-black">
           <span className="text-content">الفواتير الملغاة</span>
-          <span dir="ltr" className="tabular-nums text-primary">
+          <span dir="ltr" className="tabular-nums text-accent">
             {summary.voidRate}%
           </span>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border/60">
           <div
-            className="h-full rounded-full bg-gradient-to-l from-primary to-primary/60"
+            className="h-full rounded-full bg-gradient-to-l from-accent to-accent/60"
             style={{ width: `${summary.voidRate}%` }}
           />
         </div>
@@ -341,7 +341,7 @@ function InsightRow({
         className={cn(
           "mt-0.5 truncate text-xs font-black",
           tone === "up"
-            ? "text-emerald-600 dark:text-emerald-400"
+            ? "text-success"
             : tone === "down"
               ? "text-red-500"
               : "text-content",

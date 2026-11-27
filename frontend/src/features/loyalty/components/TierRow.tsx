@@ -14,7 +14,7 @@ interface TierRowProps {
   onRemove: (index: number) => void;
 }
 
-const labelCls = "text-[10px] font-bold uppercase tracking-wider text-content-secondary";
+const labelCls = "text-[10px] font-bold text-content-secondary";
 
 export function TierRow({ tier, index, canRemove, onChange, onRemove }: TierRowProps) {
   return (

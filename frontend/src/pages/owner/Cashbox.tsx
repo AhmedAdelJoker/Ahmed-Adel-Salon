@@ -517,11 +517,11 @@ export default function Cashbox() {
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div className="rounded-xl border border-line bg-sunken/60 p-3">
-                        <div className="text-[10px] font-bold uppercase tracking-widest text-content-tertiary">{t("cashbox.amount")}</div>
+                        <div className="text-[10px] font-bold text-content-tertiary">{t("cashbox.amount")}</div>
                         <div className={cn("text-lg font-black tabular-nums", isIn ? "text-success-content" : "text-danger-content")} dir="ltr">{isIn ? "+" : "-"} {formatCurrency(viewTx.amount)}</div>
                       </div>
                       <div className="rounded-xl border border-line bg-sunken/60 p-3">
-                        <div className="text-[10px] font-bold uppercase tracking-widest text-content-tertiary">{t("cashbox.balanceAfter")}</div>
+                        <div className="text-[10px] font-bold text-content-tertiary">{t("cashbox.balanceAfter")}</div>
                         <div className="text-lg font-black tabular-nums text-content" dir="ltr">{viewTx.balance_after != null ? formatCurrency(viewTx.balance_after) : "—"}</div>
                       </div>
                     </div>
@@ -536,7 +536,7 @@ export default function Cashbox() {
                       </button>
                     )}
                     <div className="rounded-xl border border-line bg-sunken/60 p-3">
-                      <div className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-content-tertiary"><FileText size={10} aria-hidden /> {t("cashbox.notes")}</div>
+                      <div className="mb-1 flex items-center gap-1 text-[10px] font-bold text-content-tertiary"><FileText size={10} aria-hidden /> {t("cashbox.notes")}</div>
                       <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-content">{cleanNotes || "—"}</p>
                     </div>
                     {recipient && <div className="rounded-xl border border-line bg-sunken/60 p-3 text-xs"><span className="font-bold">{t("cashbox.recipient")}: </span>{recipient}</div>}

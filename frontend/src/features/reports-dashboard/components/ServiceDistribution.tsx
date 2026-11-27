@@ -49,7 +49,7 @@ export function ServiceDistribution({ serviceDistribution, occupancy }: ServiceD
               >
                 {occupancyLabel}
               </div>
-              <div className="mt-0.5 text-[8px] font-black uppercase tracking-widest text-content-secondary">
+              <div className="mt-0.5 text-[8px] font-black text-content-secondary">
                 {occupancyMuted
                   ? t("serviceDistribution.couldNotCalculate")
                   : t("serviceDistribution.avgOccupancy")}

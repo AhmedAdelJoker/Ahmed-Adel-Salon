@@ -129,7 +129,7 @@ const DailySummary = ({ todayRecords, employees }) => {
                   className={cn(
                     "w-3 h-3 rounded-full",
                     item.isActive
-                      ? "bg-emerald-500 animate-pulse"
+                      ? "bg-success animate-pulse"
                       : "bg-slate-300",
                   )}
                 />
@@ -141,7 +141,7 @@ const DailySummary = ({ todayRecords, employees }) => {
                   <p className="text-xl font-black text-content">
                     {(Number(item.stats.totalHours) || 0).toFixed(1)}
                   </p>
-                  <p className="text-[8px] font-bold uppercase tracking-wider text-content-secondary">
+                  <p className="text-[8px] font-bold text-content-secondary">
                     ساعات
                   </p>
                 </div>
@@ -149,7 +149,7 @@ const DailySummary = ({ todayRecords, employees }) => {
                   <p className="text-xl font-black text-info">
                     {(Number(item.stats.overtime) || 0).toFixed(1)}
                   </p>
-                  <p className="text-[8px] font-bold uppercase tracking-wider text-content-secondary">
+                  <p className="text-[8px] font-bold text-content-secondary">
                     إضافي
                   </p>
                 </div>
@@ -159,12 +159,12 @@ const DailySummary = ({ todayRecords, employees }) => {
                       "text-xl font-black",
                       item.stats.lateMinutes > 0
                         ? "text-danger"
-                        : "text-emerald-600",
+                        : "text-success",
                     )}
                   >
                     {item.stats.lateMinutes || 0}
                   </p>
-                  <p className="text-[8px] font-bold uppercase tracking-wider text-content-secondary">
+                  <p className="text-[8px] font-bold text-content-secondary">
                     تأخير
                   </p>
                 </div>
@@ -172,7 +172,7 @@ const DailySummary = ({ todayRecords, employees }) => {
                   <p className="text-xl font-black text-orange-500">
                     {item.stats.breakMinutes || 0}
                   </p>
-                  <p className="text-[8px] font-bold uppercase tracking-wider text-content-secondary">
+                  <p className="text-[8px] font-bold text-content-secondary">
                     استراحة
                   </p>
                 </div>
@@ -195,7 +195,7 @@ const DailySummary = ({ todayRecords, employees }) => {
               {/* Timeline Preview - First 3 logs */}
               {item.sortedLogs.length > 0 && (
                 <div className="border-t border-line/30 pt-2 space-y-1.5">
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-content-secondary">
+                  <p className="text-[9px] font-bold text-content-secondary">
                     القيود المسجلة:
                   </p>
                   <div className="space-y-1 max-h-20 overflow-y-auto custom-scrollbar">
@@ -238,7 +238,7 @@ const DailySummary = ({ todayRecords, employees }) => {
                 <div className="rounded-lg bg-warning/10 border border-warning/20 p-2">
                   <div className="flex items-center gap-1.5 mb-1">
                     <AlertTriangle size={10} className="text-warning" />
-                    <span className="text-[8px] font-black uppercase tracking-wider text-warning">
+                    <span className="text-[8px] font-black text-warning">
                       سبب التأخير
                     </span>
                   </div>
@@ -253,7 +253,7 @@ const DailySummary = ({ todayRecords, employees }) => {
                 <div className="rounded-lg bg-danger/10 border border-danger/20 p-2 text-center">
                   <div className="flex items-center justify-center gap-1.5 mb-1">
                     <AlertCircle size={10} className="text-danger" />
-                    <span className="text-[8px] font-black uppercase tracking-wider text-danger">
+                    <span className="text-[8px] font-black text-danger">
                       ناقص انصراف
                     </span>
                   </div>
@@ -267,7 +267,7 @@ const DailySummary = ({ todayRecords, employees }) => {
               {item.isActive && (
                 <div className="flex items-center justify-center gap-1.5 text-success">
                   <div className="w-2 h-2 rounded-full bg-success animate-pulse" />
-                  <span className="text-[9px] font-black uppercase tracking-wider">
+                  <span className="text-[9px] font-black">
                     متواجد حالياً
                   </span>
                 </div>

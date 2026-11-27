@@ -119,8 +119,8 @@ const ScheduleModal = memo(function ScheduleModal({
   const statusOptions = [
     { key: "waiting", label: t("scheduleModal.statusWaiting"), color: "text-blue-500" },
     { key: "in_progress", label: t("scheduleModal.statusInProgress"), color: "text-indigo-500" },
-    { key: "done", label: t("scheduleModal.statusDone"), color: "text-emerald-600" },
-    { key: "cancelled", label: t("scheduleModal.statusCancelled"), color: "text-rose-500" },
+    { key: "done", label: t("scheduleModal.statusDone"), color: "text-success" },
+    { key: "cancelled", label: t("scheduleModal.statusCancelled"), color: "text-danger" },
   ];
 
   return (
@@ -138,7 +138,7 @@ const ScheduleModal = memo(function ScheduleModal({
           </div>
           <Badge
             className={cn(
-              "text-[10px] px-3 h-7 font-black uppercase tracking-widest rounded-xl shadow-sm border-none",
+              "text-[10px] px-3 h-7 font-black rounded-xl shadow-sm border-none",
               status.color,
               status.bg,
             )}
@@ -272,7 +272,7 @@ const ScheduleModal = memo(function ScheduleModal({
             ) : (
               <Badge
                 variant="outline"
-                className="text-amber-600 bg-amber-500/10 border-none gap-1.5"
+                className="text-warning bg-warning-bg border-none gap-1.5"
               >
                 <Home size={11} /> {t("scheduleModal.bookingSourceRegular")}
               </Badge>
@@ -340,7 +340,7 @@ const ScheduleModal = memo(function ScheduleModal({
         {/* Quick status change buttons */}
         {statusOpen && (
           <div className="absolute top-0 right-0 mt-2 w-48 bg-raised border border-line rounded-2xl shadow-lg p-2 z-50">
-            <p className="text-xs font-black text-content-secondary uppercase tracking-widest mb-2 px-2">
+            <p className="text-xs font-black text-content-secondary mb-2 px-2">
               {t("scheduleModal.changeStatus")}
             </p>
             {statusOptions.map((opt) => (

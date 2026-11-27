@@ -204,7 +204,7 @@ export default function MonthlyRegister({
       {/* Month navigator */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-raised p-3 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent text-primary-foreground">
             <CalendarDays size={20} />
           </div>
           <div>
@@ -219,7 +219,7 @@ export default function MonthlyRegister({
           <div className="min-w-[130px] text-center">
             <p className="text-sm font-black capitalize text-content">{monthLabel}</p>
             {isCurrentMonth && (
-              <button type="button" className="text-[9px] font-black text-primary hover:underline" onClick={() => setMonth({ y: now.getFullYear(), m: now.getMonth() + 1 })}>
+              <button type="button" className="text-[9px] font-black text-accent hover:underline" onClick={() => setMonth({ y: now.getFullYear(), m: now.getMonth() + 1 })}>
                 {t("attendance.registerToday")}
               </button>
             )}
@@ -247,7 +247,7 @@ export default function MonthlyRegister({
       {/* Days */}
       {loading ? (
         <PremiumCard className="flex items-center justify-center rounded-2xl border border-line bg-raised py-14">
-          <div className="h-6 w-6 animate-pulse rounded-full bg-primary/20" />
+          <div className="h-6 w-6 animate-pulse rounded-full bg-accent/20" />
         </PremiumCard>
       ) : error ? (
         <PremiumCard className="rounded-2xl border border-line bg-raised p-6 text-center text-xs font-bold text-content-secondary">
@@ -266,14 +266,14 @@ export default function MonthlyRegister({
             const dayNum = Number(day.date.slice(8, 10));
             const dim = day.closed || day.future;
             return (
-              <div key={day.date} className={cn("border-b border-line/50 last:border-0", isToday && "bg-primary-soft/30")}>
+              <div key={day.date} className={cn("border-b border-line/50 last:border-0", isToday && "bg-accent-soft/30")}>
                 <button
                   type="button"
                   onClick={() => setOpenDay(isOpen ? null : day.date)}
                   aria-expanded={isOpen}
                   className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-sunken/50"
                 >
-                  <div className={cn("flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl border", dim ? "border-line bg-sunken text-content-secondary" : "border-primary/20 bg-primary-soft text-primary")}>
+                  <div className={cn("flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl border", dim ? "border-line bg-sunken text-content-secondary" : "border-accent/20 bg-accent-soft text-accent")}>
                     <span className="text-[8px] font-black uppercase leading-none opacity-70">{weekday.slice(0, 3)}</span>
                     <span className="text-sm font-black leading-none tabular-nums">{dayNum}</span>
                   </div>
@@ -281,7 +281,7 @@ export default function MonthlyRegister({
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-[11px] font-black text-content">
                         {new Intl.DateTimeFormat(locale || "ar-EG", { day: "numeric", month: "short" }).format(new Date(day.date + "T00:00:00"))}
-                        {isToday && <span className="ms-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[8px] font-black text-primary-foreground">{t("attendance.registerToday")}</span>}
+                        {isToday && <span className="ms-1.5 rounded-full bg-accent px-1.5 py-0.5 text-[8px] font-black text-primary-foreground">{t("attendance.registerToday")}</span>}
                       </p>
                       {day.closed && <Badge variant="outline" className="h-5 rounded-full border-line px-2 text-[9px] font-black text-content-secondary">{t("attendance.registerClosedDay")}</Badge>}
                       {day.future && <Badge variant="outline" className="h-5 rounded-full border-line px-2 text-[9px] font-black text-content-secondary">{t("attendance.registerFutureDay")}</Badge>}
@@ -317,7 +317,7 @@ export default function MonthlyRegister({
                       ) : (
                         <table className="min-w-full text-[11px]">
                           <thead>
-                            <tr className="border-b border-line bg-raised text-[9px] font-black uppercase tracking-wider text-content-secondary">
+                            <tr className="border-b border-line bg-raised text-[9px] font-black text-content-secondary">
                               <th className="px-2 py-1.5 text-start">{t("attendance.registerColEmployee")}</th>
                               <th className="px-2 py-1.5 text-start">{t("attendance.registerColStatus")}</th>
                               <th className="px-2 py-1.5 text-start">{t("attendance.registerColIn")}</th>

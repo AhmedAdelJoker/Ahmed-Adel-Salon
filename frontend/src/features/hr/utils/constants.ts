@@ -56,11 +56,11 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     summary:
       "المسؤول عن تحقيق الأهداف التشغيلية، قيادة الفريق، واعتماد التقارير الإدارية والخصومات.",
     focus: ["إدارة العمليات", "اعتماد التقارير", "تطوير الفريق"],
-    accent: "bg-primary",
+    accent: "bg-accent",
     colors: { primary: "primary", secondary: "info" },
     icon: Briefcase,
     cardBg: "bg-sunken",
-    badgeClass: "bg-primary-soft text-primary border-primary/20",
+    badgeClass: "bg-accent-soft text-accent border-accent/20",
   },
   accountant: {
     eyebrow: "حوكمة مالية",
@@ -116,11 +116,11 @@ export const JOB_TITLE_BLUEPRINTS: Record<
     summary:
       "أخصائي في كيمياء الألوان ومعالجة الشعر التالف بأحدث البروتوكولات الصحية.",
     focus: ["صبغ الشعر", "معالجة البروتين", "كيمياء الألوان"],
-    accent: "bg-primary",
+    accent: "bg-accent",
     colors: { primary: "primary", secondary: "info" },
     icon: Sparkles,
     cardBg: "bg-sunken",
-    badgeClass: "bg-primary-soft text-primary border-primary/20",
+    badgeClass: "bg-accent-soft text-accent border-accent/20",
   },
   esthetician: {
     eyebrow: "صحة البشرة",

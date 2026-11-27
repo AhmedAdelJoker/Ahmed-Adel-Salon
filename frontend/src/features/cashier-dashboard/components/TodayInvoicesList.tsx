@@ -33,7 +33,7 @@ export function highlightText(
     regex.test(part) ? (
       <mark
         key={i}
-        className="bg-primary/20 text-primary font-black rounded-sm px-0.5"
+        className="bg-accent/20 text-accent font-black rounded-sm px-0.5"
       >
         {part}
       </mark>
@@ -128,7 +128,7 @@ export function TodayInvoicesList({
                       searchTerm,
                     )}
                   </TableCell>
-                  <TableCell className="py-3 text-xs font-black text-primary tabular-nums">
+                  <TableCell className="py-3 text-xs font-black text-accent tabular-nums">
                     {formatCurrency(inv.total_amount)}
                   </TableCell>
                   <TableCell className="py-3 text-center">
@@ -144,7 +144,7 @@ export function TodayInvoicesList({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 hover:text-primary"
+                        className="h-7 w-7 hover:text-accent"
                         onClick={() => onView(inv)}
                       >
                         <Eye size={14} />
@@ -152,7 +152,7 @@ export function TodayInvoicesList({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 hover:text-primary"
+                        className="h-7 w-7 hover:text-accent"
                         onClick={() => onPrint(inv)}
                       >
                         <Printer size={14} />
@@ -179,7 +179,7 @@ export function TodayInvoicesList({
                     size={32}
                     className="mx-auto text-content-secondary mb-2"
                   />
-                  <p className="text-[10px] font-black uppercase tracking-widest">
+                  <p className="text-[10px] font-black">
                     لا توجد فواتير مطابقة
                   </p>
                 </TableCell>

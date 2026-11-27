@@ -152,7 +152,7 @@ export function useInventoryData(
       Icon: Box,
       badgeKey: "inventory.categoryEssentials",
       badge: "منتجات أساسية",
-      iconClass: "bg-primary/10 text-primary",
+      iconClass: "bg-accent/10 text-accent",
     };
   };
 

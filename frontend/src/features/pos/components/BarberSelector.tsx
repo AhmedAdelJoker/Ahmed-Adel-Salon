@@ -38,7 +38,7 @@ export const BarberSelector = ({
         <Button
           variant="ghost"
           size="sm"
-          className="h-10 px-3 text-[10px] font-black uppercase hover:bg-primary/10 hover:text-primary transition-all touch-target"
+          className="h-10 px-3 text-[10px] font-black uppercase hover:bg-accent/10 hover:text-accent transition-all touch-target"
           onClick={() => assignBarberToAll(selectedBarberId)}
           disabled={!selectedBarberId || cartLength === 0}
         >

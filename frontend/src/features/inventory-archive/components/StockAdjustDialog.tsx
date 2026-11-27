@@ -131,7 +131,7 @@ export function StockAdjustDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md overflow-hidden rounded-2xl border-line bg-raised p-0 shadow-premium">
-        <DialogHeader className="relative border-b border-line/40 bg-gradient-to-br from-primary to-primary-strong p-5 text-white">
+        <DialogHeader className="relative border-b border-line/40 bg-gradient-to-br from-accent to-accent-strong p-5 text-white">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10">
               <PackageCheck size={20} />
@@ -161,7 +161,7 @@ export function StockAdjustDialog({
               disabled={loadingProducts}
               className={cn(
                 "h-11 w-full rounded-xl border border-line bg-sunken px-3 text-sm font-bold text-content outline-none transition-colors",
-                "focus:border-primary focus:ring-0",
+                "focus:border-accent focus:ring-0",
                 "disabled:cursor-wait disabled:opacity-70",
               )}
             >

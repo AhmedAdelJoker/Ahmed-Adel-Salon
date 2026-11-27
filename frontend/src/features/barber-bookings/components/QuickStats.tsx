@@ -11,7 +11,7 @@ export const QuickStats = ({ appointments }: QuickStatsProps) => {
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
       <PremiumCard className="p-3" delay={0}>
         <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+          <div className="h-8 w-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center">
             <Calendar size={14} />
           </div>
           <div>

@@ -63,7 +63,7 @@ export default function MobileNav() {
                 className={cn(
                   "flex flex-col items-center justify-center gap-1 rounded-xl py-2 transition-all",
                   isActive
-                    ? "bg-primary-soft text-primary"
+                    ? "bg-accent-soft text-accent"
                     : "text-content-secondary hover:bg-sunken",
                 )}
               >

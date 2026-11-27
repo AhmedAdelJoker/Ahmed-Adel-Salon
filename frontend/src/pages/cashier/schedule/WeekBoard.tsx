@@ -107,7 +107,7 @@ const WeekBoard = memo(function WeekBoard({
               <div className="text-center space-y-0.5">
                 <p
                   className={cn(
-                    "text-[11px] font-black uppercase tracking-widest",
+                    "text-[11px] font-black",
                     isToday ? "text-accent" : "text-content-secondary",
                   )}
                 >

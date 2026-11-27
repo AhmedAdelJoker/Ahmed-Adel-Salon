@@ -48,7 +48,7 @@ export function EmployeeCardHeader({
           </h3>
           <Badge
             className={cn(
-              "mt-0.5 rounded-md px-2 py-0.5 text-[8px] font-black uppercase tracking-wider sm:text-[9px]",
+              "mt-0.5 rounded-md px-2 py-0.5 text-[8px] font-black sm:text-[9px]",
               aiInfo.bgColor,
               aiInfo.color,
             )}

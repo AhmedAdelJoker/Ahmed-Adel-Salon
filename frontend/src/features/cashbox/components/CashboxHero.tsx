@@ -72,7 +72,7 @@ export function CashboxHero({ summary, drawer, trend, loading = false, lastUpdat
             <>
               <div className="mt-5 flex flex-wrap items-end gap-6">
                 <div>
-                  <p className="mb-1 text-[12px] font-bold uppercase tracking-widest text-[var(--content-tertiary)]">
+                  <p className="mb-1 text-[12px] font-bold text-[var(--content-tertiary)]">
                     {t("cashbox.mockTotalBalance")}
                   </p>
                   <p className="cb-number text-5xl font-bold tracking-tight text-[var(--content-primary)]" dir="ltr">

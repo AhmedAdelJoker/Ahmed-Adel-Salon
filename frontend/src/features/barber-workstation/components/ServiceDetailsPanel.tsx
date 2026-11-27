@@ -45,7 +45,7 @@ export const ServiceDetailsPanel = ({
       {/* Service Steps */}
       <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
         <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
-          <Zap size={16} className="text-primary" /> خطوات الخدمة
+          <Zap size={16} className="text-accent" /> خطوات الخدمة
         </h3>
         <div className="space-y-3">
           {[
@@ -68,7 +68,7 @@ export const ServiceDetailsPanel = ({
                   i < 2
                     ? "bg-success/10 text-success"
                     : i === 2
-                      ? "bg-primary/10 text-primary"
+                      ? "bg-accent/10 text-accent"
                       : "bg-sunken text-content-secondary",
                 )}
               >
@@ -95,7 +95,7 @@ export const ServiceDetailsPanel = ({
           value={serviceNotes}
           onChange={(e) => setServiceNotes(e.target.value)}
           placeholder="اكتب ملاحظاتك هنا... (الحساسية، التفضيلات، تعليمات خاصة...)"
-          className="h-28 rounded-xl border border-line bg-sunken focus:border-primary focus:ring-2 focus:ring-primary/20"
+          className="h-28 rounded-xl border border-line bg-sunken focus:border-accent focus:ring-2 focus:ring-accent/20"
         />
       </div>
 

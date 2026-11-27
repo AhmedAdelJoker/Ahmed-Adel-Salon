@@ -87,7 +87,7 @@ export function ExpensesToolbar({
       {/* Ledger header */}
       <div className="flex flex-col gap-4 border-b border-line/60 bg-sunken/30 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-primary-foreground">
             <ScrollText size={16} />
           </div>
           <div>
@@ -108,7 +108,7 @@ export function ExpensesToolbar({
                 aria-pressed={active}
                 className={cn(
                   "h-8 rounded-lg px-3 text-[10px] font-black transition-all",
-                  active ? "bg-primary text-primary-foreground shadow-sm" : "text-content-secondary hover:bg-muted/40 hover:text-content",
+                  active ? "bg-accent text-primary-foreground shadow-sm" : "text-content-secondary hover:bg-muted/40 hover:text-content",
                 )}
               >
                 {range.label}
@@ -128,7 +128,7 @@ export function ExpensesToolbar({
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={t("expenses.searchPlaceholder")}
               aria-label={t("expenses.searchPlaceholder")}
-              className="h-11 w-full pe-10 rounded-xl bg-sunken border-line font-bold focus:border-primary focus:ring-primary/10 text-sm"
+              className="h-11 w-full pe-10 rounded-xl bg-sunken border-line font-bold focus:border-accent focus:ring-accent/10 text-sm"
             />
             {searchTerm && (
               <button type="button" onClick={() => setSearchTerm("")} aria-label={t("expenses.clearSearch")} className="absolute start-2 top-1/2 -translate-y-1/2 h-7 w-7 rounded-lg bg-raised border border-line flex items-center justify-center">

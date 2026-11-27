@@ -129,7 +129,7 @@ export function ImagePicker({
                 variant="ghost"
                 size="icon"
                 aria-label="إزالة الصورة"
-                className="h-9 w-9 rounded-xl text-content-secondary hover:text-rose-500"
+                className="h-9 w-9 rounded-xl text-content-secondary hover:text-danger"
                 onClick={() => {
                   onChange("");
                   setFailed(false);

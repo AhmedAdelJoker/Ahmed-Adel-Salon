@@ -17,7 +17,7 @@ export default function CustomerKpis({
           label={t("stats.total")}
           value={stats.total || ""}
           icon={Users}
-          color="bg-primary"
+          color="bg-accent"
         />
         <CustomerKpi
           label={t("stats.vip")}

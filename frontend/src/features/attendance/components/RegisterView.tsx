@@ -198,7 +198,7 @@ export default function RegisterView({
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <section className="rounded-2xl border border-line bg-raised p-4 shadow-sm sm:p-5">
           <div className="mb-4 flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent/10 text-accent">
               <UserCheck size={20} />
             </div>
             <div>
@@ -336,7 +336,7 @@ export default function RegisterView({
 
           <div className="mt-5 border-t border-line pt-5">
             <div className="mb-3 flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-700">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-success-bg text-success">
                 <FileSpreadsheet size={20} />
               </div>
               <div>

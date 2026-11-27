@@ -209,13 +209,13 @@ function AvgNet({ insights }: { insights: CashboxInsightsPayload }) {
     <div className="flex h-full flex-col justify-between gap-3">
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-inset)] p-3">
-          <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--content-tertiary)]">{t("cashbox.mockInsightAvg")}</p>
+          <p className="text-[12px] font-bold text-[var(--content-tertiary)]">{t("cashbox.mockInsightAvg")}</p>
           <p dir="ltr" className={cn("cb-number mt-0.5 text-base font-bold", avgPositive ? "text-success-content" : "text-danger-content")}>
             {avgPositive ? "+" : ""}{formatCurrency(insights.avg_daily_net)}
           </p>
         </div>
         <div className="rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-inset)] p-3">
-          <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--content-tertiary)]">{t("cashbox.netAll")}</p>
+          <p className="text-[12px] font-bold text-[var(--content-tertiary)]">{t("cashbox.netAll")}</p>
           <p dir="ltr" className={cn("cb-number mt-0.5 text-base font-bold", positive ? "text-success-content" : "text-danger-content")}>
             {positive ? "+" : ""}{formatCurrency(insights.net)}
           </p>
@@ -235,7 +235,7 @@ function AvgNet({ insights }: { insights: CashboxInsightsPayload }) {
           <span className="text-[12px] font-bold tabular-nums text-[var(--content-primary)]">{worstLabel}</span>
         </div>
       </div>
-      <p className="text-center text-[12px] font-bold uppercase tracking-wider text-[var(--content-tertiary)]">
+      <p className="text-center text-[12px] font-bold text-[var(--content-tertiary)]">
         {t("cashbox.insightsMovesIn")}: {insights.moves_in} · {t("cashbox.insightsMovesOut")}: {insights.moves_out}
       </p>
     </div>

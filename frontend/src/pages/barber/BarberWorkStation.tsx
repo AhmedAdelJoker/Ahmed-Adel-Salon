@@ -68,8 +68,8 @@ const BarberWorkStation = () => {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center animate-pulse">
-            <Scissors size={32} className="text-primary" />
+          <div className="h-16 w-16 rounded-full bg-accent/10 flex items-center justify-center animate-pulse">
+            <Scissors size={32} className="text-accent" />
           </div>
           <p className="text-content-secondary font-bold">جاري تحميل محطة العمل...</p>
         </div>
@@ -95,7 +95,7 @@ const BarberWorkStation = () => {
     if (loading) {
       return (
         <div className="min-h-screen flex items-center justify-center">
-          <div className="animate-spin text-primary">
+          <div className="animate-spin text-accent">
             <Clock size={48} />
           </div>
         </div>
@@ -128,9 +128,9 @@ const BarberWorkStation = () => {
                 <Button
                   key={apt.id}
                   onClick={() => setSearchParams({ appointmentId: apt.id })}
-                  className="w-full h-16 rounded-xl bg-white border border-line hover:border-primary hover:shadow-md transition-all text-right px-6 flex items-center gap-4"
+                  className="w-full h-16 rounded-xl bg-white border border-line hover:border-accent hover:shadow-md transition-all text-right px-6 flex items-center gap-4"
                 >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10 text-accent">
                     <Clock size={20} />
                   </div>
                   <div className="flex-1 text-right">
@@ -159,7 +159,7 @@ const BarberWorkStation = () => {
                     </Badge>
                     <ArrowLeft
                       size={20}
-                      className="text-content-secondary hover:text-primary transition-colors"
+                      className="text-content-secondary hover:text-accent transition-colors"
                     />
                   </div>
                 </Button>
@@ -231,7 +231,7 @@ onComplete={() => setShowCompleteDialog(true)}
           </DialogHeader>
           <div className="p-5 space-y-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+              <label className="text-[10px] font-black text-content-secondary">
                 البشكيرش (اختياري)
               </label>
               <Input

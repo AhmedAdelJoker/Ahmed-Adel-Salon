@@ -334,14 +334,14 @@ export default function ReceptionBoard() {
           onNewClient={() => setIsFastClientModalOpen(true)}
         />
         <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-6 sm:p-12">
-          <div className="w-16 h-16 rounded-full bg-rose-500/10 flex items-center justify-center mx-auto mb-4">
+          <div className="w-16 h-16 rounded-full bg-danger-bg flex items-center justify-center mx-auto mb-4">
             <span className="text-3xl">⚠️</span>
           </div>
           <h2 className="text-xl font-black text-content mb-2">{t("board.error_title")}</h2>
           <p className="text-content-secondary mb-6 max-w-sm">{t("board.error_message")}</p>
           <button
             onClick={refresh}
-            className="px-6 py-3 rounded-xl font-black bg-primary text-white hover:bg-accent-strong transition-all shadow-lg shadow-primary/20"
+            className="px-6 py-3 rounded-xl font-black bg-accent text-white hover:bg-accent-strong transition-all shadow-lg shadow-accent/20"
           >
             {t("board.error_retry")}
           </button>

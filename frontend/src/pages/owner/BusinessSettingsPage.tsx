@@ -290,7 +290,7 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
           <button
             key={tab.id}
             onClick={() => setActiveMainTab(tab.id)}
-            className={`flex items-center gap-2 px-6 py-3 rounded-xl text-[10px] font-black transition-all uppercase tracking-widest ${
+            className={`flex items-center gap-2 px-6 py-3 rounded-xl text-[10px] font-black transition-all ${
               activeMainTab === tab.id
                 ? "bg-raised text-accent shadow-sm border border-line"
                 : "text-content-secondary hover:text-content"
@@ -346,7 +346,7 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
             />
 
             <PremiumCard wrapperClassName="md:col-span-2 min-w-0">
-              <h4 className="text-xs font-black uppercase tracking-widest mb-4">
+              <h4 className="text-xs font-black mb-4">
                 {t("businessSettings.domainTitle")}
               </h4>
               <div className="flex flex-col md:flex-row gap-4 items-center">

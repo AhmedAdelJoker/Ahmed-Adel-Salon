@@ -28,7 +28,7 @@ export default function DonePanel({
         >
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+              <div className="w-10 h-10 rounded-xl bg-success-bg flex items-center justify-center text-success">
                 <CheckCircle2 size={18} />
               </div>
               <div>
@@ -40,7 +40,7 @@ export default function DonePanel({
                 </p>
               </div>
             </div>
-            <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-none font-black rounded-lg px-3 py-1">
+            <Badge className="bg-success-bg text-success border-none font-black rounded-lg px-3 py-1">
               {formatCurrency(revenue)}
             </Badge>
           </div>

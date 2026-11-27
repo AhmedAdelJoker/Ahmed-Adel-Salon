@@ -102,7 +102,7 @@ function LockedMonthsStrip() {
   if (!months.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-[1.25rem] border border-line bg-raised px-4 py-2.5 shadow-soft">
-      <span className="text-[10px] font-black uppercase tracking-widest text-content-tertiary">
+      <span className="text-[10px] font-black text-content-tertiary">
         {t("expensesArch.lockedMonths")}
       </span>
       {months.map((m) => (
@@ -299,7 +299,7 @@ export default function ExpensesArchive() {
             className={
               "h-10 flex-1 rounded-xl px-5 text-xs font-black transition-all sm:flex-none " +
               (viewMode === mode
-                ? "bg-primary text-primary-foreground shadow-sm"
+                ? "bg-accent text-primary-foreground shadow-sm"
                 : "text-content-secondary hover:bg-sunken hover:text-content")
             }
           >
@@ -321,7 +321,7 @@ export default function ExpensesArchive() {
       ) : (
         <>
       {/* Year hero — branded band with totals */}
-      <div className="relative overflow-hidden rounded-[1.75rem] border border-primary/25 bg-gradient-to-br from-primary-strong via-primary to-primary-strong p-5 text-white shadow-premium sm:p-6">
+      <div className="relative overflow-hidden rounded-[1.75rem] border border-accent/25 bg-gradient-to-br from-accent-strong via-accent to-accent-strong p-5 text-white shadow-premium sm:p-6">
         <div aria-hidden="true" className="pointer-events-none absolute -top-28 start-[-12%] h-72 w-72 rounded-full bg-white/10 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.4) 1px, transparent 0)", backgroundSize: "20px 20px" }} />
         <div className="relative flex flex-wrap items-center justify-between gap-3">
@@ -347,7 +347,7 @@ export default function ExpensesArchive() {
       <PremiumCard noPadding className="overflow-hidden" animate={false}>
         <div className="p-5 sm:p-6 space-y-5">
           <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><Filter size={14} /></div>
+            <div className="h-8 w-8 rounded-xl bg-accent/10 text-accent flex items-center justify-center"><Filter size={14} /></div>
             <div>
               <h3 className="text-sm font-black">{t("expensesArch.filterTitle")}</h3>
               <p className="text-[11px] font-bold text-content-secondary">{t("expensesArch.filterSubtitle")}</p>
@@ -395,7 +395,7 @@ export default function ExpensesArchive() {
           </div>
 
           {filters.start_date && filters.end_date && filters.start_date > filters.end_date && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-black text-amber-800">{t("expensesArch.invalidDateRange")}</div>
+            <div className="rounded-xl border border-warning-line bg-warning px-3 py-2 text-xs font-black text-warning">{t("expensesArch.invalidDateRange")}</div>
           )}
 
           <div className="flex items-center gap-2 text-[11px] font-bold text-content-secondary">
@@ -410,7 +410,7 @@ export default function ExpensesArchive() {
       {categoryBreakdown.length > 0 && (
         <div className="rounded-[1.5rem] border border-line bg-raised p-4 shadow-soft">
           <div className="flex items-center gap-2 text-xs font-black text-content">
-            <Filter size={14} className="text-primary" /> {t("expensesArch.mixTitle")}
+            <Filter size={14} className="text-accent" /> {t("expensesArch.mixTitle")}
             <span className="text-[10px] font-bold text-content-tertiary">{t("expensesArch.mixHint")}</span>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -452,17 +452,17 @@ export default function ExpensesArchive() {
               <table className="w-full text-start">
                 <thead className="sticky top-0 z-10 bg-sunken/70 backdrop-blur border-b border-line">
                   <tr>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">
+                    <th className="px-6 py-4 text-[10px] font-black text-content-secondary">
                       <button onClick={() => toggleSort("date")} className="flex items-center gap-1">{t("expensesArch.sortDate")} {filters.sortBy === "date" ? (filters.sortDir === "asc" ? "↑" : "↓") : ""}</button>
                     </th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("expensesArch.thExpense")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("expensesArch.thCategory")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">
+                    <th className="px-6 py-4 text-[10px] font-black text-content-secondary">{t("expensesArch.thExpense")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black text-content-secondary">{t("expensesArch.thCategory")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black text-content-secondary">
                       <button onClick={() => toggleSort("amount")} className="flex items-center gap-1">{t("expensesArch.sortAmount")} {filters.sortBy === "amount" ? (filters.sortDir === "asc" ? "↑" : "↓") : ""}</button>
                     </th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("expensesArch.thPayment")}</th>
-                    <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("expensesArch.thStatus")}</th>
-                    <th className="px-6 py-4 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary print:hidden">{t("expensesArch.thView")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black text-content-secondary">{t("expensesArch.thPayment")}</th>
+                    <th className="px-6 py-4 text-[10px] font-black text-content-secondary">{t("expensesArch.thStatus")}</th>
+                    <th className="px-6 py-4 text-center text-[10px] font-black text-content-secondary print:hidden">{t("expensesArch.thView")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/40">
@@ -609,13 +609,13 @@ export default function ExpensesArchive() {
                 <Wallet size={14} className="text-content-secondary" />
                 <span className="text-xs font-bold text-content-secondary">{t("expensesArch.detailLinkedTx")}</span>
                 <span className="font-black text-xs">EXP-{String(detailItem.id)}</span>
-                <button onClick={() => navigate("/owner/cashbox")} className="me-auto text-xs font-black text-primary hover:underline">{t("expensesArch.detailViewInCashbox")}</button>
+                <button onClick={() => navigate("/owner/cashbox")} className="me-auto text-xs font-black text-accent hover:underline">{t("expensesArch.detailViewInCashbox")}</button>
               </div>
 
               {detailItem.internal_notes && String(detailItem.internal_notes).trim() ? (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                  <div className="text-[10px] font-black text-amber-700 uppercase flex items-center gap-1"><ShieldCheck size={12} /> {t("expensesArch.detailInternalNotes")}</div>
-                  <p className="text-sm font-bold leading-relaxed text-amber-900 whitespace-pre-wrap mt-1">{String(detailItem.internal_notes)}</p>
+                <div className="rounded-2xl border border-warning-line bg-warning p-4">
+                  <div className="text-[10px] font-black text-warning uppercase flex items-center gap-1"><ShieldCheck size={12} /> {t("expensesArch.detailInternalNotes")}</div>
+                  <p className="text-sm font-bold leading-relaxed text-warning whitespace-pre-wrap mt-1">{String(detailItem.internal_notes)}</p>
                 </div>
               ) : null}
 
@@ -634,5 +634,5 @@ export default function ExpensesArchive() {
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="space-y-2"><label className="me-1 text-[11px] font-black uppercase tracking-widest text-content-secondary">{label}</label>{children}</div>;
+  return <div className="space-y-2"><label className="me-1 text-[11px] font-black text-content-secondary">{label}</label>{children}</div>;
 }

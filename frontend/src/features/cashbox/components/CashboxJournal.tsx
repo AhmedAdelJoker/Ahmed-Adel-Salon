@@ -94,7 +94,7 @@ export function CashboxJournal({ rows, onView, onPrint }: Props) {
       <div role="region" aria-label={t("cashbox.journalTitle")} tabIndex={0} className="premium-table custom-scrollbar hidden max-h-[70vh] overflow-auto lg:block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/50">
         <table className="w-full min-w-[1180px] border-collapse text-start">
           <thead className="sticky top-0 z-10">
-            <tr className="border-b border-line bg-sunken/70 text-[11px] font-bold uppercase tracking-wider text-content-secondary">
+            <tr className="border-b border-line bg-sunken/70 text-[11px] font-bold text-content-secondary">
               <th scope="col" className="px-3 py-3 text-start">{t("cashbox.mockColMovement")}</th>
               <th scope="col" className="px-3 py-3 text-start">{t("cashbox.auditReason")}</th>
               <th scope="col" className="px-3 py-3 text-start">{t("cashbox.mockColMethod")}</th>

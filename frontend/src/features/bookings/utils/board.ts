@@ -99,8 +99,8 @@ export const statusConfig = (status) => {
       CONFIRMED: {
         label: "status.CONFIRMED",
         variant: "warning",
-        color: "text-amber-600 dark:text-amber-400",
-        bg: "bg-amber-500/10 border-amber-500/20",
+        color: "text-warning",
+        bg: "bg-warning-bg border-warning-line",
       },
       ACTIVE_BOARD: {
         label: "status.ACTIVE_BOARD",
@@ -111,14 +111,14 @@ export const statusConfig = (status) => {
       DONE: {
         label: "status.DONE",
         variant: "success",
-        color: "text-emerald-600 dark:text-emerald-400",
-        bg: "bg-emerald-500/10 border-emerald-500/20",
+        color: "text-success",
+        bg: "bg-success-bg border-success-line",
       },
       CANCELLED: {
         label: "status.CANCELLED",
         variant: "danger",
-        color: "text-rose-600 dark:text-rose-400",
-        bg: "bg-rose-500/10 border-rose-500/20",
+        color: "text-danger",
+        bg: "bg-danger-bg border-danger-line",
       },
     }[normalized] || {
       label: normalized,

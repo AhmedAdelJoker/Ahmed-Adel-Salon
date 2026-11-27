@@ -65,7 +65,7 @@ export default function ReceptionActionDialogs({
         <DialogContent className="sm:max-w-[420px] bg-raised border-none text-content rounded-[2rem] shadow-premium">
           <DialogHeader>
             <DialogTitle className="text-xl font-black flex items-center gap-2">
-              <AlertCircle size={20} className="text-rose-500" />
+              <AlertCircle size={20} className="text-danger" />
               {t("dialogs.cancel_title")}
             </DialogTitle>
             <DialogDescription className="text-content-secondary font-bold">

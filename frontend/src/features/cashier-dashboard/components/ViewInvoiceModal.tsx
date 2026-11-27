@@ -58,7 +58,7 @@ export function ViewInvoiceModal({
           <div className="space-y-6">
             <div className="grid grid-cols-3 gap-4">
               <div className="rounded-xl bg-sunken p-4 border border-line">
-                <p className="text-[9px] font-bold text-content-secondary uppercase tracking-widest mb-1">
+                <p className="text-[9px] font-bold text-content-secondary mb-1">
                   العميل
                 </p>
                 <p className="font-black text-content">
@@ -66,7 +66,7 @@ export function ViewInvoiceModal({
                 </p>
               </div>
               <div className="rounded-xl bg-sunken p-4 border border-line">
-                <p className="text-[9px] font-bold text-content-secondary uppercase tracking-widest mb-1">
+                <p className="text-[9px] font-bold text-content-secondary mb-1">
                   وسيلة الدفع
                 </p>
                 <p className="font-black text-content">
@@ -76,10 +76,10 @@ export function ViewInvoiceModal({
                 </p>
               </div>
               <div className="rounded-xl bg-sunken p-4 border border-line">
-                <p className="text-[9px] font-bold text-content-secondary uppercase tracking-widest mb-1">
+                <p className="text-[9px] font-bold text-content-secondary mb-1">
                   الإجمالي
                 </p>
-                <p className="text-xl font-black text-primary tabular-nums">
+                <p className="text-xl font-black text-accent tabular-nums">
                   {formatCurrency(viewInvoice.data.total_amount)}
                 </p>
                 {Number(viewInvoice.data.tax_amount || 0) > 0 && (

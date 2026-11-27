@@ -116,7 +116,7 @@ export default function CommandPalette() {
 
         <div className="overflow-hidden rounded-premium border border-line bg-raised shadow-premium">
           <div className="flex items-center gap-3 border-b border-line px-5 py-4">
-            <Search size={18} className="text-primary" />
+            <Search size={18} className="text-accent" />
             <input
               autoFocus
               aria-label={t("ui.searchLabel")}
@@ -134,7 +134,7 @@ export default function CommandPalette() {
             {filteredLinks.length ? (
               groupedLinks.map((group) => (
                 <section key={group.category} className="mb-2 last:mb-0">
-                  <div className="mb-1 px-3 text-[10px] font-bold uppercase tracking-widest text-content-secondary/60">
+                  <div className="mb-1 px-3 text-[10px] font-bold text-content-secondary/60">
                     {group.label}
                   </div>
                   <div className="space-y-0.5">
@@ -148,7 +148,7 @@ export default function CommandPalette() {
                           className="group flex w-full items-center justify-between rounded-lg px-3 py-2 text-start transition hover:bg-sunken"
                         >
                           <div className="flex items-center gap-3">
-                            <div className="flex h-8 w-8 items-center justify-center rounded bg-sunken text-content-secondary group-hover:text-primary">
+                            <div className="flex h-8 w-8 items-center justify-center rounded bg-sunken text-content-secondary group-hover:text-accent">
                               <Icon size={16} />
                             </div>
                             <div className="text-start">

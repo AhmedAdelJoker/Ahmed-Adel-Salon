@@ -43,7 +43,7 @@ export function ShiftDetailTable({
     <div className="overflow-x-auto rounded-2xl border border-line">
       <table className="w-full min-w-[44rem] text-sm" role="table">
         <caption className="sr-only">{labels.shiftDetailsTitle}</caption>
-        <thead className="bg-inset text-label-sm font-bold uppercase tracking-widest text-content-tertiary">
+        <thead className="bg-inset text-label-sm font-bold text-content-tertiary">
           <tr>
             <th scope="col" className="px-3 py-2.5 text-start">{labels.employee}</th>
             <th scope="col" className="px-3 py-2.5 text-start">{labels.openedAt}</th>

@@ -12,7 +12,7 @@ export const ReceiptPreview = ({ cart }: ReceiptPreviewProps) => {
 
   return (
     <div className="px-4 py-2 border-t border-line/30 bg-indigo-50/30 dark:bg-indigo-900/10">
-      <div className="text-[9px] font-black text-indigo-500 uppercase tracking-widest mb-1 flex items-center gap-1">
+      <div className="text-[9px] font-black text-indigo-500 mb-1 flex items-center gap-1">
         <div className="w-1 h-1 rounded-full bg-indigo-500" />{" "}
         {t("receipt.preview_label")}
       </div>

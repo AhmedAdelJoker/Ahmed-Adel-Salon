@@ -72,8 +72,8 @@ export function ProductFormModal({
       <DialogContent className="max-w-2xl rounded-2xl border-line bg-raised p-0 shadow-premium sm:max-w-3xl">
         <DialogHeader className="border-b border-line/40 p-4 pb-3 sm:p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 sm:h-10 sm:w-10 sm:rounded-xl">
-              <Box size={16} className="text-primary" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 sm:h-10 sm:w-10 sm:rounded-xl">
+              <Box size={16} className="text-accent" />
             </div>
             <div>
               <DialogTitle className="text-base font-black sm:text-lg">
@@ -149,7 +149,7 @@ export function ProductFormModal({
             <div className="relative">
               <Input type="number" value={formData.weight} onChange={(e) => setFormData((p) => ({ ...p, weight: e.target.value }))} className="h-10 rounded-xl border-line bg-sunken font-bold sm:h-12" disabled={weightLocked} aria-disabled={weightLocked} />
               {weightLocked && (
-                <p className="mt-1 flex items-center gap-1 text-[8px] font-bold text-amber-600">
+                <p className="mt-1 flex items-center gap-1 text-[8px] font-bold text-warning">
                   🔒 {t("inventory.modal.packLockedHint")}
                 </p>
               )}

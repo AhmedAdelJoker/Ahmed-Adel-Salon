@@ -80,14 +80,14 @@ export function UsersViewContent({
                           name={user.full_name || user.username}
                           role={undefined}
                           size="xl"
-                          className="border-2 border-soft group-hover:border-primary/20 transition-colors shrink-0"
+                          className="border-2 border-soft group-hover:border-accent/20 transition-colors shrink-0"
                         />
                         <div className="min-w-0">
-                          <h3 className="text-lg font-black text-content leading-tight mb-1 group-hover:text-primary transition-colors truncate">
+                          <h3 className="text-lg font-black text-content leading-tight mb-1 group-hover:text-accent transition-colors truncate">
                             {user.full_name || user.username}
                           </h3>
                           <p
-                            className="text-[10px] font-black text-content-secondary uppercase tracking-widest truncate"
+                            className="text-[10px] font-black text-content-secondary truncate"
                             dir="ltr"
                           >
                             @{user.username}
@@ -97,7 +97,7 @@ export function UsersViewContent({
                       <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={() => onEdit(user)}
-                          className="h-8 w-8 rounded-lg bg-sunken border border-line text-content-secondary hover:text-primary hover:bg-primary/10 hover:border-primary/20 flex items-center justify-center transition-all"
+                          className="h-8 w-8 rounded-lg bg-sunken border border-line text-content-secondary hover:text-accent hover:bg-accent/10 hover:border-accent/20 flex items-center justify-center transition-all"
                           aria-label={`تعديل ${user.username}`}
                         >
                           <Edit3 size={14} />
@@ -132,13 +132,13 @@ export function UsersViewContent({
                         </span>
                         <div className="flex items-center gap-2">
                           {user.is_active ? (
-                            <span className="flex items-center gap-1.5 text-[10px] font-black text-emerald-600 uppercase">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />{" "}
+                            <span className="flex items-center gap-1.5 text-[10px] font-black text-success uppercase">
+                              <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />{" "}
                               مصرح له
                             </span>
                           ) : (
-                            <span className="flex items-center gap-1.5 text-[10px] font-black text-rose-600 uppercase">
-                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />{" "}
+                            <span className="flex items-center gap-1.5 text-[10px] font-black text-danger uppercase">
+                              <span className="w-1.5 h-1.5 rounded-full bg-danger" />{" "}
                               معلق
                             </span>
                           )}
@@ -150,7 +150,7 @@ export function UsersViewContent({
                   <div className="p-4 bg-sunken/30 border-t border-line/40 mt-auto">
                     <Button
                       onClick={() => onOpenPerms(user)}
-                      className="w-full h-10 rounded-xl font-black text-[10px] uppercase tracking-widest bg-white border border-line hover:bg-primary hover:text-white hover:border-primary transition-all shadow-sm"
+                      className="w-full h-10 rounded-xl font-black text-[10px] bg-white border border-line hover:bg-accent hover:text-white hover:border-accent transition-all shadow-sm"
                     >
                       <Shield size={14} className="ms-2" /> تعديل بروتوكول
                       الصلاحيات
@@ -167,19 +167,19 @@ export function UsersViewContent({
             <table className="w-full text-right">
               <thead>
                 <tr className="bg-sunken/30">
-                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary uppercase tracking-widest border-b border-line/50">
+                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary border-b border-line/50">
                     الموظف
                   </th>
-                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary uppercase tracking-widest border-b border-line/50 text-center">
+                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary border-b border-line/50 text-center">
                     اسم المستخدم
                   </th>
-                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary uppercase tracking-widest border-b border-line/50 text-center">
+                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary border-b border-line/50 text-center">
                     الرتبة
                   </th>
-                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary uppercase tracking-widest border-b border-line/50 text-center">
+                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary border-b border-line/50 text-center">
                     حالة النظام
                   </th>
-                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary uppercase tracking-widest border-b border-line/50 text-center">
+                  <th className="px-8 py-5 text-[10px] font-black text-content-secondary border-b border-line/50 text-center">
                     الإجراءات
                   </th>
                 </tr>
@@ -223,13 +223,13 @@ export function UsersViewContent({
                     <td className="px-8 py-5 text-center">
                       <div className="inline-flex items-center justify-center">
                         {user.is_active ? (
-                          <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-emerald-50 text-emerald-600 font-black text-[9px] border border-emerald-100">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />{" "}
+                          <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-success text-success font-black text-[9px] border border-success-line">
+                            <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />{" "}
                             نشط
                           </div>
                         ) : (
-                          <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-rose-50 text-rose-600 font-black text-[9px] border border-rose-100">
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />{" "}
+                          <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-danger text-danger font-black text-[9px] border border-danger-line">
+                            <span className="w-1.5 h-1.5 rounded-full bg-danger" />{" "}
                             موقوف
                           </div>
                         )}
@@ -239,20 +239,20 @@ export function UsersViewContent({
                       <div className="flex items-center justify-center gap-2">
                         <button
                           onClick={() => onEdit(user)}
-                          className="h-9 w-9 rounded-xl bg-white border border-line text-content-secondary hover:text-primary hover:border-primary transition-all flex items-center justify-center shadow-sm"
+                          className="h-9 w-9 rounded-xl bg-white border border-line text-content-secondary hover:text-accent hover:border-accent transition-all flex items-center justify-center shadow-sm"
                         >
                           <Edit3 size={16} />
                         </button>
                         <button
                           onClick={() => onOpenPerms(user)}
-                          className="h-9 w-9 rounded-xl bg-white border border-line text-content-secondary hover:text-primary hover:border-primary transition-all flex items-center justify-center shadow-sm"
+                          className="h-9 w-9 rounded-xl bg-white border border-line text-content-secondary hover:text-accent hover:border-accent transition-all flex items-center justify-center shadow-sm"
                         >
                           <Shield size={16} />
                         </button>
                         {user.role !== "OWNER" && (
                           <button
                             onClick={() => onDeleteRequest(user.id)}
-                            className="h-9 w-9 rounded-xl bg-white border border-line text-content-secondary hover:text-rose-600 hover:border-rose-600 transition-all flex items-center justify-center shadow-sm"
+                            className="h-9 w-9 rounded-xl bg-white border border-line text-content-secondary hover:text-danger hover:border-danger-line transition-all flex items-center justify-center shadow-sm"
                           >
                             <Trash2 size={16} />
                           </button>

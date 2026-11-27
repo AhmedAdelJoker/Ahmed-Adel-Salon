@@ -1,7 +1,7 @@
 import { Users, Receipt, Wallet, Clock } from "lucide-react";
 
 export const LINK_COLORS: Record<string, string> = {
-  primary: "bg-primary text-white",
+  primary: "bg-accent text-white",
   success: "bg-success text-white",
   warning: "bg-warning text-white",
   info: "bg-info text-white",

@@ -118,7 +118,7 @@ export default function AccountantDashboard() {
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-accent">
           <PieChartIcon className="h-10 w-10 animate-pulse" />
-          <p className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
+          <p className="text-[10px] font-black text-content-secondary">
             جاري تحليل المؤشرات المالية...
           </p>
         </div>
@@ -176,7 +176,7 @@ export default function AccountantDashboard() {
           <div className="p-6 sm:p-8">
             <h3 className="flex items-center gap-3 text-xl font-black tracking-tight">
               منحنى النمو المالي{" "}
-              <TrendingUp size={20} className="text-emerald-500" />
+              <TrendingUp size={20} className="text-success" />
             </h3>
             <p className="mt-1 text-xs font-bold text-content-secondary">
               مقارنة الإيرادات اليومية والاتجاه العام للسيولة.
@@ -288,7 +288,7 @@ export default function AccountantDashboard() {
               </div>
               <Badge
                 variant="default"
-                className="text-[9px] font-black uppercase tracking-widest"
+                className="text-[9px] font-black"
               >
                 تنبيه ذكي
               </Badge>
@@ -300,7 +300,7 @@ export default function AccountantDashboard() {
             <Button
               variant="outline"
               onClick={() => navigate("/expenses")}
-              className="mt-8 w-full text-[10px] font-black uppercase tracking-widest h-12 rounded-xl"
+              className="mt-8 w-full text-[10px] font-black h-12 rounded-xl"
             >
               مراجعة المصروفات <TrendingDown size={16} className="me-2" />
             </Button>

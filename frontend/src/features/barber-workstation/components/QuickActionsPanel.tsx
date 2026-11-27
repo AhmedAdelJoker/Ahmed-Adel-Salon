@@ -63,19 +63,19 @@ export const QuickActionsPanel = ({
       {/* Quick Stats */}
       <div className="rounded-2xl border border-line bg-white p-4 shadow-soft">
         <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
-          <Target size={16} className="text-primary" /> ملخص سريع
+          <Target size={16} className="text-accent" /> ملخص سريع
         </h3>
         <div className="space-y-3">
           <div className="flex items-center justify-between p-3 rounded-xl bg-sunken/50">
             <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                <Timer size={16} className="text-primary" />
+              <div className="h-8 w-8 rounded-lg bg-accent/10 flex items-center justify-center">
+                <Timer size={16} className="text-accent" />
               </div>
               <span className="text-sm font-bold text-content">
                 مدة الخدمة
               </span>
             </div>
-            <span className="font-mono text-lg font-black text-primary">
+            <span className="font-mono text-lg font-black text-accent">
               {formatTime(elapsedTime)}
             </span>
           </div>

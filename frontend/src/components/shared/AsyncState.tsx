@@ -124,7 +124,7 @@ export function ErrorState({
       {onRetry ? (
         <button
           onClick={onRetry}
-          className="focus-ring inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-black text-inverse hover:bg-primary-strong transition-colors touch-target"
+          className="focus-ring inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-black text-inverse hover:bg-accent-strong transition-colors touch-target"
         >
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
           {retryLabel}

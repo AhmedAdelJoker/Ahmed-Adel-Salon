@@ -54,19 +54,19 @@ export default function PermissionsMatrix({
         <table className="w-full text-right">
           <thead>
             <tr className="border-b border-line bg-sunken/50">
-              <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-content-secondary">
+              <th className="px-8 py-5 text-[10px] font-black text-content-secondary">
                 المسؤول المعتمد
               </th>
-              <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-content-secondary">
+              <th className="px-8 py-5 text-[10px] font-black text-content-secondary">
                 اسم الدخول
               </th>
-              <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-content-secondary text-center">
+              <th className="px-8 py-5 text-[10px] font-black text-content-secondary text-center">
                 المستوى الأمني
               </th>
-              <th className="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-content-secondary text-center">
+              <th className="px-8 py-5 text-[10px] font-black text-content-secondary text-center">
                 حالة الحساب
               </th>
-              <th className="px-8 py-5 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary">
+              <th className="px-8 py-5 text-center text-[10px] font-black text-content-secondary">
                 الإجراءات
               </th>
             </tr>
@@ -83,7 +83,7 @@ export default function PermissionsMatrix({
                       <div className="text-base font-black text-content leading-none group-hover:text-accent transition-colors">
                         {user.fullName}
                       </div>
-                      <div className="text-[10px] font-bold text-content-secondary uppercase tracking-widest">
+                      <div className="text-[10px] font-bold text-content-secondary">
                         معرف: #SEC-{user.id}
                       </div>
                     </div>
@@ -101,7 +101,7 @@ export default function PermissionsMatrix({
                           ? "info"
                           : "outline"
                     }
-                    className="h-6 px-4 rounded-lg font-black text-[9px] uppercase tracking-widest shadow-sm shadow-accent/5"
+                    className="h-6 px-4 rounded-lg font-black text-[9px] shadow-sm shadow-accent/5"
                   >
                     {user.role}
                   </Badge>
@@ -109,7 +109,7 @@ export default function PermissionsMatrix({
                 <td className="px-8 py-5 text-center">
                   <Badge
                     variant={user.status === "ACTIVE" ? "success" : "danger"}
-                    className="h-6 px-4 font-black text-[9px] uppercase tracking-widest"
+                    className="h-6 px-4 font-black text-[9px]"
                   >
                     {user.status === "ACTIVE" ? "نشط آمن" : "معلق إدارياً"}
                   </Badge>

@@ -150,13 +150,13 @@ export function CashboxTable({ rows, onView, onPrint }: Props) {
           <table className="w-full min-w-[920px] border-collapse">
             <thead className="sticky top-0 z-10">
               <tr className="border-b border-[var(--line-subtle)] cb-table-head">
-                <th scope="col" className="w-[26%] px-4 py-3.5 text-start text-[12px] font-bold uppercase tracking-wider text-[var(--content-tertiary)]">{t("cashbox.mockColMovement")}</th>
-                <th scope="col" className="w-[24%] px-4 py-3.5 text-start text-[12px] font-bold uppercase tracking-wider text-[var(--content-tertiary)]">{t("cashbox.mockColDetail")}</th>
-                <th scope="col" className="w-[10%] px-3 py-3.5 text-start text-[12px] font-bold uppercase tracking-wider text-[var(--content-tertiary)]">{t("cashbox.mockColMethod")}</th>
-                <th scope="col" className="w-[14%] px-3 py-3.5 text-start text-[12px] font-bold uppercase tracking-wider text-[var(--content-tertiary)]">{t("cashbox.mockColBalanceAfter")}</th>
-                <th scope="col" className="w-[14%] px-3 py-3.5 text-start text-[12px] font-bold uppercase tracking-wider text-[var(--content-tertiary)]">{t("cashbox.mockColTime")}</th>
-                <th scope="col" className="w-[12%] px-4 py-3.5 text-end text-[12px] font-bold uppercase tracking-wider text-[var(--content-tertiary)]">{t("cashbox.mockColAmount")}</th>
-                <th scope="col" className="w-[7%] px-2 py-3.5 text-center text-[12px] font-bold uppercase tracking-wider text-[var(--content-tertiary)]">{t("cashbox.mockColActions")}</th>
+                <th scope="col" className="w-[26%] px-4 py-3.5 text-start text-[12px] font-bold text-[var(--content-tertiary)]">{t("cashbox.mockColMovement")}</th>
+                <th scope="col" className="w-[24%] px-4 py-3.5 text-start text-[12px] font-bold text-[var(--content-tertiary)]">{t("cashbox.mockColDetail")}</th>
+                <th scope="col" className="w-[10%] px-3 py-3.5 text-start text-[12px] font-bold text-[var(--content-tertiary)]">{t("cashbox.mockColMethod")}</th>
+                <th scope="col" className="w-[14%] px-3 py-3.5 text-start text-[12px] font-bold text-[var(--content-tertiary)]">{t("cashbox.mockColBalanceAfter")}</th>
+                <th scope="col" className="w-[14%] px-3 py-3.5 text-start text-[12px] font-bold text-[var(--content-tertiary)]">{t("cashbox.mockColTime")}</th>
+                <th scope="col" className="w-[12%] px-4 py-3.5 text-end text-[12px] font-bold text-[var(--content-tertiary)]">{t("cashbox.mockColAmount")}</th>
+                <th scope="col" className="w-[7%] px-2 py-3.5 text-center text-[12px] font-bold text-[var(--content-tertiary)]">{t("cashbox.mockColActions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--line-subtle)]">

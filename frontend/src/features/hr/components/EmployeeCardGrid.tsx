@@ -247,7 +247,7 @@ export default function EmployeeCardGrid({
                       >
                         <DollarSign
                           size={15}
-                          className="ms-2.5 text-emerald-600"
+                          className="ms-2.5 text-success"
                         />
                         {t("hr.payrollSheet")}
                       </DropdownMenuItem>
@@ -274,7 +274,7 @@ export default function EmployeeCardGrid({
                       <DropdownMenuSeparator className="my-1.5" />
                       <DropdownMenuItem
                         onClick={() => onDelete(emp)}
-                        className="rounded-lg py-2.5 font-semibold text-amber-600"
+                        className="rounded-lg py-2.5 font-semibold text-warning"
                       >
                         {emp.status === "active" ? (
                           <>
@@ -290,7 +290,7 @@ export default function EmployeeCardGrid({
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => onArchive(emp)}
-                        className="rounded-lg py-2.5 font-semibold text-rose-600"
+                        className="rounded-lg py-2.5 font-semibold text-danger"
                       >
                         <Archive size={15} className="ms-2.5" />
                         {t("hr.archiveButton")}

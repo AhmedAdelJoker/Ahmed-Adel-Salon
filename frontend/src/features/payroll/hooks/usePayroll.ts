@@ -298,10 +298,10 @@ export function usePayroll() {
     const unpaid = toNumber(summary?.unpaid_total);
     const paid = toNumber(summary?.paid_total);
     return [
-      { label: t("payroll.sysHR"), icon: Users, desc: t("payroll.sysHRDesc", { count: employees.length }), color: "bg-primary", href: "/manager/hr", badge: `${employees.length}` },
-      { label: t("payroll.sysAttendance"), icon: Clock, desc: t("payroll.sysAttendanceDesc"), color: "bg-emerald-500", href: "/attendance", badge: t("payroll.recordsBadge", { count: toNumber(summary?.employees_count) || employees.length }) },
-      { label: t("payroll.sysAdvances"), icon: TrendingDown, desc: advCount ? t("payroll.sysAdvancesPending", { count: advCount }) : t("payroll.sysAdvancesNone"), color: "bg-rose-500", href: "/owner/payroll#advances", badge: `${advCount}` },
-      { label: t("payroll.sysCashbox"), icon: Wallet, desc: unpaid > 0 ? t("payroll.sysCashboxUnpaid", { amount: formatCurrency(unpaid) }) : t("payroll.sysCashboxPaid", { amount: formatCurrency(paid) }), color: "bg-amber-500", href: "/owner/cashbox", badge: unpaid > 0 ? t("payroll.remainingBadge") : t("payroll.completeBadge") },
+      { label: t("payroll.sysHR"), icon: Users, desc: t("payroll.sysHRDesc", { count: employees.length }), color: "bg-accent", href: "/manager/hr", badge: `${employees.length}` },
+      { label: t("payroll.sysAttendance"), icon: Clock, desc: t("payroll.sysAttendanceDesc"), color: "bg-success", href: "/attendance", badge: t("payroll.recordsBadge", { count: toNumber(summary?.employees_count) || employees.length }) },
+      { label: t("payroll.sysAdvances"), icon: TrendingDown, desc: advCount ? t("payroll.sysAdvancesPending", { count: advCount }) : t("payroll.sysAdvancesNone"), color: "bg-danger", href: "/owner/payroll#advances", badge: `${advCount}` },
+      { label: t("payroll.sysCashbox"), icon: Wallet, desc: unpaid > 0 ? t("payroll.sysCashboxUnpaid", { amount: formatCurrency(unpaid) }) : t("payroll.sysCashboxPaid", { amount: formatCurrency(paid) }), color: "bg-warning", href: "/owner/cashbox", badge: unpaid > 0 ? t("payroll.remainingBadge") : t("payroll.completeBadge") },
     ];
   }, [employees.length, advances.length, summary, i18n.language]);
 

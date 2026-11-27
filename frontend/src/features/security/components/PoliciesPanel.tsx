@@ -53,7 +53,7 @@ export default function PoliciesPanel({ settings, updateSetting }: PoliciesPanel
                 className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-sunken p-4  dark:bg-raised/5"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft text-primary shadow-sm border border-primary/10  ">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent shadow-sm border border-accent/10  ">
                     <Icon size={20} />
                   </div>
                   <div className="min-w-0">

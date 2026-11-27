@@ -56,7 +56,7 @@ export const REPORT_EXPORTS = [
     desc: "finRep.reportCards.ledger.desc",
     details: "finRep.reportCards.ledger.details",
     icon: History,
-    color: "text-amber-600 bg-amber-500/10",
+    color: "text-warning bg-warning-bg",
     format: "ACCOUNTING PDF",
     endpoint: "/exports/reports/daily/pdf",
     type: "pdf" as const,

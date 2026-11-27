@@ -77,7 +77,7 @@ export default function PayrollTable({
       <div className="p-4 sm:p-5 border-b border-line bg-sunken/30 flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
           <div>
-            <h2 className="text-lg font-black flex items-center gap-2">{t("payroll.tableTitle")} <Badge className="bg-primary text-white rounded-full">{filteredRows.length}</Badge></h2>
+            <h2 className="text-lg font-black flex items-center gap-2">{t("payroll.tableTitle")} <Badge className="bg-accent text-white rounded-full">{filteredRows.length}</Badge></h2>
             <p className="text-xs font-bold text-content-secondary">{t("payroll.tableHint", { sortBy: sortKey === "net" ? t("payroll.netLabel") : sortKey === "name" ? t("payroll.nameLabel") : t("payroll.baseLabel"), dir: sortDir === "desc" ? "↓" : "↑" })}</p>
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -92,10 +92,10 @@ export default function PayrollTable({
           </div>
         </div>
         {selectableRows.length > 0 && (
-          <div className="flex flex-col sm:flex-row gap-2 sm:items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 print:hidden">
+          <div className="flex flex-col sm:flex-row gap-2 sm:items-center justify-between rounded-xl border border-warning-line bg-warning px-3 py-2 print:hidden">
             <label className="flex items-center gap-2 text-sm font-black cursor-pointer">
               <button onClick={toggleSelectAll} className="h-8 w-8 rounded-lg border bg-white flex items-center justify-center">
-                {allSelected ? <CheckSquare size={16} className="text-primary" /> : <Square size={16} className="text-content-secondary" />}
+                {allSelected ? <CheckSquare size={16} className="text-accent" /> : <Square size={16} className="text-content-secondary" />}
               </button>
               {t("payroll.selectAllPayable", { count: selectableRows.length, selected: selectedIds.size })}
             </label>
@@ -104,7 +104,7 @@ export default function PayrollTable({
                 <SelectTrigger className="h-9 rounded-xl bg-white font-black text-xs w-32"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="cash">{t("payroll.tblCash")}</SelectItem><SelectItem value="card">{t("payroll.tblCard")}</SelectItem><SelectItem value="bank_transfer">{t("payroll.tblBank")}</SelectItem></SelectContent>
               </Select>
-              <Button onClick={handleBulkPay} disabled={selectedIds.size === 0 || bulkPaying} className="h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-4">
+              <Button onClick={handleBulkPay} disabled={selectedIds.size === 0 || bulkPaying} className="h-9 rounded-xl bg-success hover:bg-success text-white font-black text-xs px-4">
                 {bulkPaying ? t("payroll.bulkPayingLabel") : t("payroll.bulkPayLabel", { count: selectedIds.size })}
               </Button>
             </div>
@@ -122,7 +122,7 @@ export default function PayrollTable({
                     {allSelected ? <CheckSquare size={14} /> : <Square size={14} />}
                   </button>
                 </th>
-                <th className="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-content-secondary">
+                <th className="px-6 py-4 text-[10px] font-black text-content-secondary">
                   <button onClick={() => { if (sortKey === "name") setSortDir((d) => d === "asc" ? "desc" : "asc"); else { setSortKey("name"); setSortDir("asc"); } }} className="flex items-center gap-1">{t("payroll.tblEmployee")} {sortKey === "name" ? (sortDir === "asc" ? <ChevronUp size={12} /> : <ChevronDown size={12} />) : null}</button>
                 </th>
                 <th className="px-4 py-4 text-[10px] font-black uppercase text-content-secondary">
@@ -143,9 +143,9 @@ export default function PayrollTable({
                 const isSel = selectedIds.has(String(row.id));
                 const canPay = row.status !== "paid" && row.status !== "cancelled";
                 return (
-                  <tr key={String(row.id)} className={cn("hover:bg-sunken/30 transition-colors group", isSel && "bg-amber-50/60")}>
+                  <tr key={String(row.id)} className={cn("hover:bg-sunken/30 transition-colors group", isSel && "bg-warning/60")}>
                     <td className="px-3 py-4 text-center">
-                      <button disabled={!canPay} onClick={() => toggleSelect(row.id as string | number)} className={cn("h-8 w-8 rounded-lg border flex items-center justify-center mx-auto", !canPay && "opacity-30 cursor-not-allowed", isSel ? "bg-primary border-primary text-white" : "bg-raised")}>
+                      <button disabled={!canPay} onClick={() => toggleSelect(row.id as string | number)} className={cn("h-8 w-8 rounded-lg border flex items-center justify-center mx-auto", !canPay && "opacity-30 cursor-not-allowed", isSel ? "bg-accent border-accent text-white" : "bg-raised")}>
                         {isSel ? <CheckSquare size={14} /> : <Square size={14} />}
                       </button>
                     </td>
@@ -157,20 +157,20 @@ export default function PayrollTable({
                     </td>
                     <td className="px-4 py-4 text-sm font-bold tabular-nums">{formatCurrency(row.base_salary)}</td>
                     <td className="px-4 py-4 text-sm font-black text-sky-600 tabular-nums">{formatCurrency(row.commission_amount)}</td>
-                    <td className="px-4 py-4 text-center text-sm font-black text-emerald-600 tabular-nums">+{formatCurrency(row.bonus_amount)}</td>
-                    <td className="px-4 py-4 text-center text-sm font-black text-rose-600 tabular-nums">-{formatCurrency(toNumber(row.deduction_amount) + toNumber(row.advance_amount))}</td>
+                    <td className="px-4 py-4 text-center text-sm font-black text-success tabular-nums">+{formatCurrency(row.bonus_amount)}</td>
+                    <td className="px-4 py-4 text-center text-sm font-black text-danger tabular-nums">-{formatCurrency(toNumber(row.deduction_amount) + toNumber(row.advance_amount))}</td>
                     <td className="px-4 py-4 text-center"><span className="text-base font-black tabular-nums bg-slate-900 text-white px-3 py-1 rounded-full">{formatCurrency(row.net_salary)}</span></td>
                     <td className="px-4 py-4 text-center"><StatusBadge status={String(row.status || "")} /></td>
                     <td className="px-4 py-4 print:hidden">
                       <div className="flex items-center justify-center gap-1">
-                        {canPay && <Button size="sm" onClick={() => { setSelectedRecord(row); setIsPayModalOpen(true); }} className="h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] px-3">{t("payroll.payButton")}</Button>}
+                        {canPay && <Button size="sm" onClick={() => { setSelectedRecord(row); setIsPayModalOpen(true); }} className="h-8 rounded-xl bg-success hover:bg-success text-white font-black text-[11px] px-3">{t("payroll.payButton")}</Button>}
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="h-8 w-8 rounded-xl"><MoreVertical size={14} /></Button></DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="rounded-xl w-48">
                             <DropdownMenuItem onClick={() => exportService.downloadPdf(`/exports/payroll/${row.id}/pdf`, `payslip_${row.employee_name_snapshot}`)} className="font-bold text-xs"><FileSpreadsheet size={12} className="ms-2" /> PDF</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => fetchExpectedNet(row.employee_id as string | number || row.employeeId as string | number)} className="font-bold text-xs"><ShieldCheck size={12} className="ms-2" /> {t("payroll.disciplineReport")}</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => openEditModal(row)} className="font-bold text-xs"><Pencil size={12} className="ms-2" /> {t("payroll.manualEdit")}</DropdownMenuItem>
-                            {String(row.status) !== "cancelled" && <DropdownMenuItem onClick={() => setCancelId(row.id as number | string)} className="font-bold text-xs text-rose-600"><Trash2 size={12} className="ms-2" /> {t("payroll.cancelRecord")}</DropdownMenuItem>}
+                            {String(row.status) !== "cancelled" && <DropdownMenuItem onClick={() => setCancelId(row.id as number | string)} className="font-bold text-xs text-danger"><Trash2 size={12} className="ms-2" /> {t("payroll.cancelRecord")}</DropdownMenuItem>}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
@@ -188,10 +188,10 @@ export default function PayrollTable({
             const isSel = selectedIds.has(String(row.id));
             const canPay = row.status !== "paid" && row.status !== "cancelled";
             return (
-              <PremiumCard key={String(row.id)} className={cn("p-4 space-y-3 relative", isSel && "ring-2 ring-amber-300")} animate={false}>
+              <PremiumCard key={String(row.id)} className={cn("p-4 space-y-3 relative", isSel && "ring-2 ring-warning")} animate={false}>
                 {canPay && (
                   <button onClick={() => toggleSelect(row.id as string | number)} className="absolute top-3 left-3 h-7 w-7 rounded-lg border bg-raised flex items-center justify-center">
-                    {isSel ? <CheckSquare size={14} className="text-primary" /> : <Square size={14} />}
+                    {isSel ? <CheckSquare size={14} className="text-accent" /> : <Square size={14} />}
                   </button>
                 )}
                 <div className="flex items-center justify-between">
@@ -201,14 +201,14 @@ export default function PayrollTable({
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-xl bg-sunken p-2"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payroll.baseLabel")}</div><div className="font-black">{formatCurrency(row.base_salary)}</div></div>
                   <div className="rounded-xl bg-sky-50 p-2"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payroll.commissionHeader")}</div><div className="font-black text-sky-600">{formatCurrency(row.commission_amount)}</div></div>
-                  <div className="rounded-xl bg-emerald-50 p-2"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payroll.extrasHeader")}</div><div className="font-black text-emerald-600">+{formatCurrency(row.bonus_amount)}</div></div>
-                  <div className="rounded-xl bg-rose-50 p-2"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payroll.deductionsHeader")}</div><div className="font-black text-rose-600">-{formatCurrency(toNumber(row.deduction_amount) + toNumber(row.advance_amount))}</div></div>
+                  <div className="rounded-xl bg-success p-2"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payroll.extrasHeader")}</div><div className="font-black text-success">+{formatCurrency(row.bonus_amount)}</div></div>
+                  <div className="rounded-xl bg-danger p-2"><div className="text-[9px] font-black text-content-secondary uppercase">{t("payroll.deductionsHeader")}</div><div className="font-black text-danger">-{formatCurrency(toNumber(row.deduction_amount) + toNumber(row.advance_amount))}</div></div>
                 </div>
                 <div className="flex items-center justify-between bg-slate-900 text-white rounded-xl p-3">
                   <span className="text-[10px] font-black text-white/60 uppercase">{t("payroll.netLabel")}</span><span className="font-black">{formatCurrency(row.net_salary)}</span>
                 </div>
                 <div className="flex gap-2">
-                  {canPay && <Button onClick={() => { setSelectedRecord(row); setIsPayModalOpen(true); }} className="flex-1 h-9 rounded-xl bg-emerald-600 text-white font-black text-xs">{t("payroll.payButton")}</Button>}
+                  {canPay && <Button onClick={() => { setSelectedRecord(row); setIsPayModalOpen(true); }} className="flex-1 h-9 rounded-xl bg-success text-white font-black text-xs">{t("payroll.payButton")}</Button>}
                   <Button variant="outline" onClick={() => openEditModal(row)} className="flex-1 h-9 rounded-xl font-black text-xs">{t("payroll.editButton")}</Button>
                 </div>
               </PremiumCard>

@@ -105,7 +105,7 @@ export default function FinancialRules({ hideChrome = false }: { hideChrome?: bo
   const headerActions = (
     <>
       {isDirty && (
-        <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-[10px] font-black text-amber-700">
+        <Badge variant="outline" className="border-warning-line bg-warning-bg text-[10px] font-black text-warning">
           {t("finRules.unsaved")}
         </Badge>
       )}
@@ -292,18 +292,18 @@ function OverviewPanel({ rules, metrics, isDirty, t }: { rules: Record<string, a
         <ContentPanel
           title={
             <span className="flex items-center gap-2">
-              <ShieldCheck size={16} className="text-primary" /> {t("finRules.protection.title")}
+              <ShieldCheck size={16} className="text-accent" /> {t("finRules.protection.title")}
             </span>
           }
           subtitle={t("finRules.protection.subtitle")}
           className="lg:col-span-2"
           actions={
             isDirty ? (
-              <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-[10px] font-black text-amber-700">
+              <Badge variant="outline" className="border-warning-line bg-warning-bg text-[10px] font-black text-warning">
                 {t("finRules.protection.draftBadge")}
               </Badge>
             ) : (
-              <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-[10px] font-black text-emerald-700">
+              <Badge variant="outline" className="border-success-line bg-success-bg text-[10px] font-black text-success">
                 {t("finRules.protection.savedBadge")}
               </Badge>
             )
@@ -320,8 +320,8 @@ function OverviewPanel({ rules, metrics, isDirty, t }: { rules: Record<string, a
                     className={cn(
                       "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
                       check.value
-                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                        : "bg-rose-500/10 text-rose-600 dark:text-rose-400",
+                        ? "bg-success-bg text-success"
+                        : "bg-danger-bg text-danger",
                     )}
                   >
                     <check.icon size={16} />
@@ -331,9 +331,9 @@ function OverviewPanel({ rules, metrics, isDirty, t }: { rules: Record<string, a
                   </span>
                 </div>
                 {check.value ? (
-                  <CheckCircle2 size={18} className="shrink-0 text-emerald-500" />
+                  <CheckCircle2 size={18} className="shrink-0 text-success" />
                 ) : (
-                  <XCircle size={18} className="shrink-0 text-rose-500" />
+                  <XCircle size={18} className="shrink-0 text-danger" />
                 )}
               </div>
             ))}
@@ -343,7 +343,7 @@ function OverviewPanel({ rules, metrics, isDirty, t }: { rules: Record<string, a
         <ContentPanel
           title={
             <span className="flex items-center gap-2">
-              <Zap size={16} className="text-primary" /> {t("finRules.live.title")}
+              <Zap size={16} className="text-accent" /> {t("finRules.live.title")}
             </span>
           }
         >
@@ -363,11 +363,11 @@ function OverviewPanel({ rules, metrics, isDirty, t }: { rules: Record<string, a
               highlight={metrics.net >= 0 ? "success" : "danger"}
               large
             />
-            <div className="mt-6 flex items-center justify-between rounded-2xl border border-primary/20 bg-primary/5 p-4">
+            <div className="mt-6 flex items-center justify-between rounded-2xl border border-accent/20 bg-accent/5 p-4">
               <span className="text-xs font-bold text-content-secondary">
                 {t("finRules.live.openShifts")}
               </span>
-              <span className="text-lg font-black tabular-nums text-primary">
+              <span className="text-lg font-black tabular-nums text-accent">
                 {metrics.openShifts}
               </span>
             </div>
@@ -423,7 +423,7 @@ function RulesPanel({ rules, updateRule, t }: { rules: Record<string, any>; upda
       <ContentPanel
         title={
           <span className="flex items-center gap-2">
-            <Receipt size={16} className="text-primary" /> {t("finRules.rulesPanel.title")}
+            <Receipt size={16} className="text-accent" /> {t("finRules.rulesPanel.title")}
           </span>
         }
         className="lg:col-span-2"
@@ -443,7 +443,7 @@ function RulesPanel({ rules, updateRule, t }: { rules: Record<string, any>; upda
       <ContentPanel
         title={
           <span className="flex items-center gap-2">
-            <Calculator size={16} className="text-primary" /> {t("finRules.rulesPanel.limitsTitle")}
+            <Calculator size={16} className="text-accent" /> {t("finRules.rulesPanel.limitsTitle")}
           </span>
         }
       >
@@ -485,7 +485,7 @@ function PaymentsPanel({ rules, updateRule, updatePaymentMethod, t }: { rules: R
       <ContentPanel
         title={
           <span className="flex items-center gap-2">
-            <Lock size={16} className="text-primary" /> {t("finRules.cash.title")}
+            <Lock size={16} className="text-accent" /> {t("finRules.cash.title")}
           </span>
         }
         className="lg:col-span-2"
@@ -517,7 +517,7 @@ function PaymentsPanel({ rules, updateRule, updatePaymentMethod, t }: { rules: R
           />
         </div>
 
-        <h3 className="mb-3 text-[11px] font-black uppercase tracking-widest text-content-secondary">
+        <h3 className="mb-3 text-[11px] font-black text-content-secondary">
           {t("finRules.cash.channelsTitle")}
         </h3>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -556,7 +556,7 @@ function PaymentsPanel({ rules, updateRule, updatePaymentMethod, t }: { rules: R
         <ContentPanel
           title={
             <span className="flex items-center gap-2">
-              <CheckCircle2 size={16} className="text-primary" /> {t("finRules.pref.title")}
+              <CheckCircle2 size={16} className="text-accent" /> {t("finRules.pref.title")}
             </span>
           }
         >
@@ -570,9 +570,9 @@ function PaymentsPanel({ rules, updateRule, updatePaymentMethod, t }: { rules: R
                   onClick={() => updateRule("defaultPaymentMethod", method)}
                   aria-pressed={selected}
                   className={cn(
-                    "flex w-full items-center justify-between rounded-2xl border p-4 text-right text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                    "flex w-full items-center justify-between rounded-2xl border p-4 text-right text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                     selected
-                      ? "border-primary bg-primary/5 text-primary shadow-sm"
+                      ? "border-accent bg-accent/5 text-accent shadow-sm"
                       : "border-line/50 bg-sunken/30 text-content-secondary hover:bg-sunken hover:text-content",
                   )}
                 >
@@ -587,7 +587,7 @@ function PaymentsPanel({ rules, updateRule, updatePaymentMethod, t }: { rules: R
         <ContentPanel
           title={
             <span className="flex items-center gap-2">
-              <Settings2 size={16} className="text-primary" /> {t("finRules.autoClose.title")}
+              <Settings2 size={16} className="text-accent" /> {t("finRules.autoClose.title")}
             </span>
           }
         >
@@ -662,7 +662,7 @@ function AuditPanel({ rows, searchTerm, setSearchTerm, t, locale }: { rows: Reco
     <ContentPanel
       title={
         <span className="flex items-center gap-2">
-          <Search size={16} className="text-primary" /> {t("finRules.audit.title")}
+          <Search size={16} className="text-accent" /> {t("finRules.audit.title")}
         </span>
       }
       subtitle={t("finRules.audit.subtitle")}
@@ -681,7 +681,7 @@ function AuditPanel({ rows, searchTerm, setSearchTerm, t, locale }: { rows: Reco
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={t("finRules.audit.searchPlaceholder")}
               aria-label={t("finRules.audit.searchAria")}
-              className="h-11 rounded-xl border-line/60 bg-raised pe-11 text-xs font-bold shadow-sm focus-visible:ring-primary/30"
+              className="h-11 rounded-xl border-line/60 bg-raised pe-11 text-xs font-bold shadow-sm focus-visible:ring-accent/30"
             />
           </div>
         </div>
@@ -692,16 +692,16 @@ function AuditPanel({ rows, searchTerm, setSearchTerm, t, locale }: { rows: Reco
         <Table>
           <TableHeader>
             <TableRow className="border-line/50 bg-sunken/30 hover:bg-sunken/30">
-              <TableHead className="rounded-tr-2xl py-4 text-right text-xs font-black uppercase tracking-widest text-content-secondary">
+              <TableHead className="rounded-tr-2xl py-4 text-right text-xs font-black text-content-secondary">
                 {t("finRules.audit.thAction")}
               </TableHead>
-              <TableHead className="py-4 text-right text-xs font-black uppercase tracking-widest text-content-secondary">
+              <TableHead className="py-4 text-right text-xs font-black text-content-secondary">
                 {t("finRules.audit.thDetails")}
               </TableHead>
-              <TableHead className="py-4 text-right text-xs font-black uppercase tracking-widest text-content-secondary">
+              <TableHead className="py-4 text-right text-xs font-black text-content-secondary">
                 {t("finRules.audit.thEntity")}
               </TableHead>
-              <TableHead className="rounded-tl-2xl py-4 text-right text-xs font-black uppercase tracking-widest text-content-secondary">
+              <TableHead className="rounded-tl-2xl py-4 text-right text-xs font-black text-content-secondary">
                 {t("finRules.audit.thTime")}
               </TableHead>
             </TableRow>
@@ -715,7 +715,7 @@ function AuditPanel({ rows, searchTerm, setSearchTerm, t, locale }: { rows: Reco
                 <TableCell className="py-4">
                   <Badge
                     variant="outline"
-                    className="rounded-lg bg-raised px-3 py-1 text-[10px] font-bold uppercase tracking-widest"
+                    className="rounded-lg bg-raised px-3 py-1 text-[10px] font-bold"
                   >
                     {row.action || t("finRules.audit.fallbackAction")}
                   </Badge>
@@ -767,7 +767,7 @@ function ToggleRule({ rule, rules, updateRule, layout = "column" }: { rule: { ke
           className={cn(
             "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl shadow-sm transition-colors",
             isChecked
-              ? "bg-primary/10 text-primary"
+              ? "bg-accent/10 text-accent"
               : "border border-line/50 bg-raised text-content-secondary",
           )}
         >
@@ -806,16 +806,16 @@ function SummaryLine({
 }) {
   const color =
     highlight === "success"
-      ? "text-emerald-600 dark:text-emerald-400"
+      ? "text-success"
       : highlight === "danger"
-        ? "text-rose-600 dark:text-rose-400"
+        ? "text-danger"
         : "text-content";
   return (
     <div className="flex items-center justify-between px-2">
       <span
         className={cn(
           "font-bold text-content-secondary",
-          large ? "text-sm" : "text-xs uppercase tracking-widest",
+          large ? "text-sm" : "text-xs",
         )}
       >
         {label}
@@ -855,7 +855,7 @@ function NumberField({
     <label className="block space-y-2.5">
       <div className="flex items-center gap-2">
         {Icon && <Icon size={16} className="shrink-0 text-content-secondary" />}
-        <span className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
+        <span className="text-[10px] font-black text-content-secondary">
           {label}
         </span>
       </div>
@@ -867,7 +867,7 @@ function NumberField({
         onChange={(event) =>
           onChange(event.target.value ? Number(event.target.value) : 0)
         }
-        className="h-14 rounded-2xl border-line/60 bg-sunken/50 px-5 text-lg font-black tabular-nums shadow-sm focus-visible:ring-primary/30"
+        className="h-14 rounded-2xl border-line/60 bg-sunken/50 px-5 text-lg font-black tabular-nums shadow-sm focus-visible:ring-accent/30"
         dir="ltr"
       />
       {hint && (

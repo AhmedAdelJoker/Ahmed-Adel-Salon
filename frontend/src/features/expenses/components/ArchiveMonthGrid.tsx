@@ -76,7 +76,7 @@ export function ArchiveMonthGrid({ year, onYearChange, onSelectMonth, onYearDeta
 
   return (
     <section className="space-y-4" aria-label={t("expensesArch.monthGridTitle")}>
-      <div className="relative overflow-hidden rounded-[1.75rem] border border-primary/25 bg-gradient-to-br from-primary-strong via-primary to-primary-strong p-5 text-white shadow-premium sm:p-6">
+      <div className="relative overflow-hidden rounded-[1.75rem] border border-accent/25 bg-gradient-to-br from-accent-strong via-accent to-accent-strong p-5 text-white shadow-premium sm:p-6">
         <div aria-hidden="true" className="pointer-events-none absolute -top-28 start-[-12%] h-72 w-72 rounded-full bg-white/10 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, color-mix(in srgb, currentColor 50%, transparent) 1px, transparent 0)", backgroundSize: "20px 20px" }} />
         <div className="relative flex flex-wrap items-center justify-between gap-4">
@@ -120,7 +120,7 @@ export function ArchiveMonthGrid({ year, onYearChange, onSelectMonth, onYearDeta
               type="button"
               onClick={() => onSelectMonth(year, stat.month)}
               className={cn(
-                "group relative overflow-hidden rounded-2xl border border-line bg-raised p-4 text-start shadow-soft transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-premium",
+                "group relative overflow-hidden rounded-2xl border border-line bg-raised p-4 text-start shadow-soft transition-all hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-premium",
                 stat.count === 0 && "opacity-70",
               )}
             >
@@ -135,7 +135,7 @@ export function ArchiveMonthGrid({ year, onYearChange, onSelectMonth, onYearDeta
               <div className="mt-2 text-sm font-black tabular-nums text-success">{formatCurrency(stat.amount)}</div>
               <div className="mt-0.5 text-[10px] font-bold text-content-tertiary">{t("expensesArch.monthCount", { count: stat.count })}</div>
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sunken">
-                <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${Math.max(2, (stat.amount / max) * 100)}%` }} />
+                <div className="h-full rounded-full bg-accent transition-all duration-500" style={{ width: `${Math.max(2, (stat.amount / max) * 100)}%` }} />
               </div>
             </button>
           ))}

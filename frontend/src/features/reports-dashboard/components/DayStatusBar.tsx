@@ -115,7 +115,7 @@ export function DayStatusBar({ status, unavailable = false, className }: DayStat
       </span>
 
       {shift.overdue && (
-        <span className="text-[9px] font-black uppercase tracking-widest text-danger">
+        <span className="text-[9px] font-black text-danger">
           {t("dayStatus.notClosed")}
         </span>
       )}

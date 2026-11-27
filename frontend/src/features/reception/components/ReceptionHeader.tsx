@@ -29,8 +29,8 @@ export default function ReceptionHeader({
             className={cn(
               "hidden lg:flex items-center gap-2 px-3 h-11 rounded-xl border text-[11px] font-black transition-all",
               connected
-                ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400"
-                : "bg-rose-500/10 border-rose-500/20 text-rose-600 dark:text-rose-400",
+                ? "bg-success-bg border-success-line text-success"
+                : "bg-danger-bg border-danger-line text-danger",
             )}
           >
             {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
@@ -51,7 +51,7 @@ export default function ReceptionHeader({
           </Button>
           <Button
             onClick={onNewClient}
-            className="h-11 px-8 rounded-xl font-black bg-primary text-white shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-3 text-sm"
+            className="h-11 px-8 rounded-xl font-black bg-accent text-white shadow-lg shadow-accent/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-3 text-sm"
           >
             <UserPlus size={20} /> {t("board.new_client")}
           </Button>

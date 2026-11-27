@@ -96,19 +96,19 @@ export default function AppointmentCard({
             {timeLabel}
           </div>
           {isOnline && (
-            <Badge className="bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[9px] font-black h-5 px-2 rounded-lg border border-sky-500/20 uppercase tracking-widest">
+            <Badge className="bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[9px] font-black h-5 px-2 rounded-lg border border-sky-500/20">
               ONLINE
             </Badge>
           )}
           {waitLabel && (
             <Badge
               className={cn(
-                "text-[9px] font-black h-5 px-2 rounded-lg border uppercase tracking-widest",
+                "text-[9px] font-black h-5 px-2 rounded-lg border",
                 (waitMins ?? 0) > 20
-                  ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                  ? "bg-danger-bg text-danger border-danger-line"
                   : (waitMins ?? 0) > 10
-                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                    : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+                    ? "bg-warning-bg text-warning border-warning-line"
+                    : "bg-success-bg text-success border-success-line",
               )}
             >
               <Timer size={10} className="ms-1" />
@@ -160,7 +160,7 @@ export default function AppointmentCard({
               ) : (
                 <Button
                   onClick={() => onUpdateStatus(appt.id, "waiting")}
-                  className="w-full h-11 rounded-xl bg-amber-500 text-white shadow-lg shadow-amber-500/20 font-black text-xs hover:scale-[1.02] transition-all"
+                  className="w-full h-11 rounded-xl bg-warning text-white shadow-lg shadow-warning/20 font-black text-xs hover:scale-[1.02] transition-all"
                 >
                   <UserCheck size={15} className="ms-2" /> {t("card.action_confirm_arrival")}
                 </Button>
@@ -170,14 +170,14 @@ export default function AppointmentCard({
                 <Button
                   variant="ghost"
                   onClick={onEdit}
-                  className="flex-1 h-10 rounded-xl bg-white dark:bg-white/5 text-content-secondary hover:text-primary border border-line/40 transition-all flex items-center justify-center gap-2 text-[11px] font-black"
+                  className="flex-1 h-10 rounded-xl bg-white dark:bg-white/5 text-content-secondary hover:text-accent border border-line/40 transition-all flex items-center justify-center gap-2 text-[11px] font-black"
                 >
-                  <Edit3 size={13} className="text-primary" /> {t("card.action_edit")}
+                  <Edit3 size={13} className="text-accent" /> {t("card.action_edit")}
                 </Button>
                 <Button
                   variant="ghost"
                   onClick={onCancel}
-                  className="flex-1 h-10 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-500 hover:bg-rose-600 hover:text-white border border-rose-500/10 transition-all flex items-center justify-center gap-2 text-[11px] font-black"
+                  className="flex-1 h-10 rounded-xl bg-danger text-danger hover:bg-danger hover:text-white border border-danger-line transition-all flex items-center justify-center gap-2 text-[11px] font-black"
                 >
                   <Trash2 size={13} /> {t("card.action_cancel")}
                 </Button>
@@ -197,7 +197,7 @@ export default function AppointmentCard({
         {col.key === "review" && (
           <Button
             onClick={() => onUpdateStatus(appt.id, "ready_for_payment")}
-            className="w-full h-11 rounded-xl bg-emerald-500 text-white shadow-lg shadow-emerald-500/20 font-black text-xs hover:scale-[1.02] transition-all"
+            className="w-full h-11 rounded-xl bg-success text-white shadow-lg shadow-success/20 font-black text-xs hover:scale-[1.02] transition-all"
           >
             {t("card.action_ready_payment")} <ArrowUpRight size={15} className="me-2" />
           </Button>
@@ -206,7 +206,7 @@ export default function AppointmentCard({
         {col.key === "cashier" && (
           <div className="w-full h-11 rounded-xl bg-sky-500/5 border border-sky-500/20 flex items-center justify-center gap-3">
             <div className="w-2 h-2 rounded-full bg-sky-500 animate-pulse" />
-            <span className="text-[10px] font-black text-sky-600 dark:text-sky-400 uppercase tracking-widest">
+            <span className="text-[10px] font-black text-sky-600 dark:text-sky-400">
               {t("card.status_collecting")}
             </span>
           </div>

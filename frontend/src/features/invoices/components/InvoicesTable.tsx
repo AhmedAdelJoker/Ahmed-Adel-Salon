@@ -143,9 +143,9 @@ function SortLabel({
       {label}
       {active ? (
         sortConfig.direction === "asc" ? (
-          <ArrowUp size={11} className="text-primary" />
+          <ArrowUp size={11} className="text-accent" />
         ) : (
-          <ArrowDown size={11} className="text-primary" />
+          <ArrowDown size={11} className="text-accent" />
         )
       ) : (
         <ArrowUp size={11} className="opacity-0 transition-opacity group-hover/th:opacity-30" />
@@ -437,7 +437,7 @@ export function InvoicesTable({
                   tabIndex={0}
                   role="button"
                   aria-label={`${t("table.invoice")} ${invoiceNo(invoice)} - ${invoiceCustomer(invoice)}`}
-                  className="group/row cursor-pointer border-line/40 transition-colors hover:bg-primary-soft/25 focus-visible:bg-primary-soft/30 focus-visible:outline-none"
+                  className="group/row cursor-pointer border-line/40 transition-colors hover:bg-accent-soft/25 focus-visible:bg-accent-soft/30 focus-visible:outline-none"
                   onClick={() => onSelectInvoice(invoice)}
                   onKeyDown={(event) => handleRowKeyDown(event, invoice)}
                 >
@@ -485,7 +485,7 @@ export function InvoicesTable({
                   )}
                   {visibleColumns.amount && (
                     <TableCell className="py-2.5 text-end">
-                      <span className="whitespace-nowrap text-[13px] font-black tabular-nums text-primary">
+                      <span className="whitespace-nowrap text-[13px] font-black tabular-nums text-accent">
                         {formatCurrency(invoiceTotal(invoice))}
                       </span>
                     </TableCell>
@@ -523,7 +523,7 @@ export function InvoicesTable({
                 <button
                   type="button"
                   aria-label={`${t("table.invoice")} ${invoiceNo(invoice)} - ${invoiceCustomer(invoice)}`}
-                  className="block w-full text-start transition-colors hover:bg-primary-soft/10 focus-visible:bg-primary-soft/30 focus-visible:outline-none rounded-xl p-1"
+                  className="block w-full text-start transition-colors hover:bg-accent-soft/10 focus-visible:bg-accent-soft/30 focus-visible:outline-none rounded-xl p-1"
                   onClick={() => onSelectInvoice(invoice)}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -551,7 +551,7 @@ export function InvoicesTable({
                     </div>
                     <div className="shrink-0 text-end">
                       {visibleColumns.amount && (
-                        <p className="text-base font-black tabular-nums text-primary">
+                        <p className="text-base font-black tabular-nums text-accent">
                           {formatCurrency(invoiceTotal(invoice))}
                         </p>
                       )}

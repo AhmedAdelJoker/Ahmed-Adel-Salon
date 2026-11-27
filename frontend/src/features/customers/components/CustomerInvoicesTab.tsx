@@ -74,7 +74,7 @@ export default function CustomerInvoicesTab({
                               dateLocale,
                             )}
                           </td>
-                          <td className="px-3 py-2 text-xs font-black text-emerald-600">
+                          <td className="px-3 py-2 text-xs font-black text-success">
                             {formatCurrency(inv.total_amount)}
                           </td>
                           <td className="px-3 py-2">

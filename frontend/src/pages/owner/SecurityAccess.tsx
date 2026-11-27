@@ -102,7 +102,7 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-line">
           <div>
             <h3 className="text-sm font-black text-content flex items-center gap-2">
-              <ShieldCheck size={16} className="text-primary" /> {t("security.title")}
+              <ShieldCheck size={16} className="text-accent" /> {t("security.title")}
             </h3>
             <p className="text-[11px] font-bold text-content-secondary mt-1">{t("security.embeddedDesc")}</p>
           </div>
@@ -171,7 +171,7 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
               <ShieldCheck size={12} className="text-accent" /> {t("security.quickNav")}
             </span>
             {[
-              { label: t("security.navUsers"), desc: t("security.navUsersDesc"), icon: Users, href: "/owner/users", color: "bg-primary text-white" },
+              { label: t("security.navUsers"), desc: t("security.navUsersDesc"), icon: Users, href: "/owner/users", color: "bg-accent text-white" },
               { label: t("security.navActivity"), desc: t("security.navActivityDesc"), icon: Activity, href: "/activity-logs", color: "bg-info text-white" },
               { label: t("security.navHR"), desc: t("security.navHRDesc"), icon: ShieldAlert, href: "/manager/hr", color: "bg-warning text-white" },
               { label: t("security.navPayroll"), desc: t("security.navPayrollDesc"), icon: Wallet, href: "/owner/payroll", color: "bg-success text-white" },

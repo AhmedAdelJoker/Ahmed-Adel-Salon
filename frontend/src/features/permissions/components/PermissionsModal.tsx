@@ -54,7 +54,7 @@ export default function PermissionsModal({
               </div>
               {editingUser ? "تحديث الهوية الأمنية" : "إصدار اعتماد أمني"}
             </DialogTitle>
-            <DialogDescription className="text-sm font-medium text-white/50 uppercase tracking-widest">
+            <DialogDescription className="text-sm font-medium text-white/50">
               تخصيص مستويات الوصول الرقمي وضمان النزاهة الإدارية للمنظومة
             </DialogDescription>
           </div>
@@ -62,7 +62,7 @@ export default function PermissionsModal({
         <div className="p-10 space-y-8 flex-1 overflow-y-auto custom-scrollbar">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-3">
-              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest ms-1">
+              <label className="text-[10px] font-black text-content-secondary ms-1">
                 الاسم القانوني الموثق
               </label>
               <div className="relative group">
@@ -79,7 +79,7 @@ export default function PermissionsModal({
               </div>
             </div>
             <div className="space-y-3">
-              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest ms-1">
+              <label className="text-[10px] font-black text-content-secondary ms-1">
                 قناة التواصل الرسمية
               </label>
               <div className="relative group">
@@ -99,7 +99,7 @@ export default function PermissionsModal({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-3">
-              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest ms-1">
+              <label className="text-[10px] font-black text-content-secondary ms-1">
                 معرف الدخول (Username)
               </label>
               <div className="relative group">
@@ -116,7 +116,7 @@ export default function PermissionsModal({
               </div>
             </div>
             <div className="space-y-3">
-              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest ms-1">
+              <label className="text-[10px] font-black text-content-secondary ms-1">
                 كلمة المرور (Encrypted)
               </label>
               <div className="relative group">
@@ -136,7 +136,7 @@ export default function PermissionsModal({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-3">
-              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest ms-1">
+              <label className="text-[10px] font-black text-content-secondary ms-1">
                 رتبة الوصول (Security Role)
               </label>
               <Select
@@ -165,7 +165,7 @@ export default function PermissionsModal({
               </Select>
             </div>
             <div className="space-y-3">
-              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest ms-1">
+              <label className="text-[10px] font-black text-content-secondary ms-1">
                 التخصص الاستراتيجي
               </label>
               <div className="relative group">
@@ -188,7 +188,7 @@ export default function PermissionsModal({
             variant="secondary"
             disabled={loading}
             onClick={() => onOpenChange(false)}
-            className="flex-1 rounded-xl font-black uppercase tracking-widest h-14"
+            className="flex-1 rounded-xl font-black h-14"
           >
             إلغاء الأمر
           </Button>

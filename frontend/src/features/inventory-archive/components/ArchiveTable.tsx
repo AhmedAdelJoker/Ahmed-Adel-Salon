@@ -79,7 +79,7 @@ export function ArchiveTable({ logs, onOpen }: ArchiveTableProps) {
                   }
                 }}
                 aria-label={t("inventoryArchive.movementNo", { id: log.id })}
-                className="cursor-pointer border-b border-line/60 align-middle text-xs transition-colors last:border-0 odd:bg-sunken/30 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+                className="cursor-pointer border-b border-line/60 align-middle text-xs transition-colors last:border-0 odd:bg-sunken/30 hover:bg-accent/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
               >
                 <td className="p-3">
                   <div className="flex items-center gap-2">
@@ -126,7 +126,7 @@ export function ArchiveTable({ logs, onOpen }: ArchiveTableProps) {
                   {log.created_at ? formatDate(log.created_at) : "—"}
                 </td>
                 <td className="p-3">
-                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-primary">
+                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-accent">
                     {t("inventoryArchive.details")}
                     <ChevronLeft size={12} aria-hidden />
                   </span>

@@ -59,10 +59,10 @@ const POSStartPanel = () => {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto py-1 no-scrollbar">
-      <section className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-info/10 p-4 sm:p-5">
+      <section className="relative overflow-hidden rounded-2xl border border-accent/20 bg-gradient-to-br from-accent/10 via-card to-info/10 p-4 sm:p-5">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -end-10 -top-12 h-36 w-36 rounded-full bg-primary/15 blur-2xl"
+          className="pointer-events-none absolute -end-10 -top-12 h-36 w-36 rounded-full bg-accent/15 blur-2xl"
         />
         <div
           aria-hidden="true"
@@ -100,8 +100,8 @@ const POSStartPanel = () => {
             type="button"
             onClick={() => startSaleMode("products")}
             className={cn(
-              "group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-black text-primary-foreground shadow-md shadow-primary/20 transition-all",
-              "hover:bg-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 touch-target",
+              "group flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-black text-primary-foreground shadow-md shadow-accent/20 transition-all",
+              "hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 touch-target",
             )}
           >
             <ShoppingBag size={17} aria-hidden="true" />
@@ -135,7 +135,7 @@ const POSStartPanel = () => {
       {/* Quick Sale — walk-in service sale with no appointment. */}
       <section className="rounded-2xl border border-line/60 bg-sunken/25 p-4">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-raised text-primary shadow-sm">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-raised text-accent shadow-sm">
             <Plus size={18} aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
@@ -151,8 +151,8 @@ const POSStartPanel = () => {
               type="button"
               onClick={startQuickSale}
               className={cn(
-                "mt-2 group flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-black text-primary-foreground shadow-md shadow-primary/20 transition-all",
-                "hover:bg-primary-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 touch-target",
+                "mt-2 group flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-black text-primary-foreground shadow-md shadow-accent/20 transition-all",
+                "hover:bg-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 touch-target",
               )}
             >
               <Plus size={16} aria-hidden="true" />
@@ -164,7 +164,7 @@ const POSStartPanel = () => {
 
       <section className="rounded-2xl border border-line/60 bg-sunken/25 p-4">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-raised text-primary shadow-sm">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-raised text-accent shadow-sm">
             <CalendarClock size={18} aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">

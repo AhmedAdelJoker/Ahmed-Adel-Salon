@@ -197,8 +197,8 @@ export default function BookingModal({ open, onOpenChange, customer, onSuccess }
       >
         <DialogHeader className="p-5 pb-3 border-b border-line/40">
           <DialogTitle className="text-base font-black flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-              <CalendarClock size={14} className="text-primary" />
+            <div className="h-8 w-8 rounded-lg bg-accent/10 flex items-center justify-center">
+              <CalendarClock size={14} className="text-accent" />
             </div>
             {t("bookingModal.title")}
           </DialogTitle>
@@ -209,7 +209,7 @@ export default function BookingModal({ open, onOpenChange, customer, onSuccess }
         <div className="p-5 space-y-4">
           {/* Services */}
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+            <label className="text-[10px] font-black text-content-secondary">
               {t("bookingModal.selectServices")}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto">
@@ -221,15 +221,15 @@ export default function BookingModal({ open, onOpenChange, customer, onSuccess }
                   className={cn(
                     "p-2.5 rounded-xl border-2 cursor-pointer transition-all text-xs text-right",
                     serviceIds.includes(srv.id)
-                      ? "border-primary bg-primary/5"
-                      : "border-line hover:border-primary/30",
+                      ? "border-accent bg-accent/5"
+                      : "border-line hover:border-accent/30",
                   )}
                 >
                   <div className="font-black text-content truncate">
                     {srv.name}
                   </div>
                   <div className="flex justify-between mt-0.5">
-                    <span className="text-primary font-black">
+                    <span className="text-accent font-black">
                       {formatCurrency(srv.price || srv.base_price || 0)}
                     </span>
                     <span className="text-content-secondary">
@@ -244,7 +244,7 @@ export default function BookingModal({ open, onOpenChange, customer, onSuccess }
           {/* Date & Time */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+              <label className="text-[10px] font-black text-content-secondary">
                 {t("bookingModal.date")}
               </label>
               <input
@@ -252,17 +252,17 @@ export default function BookingModal({ open, onOpenChange, customer, onSuccess }
                 value={date}
                 min={new Date().toISOString().split("T")[0]}
                 onChange={(e) => handleDateChange(e.target.value)}
-                className="w-full h-10 rounded-xl bg-sunken border border-line px-3 text-sm font-bold focus:border-primary focus:ring-0"
+                className="w-full h-10 rounded-xl bg-sunken border border-line px-3 text-sm font-bold focus:border-accent focus:ring-0"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+              <label className="text-[10px] font-black text-content-secondary">
                 {t("bookingModal.time")}
               </label>
               <select
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className="w-full h-10 rounded-xl bg-sunken border border-line px-3 text-sm font-bold focus:border-primary focus:ring-0"
+                className="w-full h-10 rounded-xl bg-sunken border border-line px-3 text-sm font-bold focus:border-accent focus:ring-0"
               >
                 <option value="">{t("bookingModal.time")}</option>
                 {timeSlots.map((slot) => (
@@ -276,13 +276,13 @@ export default function BookingModal({ open, onOpenChange, customer, onSuccess }
 
           {/* Barber */}
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+            <label className="text-[10px] font-black text-content-secondary">
               {t("bookingModal.barber")}
             </label>
             <select
               value={employeeId}
               onChange={(e) => setEmployeeId(e.target.value)}
-              className="w-full h-10 rounded-xl bg-sunken border border-line px-3 text-sm font-bold focus:border-primary focus:ring-0"
+              className="w-full h-10 rounded-xl bg-sunken border border-line px-3 text-sm font-bold focus:border-accent focus:ring-0"
             >
               <option value="none">{t("bookingModal.autoAssign")}</option>
               {barbers.map((b) => (
@@ -295,14 +295,14 @@ export default function BookingModal({ open, onOpenChange, customer, onSuccess }
 
           {/* Notes */}
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+            <label className="text-[10px] font-black text-content-secondary">
               {t("bookingModal.notes")}
             </label>
             <input
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder={t("bookingModal.notesPlaceholder")}
-              className="w-full h-10 rounded-xl bg-sunken border border-line px-3 text-sm font-bold focus:border-primary focus:ring-0"
+              className="w-full h-10 rounded-xl bg-sunken border border-line px-3 text-sm font-bold focus:border-accent focus:ring-0"
             />
           </div>
 

@@ -114,7 +114,7 @@ export function RevenueSparkline({
         )}
       </svg>
 
-      <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-widest text-content-secondary">
+      <div className="flex items-center justify-between text-[9px] font-black text-content-secondary">
         <span>{data[0]?.date.slice(5)}</span>
         <span>
           {baseline != null && baseline > 0

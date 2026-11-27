@@ -163,7 +163,7 @@ export function InvoicesToolbar({
               className={cn(
                 "h-8 shrink-0 whitespace-nowrap rounded-xl px-3 text-[11px] font-black transition-colors sm:px-4",
                 timePreset === preset.key
-                  ? "bg-primary text-white shadow-sm"
+                  ? "bg-accent text-white shadow-sm"
                   : "text-content-secondary hover:bg-raised hover:text-content",
               )}
             >
@@ -184,7 +184,7 @@ export function InvoicesToolbar({
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-[300px] p-4" align="start">
-            <p className="mb-3 text-[10px] font-black uppercase tracking-widest text-content-secondary">
+            <p className="mb-3 text-[10px] font-black text-content-secondary">
               {t("toolbar.customRange")}
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -282,7 +282,7 @@ export function InvoicesToolbar({
           {searchPending && (
             <Loader2
               size={14}
-              className="absolute end-3 top-1/2 -translate-y-1/2 animate-spin text-primary"
+              className="absolute end-3 top-1/2 -translate-y-1/2 animate-spin text-accent"
             />
           )}
           {!searchPending && query && (
@@ -347,7 +347,7 @@ export function InvoicesToolbar({
           <SlidersHorizontal size={15} className="ms-1" />
           {t("toolbar.filter")}
           {activeFilters > 0 && (
-            <span className="ms-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-black text-white">
+            <span className="ms-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-black text-white">
               {activeFilters}
             </span>
           )}
@@ -367,7 +367,7 @@ export function InvoicesToolbar({
           </PopoverTrigger>
           <PopoverContent className="w-52 p-2" side="bottom" align="end">
             <div className="flex items-center justify-between border-b border-line px-2 py-1.5">
-              <p className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
+              <p className="text-[10px] font-black text-content-secondary">
                 {t("toolbar.columns")}
               </p>
               <Button
@@ -390,7 +390,7 @@ export function InvoicesToolbar({
                     type="checkbox"
                     checked={Boolean(visibleColumns[key])}
                     onChange={() => toggleColumn(key)}
-                    className="h-3.5 w-3.5 rounded border-line text-primary focus:ring-primary"
+                    className="h-3.5 w-3.5 rounded border-line text-accent focus:ring-accent"
                   />
                   <span className="text-xs font-bold text-content">
                     {t(`columns.${key}`)}
@@ -512,13 +512,13 @@ function FilterChip({
   clearLabel: string;
 }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-lg bg-primary-soft px-2 py-1 text-[10px] font-bold text-primary">
+    <span className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2 py-1 text-[10px] font-bold text-accent">
       {label}
       <button
         type="button"
         onClick={onClear}
         aria-label={clearLabel}
-        className="rounded p-0.5 hover:bg-primary/10"
+        className="rounded p-0.5 hover:bg-accent/10"
       >
         <X size={10} />
       </button>

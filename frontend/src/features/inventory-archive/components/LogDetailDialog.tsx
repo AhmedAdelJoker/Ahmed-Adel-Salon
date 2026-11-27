@@ -69,7 +69,7 @@ export function LogDetailDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg overflow-hidden rounded-2xl border-line bg-raised p-0 shadow-premium">
-        <div className="relative overflow-hidden bg-gradient-to-br from-primary to-primary-strong p-5 text-white">
+        <div className="relative overflow-hidden bg-gradient-to-br from-accent to-accent-strong p-5 text-white">
           <div className="relative flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10">
@@ -117,14 +117,14 @@ export function LogDetailDialog({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-line bg-raised p-3">
-                <div className="mb-1 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-content-secondary"><Clock size={12} /> {t("inventoryArchive.qtyChange")}</div>
+                <div className="mb-1 flex items-center gap-1.5 text-[10px] font-black text-content-secondary"><Clock size={12} /> {t("inventoryArchive.qtyChange")}</div>
                 <div className={cn("text-xl font-black tabular-nums", Number(log.change_amount) > 0 ? "text-success" : Number(log.change_amount) < 0 ? "text-danger" : "text-content")}>
                   {Number(log.change_amount) > 0 ? "+" : ""}{formatNumber(log.change_amount)}
                 </div>
                 <div className="mt-1 text-[10px] font-bold text-content-secondary">{t("inventoryArchive.unit")}: {product?.unit || log.product_unit || "—"}</div>
               </div>
               <div className="rounded-xl border border-line bg-raised p-3">
-                <div className="mb-1 text-[10px] font-black uppercase tracking-wider text-content-secondary">{t("inventoryArchive.operationType")}</div>
+                <div className="mb-1 text-[10px] font-black text-content-secondary">{t("inventoryArchive.operationType")}</div>
                 <div className="text-sm font-black text-content">{typeTitle}</div>
                 {log.stock_before != null && log.stock_after != null && (
                   <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-content-secondary tabular-nums">
@@ -135,7 +135,7 @@ export function LogDetailDialog({
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-content-secondary"><FileText size={12} /> {t("inventoryArchive.notes")}</div>
+              <div className="mb-1.5 flex items-center gap-1 text-[10px] font-black text-content-secondary"><FileText size={12} /> {t("inventoryArchive.notes")}</div>
               <div className="min-h-[64px] rounded-xl border border-line bg-sunken/30 p-3 text-sm font-medium leading-relaxed text-content whitespace-pre-wrap">
                 {log.note || t("inventoryArchive.noNotes")}
               </div>

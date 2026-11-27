@@ -508,9 +508,9 @@ const HRManagement = () => {
                 in rather than making the owner remember and retype it.
               */}
               {draftOffer && (
-                <div className="rounded-2xl border border-primary/25 bg-primary-soft/60 p-4">
+                <div className="rounded-2xl border border-accent/25 bg-accent-soft/60 p-4">
                   <div className="flex items-start gap-3">
-                    <FileClock size={20} className="mt-0.5 shrink-0 text-primary" />
+                    <FileClock size={20} className="mt-0.5 shrink-0 text-accent" />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-black text-content">
                         {t("hr.draftFound")}
@@ -613,14 +613,14 @@ const HRManagement = () => {
 
                   <div className="w-full grid grid-cols-2 gap-2.5 pt-5 border-t border-line/60">
                     <div className="rounded-2xl bg-sunken border border-line/50 p-3 text-center">
-                      <div className="text-[8px] font-black text-content-secondary uppercase tracking-widest mb-1">{t("hr.statusLabel")}</div>
+                      <div className="text-[8px] font-black text-content-secondary mb-1">{t("hr.statusLabel")}</div>
                       <div className="flex items-center justify-center gap-1.5">
                         <div className={cn("h-2 w-2 rounded-full", formData.status==="active"?"bg-success animate-pulse":formData.status==="suspended"?"bg-warning":"bg-danger")} />
                         <span className="text-[11px] font-black text-content">{formData.status==="active"?t("hr.statusActive"):formData.status==="suspended"?t("hr.statusSuspended"):t("hr.statusArchived")}</span>
                       </div>
                     </div>
                     <div className="rounded-2xl bg-sunken border border-line/50 p-3 text-center">
-                      <div className="text-[8px] font-black text-content-secondary uppercase tracking-widest mb-1">{t("hr.salaryLabel")}</div>
+                      <div className="text-[8px] font-black text-content-secondary mb-1">{t("hr.salaryLabel")}</div>
                       <div className="text-[11px] font-black tabular-nums text-content">
                         {formatEmployeeMoney(
                           formData.baseSalary || 0,
@@ -649,7 +649,7 @@ const HRManagement = () => {
 
               <div className="mt-6 space-y-5">
                 <div className="space-y-2.5">
-                  <div className="flex items-center gap-2 text-[10px] font-black text-content-secondary uppercase tracking-widest">
+                  <div className="flex items-center gap-2 text-[10px] font-black text-content-secondary">
                     <div className="h-6 w-6 rounded-lg bg-accent/10 flex items-center justify-center text-accent"><Sparkles size={12} /></div> {t("hr.rolePriorities")}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -664,13 +664,13 @@ const HRManagement = () => {
                   <div className="absolute -end-6 -top-6 h-20 w-20 rounded-full bg-accent/5" />
                   <div className="relative flex items-center gap-2.5 mb-2">
                     <div className="h-7 w-7 rounded-lg bg-accent/10 text-accent flex items-center justify-center"><Building2 size={14} /></div>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-content-secondary">{t("hr.roleSummary")}</span>
+                    <span className="text-[10px] font-black text-content-secondary">{t("hr.roleSummary")}</span>
                   </div>
                   <p className="relative text-[11px] font-medium leading-relaxed text-content line-clamp-3">{blueprint.summary}</p>
                 </div>
                 {formData.bioAr && (
                   <div className="rounded-2xl border border-line bg-raised p-4">
-                    <div className="text-[10px] font-black text-content-secondary uppercase tracking-widest mb-2">{t("hr.professionalBio")}</div>
+                    <div className="text-[10px] font-black text-content-secondary mb-2">{t("hr.professionalBio")}</div>
                     <p className="text-xs font-bold leading-relaxed text-content line-clamp-3">“{formData.bioAr}”</p>
                   </div>
                 )}
@@ -746,7 +746,7 @@ const HRManagement = () => {
                     if (idx > 0) setActiveTab(DYNAMIC_TABS[idx - 1].id);
                   }}
                   disabled={DYNAMIC_TABS.findIndex((t) => t.id === activeTab) === 0}
-                  className="h-11 sm:h-12 px-6 sm:px-8 rounded-xl font-black text-[11px] uppercase tracking-widest order-2 sm:order-1"
+                  className="h-11 sm:h-12 px-6 sm:px-8 rounded-xl font-black text-[11px] order-2 sm:order-1"
                 >
                   <ArrowRight size={16} className="ms-2" /> {t("hr.prev")}
                 </Button>
@@ -758,7 +758,7 @@ const HRManagement = () => {
                 {activeTab !== "review" ? (
                   <Button
                     onClick={goNext}
-                    className="h-11 sm:h-12 px-6 sm:px-8 rounded-xl bg-accent text-white font-black text-[11px] uppercase tracking-widest order-1 sm:order-3"
+                    className="h-11 sm:h-12 px-6 sm:px-8 rounded-xl bg-accent text-white font-black text-[11px] order-1 sm:order-3"
                   >
                     {t("hr.next")} <ArrowLeft size={16} className="me-2" />
                   </Button>
@@ -877,7 +877,7 @@ const HRManagement = () => {
                       <div className="text-start">
                         <div
                           className={cn(
-                            "text-[11px] font-black uppercase tracking-widest transition-colors",
+                            "text-[11px] font-black transition-colors",
                             isActive ? "text-accent" : "text-content-secondary",
                           )}
                         >

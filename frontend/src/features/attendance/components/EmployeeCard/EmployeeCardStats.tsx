@@ -26,7 +26,7 @@ export function EmployeeCardStats({
     <>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3">
         <div className="rounded-xl bg-sunken p-2.5 sm:p-3">
-          <p className="text-[8px] font-bold uppercase tracking-wider text-content-secondary sm:text-[9px]">
+          <p className="text-[8px] font-bold text-content-secondary sm:text-[9px]">
             توقيت القيد
           </p>
           <span className="mt-0.5 block text-xs font-black tabular-nums text-content sm:text-sm">
@@ -34,7 +34,7 @@ export function EmployeeCardStats({
           </span>
         </div>
         <div className="rounded-xl bg-sunken p-2.5 sm:p-3">
-          <p className="text-[8px] font-bold uppercase tracking-wider text-content-secondary sm:text-[9px]">
+          <p className="text-[8px] font-bold text-content-secondary sm:text-[9px]">
             ساعات العمل
           </p>
           <span className="mt-0.5 block text-xs font-black tabular-nums text-content sm:text-sm">
@@ -47,7 +47,7 @@ export function EmployeeCardStats({
         <p
           className={cn(
             "text-[10px] font-black uppercase sm:text-xs",
-            lateMinutes > 0 ? "text-danger" : "text-emerald-600",
+            lateMinutes > 0 ? "text-danger" : "text-success",
           )}
         >
           {lateMinutes > 0 ? `تأخير: ${lateMinutes} دقيقة` : "انضباط ممتاز"}

@@ -76,7 +76,7 @@ export default function CustomerOverviewTab({
         {/* Recent Appointments */}
         <div className="rounded-xl border border-line bg-raised p-4 shadow-soft">
           <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
-            <CalendarClock size={14} className="text-primary" />{" "}
+            <CalendarClock size={14} className="text-accent" />{" "}
             {t("overview.recentAppointments")}
           </h3>
           {appointmentsLoading ? (
@@ -138,7 +138,7 @@ export default function CustomerOverviewTab({
         {/* Recent Invoices */}
         <div className="rounded-xl border border-line bg-raised p-4 shadow-soft">
           <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
-            <Receipt size={14} className="text-primary" />{" "}
+            <Receipt size={14} className="text-accent" />{" "}
             {t("overview.recentInvoices")}
           </h3>
           {invoicesLoading ? (
@@ -177,7 +177,7 @@ export default function CustomerOverviewTab({
                       </div>
                     </div>
                     <div className="text-end">
-                      <p className="text-xs font-black text-emerald-600">
+                      <p className="text-xs font-black text-success">
                         {formatCurrency(inv.total_amount)}
                       </p>
                       <span
@@ -200,7 +200,7 @@ export default function CustomerOverviewTab({
         <div className="rounded-xl border border-line bg-raised p-4 shadow-soft">
           <div className="flex items-start gap-2">
             <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
-              <Activity size={14} className="text-primary" />{" "}
+              <Activity size={14} className="text-accent" />{" "}
               {t("overview.activityLog")}
             </h3>
             <div className="ml-auto flex gap-1 flex-wrap">
@@ -211,7 +211,7 @@ export default function CustomerOverviewTab({
                   className={cn(
                     "px-2 py-1 rounded-md text-[9px] font-bold transition-colors",
                     activityFilter === key
-                      ? "bg-primary text-white"
+                      ? "bg-accent text-white"
                       : "bg-sunken text-content-secondary hover:text-content",
                   )}
                 >
@@ -239,7 +239,7 @@ export default function CustomerOverviewTab({
                   key={log.id}
                   className="flex items-start gap-2.5 rounded-lg bg-sunken/60 p-2.5"
                 >
-                  <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary/60" />
+                  <span className="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent/60" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-bold text-content">
                       {log.description || log.action}
@@ -265,7 +265,7 @@ export default function CustomerOverviewTab({
         {/* Heatmap - Peak Visit Hours */}
         <div className="rounded-xl border border-line bg-raised p-4 shadow-soft">
           <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
-            <Activity size={14} className="text-primary" />{" "}
+            <Activity size={14} className="text-accent" />{" "}
             {t("heatmap.title")}
           </h3>
           {heatmapData.length === 0 ||
@@ -286,12 +286,12 @@ export default function CustomerOverviewTab({
                       h.count === 0
                         ? "bg-sunken/30"
                         : h.count < 3
-                        ? "bg-emerald-100"
+                        ? "bg-success"
                         : h.count < 6
-                        ? "bg-emerald-200"
+                        ? "bg-success"
                         : h.count < 10
-                        ? "bg-emerald-300"
-                        : "bg-emerald-400",
+                        ? "bg-success"
+                        : "bg-success",
                       h.count > 0 ? "opacity-100" : "opacity-30",
                     )}
                     style={{ height: `${Math.max(10, h.count * 8)}px` }}

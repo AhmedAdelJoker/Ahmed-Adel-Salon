@@ -101,7 +101,7 @@ export default function TwoFactorPanel() {
     >
       <div className="space-y-5 max-w-xl">
         <div className="flex items-center gap-3">
-          <span className="h-10 w-10 rounded-xl bg-primary/10 border border-primary/10 flex items-center justify-center text-primary">
+          <span className="h-10 w-10 rounded-xl bg-accent/10 border border-accent/10 flex items-center justify-center text-accent">
             <Smartphone size={18} />
           </span>
           {status === "loading" && <Badge variant="secondary">جارٍ التحقق…</Badge>}

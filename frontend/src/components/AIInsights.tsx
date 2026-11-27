@@ -58,7 +58,7 @@ export default function AIInsights({ data, isSidebar = false }) {
             <div>
               <p
                 className={cn(
-                  "text-[11px] font-black uppercase tracking-widest mb-1 opacity-60",
+                  "text-[11px] font-black mb-1 opacity-60",
                   isSidebar ? "text-white" : "text-slate-500",
                 )}
               >

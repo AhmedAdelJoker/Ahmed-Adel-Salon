@@ -43,7 +43,7 @@ export function BulkActionBar({
             transition={{ type: "spring", stiffness: 380, damping: 32 }}
             className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-2 rounded-2xl border border-line bg-raised/95 px-4 py-2.5 shadow-premium backdrop-blur"
           >
-            <span className="inline-flex h-8 items-center rounded-lg bg-primary/10 px-2.5 text-[11px] font-black tabular-nums text-primary">
+            <span className="inline-flex h-8 items-center rounded-lg bg-accent/10 px-2.5 text-[11px] font-black tabular-nums text-accent">
               {t("inventory.bulkSelected", { count })}
             </span>
             <Button

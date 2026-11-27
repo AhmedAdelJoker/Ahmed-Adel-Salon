@@ -246,7 +246,7 @@ export default function Inventory() {
     return (
       <PageShell className="flex min-h-[50vh] items-center justify-center">
         <div className="flex flex-col items-center gap-3 text-center">
-          <RefreshCw className="animate-spin text-primary" size={30} />
+          <RefreshCw className="animate-spin text-accent" size={30} />
           <p className="text-sm font-bold text-content-secondary">{t("inventory.loading")}</p>
         </div>
       </PageShell>
@@ -408,7 +408,7 @@ export default function Inventory() {
               onClick={() => setViewAndPersist("cards")}
               className={cn(
                 "flex h-9 w-9 items-center justify-center rounded-xl transition-colors",
-                view === "cards" ? "bg-primary text-primary-foreground" : "text-content-secondary hover:text-content",
+                view === "cards" ? "bg-accent text-primary-foreground" : "text-content-secondary hover:text-content",
               )}
               title={t("inventory.viewCards")}
               aria-label={t("inventory.viewCards")}
@@ -421,7 +421,7 @@ export default function Inventory() {
               onClick={() => setViewAndPersist("table")}
               className={cn(
                 "flex h-9 w-9 items-center justify-center rounded-xl transition-colors",
-                view === "table" ? "bg-primary text-primary-foreground" : "text-content-secondary hover:text-content",
+                view === "table" ? "bg-accent text-primary-foreground" : "text-content-secondary hover:text-content",
               )}
               title={t("inventory.viewTable")}
               aria-label={t("inventory.viewTable")}

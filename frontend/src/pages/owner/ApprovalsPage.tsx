@@ -401,40 +401,40 @@ export default function ApprovalsPage() {
               <FileText size={22} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-black text-content-secondary uppercase tracking-widest truncate">
+              <div className="text-[10px] font-black text-content-secondary truncate">
                 {t("approvals.statPendingAdjustments")}
               </div>
               <div className="text-2xl font-black text-content">{stats.adjustments}</div>
             </div>
-            <div className={`h-2 w-2 rounded-full ${stats.adjustments > 0 ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`} />
+            <div className={`h-2 w-2 rounded-full ${stats.adjustments > 0 ? "bg-warning animate-pulse" : "bg-success"}`} />
           </div>
         </PremiumCard>
         <PremiumCard className="p-5 group hover:shadow-premium transition-all" delay={0.05}>
           <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <div className="h-12 w-12 rounded-2xl bg-warning text-warning flex items-center justify-center">
               <Wallet size={22} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-black text-content-secondary uppercase tracking-widest truncate">
+              <div className="text-[10px] font-black text-content-secondary truncate">
                 {t("approvals.statPendingExpenses")}
               </div>
               <div className="text-2xl font-black text-content">{stats.expenses}</div>
             </div>
-            <div className={`h-2 w-2 rounded-full ${stats.expenses > 0 ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`} />
+            <div className={`h-2 w-2 rounded-full ${stats.expenses > 0 ? "bg-warning animate-pulse" : "bg-success"}`} />
           </div>
         </PremiumCard>
         <PremiumCard className="p-5 group hover:shadow-premium transition-all" delay={0.1}>
           <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <div className="h-12 w-12 rounded-2xl bg-success text-success flex items-center justify-center">
               <Users size={22} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-black text-content-secondary uppercase tracking-widest truncate">
+              <div className="text-[10px] font-black text-content-secondary truncate">
                 {t("approvals.statPendingPayroll")}
               </div>
               <div className="text-2xl font-black text-content">{stats.payroll}</div>
             </div>
-            <div className={`h-2 w-2 rounded-full ${stats.payroll > 0 ? "bg-amber-500 animate-pulse" : "bg-emerald-500"}`} />
+            <div className={`h-2 w-2 rounded-full ${stats.payroll > 0 ? "bg-warning animate-pulse" : "bg-success"}`} />
           </div>
         </PremiumCard>
         <PremiumCard className="p-5 group hover:shadow-premium transition-all border-indigo-200 bg-indigo-50/50" delay={0.15}>
@@ -443,12 +443,12 @@ export default function ApprovalsPage() {
               <Calendar size={22} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-black text-indigo-600 uppercase tracking-widest truncate">
+              <div className="text-[10px] font-black text-indigo-600 truncate">
                 {t("approvals.statTotalPending")}
               </div>
               <div className="text-2xl font-black text-indigo-700">{stats.total}</div>
             </div>
-            <div className={`h-2 w-2 rounded-full ${stats.total > 0 ? "bg-indigo-500 animate-pulse" : "bg-emerald-500"}`} />
+            <div className={`h-2 w-2 rounded-full ${stats.total > 0 ? "bg-indigo-500 animate-pulse" : "bg-success"}`} />
           </div>
         </PremiumCard>
       </div>

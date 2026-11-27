@@ -115,9 +115,9 @@ const POSLayout = () => {
   if (loading) {
     return (
       <PageShell fixed className="flex h-[60vh] items-center justify-center">
-        <div className="flex flex-col items-center gap-4 text-primary">
+        <div className="flex flex-col items-center gap-4 text-accent">
           <RefreshCw className="h-10 w-10 animate-spin" />
-          <p className="text-sm font-bold uppercase tracking-widest text-content-secondary">
+          <p className="text-sm font-bold text-content-secondary">
             {t("boot.activating")}
           </p>
         </div>

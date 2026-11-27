@@ -66,9 +66,9 @@ export function DataField({
   const tones = {
     default: "text-content",
     muted: "text-content-secondary",
-    danger: "text-rose-600",
-    success: "text-emerald-600",
-    warning: "text-amber-600",
+    danger: "text-danger",
+    success: "text-success",
+    warning: "text-warning",
     primary: "text-slate-900",
   };
   const sizes = {
@@ -89,7 +89,7 @@ export function DataField({
       )}
     >
       {label && (
-        <div className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-content-secondary">
+        <div className="flex items-center gap-1 text-[10px] font-black text-content-secondary">
           {Icon && <Icon size={11} className="shrink-0" />}
           <span className="truncate">{label}</span>
         </div>
@@ -146,10 +146,10 @@ export function StatCard({
   className,
 }: StatCardProps) {
   const variants = {
-    primary: "bg-primary-soft/40 text-primary border-primary/20",
-    success: "bg-emerald-50/60 text-emerald-700 border-emerald-200/60",
-    warning: "bg-amber-50/60 text-amber-700 border-amber-200/60",
-    danger: "bg-rose-50/60 text-rose-700 border-rose-200/60",
+    primary: "bg-accent-soft/40 text-accent border-accent/20",
+    success: "bg-success/60 text-success border-success-line",
+    warning: "bg-warning/60 text-warning border-warning-line",
+    danger: "bg-danger/60 text-danger border-danger-line",
     info: "bg-sky-50/60 text-sky-700 border-sky-200/60",
     secondary: "bg-sunken text-content-secondary border-line",
     dark: "bg-slate-900 text-white border-slate-900",
@@ -157,9 +157,9 @@ export function StatCard({
 
   const trendTone =
     trend === "positive"
-      ? "bg-emerald-500/10 text-emerald-700 border-emerald-200"
+      ? "bg-success-bg text-success border-success-line"
       : trend === "negative"
-        ? "bg-rose-500/10 text-rose-700 border-rose-200"
+        ? "bg-danger-bg text-danger border-danger-line"
         : "bg-sunken text-content-secondary border-line";
 
   const valueText =
@@ -180,7 +180,7 @@ export function StatCard({
               <Icon size={16} />
             </div>
           )}
-          <div className="text-[10px] font-black uppercase tracking-widest opacity-70 truncate">
+          <div className="text-[10px] font-black opacity-70 truncate">
             {label}
           </div>
         </div>
@@ -435,7 +435,7 @@ export function AvatarCircle({
             <path d="M4 21a8 8 0 0 1 16 0" />
           </svg>
           {size !== "sm" && (
-            <span className="text-[9px] font-black uppercase tracking-widest mt-0.5">
+            <span className="text-[9px] font-black mt-0.5">
               {getInitials() || "صورة"}
             </span>
           )}
@@ -468,9 +468,9 @@ export function ProgressBar({
   const safe = Math.max(0, Math.min(100, Number(value) || 0));
   const tones = {
     primary: "bg-slate-900",
-    success: "bg-emerald-500",
-    warning: "bg-amber-500",
-    danger: "bg-rose-500",
+    success: "bg-success",
+    warning: "bg-warning",
+    danger: "bg-danger",
   };
   return (
     <div className={cn("w-full min-w-0", className)}>
@@ -549,8 +549,8 @@ export function CurrencyText({
   const tones = {
     default: "text-content",
     muted: "text-content-secondary",
-    success: "text-emerald-600",
-    danger: "text-rose-600",
+    success: "text-success",
+    danger: "text-danger",
     primary: "text-slate-900",
   };
   return (

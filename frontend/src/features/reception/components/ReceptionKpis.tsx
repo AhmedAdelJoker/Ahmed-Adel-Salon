@@ -19,13 +19,13 @@ export default function ReceptionKpis({ kpis }: { kpis: any }) {
         label={t("board.kpi_total")}
         value={kpis.total}
         icon={CalendarDays}
-        className="text-primary bg-primary/10"
+        className="text-accent bg-accent/10"
       />
       <KpiCard
         label={t("board.kpi_waiting")}
         value={kpis.waiting}
         icon={Clock}
-        className="text-amber-600 dark:text-amber-400 bg-amber-500/10"
+        className="text-warning bg-warning-bg"
       />
       <KpiCard
         label={t("board.kpi_in_service")}
@@ -43,7 +43,7 @@ export default function ReceptionKpis({ kpis }: { kpis: any }) {
         label={t("board.kpi_done")}
         value={kpis.done}
         icon={CheckCheck}
-        className="text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
+        className="text-success bg-success-bg"
       />
       <KpiCard
         label={t("board.kpi_revenue")}

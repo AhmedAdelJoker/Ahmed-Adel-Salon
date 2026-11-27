@@ -170,7 +170,7 @@ export function ArchiveView({ labels, shiftNameFallback, days = 30 }: ArchiveVie
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 rounded-xl border border-line bg-raised p-3">
-      <p className="text-label-sm font-bold uppercase tracking-widest text-content-tertiary">{label}</p>
+      <p className="text-label-sm font-bold text-content-tertiary">{label}</p>
       <p className="mt-1 min-w-0 break-words font-display text-sm font-bold tabular-nums text-content" dir="ltr">
         {value}
       </p>

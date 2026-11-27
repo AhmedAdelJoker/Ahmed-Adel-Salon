@@ -55,9 +55,9 @@ export function UserPermissionsDialog({
           className="max-w-[950px] p-0 overflow-hidden border-none bg-raised shadow-premium rounded-[3rem]"
         >
           <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6 px-10 py-10 bg-neutral-900 text-white overflow-hidden dark:bg-black/40">
-            <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-primary/10 rounded-full blur-[100px] -mr-[200px] -mt-[200px] pointer-events-none" />
+            <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-accent/10 rounded-full blur-[100px] -mr-[200px] -mt-[200px] pointer-events-none" />
             <div className="relative z-10 flex items-center gap-6">
-              <div className="h-16 w-16 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-primary shadow-2xl">
+              <div className="h-16 w-16 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/10 flex items-center justify-center text-accent shadow-2xl">
                 <ShieldCheck size={32} />
               </div>
               <div>
@@ -89,7 +89,7 @@ export function UserPermissionsDialog({
                   return (
                     <div key={cat} className="space-y-6">
                       <div className="flex items-center gap-4 border-b border-line/40 pb-4">
-                        <div className="h-2 w-8 rounded-full bg-primary shadow-lg shadow-primary/20" />
+                        <div className="h-2 w-8 rounded-full bg-accent shadow-lg shadow-accent/20" />
                         <h4 className="text-[11px] font-black uppercase tracking-[0.4em] text-content-secondary">
                           {cat}
                         </h4>
@@ -109,11 +109,11 @@ export function UserPermissionsDialog({
                               className={cn(
                                 "w-full flex items-center justify-between p-4 rounded-2xl border-2 transition-all duration-300 text-right group",
                                 state === true
-                                  ? "bg-emerald-500/5 border-emerald-500/20 shadow-soft"
+                                  ? "bg-success-bg border-success-line shadow-soft"
                                   : state === false
-                                    ? "bg-rose-500/5 border-rose-500/20 shadow-soft"
+                                    ? "bg-danger-bg border-danger-line shadow-soft"
                                     : isDefaultAllowed
-                                      ? "bg-primary/5 border-primary/10 border-dashed"
+                                      ? "bg-accent/5 border-accent/10 border-dashed"
                                       : "bg-sunken/40 border-transparent hover:border-line hover:bg-sunken",
                               )}
                             >
@@ -122,11 +122,11 @@ export function UserPermissionsDialog({
                                   className={cn(
                                     "h-11 w-11 rounded-xl flex items-center justify-center transition-all duration-500 shadow-sm shrink-0",
                                     state === true
-                                      ? "text-emerald-600 bg-white border border-emerald-100 scale-110"
+                                      ? "text-success bg-white border border-success-line scale-110"
                                       : state === false
-                                        ? "text-rose-600 bg-white border border-rose-100 scale-110"
+                                        ? "text-danger bg-white border border-danger-line scale-110"
                                         : isDefaultAllowed
-                                          ? "text-primary bg-white border border-primary/20"
+                                          ? "text-accent bg-white border border-accent/20"
                                           : "text-content-secondary bg-white border border-line group-hover:scale-105",
                                   )}
                                 >
@@ -139,7 +139,7 @@ export function UserPermissionsDialog({
                                       state !== undefined
                                         ? "text-content"
                                         : isDefaultAllowed
-                                          ? "text-primary"
+                                          ? "text-accent"
                                           : "text-content-secondary group-hover:text-content",
                                     )}
                                   >
@@ -155,24 +155,24 @@ export function UserPermissionsDialog({
                               </div>
                               <div className="ps-2">
                                 {state === true ? (
-                                  <div className="h-7 w-7 rounded-full bg-emerald-500 flex items-center justify-center text-white shadow-lg shadow-emerald-500/30 animate-in zoom-in-50 duration-500">
+                                  <div className="h-7 w-7 rounded-full bg-success flex items-center justify-center text-white shadow-lg shadow-success/30 animate-in zoom-in-50 duration-500">
                                     <Check size={14} strokeWidth={4} />
                                   </div>
                                 ) : state === false ? (
-                                  <div className="h-7 w-7 rounded-full bg-rose-500 flex items-center justify-center text-white shadow-lg shadow-rose-500/30 animate-in zoom-in-50 duration-500">
+                                  <div className="h-7 w-7 rounded-full bg-danger flex items-center justify-center text-white shadow-lg shadow-danger/30 animate-in zoom-in-50 duration-500">
                                     <X size={14} strokeWidth={4} />
                                   </div>
                                 ) : isDefaultAllowed ? (
                                   <div className="flex flex-col items-center gap-1">
-                                    <div className="h-7 w-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+                                    <div className="h-7 w-7 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
                                       <Zap size={14} fill="currentColor" />
                                     </div>
-                                    <span className="text-[8px] font-black text-primary/60 uppercase tracking-tighter">
+                                    <span className="text-[8px] font-black text-accent/60 uppercase tracking-tighter">
                                       تلقائي
                                     </span>
                                   </div>
                                 ) : (
-                                  <div className="h-7 w-7 rounded-full border-2 border-dashed border-line group-hover:border-primary/40 group-hover:bg-primary/5 transition-all" />
+                                  <div className="h-7 w-7 rounded-full border-2 border-dashed border-line group-hover:border-accent/40 group-hover:bg-accent/5 transition-all" />
                                 )}
                               </div>
                             </button>

@@ -39,7 +39,7 @@ export default function CancelBookingDialog({
       <DialogContent
         className="max-w-md rounded-[2rem] p-0 border-0 bg-raised shadow-premium overflow-hidden"
       >
-        <div className="p-6 bg-rose-600 relative overflow-hidden text-center text-white">
+        <div className="p-6 bg-danger relative overflow-hidden text-center text-white">
           <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl" />
           <div className="mx-auto w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center mb-3 relative z-10">
             <AlertTriangle size={28} className="text-white" />
@@ -94,8 +94,8 @@ export default function CancelBookingDialog({
                     className={cn(
                       "p-2.5 rounded-xl text-xs font-bold border transition-all text-center",
                       cancellationReason === reason
-                        ? "bg-rose-600 text-white border-rose-600 shadow-sm"
-                        : "bg-raised text-content-secondary border-line hover:border-rose-300",
+                        ? "bg-danger text-white border-danger-line shadow-sm"
+                        : "bg-raised text-content-secondary border-line hover:border-danger-line",
                     )}
                   >
                     {reason}
@@ -134,7 +134,7 @@ export default function CancelBookingDialog({
             className={cn(
               "flex-1 rounded-xl font-black text-xs h-11 shadow-md",
               cancellationReason
-                ? "bg-rose-600 hover:bg-rose-700 text-white"
+                ? "bg-danger hover:bg-danger text-white"
                 : "bg-muted text-content-secondary-foreground",
             )}
           >

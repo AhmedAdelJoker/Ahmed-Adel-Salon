@@ -17,11 +17,11 @@ export const SecurityTab = ({ security, setSecurity, onSaveSecurity }: SecurityT
     <TabsContent value="security" className="space-y-4">
       <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
         <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
-          <Shield size={16} className="text-primary" /> تغيير كلمة المرور
+          <Shield size={16} className="text-accent" /> تغيير كلمة المرور
         </h3>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+            <label className="text-[10px] font-black text-content-secondary">
               كلمة المرور الحالية
             </label>
             <Input
@@ -38,7 +38,7 @@ export const SecurityTab = ({ security, setSecurity, onSaveSecurity }: SecurityT
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+            <label className="text-[10px] font-black text-content-secondary">
               كلمة المرور الجديدة
             </label>
             <Input
@@ -50,7 +50,7 @@ export const SecurityTab = ({ security, setSecurity, onSaveSecurity }: SecurityT
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+            <label className="text-[10px] font-black text-content-secondary">
               تأكيد كلمة المرور الجديدة
             </label>
             <Input
@@ -74,7 +74,7 @@ export const SecurityTab = ({ security, setSecurity, onSaveSecurity }: SecurityT
 
       <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
         <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
-          <Shield size={16} className="text-primary" /> المصادقة الثنائية
+          <Shield size={16} className="text-accent" /> المصادقة الثنائية
         </h3>
         <div className="flex items-center justify-between">
           <div>

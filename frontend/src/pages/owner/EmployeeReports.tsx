@@ -53,11 +53,11 @@ import {
 const PAGE_SIZE = 25;
 const EXPORT_PAGE_SIZE = 200;
 const AVATAR_TONES = [
-  "from-primary to-primary-strong",
-  "from-emerald-500 to-teal-600",
-  "from-amber-500 to-orange-600",
+  "from-accent to-accent-strong",
+  "from-success to-teal-600",
+  "from-warning to-orange-600",
   "from-sky-500 to-indigo-600",
-  "from-rose-500 to-pink-600",
+  "from-danger to-pink-600",
   "from-violet-500 to-purple-600",
   "from-lime-500 to-green-600",
   "from-cyan-500 to-blue-600",
@@ -99,8 +99,8 @@ function SortableHead({
         type="button"
         onClick={() => onSort(field)}
         className={cn(
-          "group inline-flex items-center gap-1.5 uppercase tracking-widest transition-colors hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded",
-          active ? "text-primary" : "text-content-secondary",
+          "group inline-flex items-center gap-1.5 transition-colors hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded",
+          active ? "text-accent" : "text-content-secondary",
           align === "center" && "mx-auto",
         )}
       >
@@ -317,8 +317,8 @@ export default function EmployeeReports() {
 
       {/* Filters — presets + dates + search */}
       <PremiumCard className="p-4 sm:p-5">
-        <div className="flex items-center gap-2 text-xs font-black text-content-secondary uppercase tracking-widest mb-3">
-          <CalendarDays size={14} className="text-primary" /> {t("empReports.rangeSection")}
+        <div className="flex items-center gap-2 text-xs font-black text-content-secondary mb-3">
+          <CalendarDays size={14} className="text-accent" /> {t("empReports.rangeSection")}
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="space-y-1.5">
@@ -331,7 +331,7 @@ export default function EmployeeReports() {
                   className={cn(
                     "h-full flex-1 whitespace-nowrap rounded-lg px-3 text-xs font-black transition-all",
                     preset === o.value
-                      ? "bg-raised text-primary shadow-sm"
+                      ? "bg-raised text-accent shadow-sm"
                       : "text-content-secondary hover:text-content",
                   )}
                 >
@@ -339,7 +339,7 @@ export default function EmployeeReports() {
                 </button>
               ))}
               {preset === "custom" && (
-                <span className="h-full flex items-center whitespace-nowrap rounded-lg px-3 text-xs font-black bg-raised text-primary shadow-sm">
+                <span className="h-full flex items-center whitespace-nowrap rounded-lg px-3 text-xs font-black bg-raised text-accent shadow-sm">
                   {t("empReports.custom")}
                 </span>
               )}
@@ -418,7 +418,7 @@ export default function EmployeeReports() {
         <PremiumCard wrapperClassName="xl:col-span-7 min-w-0" className="p-5 sm:p-6 min-w-0">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-black flex items-center gap-2">
-              <BarChart3 size={16} className="text-primary" /> {t("empReports.salesCompare")}
+              <BarChart3 size={16} className="text-accent" /> {t("empReports.salesCompare")}
             </h2>
             <Badge variant="outline" className="rounded-full text-[10px] font-black bg-sunken">
               {t("empReports.top8")}
@@ -455,7 +455,7 @@ export default function EmployeeReports() {
       <PremiumCard noPadding className="overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-line bg-sunken/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h2 className="text-sm font-black flex items-center gap-2">
-            <UserCheck size={16} className="text-primary" /> {t("empReports.detailsTitle")}
+            <UserCheck size={16} className="text-accent" /> {t("empReports.detailsTitle")}
           </h2>
           <div className="flex items-center gap-2 text-[11px] font-bold">
             <span className="hidden sm:inline text-content-secondary">{t("empReports.showing")}</span>
@@ -483,7 +483,7 @@ export default function EmployeeReports() {
             <div className="hidden lg:block overflow-x-auto custom-scrollbar">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-sunken/50 text-[10px] font-black uppercase tracking-widest text-content-secondary">
+                  <TableRow className="bg-sunken/50 text-[10px] font-black text-content-secondary">
                     <SortableHead label={t("empReports.thEmployee")} field="employee_name" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
                     <SortableHead label={t("empReports.thSales")} field="sales" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
                     <SortableHead label={t("empReports.thCommission")} field="commission" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
@@ -537,7 +537,7 @@ export default function EmployeeReports() {
                         <div className="font-black text-success">{formatCurrency(row.sales)}</div>
                         <div className="mt-1.5 flex h-1 w-24 items-center overflow-hidden rounded-full bg-sunken">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-primary to-primary-strong"
+                            className="h-full rounded-full bg-gradient-to-r from-accent to-accent-strong"
                             style={{ width: `${shareOf(row.sales)}%` }}
                           />
                         </div>
@@ -576,7 +576,7 @@ export default function EmployeeReports() {
                     <TableCell className="px-4 py-3.5 sm:px-5">
                       <span className="flex items-center gap-2">
                         {t("empReports.footerTotals")}
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-black tabular-nums text-primary">{shownCount}</span>
+                        <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-black tabular-nums text-accent">{shownCount}</span>
                       </span>
                     </TableCell>
                     <TableCell className="px-4 py-3.5 sm:px-5 tabular-nums text-success">{formatCurrency(filteredTotals.sales)}</TableCell>
@@ -600,7 +600,7 @@ export default function EmployeeReports() {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: Math.min(idx * 0.03, 0.3) }}
-                      className="rounded-2xl border border-line bg-raised p-4 shadow-sm cursor-pointer hover:border-primary/40 hover:shadow-premium transition-all"
+                      className="rounded-2xl border border-line bg-raised p-4 shadow-sm cursor-pointer hover:border-accent/40 hover:shadow-premium transition-all"
                       onClick={() => setDrill({
                         employee_id: Number(row.employee_id),
                         employee_name: row.employee_name,
@@ -709,14 +709,14 @@ export default function EmployeeReports() {
       {/* Quick links strip */}
       <PremiumCard className="p-3 sm:p-4 print:hidden">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[11px] font-black text-content-secondary uppercase tracking-widest shrink-0">
+          <span className="text-[11px] font-black text-content-secondary shrink-0">
             {t("empReports.quickLinks")}
           </span>
           {SYSTEM_LINKS.map((l) => (
             <button
               key={l.labelKey}
               onClick={() => navigate(l.href)}
-              className="group flex items-center gap-2 rounded-full border border-line bg-raised py-1.5 pe-1.5 ps-4 hover:border-primary/40 hover:shadow-sm transition-all"
+              className="group flex items-center gap-2 rounded-full border border-line bg-raised py-1.5 pe-1.5 ps-4 hover:border-accent/40 hover:shadow-sm transition-all"
             >
               <span
                 className={cn(
@@ -726,7 +726,7 @@ export default function EmployeeReports() {
               >
                 <l.icon size={14} />
               </span>
-              <span className="text-xs font-black text-content group-hover:text-primary">
+              <span className="text-xs font-black text-content group-hover:text-accent">
                 {t(l.labelKey)}
               </span>
             </button>

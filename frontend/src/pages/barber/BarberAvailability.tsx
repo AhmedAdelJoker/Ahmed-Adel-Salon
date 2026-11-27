@@ -376,7 +376,7 @@ const BarberAvailability = () => {
           </DialogHeader>
           <div className="p-5 space-y-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+              <label className="text-[10px] font-black text-content-secondary">
                 النوع
               </label>
               <Select
@@ -398,7 +398,7 @@ const BarberAvailability = () => {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   من تاريخ
                 </label>
                 <Input
@@ -415,7 +415,7 @@ const BarberAvailability = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   إلى تاريخ
                 </label>
                 <Input
@@ -430,7 +430,7 @@ const BarberAvailability = () => {
               </div>
             </div>
             <div className="space-y-1.5">
-              <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest">
+              <label className="text-[10px] font-black text-content-secondary">
                 السبب
               </label>
               <Input

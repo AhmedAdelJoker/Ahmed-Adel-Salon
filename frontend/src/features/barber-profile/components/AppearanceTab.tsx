@@ -27,7 +27,7 @@ export const AppearanceTab = ({ appearance, setAppearance }: AppearanceTabProps)
     <TabsContent value="appearance" className="space-y-4">
       <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
         <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
-          <Palette size={16} className="text-primary" /> السمة
+          <Palette size={16} className="text-accent" /> السمة
         </h3>
         <div className="grid grid-cols-3 gap-3">
           {themeOptions.map((theme) => (
@@ -37,14 +37,14 @@ export const AppearanceTab = ({ appearance, setAppearance }: AppearanceTabProps)
               className={cn(
                 "p-4 rounded-xl border-2 flex flex-col items-center gap-2 transition-all",
                 appearance.theme === theme.value
-                  ? "border-primary bg-primary/5"
-                  : "border-line hover:border-primary/50",
+                  ? "border-accent bg-accent/5"
+                  : "border-line hover:border-accent/50",
               )}
             >
               <theme.icon
                 size={24}
                 className={cn(
-                  appearance.theme === theme.value ? "text-primary" : "text-content-secondary",
+                  appearance.theme === theme.value ? "text-accent" : "text-content-secondary",
                 )}
               />
               <span className="font-black text-sm">{theme.label}</span>
@@ -55,7 +55,7 @@ export const AppearanceTab = ({ appearance, setAppearance }: AppearanceTabProps)
 
       <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
         <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
-          <Settings size={16} className="text-primary" /> تفضيلات الواجهة
+          <Settings size={16} className="text-accent" /> تفضيلات الواجهة
         </h3>
         <div className="space-y-3">
           <label className="flex items-center justify-between cursor-pointer p-3 rounded-xl border border-line hover:bg-sunken transition-colors">

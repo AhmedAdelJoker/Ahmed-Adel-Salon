@@ -105,7 +105,7 @@ export function InvoiceDetailsDialog({
           <DialogHeader className="text-start">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent">
                   <Receipt size={20} />
                 </div>
                 <div className="min-w-0">
@@ -127,11 +127,11 @@ export function InvoiceDetailsDialog({
             </div>
           </DialogHeader>
 
-          <div className="mt-5 rounded-2xl bg-primary-soft/70 p-4 text-center">
-            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-primary">
+          <div className="mt-5 rounded-2xl bg-accent-soft/70 p-4 text-center">
+            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-accent">
               {t("details.total")}
             </p>
-            <p className="mt-1 text-3xl font-black tabular-nums text-primary">
+            <p className="mt-1 text-3xl font-black tabular-nums text-accent">
               {selectedInvoice ? formatCurrency(invoiceTotal(selectedInvoice)) : "—"}
             </p>
             {discount > 0 && (
@@ -189,7 +189,7 @@ export function InvoiceDetailsDialog({
 
             {hasPaymentSplit && (
               <div className="mt-4">
-                <p className="mb-1.5 text-[10px] font-black uppercase tracking-widest text-content-secondary">
+                <p className="mb-1.5 text-[10px] font-black text-content-secondary">
                   {t("details.paymentBreakdown")}
                 </p>
                 <div className="divide-y divide-border/60 rounded-2xl border border-line/60">
@@ -199,7 +199,7 @@ export function InvoiceDetailsDialog({
                       className="flex items-center justify-between gap-3 px-3.5 py-2 text-[11px] font-bold"
                     >
                       <span className="text-content">{paymentMethodLabel(row?.payment_method)}</span>
-                      <span className="tabular-nums text-primary">
+                      <span className="tabular-nums text-accent">
                         {formatCurrency(row?.amount)}
                       </span>
                     </div>
@@ -210,7 +210,7 @@ export function InvoiceDetailsDialog({
 
             <div className="mt-5">
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
+                <p className="text-[10px] font-black text-content-secondary">
                   {t("details.itemsTitle")}
                 </p>
                 <Badge size="sm" variant="secondary">
@@ -286,7 +286,7 @@ function InfoCell({
 }) {
   return (
     <div className="rounded-xl border border-line/60 bg-sunken/50 p-2.5">
-      <p className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-content-secondary">
+      <p className="flex items-center gap-1 text-[9px] font-bold text-content-secondary">
         {icon} {label}
       </p>
       <p className="mt-1 truncate text-xs font-black text-content">{value}</p>
@@ -359,13 +359,13 @@ export function AdjustmentRequestDialog({
             <span dir="ltr" className="font-mono text-content">
               {invoiceNo(invoice)}
             </span>
-            <span className="text-primary">{formatCurrency(invoiceTotal(invoice))}</span>
+            <span className="text-accent">{formatCurrency(invoiceTotal(invoice))}</span>
           </div>
         )}
 
         <div className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-[10px] font-black uppercase tracking-widest text-content-secondary">
+            <label className="mb-1.5 block text-[10px] font-black text-content-secondary">
               {t("adjustment.typeLabel")}
             </label>
             <div className="grid grid-cols-3 gap-1.5">
@@ -386,8 +386,8 @@ export function AdjustmentRequestDialog({
                     className={cn(
                       "rounded-xl border p-2.5 text-center transition-all",
                       active
-                        ? "border-primary bg-primary-soft text-primary shadow-sm"
-                        : "border-line bg-raised text-content-secondary hover:border-primary/40 hover:text-content",
+                        ? "border-accent bg-accent-soft text-accent shadow-sm"
+                        : "border-line bg-raised text-content-secondary hover:border-accent/40 hover:text-content",
                     )}
                     aria-pressed={active}
                     aria-label={t(`adjustment.${option.labelKey}`)}
@@ -404,7 +404,7 @@ export function AdjustmentRequestDialog({
 
           {type === "discount" && (
             <div>
-              <label className="mb-1.5 block text-[10px] font-black uppercase tracking-widest text-content-secondary">
+              <label className="mb-1.5 block text-[10px] font-black text-content-secondary">
                 {t("adjustment.newDiscountValue")}
               </label>
               <div className="relative">
@@ -445,7 +445,7 @@ export function AdjustmentRequestDialog({
 
           {type === "payment_method" && (
             <div>
-              <label className="mb-1.5 block text-[10px] font-black uppercase tracking-widest text-content-secondary">
+              <label className="mb-1.5 block text-[10px] font-black text-content-secondary">
                 {t("adjustment.correctPaymentMethod")}
               </label>
               <Select
@@ -483,11 +483,11 @@ export function AdjustmentRequestDialog({
           )}
 
           <div>
-            <label className="mb-1.5 block text-[10px] font-black uppercase tracking-widest text-content-secondary">
+            <label className="mb-1.5 block text-[10px] font-black text-content-secondary">
               {t("adjustment.reasonLabel")} <span className="text-danger">*</span>
             </label>
             <textarea
-              className="min-h-[76px] w-full rounded-xl border border-line bg-sunken p-3 text-sm font-bold transition-all placeholder:text-content-secondary/40 focus:outline-none focus:ring-4 focus:ring-primary/10"
+              className="min-h-[76px] w-full rounded-xl border border-line bg-sunken p-3 text-sm font-bold transition-all placeholder:text-content-secondary/40 focus:outline-none focus:ring-4 focus:ring-accent/10"
               placeholder={t("adjustment.reasonPlaceholder")}
               value={adjustmentDialog.reason}
               onChange={(event) =>
@@ -500,7 +500,7 @@ export function AdjustmentRequestDialog({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-[10px] font-black uppercase tracking-widest text-content-secondary">
+            <label className="mb-1.5 block text-[10px] font-black text-content-secondary">
               {t("adjustment.notesLabel")}
             </label>
             <Input

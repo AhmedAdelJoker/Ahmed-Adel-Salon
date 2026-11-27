@@ -473,11 +473,11 @@ const ShiftSidebar = () => {
           near-opaque background is a visual no-op but a constant per-frame
           compositor cost on integrated GPUs. */}
       <Card className="p-4 sm:p-5 rounded-2xl border border-line/50 bg-raised shadow-sm relative overflow-hidden group shrink-0">
-        <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:bg-primary/10 transition-all duration-700" />
+        <div className="absolute top-0 right-0 w-24 h-24 bg-accent/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:bg-accent/10 transition-all duration-700" />
 
         <div className="flex items-center justify-between mb-3 sm:mb-4 relative z-10">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 sm:p-2 rounded-lg bg-primary/10 text-primary border border-primary/10">
+            <div className="p-1.5 sm:p-2 rounded-lg bg-accent/10 text-accent border border-accent/10">
               <Activity size={14} className="sm:size-4" />
             </div>
             <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
@@ -486,10 +486,10 @@ const ShiftSidebar = () => {
           </div>
           <Badge
             className={cn(
-              "rounded-lg px-2 sm:px-2.5 py-0.5 font-black text-[10px] sm:text-[10px] uppercase tracking-wider border-none",
+              "rounded-lg px-2 sm:px-2.5 py-0.5 font-black text-[10px] sm:text-[10px] border-none",
               hasOpenShift
-                ? "bg-emerald-500 text-white shadow-sm shadow-emerald-500/10"
-                : "bg-amber-500 text-white shadow-sm shadow-amber-500/10",
+                ? "bg-success text-white shadow-sm shadow-success/10"
+                : "bg-warning text-white shadow-sm shadow-warning/10",
             )}
           >
             {hasOpenShift ? t("shift_sidebar.status_open") : t("shift_sidebar.status_closed")}
@@ -498,8 +498,8 @@ const ShiftSidebar = () => {
 
         {hasOpenShift && (
           <div className="mb-3 sm:mb-4 p-2 sm:p-2.5 rounded-xl bg-sunken/50 border border-line/50 relative z-10">
-            <div className="flex items-center gap-1.5 text-[10px] sm:text-[10px] font-black text-content-secondary uppercase tracking-widest mb-0.5 pe-1">
-              <User size={10} className="text-primary" /> {t("shift_sidebar.responsible")}
+            <div className="flex items-center gap-1.5 text-[10px] sm:text-[10px] font-black text-content-secondary mb-0.5 pe-1">
+              <User size={10} className="text-accent" /> {t("shift_sidebar.responsible")}
             </div>
             <div className="text-[11px] sm:text-xs font-black text-content truncate">
               {currentShift?.user?.full_name ||
@@ -512,12 +512,12 @@ const ShiftSidebar = () => {
         {!hasOpenShift ? (
           <div className="space-y-3 sm:space-y-4 relative z-10">
             {!isShopOpen && (
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex gap-2 items-start">
+              <div className="p-3 rounded-xl bg-warning-bg border border-warning-line flex gap-2 items-start">
                 <AlertCircle
                   size={14}
-                  className="text-amber-600 shrink-0 mt-0.5"
+                  className="text-warning shrink-0 mt-0.5"
                 />
-                <p className="text-[10px] font-bold text-amber-700 leading-tight">
+                <p className="text-[10px] font-bold text-warning leading-tight">
                   {t("shift_sidebar.outside_hours_notice")}
                 </p>
               </div>
@@ -536,7 +536,7 @@ const ShiftSidebar = () => {
                   value={openingCash}
                   onChange={(e) => setOpeningCash(e.target.value)}
                   disabled={!isShopOpen}
-                  className="h-10 sm:h-12 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/5 font-black text-base sm:text-lg px-3 focus:border-primary/40 transition-all shadow-sm disabled:opacity-50 touch-target"
+                  className="h-10 sm:h-12 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/5 font-black text-base sm:text-lg px-3 focus:border-accent/40 transition-all shadow-sm disabled:opacity-50 touch-target"
                 />
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[9px] sm:text-[10px] font-black text-slate-300">{currencyLabel()}</span>
               </div>
@@ -545,7 +545,7 @@ const ShiftSidebar = () => {
               className={cn(
                 "w-full h-10 sm:h-11 rounded-xl font-black text-xs sm:text-sm shadow-md transition-all flex gap-2",
                 isShopOpen
-                  ? "bg-slate-900 dark:bg-primary text-white hover:scale-[1.02] active:scale-95"
+                  ? "bg-slate-900 dark:bg-accent text-white hover:scale-[1.02] active:scale-95"
                   : "bg-slate-100 text-slate-400 cursor-not-allowed shadow-none",
               )}
               onClick={handleOpenShift}
@@ -558,10 +558,10 @@ const ShiftSidebar = () => {
           </div>
         ) : (
           <div className="space-y-2 sm:space-y-3 relative z-10">
-            <div className="flex justify-between items-center p-2 sm:p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/10">
+            <div className="flex justify-between items-center p-2 sm:p-3 rounded-xl bg-success-bg border border-success-line">
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <Clock size={14} className="text-emerald-600 sm:size-4" />
-                <span className="text-[10px] sm:text-[10px] font-black text-emerald-700 dark:text-emerald-400">
+                <Clock size={14} className="text-success sm:size-4" />
+                <span className="text-[10px] sm:text-[10px] font-black text-success">
                   {t("shift_sidebar.started")}
                 </span>
               </div>
@@ -584,7 +584,7 @@ const ShiftSidebar = () => {
             </div>
             <Button
               variant="outline"
-              className="w-full h-9 sm:h-10 border-rose-100 text-rose-500 hover:bg-rose-500 hover:text-white rounded-xl font-black text-[10px] sm:text-xs transition-all flex gap-2"
+              className="w-full h-9 sm:h-10 border-danger-line text-danger hover:bg-danger hover:text-white rounded-xl font-black text-[10px] sm:text-xs transition-all flex gap-2"
               onClick={() => openCloseDialog()}
             >
               <LogOut size={14} className="sm:size-4" />
@@ -595,7 +595,7 @@ const ShiftSidebar = () => {
 
         <Button
           variant="ghost"
-          className="w-full h-8 rounded-lg font-black text-[10px] sm:text-[10px] text-content-secondary hover:text-primary hover:bg-primary/5 flex gap-1.5 relative z-10"
+          className="w-full h-8 rounded-lg font-black text-[10px] sm:text-[10px] text-content-secondary hover:text-accent hover:bg-accent/5 flex gap-1.5 relative z-10"
           onClick={openHistory}
         >
           <Printer size={12} />
@@ -618,9 +618,9 @@ const ShiftSidebar = () => {
             label: t("shift_sidebar.tiles.shift_sales"),
             value: formatCurrency(liveStats?.total_sales || 0),
             icon: Wallet,
-            bgClass: "bg-emerald-500/5",
-            textClass: "text-emerald-600 dark:text-emerald-400",
-            iconBg: "bg-emerald-500 text-white",
+            bgClass: "bg-success-bg",
+            textClass: "text-success",
+            iconBg: "bg-success text-white",
           },
           {
             label: t("shift_sidebar.tiles.invoice_count"),
@@ -634,9 +634,9 @@ const ShiftSidebar = () => {
             label: t("shift_sidebar.tiles.vault_linked"),
             value: formatCurrency(vaultCashBalance || drawerBalance),
             icon: Wallet,
-            bgClass: "bg-emerald-500/5",
-            textClass: "text-emerald-600 dark:text-emerald-400",
-            iconBg: "bg-emerald-500 text-white",
+            bgClass: "bg-success-bg",
+            textClass: "text-success",
+            iconBg: "bg-success text-white",
           },
           {
             label: t("shift_sidebar.tiles.vault_total"),
@@ -662,7 +662,7 @@ const ShiftSidebar = () => {
             />
 
             <div className="relative z-10 min-w-0">
-              <p className="text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5 pe-1 truncate">
+              <p className="text-[9px] sm:text-[10px] font-black text-slate-400 mb-0.5 pe-1 truncate">
                 {tile.label}
               </p>
               <p
@@ -712,7 +712,7 @@ const ShiftSidebar = () => {
               </div>
 
               <div className="space-y-3">
-                <label className="text-xs font-black text-content uppercase tracking-widest me-1">
+                <label className="text-xs font-black text-content me-1">
                   {t("shift_sidebar.counted_cash_label")}
                 </label>
                 <div className="relative">
@@ -721,7 +721,7 @@ const ShiftSidebar = () => {
                     value={closingCash}
                     onChange={(e) => setClosingCash(e.target.value)}
                     placeholder="0.00"
-                    className="h-16 rounded-2xl font-black text-2xl border-2 border-primary/10 focus:border-primary/40 bg-white dark:bg-white/5 pe-4 ps-12 transition-all shadow-sm touch-target"
+                    className="h-16 rounded-2xl font-black text-2xl border-2 border-accent/10 focus:border-accent/40 bg-white dark:bg-white/5 pe-4 ps-12 transition-all shadow-sm touch-target"
                   />
                   <div className="absolute left-4 top-1/2 -translate-y-1/2 text-content-secondary font-bold text-sm">{currencyLabel()}</div>
                 </div>
@@ -729,7 +729,7 @@ const ShiftSidebar = () => {
 
               {(difference !== 0 || closingNote || overDiscrepancyLimit) && (
                 <div className="space-y-3">
-                  <label className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1">
+                  <label className="text-[10px] font-black text-content-secondary me-1">
                     {t("shift_sidebar.closing_note_label")}
                     {(difference !== 0 || overDiscrepancyLimit) &&
                       t("shift_sidebar.note_required_hint")}
@@ -744,8 +744,8 @@ const ShiftSidebar = () => {
               )}
 
               {showCoSignature && (
-                <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-3">
-                  <p className="text-[10px] font-black text-amber-700 dark:text-amber-300 leading-relaxed">
+                <div className="p-4 rounded-xl bg-warning-bg border border-warning-line space-y-3">
+                  <p className="text-[10px] font-black text-warning leading-relaxed">
                     {t("shift_sidebar.cosign_hint")}
                   </p>
                   <div className="grid grid-cols-1 gap-2">

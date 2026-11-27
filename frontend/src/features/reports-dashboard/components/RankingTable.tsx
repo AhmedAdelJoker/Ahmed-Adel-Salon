@@ -57,7 +57,7 @@ export function RankingTable({
       )}
     >
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <h4 className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
+        <h4 className="text-[10px] font-black text-content-secondary">
           {title}
         </h4>
         {rows && rows.length > 0 && (
@@ -80,19 +80,19 @@ export function RankingTable({
             <tr className="border-b border-line">
               <th
                 scope="col"
-                className="px-4 py-2 text-[9px] font-black uppercase tracking-widest text-content-secondary"
+                className="px-4 py-2 text-[9px] font-black text-content-secondary"
               >
                 #
               </th>
               <th
                 scope="col"
-                className="px-2 py-2 text-[9px] font-black uppercase tracking-widest text-content-secondary"
+                className="px-2 py-2 text-[9px] font-black text-content-secondary"
               >
                 {t("rankingTable.name")}
               </th>
               <th
                 scope="col"
-                className="px-4 py-2 text-[9px] font-black uppercase tracking-widest text-content-secondary"
+                className="px-4 py-2 text-[9px] font-black text-content-secondary"
               >
                 {t("rankingTable.revenue")}
               </th>

@@ -15,7 +15,7 @@ export function ScheduleDragPreview({
   return (
     <div className="w-[260px] rounded-2xl p-4 shadow-2xl rotate-2 bg-raised/95 opacity-95 backdrop-blur-sm ring-1 ring-accent/30">
       <div className="flex items-center justify-between gap-2">
-        <Badge className="text-[9px] px-2.5 h-5 font-black uppercase tracking-widest rounded-lg shadow-sm border-none text-indigo-500 bg-indigo-500/10">
+        <Badge className="text-[9px] px-2.5 h-5 font-black rounded-lg shadow-sm border-none text-indigo-500 bg-indigo-500/10">
           {t("dragPreview.badge")}
         </Badge>
         <div className="flex items-center gap-1.5 text-[10px] font-black text-content bg-raised/80 px-2.5 py-1 rounded-lg border border-line/40 tabular-nums shadow-sm">

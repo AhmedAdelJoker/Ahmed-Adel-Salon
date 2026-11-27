@@ -55,9 +55,9 @@ export default function CustomerToolbar({
                   aria-pressed={activeFilter === tab}
                   onClick={() => onFilter(tab)}
                   className={cn(
-                    "flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2.5 text-[10px] font-black uppercase tracking-widest transition-all",
+                    "flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2.5 text-[10px] font-black transition-all",
                     active
-                      ? "bg-primary text-white shadow-lg shadow-primary/30"
+                      ? "bg-accent text-white shadow-lg shadow-accent/30"
                       : "bg-sunken text-content-secondary hover:text-content",
                   )}
                 >
@@ -92,7 +92,7 @@ export default function CustomerToolbar({
               className={cn(
                 "h-9 w-9 rounded-lg flex items-center justify-center transition-all",
                 viewMode === "cards"
-                  ? "bg-primary text-white shadow-sm"
+                  ? "bg-accent text-white shadow-sm"
                   : "text-content-secondary hover:text-content",
               )}
               title={t("toolbar.cardsView")}
@@ -117,7 +117,7 @@ export default function CustomerToolbar({
               className={cn(
                 "h-9 w-9 rounded-lg flex items-center justify-center transition-all",
                 viewMode === "table"
-                  ? "bg-primary text-white shadow-sm"
+                  ? "bg-accent text-white shadow-sm"
                   : "text-content-secondary hover:text-content",
               )}
               title={t("toolbar.tableView")}

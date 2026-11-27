@@ -15,7 +15,7 @@ export interface InsightCardProps {
 
 export function InsightCard({ icon: Icon, iconColor, title, description, actionLabel, onAction }: InsightCardProps) {
   const colorMap: Record<InsightIconColor, string> = {
-    primary: "text-primary bg-primary-soft",
+    primary: "text-accent bg-accent-soft",
     success: "text-success bg-success-soft",
     warning: "text-warning bg-warning-soft",
     danger: "text-danger bg-danger-soft",
@@ -35,7 +35,7 @@ export function InsightCard({ icon: Icon, iconColor, title, description, actionL
       <Button
         variant="ghost"
         size="sm"
-        className="w-full justify-start text-[10px] font-black uppercase tracking-widest text-primary hover:bg-primary/5"
+        className="w-full justify-start text-[10px] font-black text-accent hover:bg-accent/5"
         onClick={onAction}
         aria-label={actionLabel}
       >

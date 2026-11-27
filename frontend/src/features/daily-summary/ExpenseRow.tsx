@@ -76,7 +76,7 @@ export function ExpenseRow({ expense, labels }: ExpenseRowProps) {
               {expenseStatusLabel(expense.status, statusLabels)}
             </Badge>
             {category ? (
-              <span className="max-w-[10rem] truncate rounded-md border border-line bg-raised px-1.5 py-0.5 text-label-sm font-bold uppercase tracking-wider text-content-secondary">
+              <span className="max-w-[10rem] truncate rounded-md border border-line bg-raised px-1.5 py-0.5 text-label-sm font-bold text-content-secondary">
                 {category}
               </span>
             ) : null}

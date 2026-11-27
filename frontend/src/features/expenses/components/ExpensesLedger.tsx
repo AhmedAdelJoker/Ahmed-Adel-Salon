@@ -222,7 +222,7 @@ export function ExpenseLedger({
                 <TableRow
                   key={String(exp.id)}
                   className={cn(
-                    "group border-b border-line transition-colors focus-within:bg-primary-soft/40 hover:bg-primary-soft/40",
+                    "group border-b border-line transition-colors focus-within:bg-accent-soft/40 hover:bg-accent-soft/40",
                     idx % 2 === 1 && "bg-sunken/40",
                     isPending && "bg-warning-soft/60",
                     isRejected && "opacity-60",

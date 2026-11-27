@@ -39,7 +39,7 @@ export default function BookingsHeaderActions({
         className="h-10 sm:h-11 px-3 text-xs font-black shadow-sm flex items-center gap-1.5 shrink-0"
         title={t("header.goPosAria")}
       >
-        <CreditCard size={16} className="text-emerald-500 shrink-0" />
+        <CreditCard size={16} className="text-success shrink-0" />
         <span className="whitespace-nowrap">{t("header.pos")}</span>
       </Button>
 

@@ -65,8 +65,8 @@ export function InventoryCard({
       className={cn(
         "group flex flex-col rounded-2xl border bg-raised p-4 shadow-sm transition-all duration-300",
         selected
-          ? "border-primary ring-2 ring-primary/25 shadow-soft"
-          : "border-line hover:border-primary/30 hover:shadow-soft",
+          ? "border-accent ring-2 ring-accent/25 shadow-soft"
+          : "border-line hover:border-accent/30 hover:shadow-soft",
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -80,8 +80,8 @@ export function InventoryCard({
             className={cn(
               "mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-all",
               selected
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-line bg-raised text-transparent hover:border-primary/50",
+                ? "border-accent bg-accent text-primary-foreground"
+                : "border-line bg-raised text-transparent hover:border-accent/50",
             )}
             title={t("inventory.selectItem", { name: product.name })}
           >

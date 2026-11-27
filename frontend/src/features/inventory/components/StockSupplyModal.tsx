@@ -98,7 +98,7 @@ export function StockSupplyModal({
                       <p className="text-[10px] font-black text-content">{t("inventory.modal.newPackTitle")}</p>
                       <p className="text-[8px] font-bold text-content-secondary">{t("inventory.modal.newPackHint")}</p>
                     </div>
-                    <Switch checked={stockFormData.newPack} onCheckedChange={(v) => setStockFormData((p) => ({ ...p, newPack: v }))} className="data-[state=checked]:bg-primary" />
+                    <Switch checked={stockFormData.newPack} onCheckedChange={(v) => setStockFormData((p) => ({ ...p, newPack: v }))} className="data-[state=checked]:bg-accent" />
                   </div>
                   {stockFormData.newPack && (
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -154,8 +154,8 @@ export function StockSupplyModal({
                 </div>
                 <FormField label={t("inventory.modal.newSellPrice")}>
                   <div className="relative">
-                    <Input type="number" value={newSellPrice} onChange={(e) => setNewSellPrice(e.target.value)} className="h-10 rounded-xl border-primary/40 bg-primary/5 ps-10 font-black text-primary sm:h-12 sm:ps-12" autoFocus />
-                    <span className="absolute start-3 top-1/2 -translate-y-1/2 text-[8px] font-black text-primary/40 sm:start-4">{currencyLabel()}</span>
+                    <Input type="number" value={newSellPrice} onChange={(e) => setNewSellPrice(e.target.value)} className="h-10 rounded-xl border-accent/40 bg-accent/5 ps-10 font-black text-accent sm:h-12 sm:ps-12" autoFocus />
+                    <span className="absolute start-3 top-1/2 -translate-y-1/2 text-[8px] font-black text-accent/40 sm:start-4">{currencyLabel()}</span>
                   </div>
                 </FormField>
               </motion.div>

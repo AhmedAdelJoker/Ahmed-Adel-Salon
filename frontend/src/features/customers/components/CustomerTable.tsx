@@ -97,7 +97,7 @@ export default function CustomerTable({
         <button
           type="button"
           onClick={() => toggleSort(sort)}
-          className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-content-secondary transition-colors hover:text-content"
+          className="inline-flex items-center gap-1 text-[10px] font-black text-content-secondary transition-colors hover:text-content"
         >
           {label}
           {sortKey === sort ? (
@@ -111,7 +111,7 @@ export default function CustomerTable({
           )}
         </button>
       ) : (
-        <span className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
+        <span className="text-[10px] font-black text-content-secondary">
           {label}
         </span>
       )}
@@ -132,12 +132,12 @@ export default function CustomerTable({
                     />
                   </th>
                   <SortHeader label={t("table.customerProfile")} sort="name" />
-                  <th className="px-4 py-3 text-[10px] font-black uppercase tracking-widest text-content-secondary">
+                  <th className="px-4 py-3 text-[10px] font-black text-content-secondary">
                     {t("table.contact")}
                   </th>
                   <SortHeader label={t("table.visits")} sort="visits" />
                   <SortHeader label={t("table.spend")} sort="spend" />
-                  <th className="px-4 py-3 text-center text-[10px] font-black uppercase tracking-widest text-content-secondary">
+                  <th className="px-4 py-3 text-center text-[10px] font-black text-content-secondary">
                     {t("table.actions")}
                   </th>
                 </tr>
@@ -178,7 +178,7 @@ export default function CustomerTable({
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-xs font-black text-primary">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-xs font-black text-accent">
                           {getInitials(customerName(customer))}
                         </div>
                         <div className="min-w-0">

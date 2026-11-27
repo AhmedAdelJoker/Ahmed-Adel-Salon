@@ -36,8 +36,8 @@ export function HistoryModal({
       <DialogContent className="max-w-lg rounded-2xl border-line bg-raised p-0 shadow-premium">
         <DialogHeader className="border-b border-line/40 p-4 pb-3 sm:p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 sm:h-10 sm:w-10 sm:rounded-xl">
-              <History size={16} className="text-primary" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 sm:h-10 sm:w-10 sm:rounded-xl">
+              <History size={16} className="text-accent" />
             </div>
             <div>
               <DialogTitle className="text-base font-black sm:text-lg">{t("inventory.modal.historyTitle")}</DialogTitle>
@@ -48,7 +48,7 @@ export function HistoryModal({
         <div className="max-h-[65vh] space-y-2 overflow-y-auto p-4 sm:p-5">
           {historyLoading ? (
             <div className="flex flex-col items-center justify-center gap-3 py-12">
-              <Clock className="animate-spin text-primary" size={24} />
+              <Clock className="animate-spin text-accent" size={24} />
               <p className="text-xs font-bold text-content-secondary">{t("inventory.modal.loading")}</p>
             </div>
           ) : historyLogs.length > 0 ? (

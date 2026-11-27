@@ -18,7 +18,7 @@ export const TYPOGRAPHY = {
   bodySm: "text-[11px] font-medium", // 11px (use sparingly)
 
   // Labels
-  labelLg: "text-xs font-bold uppercase tracking-wider", // 12px
+  labelLg: "text-xs font-bold", // 12px
   label: "text-[11px] font-bold uppercase tracking-wide", // 11px
   labelSm: "text-[10px] font-bold uppercase tracking-wide", // 10px (use sparingly)
 

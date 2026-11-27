@@ -47,7 +47,7 @@ export default function CustomerFormDialog({
           </DialogHeader>
           <div className="custom-scrollbar flex-1 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6 space-y-5">
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-slate-500">
+              <label className="text-xs font-bold text-slate-500">
                 {t("form.nameLabel")} <span className="text-red-500">{t("form.nameRequired")}</span>
               </label>
               <Input
@@ -65,7 +65,7 @@ export default function CustomerFormDialog({
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-slate-500">
+              <label className="text-xs font-bold text-slate-500">
                 {t("form.phoneLabel")} <span className="text-red-500">{t("form.nameRequired")}</span>
               </label>
               <Input
@@ -86,7 +86,7 @@ export default function CustomerFormDialog({
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-slate-500 flex items-center gap-1">
+              <label className="text-xs font-bold text-slate-500 flex items-center gap-1">
                 {t("form.secondPhoneLabel")}
               </label>
               <Input

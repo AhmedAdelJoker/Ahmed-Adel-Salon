@@ -26,7 +26,7 @@ const SelectTrigger = React.forwardRef<
         // Stock shadcn purple/cyan replaced with the brand tokens so selects
         // match the rest of the form controls in both modes.
         "text-content data-[placeholder]:text-content-secondary",
-        "focus-visible:border-primary/50 focus-visible:ring-4 focus-visible:ring-primary/10",
+        "focus-visible:border-accent/50 focus-visible:ring-4 focus-visible:ring-accent/10",
         "[&>span]:min-w-0 [&>span]:truncate [&>span]:text-content",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
@@ -85,7 +85,7 @@ const SelectLabel = React.forwardRef<
   <SelectPrimitive.Label
     ref={ref}
     className={cn(
-      "px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400",
+      "px-4 py-3 text-[10px] font-black text-gray-500 dark:text-gray-400",
       className,
     )}
     {...props}
@@ -102,13 +102,13 @@ const SelectItem = React.forwardRef<
       ref={ref}
       className={cn(
         "relative flex w-full cursor-pointer select-none items-center rounded-xl py-3 ps-4 pe-10 text-sm font-bold outline-none transition-[background-color,color,transform] duration-200 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-        "text-content focus:bg-primary-soft focus:text-primary",
+        "text-content focus:bg-accent-soft focus:text-accent",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
     >
-      <span className="absolute right-3 flex h-3.5 w-3.5 items-center justify-center text-primary">
+      <span className="absolute right-3 flex h-3.5 w-3.5 items-center justify-center text-accent">
         <SelectPrimitive.ItemIndicator>
           <CheckIcon className="size-4" />
         </SelectPrimitive.ItemIndicator>

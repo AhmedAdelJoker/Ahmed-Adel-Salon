@@ -73,7 +73,7 @@ export const CustomerCard = () => {
     <Card className="shrink-0 border-line/60 bg-raised p-3 shadow-sm">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-xs font-black text-content">
-          <User size={14} className="text-primary" />
+          <User size={14} className="text-accent" />
           {t("customer.title")}
         </h2>
         {badge}
@@ -83,7 +83,7 @@ export const CustomerCard = () => {
         <div className="space-y-1">
           <label
             htmlFor="pos-customer-name"
-            className="text-[10px] font-black uppercase tracking-wider text-content-secondary"
+            className="text-[10px] font-black text-content-secondary"
           >
             {t("customer.name_label")}
           </label>
@@ -116,7 +116,7 @@ export const CustomerCard = () => {
         <div className="space-y-1">
           <label
             htmlFor="pos-customer-phone"
-            className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-content-secondary"
+            className="flex items-center gap-1 text-[10px] font-black text-content-secondary"
           >
             {t("customer.phone_label")}
             <span className="font-bold normal-case text-content-secondary/70">
@@ -208,7 +208,7 @@ export const CustomerCard = () => {
       </div>
 
       {saleMode === "products" && (
-        <p className="mt-2 rounded-lg bg-primary/5 px-2 py-1 text-[10px] font-bold text-primary">
+        <p className="mt-2 rounded-lg bg-accent/5 px-2 py-1 text-[10px] font-bold text-accent">
           {t("products_sale.no_barber_hint")}
         </p>
       )}

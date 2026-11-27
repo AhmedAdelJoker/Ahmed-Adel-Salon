@@ -90,11 +90,11 @@ const POSHeader = ({
     <div className="mx-2 shrink-0 rounded-2xl border border-line/60 bg-raised px-2.5 py-2 shadow-sm lg:mx-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
             <Store size={18} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[9px] font-black uppercase tracking-widest text-content-secondary">
+            <p className="truncate text-[9px] font-black text-content-secondary">
               {brandName}
             </p>
             <h1 className="truncate text-base font-black leading-tight tracking-tight text-content sm:text-lg">
@@ -120,7 +120,7 @@ const POSHeader = ({
                 className={cn(
                   "flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-[11px] font-black transition-colors touch-target lg:flex-none",
                   isActive
-                    ? "bg-raised text-primary shadow-sm"
+                    ? "bg-raised text-accent shadow-sm"
                     : "text-content-secondary hover:text-content",
                 )}
               >
@@ -129,7 +129,7 @@ const POSHeader = ({
                 {mode.id === "sessions" && saleMode === "session" && (
                   <>
                     <span
-                      className="h-1.5 w-1.5 rounded-full bg-primary"
+                      className="h-1.5 w-1.5 rounded-full bg-accent"
                       aria-hidden="true"
                     />
                     <span className="sr-only">

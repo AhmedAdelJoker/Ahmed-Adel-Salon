@@ -281,8 +281,8 @@ const Toolbar = ({
           className={cn(
             "flex items-center gap-2 px-3 h-11 rounded-xl border text-[10px] font-black transition-all",
             live
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600"
-              : "bg-rose-500/10 border-rose-500/30 text-rose-500",
+              ? "bg-success-bg border-success-line text-success"
+              : "bg-danger-bg border-danger-line text-danger",
           )}
           title={
             live

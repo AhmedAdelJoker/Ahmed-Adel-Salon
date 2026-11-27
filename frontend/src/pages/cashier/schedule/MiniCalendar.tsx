@@ -97,7 +97,7 @@ function DayCell({
           </span>
           <span className="flex items-center gap-0.5 mt-1">
             {counts.confirmed > 0 && (
-              <span className="w-1 h-1 rounded-full bg-amber-500" />
+              <span className="w-1 h-1 rounded-full bg-warning" />
             )}
             {counts.pending > 0 && (
               <span className="w-1 h-1 rounded-full bg-blue-500" />
@@ -109,7 +109,7 @@ function DayCell({
               counts.confirmed === 0 &&
               counts.pending === 0 &&
               counts.progress === 0 && (
-                <span className="w-1 h-1 rounded-full bg-emerald-500" />
+                <span className="w-1 h-1 rounded-full bg-success" />
               )}
           </span>
         </>
@@ -200,7 +200,7 @@ const MiniCalendar = memo(function MiniCalendar({
         {DAY_LABELS.map((label) => (
           <div
             key={label}
-            className="text-center text-[9px] font-black text-content-secondary uppercase tracking-wider py-1"
+            className="text-center text-[9px] font-black text-content-secondary py-1"
           >
             {label}
           </div>

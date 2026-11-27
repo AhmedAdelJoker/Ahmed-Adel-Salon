@@ -163,7 +163,7 @@ export default function Invoices() {
         }
       />
 
-      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-primary-strong via-primary to-primary-strong px-5 py-5 text-white shadow-premium sm:px-7 sm:py-6">
+      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-accent-strong via-accent to-accent-strong px-5 py-5 text-white shadow-premium sm:px-7 sm:py-6">
         <div className="pointer-events-none absolute -end-20 -top-24 h-64 w-64 rounded-full border border-white/10" />
         <div className="pointer-events-none absolute -start-14 -bottom-24 h-56 w-56 rounded-full border border-white/10" />
         <div className="relative flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">

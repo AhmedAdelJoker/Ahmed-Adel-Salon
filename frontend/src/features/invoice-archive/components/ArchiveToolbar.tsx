@@ -49,7 +49,7 @@ export function ArchiveToolbar({
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="ابحث بالشهر أو السنة..."
             aria-label="البحث في الأشهر المؤرشفة"
-            className="h-10 w-full rounded-xl border border-line bg-sunken/40 pe-8 ps-9 text-xs font-bold text-content outline-none transition-colors placeholder:text-content-secondary/60 focus:border-primary/60 focus:bg-raised focus:ring-2 focus:ring-primary/20"
+            className="h-10 w-full rounded-xl border border-line bg-sunken/40 pe-8 ps-9 text-xs font-bold text-content outline-none transition-colors placeholder:text-content-secondary/60 focus:border-accent/60 focus:bg-raised focus:ring-2 focus:ring-accent/20"
           />
           {search && (
             <button
@@ -74,8 +74,8 @@ export function ArchiveToolbar({
                 className={cn(
                   "h-8 shrink-0 rounded-lg px-3 text-[10px] font-black transition-all",
                   statusFilter === filter.key
-                    ? "bg-primary text-white shadow-sm"
-                    : "border border-line/70 bg-raised text-content-secondary hover:border-primary/30 hover:text-content",
+                    ? "bg-accent text-white shadow-sm"
+                    : "border border-line/70 bg-raised text-content-secondary hover:border-accent/30 hover:text-content",
                 )}
               >
                 {filter.label}

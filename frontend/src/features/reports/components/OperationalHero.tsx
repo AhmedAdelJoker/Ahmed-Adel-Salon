@@ -23,7 +23,7 @@ function TrendChip({ value, invert = false }: { value: number; invert?: boolean 
   return (
     <span
       className={`inline-flex items-center gap-0.5 text-[9px] font-black tabular-nums ${
-        positive ? "text-emerald-100" : "text-rose-100"
+        positive ? "text-success" : "text-danger"
       }`}
     >
       <Icon size={11} />
@@ -50,7 +50,7 @@ export function OperationalHero({
   const { t } = useTranslation("owner");
 
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-primary/25 bg-gradient-to-l from-primary-strong via-primary to-primary-strong p-5 text-primary-foreground shadow-premium sm:p-6 lg:p-7 print:break-inside-avoid">
+    <section className="relative overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-l from-accent-strong via-accent to-accent-strong p-5 text-primary-foreground shadow-premium sm:p-6 lg:p-7 print:break-inside-avoid">
       {/* Ambient glows */}
       <div aria-hidden="true" className="pointer-events-none absolute -top-32 start-[-10%] h-96 w-96 rounded-full bg-white/10 blur-3xl" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 end-[-8%] h-[26rem] w-[26rem] rounded-full bg-black/15 blur-3xl" />
@@ -84,7 +84,7 @@ export function OperationalHero({
           <div className="flex flex-wrap items-center gap-2 print:hidden">
             <Button
               onClick={onRefresh}
-              className="h-11 gap-2 rounded-2xl border border-white/30 bg-white px-5 text-[11px] font-black text-primary shadow-lg transition-all hover:bg-white/90"
+              className="h-11 gap-2 rounded-2xl border border-white/30 bg-white px-5 text-[11px] font-black text-accent shadow-lg transition-all hover:bg-white/90"
             >
               <RefreshCw size={15} className={isFetching ? "animate-spin" : ""} />
               {t("opRep.filters.refresh")}

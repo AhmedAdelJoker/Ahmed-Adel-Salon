@@ -518,7 +518,7 @@ const Settings = () => {
         actions={
           <Badge
             variant="primary"
-            className="h-10 rounded-xl px-5 text-[10px] font-black uppercase tracking-widest bg-primary/10 text-primary border-none shadow-sm"
+            className="h-10 rounded-xl px-5 text-[10px] font-black bg-accent/10 text-accent border-none shadow-sm"
           >
             <ShieldCheck size={16} className="ms-2" strokeWidth={2.5} />{" "}
             {isOwnerLike ? ot("settings.ownerAccess") : ot("settings.managerAccess")}
@@ -526,7 +526,7 @@ const Settings = () => {
         }
       />
       {!isOwnerLike && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 flex items-center gap-3 text-[11px] font-black text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+        <div className="rounded-2xl border border-warning-line bg-warning px-4 py-3 flex items-center gap-3 text-[11px] font-black text-warning">
           <Clock size={16} className="shrink-0" />
           {ot("settings.managerOnlyNote")}
         </div>
@@ -579,10 +579,10 @@ const Settings = () => {
                   onClick={() => requestTab(tab.id)}
                   className={cn(
                     "relative flex items-center justify-between min-w-[180px] lg:min-w-full px-5 py-4 rounded-2xl transition-all duration-300 group snap-start",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                     isActive
-                      ? "bg-primary text-white shadow-premium scale-[1.02] z-10"
-                      : "bg-raised text-content-secondary hover:bg-sunken hover:text-primary border border-line/40 lg:border-transparent",
+                      ? "bg-accent text-white shadow-premium scale-[1.02] z-10"
+                      : "bg-raised text-content-secondary hover:bg-sunken hover:text-accent border border-line/40 lg:border-transparent",
                   )}
                 >
                   <div className="flex items-center gap-4">
@@ -591,7 +591,7 @@ const Settings = () => {
                         "flex h-9 w-9 items-center justify-center rounded-xl transition-all",
                         isActive
                           ? "bg-white/20"
-                          : "bg-sunken group-hover:bg-primary/10",
+                          : "bg-sunken group-hover:bg-accent/10",
                       )}
                     >
                       <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
@@ -618,13 +618,13 @@ const Settings = () => {
 
           <div className="hidden lg:block mt-12">
             <PremiumCard
-              className="bg-gradient-to-br from-primary/5 to-transparent border-dashed overflow-hidden relative"
+              className="bg-gradient-to-br from-accent/5 to-transparent border-dashed overflow-hidden relative"
               hoverable={false}
             >
               <div className="absolute top-0 right-0 p-4 opacity-5 rotate-12">
                 <ShieldCheck size={80} />
               </div>
-              <div className="flex items-center gap-3 mb-4 text-[10px] font-black text-primary uppercase tracking-[0.2em]">
+              <div className="flex items-center gap-3 mb-4 text-[10px] font-black text-accent uppercase tracking-[0.2em]">
                 <Zap size={16} strokeWidth={3} className="animate-pulse" />{" "}
                 {ot("settings.dataProtection")}
               </div>
@@ -684,9 +684,9 @@ const Settings = () => {
                     {shopConflict && (
                       <div
                         role="alert"
-                        className="mb-4 flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950/30"
+                        className="mb-4 flex flex-col gap-3 rounded-xl border border-warning-line bg-warning px-4 py-3"
                       >
-                        <div className="flex items-center gap-2 text-[11px] font-black text-amber-800 dark:text-amber-200">
+                        <div className="flex items-center gap-2 text-[11px] font-black text-warning">
                           <ShieldCheck size={16} className="shrink-0" />
                           {shopConflict}
                         </div>
@@ -694,7 +694,7 @@ const Settings = () => {
                           variant="outline"
                           size="sm"
                           onClick={fetchData}
-                          className="h-8 self-start rounded-xl border-amber-300 px-3 text-[11px] font-black text-amber-800 dark:border-amber-700 dark:text-amber-200"
+                          className="h-8 self-start rounded-xl border-warning-line px-3 text-[11px] font-black text-warning"
                         >
                           <Activity size={13} className="ms-1" /> {ot("settings.fetchLatest")}
                         </Button>
@@ -704,9 +704,9 @@ const Settings = () => {
                     {shopSaveErrors.length > 0 && (
                       <div
                         role="alert"
-                        className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 dark:border-rose-900 dark:bg-rose-950/30"
+                        className="mb-4 rounded-xl border border-danger-line bg-danger px-4 py-3"
                       >
-                        <p className="flex items-center gap-2 text-[11px] font-black text-rose-700 dark:text-rose-300">
+                        <p className="flex items-center gap-2 text-[11px] font-black text-danger">
                           <ShieldCheck size={16} className="shrink-0" />
                           {shopSaveErrors.length === 1
                             ? ot("settings.saveFailedOne")
@@ -716,7 +716,7 @@ const Settings = () => {
                           {shopSaveErrors.map((line, index) => (
                             <li
                               key={`${line.field ?? "err"}-${index}`}
-                              className="text-[11px] font-bold text-rose-700/90 dark:text-rose-300/90"
+                              className="text-[11px] font-bold text-danger"
                             >
                               {line.field ? (
                                 <span className="font-black">{line.field}: </span>
@@ -734,14 +734,14 @@ const Settings = () => {
                         <div
                           onDragOver={(e) => {
                             e.preventDefault();
-                            e.currentTarget.classList.add("border-primary", "bg-primary-soft");
+                            e.currentTarget.classList.add("border-accent", "bg-accent-soft");
                           }}
                           onDragLeave={(e) => {
-                            e.currentTarget.classList.remove("border-primary", "bg-primary-soft");
+                            e.currentTarget.classList.remove("border-accent", "bg-accent-soft");
                           }}
                           onDrop={(e) => {
                             e.preventDefault();
-                            e.currentTarget.classList.remove("border-primary", "bg-primary-soft");
+                            e.currentTarget.classList.remove("border-accent", "bg-accent-soft");
                             const f = e.dataTransfer.files?.[0];
                             if (f) void uploadLogoFile(f);
                           }}
@@ -767,7 +767,7 @@ const Settings = () => {
                           <div className="flex flex-wrap items-center justify-center gap-2 w-full">
                             <label
                               className={cn(
-                                "h-9 px-5 rounded-xl bg-primary text-white font-black text-xs flex items-center gap-2 cursor-pointer hover:shadow-md transition-all active:scale-95",
+                                "h-9 px-5 rounded-xl bg-accent text-white font-black text-xs flex items-center gap-2 cursor-pointer hover:shadow-md transition-all active:scale-95",
                                 logoUploading && "opacity-60 pointer-events-none",
                               )}
                             >
@@ -788,7 +788,7 @@ const Settings = () => {
                                 onClick={handleLogoRemove}
                                 loading={loading}
                                 disabled={!settingsReady || logoUploading}
-                                className="h-9 rounded-xl text-rose-600 hover:bg-rose-50 border-rose-200 font-black text-xs dark:text-rose-400 dark:hover:bg-rose-950/40 dark:border-rose-900"
+                                className="h-9 rounded-xl text-danger hover:bg-danger border-danger-line font-black text-xs dark:hover:bg-danger/40"
                               >
                                 {ot("settings.remove")}
                               </Button>
@@ -800,7 +800,7 @@ const Settings = () => {
                         <div className="rounded-2xl border border-line bg-raised overflow-hidden">
                           <div className="px-4 py-3 border-b border-line/60 bg-sunken/40 flex items-center gap-2">
                             <Receipt size={14} className="text-content-secondary" />
-                            <span className="text-[10px] font-black uppercase tracking-widest text-content-secondary">
+                            <span className="text-[10px] font-black text-content-secondary">
                               {ot("settings.receiptPreview")}
                             </span>
                             <span className="me-auto text-[10px] font-bold text-content-secondary">{ot("settings.live")}</span>
@@ -829,7 +829,7 @@ const Settings = () => {
                                 href={shopSettings.google_maps_url.trim()}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] font-black text-primary hover:underline"
+                                className="inline-flex items-center gap-1 text-[11px] font-black text-accent hover:underline"
                               >
                                 <MapPin size={12} /> {ot("settings.openMap")} <ExternalLink size={10} />
                               </a>
@@ -854,7 +854,7 @@ const Settings = () => {
                       <div className="space-y-5 min-w-0">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-salon-name" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-salon-name" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
                               <Store size={11} /> {ot("settings.tradeName")} <span className="text-danger">*</span>
                             </label>
                             <Input
@@ -870,7 +870,7 @@ const Settings = () => {
                             </p>
                           </div>
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-shop-phone" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-shop-phone" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
                               <Bell size={11} /> {ot("settings.contactLabel")}
                             </label>
                             <Input
@@ -886,7 +886,7 @@ const Settings = () => {
                             <p className="text-[10px] font-bold text-content-secondary me-1">{ot("settings.thermalHint")}</p>
                           </div>
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-shop-whatsapp" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-shop-whatsapp" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
                               <MessageCircle size={11} /> {ot("settings.whatsappLabel")}
                             </label>
                             <Input
@@ -902,7 +902,7 @@ const Settings = () => {
                             <p className="text-[10px] font-bold text-content-secondary me-1">{ot("settings.bookingHint")}</p>
                           </div>
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-currency" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-currency" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
                               <Coins size={11} /> {ot("settings.currencyLabel")}
                             </label>
                             <Select
@@ -926,7 +926,7 @@ const Settings = () => {
                             <p className="text-[10px] font-bold text-content-secondary me-1">{ot("settings.invoicesReportsHint")}</p>
                           </div>
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-tax-rate" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-tax-rate" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
                               <Percent size={11} /> {t("pos:settings_tax.label")}
                             </label>
                             <div className="relative">
@@ -955,7 +955,7 @@ const Settings = () => {
                           <div className="space-y-1.5">
                             <label
                               htmlFor="settings-cashier-discount-limit"
-                              className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5"
+                              className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5"
                             >
                               <Percent size={11} />
                               {t("pos:settings_tax.cashier_discount_limit")}
@@ -980,7 +980,7 @@ const Settings = () => {
                           <div className="space-y-1.5">
                             <label
                               htmlFor="settings-monthly-sales-target"
-                              className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5"
+                              className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5"
                             >
                               <Target size={11} />
                               {t("pos:settings_tax.monthly_sales_target")}
@@ -1005,7 +1005,7 @@ const Settings = () => {
                             </p>
                           </div>
                           <div className="md:col-span-2 space-y-1.5">
-                            <label htmlFor="settings-address" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-address" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
                               <MapPin size={11} /> {ot("settings.addressLabel")}
                             </label>
                             <Input
@@ -1019,7 +1019,7 @@ const Settings = () => {
                             <p className="text-[10px] font-bold text-content-secondary me-1 tabular-nums">{shopSettings.address.length}/500</p>
                           </div>
                           <div className="md:col-span-2 space-y-1.5">
-                            <label htmlFor="settings-maps-url" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-maps-url" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
                               <Globe size={11} /> {ot("settings.mapsLabel")}
                             </label>
                             <div className="flex gap-2">
@@ -1049,7 +1049,7 @@ const Settings = () => {
                             <p className="text-[10px] font-bold text-content-secondary me-1">{ot("settings.mapButtonHint")}</p>
                           </div>
                           <div className="md:col-span-2 space-y-1.5">
-                            <label htmlFor="settings-receipt-footer" className="text-[10px] font-black text-content-secondary uppercase tracking-widest me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-receipt-footer" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
                               <Receipt size={11} /> {ot("settings.footerLabel")}
                             </label>
                             <Textarea
@@ -1067,8 +1067,8 @@ const Settings = () => {
                           </div>
                         </div>
 
-                        <div className="rounded-2xl border border-primary/10 bg-primary-soft/40 p-4 flex gap-3">
-                          <div className="h-8 w-8 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+                        <div className="rounded-2xl border border-accent/10 bg-accent-soft/40 p-4 flex gap-3">
+                          <div className="h-8 w-8 rounded-xl bg-accent text-white flex items-center justify-center shrink-0">
                             <Store size={14} />
                           </div>
                           <p className="text-xs font-bold leading-relaxed text-content-secondary">

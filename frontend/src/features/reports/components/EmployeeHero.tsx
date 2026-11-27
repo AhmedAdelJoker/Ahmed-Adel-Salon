@@ -52,7 +52,7 @@ export function EmployeeHero({
         {value}
       </span>
       {label === t("empReports.totalSales") && delta !== null && (
-        <span className={`flex items-center gap-1 text-[9px] font-black tabular-nums mt-1 ${delta >= 0 ? "text-emerald-100" : "text-rose-100"}`}>
+        <span className={`flex items-center gap-1 text-[9px] font-black tabular-nums mt-1 ${delta >= 0 ? "text-success" : "text-danger"}`}>
           {delta >= 0 ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
           {delta >= 0 ? "+" : ""}{delta}% {t("empReports.vsPrev")}
         </span>

@@ -111,8 +111,8 @@ export function EmployeeCardDetailsDialog({
 
             {/* Summary Stats */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-              <div className="rounded-xl bg-primary/5 border border-primary/10 p-3">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-primary mb-1">
+              <div className="rounded-xl bg-accent/5 border border-accent/10 p-3">
+                <p className="text-[9px] font-bold text-accent mb-1">
                   إجمالي الساعات
                 </p>
                 <p className="text-xl font-black text-content">
@@ -120,7 +120,7 @@ export function EmployeeCardDetailsDialog({
                 </p>
               </div>
               <div className="rounded-xl bg-info/5 border border-info/10 p-3">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-info mb-1">
+                <p className="text-[9px] font-bold text-info mb-1">
                   العمل الإضافي
                 </p>
                 <p className="text-xl font-black text-info">
@@ -128,7 +128,7 @@ export function EmployeeCardDetailsDialog({
                 </p>
               </div>
               <div className="rounded-xl bg-warning/5 border border-warning/10 p-3">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-warning mb-1">
+                <p className="text-[9px] font-bold text-warning mb-1">
                   دقيقة تأخير
                 </p>
                 <p className="text-xl font-black text-warning">
@@ -136,7 +136,7 @@ export function EmployeeCardDetailsDialog({
                 </p>
               </div>
               <div className="rounded-xl bg-orange/5 border border-orange/10 p-3">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-orange mb-1">
+                <p className="text-[9px] font-bold text-orange mb-1">
                   دقيقة استراحة
                 </p>
                 <p className="text-xl font-black text-orange">
@@ -204,7 +204,7 @@ export function EmployeeCardDetailsDialog({
                               (statusConfig as any)[log.status]?.bg?.replace(
                                 "bg-",
                                 "bg-",
-                              ) || "bg-primary/10",
+                              ) || "bg-accent/10",
                             )}
                           >
                             <Icon size={16} className={color} />
@@ -223,7 +223,7 @@ export function EmployeeCardDetailsDialog({
                               (statusConfig as any)[log.status]?.bg?.replace(
                                 "bg-",
                                 "bg-",
-                              ) || "bg-primary/10",
+                              ) || "bg-accent/10",
                               color,
                             )}
                           >

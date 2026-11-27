@@ -523,7 +523,7 @@ const DailySummaryReport = () => {
 
             <div className="mt-5 grid grid-cols-2 gap-3 rounded-2xl border border-line bg-sunken/60 p-4">
               <div className="min-w-0">
-                <p className="text-label-sm font-bold uppercase tracking-widest text-content-tertiary">
+                <p className="text-label-sm font-bold text-content-tertiary">
                   {t("daily.totalSpent")}
                 </p>
                 <p className="mt-1 min-w-0 break-words font-display text-base font-bold tabular-nums text-danger-content sm:text-lg">
@@ -531,7 +531,7 @@ const DailySummaryReport = () => {
                 </p>
               </div>
               <div className="min-w-0">
-                <p className="text-label-sm font-bold uppercase tracking-widest text-content-tertiary">
+                <p className="text-label-sm font-bold text-content-tertiary">
                   {t("daily.todayNet")}
                 </p>
                 <p
@@ -615,7 +615,7 @@ const DailySummaryReport = () => {
       {/* Footer branding for print */}
       <div className="hidden print:block mt-10 border-t border-dashed border-line-strong pt-6 text-center opacity-60">
         <p className="text-sm font-black text-content">{t("daily.printFooter")}</p>
-        <p className="mt-2 text-label-sm font-bold uppercase tracking-widest text-content-tertiary">
+        <p className="mt-2 text-label-sm font-bold text-content-tertiary">
           {t("daily.extractedAt", {
             date: summary?.generated_at
               ? new Date(summary.generated_at).toLocaleString(locale)

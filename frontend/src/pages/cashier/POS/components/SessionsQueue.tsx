@@ -65,7 +65,7 @@ const SessionsQueue = () => {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="flex items-center gap-1.5 text-sm font-black text-content">
-            <Clock className="text-primary" size={16} aria-hidden="true" />
+            <Clock className="text-accent" size={16} aria-hidden="true" />
             {t("sessions.title")}
             <Badge
               variant="primary"
@@ -202,10 +202,10 @@ const SessionCard = React.memo(
     return (
       <Card
         className={cn(
-          "group relative mb-2 cursor-pointer overflow-hidden rounded-xl border bg-raised p-3 shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950",
+          "group relative mb-2 cursor-pointer overflow-hidden rounded-xl border bg-raised p-3 shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950",
           isActive
-            ? "border-primary bg-primary/5 shadow-md shadow-primary/5"
-            : "border-line/60 hover:border-primary/30 hover:shadow-md",
+            ? "border-accent bg-accent/5 shadow-md shadow-accent/5"
+            : "border-line/60 hover:border-accent/30 hover:shadow-md",
         )}
         onClick={() => handleLoadAppointment(appt)}
         onKeyDown={(event) => {
@@ -226,13 +226,13 @@ const SessionCard = React.memo(
         })}
       >
         {isActive && (
-          <div className="absolute inset-y-0 end-0 w-1 bg-primary" />
+          <div className="absolute inset-y-0 end-0 w-1 bg-accent" />
         )}
 
         <div className="relative z-10 flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-center gap-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-primary transition-transform group-hover:scale-105">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-accent transition-transform group-hover:scale-105">
                 <User size={15} aria-hidden="true" />
               </span>
               <div className="min-w-0">
@@ -262,13 +262,13 @@ const SessionCard = React.memo(
               </div>
             </div>
 
-            <div className="flex items-center gap-1 rounded-md border border-primary/10 bg-primary/5 px-1.5 py-0.5">
+            <div className="flex items-center gap-1 rounded-md border border-accent/10 bg-accent/5 px-1.5 py-0.5">
               <Zap
                 size={9}
-                className="shrink-0 text-primary"
+                className="shrink-0 text-accent"
                 aria-hidden="true"
               />
-              <span className="truncate text-[9px] font-black text-primary">
+              <span className="truncate text-[9px] font-black text-accent">
                 {appt.employee_name ||
                   appt.barber_name ||
                   t("sessions.no_expert")}
@@ -278,13 +278,13 @@ const SessionCard = React.memo(
 
           <div className="flex shrink-0 flex-col items-end gap-1">
             <div className="rounded-lg border border-line/50 bg-raised px-2 py-1 shadow-sm">
-              <p className="text-xs font-black tabular-nums text-primary">
+              <p className="text-xs font-black tabular-nums text-accent">
                 {formatCurrency(
                   appt.total_estimated_price ?? appt.total_amount ?? 0,
                 )}
               </p>
             </div>
-            <div className="flex items-center gap-0.5 text-[9px] font-black text-primary opacity-0 transition-all group-hover:opacity-100">
+            <div className="flex items-center gap-0.5 text-[9px] font-black text-accent opacity-0 transition-all group-hover:opacity-100">
               {t("sessions.review")}
               <ChevronLeft size={9} strokeWidth={3} aria-hidden="true" />
             </div>
@@ -295,7 +295,7 @@ const SessionCard = React.memo(
           {(appt.services || []).map((service, index) => (
             <span
               key={index}
-              className="max-w-[8rem] truncate rounded border border-line/50 bg-sunken px-1.5 py-0.5 text-[9px] font-black text-content-secondary transition-colors group-hover:border-primary/20"
+              className="max-w-[8rem] truncate rounded border border-line/50 bg-sunken px-1.5 py-0.5 text-[9px] font-black text-content-secondary transition-colors group-hover:border-accent/20"
             >
               {service.service_name_snapshot ||
                 service.service_name ||

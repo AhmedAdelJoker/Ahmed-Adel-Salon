@@ -121,7 +121,7 @@ export default function CustomerDetailsDialog({
           {customer ? (
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6">
               <div className="flex items-center gap-4 rounded-2xl bg-gray-50 p-5 bg-sunken">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-2xl font-black text-primary-foreground">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-accent text-2xl font-black text-primary-foreground">
                   {getInitials(customerName(customer))}
                 </div>
                 <div>
@@ -247,7 +247,7 @@ export default function CustomerDetailsDialog({
                           <td className="px-3 py-2 text-xs font-bold text-content">
                             <span className={cn(
                               "inline-flex items-center gap-1 rounded-md px-2 py-0.5",
-                              change.tier === "gold" ? "bg-amber-100 text-amber-700" :
+                              change.tier === "gold" ? "bg-warning text-warning" :
                               change.tier === "silver" ? "bg-slate-100 text-slate-700" :
                               "bg-orange-100 text-orange-700"
                             )}>
@@ -269,7 +269,7 @@ export default function CustomerDetailsDialog({
           {/* Applied Discounts / Coupons */}
           <div className="rounded-xl border border-line bg-raised p-4 shadow-soft">
             <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
-              <FileText size={14} className="text-emerald-600" /> {t("coupons.title")}
+              <FileText size={14} className="text-success" /> {t("coupons.title")}
             </h3>
             {appliedDiscounts.length === 0 ? (
               <p className="text-xs font-bold text-content-secondary text-center py-4">
@@ -309,7 +309,7 @@ export default function CustomerDetailsDialog({
                       <td className="px-3 py-2 text-xs font-bold text-content-secondary">
                         {t(`coupons.discountType.${d.type}`, { defaultValue: d.type })}
                       </td>
-                      <td className="px-3 py-2 text-xs font-bold text-emerald-600 text-right">
+                      <td className="px-3 py-2 text-xs font-bold text-success text-right">
                         -{formatCurrency(d.amount)}
                       </td>
                     </tr>

@@ -25,8 +25,8 @@ const MEDALS = [
   },
   {
     Icon: Award,
-    badge: "bg-primary text-white",
-    card: "border-primary/30",
+    badge: "bg-accent text-white",
+    card: "border-accent/30",
     label: "الثالث",
   },
 ];
@@ -74,11 +74,11 @@ export function Podium({ rows }: { rows: PodiumRow[] }) {
             >
               <medal.Icon size={isWinner ? 22 : 18} />
             </div>
-            <div className="mt-1 text-[10px] font-black uppercase tracking-widest text-content-secondary">
+            <div className="mt-1 text-[10px] font-black text-content-secondary">
               {medal.label}
             </div>
             <div className="mt-1 flex items-center justify-center gap-2 min-w-0">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-white font-black text-xs">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent text-white font-black text-xs">
                 {row.employee_name.charAt(0)}
               </span>
               <span className="truncate text-sm font-black text-content">

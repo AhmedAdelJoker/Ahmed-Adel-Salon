@@ -124,8 +124,8 @@ export default function MergeCustomersDialog({
       <DialogContent className="max-w-2xl rounded-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader className="p-5 pb-3 border-b border-line/40">
           <DialogTitle className="text-base font-black flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-              <GitMerge size={14} className="text-primary" />
+            <div className="h-8 w-8 rounded-lg bg-accent/10 flex items-center justify-center">
+              <GitMerge size={14} className="text-accent" />
             </div>
             {t("mergeDialog.title")}
           </DialogTitle>
@@ -182,8 +182,8 @@ export default function MergeCustomersDialog({
                         className={cn(
                           "flex items-center gap-3 rounded-lg border bg-raised p-2.5 cursor-pointer transition-colors",
                           isTarget
-                            ? "border-primary/50"
-                            : "border-line/60 hover:border-primary/30",
+                            ? "border-accent/50"
+                            : "border-line/60 hover:border-accent/30",
                         )}
                       >
                         <input
@@ -198,7 +198,7 @@ export default function MergeCustomersDialog({
                           }
                           className="accent-primary"
                         />
-                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-[10px] font-black text-primary shrink-0">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-[10px] font-black text-accent shrink-0">
                           {getInitials(
                             `${customer.first_name} ${customer.last_name}`,
                           )}
@@ -225,7 +225,7 @@ export default function MergeCustomersDialog({
                           </p>
                         </div>
                         {isTarget && (
-                          <span className="text-[8px] font-black text-primary shrink-0">
+                          <span className="text-[8px] font-black text-accent shrink-0">
                             {t("mergeDialog.keep")}
                           </span>
                         )}

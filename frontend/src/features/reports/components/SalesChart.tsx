@@ -73,11 +73,11 @@ export function SalesChart({ rows }: { rows: SalesChartRow[] }) {
               if (!d) return null;
               return (
                 <div className="min-w-[230px] p-3 sm:p-4">
-                  <div className="text-[11px] font-black text-content-secondary uppercase tracking-widest">{d.fullName}</div>
+                  <div className="text-[11px] font-black text-content-secondary">{d.fullName}</div>
                   <div className="mt-1 space-y-0.5">
                     <Row label={t("empReports.totalSales")} value={formatCurrency(Number(d.sales) || 0)} color="text-success" />
                     {d.top_service_name ? (
-                      <Row label={t("empReports.topService")} value={String(d.top_service_name)} color="text-primary" />
+                      <Row label={t("empReports.topService")} value={String(d.top_service_name)} color="text-accent" />
                     ) : null}
                     <Row label={t("empReports.thAvgInvoice")} value={formatCurrency(Number(d.avg_ticket) || 0)} />
                     <Row label={t("empReports.csvServices")} value={formatNumber(Number(d.service_count) || 0)} />

@@ -68,7 +68,7 @@ export const BarberSchedule = () => {
       {/* Date Selector */}
       <div className="rounded-2xl border border-line bg-raised p-4 shadow-soft">
         <div className="flex items-center gap-3">
-          <CalendarDays size={18} className="text-primary" />
+          <CalendarDays size={18} className="text-accent" />
           <input
             type="date"
             value={selectedDate}
@@ -87,8 +87,8 @@ export const BarberSchedule = () => {
 
       {/* Working Hours */}
       {schedule?.working_hours && (
-        <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 flex items-center gap-3">
-          <Clock3 size={16} className="text-primary" />
+        <div className="rounded-xl border border-accent/20 bg-accent/5 p-3 flex items-center gap-3">
+          <Clock3 size={16} className="text-accent" />
           <span className="text-xs font-bold text-content">
             ساعات العمل: {schedule.working_hours.open_time || "--:--"} - {schedule.working_hours.close_time || "--:--"}
           </span>
@@ -104,7 +104,7 @@ export const BarberSchedule = () => {
       <div className="rounded-2xl border border-line bg-raised shadow-soft overflow-hidden">
         <div className="p-4 border-b border-line">
           <h3 className="text-sm font-black text-content flex items-center gap-2">
-            <Calendar size={16} className="text-primary" /> مواعيد يوم{" "}
+            <Calendar size={16} className="text-accent" /> مواعيد يوم{" "}
             {new Date(selectedDate).toLocaleDateString(locale, {
               weekday: "long",
               day: "numeric",

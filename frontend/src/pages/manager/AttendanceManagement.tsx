@@ -464,7 +464,7 @@ const AttendanceManagement = () => {
                   <span>{t("attendance.penaltyPinLabel")}</span>
                   <span className={cn(
                     "rounded-full px-2 py-0.5 text-[10px] font-black",
-                    penaltyPinConfigured ? "bg-emerald-500/15 text-emerald-700" : "bg-amber-500/15 text-amber-800",
+                    penaltyPinConfigured ? "bg-success-bg text-success" : "bg-warning-bg text-warning",
                   )}>
                     {penaltyPinConfigured ? t("attendance.penaltyPinSet") : t("attendance.penaltyPinMissing")}
                   </span>

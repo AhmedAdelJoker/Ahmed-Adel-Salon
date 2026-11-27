@@ -109,7 +109,7 @@ const AppointmentCard = memo(function AppointmentCard({
         status.bg,
         "ring-1 ring-black/5 shadow-soft hover:shadow-premium",
         active && "opacity-40 blur-[1px]",
-        hasConflict && "ring-2 ring-rose-400/60",
+        hasConflict && "ring-2 ring-danger/60",
         className,
       )}
     >
@@ -119,14 +119,14 @@ const AppointmentCard = memo(function AppointmentCard({
           ultraCompact ? "w-9 h-9" : "w-12 h-12",
           isOnline
             ? "bg-sky-500/10 text-sky-600"
-            : "bg-amber-500/10 text-amber-600",
+            : "bg-warning-bg text-warning",
         )}
       >
         {isOnline ? <Globe size={16} /> : <Home size={16} />}
       </div>
 
       {hasConflict && (
-        <div className="absolute top-0 right-0 w-7 h-7 rounded-bl-[1.5rem] bg-rose-500/15 text-rose-500 flex items-center justify-center">
+        <div className="absolute top-0 right-0 w-7 h-7 rounded-bl-[1.5rem] bg-danger-bg text-danger flex items-center justify-center">
           <AlertTriangle size={12} strokeWidth={3} />
         </div>
       )}
@@ -134,7 +134,7 @@ const AppointmentCard = memo(function AppointmentCard({
       <div className="relative z-10 flex items-center justify-between gap-2 min-w-0">
         <Badge
           className={cn(
-            "font-black uppercase tracking-widest rounded-lg shadow-sm border-none shrink-0 min-w-0",
+            "font-black rounded-lg shadow-sm border-none shrink-0 min-w-0",
             ultraCompact ? "text-[8px] px-1.5 h-4" : "text-[9px] px-2.5 h-5",
             status.color,
             status.bg,

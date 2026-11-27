@@ -10,7 +10,7 @@ import { TierRow } from "@/features/loyalty";
 import { LOYALTY_LIMITS, useLoyaltySettings } from "@/features/loyalty";
 import { useTranslation } from "react-i18next";
 
-const labelCls = "text-[10px] font-bold uppercase tracking-wider text-content-secondary";
+const labelCls = "text-[10px] font-bold text-content-secondary";
 const hintCls = "text-[10px] font-medium text-content-secondary";
 
 export default function LoyaltySettingsPanel({ embedded = false }: { embedded?: boolean }) {
@@ -64,7 +64,7 @@ export default function LoyaltySettingsPanel({ embedded = false }: { embedded?: 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-line">
           <div>
             <h3 className="text-sm font-black text-content flex items-center gap-2">
-              <Trophy size={16} className="text-primary" /> {t("loyalty.title")}
+              <Trophy size={16} className="text-accent" /> {t("loyalty.title")}
             </h3>
             <p className="text-[11px] font-bold text-content-secondary mt-1">{t("loyalty.systemStatusDesc")}</p>
           </div>

@@ -278,7 +278,7 @@ function PageBtn({
       className={[
         "focus-ring inline-flex h-8 min-w-[2rem] items-center justify-center rounded-lg px-2 text-xs font-bold transition-colors",
         active
-          ? "bg-primary text-inverse shadow-soft"
+          ? "bg-accent text-inverse shadow-soft"
           : disabled
             ? "cursor-not-allowed text-content-secondary/40"
             : "text-content hover:bg-sunken",

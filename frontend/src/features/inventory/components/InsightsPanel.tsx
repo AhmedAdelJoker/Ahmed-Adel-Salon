@@ -44,7 +44,7 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
     >
       <div className="flex items-center justify-between gap-3 border-b border-line/60 px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
             <BarChart3 size={16} strokeWidth={2.2} />
           </span>
           <h2 className="text-sm font-black text-content">{t("inventory.insightsTitle")}</h2>
@@ -74,7 +74,7 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
               className={cn(
                 "flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide transition-all",
                 active
-                  ? "bg-raised text-primary shadow-sm"
+                  ? "bg-raised text-accent shadow-sm"
                   : "text-content-secondary hover:text-content",
               )}
             >

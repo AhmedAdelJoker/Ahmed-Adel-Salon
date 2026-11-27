@@ -55,11 +55,11 @@ export const TimerCard = ({
       animate={{ opacity: 1, y: 0 }}
       className="rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 p-6 md:p-8 shadow-xl relative overflow-hidden"
     >
-      <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl -mr-32 -mt-32" />
+      <div className="absolute top-0 right-0 w-64 h-64 bg-accent/10 rounded-full blur-3xl -mr-32 -mt-32" />
       <div className="relative flex flex-col md:flex-row items-center justify-between gap-6">
         {/* Timer Display */}
         <div className="text-center md:text-left flex-1">
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">
+          <p className="text-xs font-bold text-slate-400 mb-2">
             مدة الخدمة
           </p>
           <div className="font-mono text-5xl md:text-7xl font-black text-white tabular-nums tracking-tighter">
@@ -104,7 +104,7 @@ export const TimerCard = ({
                 {canStart && (
                   <Button
                     size="lg"
-                    className="h-14 w-14 rounded-full bg-primary text-white shadow-lg"
+                    className="h-14 w-14 rounded-full bg-accent text-white shadow-lg"
                     onClick={onStartTimer}
                     aria-label="استئناف الخدمة"
                   >
@@ -137,8 +137,8 @@ export const TimerCard = ({
         <div className="md:w-80 flex-shrink-0">
           <div className="bg-white/5 rounded-2xl p-5 backdrop-blur-sm">
             <div className="flex items-center gap-3 mb-3">
-              <div className="h-14 w-14 rounded-xl bg-primary/20 flex items-center justify-center">
-                <User size={24} className="text-primary" />
+              <div className="h-14 w-14 rounded-xl bg-accent/20 flex items-center justify-center">
+                <User size={24} className="text-accent" />
               </div>
               <div className="min-w-0">
                 <p className="font-black text-white truncate">

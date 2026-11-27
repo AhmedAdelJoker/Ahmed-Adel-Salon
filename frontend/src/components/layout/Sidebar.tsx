@@ -331,7 +331,7 @@ export default function Sidebar({
                   </p>
                   <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-accent/10 border border-accent/20">
                     <div className="h-1 w-1 rounded-full bg-accent" />
-                    <span className="text-[10px] text-accent font-black uppercase tracking-wider">
+                    <span className="text-[10px] text-accent font-black">
                       {roleLabel}
                     </span>
                   </div>
@@ -355,7 +355,7 @@ export default function Sidebar({
             {!visuallyCollapsed && (
               <div className="flex flex-col items-start">
                 <span className="leading-none">{tCommon("logout")}</span>
-                <span className="text-[9px] opacity-50 uppercase tracking-widest mt-1">
+                <span className="text-[9px] opacity-50 mt-1">
                   {tCommon("end_session")}
                 </span>
               </div>

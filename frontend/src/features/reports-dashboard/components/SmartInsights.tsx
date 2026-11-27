@@ -26,12 +26,12 @@ export function SmartInsights({
       : null;
 
   return (
-    <ContentPanel className="border-primary/10 bg-primary/5" title={undefined} subtitle={undefined} actions={undefined}>
+    <ContentPanel className="border-accent/10 bg-accent/5" title={undefined} subtitle={undefined} actions={undefined}>
       <div className="flex items-center justify-between mb-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-white">
           <Target size={20} />
         </div>
-        <Badge variant="primary" className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5">
+        <Badge variant="primary" className="text-[9px] font-black px-2 py-0.5">
           <Activity size={10} className="ms-1 animate-pulse" /> {t("smartInsights.badge")}
         </Badge>
       </div>

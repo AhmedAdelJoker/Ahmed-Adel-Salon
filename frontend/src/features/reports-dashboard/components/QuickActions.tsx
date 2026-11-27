@@ -22,7 +22,7 @@ export interface QuickActionsProps {
 // pointing at a path the sidebar no longer shows, under a label nothing else in
 // the product used.
 const TONES = [
-  "bg-primary/10 text-primary border-primary/20",
+  "bg-accent/10 text-accent border-accent/20",
   "bg-info/10 text-info border-info/20",
   "bg-warning/10 text-warning border-warning/20",
   "bg-success/10 text-success border-success/20",
@@ -77,20 +77,20 @@ export function QuickActions({ onNavigate }: QuickActionsProps) {
             onClick={() => onNavigate(item.to)}
             className={cn(
               "group flex flex-col items-center justify-center gap-3 rounded-2xl border bg-raised p-4 transition-all duration-300",
-              "hover:border-primary/20 hover:bg-primary/5 hover:shadow-lg hover:-translate-y-0.5",
+              "hover:border-accent/20 hover:bg-accent/5 hover:shadow-lg hover:-translate-y-0.5",
               TONES[idx % TONES.length],
             )}
             style={{ animationDelay: `${idx * 40}ms` }}
           >
             <div
               className={cn(
-                "rounded-xl p-3 transition-all duration-300 group-hover:bg-primary group-hover:text-white group-hover:rotate-3",
+                "rounded-xl p-3 transition-all duration-300 group-hover:bg-accent group-hover:text-white group-hover:rotate-3",
                 TONES[idx % TONES.length].split(" ").slice(0, 2).join(" "),
               )}
             >
               <item.icon size={22} strokeWidth={2} />
             </div>
-            <span className="text-[10px] font-black tracking-wider text-content-secondary group-hover:text-primary truncate">
+            <span className="text-[10px] font-black tracking-wider text-content-secondary group-hover:text-accent truncate">
               {item.label}
             </span>
           </button>

@@ -114,7 +114,7 @@ export const AppointmentsList = ({
                           {(typeof apt.total_amount === "number"
                             ? apt.total_amount
                             : Number(apt.total_amount || 0)) > 0 && (
-                            <span className="text-[10px] font-bold text-primary">
+                            <span className="text-[10px] font-bold text-accent">
                               {formatCurrency(String(apt.total_amount))}
                             </span>
                           )}

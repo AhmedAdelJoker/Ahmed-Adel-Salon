@@ -66,7 +66,7 @@ export default function UsersPanel({ embedded = false }: { embedded?: boolean })
                 resetForm();
                 setIsModalOpen(true);
               }}
-              className="h-11 px-6 rounded-xl bg-primary text-white font-black shadow-lg shadow-primary/20 hover:scale-[1.02] transition-all flex items-center gap-2"
+              className="h-11 px-6 rounded-xl bg-accent text-white font-black shadow-lg shadow-accent/20 hover:scale-[1.02] transition-all flex items-center gap-2"
             >
               <Plus size={18} />
               {t("usersPanel.issueNew")}
@@ -78,7 +78,7 @@ export default function UsersPanel({ embedded = false }: { embedded?: boolean })
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-line">
           <div>
             <h3 className="text-sm font-black text-content flex items-center gap-2">
-              <ShieldCheck size={16} className="text-primary" /> {t("usersPanel.embeddedTitle")}
+              <ShieldCheck size={16} className="text-accent" /> {t("usersPanel.embeddedTitle")}
             </h3>
             <p className="text-[11px] font-bold text-content-secondary mt-1">{t("usersPanel.embeddedDesc")}</p>
           </div>

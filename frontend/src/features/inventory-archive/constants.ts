@@ -32,7 +32,7 @@ export function getLogTypeMeta(type: string, labels?: Partial<Record<string, str
 }
 
 export const ARCHIVE_SYSTEM_LINK_DEFS = [
-  { href: "/inventory", icon: Package, iconBg: "bg-primary text-white", labelKey: "inventoryArchive.goInventory", descKey: "inventoryArchive.goInventoryDesc", label: "إدارة المستودع", desc: "الأصناف النشطة والتوريد اليومي" },
+  { href: "/inventory", icon: Package, iconBg: "bg-accent text-white", labelKey: "inventoryArchive.goInventory", descKey: "inventoryArchive.goInventoryDesc", label: "إدارة المستودع", desc: "الأصناف النشطة والتوريد اليومي" },
   { href: "/inventory/bundles", icon: Gift, iconBg: "bg-success text-white", labelKey: "inventoryArchive.goBundles", descKey: "inventoryArchive.goBundlesDesc", label: "حزم المنتجات", desc: "العروض والمجموعات المربوطة بالمخزون" },
   { href: "/expenses", icon: Wallet, iconBg: "bg-warning text-white", labelKey: "inventoryArchive.goExpenses", descKey: "inventoryArchive.goExpensesDesc", label: "المصروفات", desc: "مشتريات المخزون المسجلة كمصروف" },
   { href: "/invoices", icon: Receipt, iconBg: "bg-info text-white", labelKey: "inventoryArchive.goInvoices", descKey: "inventoryArchive.goInvoicesDesc", label: "الفواتير", desc: "مصدر حركة الصرف من المبيعات" },

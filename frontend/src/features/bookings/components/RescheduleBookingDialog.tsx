@@ -131,7 +131,7 @@ export default function RescheduleBookingDialog({
           <div className="space-y-6">
             <div className="space-y-3">
               <label
-                className="text-xs font-black text-content-secondary uppercase tracking-wider block"
+                className="text-xs font-black text-content-secondary block"
               >
                 {t("reschedule.newDate")}
               </label>
@@ -146,7 +146,7 @@ export default function RescheduleBookingDialog({
 
             <div className="space-y-3">
               <label
-                className="text-xs font-black text-content-secondary uppercase tracking-wider block"
+                className="text-xs font-black text-content-secondary block"
               >
                 {t("reschedule.barber")}
               </label>
@@ -174,7 +174,7 @@ export default function RescheduleBookingDialog({
 
             {slotsError && (
               <div
-                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-[11px] font-black text-rose-600"
+                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-danger-bg border border-danger-line text-[11px] font-black text-danger"
               >
                 {slotsError}
               </div>
@@ -183,7 +183,7 @@ export default function RescheduleBookingDialog({
             {availableSlots.length > 0 && (
               <div className="space-y-2">
                 <label
-                  className="text-xs font-black text-content-secondary uppercase tracking-wider block"
+                  className="text-xs font-black text-content-secondary block"
                 >
                   {t("reschedule.availableSlots")}
                 </label>
@@ -213,7 +213,7 @@ export default function RescheduleBookingDialog({
               newDate &&
               newBarberId && (
                 <div
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] font-black text-amber-600"
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl bg-warning-bg border border-warning-line text-[11px] font-black text-warning"
                 >
                   <RefreshCw size={14} className="animate-spin shrink-0" />
                   {t("reschedule.noSlots")}
@@ -225,14 +225,14 @@ export default function RescheduleBookingDialog({
           <div className="space-y-6">
             <div className="space-y-3">
               <label
-                className="text-xs font-black text-content-secondary uppercase tracking-wider block"
+                className="text-xs font-black text-content-secondary block"
               >
                 {t("reschedule.chosenTime")}
               </label>
               <div
                 className="flex items-center gap-3 p-4 rounded-xl bg-sunken border border-line"
               >
-                <Clock size={24} className="text-primary shrink-0" />
+                <Clock size={24} className="text-accent shrink-0" />
                 <div>
                   <p
                     className="text-[11px] font-black text-content-secondary uppercase"
@@ -259,7 +259,7 @@ export default function RescheduleBookingDialog({
                 <span className="text-[11px] font-black text-content-secondary">
                   {t("reschedule.newAppointment")}
                 </span>
-                <span className="text-xs font-bold text-primary dir-ltr">
+                <span className="text-xs font-bold text-accent dir-ltr">
                   {t("reschedule.newDateTime", {
                     date: newDate,
                     time: newTime || "—",

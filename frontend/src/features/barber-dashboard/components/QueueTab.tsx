@@ -51,12 +51,12 @@ export const QueueTab = ({
           </div>
           <p className="text-2xl font-black text-success mt-1">{completedCount}</p>
         </div>
-        <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 col-span-2 md:col-span-1">
+        <div className="rounded-xl border border-accent/20 bg-accent/5 p-3 col-span-2 md:col-span-1">
           <div className="flex items-center gap-2">
-            <UserCheck size={14} className="text-primary" />
+            <UserCheck size={14} className="text-accent" />
             <span className="text-[10px] font-bold text-content-secondary">الإجمالي</span>
           </div>
-          <p className="text-2xl font-black text-primary mt-1">{queueRows.length}</p>
+          <p className="text-2xl font-black text-accent mt-1">{queueRows.length}</p>
         </div>
       </div>
 
@@ -64,7 +64,7 @@ export const QueueTab = ({
       <div className="rounded-2xl border border-line bg-raised shadow-soft overflow-hidden">
         <div className="p-4 border-b border-line flex items-center justify-between">
           <h3 className="text-sm font-black text-content flex items-center gap-2">
-            <Zap size={16} className="text-primary animate-pulse" /> قائمة العمليات المباشرة
+            <Zap size={16} className="text-accent animate-pulse" /> قائمة العمليات المباشرة
           </h3>
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={fetchDashboardData}>
             <RefreshCw size={14} />

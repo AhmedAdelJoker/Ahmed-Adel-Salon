@@ -25,9 +25,9 @@ export interface AbsenceTodayPayload {
 function statusBadgeClass(status?: string) {
   switch (status) {
     case "in":
-      return "border-emerald-500/20 bg-emerald-500/10 text-emerald-700";
+      return "border-success-line bg-success-bg text-success";
     case "break":
-      return "border-amber-500/20 bg-amber-500/10 text-amber-700";
+      return "border-warning-line bg-warning-bg text-warning";
     case "break_end":
       return "border-sky-500/20 bg-sky-500/10 text-sky-700";
     case "out":
@@ -74,9 +74,9 @@ export default function AttendanceDashboardView({
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: t("attendance.kpiPresent"), value: present, icon: UserCheck, cls: "text-primary bg-primary/10" },
+          { label: t("attendance.kpiPresent"), value: present, icon: UserCheck, cls: "text-accent bg-accent/10" },
           { label: t("attendance.kpiLate"), value: late, icon: AlertCircle, cls: "text-red-600 bg-red-500/10" },
-          { label: t("attendance.kpiCompleted"), value: completed, icon: Clock, cls: "text-emerald-700 bg-emerald-500/10" },
+          { label: t("attendance.kpiCompleted"), value: completed, icon: Clock, cls: "text-success bg-success-bg" },
           {
             label: t("attendance.kpiAbsent"),
             value: absenceAttention,
@@ -206,7 +206,7 @@ export default function AttendanceDashboardView({
                           </span>
                         )}
                         {rec.status === "break" && (
-                          <Badge variant="outline" className="h-5 gap-1 border-amber-500/20 bg-amber-500/10 px-2 text-[10px] font-black text-amber-700">
+                          <Badge variant="outline" className="h-5 gap-1 border-warning-line bg-warning-bg px-2 text-[10px] font-black text-warning">
                             <Coffee size={10} /> {t("attendance.statusBreak")}
                           </Badge>
                         )}

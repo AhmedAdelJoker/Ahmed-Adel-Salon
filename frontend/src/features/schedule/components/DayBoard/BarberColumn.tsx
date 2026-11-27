@@ -199,8 +199,8 @@ export const BarberColumn = memo(function BarberColumn({
           className="absolute right-0 left-0 z-30 pointer-events-none flex items-center"
           style={{ top: nowPos }}
         >
-          <div className="h-[2px] w-full bg-rose-500/80 rounded-full shadow-lg shadow-rose-500/30" />
-          <div className="absolute right-[-6px] -translate-y-1/2 w-3 h-3 rounded-full bg-rose-500 border-2 border-white shadow-lg shadow-rose-500/40" />
+          <div className="h-[2px] w-full bg-danger/80 rounded-full shadow-lg shadow-danger/30" />
+          <div className="absolute right-[-6px] -translate-y-1/2 w-3 h-3 rounded-full bg-danger border-2 border-white shadow-lg shadow-danger/40" />
         </div>
       )}
     </div>
