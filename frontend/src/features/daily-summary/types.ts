@@ -94,3 +94,54 @@ export interface DailySummaryData {
   expenses: DailySummaryExpense[];
   summary: DailySummaryTotals;
 }
+
+export interface CashSettlementMovement {
+  direction: string;
+  type: string;
+  amount: number | string | null;
+  payment_method?: string | null;
+  reference_type?: string | null;
+  reference_id?: number | null;
+  reference_no?: string | null;
+  notes?: string | null;
+  transaction_date?: string | null;
+}
+
+export interface CashSettlementShiftRead {
+  id: number;
+  status: string;
+  user?: { full_name?: string | null; username?: string | null } | null;
+  opened_at?: string | null;
+  closed_at?: string | null;
+  opening_cash: number | string | null;
+  expected_closing_cash: number | string | null;
+  actual_closing_cash: number | string | null;
+  variance: number | string | null;
+  total_sales: number | string | null;
+  invoice_count: number;
+  discount_total: number | string | null;
+  cash_in_total: number | string | null;
+  cash_out_total: number | string | null;
+  net_cash_flow: number | string | null;
+  movements: CashSettlementMovement[];
+  is_settled: boolean;
+}
+
+export interface CashSettlementSummary {
+  total_expected: number | string | null;
+  total_actual: number | string | null;
+  total_variance: number | string | null;
+  total_in: number | string | null;
+  total_out: number | string | null;
+  net_flow: number | string | null;
+  shift_count: number;
+  settled_count: number;
+  overage_count: number;
+  shortage_count: number;
+}
+
+export interface CashSettlementRead {
+  date: string;
+  shifts: CashSettlementShiftRead[];
+  summary: CashSettlementSummary;
+}

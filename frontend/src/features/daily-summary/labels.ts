@@ -120,6 +120,37 @@ export interface DailySummaryLabels {
   archiveError: string;
   /** Section heading for the detailed shifts table. */
   shiftDetailsTitle: string;
+  // ——— Cashbox settlement ———
+  settlementTitle: string;
+  settlementSubtitle: string;
+  settlementExpected: string;
+  settlementActual: string;
+  settlementVariance: string;
+  settlementNetFlow: string;
+  settlementSettled: string;
+  settlementShortage: string;
+  settlementOverage: string;
+  settlementUnsettled: string;
+  settlementSettleButton: string;
+  settlementCountedCash: string;
+  settlementNote: string;
+  settlementConfirm: string;
+  settlementNoShifts: string;
+  settlementDate: string;
+  settlementEmployee: string;
+  settlementOpened: string;
+  settlementClosed: string;
+  settlementDuration: string;
+  settlementInvoices: string;
+  settlementCashIn: string;
+  settlementCashOut: string;
+  settlementStatus: string;
+  settlementMoveIn: string;
+  settlementMoveOut: string;
+  settlementMovementType: string;
+  settlementMovementAmount: string;
+  settlementMovementTime: string;
+  settlementExport: string;
 }
 
 const AR: DailySummaryLabels = {
@@ -188,6 +219,36 @@ const AR: DailySummaryLabels = {
   archiveEmpty: "لا توجد أيام في هذا النطاق",
   archiveError: "تعذّر تحميل الأرشيف",
   shiftDetailsTitle: "تفاصيل كل ورديات اليوم",
+  settlementTitle: "تسوية الدرج",
+  settlementSubtitle: "تسوية الدرج اليومي مقابل دفتر الصندوق — 예상 مقابل الفعلي، وفارق، وتسوية.",
+  settlementExpected: "المتوقع",
+  settlementActual: "المحصول عليه",
+  settlementVariance: "الفارق",
+  settlementNetFlow: "صافي تدفق النقدية",
+  settlementSettled: "مُسوّى",
+  settlementShortage: "عجز",
+  settlementOverage: "فائض",
+  settlementUnsettled: "غير مُسوّى",
+  settlementSettleButton: "تسوية",
+  settlementCountedCash: "النقدية المحصاة",
+  settlementNote: "ملاحظة التسوية",
+  settlementConfirm: "تأكيد",
+  settlementNoShifts: "لا توجد ورديات لهذا اليوم",
+  settlementDate: "التاريخ",
+  settlementEmployee: "الموظف",
+  settlementOpened: "الفتح",
+  settlementClosed: "الإغلاق",
+  settlementDuration: "المدة",
+  settlementInvoices: "الفواتير",
+  settlementCashIn: "داخل",
+  settlementCashOut: "خارج",
+  settlementStatus: "الحالة",
+  settlementMoveIn: "داخل",
+  settlementMoveOut: "خارج",
+  settlementMovementType: "النوع",
+  settlementMovementAmount: "المبلغ",
+  settlementMovementTime: "الوقت",
+  settlementExport: "تصدير CSV",
 };
 
 const EN: DailySummaryLabels = {
@@ -256,6 +317,36 @@ const EN: DailySummaryLabels = {
   archiveEmpty: "No days in this range",
   archiveError: "Couldn't load the archive",
   shiftDetailsTitle: "All shifts for the day, in detail",
+  settlementTitle: "Drawer Settlement",
+  settlementSubtitle: "Settle the drawer against the cashbook ledger — expected vs actual, variance, and settlement.",
+  settlementExpected: "Expected",
+  settlementActual: "Actual",
+  settlementVariance: "Variance",
+  settlementNetFlow: "Net cash flow",
+  settlementSettled: "Settled",
+  settlementShortage: "Shortage",
+  settlementOverage: "Overage",
+  settlementUnsettled: "Unsettled",
+  settlementSettleButton: "Settle",
+  settlementCountedCash: "Counted cash",
+  settlementNote: "Settlement note",
+  settlementConfirm: "Confirm",
+  settlementNoShifts: "No shifts for this day",
+  settlementDate: "Date",
+  settlementEmployee: "Employee",
+  settlementOpened: "Opened",
+  settlementClosed: "Closed",
+  settlementDuration: "Duration",
+  settlementInvoices: "Invoices",
+  settlementCashIn: "In",
+  settlementCashOut: "Out",
+  settlementStatus: "Status",
+  settlementMoveIn: "In",
+  settlementMoveOut: "Out",
+  settlementMovementType: "Type",
+  settlementMovementAmount: "Amount",
+  settlementMovementTime: "Time",
+  settlementExport: "Export CSV",
 };
 
 export function getDailySummaryLabels(isArabic: boolean): DailySummaryLabels {

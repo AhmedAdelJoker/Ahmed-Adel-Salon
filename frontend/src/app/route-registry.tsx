@@ -4,6 +4,7 @@ import {
   Activity,
   Archive,
   Banknote,
+  CreditCard,
   Calendar,
   CalendarDays,
   Clock,
@@ -189,6 +190,9 @@ const EmployeeReports = lazy(() => import("@/pages/owner/EmployeeReports"));
 const FinancialRules = lazy(() => import("@/pages/owner/FinancialRules"));
 const DailySummaryReport = lazy(
   () => import("@/pages/owner/DailySummaryReport"),
+);
+const CashboxSettlement = lazy(
+  () => import("@/pages/owner/CashboxSettlement"),
 );
 const SmartAlerts = lazy(() => import("@/pages/owner/SmartAlerts"));
 const Expenses = lazy(() => import("@/pages/owner/Expenses"));
@@ -697,6 +701,20 @@ export const APP_ROUTES: readonly AppRoute[] = [
       icon: Activity,
       group: "finance",
       order: 7,
+      roles: ["OWNER", "ADMIN", "ACCOUNTANT"],
+    },
+  },
+  {
+    path: "/owner/cashbox-settlement",
+    component: CashboxSettlement,
+    roles: ROLES.FINANCE,
+    title: "تسوية الدرج",
+    subtitle: "تسوية الدرج اليومي مقابل دفتر الصندوق — 예상 مقابل الفعلي، وفارق، وتسوية.",
+    nav: {
+      label: "تسوية الدرج",
+      icon: CreditCard,
+      group: "finance",
+      order: 7.5,
       roles: ["OWNER", "ADMIN", "ACCOUNTANT"],
     },
   },
@@ -1225,6 +1243,7 @@ export const NAV_ICONS = {
   Activity,
   Archive,
   Banknote,
+  CreditCard,
   Calendar,
   CalendarDays,
   Clock,

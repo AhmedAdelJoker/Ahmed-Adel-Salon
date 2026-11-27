@@ -257,6 +257,29 @@ export function useDailySummaryArchive(
   });
 }
 
+export function fetchCashSettlement(date: string): Promise<any> {
+  return api.get("/pos-shifts/cash-settlement", { params: { date_str: date } }).then(
+    (r) => r.data,
+  );
+}
+
+export function useCashSettlement(date: string, options: QueryOpts<any> = {}) {
+  return useQuery({
+    queryKey: [...queryKeys.dailySummary, "settlement", date],
+    queryFn: () => fetchCashSettlement(date),
+    staleTime: 30_000,
+    placeholderData: (previousData) => previousData,
+    ...options,
+  });
+}
+
+export function settleShift(
+  shiftId: number,
+  payload: { counted_cash: number; settlement_note?: string },
+): Promise<any> {
+  return api.post(`/pos-shifts/${shiftId}/settle`, payload).then((r) => r.data);
+}
+
 export function useInvalidateEmployees(): () => void {
   const qc = useQueryClient();
   return () => {
