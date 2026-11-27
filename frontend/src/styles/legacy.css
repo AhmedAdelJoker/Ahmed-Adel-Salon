@@ -15,7 +15,7 @@
   
 
   .surface-toolbar{
-    @apply rounded-[1.25rem] border border-border/70 bg-card p-3 shadow-sm;
+    @apply rounded-[1.25rem] border border-line/70 bg-raised p-3 shadow-sm;
   }
 
   .chip-scroller{
@@ -27,11 +27,11 @@
   }
 
   .page-subtitle{
-    @apply max-w-2xl text-sm font-bold text-muted sm:text-base;
+    @apply max-w-2xl text-sm font-bold text-content-secondary sm:text-base;
   }
 
   .content-panel{
-    @apply rounded-premium border border-border/70 bg-card shadow-sm;
+    @apply rounded-premium border border-line/70 bg-raised shadow-sm;
   }
 }
 
@@ -107,7 +107,7 @@
     width: 100%;
     max-width: 100%;
     margin-inline: auto;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   @media (min-width: 1536px){
@@ -296,7 +296,7 @@
   [data-theme="dark"] .premium-card{
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 20%),
-      color-mix(in srgb, var(--bg-card) 94%, var(--surface-shade) 6%);
+      color-mix(in srgb, var(--bg-raised) 94%, var(--surface-shade) 6%);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.06),
       0 24px 60px -40px rgba(2, 8, 23, 0.82);
@@ -363,7 +363,7 @@
   [data-theme="dark"] .premium-control-surface{
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 24%),
-      color-mix(in srgb, var(--bg-card) 92%, var(--surface-shade) 8%);
+      color-mix(in srgb, var(--bg-raised) 92%, var(--surface-shade) 8%);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.05),
       0 18px 38px -28px rgba(2, 8, 23, 0.78);
@@ -375,7 +375,7 @@
   [data-theme="dark"] .premium-select-content{
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 22%),
-      color-mix(in srgb, var(--bg-card) 94%, var(--surface-shade) 6%);
+      color-mix(in srgb, var(--bg-raised) 94%, var(--surface-shade) 6%);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.05),
       0 30px 68px -38px rgba(2, 8, 23, 0.86);
@@ -423,7 +423,7 @@
 
   .sidebar-item:hover,
   .sidebar-item.active{
-    color: var(--text-main);
+    color: var(--text-content);
     transform: translateY(-1px);
   }
 
@@ -468,7 +468,7 @@
     border-color: var(--border);
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 18%),
-      color-mix(in srgb, var(--bg-card) 97%, transparent);
+      color-mix(in srgb, var(--bg-raised) 97%, transparent);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.26),
       0 22px 48px -40px rgba(15, 23, 42, 0.32);
@@ -487,8 +487,8 @@
   .premium-table__head{
     background: linear-gradient(
       180deg,
-      color-mix(in srgb, var(--bg-soft) 86%, white 14%),
-      color-mix(in srgb, var(--bg-soft) 60%, transparent)
+      color-mix(in srgb, var(--bg-sunken) 86%, white 14%),
+      color-mix(in srgb, var(--bg-sunken) 60%, transparent)
     );
   }
 
@@ -496,7 +496,7 @@
   [data-theme="dark"] .premium-table{
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 18%),
-      color-mix(in srgb, var(--bg-card) 95%, var(--surface-shade) 5%);
+      color-mix(in srgb, var(--bg-raised) 95%, var(--surface-shade) 5%);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.05),
       0 24px 56px -42px rgba(2, 8, 23, 0.82);
@@ -591,11 +591,11 @@
   }
 
   /* Semantic color aliases */
-  .text-main{
-    color: var(--text-main);
+  .text-content{
+    color: var(--text-content);
   }
-  .text-muted{
-    color: var(--text-muted);
+  .text-content-secondary{
+    color: var(--text-content-secondary);
   }
   .text-accent{
     color: var(--accent);
@@ -604,11 +604,11 @@
   .bg-main{
     background: var(--bg-main);
   }
-  .bg-card{
-    background: var(--bg-card);
+  .bg-raised{
+    background: var(--bg-raised);
   }
-  .bg-soft{
-    background: var(--bg-soft);
+  .bg-sunken{
+    background: var(--bg-sunken);
   }
   .bg-accent{
     background: var(--accent);
@@ -616,7 +616,7 @@
   .bg-accent-strong{
     background: var(--accent-strong);
   }
-  .border-border{
+  .border-line{
     border-color: var(--border);
   }
 
@@ -697,7 +697,7 @@
 
 /* Card surface — single canonical container style */
 .card-surface{
-  background: var(--bg-card);
+  background: var(--bg-raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-soft);
@@ -768,3 +768,6 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Honor app motion preference: no smooth scrolling when reduced. */
+[data-motion="reduced"] .app-shell__main { scroll-behavior: auto; }

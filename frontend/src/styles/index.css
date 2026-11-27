@@ -24,6 +24,7 @@
 @import "./tokens.css";
 @import "./base.css";
 @import "./legacy.css";
+@import "./data-table.css";
 
 @theme {
   /* ---- Fonts ----
@@ -127,4 +128,45 @@
   --ease-out-ex: var(--ease-out);
   --ease-in-out-ex: var(--ease-in-out);
   --ease-spring-ex: var(--ease-spring);
+}
+
+/* ============================================================
+   PRINT — always render on a light sheet, even in dark mode.
+   Dark surfaces / inverted ink must not leak onto paper; the
+   app's `print:` variants keep screen-only chrome off the page.
+   ============================================================ */
+@media print {
+  :root,
+  [data-theme="dark"],
+  [data-theme="light"],
+  .dark,
+  .light {
+    color-scheme: light;
+    /* Raw hex is banned outside tokens.css; `white`/`black` + rgb() are not. */
+    --surface-canvas: white;
+    --surface-raised: white;
+    --surface-sunken: white;
+    --surface-overlay: white;
+    --surface-glass: white;
+    --surface-glass-strong: white;
+    --surface-inset: white;
+    --content-primary: black;
+    --content-secondary: rgb(31 41 55);
+    --content-tertiary: rgb(75 85 99);
+    --line-subtle: rgb(229 231 235);
+    --line-default: rgb(209 213 219);
+    --line-strong: rgb(156 163 175);
+  }
+
+  html,
+  body {
+    background: white !important;
+    color: black !important;
+  }
+
+  /* No blurred chrome on paper. */
+  * {
+    backdrop-filter: none !important;
+    text-shadow: none !important;
+  }
 }

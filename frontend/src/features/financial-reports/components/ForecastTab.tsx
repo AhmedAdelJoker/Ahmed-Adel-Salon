@@ -211,7 +211,7 @@ export function ForecastTab({
 
 
 
-          <Card className="overflow-hidden">
+          <Card className="overflow-hidden rounded-2xl border-line/70 shadow-soft">
 
 
 
@@ -221,17 +221,17 @@ export function ForecastTab({
 
 
 
-              <CalendarRange size={26} className="text-muted" />
+              <CalendarRange size={26} className="text-content-secondary" />
 
 
 
 
-              <p className="text-sm font-black text-main">{t("finRep.forecast.monthlyIdleTitle")}</p>
+              <p className="text-sm font-bold text-content">{t("finRep.forecast.monthlyIdleTitle")}</p>
 
 
 
 
-              <p className="text-xs font-bold text-muted">{t("finRep.forecast.monthlyIdleHint")}</p>
+              <p className="text-xs font-bold text-content-secondary">{t("finRep.forecast.monthlyIdleHint")}</p>
 
 
 
@@ -261,7 +261,7 @@ export function ForecastTab({
 
 
 
-                className="mt-2 shrink-0 gap-2 text-[11px] font-black"
+                className="mt-2 shrink-0 gap-2 text-label-sm font-bold"
 
 
 
@@ -311,7 +311,7 @@ export function ForecastTab({
 
 
 
-                <CalendarRange size={16} className="text-indigo-600" /> {t("finRep.forecast.monthlyTitle")}
+                <CalendarRange size={16} className="text-accent" /> {t("finRep.forecast.monthlyTitle")}
 
 
 
@@ -341,7 +341,7 @@ export function ForecastTab({
 
 
 
-            className="overflow-hidden"
+            className="overflow-hidden rounded-2xl border-line/70 shadow-soft"
 
 
 
@@ -391,7 +391,7 @@ export function ForecastTab({
 
 
 
-                    tick={{ fontSize: 10, fontWeight: 800, fill: "var(--text-muted)" }}
+                    tick={{ fontSize: 10, fontWeight: 800, fill: "var(--color-content-secondary)" }}
 
 
 
@@ -431,7 +431,7 @@ export function ForecastTab({
 
 
 
-                    tick={{ fontSize: 10, fontWeight: 800, fill: "var(--text-muted)" }}
+                    tick={{ fontSize: 10, fontWeight: 800, fill: "var(--color-content-secondary)" }}
 
 
 
@@ -536,7 +536,7 @@ export function ForecastTab({
 
 
 
-          <Card className="overflow-hidden">
+          <Card className="overflow-hidden rounded-2xl border-line/70 shadow-soft">
 
 
 
@@ -546,17 +546,17 @@ export function ForecastTab({
 
 
 
-              <Zap size={26} className="text-muted" />
+              <Zap size={26} className="text-content-secondary" />
 
 
 
 
-              <p className="text-sm font-black text-main">{t("finRep.forecast.noProjectionTitle")}</p>
+              <p className="text-sm font-bold text-content">{t("finRep.forecast.noProjectionTitle")}</p>
 
 
 
 
-              <p className="text-xs font-bold text-muted">{t("finRep.forecast.noProjectionHint")}</p>
+              <p className="text-xs font-bold text-content-secondary">{t("finRep.forecast.noProjectionHint")}</p>
 
 
 
@@ -591,7 +591,7 @@ export function ForecastTab({
 
 
 
-                <Zap size={16} className="text-violet-600" /> {t("finRep.forecast.cashflowTitle")}
+                <Zap size={16} className="text-accent" /> {t("finRep.forecast.cashflowTitle")}
 
 
 
@@ -621,7 +621,7 @@ export function ForecastTab({
 
 
 
-            className="overflow-hidden"
+            className="overflow-hidden rounded-2xl border-line/70 shadow-soft"
 
 
 
@@ -636,17 +636,17 @@ export function ForecastTab({
 
 
 
-              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3">
+              <div className="rounded-2xl border border-success-line bg-success-bg p-3">
 
 
 
 
-                <p className="text-[9px] font-black uppercase tracking-widest text-emerald-600">{t("finRep.forecast.projRevenue")}</p>
+                <p className="text-label-sm font-bold text-success">{t("finRep.forecast.projRevenue")}</p>
 
 
 
 
-                <p className="mt-1 text-sm font-black tabular-nums text-emerald-600">
+                <p className="mt-1 text-sm font-bold tabular-nums text-success">
 
 
 
@@ -666,17 +666,17 @@ export function ForecastTab({
 
 
 
-              <div className="rounded-2xl border border-rose-500/20 bg-rose-500/5 p-3">
+              <div className="rounded-2xl border border-danger-line bg-danger-bg p-3">
 
 
 
 
-                <p className="text-[9px] font-black uppercase tracking-widest text-rose-600">{t("finRep.forecast.projExpenses")}</p>
+                <p className="text-label-sm font-bold text-danger">{t("finRep.forecast.projExpenses")}</p>
 
 
 
 
-                <p className="mt-1 text-sm font-black tabular-nums text-rose-600">
+                <p className="mt-1 text-sm font-bold tabular-nums text-danger">
 
 
 
@@ -716,12 +716,12 @@ export function ForecastTab({
 
 
 
-                    ? "border-emerald-500/20 bg-emerald-500/5"
+                    ? "border-success-line bg-success-bg"
 
 
 
 
-                    : "border-rose-500/20 bg-rose-500/5",
+                    : "border-danger-line bg-danger-bg",
 
 
 
@@ -736,7 +736,7 @@ export function ForecastTab({
 
 
 
-                <p className="text-[9px] font-black uppercase tracking-widest text-muted">{t("finRep.forecast.projNet")}</p>
+                <p className="text-label-sm font-bold text-content-secondary">{t("finRep.forecast.projNet")}</p>
 
 
 
@@ -751,12 +751,12 @@ export function ForecastTab({
 
 
 
-                    "mt-1 text-sm font-black tabular-nums",
+                    "mt-1 text-sm font-bold tabular-nums",
 
 
 
 
-                    forecast.projNet >= 0 ? "text-emerald-600" : "text-rose-600",
+                    forecast.projNet >= 0 ? "text-success" : "text-danger",
 
 
 
@@ -861,7 +861,7 @@ export function ForecastTab({
 
 
 
-                    tick={{ fontSize: 10, fontWeight: 800, fill: "var(--text-muted)" }}
+                    tick={{ fontSize: 10, fontWeight: 800, fill: "var(--color-content-secondary)" }}
 
 
 
@@ -901,7 +901,7 @@ export function ForecastTab({
 
 
 
-                    tick={{ fontSize: 10, fontWeight: 800, fill: "var(--text-muted)" }}
+                    tick={{ fontSize: 10, fontWeight: 800, fill: "var(--color-content-secondary)" }}
 
 
 
@@ -981,7 +981,7 @@ export function ForecastTab({
 
 
 
-            <p className="mt-3 text-[10px] font-bold text-muted">
+            <p className="mt-3 text-label-sm font-bold text-content-secondary">
 
 
 
@@ -1016,7 +1016,7 @@ export function ForecastTab({
 
 
 
-      <PremiumCard hoverable={false} className="border-primary/20 bg-gradient-to-br from-indigo-500/[0.06] via-card to-violet-500/[0.06]">
+      <PremiumCard hoverable={false} className="border-accent/20 bg-accent/5">
 
 
 
@@ -1036,7 +1036,7 @@ export function ForecastTab({
 
 
 
-              <div className="rounded-2xl border border-primary/20 bg-primary/10 p-3 text-primary">
+              <div className="rounded-2xl border border-accent/20 bg-accent/10 p-3 text-accent">
 
 
 
@@ -1056,12 +1056,12 @@ export function ForecastTab({
 
 
 
-                <h3 className="text-xl font-black tracking-tight text-main sm:text-2xl">{t("finRep.forecast.advisorTitle")}</h3>
+                <h3 className="text-xl font-bold tracking-tight text-content sm:text-2xl">{t("finRep.forecast.advisorTitle")}</h3>
 
 
 
 
-                <p className="mt-1 text-[11px] font-black uppercase tracking-[0.2em] text-muted">
+                <p className="mt-1 text-label-sm font-bold text-content-secondary">
 
 
 
@@ -1086,7 +1086,7 @@ export function ForecastTab({
 
 
 
-            <Badge variant="outline" className="w-fit text-[10px] font-black">
+            <Badge variant="outline" className="w-fit text-label-sm font-bold">
 
 
 

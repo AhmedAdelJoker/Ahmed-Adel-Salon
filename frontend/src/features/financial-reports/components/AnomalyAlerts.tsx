@@ -1,5 +1,4 @@
-import { AlertTriangle } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AlertTriangle, ArrowUpRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
@@ -13,52 +12,52 @@ export interface AnomalyAlertsProps {
 export function AnomalyAlerts({ anomalies, onInspectDay }: AnomalyAlertsProps) {
   const { t } = useTranslation("owner");
   if (anomalies.length === 0) return null;
+
   return (
-    <Card className="border-amber-500/40 bg-amber-500/5">
-      <CardHeader className="border-b border-border/60">
-        <div className="flex items-center gap-2">
-          <div className="rounded-xl bg-amber-500/15 p-2 text-amber-600">
-            <AlertTriangle size={18} />
-          </div>
-          <div>
-            <CardTitle>{t("finFeat.anomaly.title")}</CardTitle>
-            <CardDescription>
-              {t("finFeat.anomaly.subtitle")}
-            </CardDescription>
-          </div>
+    <section className="rounded-2xl border border-warning-line bg-warning-bg p-4 sm:p-5 shadow-soft">
+      <div className="flex items-start gap-3 mb-4">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warning-bg text-warning">
+          <AlertTriangle size={18} aria-hidden />
         </div>
-      </CardHeader>
-      <CardContent className="space-y-2 p-4 sm:p-6">
+        <div>
+          <h3 className="text-sm font-bold text-content">{t("finFeat.anomaly.title")}</h3>
+          <p className="text-label-sm font-medium text-content-secondary mt-0.5">{t("finFeat.anomaly.subtitle")}</p>
+        </div>
+      </div>
+
+      <div className="grid gap-2 sm:grid-cols-2">
         {anomalies.slice(0, 4).map((a) => (
           <div
             key={`${a.date}-${a.kind}`}
-            className="flex items-start gap-3 rounded-xl border border-amber-500/25 bg-card p-3"
+            className="flex items-start gap-3 rounded-xl border border-line/70 bg-raised p-3.5"
           >
             <AlertTriangle
-              size={16}
-              className={cn("mt-0.5 shrink-0", a.severity === "high" ? "text-rose-600" : "text-amber-600")}
+              size={15}
+              className={cn("mt-0.5 shrink-0", a.severity === "high" ? "text-danger" : "text-warning")}
+              aria-hidden
             />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-black text-main">{a.message}</p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="text-[9px]">
+              <p className="text-label-sm font-bold text-content leading-relaxed">{a.message}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className="text-label-sm font-bold">
                   {a.kind === "rev_spike" ? t("finFeat.anomaly.rev") : a.kind === "exp_spike" ? t("finFeat.anomaly.exp") : t("finFeat.anomaly.drop")}
                 </Badge>
                 {a.severity === "high" && (
-                  <Badge className="bg-rose-600 text-[9px] text-white">{t("finFeat.anomaly.severityHigh")}</Badge>
+                  <Badge className="bg-danger-bg text-danger text-label-sm font-bold border-0">{t("finFeat.anomaly.severityHigh")}</Badge>
                 )}
                 <button
                   type="button"
                   onClick={() => onInspectDay(a.date)}
-                  className="text-[10px] font-black text-primary hover:underline"
+                  className="inline-flex items-center gap-1 text-label-sm font-bold text-accent hover:underline ms-auto"
                 >
                   {t("finFeat.anomaly.inspect")}
+                  <ArrowUpRight size={12} aria-hidden />
                 </button>
               </div>
             </div>
           </div>
         ))}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

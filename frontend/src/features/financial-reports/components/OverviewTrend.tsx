@@ -1,0 +1,165 @@
+import { useState } from "react";
+import { Activity, History } from "lucide-react";
+import {
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ResponsiveContainer,
+  Tooltip as ReTooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { useTranslation } from "react-i18next";
+
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { ChartCard } from "@/components/shared/DisplayComponents";
+import { FinanceTooltip, compactTick } from "@/features/financial-reports";
+import type { TrendPoint } from "@/types/reports";
+
+/**
+ * The revenue and cost curve for the selected window, with the window before
+ * it drawn behind.
+ *
+ * The overview tab used to have no chart at all — only totals, a target
+ * widget and a list of the best days. A reader who opens "نظرة عامة" to find
+ * out *how* the money moved had to switch tabs and rebuild the story. The
+ * comparison is on by default here, because one curve says where the money
+ * went and two say whether that was better or worse than the period before.
+ */
+export interface OverviewTrendProps {
+  trends: TrendPoint[];
+  previousTrends: TrendPoint[];
+}
+
+export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
+  const { t } = useTranslation("owner");
+  const [showPrev, setShowPrev] = useState(true);
+
+  const hasData = trends.some((point) => point.rev > 0 || point.exp > 0);
+  const hasPrevious = previousTrends.length > 0;
+
+  return (
+    <ChartCard
+      title={
+        <span className="flex items-center gap-2">
+          <Activity size={16} className="text-accent" /> {t("finRep.trend.title")}
+        </span>
+      }
+      subtitle={t("finRep.trend.subtitle")}
+      data={trends}
+      height={300}
+      emptyTitle={t("finRep.trend.emptyTitle")}
+      emptyHint={t("finRep.trend.emptyHint")}
+      className="overflow-hidden"
+      badge={
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant="outline" className="gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-chart-3" /> {t("finFeat.cashflow.revenue")}
+          </Badge>
+          <Badge variant="outline" className="gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-chart-7" /> {t("finFeat.cashflow.expenses")}
+          </Badge>
+        </div>
+      }
+      actions={
+        hasPrevious ? (
+          <label className="flex shrink-0 items-center gap-1.5 rounded-xl border border-line bg-sunken/60 px-2.5 py-1.5 text-label-sm font-bold text-content-secondary">
+            <History size={12} aria-hidden="true" />
+            <Switch
+              checked={showPrev}
+              onCheckedChange={setShowPrev}
+              aria-label={t("finRep.trend.prevToggle")}
+            />
+            {t("finRep.trend.prevToggle")}
+          </label>
+        ) : undefined
+      }
+    >
+      {!hasData ? null : (
+        <div className="h-[280px] w-full sm:h-[300px]" dir="ltr">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={trends} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+              <defs>
+                <linearGradient id="ovRev" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--chart-3)" stopOpacity={0.28} />
+                  <stop offset="95%" stopColor="var(--chart-3)" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="ovExp" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--chart-7)" stopOpacity={0.24} />
+                  <stop offset="95%" stopColor="var(--chart-7)" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="8 8" vertical={false} stroke="var(--border)" opacity={0.5} />
+              <XAxis
+                dataKey="label"
+                axisLine={false}
+                tickLine={false}
+                minTickGap={24}
+                tick={{ fontSize: 10, fontWeight: 800, fill: "var(--color-content-secondary)" }}
+                dy={8}
+              />
+              <YAxis
+                axisLine={false}
+                tickLine={false}
+                width={56}
+                tickFormatter={compactTick}
+                tick={{ fontSize: 10, fontWeight: 800, fill: "var(--color-content-secondary)" }}
+              />
+              <ReTooltip content={<FinanceTooltip />} cursor={{ stroke: "var(--border)" }} />
+
+              {showPrev && hasPrevious && (
+                <>
+                  <Line
+                    type="monotone"
+                    data={previousTrends}
+                    dataKey="rev"
+                    name={t("finFeat.cashflow.prevRevenue")}
+                    stroke="var(--chart-6)"
+                    strokeWidth={1.5}
+                    strokeDasharray="6 4"
+                    dot={false}
+                  />
+                  <Line
+                    type="monotone"
+                    data={previousTrends}
+                    dataKey="exp"
+                    name={t("finFeat.cashflow.prevExpenses")}
+                    stroke="var(--chart-6)"
+                    strokeWidth={1.5}
+                    strokeDasharray="6 4"
+                    dot={false}
+                  />
+                </>
+              )}
+
+              <Area
+                type="monotone"
+                dataKey="rev"
+                name={t("finFeat.cashflow.revenue")}
+                stroke="var(--chart-3)"
+                strokeWidth={2.5}
+                fill="url(#ovRev)"
+                dot={false}
+                activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--chart-3)", fill: "var(--color-raised)" }}
+              />
+              <Area
+                type="monotone"
+                dataKey="exp"
+                name={t("finFeat.cashflow.expenses")}
+                stroke="var(--chart-7)"
+                strokeWidth={2.5}
+                fill="url(#ovExp)"
+                dot={false}
+                activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--chart-7)", fill: "var(--color-raised)" }}
+              />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+    </ChartCard>
+  );
+}
+
+export default OverviewTrend;

@@ -197,7 +197,7 @@ export function CashflowTab({
 
 
 
-            <Activity size={16} className="text-primary" /> {t("finFeat.cashflow.title")}
+            <Activity size={16} className="text-accent" /> {t("finFeat.cashflow.title")}
 
 
 
@@ -229,7 +229,7 @@ export function CashflowTab({
 
 
 
-        className="overflow-hidden lg:col-span-2"
+        className="overflow-hidden rounded-2xl border-line/70 shadow-soft lg:col-span-2"
 
 
 
@@ -241,7 +241,7 @@ export function CashflowTab({
 
 
 
-            <label className="flex shrink-0 items-center gap-1.5 rounded-xl border border-border bg-soft/60 px-2.5 py-1.5 text-[10px] font-black text-muted">
+            <label className="flex shrink-0 items-center gap-1.5 rounded-xl border border-line bg-sunken/40 px-3 py-1.5 text-label-sm font-bold text-content-secondary">
 
 
 
@@ -281,7 +281,7 @@ export function CashflowTab({
 
 
 
-              <span className="h-2 w-2 rounded-full bg-emerald-500" /> {t("finFeat.cashflow.revenue")}
+              <span className="h-2 w-2 rounded-full bg-success" /> {t("finFeat.cashflow.revenue")}
 
 
 
@@ -293,7 +293,7 @@ export function CashflowTab({
 
 
 
-              <span className="h-2 w-2 rounded-full bg-rose-500" /> {t("finFeat.cashflow.expenses")}
+              <span className="h-2 w-2 rounded-full bg-danger" /> {t("finFeat.cashflow.expenses")}
 
 
 
@@ -389,7 +389,7 @@ export function CashflowTab({
 
 
 
-                tick={{ fontSize: 10, fontWeight: 800, fill: "var(--text-muted)" }}
+                tick={{ fontSize: 10, fontWeight: 800, fill: "var(--color-content-secondary)" }}
 
 
 
@@ -421,7 +421,7 @@ export function CashflowTab({
 
 
 
-                tick={{ fontSize: 10, fontWeight: 800, fill: "var(--text-muted)" }}
+                tick={{ fontSize: 10, fontWeight: 800, fill: "var(--color-content-secondary)" }}
 
 
 
@@ -481,7 +481,7 @@ export function CashflowTab({
 
 
 
-                    activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--chart-3)", fill: "var(--bg-card)", strokeOpacity: 0.6 }}
+                    activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--chart-3)", fill: "var(--color-raised)", strokeOpacity: 0.6 }}
 
 
 
@@ -529,7 +529,7 @@ export function CashflowTab({
 
 
 
-                    activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--chart-7)", fill: "var(--bg-card)", strokeOpacity: 0.6 }}
+                    activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--chart-7)", fill: "var(--color-raised)", strokeOpacity: 0.6 }}
 
 
 
@@ -577,7 +577,7 @@ export function CashflowTab({
 
 
 
-                activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--chart-3)", fill: "var(--bg-card)" }}
+                activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--chart-3)", fill: "var(--color-raised)" }}
 
 
 
@@ -617,7 +617,7 @@ export function CashflowTab({
 
 
 
-                activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--chart-7)", fill: "var(--bg-card)" }}
+                activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--chart-7)", fill: "var(--color-raised)" }}
 
 
 
@@ -657,7 +657,7 @@ export function CashflowTab({
 
 
 
-            <PieChartIcon size={16} className="text-amber-600" /> {t("finFeat.cashflow.paymentsTitle")}
+            <PieChartIcon size={16} className="text-warning" /> {t("finFeat.cashflow.paymentsTitle")}
 
 
 
@@ -817,11 +817,11 @@ export function CashflowTab({
 
 
 
-            <span className="text-[10px] font-black uppercase tracking-widest text-muted">{t("finFeat.cashflow.totalLabel")}</span>
+            <span className="text-label-sm font-bold text-content-secondary">{t("finFeat.cashflow.totalLabel")}</span>
 
 
 
-            <span className="max-w-[160px] truncate text-lg font-black tabular-nums text-main">
+            <span className="max-w-[160px] truncate text-lg font-bold tabular-nums text-content">
 
 
 
@@ -897,7 +897,7 @@ export function CashflowTab({
 
 
 
-                "flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-right transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                "flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-end transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
 
 
 
@@ -905,11 +905,11 @@ export function CashflowTab({
 
 
 
-                  ? "border-primary bg-primary/5"
+                  ? "border-accent bg-accent/5"
 
 
 
-                  : "border-border/50 bg-soft/60 hover:bg-soft",
+                  : "border-line bg-sunken/60 hover:bg-sunken",
 
 
 
@@ -929,11 +929,11 @@ export function CashflowTab({
 
 
 
-                <span className="truncate text-xs font-black text-main">{p.label}</span>
+                <span className="truncate text-xs font-bold text-content">{p.label}</span>
 
 
 
-                <span className="shrink-0 text-[10px] font-black tabular-nums text-muted">
+                <span className="shrink-0 text-label-sm font-bold tabular-nums text-content-secondary">
 
 
 
@@ -949,7 +949,7 @@ export function CashflowTab({
 
 
 
-              <span className="shrink-0 text-xs font-black tabular-nums text-main">
+              <span className="shrink-0 text-xs font-bold tabular-nums text-content">
 
 
 
