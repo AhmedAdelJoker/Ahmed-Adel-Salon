@@ -513,3 +513,138 @@ def test_expense_links_shift_and_cash_transaction_and_cash_ledger(client, db_ses
     s = client.get("/api/v1/pos-shifts/daily-summary", headers=headers).json()["summary"]
     assert float(s["cash_out_total"]) >= 100
     assert "cash_in_total" in s and "net_cash_flow" in s
+
+
+def test_cash_settlement_shows_expected_vs_actual(client, db_session):
+    """Settlement endpoint: expected vs actual counted cash + variance."""
+    from app.models.cash_transaction import CashTransaction
+    from app.models.user import User
+
+    headers = _owner_headers(client, db_session)
+    owner = db_session.query(User).filter(User.username == "owner1").first()
+    customer = _seed_customer(db_session)
+    _seed_invoice(db_session, customer.customer_id, owner.id, 300, "INV-SETTLE-1")
+
+    shift = PosShift(
+        user_id=owner.id,
+        status="closed",
+        opened_at=_salon_today_at(9),
+        closed_at=_salon_today_at(20),
+        opening_cash=Decimal("200"),
+        expected_closing_cash=Decimal("500"),
+        actual_closing_cash=Decimal("480"),
+        total_sales=Decimal("300"),
+        invoice_count=1,
+    )
+    db_session.add(shift)
+    db_session.commit()
+
+    resp = client.get(
+        "/api/v1/pos-shifts/cash-settlement",
+        params={"date_str": SALON_TODAY.isoformat()},
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["date"] == SALON_TODAY.isoformat()
+    assert len(body["shifts"]) == 1
+    row = body["shifts"][0]
+    assert float(row["expected_closing_cash"]) == 500
+    assert float(row["actual_closing_cash"]) == 480
+    assert float(row["variance"]) == 20
+    assert row["is_settled"] is False
+    assert body["summary"]["shortage_count"] == 1
+    assert float(body["summary"]["total_variance"]) == 20
+
+
+def test_settle_shift_books_correction(client, db_session):
+    """Settling a shift records counted cash and a balancing correction."""
+    from app.models.cash_transaction import CashTransaction
+    from app.models.user import User
+
+    headers = _owner_headers(client, db_session)
+    owner = db_session.query(User).filter(User.username == "owner1").first()
+    shift = PosShift(
+        user_id=owner.id,
+        status="closed",
+        opened_at=_salon_today_at(9),
+        closed_at=_salon_today_at(20),
+        opening_cash=Decimal("200"),
+        expected_closing_cash=Decimal("500"),
+        actual_closing_cash=Decimal("400"),
+        total_sales=Decimal("300"),
+        invoice_count=1,
+    )
+    db_session.add(shift)
+    db_session.commit()
+    shift_id = shift.id
+
+    resp = client.post(
+        f"/api/v1/pos-shifts/{shift_id}/settle",
+        json={"counted_cash": 500, "settlement_note": "ied test"},
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    result = resp.json()
+    assert float(result["actual_closing_cash"]) == 500
+    assert float(result["variance"]) == 0
+    assert result["is_settled"] is True
+    assert result["correction_transaction_id"] is None
+
+    # Settlement endpoint now shows settled with zero variance.
+    resp = client.get(
+        "/api/v1/pos-shifts/cash-settlement",
+        params={"date_str": SALON_TODAY.isoformat()},
+        headers=headers,
+    )
+    body = resp.json()
+    assert body["shifts"][0]["is_settled"] is True
+    assert float(body["shifts"][0]["variance"]) == 0
+    assert body["summary"]["shortage_count"] == 0
+
+
+def test_settle_shift_books_correction_on_variance(client, db_session):
+    """Settling with a counted amount that disagrees books a correction row."""
+    from app.models.cash_transaction import CashTransaction
+    from app.models.user import User
+
+    headers = _owner_headers(client, db_session)
+    owner = db_session.query(User).filter(User.username == "owner1").first()
+    shift = PosShift(
+        user_id=owner.id,
+        status="closed",
+        opened_at=_salon_today_at(9),
+        closed_at=_salon_today_at(20),
+        opening_cash=Decimal("200"),
+        expected_closing_cash=Decimal("500"),
+        actual_closing_cash=Decimal("400"),
+        total_sales=Decimal("300"),
+        invoice_count=1,
+    )
+    db_session.add(shift)
+    db_session.commit()
+    shift_id = shift.id
+
+    resp = client.post(
+        f"/api/v1/pos-shifts/{shift_id}/settle",
+        json={"counted_cash": 400, "settlement_note": "shortage"},
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    result = resp.json()
+    assert float(result["actual_closing_cash"]) == 400
+    assert float(result["variance"]) == 100
+    assert result["is_settled"] is False
+    assert result["correction_transaction_id"] is not None
+
+    db_session.refresh(shift)
+    assert shift.actual_closing_cash == Decimal("400")
+    corr = (
+        db_session.query(CashTransaction)
+        .filter(CashTransaction.reference_id == shift_id, CashTransaction.reference_type == "pos_shift")
+        .all()
+    )
+    assert len(corr) == 1
+    assert float(corr[0].amount) == 100
+    assert corr[0].direction == "out"
+    assert corr[0].type == "settlement_correction"

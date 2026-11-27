@@ -25,12 +25,17 @@ from app.models.expense import Expense
 from app.models.cash_transaction import CashTransaction
 from app.models.business_settings import BusinessSettings
 from app.schemas.pos_shift import (
+    CashSettlementRead,
+    CashSettlementShiftRead,
+    CashSettlementSummary,
     DailySummaryResponse,
     DailySummaryShiftRead,
     DailySummaryTotals,
     DailySummaryUserRead,
     PosShiftClose,
     PosShiftOpen,
+    SettleShiftPayload,
+    SettleShiftResult,
 )
 from app.services.pos_shift_service import (
     auto_close_expired_shifts,
@@ -224,7 +229,11 @@ def open_shift(
         db.rollback()
         raise HTTPException(status_code=400, detail="يوجد وردية مفتوحة في المحل بالفعل")
 
-    from app.crud.core_business import create_cash_transaction
+    from app.crud.core_business import (
+        create_cash_transaction,
+        find_existing_cash_transaction,
+        generate_cash_transaction_no,
+    )
     oc = float(shift.opening_cash or 0)
     if oc > 0:
         create_cash_transaction(
@@ -845,6 +854,222 @@ def get_daily_summary_archive(
         )
         day -= timedelta(days=1)
     return results
+
+
+@router.get("/cash-settlement", response_model=CashSettlementRead)
+def get_cash_settlement(
+    date_str: Optional[str] = None,  # YYYY-MM-DD
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    """Drawer reconciliation for one salon day.
+
+    For every closed shift that day: expected vs actual counted cash,
+    variance, and the cash_transactions that moved money during the shift's
+    window (invoice payments, expense payments, opening balance,
+    settlement corrections). Non-voided rows only.
+    """
+    if date_str:
+        try:
+            target_date = datetime.strptime(date_str, "%Y-%m-%d").date()
+        except ValueError:
+            raise HTTPException(status_code=400, detail="صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD")
+    else:
+        target_date = salon_now().date()
+
+    start_of_day, end_of_day = salon_day_bounds_utc(target_date)
+
+    shifts = (
+        db.query(PosShift)
+        .options(joinedload(PosShift.user))
+        .filter(
+            PosShift.closed_at >= start_of_day,
+            PosShift.closed_at <= end_of_day,
+        )
+        .order_by(PosShift.opened_at)
+        .all()
+    )
+
+    shift_reads: list[CashSettlementShiftRead] = []
+    total_expected = Decimal("0")
+    total_actual = Decimal("0")
+    total_in = Decimal("0")
+    total_out = Decimal("0")
+    settled_count = 0
+    overage_count = 0
+    shortage_count = 0
+
+    for shift in shifts:
+        opened = coerce_naive(shift.opened_at) or start_of_day
+        closed = coerce_naive(shift.closed_at) or end_of_day
+
+        movements = (
+            db.query(CashTransaction)
+            .filter(
+                CashTransaction.is_voided == False,  # noqa: E712
+                CashTransaction.transaction_date >= opened,
+                CashTransaction.transaction_date <= closed,
+            )
+            .order_by(CashTransaction.transaction_date)
+            .all()
+        )
+
+        cash_in = Decimal("0")
+        cash_out = Decimal("0")
+        movement_reads: list[CashSettlementMovement] = []
+        for m in movements:
+            amount = Decimal(str(m.amount or 0))
+            if m.direction == "in":
+                cash_in += amount
+            elif m.direction == "out":
+                cash_out += amount
+            movement_reads.append(
+                CashSettlementMovement(
+                    direction=m.direction,
+                    type=m.type,
+                    amount=amount,
+                    payment_method=m.payment_method,
+                    reference_type=m.reference_type,
+                    reference_id=m.reference_id,
+                    reference_no=m.reference_no,
+                    notes=m.notes,
+                    transaction_date=m.transaction_date,
+                )
+            )
+
+        expected = shift.expected_closing_cash or Decimal("0")
+        actual = shift.actual_closing_cash
+        variance = (expected - actual) if actual is not None else None
+
+        if actual is None:
+            status_word = "unsettled"
+        elif variance is not None and variance > Decimal("0.01"):
+            status_word = "shortage"
+        elif variance is not None and variance < -Decimal("0.01"):
+            status_word = "overage"
+        else:
+            status_word = "settled"
+
+        total_expected += expected
+        if actual is not None:
+            total_actual += actual
+        total_in += cash_in
+        total_out += cash_out
+
+        if actual is not None and abs((variance or Decimal("0"))) <= Decimal("0.01"):
+            settled_count += 1
+        elif variance is not None and variance > Decimal("0.01"):
+            shortage_count += 1
+        elif variance is not None and variance < -Decimal("0.01"):
+            overage_count += 1
+
+        shift_reads.append(
+            CashSettlementShiftRead(
+                id=shift.id,
+                status=shift.status,
+                user=DailySummaryUserRead(
+                    full_name=shift.user.full_name if shift.user else None,
+                    username=shift.user.username if shift.user else None,
+                ),
+                opened_at=shift.opened_at,
+                closed_at=shift.closed_at,
+                opening_cash=shift.opening_cash or Decimal("0"),
+                expected_closing_cash=expected,
+                actual_closing_cash=actual,
+                variance=variance,
+                total_sales=shift.total_sales or Decimal("0"),
+                invoice_count=shift.invoice_count or 0,
+                discount_total=shift.discount_total or Decimal("0"),
+                cash_in_total=cash_in,
+                cash_out_total=cash_out,
+                net_cash_flow=cash_in - cash_out,
+                movements=movement_reads,
+                is_settled=(actual is not None and abs((variance or Decimal("0"))) <= Decimal("0.01")),
+            )
+        )
+
+    summary = CashSettlementSummary(
+        total_expected=total_expected,
+        total_actual=total_actual,
+        total_variance=total_expected - total_actual,
+        total_in=total_in,
+        total_out=total_out,
+        net_flow=total_in - total_out,
+        shift_count=len(shifts),
+        settled_count=settled_count,
+        overage_count=overage_count,
+        shortage_count=shortage_count,
+    )
+
+    return CashSettlementRead(
+        date=target_date,
+        shifts=shift_reads,
+        summary=summary,
+    )
+
+
+@router.post("/{shift_id}/settle", response_model=SettleShiftResult)
+def settle_shift(
+    shift_id: int,
+    payload: SettleShiftPayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    """Close the reconciliation loop for one shift: record the cash the
+    cashier actually counted, and book a balancing correction movement when
+    the count disagrees with the expected till balance.
+
+    Non-voided only: a settled shift's variance becomes an explicit
+    `settlement_correction` cash_transactions row so the box ledger stays
+    reconcilable day over day.
+    """
+    shift = db.query(PosShift).filter(PosShift.id == shift_id).first()
+    if not shift:
+        raise HTTPException(status_code=404, detail="الوردية غير موجودة")
+    if shift.status != "closed":
+        raise HTTPException(status_code=400, detail="لا يمكن تسوية وردية لم تُغلق بعد")
+
+    from app.crud.core_business import generate_cash_transaction_no
+
+    counted = payload.counted_cash
+    expected = shift.expected_closing_cash or Decimal("0")
+    previous_actual = shift.actual_closing_cash
+    shift.actual_closing_cash = counted
+    variance = expected - counted
+
+    correction_id: int | None = None
+    if abs(variance) > Decimal("0.01"):
+        correction = CashTransaction(
+            transaction_no=generate_cash_transaction_no(),
+            direction="in" if variance < 0 else "out",
+            type="settlement_correction",
+            amount=abs(variance),
+            payment_method="cash",
+            notes=(
+                payload.settlement_note
+                or f"تسوية وردية #{shift.id}: {'فائض' if variance < 0 else 'عجز'}"
+            ),
+            user_id=current_user.id,
+            created_by_user_id=current_user.id,
+            reference_type="pos_shift",
+            reference_id=shift.id,
+            reference_no=f"SETTLE-{shift.id}",
+        )
+        db.add(correction)
+        db.flush()
+        correction_id = correction.id
+
+    db.commit()
+    db.refresh(shift)
+
+    return SettleShiftResult(
+        shift_id=shift.id,
+        expected_closing_cash=expected,
+        actual_closing_cash=counted,
+        variance=variance,
+        correction_transaction_id=correction_id,
+        is_settled=abs(variance) <= Decimal("0.01"),
+    )
 
 
 @router.get("")

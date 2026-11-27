@@ -145,6 +145,77 @@ class DailySummaryTotals(BaseModel):
     net_cash_flow: Decimal = Decimal("0")
 
 
+class CashSettlementMovement(BaseModel):
+    """One cashbox movement tied to a shift's reconciliation."""
+    direction: str            # "in" or "out"
+    type: str                 # "opening_balance", "invoice_payment", "expense_payment", "manual_deposit", ...
+    amount: Decimal
+    payment_method: str | None = None
+    reference_type: str | None = None
+    reference_id: int | None = None
+    reference_no: str | None = None
+    notes: str | None = None
+    transaction_date: datetime | None = None
+
+
+class CashSettlementShiftRead(BaseModel):
+    """One shift's drawer reconciliation: expected vs actual counted cash."""
+    id: int
+    status: str
+    user: Optional[DailySummaryUserRead] = None
+    opened_at: datetime | None
+    closed_at: datetime | None
+    opening_cash: Decimal = Decimal("0")
+    expected_closing_cash: Decimal = Decimal("0")
+    actual_closing_cash: Decimal | None = None
+    variance: Decimal | None = None          # expected − actual
+    total_sales: Decimal = Decimal("0")
+    invoice_count: int = 0
+    discount_total: Decimal = Decimal("0")
+    cash_in_total: Decimal = Decimal("0")
+    cash_out_total: Decimal = Decimal("0")
+    net_cash_flow: Decimal = Decimal("0")
+    movements: list[CashSettlementMovement] = []
+    is_settled: bool = False                 # actual_closing_cash confirmed by a settle action
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CashSettlementSummary(BaseModel):
+    total_expected: Decimal = Decimal("0")
+    total_actual: Decimal = Decimal("0")
+    total_variance: Decimal = Decimal("0")
+    total_in: Decimal = Decimal("0")
+    total_out: Decimal = Decimal("0")
+    net_flow: Decimal = Decimal("0")
+    shift_count: int = 0
+    settled_count: int = 0
+    overage_count: int = 0
+    shortage_count: int = 0
+
+
+class CashSettlementRead(BaseModel):
+    date: date
+    shifts: list[CashSettlementShiftRead]
+    summary: CashSettlementSummary
+
+
+class SettleShiftPayload(BaseModel):
+    counted_cash: Decimal
+    settlement_note: str | None = None
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class SettleShiftResult(BaseModel):
+    shift_id: int
+    expected_closing_cash: Decimal
+    actual_closing_cash: Decimal
+    variance: Decimal
+    correction_transaction_id: int | None = None
+    is_settled: bool
+
+
 class DailySummaryResponse(BaseModel):
     date: date
     shifts: list[DailySummaryShiftRead]
