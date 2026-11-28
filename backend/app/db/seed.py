@@ -187,3 +187,4 @@ def seed_data(include_demo_data: bool = True):
 
 if __name__ == "__main__":
     seed_data()
+

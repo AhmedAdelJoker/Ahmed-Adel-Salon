@@ -19,6 +19,7 @@ import {
 
 
 import { Badge } from "@/components/ui/badge";
+import { TableCard } from "@/components/shared/TableCard";
 import {
   PageHeader,
   PremiumCard,
@@ -62,7 +63,7 @@ export default function ApprovalsPage() {
   const [pageExpenses, setPageExpenses] = useState(1);
   const [pageExpenseEdits, setPageExpenseEdits] = useState(1);
   const [pagePayroll, setPagePayroll] = useState(1);
-  const SIZE = 50;
+  const SIZE = 20;
 
   const [detailItem, setDetailItem] = useState<any | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -162,7 +163,7 @@ export default function ApprovalsPage() {
     setLoading(true);
     try {
       const res = await api.get("/invoice-adjustment-requests", {
-        params: { status: "pending", limit: SIZE, offset: 0 },
+        params: { status: "pending", limit: SIZE, offset: (pageAdjustments - 1) * SIZE },
       });
       const data = adaptList(res);
       setAdjustments(data);
@@ -178,7 +179,7 @@ export default function ApprovalsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [pageAdjustments]);
 
   const fetchExpenses = useCallback(async () => {
     setLoading(true);
@@ -446,7 +447,7 @@ export default function ApprovalsPage() {
               <div className="text-[10px] font-black text-indigo-600 truncate">
                 {t("approvals.statTotalPending")}
               </div>
-              <div className="text-2xl font-black text-indigo-700">{stats.total}</div>
+              <div className="text-2xl font-black text-accent">{stats.total}</div>
             </div>
             <div className={`h-2 w-2 rounded-full ${stats.total > 0 ? "bg-indigo-500 animate-pulse" : "bg-success"}`} />
           </div>
@@ -455,17 +456,22 @@ export default function ApprovalsPage() {
 
       <div className="grid grid-cols-1 gap-6">
         {/* ADJUSTMENTS TAB */}
-        <PremiumCard noPadding className="overflow-hidden" animate={activeTab === "adjustments" ? undefined : false}>
-          <div className="border-b bg-gray-50 p-5 dark:bg-white/5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-black text-gray-950 dark:text-gray-50">
-                {t("approvals.tabAdjustments")}
-              </h2>
-              <Badge variant="primary" className="rounded-full px-3 py-1 text-[10px] font-black">
-                {stats.adjustments}
-              </Badge>
-            </div>
-          </div>
+        <TableCard
+          title={t("approvals.tabAdjustments")}
+          count={stats.adjustments}
+          footer={
+            totalAdjustments > SIZE ? (
+              <div className="border-t border-line bg-sunken/20 px-2 py-3">
+                <Pagination
+                  paginator={createPaginationState({ page: pageAdjustments, size: SIZE, total: totalAdjustments })}
+                  onPageChange={setPageAdjustments}
+                  showSizeChanger={false}
+                  locale={locale.startsWith("ar") ? "ar" : "en"}
+                />
+              </div>
+            ) : undefined
+          }
+        >
           <div className="overflow-x-auto">
             <table className="w-full text-right min-w-[980px]">
               <thead className="bg-gray-50 text-xs font-black text-gray-500 dark:bg-white/5">
@@ -543,34 +549,25 @@ export default function ApprovalsPage() {
               </tbody>
             </table>
           </div>
-          {totalAdjustments > SIZE && (
-            <div className="border-t border-line bg-sunken/20 px-2 py-3">
-              <Pagination
-                paginator={createPaginationState({
-                  page: pageAdjustments,
-                  size: SIZE,
-                  total: totalAdjustments,
-                })}
-                onPageChange={setPageAdjustments}
-                showSizeChanger={false}
-                locale={locale === "ar" ? "ar" : "en"}
-              />
-            </div>
-          )}
-        </PremiumCard>
+        </TableCard>
 
         {/* EXPENSES TAB */}
-        <PremiumCard noPadding className="overflow-hidden" animate={activeTab === "expenses" ? undefined : false}>
-          <div className="border-b bg-gray-50 p-5 dark:bg-white/5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-black text-gray-950 dark:text-gray-50">
-                {t("approvals.tabExpenses")}
-              </h2>
-              <Badge variant="primary" className="rounded-full px-3 py-1 text-[10px] font-black">
-                {stats.expenses}
-              </Badge>
-            </div>
-          </div>
+        <TableCard
+          title={t("approvals.tabExpenses")}
+          count={stats.expenses}
+          footer={
+            totalExpenses > SIZE ? (
+              <div className="border-t border-line bg-sunken/20 px-2 py-3">
+                <Pagination
+                  paginator={createPaginationState({ page: pageExpenses, size: SIZE, total: totalExpenses })}
+                  onPageChange={setPageExpenses}
+                  showSizeChanger={false}
+                  locale={locale.startsWith("ar") ? "ar" : "en"}
+                />
+              </div>
+            ) : undefined
+          }
+        >
           <div className="overflow-x-auto">
             <table className="w-full text-right min-w-[980px]">
               <thead className="bg-gray-50 text-xs font-black text-gray-500 dark:bg-white/5">
@@ -646,34 +643,25 @@ export default function ApprovalsPage() {
               </tbody>
             </table>
           </div>
-          {totalExpenses > SIZE && (
-            <div className="border-t border-line bg-sunken/20 px-2 py-3">
-              <Pagination
-                paginator={createPaginationState({
-                  page: pageExpenses,
-                  size: SIZE,
-                  total: totalExpenses,
-                })}
-                onPageChange={setPageExpenses}
-                showSizeChanger={false}
-                locale={locale === "ar" ? "ar" : "en"}
-              />
-            </div>
-          )}
-        </PremiumCard>
+        </TableCard>
 
         {/* PAYROLL TAB */}
-        <PremiumCard noPadding className="overflow-hidden" animate={activeTab === "payroll" ? undefined : false}>
-          <div className="border-b bg-gray-50 p-5 dark:bg-white/5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-black text-gray-950 dark:text-gray-50">
-                {t("approvals.tabPayroll")}
-              </h2>
-              <Badge variant="primary" className="rounded-full px-3 py-1 text-[10px] font-black">
-                {stats.payroll}
-              </Badge>
-            </div>
-          </div>
+        <TableCard
+          title={t("approvals.tabPayroll")}
+          count={stats.payroll}
+          footer={
+            totalPayroll > SIZE ? (
+              <div className="border-t border-line bg-sunken/20 px-2 py-3">
+                <Pagination
+                  paginator={createPaginationState({ page: pagePayroll, size: SIZE, total: totalPayroll })}
+                  onPageChange={setPagePayroll}
+                  showSizeChanger={false}
+                  locale={locale.startsWith("ar") ? "ar" : "en"}
+                />
+              </div>
+            ) : undefined
+          }
+        >
           <div className="overflow-x-auto">
             <table className="w-full text-right min-w-[980px]">
               <thead className="bg-gray-50 text-xs font-black text-gray-500 dark:bg-white/5">
@@ -745,35 +733,26 @@ export default function ApprovalsPage() {
               </tbody>
             </table>
           </div>
-          {totalPayroll > SIZE && (
-            <div className="border-t border-line bg-sunken/20 px-2 py-3">
-              <Pagination
-                paginator={createPaginationState({
-                  page: pagePayroll,
-                  size: SIZE,
-                  total: totalPayroll,
-                })}
-                onPageChange={setPagePayroll}
-                showSizeChanger={false}
-                locale={locale === "ar" ? "ar" : "en"}
-              />
-            </div>
-          )}
-        </PremiumCard>
+        </TableCard>
 
         {/* EXPENSE EDIT REQUESTS TAB */}
-        <PremiumCard noPadding className="overflow-hidden" animate={activeTab === "expenseEdits" ? undefined : false}>
-          <div className="border-b bg-gray-50 p-5 dark:bg-white/5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-black text-gray-950 dark:text-gray-50">
-                {t("approvals.tabExpenseEdits")}
-              </h2>
-              <Badge variant="primary" className="rounded-full px-3 py-1 text-[10px] font-black">
-                {stats.expenseEdits}
-              </Badge>
-            </div>
-            <p className="mt-1 text-xs font-bold text-content-secondary">{t("approvals.expenseEditsHint")}</p>
-          </div>
+        <TableCard
+          title={t("approvals.tabExpenseEdits")}
+          description={t("approvals.expenseEditsHint")}
+          count={stats.expenseEdits}
+          footer={
+            totalExpenseEdits > SIZE ? (
+              <div className="border-t border-line bg-sunken/20 px-2 py-3">
+                <Pagination
+                  paginator={createPaginationState({ page: pageExpenseEdits, size: SIZE, total: totalExpenseEdits })}
+                  onPageChange={setPageExpenseEdits}
+                  showSizeChanger={false}
+                  locale={locale.startsWith("ar") ? "ar" : "en"}
+                />
+              </div>
+            ) : undefined
+          }
+        >
           <div className="overflow-x-auto">
             <table className="w-full text-right min-w-[980px]">
               <thead className="bg-gray-50 text-xs font-black text-gray-500 dark:bg-white/5">
@@ -841,17 +820,7 @@ export default function ApprovalsPage() {
               </tbody>
             </table>
           </div>
-          {totalExpenseEdits > SIZE && (
-            <div className="border-t border-line bg-sunken/20 px-2 py-3">
-              <Pagination
-                paginator={createPaginationState({ page: pageExpenseEdits, size: SIZE, total: totalExpenseEdits })}
-                onPageChange={setPageExpenseEdits}
-                showSizeChanger={false}
-                locale={locale === "ar" ? "ar" : "en"}
-              />
-            </div>
-          )}
-        </PremiumCard>
+        </TableCard>
       </div>
 
       {/* DETAIL DIALOG */}
