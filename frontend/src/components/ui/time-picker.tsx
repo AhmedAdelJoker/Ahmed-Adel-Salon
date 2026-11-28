@@ -1,248 +1,136 @@
-import * as React from "react";
-import { cn } from "@/lib/core/utils";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ChevronDown, ChevronUp, Clock } from "lucide-react";
+"use client";
 
-interface TimePickerProps
-  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "value" | "onChange"> {
-  value?: string;
-  onChange?: (value: string) => void;
-  placeholder?: string;
-  minuteStep?: number;
+import * as React from "react";
+import { Clock, CheckCircle2 } from "lucide-react";
+import { cn } from "@/lib/core/utils";
+
+export interface TimePickerProps {
+  value: string;
+  onChange: (value: string) => void;
+  label?: string;
   disabled?: boolean;
+  required?: boolean;
+  error?: boolean;
+  step?: number; // minutes, default 300 (5 min)
   className?: string;
 }
 
-const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
-  (
-    {
-      value,
-      onChange,
-      placeholder = "اختر الوقت",
-      minuteStep = 15,
-      disabled = false,
-      className,
-      ...props
-    },
-    ref,
-  ) => {
-    const [open, setOpen] = React.useState(false);
-    const [hour, setHour] = React.useState(() => {
-      if (value) {
-        const [h] = value.split(":");
-        return parseInt(h, 10);
-      }
-      return 9;
-    });
-    const [minute, setMinute] = React.useState(() => {
-      if (value) {
-        const [, m] = value.split(":");
-        return parseInt(m, 10);
-      }
-      return 0;
-    });
+const generateTimes = (step: number) => {
+  const times: string[] = [];
+  for (let h = 0; h < 24; h++) {
+    for (let m = 0; m < 60; m += step) {
+      times.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+    }
+  }
+  return times;
+};
 
-    const hours = Array.from({ length: 24 }, (_, i) => i);
-    const minutes = Array.from(
-      { length: Math.floor(60 / minuteStep) },
-      (_, i) => i * minuteStep,
-    );
+export function TimePicker({
+  value,
+  onChange,
+  label,
+  disabled = false,
+  required = false,
+  error = false,
+  step = 300,
+  className,
+}: TimePickerProps) {
+  const [open, setOpen] = React.useState(false);
+  const [filter, setFilter] = React.useState("");
+  const times = React.useMemo(() => generateTimes(step), [step]);
+  const inputRef = React.useRef<HTMLInputElement>(null);
 
-    const adjustHour = (delta: number) => {
-      setHour((prev) => {
-        const next = (prev + delta + 24) % 24;
-        return next;
-      });
-    };
+  const filteredTimes = times.filter((t) =>
+    t.toLowerCase().includes(filter.toLowerCase())
+  );
 
-    const adjustMinute = (delta: number) => {
-      setMinute((prev) => {
-        const next = (prev + delta + 60) % 60;
-        return next;
-      });
-    };
+  const selectTime = (time: string) => {
+    onChange(time);
+    setOpen(false);
+    setFilter("");
+  };
 
-    const applyTime = () => {
-      const h = String(hour).padStart(2, "0");
-      const m = String(minute).padStart(2, "0");
-      onChange?.(`${h}:${m}`);
-      setOpen(false);
-    };
+  const isSelected = (time: string) => time === value;
 
-    const formatDisplay = () => {
-      if (!value) return placeholder;
-      const [h, m] = value.split(":");
-      const hh = parseInt(h, 10);
-      const period = hh >= 12 ? "م" : "ص";
-      const displayHour = hh === 0 ? 12 : hh > 12 ? hh - 12 : hh;
-      return `${displayHour}:${m} ${period}`;
-    };
+  return (
+    <div className={cn("relative w-full", className)}>
+      {label && (
+        <label className="text-[10px] font-black text-content-secondary mb-1 block">
+          {label}
+        </label>
+      )}
+      <div
+        className={cn(
+          "relative group",
+          error ? "border-danger-line" : "border-line",
+          disabled && "bg-sunken opacity-60"
+        )}
+      >
+        <input
+          type="text"
+          readOnly
+          value={value || "--:--"}
+          disabled={disabled}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setTimeout(() => setOpen(false), 200)}
+          onChange={(e) => {
+            setFilter(e.target.value);
+            setOpen(true);
+          }}
+          className={cn(
+            "w-full h-10 rounded-xl bg-raised border-transparent font-black text-xs tabular-nums px-3 py-2 focus:outline-none focus:ring-0",
+            disabled && "cursor-not-allowed"
+          )}
+          placeholder="--:--"
+        />
+        <div className="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
+          <Clock size={14} className="text-content-secondary opacity-50 group-hover:text-content" />
+        </div>
 
-    return (
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button
-            ref={ref}
-            type="button"
-            disabled={disabled}
-            className={cn(
-              "flex h-12 w-full items-center justify-between gap-2 rounded-xl border border-line bg-bg-main/50 px-4 py-2 text-sm font-bold outline-none transition-all duration-300",
-              "hover:border-accent/40 focus:border-accent/50 focus:ring-4 focus:ring-accent/10",
-              "disabled:cursor-not-allowed disabled:opacity-50",
-              value ? "text-content" : "text-content-secondary",
-              className,
-            )}
-            {...props}
+        {open && (
+          <div
+            className="absolute z-50 mt-1 w-full max-h-[240px] rounded-xl border border-line bg-raised shadow-lg overflow-auto"
+            role="listbox"
+            aria-label={label || "Time selection"}
           >
-            <span className="flex items-center gap-2">
-              <Clock size={16} className="text-accent/60" />
-              {formatDisplay()}
-            </span>
-          </button>
-        </PopoverTrigger>
-        <PopoverContent
-          className="w-[240px] p-0 rounded-2xl border border-line bg-raised shadow-premium"
-          align="start"
-        >
-          {/* Time Display */}
-          <div className="flex items-center justify-center gap-4 p-6 border-b border-line/50">
-            {/* Hour */}
-            <div className="flex flex-col items-center gap-1">
-              <button
-                type="button"
-                onClick={() => adjustHour(1)}
-                className="h-7 w-7 rounded-lg flex items-center justify-center text-content-secondary hover:bg-accent/10 hover:text-accent transition-colors"
-              >
-                <ChevronUp size={14} />
-              </button>
-              <div className="h-14 w-14 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center">
-                <span className="text-2xl font-black text-accent tabular-nums">
-                  {String(hour).padStart(2, "0")}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => adjustHour(-1)}
-                className="h-7 w-7 rounded-lg flex items-center justify-center text-content-secondary hover:bg-accent/10 hover:text-accent transition-colors"
-              >
-                <ChevronDown size={14} />
-              </button>
-              <span className="text-[9px] font-black text-content-secondary uppercase">
-                ساعة
-              </span>
+            <div className="p-2 border-b border-line/50">
+              <input
+                type="text"
+                autoFocus
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                placeholder="بحث بالوقت..."
+                className="w-full h-8 rounded-lg border border-line px-2 py-1 text-xs text-black outline-none focus:ring-1 focus:ring-accent"
+              />
             </div>
-
-            <span className="text-2xl font-black text-accent/30 mt-[-1rem]">
-              :
-            </span>
-
-            {/* Minute */}
-            <div className="flex flex-col items-center gap-1">
-              <button
-                type="button"
-                onClick={() => adjustMinute(minuteStep)}
-                className="h-7 w-7 rounded-lg flex items-center justify-center text-content-secondary hover:bg-accent/10 hover:text-accent transition-colors"
-              >
-                <ChevronUp size={14} />
-              </button>
-              <div className="h-14 w-14 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center">
-                <span className="text-2xl font-black text-accent tabular-nums">
-                  {String(minute).padStart(2, "0")}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => adjustMinute(-minuteStep)}
-                className="h-7 w-7 rounded-lg flex items-center justify-center text-content-secondary hover:bg-accent/10 hover:text-accent transition-colors"
-              >
-                <ChevronDown size={14} />
-              </button>
-              <span className="text-[9px] font-black text-content-secondary uppercase">
-                دقيقة
-              </span>
-            </div>
-
-            {/* Period */}
-            <div className="flex flex-col items-center gap-1 mt-[-1rem]">
-              <div className="h-14 w-12 rounded-xl bg-sunken border border-line/50 flex flex-col items-center justify-center gap-0.5">
-                <span
+            <div className="py-1">
+              {filteredTimes.map((time) => (
+                <button
+                  key={time}
+                  role="option"
+                  aria-selected={isSelected(time)}
+                  onClick={() => selectTime(time)}
                   className={cn(
-                    "text-[10px] font-black",
-                    hour >= 12 ? "text-content-secondary" : "text-accent",
+                    "w-full flex items-center justify-between px-3 py-2 text-xs text-left transition-colors",
+                    isSelected(time)
+                      ? "bg-accent text-white"
+                      : "text-content-secondary hover:bg-accent/10 hover:text-accent"
                   )}
                 >
-                  ص
-                </span>
-                <div className="h-px w-6 bg-border/50" />
-                <span
-                  className={cn(
-                    "text-[10px] font-black",
-                    hour >= 12 ? "text-accent" : "text-content-secondary",
-                  )}
-                >
-                  م
-                </span>
-              </div>
+                  <span>{time}</span>
+                  {isSelected(time) ? <CheckCircle2 size={14} className="text-white" /> : null}
+                </button>
+              ))}
             </div>
           </div>
-
-          {/* Quick Times */}
-          <div className="p-3 space-y-2">
-            <p className="text-[9px] font-black text-content-secondary px-1">
-              أوقات سريعة
-            </p>
-            <div className="grid grid-cols-4 gap-1.5">
-              {[
-                "09:00",
-                "10:00",
-                "12:00",
-                "14:00",
-                "16:00",
-                "18:00",
-                "20:00",
-                "22:00",
-              ].map((time) => {
-                const [h, m] = time.split(":").map(Number);
-                return (
-                  <button
-                    key={time}
-                    type="button"
-                    onClick={() => {
-                      setHour(h);
-                      setMinute(m);
-                      onChange?.(time);
-                      setOpen(false);
-                    }}
-                    className={cn(
-                      "h-8 rounded-lg text-[10px] font-bold transition-all",
-                      value === time
-                        ? "bg-accent text-white"
-                        : "bg-sunken text-content hover:bg-accent/10 hover:text-accent",
-                    )}
-                  >
-                    {time}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Apply Button */}
-          <div className="border-t border-line/50 p-3">
-            <button
-              type="button"
-              onClick={applyTime}
-              className="w-full h-10 rounded-xl bg-accent text-white text-sm font-black hover:opacity-90 transition-opacity"
-            >
-              تأكيد
-            </button>
-          </div>
-        </PopoverContent>
-      </Popover>
-    );
-  },
-);
-
-TimePicker.displayName = "TimePicker";
-
-export { TimePicker };
+        )}
+      </div>
+      {required && !value && (
+        <p className="mt-1 text-[9px] font-bold text-danger">مطلوب</p>
+      )}
+      {error && (
+        <p className="mt-1 text-[9px] font-bold text-danger">صيغة الوقت غير صحيحة</p>
+      )}
+    </div>
+  );
+}
