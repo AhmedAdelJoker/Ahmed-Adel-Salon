@@ -92,9 +92,13 @@ export const PageHeader = ({
           </div>
         )}
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-content">
+          {/* The app shell already renders the contextual page title as the
+              single <h1>; panels and sections below it start at <h2>. Keeping a
+              second <h1> here duplicated the heading and broke the heading
+              order for screen readers and axe. */}
+          <h2 className="text-2xl font-extrabold tracking-tight text-content">
             {title}
-          </h1>
+          </h2>
           {subtitle && (
             <p className="text-sm font-medium text-content-secondary">{subtitle}</p>
           )}
@@ -208,12 +212,12 @@ export const ContentPanel = ({
         <div className="flex flex-col gap-4 border-b border-line/50 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             {title && (
-              <h3 className="text-lg font-black tracking-tight text-content">
+              <h2 className="text-lg font-semibold tracking-tight text-content">
                 {title}
-              </h3>
+              </h2>
             )}
             {subtitle && (
-              <p className="text-[10px] font-bold text-content-secondary mt-1">
+              <p className="text-label-sm font-medium text-content-secondary mt-1">
                 {subtitle}
               </p>
             )}

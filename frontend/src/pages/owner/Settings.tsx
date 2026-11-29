@@ -5,17 +5,20 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import {
   Store,
   Users,
-  Zap,
   Lock,
   ChevronRight,
   ShieldCheck,
+  CheckCircle2,
+  Circle,
+  Copy,
+  Printer,
   Trophy,
   Settings as SettingsIcon,
   Globe,
-  Bell,
   Activity,
   Clock,
   Scissors,
+  Phone,
   Image as ImageIcon,
   Upload,
   MessageCircle,
@@ -30,14 +33,14 @@ import api, { staticURL } from "@/services/api";
 import { adaptObject } from "@/services/apiAdapter";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/core/utils";
+import { cn, formatCurrency } from "@/lib/core/utils";
 import {
   errorHeadline,
   isConflict,
   toErrorLines,
   type ApiErrorLine,
 } from "@/lib/core/apiErrors";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Select,
   SelectContent,
@@ -70,6 +73,9 @@ import { AnimatePresence } from "framer-motion";
  
 const normalizeShopSettings = (data: Record<string, any> = {}, fallback: Record<string, any> = {}) => ({
   salon_name: data.salon_name ?? data.salonName ?? fallback.salon_name ?? "",
+  legal_name: data.legal_name ?? data.legalName ?? fallback.legal_name ?? "",
+  tax_id: data.tax_id ?? data.taxId ?? fallback.tax_id ?? "",
+  business_email: data.business_email ?? data.businessEmail ?? data.email ?? fallback.business_email ?? "",
   shop_phone: data.shop_phone ?? data.shopPhone ?? fallback.shop_phone ?? "",
   shop_whatsapp:
     data.shop_whatsapp ?? data.shopWhatsApp ?? fallback.shop_whatsapp ?? "",
@@ -110,6 +116,38 @@ const normalizeShopSettings = (data: Record<string, any> = {}, fallback: Record<
   ),
 });
 
+type ShopField =
+  | "salon_name"
+  | "legal_name"
+  | "tax_id"
+  | "business_email"
+  | "shop_phone"
+  | "shop_whatsapp"
+  | "address"
+  | "google_maps_url"
+  | "receipt_footer"
+  | "tax_rate"
+  | "currency"
+  | "logo_url";
+
+type ShopFieldErrors = Partial<Record<ShopField, string>>;
+type ShopSaveState = "idle" | "saving" | "saved" | "error";
+
+const SHOP_FIELD_KEYS: ShopField[] = [
+  "salon_name",
+  "legal_name",
+  "tax_id",
+  "business_email",
+  "shop_phone",
+  "shop_whatsapp",
+  "address",
+  "google_maps_url",
+  "receipt_footer",
+  "tax_rate",
+  "currency",
+  "logo_url",
+];
+
 const SETTINGS_TABS = [
   { id: "shop", key: "settings.tabShop", icon: Store },
   { id: "hours", key: "settings.tabHours", icon: Clock },
@@ -121,10 +159,11 @@ const SETTINGS_TABS = [
 ];
 
 const Settings = () => {
-  // The POS-domain fields (VAT rate) use the `pos` namespace; the rest of this
-  // page still carries Arabic literals pending its own migration.
-  const { t } = useTranslation("pos");
+  // The POS-domain fields (VAT, read-only money references) use the `pos`
+  // namespace; every other user-facing string comes from `owner` via t().
+  const { t, i18n } = useTranslation("pos");
   const { t: ot } = useTranslation("owner");
+  const isRtl = (i18n.resolvedLanguage || i18n.language || "ar").startsWith("ar") || document.documentElement.dir === "rtl";
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -155,6 +194,8 @@ const Settings = () => {
   const [logoUploading, setLogoUploading] = useState(false);
   const [shopInitial, setShopInitial] = useState<Record<string, string> | null>(null);
   const [hoursDirty, setHoursDirty] = useState(false);
+  const [extraDirty, setExtraDirty] = useState<Partial<Record<string, boolean>>>({});
+  const [logoRemoveOpen, setLogoRemoveOpen] = useState(false);
   const [shopFetchStarted, setShopFetchStarted] = useState(false);
   const [pendingTab, setPendingTab] = useState<string | null>(null);
   const [settingsVersion, setSettingsVersion] = useState<number | undefined>(undefined);
@@ -162,10 +203,21 @@ const Settings = () => {
   const [publishing, setPublishing] = useState(false);
   const [shopSaveErrors, setShopSaveErrors] = useState<ApiErrorLine[]>([]);
   const [shopConflict, setShopConflict] = useState<string | null>(null);
+  const [shopFieldErrors, setShopFieldErrors] = useState<ShopFieldErrors>({});
+  const [shopSaveState, setShopSaveState] = useState<ShopSaveState>("idle");
+  const [receiptPreviewMode, setReceiptPreviewMode] = useState<"digital" | "thermal">("digital");
+  const [thermalWidth, setThermalWidth] = useState<58 | 80>(80);
+  const [shopConflictServer, setShopConflictServer] = useState<Record<string, string> | null>(null);
+  const [sharedSettings, setSharedSettings] = useState<unknown>(null);
+  const shopFormRef = useRef<HTMLFormElement>(null);
+  const reducedMotion = useReducedMotion();
   const tabListRef = useRef<HTMLDivElement>(null);
 
   const [shopSettings, setShopSettings] = useState({
     salon_name: "",
+    legal_name: "",
+    tax_id: "",
+    business_email: "",
     shop_phone: "",
     shop_whatsapp: "",
     address: "",
@@ -199,16 +251,18 @@ const Settings = () => {
       setLogoUploading(true);
       const fd = new FormData();
       fd.append("file", file);
+      if (settingsVersion) fd.append("expectedVersion", String(settingsVersion));
       try {
         const res = await api.post("/business-settings/logo", fd, {
           headers: { "Content-Type": "multipart/form-data" },
         });
         const updated = adaptObject(res, {}) || {};
-        setShopSettings((prev) => {
-          const next = { ...prev, ...normalizeShopSettings(updated, prev) } as typeof prev;
-          setShopInitial((cur) => cur ?? { ...next });
-          return next;
-        });
+        const normalized = normalizeShopSettings(updated, {}) as Record<string, string>;
+        const nextLogo = normalized.logo_url || normalized.logoUrl || "";
+        // Only merge logo fields; never overwrite unsaved shop edits.
+        setShopSettings((prev) => ({ ...prev, logo_url: nextLogo, logoUrl: nextLogo }));
+        setShopInitial((prev) => (prev ? { ...prev, logo_url: nextLogo, logoUrl: nextLogo } : prev));
+        setSettingsVersion(Number((updated as Record<string, unknown>).version) || settingsVersion);
         toast.success(ot("settings.logoUploaded"));
       } catch {
         toast.error(ot("settings.logoUploadFailed"));
@@ -216,7 +270,7 @@ const Settings = () => {
         setLogoUploading(false);
       }
     },
-    [],
+    [settingsVersion],
   );
 
   const handleLogoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -233,10 +287,14 @@ const Settings = () => {
       const settingsData = (adaptObject(res, {}) || {}) as Record<string, unknown>;
       if (settingsData && Object.keys(settingsData).length) {
         const normalized = normalizeShopSettings(settingsData, {});
+        setSharedSettings(settingsData);
         setShopSettings((prev) => ({ ...prev, ...normalized }));
         setShopInitial({ ...normalized } as Record<string, string>);
         setSettingsVersion(Number(settingsData.version) || undefined);
         setPublicSiteStale(Boolean(settingsData.publicSiteStale));
+        setShopConflict(null);
+        setShopConflictServer(null);
+        setShopSaveState("idle");
         setSettingsReady(true);
       } else {
         setLoadError(ot("settings.loadShopFailed"));
@@ -250,7 +308,7 @@ const Settings = () => {
   }, []);
 
   useEffect(() => {
-    if (activeTab !== "shop" || settingsReady || shopFetchStarted) return;
+    if ((activeTab !== "shop" && activeTab !== "website") || settingsReady || shopFetchStarted) return;
     setShopFetchStarted(true);
     void fetchData();
   }, [activeTab, settingsReady, shopFetchStarted, fetchData]);
@@ -259,6 +317,9 @@ const Settings = () => {
     if (!shopInitial) return false;
     const keys: Array<keyof typeof shopSettings> = [
       "salon_name",
+      "legal_name",
+      "tax_id",
+      "business_email",
       "shop_phone",
       "shop_whatsapp",
       "address",
@@ -266,45 +327,80 @@ const Settings = () => {
       "receipt_footer",
       "currency",
       "tax_rate",
+      "logo_url",
+      "logoUrl",
+      "google_maps_url",
+      "googleMapsUrl",
     ];
     return keys.some((k) => String(shopSettings[k] ?? "") !== String(shopInitial[k] ?? ""));
   }, [shopSettings, shopInitial]);
 
-  const shopCompleteness = useMemo(() => {
-    const checks = [
-      Boolean(shopSettings.salon_name.trim()),
-      Boolean((shopSettings.logo_url || shopSettings.logoUrl || "").trim()),
-      Boolean(shopSettings.shop_phone.trim() || shopSettings.shop_whatsapp.trim()),
-      Boolean(shopSettings.address.trim()),
-    ];
-    const done = checks.filter(Boolean).length;
-    return { done, total: checks.length };
-  }, [shopSettings]);
+  const shopCompletenessChecks = useMemo(() => [
+    {
+      id: "name",
+      label: ot("settings.tradeName"),
+      done: Boolean(shopSettings.salon_name.trim()),
+      field: "settings-salon-name",
+    },
+    {
+      id: "logo",
+      label: ot("settings.logoTitle"),
+      done: Boolean((shopSettings.logo_url || shopSettings.logoUrl || "").trim()),
+      field: "settings-logo-dropzone",
+    },
+    {
+      id: "contact",
+      label: ot("settings.contactLabel"),
+      done: Boolean(shopSettings.shop_phone.trim() || shopSettings.shop_whatsapp.trim()),
+      field: "settings-shop-phone",
+    },
+    {
+      id: "address",
+      label: ot("settings.addressLabel"),
+      done: Boolean(shopSettings.address.trim()),
+      field: "settings-address",
+    },
+  ], [shopSettings, ot]);
 
+  const shopCompleteness = useMemo(() => {
+    const done = shopCompletenessChecks.filter((check) => check.done).length;
+    return { done, total: shopCompletenessChecks.length };
+  }, [shopCompletenessChecks]);
+
+  const setTabDirty = useCallback((tab: string, dirty: boolean) => {
+    setExtraDirty((prev) => (prev[tab] === dirty ? prev : { ...prev, [tab]: dirty }));
+  }, []);
+
+  const anyDirty = shopIsDirty || hoursDirty || Object.values(extraDirty).some(Boolean);
   const dirtyLabel = useMemo(() => {
     if (activeTab === "shop" && shopIsDirty) return ot("settings.dirtyShop");
     if (activeTab === "hours" && hoursDirty) return ot("settings.dirtyHours");
+    if (anyDirty) return ot("settings.thisSection");
     return null;
-  }, [activeTab, shopIsDirty, hoursDirty]);
+  }, [activeTab, shopIsDirty, hoursDirty, anyDirty, ot]);
 
   const commitTab = useCallback(
     (tab: string) => {
+      // Confirming the unsaved dialog discards pending edits, not merely hides the warning.
+      setShopSettings((prev) => (shopInitial ? { ...prev, ...shopInitial } : prev));
+      setHoursDirty(false);
+      setExtraDirty({});
       setSearchParams({ tab });
       setPendingTab(null);
     },
-    [setSearchParams],
+    [setSearchParams, shopInitial],
   );
 
   const requestTab = useCallback(
     (tab: string) => {
       if (tab === activeTab) return;
-      if (dirtyLabel) {
+      if (anyDirty) {
         setPendingTab(tab);
         return;
       }
       commitTab(tab);
     },
-    [activeTab, dirtyLabel, commitTab],
+    [activeTab, anyDirty, commitTab],
   );
 
   useEffect(() => {
@@ -318,12 +414,10 @@ const Settings = () => {
             : "hours";
       if (target === activeTab) return;
 
-      if (dirtyLabel) {
+      if (anyDirty) {
+        // Browser already changed the URL; revert and confirm with the same in-app dialog.
         window.history.pushState(null, "", `${window.location.pathname}?tab=${activeTab}`);
-        const proceed = window.confirm(
-          ot("settings.unsavedConfirm", { label: dirtyLabel }),
-        );
-        if (proceed) setSearchParams({ tab: target }, { replace: true });
+        setPendingTab(target);
         return;
       }
       setSearchParams({ tab: target }, { replace: true });
@@ -331,7 +425,17 @@ const Settings = () => {
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [activeTab, dirtyLabel, isOwnerLike, setSearchParams, visibleTabs]);
+  }, [activeTab, anyDirty, isOwnerLike, setSearchParams, visibleTabs]);
+
+  useEffect(() => {
+    if (!anyDirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [anyDirty]);
 
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     const keys = ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"];
@@ -339,9 +443,12 @@ const Settings = () => {
     event.preventDefault();
     const index = visibleTabs.findIndex((t) => t.id === activeTab);
     let nextIndex = index;
+    const forward =
+      event.key === "ArrowDown" ||
+      (isRtl ? event.key === "ArrowLeft" : event.key === "ArrowRight");
     if (event.key === "Home") nextIndex = 0;
     else if (event.key === "End") nextIndex = visibleTabs.length - 1;
-    else if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+    else if (forward) {
       nextIndex = (index + 1) % visibleTabs.length;
     } else {
       nextIndex = (index - 1 + visibleTabs.length) % visibleTabs.length;
@@ -354,25 +461,27 @@ const Settings = () => {
     node?.focus();
   };
 
-  const validateShopFields = useCallback(() => {
-    if (!shopSettings.salon_name.trim()) return ot("settings.vNameRequired");
-    if (shopSettings.salon_name.trim().length > 255) return ot("settings.vNameTooLong");
-    if (shopSettings.shop_phone && shopSettings.shop_phone.trim().length > 30) return ot("settings.vPhoneTooLong");
-    if (shopSettings.shop_whatsapp && shopSettings.shop_whatsapp.trim().length > 30) return ot("settings.vWhatsappTooLong");
-    if (shopSettings.address.trim().length > 500) return ot("settings.vAddressTooLong");
+  const validateShopFields = useCallback((): ShopFieldErrors => {
+    const errors: ShopFieldErrors = {};
+    const salonName = shopSettings.salon_name.trim();
+    if (!salonName) errors.salon_name = ot("settings.vNameRequired");
+    else if (salonName.length > 255) errors.salon_name = ot("settings.vNameTooLong");
+    if (shopSettings.shop_phone && shopSettings.shop_phone.trim().length > 30) errors.shop_phone = ot("settings.vPhoneTooLong");
+    if (shopSettings.shop_whatsapp && shopSettings.shop_whatsapp.trim().length > 30) errors.shop_whatsapp = ot("settings.vWhatsappTooLong");
+    if (shopSettings.address.trim().length > 500) errors.address = ot("settings.vAddressTooLong");
     if (shopSettings.google_maps_url) {
       const v = shopSettings.google_maps_url.trim();
-      if (v && !/^https?:\/\//i.test(v)) return ot("settings.vMapUrl");
-      if (v.length > 1000) return ot("settings.vMapTooLong");
+      if (v && !/^https?:\/\//i.test(v)) errors.google_maps_url = ot("settings.vMapUrl");
+      else if (v.length > 1000) errors.google_maps_url = ot("settings.vMapTooLong");
     }
-    if (shopSettings.receipt_footer && shopSettings.receipt_footer.length > 500) return ot("settings.vFooterTooLong");
+    if (shopSettings.receipt_footer && shopSettings.receipt_footer.length > 500) errors.receipt_footer = ot("settings.vFooterTooLong");
     const tax = Number(shopSettings.tax_rate);
     if (
       shopSettings.tax_rate.trim() !== "" &&
       (!Number.isFinite(tax) || tax < 0 || tax > 100)
     )
-      return t("pos:settings_tax.invalid");
-    return null;
+      errors.tax_rate = t("pos:settings_tax.invalid");
+    return errors;
   }, [shopSettings, t]);
 
   const handleShopSubmit = async (e?: React.FormEvent) => {
@@ -381,18 +490,29 @@ const Settings = () => {
       toast.error(ot("settings.notLoaded"));
       return;
     }
-    const validationError = validateShopFields();
-    if (validationError) {
-      toast.error(validationError);
+    const fieldErrors = validateShopFields();
+    setShopFieldErrors(fieldErrors);
+    setShopSaveErrors([]);
+    const firstInvalid = SHOP_FIELD_KEYS.find((key) => fieldErrors[key]);
+    if (firstInvalid) {
+      toast.error(fieldErrors[firstInvalid] ?? ot("settings.saveFailedFallback"));
+      window.setTimeout(() => {
+        shopFormRef.current?.querySelector<HTMLElement>(`[name="${firstInvalid}"], #settings-${firstInvalid.replace(/_/g, "-")}`)?.focus();
+      }, 0);
+      setShopSaveState("error");
       return;
     }
     setLoading(true);
-    setShopSaveErrors([]);
+    setShopSaveState("saving");
     setShopConflict(null);
+    setShopConflictServer(null);
 
     try {
       const payload: Record<string, unknown> = {
         salonName: shopSettings.salon_name.trim(),
+        legalName: shopSettings.legal_name.trim() || null,
+        taxId: shopSettings.tax_id.trim() || null,
+        businessEmail: shopSettings.business_email.trim() || null,
         shopPhone: shopSettings.shop_phone.trim() || null,
         shopWhatsApp: shopSettings.shop_whatsapp.trim() || null,
         address: shopSettings.address.trim() || null,
@@ -407,32 +527,135 @@ const Settings = () => {
 
       const res = await api.put("/business-settings", payload);
       const updated = (adaptObject(res, {}) || {}) as Record<string, unknown>;
-      const normalized = normalizeShopSettings(updated, {}) as Record<string, string>;
+      const normalized = normalizeShopSettings(updated, shopSettings) as Record<string, string>;
       setShopSettings((prev) => ({ ...prev, ...normalized }));
       setShopInitial({ ...normalized });
       setSettingsVersion(Number(updated.version) || settingsVersion);
       setPublicSiteStale(Boolean(updated.publicSiteStale));
+      setShopFieldErrors({});
+      setShopSaveState("saved");
 
       toast.success(ot("settings.saved"));
     } catch (err: unknown) {
       if (isConflict(err)) {
         const [line] = toErrorLines(err, ot("settings.conflictFallback"));
         setShopConflict(line?.message ?? ot("settings.conflictFallback"));
+        // Preserve the user's local draft. Never overwrite it with server state on conflict.
+        setShopSaveState("error");
         toast.error(ot("settings.conflictToast"));
         return;
       }
       const lines = toErrorLines(err, ot("settings.saveFailedFallback"));
       setShopSaveErrors(lines);
+      setShopSaveState("error");
       toast.error(errorHeadline(lines, ot("settings.saveFailedFallback")));
     } finally {
       setLoading(false);
     }
   };
 
+  const normalizeServerField = (field: string | undefined): ShopField | null => {
+    if (!field) return null;
+    const compact = field.toLowerCase().replace(/[^a-z]/g, "");
+    const map: Record<string, ShopField> = {
+      salonname: "salon_name",
+      legalname: "legal_name",
+      taxid: "tax_id",
+      businessemail: "business_email",
+      shopphone: "shop_phone",
+      shopwhatsapp: "shop_whatsapp",
+      address: "address",
+      logourl: "logo_url",
+      googlemapsurl: "google_maps_url",
+      receiptfooter: "receipt_footer",
+      currency: "currency",
+      taxrate: "tax_rate",
+    };
+    return map[compact] ?? null;
+  };
+
+  const getShopFieldError = (field: ShopField): string | null => {
+    const local = shopFieldErrors[field];
+    if (local) return local;
+    const server = shopSaveErrors.find((line) => normalizeServerField(line.field) === field)?.message;
+    return server ?? null;
+  };
+
+  const copyText = async (value: string) => {
+    const text = value.trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(ot("settings.copySuccess"));
+    } catch {
+      toast.error(ot("settings.copyFailed"));
+    }
+  };
+
+  const focusShopField = (fieldId: string) => {
+    const scope = shopFormRef.current ?? document;
+    const target = scope.querySelector<HTMLElement>(`#${fieldId}`) ?? scope.querySelector<HTMLElement>(`#${fieldId} input`);
+    target?.focus();
+  };
+
+  const getFieldDescribedBy = (field: ShopField, hintId?: string): string | undefined => {
+    const errorId = field === "google_maps_url" ? "settings-maps-url-error" : `settings-${field.replace(/_/g, "-")}-error`;
+    const ids = [hintId, getShopFieldError(field) ? errorId : null].filter(Boolean);
+    return ids.length ? ids.join(" ") : undefined;
+  };
+
+  useEffect(() => {
+    if (activeTab !== "shop") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (settingsReady && !loading && !logoUploading) {
+          shopFormRef.current?.requestSubmit();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeTab, settingsReady, loading, logoUploading]);
+
+  const handleConflictFetchLatest = async () => {
+    try {
+      const res = await api.get("/business-settings");
+      const settingsData = (adaptObject(res, {}) || {}) as Record<string, unknown>;
+      const normalized = normalizeShopSettings(settingsData, {}) as Record<string, string>;
+      // Update server metadata only; keep the local draft untouched.
+      setShopConflictServer({ ...normalized });
+      setSettingsVersion(Number(settingsData.version) || undefined);
+      setPublicSiteStale(Boolean(settingsData.publicSiteStale));
+    } catch {
+      toast.error(ot("settings.loadShopToast"));
+    }
+  };
+
+  const keepConflictDraft = () => {
+    setShopConflict(null);
+    setShopConflictServer(null);
+    setShopSaveState(shopIsDirty ? "error" : "saved");
+  };
+
+  const useConflictServerVersion = () => {
+    if (!shopConflictServer) return;
+    const normalized = shopConflictServer;
+    setShopSettings((prev) => ({ ...prev, ...normalized }));
+    setShopInitial({ ...normalized });
+    setShopConflict(null);
+    setShopConflictServer(null);
+    setShopSaveErrors([]);
+    setShopFieldErrors({});
+    setShopSaveState("saved");
+  };
+
   const handlePublish = async () => {
     setPublishing(true);
     try {
-      const res = await api.post("/business-settings/publish-site");
+      const res = await api.post("/business-settings/publish-site", {
+        ...(settingsVersion ? { expectedVersion: settingsVersion } : {}),
+      });
       const updated = (adaptObject(res, {}) || {}) as Record<string, unknown>;
       setPublicSiteStale(Boolean(updated.publicSiteStale));
       setSettingsVersion(Number(updated.version) || settingsVersion);
@@ -445,14 +668,18 @@ const Settings = () => {
   };
 
   const handleLogoRemove = async () => {
+    setLogoRemoveOpen(false);
     if (!settingsReady || loading || logoUploading) return;
     setLoading(true);
     try {
-      const res = await api.put("/business-settings", { logoUrl: "" });
-      const updated = adaptObject(res, {}) || {};
-      const normalized = normalizeShopSettings(updated, {}) as Record<string, string>;
-      setShopSettings((prev) => ({ ...prev, ...normalized, logo_url: "", logoUrl: "" }));
-      setShopInitial((prev) => (prev ? { ...prev, logo_url: "", logoUrl: "", google_maps_url: normalized.google_maps_url ?? prev.google_maps_url, googleMapsUrl: normalized.googleMapsUrl ?? prev.googleMapsUrl } : prev));
+      const res = await api.put("/business-settings", {
+        logoUrl: "",
+        ...(settingsVersion ? { expectedVersion: settingsVersion } : {}),
+      });
+      adaptObject(res, {});
+      // Only clear logo; preserve all unsaved shop edits and other initial fields.
+      setShopSettings((prev) => ({ ...prev, logo_url: "", logoUrl: "" }));
+      setShopInitial((prev) => (prev ? { ...prev, logo_url: "", logoUrl: "" } : prev));
       toast.success(ot("settings.logoRemoved"));
     } catch {
       toast.error(ot("settings.logoRemoveFailed"));
@@ -460,48 +687,6 @@ const Settings = () => {
       setLoading(false);
     }
   };
-
-  if (activeTab === "shop" && initialLoading)
-    return (
-      <div className="erp-page-container space-y-6 pb-24">
-        <PageHeader
-          title={isOwnerLike ? ot("settings.settingsTitle") : ot("settings.tabHours")}
-          subtitle={ot("settings.loadingSubtitle")}
-          badge={isOwnerLike ? ot("settings.fullBadge") : ot("settings.managerBadge")}
-          icon={SettingsIcon}
-          className={undefined}
-          actions={undefined}
-        />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <SkeletonCard variant="stats" />
-          <SkeletonCard variant="stats" />
-        </div>
-        <SkeletonCard variant="content" />
-      </div>
-    );
-
-  if (activeTab === "shop" && loadError)
-    return (
-      <div className="erp-page-container space-y-6 pb-24">
-        <PageHeader
-          title={isOwnerLike ? ot("settings.settingsTitle") : ot("settings.tabHours")}
-          subtitle={ot("settings.settingsSubtitle")}
-          badge={isOwnerLike ? ot("settings.fullBadge") : ot("settings.managerBadge")}
-          icon={SettingsIcon}
-          className={undefined}
-          actions={undefined}
-        />
-        <PremiumCard className="border-dashed">
-          <div className="flex flex-col items-center gap-4 py-14 text-center">
-            <p className="text-lg font-black text-content">{ot("settings.loadErrorTitle")}</p>
-            <p className="max-w-md text-sm font-bold text-content-secondary">{loadError}</p>
-            <Button onClick={fetchData} loading={loading}>
-              <Activity size={16} /> {ot("settings.retry")}
-            </Button>
-          </div>
-        </PremiumCard>
-      </div>
-    );
 
   return (
     <div className="erp-page-container space-y-10 pb-24">
@@ -512,13 +697,12 @@ const Settings = () => {
             ? ot("settings.settingsSubtitle")
             : ot("settings.managerSubtitle")
         }
-        badge={isOwnerLike ? ot("settings.fullBadge") : ot("settings.managerBadge")}
         icon={SettingsIcon}
         className={undefined}
         actions={
           <Badge
             variant="primary"
-            className="h-10 rounded-xl px-5 text-[10px] font-black bg-accent/10 text-accent border-none shadow-sm"
+            className="h-10 rounded-xl px-5 text-label-sm font-semibold bg-accent/10 text-accent border-none shadow-sm"
           >
             <ShieldCheck size={16} className="ms-2" strokeWidth={2.5} />{" "}
             {isOwnerLike ? ot("settings.ownerAccess") : ot("settings.managerAccess")}
@@ -526,7 +710,7 @@ const Settings = () => {
         }
       />
       {!isOwnerLike && (
-        <div className="rounded-2xl border border-warning-line bg-warning px-4 py-3 flex items-center gap-3 text-[11px] font-black text-warning">
+        <div className="rounded-2xl border border-warning-line bg-warning-bg px-4 py-3 flex items-center gap-3 text-label-sm font-semibold text-warning-content">
           <Clock size={16} className="shrink-0" />
           {ot("settings.managerOnlyNote")}
         </div>
@@ -535,18 +719,21 @@ const Settings = () => {
       {isOwnerLike && publicSiteStale && (
         <div
           role="status"
-          className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 dark:border-sky-900 dark:bg-sky-950/30"
+          className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-info-line bg-info-bg px-4 py-3"
         >
-          <Globe size={16} className="shrink-0 text-sky-700 dark:text-sky-300" />
-          <p className="flex-1 text-[11px] font-black leading-relaxed text-sky-900 dark:text-sky-200">
-            {ot("settings.staleNote")}
-          </p>
+          <Globe size={16} className="shrink-0 text-info" />
+          <div className="flex-1 space-y-1">
+            <p className="text-label-sm font-semibold leading-relaxed text-info-content">
+              {ot("settings.staleNote")}
+            </p>
+            <p className="text-label-sm text-info-content/80">{ot("settings.publishHint")}</p>
+          </div>
           <Button
             variant="primary"
             size="sm"
             onClick={handlePublish}
             loading={publishing}
-            className="h-8 shrink-0 rounded-xl px-4 text-[11px] font-black"
+            className="h-8 shrink-0 rounded-xl px-4 text-label-sm font-semibold"
           >
             <Upload size={13} className="ms-1" /> {ot("settings.publishNow")}
           </Button>
@@ -578,17 +765,17 @@ const Settings = () => {
                   onKeyDown={handleTabKeyDown}
                   onClick={() => requestTab(tab.id)}
                   className={cn(
-                    "relative flex items-center justify-between min-w-[180px] lg:min-w-full px-5 py-4 rounded-2xl transition-all duration-300 group snap-start",
+                    "relative flex items-center justify-between min-w-[180px] lg:min-w-full px-5 py-4 rounded-2xl transition-colors duration-base group snap-start",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                     isActive
-                      ? "bg-accent text-white shadow-premium scale-[1.02] z-10"
+                      ? "bg-accent text-on-accent shadow-premium z-10"
                       : "bg-raised text-content-secondary hover:bg-sunken hover:text-accent border border-line/40 lg:border-transparent",
                   )}
                 >
                   <div className="flex items-center gap-4">
                     <div
                       className={cn(
-                        "flex h-9 w-9 items-center justify-center rounded-xl transition-all",
+                        "flex h-9 w-9 items-center justify-center rounded-xl transition-colors",
                         isActive
                           ? "bg-white/20"
                           : "bg-sunken group-hover:bg-accent/10",
@@ -596,17 +783,17 @@ const Settings = () => {
                     >
                       <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
                     </div>
-                    <span className="text-[11px] font-black tracking-wide whitespace-nowrap">
+                    <span className="text-label-sm font-semibold whitespace-nowrap">
                       {ot(tab.key)}
                     </span>
                   </div>
 
                   <div
                     className={cn(
-                      "h-6 w-6 rounded-lg flex items-center justify-center transition-all",
+                      "h-6 w-6 rounded-lg flex items-center justify-center transition-colors",
                       isActive
-                        ? "bg-white/20 rotate-180"
-                        : "opacity-0 -translate-x-2",
+                        ? cn("bg-white/20", isRtl && "rotate-180")
+                        : "opacity-0",
                     )}
                   >
                     <ChevronRight size={14} strokeWidth={3} />
@@ -616,24 +803,7 @@ const Settings = () => {
             })}
           </div>
 
-          <div className="hidden lg:block mt-12">
-            <PremiumCard
-              className="bg-gradient-to-br from-accent/5 to-transparent border-dashed overflow-hidden relative"
-              hoverable={false}
-            >
-              <div className="absolute top-0 right-0 p-4 opacity-5 rotate-12">
-                <ShieldCheck size={80} />
-              </div>
-              <div className="flex items-center gap-3 mb-4 text-[10px] font-black text-accent uppercase tracking-[0.2em]">
-                <Zap size={16} strokeWidth={3} className="animate-pulse" />{" "}
-                {ot("settings.dataProtection")}
-              </div>
-              <p className="text-[11px] font-bold text-content-secondary leading-relaxed relative z-10">
-                {ot("settings.dataProtectionText")}
-              </p>
-            </PremiumCard>
-          </div>
-        </aside>
+''        </aside>
 
         {/* Dynamic Content Workspace */}
         <main
@@ -646,13 +816,42 @@ const Settings = () => {
           <AnimatePresence>
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.3, ease: "easeOut" }}
+              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+              transition={{ duration: reducedMotion ? 0.01 : 0.2, ease: "easeOut" }}
             >
-              {activeTab === "shop" && (
-                <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+              {activeTab === "shop" && initialLoading && (
+                <div className="space-y-4" role="status" aria-busy="true" aria-label={ot("settings.loadingSubtitle")}>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <SkeletonCard variant="stats" />
+                    <SkeletonCard variant="stats" />
+                  </div>
+                  <SkeletonCard variant="content" />
+                </div>
+              )}
+
+              {activeTab === "shop" && !initialLoading && loadError && (
+                <PremiumCard className="border-dashed">
+                  <div className="flex flex-col items-center gap-4 py-10 text-center" role="alert">
+                    <p className="text-lg font-semibold text-content">{ot("settings.loadErrorTitle")}</p>
+                    <p className="max-w-md text-sm text-content-secondary">{loadError}</p>
+                    <Button onClick={fetchData} loading={initialLoading || loading}>
+                      <Activity size={16} className="ms-1" /> {ot("settings.retry")}
+                    </Button>
+                  </div>
+                </PremiumCard>
+              )}
+
+              {activeTab === "shop" && !initialLoading && !loadError && (
+                <div className="space-y-6">
+                  <form
+                    ref={shopFormRef}
+                    onSubmit={handleShopSubmit}
+                    noValidate
+                    aria-busy={loading || shopSaveState === "saving"}
+                    className="space-y-6"
+                  >
                   <ContentPanel
                     title={ot("settings.identityTitle")}
                     subtitle={ot("settings.identitySubtitle")}
@@ -660,23 +859,15 @@ const Settings = () => {
                       <div className="flex items-center gap-2">
                         <Badge
                           variant={shopCompleteness.done === shopCompleteness.total ? "success" : "secondary"}
-                          className="rounded-full px-3 py-1 text-[10px] font-black tabular-nums"
+                          className="rounded-full px-3 py-1 text-label-sm font-semibold tabular-nums"
                         >
                           {ot("settings.complete", { done: shopCompleteness.done, total: shopCompleteness.total })}
                         </Badge>
                         {shopIsDirty && (
-                          <Badge variant="warning" className="rounded-full px-3 py-1 text-[10px] font-black">
+                          <Badge variant="warning" className="rounded-full px-3 py-1 text-label-sm font-semibold">
                             {ot("settings.unsavedBadge")}
                           </Badge>
                         )}
-                        <Button
-                          onClick={handleShopSubmit}
-                          loading={loading}
-                          disabled={!settingsReady || logoUploading}
-                          className="h-9 rounded-xl px-5 text-xs font-black hidden sm:inline-flex"
-                        >
-                          {ot("settings.save")}
-                        </Button>
                       </div>
                     }
                     className="overflow-hidden"
@@ -684,29 +875,51 @@ const Settings = () => {
                     {shopConflict && (
                       <div
                         role="alert"
-                        className="mb-4 flex flex-col gap-3 rounded-xl border border-warning-line bg-warning px-4 py-3"
+                        className="mb-4 flex flex-col gap-3 rounded-xl border border-warning-line bg-warning-bg px-4 py-3"
                       >
-                        <div className="flex items-center gap-2 text-[11px] font-black text-warning">
+                        <div className="flex items-center gap-2 text-label-sm font-semibold text-warning-content">
                           <ShieldCheck size={16} className="shrink-0" />
                           {shopConflict}
                         </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={fetchData}
-                          className="h-8 self-start rounded-xl border-warning-line px-3 text-[11px] font-black text-warning"
-                        >
-                          <Activity size={13} className="ms-1" /> {ot("settings.fetchLatest")}
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleConflictFetchLatest}
+                            className="h-9 rounded-xl border-warning-line px-3 text-label-sm font-semibold text-warning-content hover:bg-warning-bg"
+                          >
+                            <Activity size={13} className="ms-1" /> {ot("settings.fetchLatest")}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={keepConflictDraft}
+                            className="h-9 rounded-xl border-line px-3 text-label-sm font-semibold"
+                          >
+                            {ot("settings.revert")}
+                          </Button>
+                          {shopConflictServer && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={useConflictServerVersion}
+                              className="h-9 rounded-xl px-3 text-label-sm font-semibold"
+                            >
+                              {ot("settings.fetchLatest")}
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     )}
 
                     {shopSaveErrors.length > 0 && (
                       <div
                         role="alert"
-                        className="mb-4 rounded-xl border border-danger-line bg-danger px-4 py-3"
+                        className="mb-4 rounded-xl border border-danger-line bg-danger-bg px-4 py-3"
                       >
-                        <p className="flex items-center gap-2 text-[11px] font-black text-danger">
+                        <p className="flex items-center gap-2 text-label-sm font-semibold text-danger-content">
                           <ShieldCheck size={16} className="shrink-0" />
                           {shopSaveErrors.length === 1
                             ? ot("settings.saveFailedOne")
@@ -716,10 +929,10 @@ const Settings = () => {
                           {shopSaveErrors.map((line, index) => (
                             <li
                               key={`${line.field ?? "err"}-${index}`}
-                              className="text-[11px] font-bold text-danger"
+                              className="text-label-sm text-danger-content"
                             >
                               {line.field ? (
-                                <span className="font-black">{line.field}: </span>
+                                <span className="font-semibold">{line.field}: </span>
                               ) : null}
                               {line.message}
                             </li>
@@ -728,10 +941,33 @@ const Settings = () => {
                       </div>
                     )}
 
+                    <section aria-labelledby="settings-completion" className="rounded-2xl border border-line bg-sunken p-4">
+                      <h3 id="settings-completion" className="text-label-sm font-semibold text-content">{ot("settings.complete", { done: shopCompleteness.done, total: shopCompleteness.total })}</h3>
+                      <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                        {shopCompletenessChecks.map((check) => (
+                          <li key={check.id}>
+                            <button
+                              type="button"
+                              onClick={() => focusShopField(check.field)}
+                              className={cn(
+                                "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-start text-label-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+                                check.done ? "border-success-line bg-success-bg text-success-content" : "border-line bg-raised text-content-secondary hover:border-accent hover:text-accent",
+                              )}
+                            >
+                              <span className="min-w-0 truncate">{check.label}</span>
+                              {check.done ? <CheckCircle2 size={16} className="shrink-0" aria-hidden="true" /> : <Circle size={16} className="shrink-0" aria-hidden="true" />}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+
                     <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6">
                       {/* Logo + receipt preview */}
                       <div className="space-y-4">
                         <div
+                          id="settings-logo-dropzone"
+                          tabIndex={-1}
                           onDragOver={(e) => {
                             e.preventDefault();
                             e.currentTarget.classList.add("border-accent", "bg-accent-soft");
@@ -759,36 +995,39 @@ const Settings = () => {
                             )}
                           </div>
                           <div className="space-y-1">
-                            <p className="text-sm font-black text-content">{ot("settings.logoTitle")}</p>
-                            <p className="text-[11px] font-bold leading-relaxed text-content-secondary">
+                            <p className="text-sm font-semibold text-content">{ot("settings.logoTitle")}</p>
+                            <p className="text-label-sm font-bold leading-relaxed text-content-secondary">
                               {ot("settings.logoHint")}
                             </p>
                           </div>
                           <div className="flex flex-wrap items-center justify-center gap-2 w-full">
                             <label
                               className={cn(
-                                "h-9 px-5 rounded-xl bg-accent text-white font-black text-xs flex items-center gap-2 cursor-pointer hover:shadow-md transition-all active:scale-95",
+                                "h-9 px-5 rounded-xl bg-accent text-on-accent font-semibold text-xs flex items-center gap-2 cursor-pointer hover:shadow-md transition-colors active:scale-100",
                                 logoUploading && "opacity-60 pointer-events-none",
                               )}
                             >
                               <Upload size={14} strokeWidth={2.5} />
                               {logoUploading ? ot("settings.uploading") : ot("settings.uploadLogo")}
                               <input
+                                id="settings-logo-upload"
                                 type="file"
+                                name="logo_url"
                                 className="hidden"
-                                accept="image/*"
+                                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                                 onChange={handleLogoUpload}
                                 disabled={logoUploading}
+                                aria-label={ot("settings.uploadLogo")}
                               />
                             </label>
                             {getLogoPreviewUrl() && (
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={handleLogoRemove}
+                                onClick={() => setLogoRemoveOpen(true)}
                                 loading={loading}
                                 disabled={!settingsReady || logoUploading}
-                                className="h-9 rounded-xl text-danger hover:bg-danger border-danger-line font-black text-xs dark:hover:bg-danger/40"
+                                className="h-9 rounded-xl text-danger hover:bg-danger border-danger-line font-semibold text-xs dark:hover:bg-danger/40"
                               >
                                 {ot("settings.remove")}
                               </Button>
@@ -797,13 +1036,37 @@ const Settings = () => {
                         </div>
 
                         {/* Receipt preview */}
-                        <div className="rounded-2xl border border-line bg-raised overflow-hidden">
+                        <div id="settings-receipt-preview" className="rounded-2xl border border-line bg-raised overflow-hidden print:w-full print:border-none" style={{ maxWidth: receiptPreviewMode === "thermal" ? `${thermalWidth}px` : undefined }}>
                           <div className="px-4 py-3 border-b border-line/60 bg-sunken/40 flex items-center gap-2">
                             <Receipt size={14} className="text-content-secondary" />
-                            <span className="text-[10px] font-black text-content-secondary">
+                            <span className="text-label-sm font-semibold text-content-secondary">
                               {ot("settings.receiptPreview")}
                             </span>
-                            <span className="me-auto text-[10px] font-bold text-content-secondary">{ot("settings.live")}</span>
+                            <span className="me-auto text-label-sm font-bold text-content-secondary">{ot("settings.live")}</span>
+                            <button
+                              type="button"
+                              onClick={() => setReceiptPreviewMode(receiptPreviewMode === "digital" ? "thermal" : "digital")}
+                              className="min-h-9 rounded-lg border border-line px-2 text-label-sm font-semibold hover:border-accent hover:text-accent"
+                              aria-pressed={receiptPreviewMode === "thermal"}
+                            >
+                              {receiptPreviewMode === "digital" ? "80mm" : "Digital"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setReceiptPreviewMode("thermal"); setThermalWidth(thermalWidth === 80 ? 58 : 80); }}
+                              className="min-h-9 rounded-lg border border-line px-2 text-label-sm font-semibold hover:border-accent hover:text-accent"
+                            >
+                              {thermalWidth}mm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => window.print()}
+                              className="min-h-9 rounded-lg border border-line p-2 hover:border-accent hover:text-accent"
+                              aria-label={ot("settings.receiptPreview")}
+                              title={ot("settings.receiptPreview")}
+                            >
+                              <Printer size={14} aria-hidden="true" />
+                            </button>
                           </div>
                           <div className="p-4 flex flex-col items-center gap-2 text-center">
                             {getLogoPreviewUrl() ? (
@@ -817,30 +1080,44 @@ const Settings = () => {
                                 <Store size={16} className="text-content-secondary/40" />
                               </div>
                             )}
-                            <p className="text-sm font-black text-content leading-tight truncate max-w-full">
+                            <p className="text-sm font-semibold text-content leading-tight truncate max-w-full">
                               {shopSettings.salon_name.trim() || ot("settings.shopNameFallback")}
                             </p>
-                            <p className="text-[11px] font-bold text-content-secondary tabular-nums leading-relaxed">
-                              {[shopSettings.shop_phone.trim(), shopSettings.shop_whatsapp.trim()].filter(Boolean).join(" • ") || ot("settings.contactFallback")}
-                              {shopSettings.address.trim() ? ` • ${shopSettings.address.trim()}` : ""}
-                            </p>
+                            {shopSettings.legal_name.trim() ? <p className="text-label-sm text-content-secondary truncate max-w-full">{shopSettings.legal_name.trim()}</p> : null}
+                            {shopSettings.tax_id.trim() ? <p className="text-label-sm text-content-secondary tabular-nums">{ot("settings.taxId")}: {shopSettings.tax_id.trim()}</p> : null}
+                            {shopSettings.business_email.trim() ? <a href={`mailto:${shopSettings.business_email.trim()}`} dir="ltr" className="text-label-sm text-accent hover:underline break-all">{shopSettings.business_email.trim()}</a> : null}
+                            <div className="flex flex-wrap items-center justify-center gap-2 text-label-sm font-semibold text-content-secondary tabular-nums leading-relaxed">
+                              {shopSettings.shop_phone.trim() ? (
+                                <a href={`tel:${shopSettings.shop_phone.trim()}`} className="hover:text-accent hover:underline">{shopSettings.shop_phone.trim()}</a>
+                              ) : null}
+                              {shopSettings.shop_whatsapp.trim() ? (
+                                <a href={`https://wa.me/${shopSettings.shop_whatsapp.trim().replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" className="hover:text-accent hover:underline">WhatsApp</a>
+                              ) : null}
+                              {!shopSettings.shop_phone.trim() && !shopSettings.shop_whatsapp.trim() ? ot("settings.contactFallback") : null}
+                              <button type="button" onClick={() => void copyText([shopSettings.shop_phone.trim(), shopSettings.shop_whatsapp.trim()].filter(Boolean).join(" "))} className="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-sunken" aria-label={ot("settings.contactLabel")}>
+                                <Copy size={13} aria-hidden="true" />
+                              </button>
+                            </div>
+                            {shopSettings.address.trim() ? (
+                              <p className="text-label-sm font-medium text-content-secondary leading-relaxed max-w-full break-words">{shopSettings.address.trim()}</p>
+                            ) : null}
                             {shopSettings.google_maps_url.trim() && (
                               <a
                                 href={shopSettings.google_maps_url.trim()}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] font-black text-accent hover:underline"
+                                className="inline-flex items-center gap-1 text-label-sm font-semibold text-accent hover:underline"
                               >
                                 <MapPin size={12} /> {ot("settings.openMap")} <ExternalLink size={10} />
                               </a>
                             )}
                             <div className="w-full border-t border-dashed border-line my-1" />
-                            <p className="text-[11px] font-bold leading-relaxed text-content-secondary whitespace-pre-wrap break-words max-w-full">
+                            <p className="text-label-sm font-bold leading-relaxed text-content-secondary whitespace-pre-wrap break-words max-w-full">
                               {shopSettings.receipt_footer.trim() || ot("settings.footerFallback")}
                             </p>
-                            <p className="text-[10px] font-bold text-content-secondary/60">{ot("settings.currencyLine", { code: shopSettings.currency || "EGP" })}</p>
+                            <p className="text-label-sm font-bold text-content-secondary/60">{ot("settings.currencyLine", { code: shopSettings.currency || "EGP" })}</p>
                             {Number(shopSettings.tax_rate || 0) > 0 && (
-                              <p className="text-[10px] font-bold text-content-secondary/60">
+                              <p className="text-label-sm font-bold text-content-secondary/60">
                                 {t("pos:settings_tax.preview_tax", {
                                   rate: Number(shopSettings.tax_rate),
                                 })}
@@ -854,62 +1131,110 @@ const Settings = () => {
                       <div className="space-y-5 min-w-0">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-salon-name" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-salon-name" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
                               <Store size={11} /> {ot("settings.tradeName")} <span className="text-danger">*</span>
                             </label>
                             <Input
                               id="settings-salon-name"
+                              name="salon_name"
                               value={shopSettings.salon_name}
                               onChange={(e) => setShopSettings({ ...shopSettings, salon_name: e.target.value })}
                               maxLength={255}
                               placeholder={ot("settings.salonNamePlaceholder")}
-                              className="h-11 rounded-xl bg-sunken border-line/60 font-bold px-4 focus:bg-raised transition-all"
+                              required
+                              aria-required="true"
+                              aria-invalid={Boolean(getShopFieldError("salon_name"))}
+                              aria-describedby={getFieldDescribedBy("salon_name", "settings-salon-name-hint")}
+                              aria-errormessage={getShopFieldError("salon_name") ? "settings-salon-name-error" : undefined}
+                              className="h-11 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised"
                             />
-                            <p className="text-[10px] font-bold text-content-secondary me-1 tabular-nums">
+                            <p id="settings-salon-name-hint" className="text-label-sm text-content-secondary tabular-nums">
                               {shopSettings.salon_name.length}/255
                             </p>
+                            {getShopFieldError("salon_name") && (
+                              <p id="settings-salon-name-error" role="alert" className="text-label-sm font-semibold text-danger-content">
+                                {getShopFieldError("salon_name")}
+                              </p>
+                            )}
                           </div>
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-shop-phone" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
-                              <Bell size={11} /> {ot("settings.contactLabel")}
+                            <label htmlFor="settings-legal-name" className="text-label-sm font-semibold text-content-secondary">{ot("settings.legalName")}</label>
+                            <Input
+                              id="settings-legal-name"
+                              name="legal_name"
+                              value={shopSettings.legal_name}
+                              onChange={(e) => setShopSettings({ ...shopSettings, legal_name: e.target.value })}
+                              maxLength={255}
+                              aria-invalid={Boolean(getShopFieldError("legal_name"))}
+                              aria-describedby={getShopFieldError("legal_name") ? "settings-legal-name-error" : undefined}
+                              aria-errormessage={getShopFieldError("legal_name") ? "settings-legal-name-error" : undefined}
+                              className="h-11 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised"
+                            />
+                            {getShopFieldError("legal_name") && <p id="settings-legal-name-error" role="alert" className="text-label-sm text-danger-content">{getShopFieldError("legal_name")}</p>}
+                          </div>
+                          <div className="space-y-1.5">
+                            <label htmlFor="settings-tax-id" className="text-label-sm font-semibold text-content-secondary">{ot("settings.taxId")}</label>
+                            <Input id="settings-tax-id" name="tax_id" value={shopSettings.tax_id} onChange={(e) => setShopSettings({ ...shopSettings, tax_id: e.target.value })} maxLength={100} className="h-11 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label htmlFor="settings-business-email" className="text-label-sm font-semibold text-content-secondary">{ot("settings.businessEmail")}</label>
+                            <Input id="settings-business-email" name="business_email" type="email" value={shopSettings.business_email} onChange={(e) => setShopSettings({ ...shopSettings, business_email: e.target.value })} maxLength={255} dir="ltr" aria-invalid={Boolean(getShopFieldError("business_email"))} className="h-11 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label htmlFor="settings-shop-phone" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
+                              <Phone size={11} /> {ot("settings.contactLabel")}
                             </label>
                             <Input
                               id="settings-shop-phone"
+                              name="shop_phone"
                               value={shopSettings.shop_phone}
                               onChange={(e) => setShopSettings({ ...shopSettings, shop_phone: e.target.value })}
                               maxLength={30}
                               inputMode="tel"
                               placeholder={ot("settings.phonePlaceholder")}
-                              className="h-11 rounded-xl bg-sunken border-line/60 font-bold px-4 focus:bg-raised transition-all"
+                              aria-invalid={Boolean(getShopFieldError("shop_phone"))}
+                              aria-describedby={getFieldDescribedBy("shop_phone", "settings-shop-phone-hint")}
+                              aria-errormessage={getShopFieldError("shop_phone") ? "settings-shop-phone-error" : undefined}
+                              className="h-11 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised"
                               dir="ltr"
                             />
-                            <p className="text-[10px] font-bold text-content-secondary me-1">{ot("settings.thermalHint")}</p>
+                            <p id="settings-shop-phone-hint" className="text-label-sm text-content-secondary">{ot("settings.thermalHint")}</p>
+                            {getShopFieldError("shop_phone") && (
+                              <p id="settings-shop-phone-error" role="alert" className="text-label-sm font-semibold text-danger-content">{getShopFieldError("shop_phone")}</p>
+                            )}
                           </div>
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-shop-whatsapp" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-shop-whatsapp" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
                               <MessageCircle size={11} /> {ot("settings.whatsappLabel")}
                             </label>
                             <Input
                               id="settings-shop-whatsapp"
+                              name="shop_whatsapp"
                               value={shopSettings.shop_whatsapp}
                               onChange={(e) => setShopSettings({ ...shopSettings, shop_whatsapp: e.target.value })}
                               maxLength={30}
                               inputMode="tel"
                               placeholder={ot("settings.whatsappPlaceholder")}
-                              className="h-11 rounded-xl bg-sunken border-line/60 font-bold px-4 focus:bg-raised transition-all"
+                              aria-invalid={Boolean(getShopFieldError("shop_whatsapp"))}
+                              aria-describedby={getFieldDescribedBy("shop_whatsapp", "settings-shop-whatsapp-hint")}
+                              aria-errormessage={getShopFieldError("shop_whatsapp") ? "settings-shop-whatsapp-error" : undefined}
+                              className="h-11 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised"
                               dir="ltr"
                             />
-                            <p className="text-[10px] font-bold text-content-secondary me-1">{ot("settings.bookingHint")}</p>
+                            <p id="settings-shop-whatsapp-hint" className="text-label-sm text-content-secondary">{ot("settings.bookingHint")}</p>
+                            {getShopFieldError("shop_whatsapp") && (
+                              <p id="settings-shop-whatsapp-error" role="alert" className="text-label-sm font-semibold text-danger-content">{getShopFieldError("shop_whatsapp")}</p>
+                            )}
                           </div>
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-currency" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-currency" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
                               <Coins size={11} /> {ot("settings.currencyLabel")}
                             </label>
                             <Select
                               value={shopSettings.currency || "EGP"}
                               onValueChange={(v) => setShopSettings({ ...shopSettings, currency: v })}
                             >
-                              <SelectTrigger id="settings-currency" className="h-11 rounded-xl bg-sunken border-line/60 font-bold">
+                              <SelectTrigger id="settings-currency" name="currency" className="h-11 rounded-xl bg-sunken border-line/60 font-medium">
                                 <SelectValue placeholder={ot("settings.currencyPlaceholder")} />
                               </SelectTrigger>
                               <SelectContent>
@@ -923,15 +1248,16 @@ const Settings = () => {
                                     The codes above are the contract. */}
                               </SelectContent>
                             </Select>
-                            <p className="text-[10px] font-bold text-content-secondary me-1">{ot("settings.invoicesReportsHint")}</p>
+                            <p className="text-label-sm font-bold text-content-secondary me-1">{ot("settings.invoicesReportsHint")}</p>
                           </div>
                           <div className="space-y-1.5">
-                            <label htmlFor="settings-tax-rate" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-tax-rate" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
                               <Percent size={11} /> {t("pos:settings_tax.label")}
                             </label>
                             <div className="relative">
                               <Input
                                 id="settings-tax-rate"
+                                name="tax_rate"
                                 type="number"
                                 min={0}
                                 max={100}
@@ -940,96 +1266,131 @@ const Settings = () => {
                                 value={shopSettings.tax_rate}
                                 onChange={(e) => setShopSettings({ ...shopSettings, tax_rate: e.target.value })}
                                 placeholder="0"
-                                aria-label={t("pos:settings_tax.aria")}
-                                className="h-11 rounded-xl bg-sunken border-line/60 font-bold ps-4 pe-9 focus:bg-raised transition-all"
+                                aria-invalid={Boolean(getShopFieldError("tax_rate"))}
+                                aria-describedby={getFieldDescribedBy("tax_rate", "settings-tax-rate-hint")}
+                                aria-errormessage={getShopFieldError("tax_rate") ? "settings-tax-rate-error" : undefined}
+                                className="h-11 rounded-xl bg-sunken border-line/60 font-medium ps-4 pe-9 focus:bg-raised"
                                 dir="ltr"
                               />
-                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-content-secondary">%</span>
+                              <span className="absolute end-3 top-1/2 -translate-y-1/2 text-label-sm text-content-secondary" aria-hidden="true">%</span>
                             </div>
-                            <p className="text-[10px] font-bold text-content-secondary me-1">
+                            <p id="settings-tax-rate-hint" className="text-label-sm text-content-secondary">
                               {t("pos:settings_tax.help")}
                             </p>
+                            {getShopFieldError("tax_rate") && (
+                              <p id="settings-tax-rate-error" role="alert" className="text-label-sm font-semibold text-danger-content">{getShopFieldError("tax_rate")}</p>
+                            )}
                           </div>
-                          {/* Cashier discount limit — read-only reference. Values come from
-                              the owner's back-office config; this POS view only surfaces them. */}
+                          {/* Cashier discount limit — read-only; edit in Financial rules. */}
                           <div className="space-y-1.5">
-                            <label
-                              htmlFor="settings-cashier-discount-limit"
-                              className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5"
-                            >
+                            <span className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
                               <Percent size={11} />
                               {t("pos:settings_tax.cashier_discount_limit")}
-                            </label>
+                            </span>
                             <div
                               id="settings-cashier-discount-limit"
-                              className="flex items-center gap-2 bg-sunken border border-line/60 rounded-lg h-11 px-3 font-bold text-content-secondary"
+                              role="group"
+                              aria-readonly="true"
+                              aria-label={t("pos:settings_tax.cashier_discount_limit")}
+                              className="flex items-center gap-2 bg-sunken border border-line/60 rounded-lg h-11 px-3 font-medium text-content-secondary"
                             >
                               {shopSettings.cashier_discount_limit_type === "percent"
                                 ? t("pos:logic.discount_limit_percent", {
                                     value: shopSettings.cashier_discount_limit_value,
                                   })
-                                : `${shopSettings.cashier_discount_limit_value} ${
-                                    shopSettings.currency || "EGP"
-                                  }`}
+                                : formatCurrency(
+                                    shopSettings.cashier_discount_limit_value,
+                                    shopSettings.currency,
+                                  )}
                             </div>
-                            <p className="text-[10px] font-bold text-content-secondary me-1">
+                            <p className="text-label-sm font-bold text-content-secondary me-1">
                               {t("pos:settings_tax.cashier_discount_limit_help")}
                             </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-label-sm text-content-secondary">{ot("settings.readOnlyHint")}</span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => navigate("/owner/financial-rules")}
+                                className="h-auto p-0 text-label-sm font-semibold text-accent underline"
+                              >
+                                {ot("settings.editFinancialRules")}
+                              </Button>
+                            </div>
                           </div>
-                          {/* Monthly sales target — read-only reference. */}
+                          {/* Monthly sales target — read-only; edit in Financial rules. */}
                           <div className="space-y-1.5">
-                            <label
-                              htmlFor="settings-monthly-sales-target"
-                              className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5"
-                            >
+                            <span className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
                               <Target size={11} />
                               {t("pos:settings_tax.monthly_sales_target")}
-                            </label>
+                            </span>
                             <div
                               id="settings-monthly-sales-target"
-                              className="flex items-center gap-2 bg-sunken border border-line/60 rounded-lg h-11 px-3 font-bold text-content-secondary"
+                              role="group"
+                              aria-readonly="true"
+                              aria-label={t("pos:settings_tax.monthly_sales_target")}
+                              className="flex items-center gap-2 bg-sunken border border-line/60 rounded-lg h-11 px-3 font-medium text-content-secondary"
                             >
                               {Number(shopSettings.monthly_revenue_target || 0) > 0
-                                ? `${Number(
+                                ? formatCurrency(
                                     shopSettings.monthly_revenue_target,
-                                  ).toLocaleString(undefined, {
-                                    minimumFractionDigits: 0,
-                                    maximumFractionDigits: 0,
-                                  })} ${
-                                    shopSettings.currency || "EGP"
-                                  }`
+                                    shopSettings.currency,
+                                  )
                                 : "—"}
                             </div>
-                            <p className="text-[10px] font-bold text-content-secondary me-1">
+                            <p className="text-label-sm font-bold text-content-secondary me-1">
                               {t("pos:settings_tax.monthly_sales_target_help")}
                             </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-label-sm text-content-secondary">{ot("settings.readOnlyHint")}</span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => navigate("/owner/financial-rules")}
+                                className="h-auto p-0 text-label-sm font-semibold text-accent underline"
+                              >
+                                {ot("settings.editFinancialRules")}
+                              </Button>
+                            </div>
                           </div>
                           <div className="md:col-span-2 space-y-1.5">
-                            <label htmlFor="settings-address" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-address" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
                               <MapPin size={11} /> {ot("settings.addressLabel")}
                             </label>
                             <Input
                               id="settings-address"
+                              name="address"
                               value={shopSettings.address}
                               onChange={(e) => setShopSettings({ ...shopSettings, address: e.target.value })}
                               maxLength={500}
                               placeholder={ot("settings.addressPlaceholder")}
-                              className="h-11 rounded-xl bg-sunken border-line/60 font-bold px-4 focus:bg-raised transition-all"
+                              aria-invalid={Boolean(getShopFieldError("address"))}
+                              aria-describedby={getFieldDescribedBy("address", "settings-address-hint")}
+                              aria-errormessage={getShopFieldError("address") ? "settings-address-error" : undefined}
+                              className="h-11 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised"
                             />
-                            <p className="text-[10px] font-bold text-content-secondary me-1 tabular-nums">{shopSettings.address.length}/500</p>
+                            <p id="settings-address-hint" className="text-label-sm text-content-secondary tabular-nums">{shopSettings.address.length}/500</p>
+                            {getShopFieldError("address") && (
+                              <p id="settings-address-error" role="alert" className="text-label-sm font-semibold text-danger-content">{getShopFieldError("address")}</p>
+                            )}
                           </div>
                           <div className="md:col-span-2 space-y-1.5">
-                            <label htmlFor="settings-maps-url" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-maps-url" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
                               <Globe size={11} /> {ot("settings.mapsLabel")}
                             </label>
                             <div className="flex gap-2">
                               <Input
                                 id="settings-maps-url"
+                                name="google_maps_url"
+                                type="url"
                                 value={shopSettings.google_maps_url}
                                 onChange={(e) => setShopSettings({ ...shopSettings, google_maps_url: e.target.value, googleMapsUrl: e.target.value })}
                                 maxLength={1000}
                                 placeholder={ot("settings.mapsPlaceholder")}
-                                className="h-11 flex-1 rounded-xl bg-sunken border-line/60 font-bold px-4 focus:bg-raised transition-all"
+                                aria-invalid={Boolean(getShopFieldError("google_maps_url"))}
+                                aria-describedby={getFieldDescribedBy("google_maps_url", "settings-maps-url-hint")}
+                                aria-errormessage={getShopFieldError("google_maps_url") ? "settings-maps-url-error" : undefined}
+                                className="h-11 flex-1 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised"
                                 dir="ltr"
                               />
                               {shopSettings.google_maps_url.trim() && (
@@ -1037,7 +1398,7 @@ const Settings = () => {
                                   type="button"
                                   variant="outline"
                                   size="icon"
-                                  className="h-11 w-11 rounded-xl shrink-0"
+                                  className="h-11 w-11 rounded-xl shrink-0 active:scale-100"
                                   onClick={() => window.open(shopSettings.google_maps_url.trim(), "_blank", "noopener,noreferrer")}
                                   title={ot("settings.openMapTitle")}
                                   aria-label={ot("settings.openMapAria")}
@@ -1046,29 +1407,39 @@ const Settings = () => {
                                 </Button>
                               )}
                             </div>
-                            <p className="text-[10px] font-bold text-content-secondary me-1">{ot("settings.mapButtonHint")}</p>
+                            <p id="settings-maps-url-hint" className="text-label-sm text-content-secondary">{ot("settings.mapButtonHint")}</p>
+                            {getShopFieldError("google_maps_url") && (
+                              <p id="settings-maps-url-error" role="alert" className="text-label-sm font-semibold text-danger-content">{getShopFieldError("google_maps_url")}</p>
+                            )}
                           </div>
                           <div className="md:col-span-2 space-y-1.5">
-                            <label htmlFor="settings-receipt-footer" className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-1.5">
+                            <label htmlFor="settings-receipt-footer" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
                               <Receipt size={11} /> {ot("settings.footerLabel")}
                             </label>
                             <Textarea
                               id="settings-receipt-footer"
+                              name="receipt_footer"
                               value={shopSettings.receipt_footer}
                               onChange={(e) => setShopSettings({ ...shopSettings, receipt_footer: e.target.value })}
                               maxLength={500}
                               rows={3}
                               placeholder={ot("settings.footerPlaceholder")}
-                              className="rounded-xl bg-sunken border-line/60 font-bold"
+                              aria-invalid={Boolean(getShopFieldError("receipt_footer"))}
+                              aria-describedby={getFieldDescribedBy("receipt_footer", "settings-receipt-footer-hint")}
+                              aria-errormessage={getShopFieldError("receipt_footer") ? "settings-receipt-footer-error" : undefined}
+                              className="rounded-xl bg-sunken border-line/60 font-medium"
                             />
-                            <p className="text-[10px] font-bold text-content-secondary me-1 tabular-nums">
+                            <p id="settings-receipt-footer-hint" className="text-label-sm text-content-secondary tabular-nums">
                               {ot("settings.footerCounter", { count: shopSettings.receipt_footer.length })}
                             </p>
+                            {getShopFieldError("receipt_footer") && (
+                              <p id="settings-receipt-footer-error" role="alert" className="text-label-sm font-semibold text-danger-content">{getShopFieldError("receipt_footer")}</p>
+                            )}
                           </div>
                         </div>
 
                         <div className="rounded-2xl border border-accent/10 bg-accent-soft/40 p-4 flex gap-3">
-                          <div className="h-8 w-8 rounded-xl bg-accent text-white flex items-center justify-center shrink-0">
+                          <div className="h-8 w-8 rounded-xl bg-accent text-on-accent flex items-center justify-center shrink-0">
                             <Store size={14} />
                           </div>
                           <p className="text-xs font-bold leading-relaxed text-content-secondary">
@@ -1079,31 +1450,58 @@ const Settings = () => {
                     </div>
                   </ContentPanel>
 
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs font-bold text-content-secondary hidden sm:inline">
-                      {shopIsDirty ? ot("settings.unsavedChanges") : ot("settings.savedState")}
-                    </span>
-                    <div className="flex gap-2 me-auto">
+                  <ContentPanel title={ot("settings.helpTitle")} subtitle={ot("settings.helpDesc")}>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <Button type="button" variant="outline" onClick={() => requestTab("hours")} className="h-11 justify-start rounded-xl px-4 text-label-sm font-semibold">
+                        <Clock size={15} className="ms-2" /> {ot("settings.helpHours")}
+                      </Button>
+                      <Button type="button" variant="outline" onClick={() => navigate("/owner/financial-rules")} className="h-11 justify-start rounded-xl px-4 text-label-sm font-semibold">
+                        <Coins size={15} className="ms-2" /> {ot("settings.helpFinancial")}
+                      </Button>
+                      <Button type="button" variant="outline" onClick={() => requestTab("website")} className="h-11 justify-start rounded-xl px-4 text-label-sm font-semibold">
+                        <Globe size={15} className="ms-2" /> {ot("settings.helpWebsite")}
+                      </Button>
+                    </div>
+                  </ContentPanel>
+
+                  <div className="sticky bottom-2 z-10 flex flex-col-reverse items-stretch justify-between gap-3 rounded-2xl border border-line bg-raised p-4 shadow-elev2 sm:flex-row sm:items-center" aria-live="polite">
+                    <div className="space-y-1">
+                      <span className="block text-xs font-semibold text-content-secondary" aria-busy={loading || shopSaveState === "saving"}>
+                        {loading || shopSaveState === "saving"
+                          ? ot("settings.loadingSubtitle")
+                          : shopSaveState === "error"
+                            ? ot("settings.saveFailedFallback")
+                            : shopIsDirty
+                              ? ot("settings.unsavedChanges")
+                              : ot("settings.savedState")}
+                      </span>
+                      <p className="text-label-sm text-content-secondary">{ot("settings.saveShopHint")}</p>
+                    </div>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
                       <Button
+                        type="button"
                         variant="outline"
                         onClick={() => {
                           if (shopInitial) setShopSettings((prev) => ({ ...prev, ...(shopInitial as any) }));
+                          setShopFieldErrors({});
+                          setShopSaveState("idle");
                         }}
                         disabled={!shopIsDirty || loading || logoUploading}
-                        className="h-11 rounded-xl px-6 text-xs font-black"
+                        className="h-11 rounded-xl px-6 text-xs font-semibold active:scale-100"
                       >
                         {ot("settings.revert")}
                       </Button>
                       <Button
-                        onClick={handleShopSubmit}
+                        type="submit"
                         loading={loading}
                         disabled={!settingsReady || logoUploading}
-                        className="h-11 rounded-xl px-8 text-xs font-black"
+                        className="h-11 rounded-xl px-8 text-xs font-semibold active:scale-100"
                       >
                         {ot("settings.saveShop")}
                       </Button>
                     </div>
                   </div>
+                  </form>
                 </div>
               )}
 
@@ -1113,11 +1511,11 @@ const Settings = () => {
           onVersionChange={setSettingsVersion}
         />
       )}
-              {activeTab === "services" && <ServicesManagement hideHeader />}
-              {activeTab === "website" && <BusinessSettingsPage />}
-              {activeTab === "loyalty" && <LoyaltySettingsPanel />}
-              {activeTab === "users" && <UsersPanel />}
-              {activeTab === "security" && <SecurityAccess />}
+              {activeTab === "services" && <ServicesManagement hideHeader onDirtyChange={(dirty) => setTabDirty("services", dirty)} />}
+              {activeTab === "website" && <BusinessSettingsPage hideHeader businessSettings={sharedSettings} onDirtyChange={(dirty) => setTabDirty("website", dirty)} />}
+              {activeTab === "loyalty" && <LoyaltySettingsPanel embedded onDirtyChange={(dirty) => setTabDirty("loyalty", dirty)} />}
+              {activeTab === "users" && <UsersPanel embedded onDirtyChange={(dirty) => setTabDirty("users", dirty)} />}
+              {activeTab === "security" && <SecurityAccess embedded onDirtyChange={(dirty) => setTabDirty("security", dirty)} />}
 
               {(activeTab === "profile" || activeTab === "preferences") && (
                 <ContentPanel
@@ -1136,7 +1534,7 @@ const Settings = () => {
                         (window.location.href =
                           activeTab === "profile" ? "/settings?tab=profile" : "/settings?tab=preferences")
                       }
-                      className="h-11 rounded-xl px-6 text-xs font-black shrink-0"
+                      className="h-11 rounded-xl px-6 text-xs font-semibold shrink-0"
                     >
                       {ot("settings.openMyAccount")}
                     </Button>
@@ -1147,6 +1545,17 @@ const Settings = () => {
           </AnimatePresence>
         </main>
       </div>
+
+      <ConfirmDialog
+        open={logoRemoveOpen}
+        onOpenChange={(open) => setLogoRemoveOpen(open)}
+        title={ot("settings.logoRemoveTitle")}
+        description={ot("settings.logoRemoveDesc")}
+        confirmText={ot("settings.remove")}
+        cancelText={ot("settings.goBack")}
+        variant="danger"
+        onConfirm={handleLogoRemove}
+      />
 
       <ConfirmDialog
         open={Boolean(pendingTab)}

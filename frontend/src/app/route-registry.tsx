@@ -21,7 +21,6 @@ import {
   ShieldCheck,
   Store,
   TrendingUp,
-  Trophy,
   UserCheck,
   UserCircle,
   UserPlus,
@@ -707,15 +706,15 @@ export const APP_ROUTES: readonly AppRoute[] = [
   {
     path: "/owner/cashbox-settlement",
     component: CashboxSettlement,
-    roles: ROLES.FINANCE,
+    roles: ROLES.FINANCE_MGMT,
     title: "تسوية الدرج",
-    subtitle: "تسوية الدرج اليومي مقابل دفتر الصندوق — 예상 مقابل الفعلي، وفارق، وتسوية.",
+    subtitle: "تسوية الدرج اليومي مقابل دفتر الصندوق — راجع المتوقع والفعلي والحركات، ثم اعتمد النقدية المحصودة.",
     nav: {
       label: "تسوية الدرج",
       icon: CreditCard,
       group: "finance",
       order: 7.5,
-      roles: ["OWNER", "ADMIN", "ACCOUNTANT"],
+      roles: ["OWNER", "ADMIN", "MANAGER", "ACCOUNTANT"],
     },
   },
   {
@@ -771,15 +770,8 @@ export const APP_ROUTES: readonly AppRoute[] = [
     title: "إدارة الخدمات",
     subtitle: "إدارة الخدمات والأسعار والتصنيفات.",
     embeddedIn: "/owner/settings",
-    nav: {
-      // No longer "والخدمات والعروض": the offers half of this page moved to
-      // /inventory/bundles, where the whole offer is edited.
-      label: "الخدمات",
-      icon: Scissors,
-      group: "system",
-      order: 3,
-      roles: ["OWNER", "ADMIN"],
-    },
+    // Deliberately has no `nav`: this page lives only as the "الخدمات" tab in
+    // /owner/settings. A separate main-sidebar entry duplicated the same editor.
   },
 
   {
@@ -788,13 +780,7 @@ export const APP_ROUTES: readonly AppRoute[] = [
     roles: ROLES.OWNER,
     title: "نظام الولاء",
     embeddedIn: "/owner/settings",
-    nav: {
-      label: "نظام الولاء",
-      icon: Trophy,
-      group: "system",
-      order: 5,
-      roles: ["OWNER", "ADMIN"],
-    },
+    // Only reachable from the "نظام الولاء" tab in /owner/settings.
   },
   {
     path: "/owner/permissions",
@@ -1260,7 +1246,6 @@ export const NAV_ICONS = {
   ShieldCheck,
   Store,
   TrendingUp,
-  Trophy,
   UserCheck,
   UserCircle,
   UserPlus,
