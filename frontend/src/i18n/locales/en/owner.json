@@ -3960,6 +3960,7 @@
     "managerOnlyNote": "You are signed in as a manager — you can only edit working hours. Other settings are available to the owner.",
     "staleNote": "Settings changed after the last publish — the public site needs to be published again to show these changes (working hours, name, logo).",
     "publishNow": "Publish now",
+    "staleFieldsLabel": "Changed fields",
     "tabsAria": "Settings sections",
     "dataProtection": "Data protection",
     "dataProtectionText": "All changes are secured with advanced encryption protocols to keep your shop and customer data confidential.",

@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from fastapi.responses import JSONResponse
+from pydantic.alias_generators import to_camel
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -95,6 +96,25 @@ def _public_site_is_stale(row: BusinessSettings) -> bool:
     return stored != _snapshot_of(row)
 
 
+def _public_site_stale_fields(row: BusinessSettings) -> list[str]:
+    """Snapshot fields that differ from the live row right now.
+
+    Empty when the stored snapshot already matches the row (i.e. the site is
+    not stale). Used by the owner UI to explain *what* changed on the public
+    site since the last publish instead of only flagging that it did.
+    """
+    stored = row.public_site_snapshot
+    if not stored:
+        return []
+    current = _snapshot_of(row)
+    changed = [
+        to_camel(name)
+        for name in PUBLIC_SNAPSHOT_FIELDS
+        if stored.get(name) != current.get(name)
+    ]
+    return changed
+
+
 
 
 # uploads/business now resolved lazily via get_upload_path("business") (SOT §5.2)
@@ -133,6 +153,7 @@ def _row_to_response(row: BusinessSettings, etag: bool = False):
     # nothing can ever make the site public, because the flag is the only thing
     # that enables the button.
     payload["publicSiteStale"] = _public_site_is_stale(row)
+    payload["staleFields"] = _public_site_stale_fields(row)
     out = JSONResponse(content=payload)
     if etag:
         # Returning a Response drops FastAPI's `response.headers` merge, so the

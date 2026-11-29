@@ -220,6 +220,7 @@ const Settings = () => {
   const [pendingTab, setPendingTab] = useState<string | null>(null);
   const [settingsVersion, setSettingsVersion] = useState<number | undefined>(undefined);
   const [publicSiteStale, setPublicSiteStale] = useState(false);
+  const [shopStaleFields, setShopStaleFields] = useState<string[]>([]);
   const [publishing, setPublishing] = useState(false);
   const [shopSaveErrors, setShopSaveErrors] = useState<ApiErrorLine[]>([]);
   const [shopConflict, setShopConflict] = useState<string | null>(null);
@@ -313,6 +314,7 @@ const Settings = () => {
         setShopInitial({ ...normalized } as Record<string, string>);
         setSettingsVersion(Number(settingsData.version) || undefined);
         setPublicSiteStale(Boolean(settingsData.publicSiteStale));
+        setShopStaleFields(Array.isArray(settingsData.staleFields) ? (settingsData.staleFields as string[]) : []);
         setShopConflict(null);
         setShopConflictServer(null);
         setShopSaveState("idle");
@@ -576,6 +578,7 @@ const Settings = () => {
       setShopInitial({ ...normalized });
       setSettingsVersion(Number(updated.version) || settingsVersion);
       setPublicSiteStale(Boolean(updated.publicSiteStale));
+      setShopStaleFields(Array.isArray((updated as Record<string, unknown>).staleFields) ? ((updated as Record<string, unknown>).staleFields as string[]) : []);
       setShopFieldErrors({});
       setShopSaveState("saved");
 
@@ -707,6 +710,7 @@ const Settings = () => {
       });
       const updated = (adaptObject(res, {}) || {}) as Record<string, unknown>;
       setPublicSiteStale(Boolean(updated.publicSiteStale));
+      setShopStaleFields(Array.isArray((updated as Record<string, unknown>).staleFields) ? ((updated as Record<string, unknown>).staleFields as string[]) : []);
       setSettingsVersion(Number(updated.version) || settingsVersion);
       toast.success(ot("settings.published"));
     } catch {
@@ -776,6 +780,11 @@ const Settings = () => {
               {ot("settings.staleNote")}
             </p>
             <p className="text-label-sm text-info-content/80">{ot("settings.publishHint")}</p>
+            {shopStaleFields.length > 0 && (
+              <p className="text-label-sm text-info-content/80">
+                {ot("settings.staleFieldsLabel")}: {shopStaleFields.join("، ")}
+              </p>
+            )}
           </div>
           <Button
             variant="primary"
@@ -852,7 +861,7 @@ const Settings = () => {
             })}
           </div>
 
-''        </aside>
+        </aside>
 
         {/* Dynamic Content Workspace */}
         <main

@@ -332,6 +332,24 @@ def test_republishing_clears_the_stale_flag(client, db_session):
     assert republished["publicSiteStale"] is False
 
 
+def test_stale_fields_list_the_changed_snapshot_fields(client, db_session):
+    """The stale flag is not enough: the owner should see *which* fields drifted."""
+    headers = _owner(client, db_session)
+    _put(client, headers, {"salonName": "v1"})
+    client.post("/api/v1/business-settings/publish-site", headers=headers)
+
+    _put(client, headers, {"salonName": "v2", "currency": "USD"})
+    after = client.get("/api/v1/business-settings", headers=headers).json()
+
+    assert after["publicSiteStale"] is True
+    assert "salonName" in after["staleFields"]
+    assert "currency" in after["staleFields"]
+
+    republished = client.post("/api/v1/business-settings/publish-site", headers=headers).json()
+    assert republished["publicSiteStale"] is False
+    assert republished["staleFields"] == []
+
+
 def test_snapshot_captures_working_hours(client, db_session):
     headers = _owner(client, db_session)
     hours = {"monday": {"is_open": True, "open_time": "22:00", "close_time": "02:00"}}
