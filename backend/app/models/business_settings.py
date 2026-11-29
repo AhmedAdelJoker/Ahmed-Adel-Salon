@@ -11,6 +11,9 @@ class BusinessSettings(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     salon_name = Column(String(255), nullable=False, default="SalonPro")
+    legal_name = Column(String(255), nullable=True)
+    tax_id = Column(String(100), nullable=True)
+    business_email = Column(String(255), nullable=True)
     shop_phone = Column(String(30), nullable=True)
     shop_whatsapp = Column(String(30), nullable=True)
     address = Column(String(500), nullable=True)
@@ -119,6 +122,11 @@ class BusinessSettings(Base):
     # Settings revision counter. Bumped on every accepted write so concurrent
     # editors can detect a lost update instead of clobbering each other.
     version = Column(Integer, nullable=False, default=1, server_default="1")
+    # Owner-edited financial policy. Stored with the rest of the salon's
+    # settings so the engine and the UI read one transactional source instead
+    # of a process-local JSON file. The runtime JSON remains a read-only
+    # fallback for installations that have not been migrated yet.
+    financial_rules = Column(JSON, nullable=True)
     # Which settings.version the public_site_snapshot was captured from.
     public_site_published_version = Column(Integer, nullable=True)
 

@@ -8,8 +8,136 @@ from pydantic.alias_generators import to_camel
 from app.core.working_hours import WorkingHoursError, validate_working_hours
 
 
+LOYALTY_DISCOUNT_MAX = 30
+LOYALTY_POINTS_PER_EGP_MIN = 0.01
+LOYALTY_POINTS_PER_EGP_MAX = 1.0
+LOYALTY_REDEMPTION_MIN = 0.1
+LOYALTY_REDEMPTION_MAX = 2.0
+LOYALTY_EXPIRY_MONTHS_MAX = 60
+LOYALTY_TIERS_MAX = 20
+LOYALTY_TIER_NAME_MAX = 40
+
+
+def _coerce_loyalty_number(value: Any, field: str) -> float:
+    if isinstance(value, bool) or value is None:
+        raise ValueError(f"إعدادات الولاء: {field} يجب أن يكون رقماً")
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"إعدادات الولاء: {field} يجب أن يكون رقماً") from exc
+    if not number == number or number in (float("inf"), float("-inf")):
+        raise ValueError(f"إعدادات الولاء: {field} يجب أن يكون رقماً صالحاً")
+    return number
+
+
+def validate_loyalty_settings(value: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError("إعدادات الولاء يجب أن تكون كائناً")
+
+    enabled_raw = value.get("enabled")
+    if isinstance(enabled_raw, bool):
+        enabled = enabled_raw
+    elif isinstance(enabled_raw, str):
+        enabled = enabled_raw.strip().lower() == "true"
+    else:
+        enabled = bool(enabled_raw)
+
+    points_per_egp = _coerce_loyalty_number(
+        value.get("points_per_egp", value.get("pointsPerEgp", 0.1)),
+        "معدل الاكتساب",
+    )
+    redemption_rate = _coerce_loyalty_number(
+        value.get("redemption_rate", value.get("redemptionRate", 0.5)),
+        "قيمة الاستبدال",
+    )
+    expiry_raw = value.get("points_expiry_months", value.get("pointsExpiryMonths", 0))
+    expiry_months = _coerce_loyalty_number(expiry_raw, "صلاحية النقاط")
+    if not expiry_months.is_integer():
+        raise ValueError("إعدادات الولاء: صلاحية النقاط يجب أن تكون عدداً صحيحاً بالأشهر")
+    expiry_months = int(expiry_months)
+
+    if not LOYALTY_POINTS_PER_EGP_MIN <= points_per_egp <= LOYALTY_POINTS_PER_EGP_MAX:
+        raise ValueError(
+            f"معدل الاكتساب يجب أن يكون بين {LOYALTY_POINTS_PER_EGP_MIN} و {LOYALTY_POINTS_PER_EGP_MAX} نقطة لكل جنيه"
+        )
+    if not LOYALTY_REDEMPTION_MIN <= redemption_rate <= LOYALTY_REDEMPTION_MAX:
+        raise ValueError(
+            f"قيمة الاستبدال يجب أن تكون بين {LOYALTY_REDEMPTION_MIN} و {LOYALTY_REDEMPTION_MAX} جنيه لكل نقطة"
+        )
+    if not 0 <= expiry_months <= LOYALTY_EXPIRY_MONTHS_MAX:
+        raise ValueError(f"صلاحية النقاط يجب أن تكون بين 0 و {LOYALTY_EXPIRY_MONTHS_MAX} شهراً")
+
+    raw_tiers = value.get("tiers", [])
+    if not isinstance(raw_tiers, list):
+        raise ValueError("إعدادات الولاء: المستويات يجب أن تكون قائمة")
+    if not raw_tiers:
+        raise ValueError("أضف مستوى عضوية واحداً على الأقل")
+    if len(raw_tiers) > LOYALTY_TIERS_MAX:
+        raise ValueError(f"الحد الأقصى للمستويات هو {LOYALTY_TIERS_MAX}")
+
+    seen_names: set[str] = set()
+    prev_visits = -1
+    tiers: list[dict[str, Any]] = []
+    for tier in raw_tiers:
+        if not isinstance(tier, dict):
+            raise ValueError("إعدادات الولاء: كل مستوى يجب أن يكون كائناً")
+
+        name = str(tier.get("name", "")).strip()
+        if not name:
+            raise ValueError("أدخل اسماً لكل مستوى")
+        if len(name) > LOYALTY_TIER_NAME_MAX:
+            raise ValueError(f"اسم المستوى «{name[:20]}» طويل جداً (الحد {LOYALTY_TIER_NAME_MAX})")
+        if name in seen_names:
+            raise ValueError(f"يوجد مستويان بنفس الاسم: «{name}»")
+        seen_names.add(name)
+
+        min_visits = _coerce_loyalty_number(
+            tier.get("min_visits", tier.get("minVisits", 0)),
+            f"زيارات «{name}»",
+        )
+        if not min_visits.is_integer() or min_visits < 0:
+            raise ValueError(f"الزيارات المطلوبة لـ «{name}» يجب أن تكون رقماً صحيحاً غير سالب")
+        min_visits = int(min_visits)
+        if min_visits <= prev_visits:
+            raise ValueError(
+                f"زيارات المستويات يجب أن تتزايد: «{name}» ({min_visits}) يجب أن تكون أكبر من {prev_visits}"
+            )
+        prev_visits = min_visits
+
+        discount = _coerce_loyalty_number(
+            tier.get("discount_percent", tier.get("discountPercent", 0)),
+            f"خصم «{name}»",
+        )
+        if not 0 <= discount <= LOYALTY_DISCOUNT_MAX:
+            raise ValueError(f"نسبة خصم «{name}» يجب أن تكون بين 0 و {LOYALTY_DISCOUNT_MAX}%")
+
+        color = str(tier.get("color", "bg-accent") or "bg-accent").strip()
+        if len(color) > 64:
+            color = "bg-accent"
+
+        tiers.append(
+            {
+                "name": name,
+                "min_visits": min_visits,
+                "discount_percent": float(discount),
+                "color": color,
+            }
+        )
+
+    return {
+        "enabled": enabled,
+        "points_per_egp": float(points_per_egp),
+        "redemption_rate": float(redemption_rate),
+        "points_expiry_months": expiry_months,
+        "tiers": tiers,
+    }
+
+
 class BusinessSettingsBase(BaseModel):
     salon_name: str = Field(..., min_length=1, max_length=255)
+    legal_name: Optional[str] = Field(default=None, max_length=255)
+    tax_id: Optional[str] = Field(default=None, max_length=100)
+    business_email: Optional[str] = Field(default=None, max_length=255)
     shop_phone: Optional[str] = Field(default=None, max_length=30)
     shop_whatsapp: Optional[str] = Field(default=None, max_length=30)
     address: Optional[str] = Field(default=None, max_length=500)
@@ -33,6 +161,9 @@ class BusinessSettingsUpdate(BaseModel):
     )
 
     salon_name: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    legal_name: Optional[str] = Field(default=None, max_length=255)
+    tax_id: Optional[str] = Field(default=None, max_length=100)
+    business_email: Optional[str] = Field(default=None, max_length=255)
     shop_phone: Optional[str] = Field(default=None, max_length=30)
     shop_whatsapp: Optional[str] = Field(default=None, max_length=30)
     address: Optional[str] = Field(default=None, max_length=500)
@@ -111,6 +242,10 @@ class BusinessSettingsUpdate(BaseModel):
     public_site_snapshot: Optional[dict[str, Any]] = None
     # Optimistic concurrency: the version the client last read.
     expected_version: Optional[int] = Field(default=None, ge=1)
+    # Optional safe merge: non-conflicting fields can be applied; conflicting
+    # fields are returned and left untouched instead of silently clobbering.
+    merge: Optional[bool] = None
+    base_values: Optional[dict[str, Any]] = None
 
     @field_validator("working_hours")
     @classmethod
@@ -121,6 +256,13 @@ class BusinessSettingsUpdate(BaseModel):
             return validate_working_hours(value)
         except WorkingHoursError as exc:
             raise ValueError(str(exc)) from exc
+
+    @field_validator("loyalty_settings")
+    @classmethod
+    def _check_loyalty_settings(cls, value: Optional[dict[str, Any]]):
+        if value is None:
+            return None
+        return validate_loyalty_settings(value)
 
 
 class BusinessSettingsRead(BaseModel):
@@ -136,6 +278,9 @@ class BusinessSettingsRead(BaseModel):
 
     id: int
     salon_name: str
+    legal_name: Optional[str] = None
+    tax_id: Optional[str] = None
+    business_email: Optional[str] = None
     shop_phone: Optional[str] = None
     shop_whatsapp: Optional[str] = None
     address: Optional[str] = None

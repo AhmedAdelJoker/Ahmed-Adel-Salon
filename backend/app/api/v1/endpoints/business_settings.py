@@ -1,5 +1,6 @@
 import uuid
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from fastapi.responses import JSONResponse
@@ -144,6 +145,9 @@ def _changed_fields(before: dict, after: dict) -> list[str]:
     labels = {
         "working_hours": "ساعات العمل",
         "salon_name": "اسم المنشأة",
+        "legal_name": "الاسم القانوني",
+        "tax_id": "الرقم الضريبي",
+        "business_email": "البريد الإلكتروني",
         "shop_phone": "رقم التواصل",
         "shop_whatsapp": "الواتساب",
         "address": "العنوان",
@@ -189,12 +193,16 @@ def update_business_settings(
 
     row = _get_or_create_business_settings(db)
 
-    incoming = payload.model_dump(exclude_none=True, exclude={"expected_version"})
+    incoming = payload.model_dump(exclude_none=True, exclude={"expected_version", "merge", "base_values"})
     if not incoming:
         return _row_to_response(row)
     expected = payload.expected_version
     current_version = int(getattr(row, "version", 1) or 1)
-    if expected is not None and int(expected) != current_version:
+
+    merge_mode = bool(payload.merge)
+    conflicts: list[dict[str, Any]] = []
+
+    if expected is not None and int(expected) != current_version and not merge_mode:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
@@ -204,6 +212,40 @@ def update_business_settings(
         )
 
     before = {field: getattr(row, field, None) for field in incoming}
+
+    if merge_mode:
+        # A merge is only safe when we know the common ancestor version. If no
+        # explicit per-field baseline is provided, derive conflicts against the
+        # currently stored row rather than guessing.
+        base_values = payload.base_values or {}
+        safe_incoming: dict[str, Any] = {}
+        for field_name, value in incoming.items():
+            current_value = before.get(field_name)
+            base_value = base_values.get(field_name, current_value)
+            server_changed = current_value != base_value
+            incoming_changed = value != base_value
+            if server_changed and incoming_changed and value != current_value:
+                conflicts.append({
+                    "field": field_name,
+                    "base": base_value,
+                    "server": current_value,
+                    "incoming": value,
+                })
+            elif incoming_changed:
+                safe_incoming[field_name] = value
+
+        if conflicts:
+            return JSONResponse(
+                status_code=status.HTTP_409_CONFLICT,
+                content={
+                    "detail": "تعارض في بعض الحقول؛ الحقول المتعارضة لم تتغيّر.",
+                    "conflicts": conflicts,
+                    "version": current_version,
+                },
+            )
+        incoming = safe_incoming
+        if not incoming:
+            return _row_to_response(row, etag=True)
 
     for field_name, value in incoming.items():
         if hasattr(row, field_name):

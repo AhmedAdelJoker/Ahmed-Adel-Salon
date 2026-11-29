@@ -39,6 +39,26 @@ def test_read_exposes_a_version(client, db_session):
     assert body["publicSitePublishedAt"] is None
 
 
+def test_legal_identity_fields_round_trip(client, db_session):
+    headers = _owner(client, db_session)
+    resp = _put(client, headers, {
+        "salonName": "صالون",
+        "legalName": "صالون مصر للتجارة",
+        "taxId": "123-456-789",
+        "businessEmail": "hello@example.com",
+    })
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["legalName"] == "صالون مصر للتجارة"
+    assert body["taxId"] == "123-456-789"
+    assert body["businessEmail"] == "hello@example.com"
+
+    fetched = client.get("/api/v1/business-settings", headers=headers).json()
+    assert fetched["legalName"] == "صالون مصر للتجارة"
+    assert fetched["taxId"] == "123-456-789"
+    assert fetched["businessEmail"] == "hello@example.com"
+
+
 def test_save_bumps_the_version(client, db_session):
     headers = _owner(client, db_session)
     resp = _put(client, headers, {"salonName": "صالون الأناقة"})
@@ -79,6 +99,36 @@ def test_rejected_save_does_not_mutate_the_row(client, db_session):
     final = client.get("/api/v1/business-settings", headers=headers).json()
     assert final["salonName"] == "الأول"
     assert final["version"] == 2
+
+
+def test_safe_merge_applies_non_conflicting_fields_and_reports_conflicts(client, db_session):
+    headers = _owner(client, db_session)
+    base = client.get("/api/v1/business-settings", headers=headers).json()
+    original_name = base["salonName"]
+
+    first = _put(client, headers, {"salonName": "اسم من المستخدم الأول"})
+    assert first.status_code == 200
+
+    merged = _put(client, headers, {
+        "salonName": original_name,
+        "legalName": "اسم قانوني من المستخدم الثاني",
+        "expectedVersion": base["version"],
+        "merge": True,
+        "baseValues": {"salon_name": original_name, "legal_name": None},
+    })
+    assert merged.status_code == 200, merged.text
+    assert merged.json()["salonName"] == "اسم من المستخدم الأول"
+    assert merged.json()["legalName"] == "اسم قانوني من المستخدم الثاني"
+
+    conflict = _put(client, headers, {
+        "salonName": "اسم من المستخدم الثاني",
+        "expectedVersion": base["version"],
+        "merge": True,
+        "baseValues": {"salon_name": original_name},
+    })
+    assert conflict.status_code == 409, conflict.text
+    assert conflict.json()["conflicts"][0]["field"] == "salon_name"
+    assert conflict.json()["conflicts"][0]["server"] == "اسم من المستخدم الأول"
 
 
 def test_omitting_expected_version_still_saves(client, db_session):
