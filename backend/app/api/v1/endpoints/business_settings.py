@@ -1,8 +1,9 @@
+import re
 import uuid
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import JSONResponse
 from pydantic.alias_generators import to_camel
 from sqlalchemy.orm import Session
@@ -12,6 +13,7 @@ from app.api.deps import require_owner_or_manager, require_any_staff, ensure_wor
 from app.core.config import settings
 from app.core.rate_limit import rate_limit
 from app.models.user import User
+from app.models.activity_log import ActivityLog
 from app.models.business_settings import BusinessSettings
 from app.schemas.business_settings import BusinessSettingsRead, BusinessSettingsUpdate
 from app.services.activity_log_service import log_activity
@@ -182,6 +184,25 @@ def _changed_fields(before: dict, after: dict) -> list[str]:
     return [labels.get(k, k) for k in after if before.get(k) != after.get(k)]
 
 
+# Audit descriptions are human-readable Arabic strings of the form
+#   "تعديل الإعدادات: اسم المنشأة, العملة (الإصدار 3)"
+#   "نشر الموقع العام (الإصدار 2)"
+# The version suffix and the comma-separated field list are the only structured
+# parts; parsing them here keeps the UI from reaching into free text.
+_AUDIT_VERSION_RE = re.compile(r"\(الإصدار\s*(\d+)\)\s*$")
+
+
+def _parse_settings_audit_description(description: str | None) -> tuple[list[str], int | None]:
+    text = description or ""
+    version_match = _AUDIT_VERSION_RE.search(text)
+    version = int(version_match.group(1)) if version_match else None
+    head = text[: version_match.start()] if version_match else text
+    fields: list[str] = []
+    if ":" in head:
+        fields = [part.strip() for part in head.split(":", 1)[1].split(",") if part.strip()]
+    return fields, version
+
+
 @router.get("")
 def read_business_settings(
     db: Session = Depends(get_db),
@@ -189,6 +210,44 @@ def read_business_settings(
 ):
     row = _get_or_create_business_settings(db)
     return _row_to_response(row)
+
+
+@router.get("/audit")
+def settings_audit_trail(
+    limit: int = Query(default=8, ge=1, le=50),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_owner_or_manager),
+):
+    """أحدث تغييرات الإعدادات: من أجراها، وماذا تغيّر، ومتى.
+
+    The owner settings UI uses this for a compact change timeline. It deliberately
+    reads the existing activity log instead of keeping a second history, so the
+    timeline and the global audit page can never disagree about an event.
+    """
+    rows = (
+        db.query(ActivityLog)
+        .filter(ActivityLog.entity_type == "BusinessSettings")
+        .order_by(ActivityLog.id.desc())
+        .limit(limit)
+        .all()
+    )
+    items = []
+    for row in rows:
+        fields, version = _parse_settings_audit_description(row.description)
+        items.append(
+            {
+                "id": row.id,
+                "action": row.action,
+                "description": row.description or "",
+                "created_at": row.created_at,
+                "userName": (
+                    (row.user.full_name or row.user.username) if row.user else None
+                ),
+                "fields": fields,
+                "version": version,
+            }
+        )
+    return {"items": items, "limit": limit}
 
 
 @router.put(

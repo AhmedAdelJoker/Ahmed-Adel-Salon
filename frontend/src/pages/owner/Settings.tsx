@@ -34,7 +34,7 @@ import api, { staticURL } from "@/services/api";
 import { adaptObject } from "@/services/apiAdapter";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
-import { cn, formatCurrency } from "@/lib/core/utils";
+import { cn, formatCurrency, formatDateTime } from "@/lib/core/utils";
 import {
   errorHeadline,
   isConflict,
@@ -56,6 +56,7 @@ import {
   SkeletonCard,
 } from "@/components/shared/PremiumUI";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import SecondarySwitcher from "@/components/shared/SecondarySwitcher";
 
 // New Panel Components
 import WorkingHoursPanel from "@/pages/owner/WorkingHoursPanel";
@@ -168,6 +169,16 @@ const SHOP_MERGE_BASE_FIELDS: ShopField[] = [
   "tax_rate",
 ];
 
+type SettingsAuditEntry = {
+  id: number;
+  action: string;
+  description: string;
+  created_at?: string | null;
+  userName?: string | null;
+  fields: string[];
+  version: number | null;
+};
+
 const SETTINGS_TABS = [
   { id: "shop", key: "settings.tabShop", icon: Store },
   { id: "hours", key: "settings.tabHours", icon: Clock },
@@ -230,6 +241,12 @@ const Settings = () => {
   const [thermalWidth, setThermalWidth] = useState<58 | 80>(80);
   const [shopConflictServer, setShopConflictServer] = useState<Record<string, string> | null>(null);
   const [shopConflictFields, setShopConflictFields] = useState<Array<{ field: string; base: unknown; server: unknown; incoming: unknown }>>([]);
+  const [useServerOpen, setUseServerOpen] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [auditEntries, setAuditEntries] = useState<SettingsAuditEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [auditRefreshKey, setAuditRefreshKey] = useState(0);
   const [sharedSettings, setSharedSettings] = useState<unknown>(null);
   const shopFormRef = useRef<HTMLFormElement>(null);
   const reducedMotion = useReducedMotion();
@@ -461,6 +478,34 @@ const Settings = () => {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [anyDirty]);
 
+  // Settings change timeline. Fetched once per shop-tab visit and refreshed
+  // explicitly after a save or publish, so applying server metadata to state
+  // cannot trigger a redundant second request.
+  useEffect(() => {
+    if (!isOwnerLike || activeTab !== "shop") return;
+    let cancelled = false;
+    setAuditLoading(true);
+    api
+      .get("/business-settings/audit", { params: { limit: 6 } })
+      .then((res) => {
+        if (cancelled) return;
+        const data = (res?.data ?? res) as { items?: SettingsAuditEntry[] };
+        setAuditEntries(Array.isArray(data?.items) ? data.items : []);
+        setAuditError(null);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setAuditEntries([]);
+        setAuditError(ot("settings.auditLoadError"));
+      })
+      .finally(() => {
+        if (!cancelled) setAuditLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, isOwnerLike, auditRefreshKey, ot]);
+
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     const keys = ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"];
     if (!keys.includes(event.key)) return;
@@ -494,6 +539,8 @@ const Settings = () => {
     if (shopSettings.shop_phone && shopSettings.shop_phone.trim().length > 30) errors.shop_phone = ot("settings.vPhoneTooLong");
     if (shopSettings.shop_whatsapp && shopSettings.shop_whatsapp.trim().length > 30) errors.shop_whatsapp = ot("settings.vWhatsappTooLong");
     if (shopSettings.address.trim().length > 500) errors.address = ot("settings.vAddressTooLong");
+    const email = shopSettings.business_email.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.business_email = ot("settings.vEmail");
     if (shopSettings.google_maps_url) {
       const v = shopSettings.google_maps_url.trim();
       if (v && !/^https?:\/\//i.test(v)) errors.google_maps_url = ot("settings.vMapUrl");
@@ -507,7 +554,7 @@ const Settings = () => {
     )
       errors.tax_rate = t("pos:settings_tax.invalid");
     return errors;
-  }, [shopSettings, t]);
+  }, [shopSettings, t, ot]);
 
   const buildConflictBaseValues = (): Record<string, unknown> => {
     const base: Record<string, unknown> = {};
@@ -581,6 +628,7 @@ const Settings = () => {
       setShopStaleFields(Array.isArray((updated as Record<string, unknown>).staleFields) ? ((updated as Record<string, unknown>).staleFields as string[]) : []);
       setShopFieldErrors({});
       setShopSaveState("saved");
+      setAuditRefreshKey((key) => key + 1);
 
       toast.success(ot("settings.saved"));
     } catch (err: unknown) {
@@ -624,6 +672,32 @@ const Settings = () => {
       taxrate: "tax_rate",
     };
     return map[compact] ?? null;
+  };
+
+  const conflictFieldLabel = (field: string): string => {
+    const shopField = normalizeServerField(field);
+    if (shopField === "tax_rate") return t("pos:settings_tax.label");
+    const labels: Partial<Record<ShopField, string>> = {
+      salon_name: "settings.tradeName",
+      legal_name: "settings.legalName",
+      tax_id: "settings.taxId",
+      business_email: "settings.businessEmail",
+      shop_phone: "settings.contactLabel",
+      shop_whatsapp: "settings.whatsappLabel",
+      address: "settings.addressLabel",
+      logo_url: "settings.logoTitle",
+      google_maps_url: "settings.mapsLabel",
+      receipt_footer: "settings.footerLabel",
+      currency: "settings.currencyLabel",
+    };
+    return shopField && labels[shopField] ? ot(labels[shopField] as string) : ot("settings.tabShop");
+  };
+
+  const auditActionLabel = (action: string): string => {
+    if (action === "PUBLISH_PUBLIC_SITE") return ot("settings.auditActionPublish");
+    if (action === "UPDATE_WORKING_HOURS") return ot("settings.auditActionHours");
+    if (action === "UPDATE_BUSINESS_SETTINGS") return ot("settings.auditActionUpdate");
+    return String(action).replace(/_/g, " ").toLowerCase();
   };
 
   const getShopFieldError = (field: ShopField): string | null => {
@@ -675,8 +749,21 @@ const Settings = () => {
       const res = await api.get("/business-settings");
       const settingsData = (adaptObject(res, {}) || {}) as Record<string, unknown>;
       const normalized = normalizeShopSettings(settingsData, {}) as Record<string, string>;
-      // Update server metadata only; keep the local draft untouched.
+      // Update server metadata only; keep the local draft untouched, but show a real diff.
       setShopConflictServer({ ...normalized });
+      const changedKeys = Object.keys(normalized).filter(
+        (key) =>
+          SHOP_FIELD_KEYS.includes(key as ShopField) &&
+          String((shopSettings as Record<string, unknown>)[key] ?? "") !== String(normalized[key] ?? ""),
+      );
+      setShopConflictFields(
+        changedKeys.map((field) => ({
+          field,
+          base: shopInitial?.[field as keyof typeof shopInitial] ?? "",
+          server: normalized[field],
+          incoming: (shopSettings as Record<string, unknown>)[field] ?? "",
+        })),
+      );
       setSettingsVersion(Number(settingsData.version) || undefined);
       setPublicSiteStale(Boolean(settingsData.publicSiteStale));
     } catch {
@@ -687,16 +774,19 @@ const Settings = () => {
   const keepConflictDraft = () => {
     setShopConflict(null);
     setShopConflictServer(null);
+    setShopConflictFields([]);
     setShopSaveState(shopIsDirty ? "error" : "saved");
   };
 
   const useConflictServerVersion = () => {
+    setUseServerOpen(false);
     if (!shopConflictServer) return;
     const normalized = shopConflictServer;
     setShopSettings((prev) => ({ ...prev, ...normalized }));
     setShopInitial({ ...normalized });
     setShopConflict(null);
     setShopConflictServer(null);
+    setShopConflictFields([]);
     setShopSaveErrors([]);
     setShopFieldErrors({});
     setShopSaveState("saved");
@@ -712,6 +802,7 @@ const Settings = () => {
       setPublicSiteStale(Boolean(updated.publicSiteStale));
       setShopStaleFields(Array.isArray((updated as Record<string, unknown>).staleFields) ? ((updated as Record<string, unknown>).staleFields as string[]) : []);
       setSettingsVersion(Number(updated.version) || settingsVersion);
+      setAuditRefreshKey((key) => key + 1);
       toast.success(ot("settings.published"));
     } catch {
       toast.error(ot("settings.publishFailed"));
@@ -818,7 +909,7 @@ const Settings = () => {
                   role="tab"
                   type="button"
                   aria-selected={isActive}
-                  aria-controls={`settings-panel-${tab.id}`}
+                  aria-controls={isActive ? `settings-panel-${tab.id}` : undefined}
                   tabIndex={isActive ? 0 : -1}
                   onKeyDown={handleTabKeyDown}
                   onClick={() => requestTab(tab.id)}
@@ -915,12 +1006,6 @@ const Settings = () => {
                     subtitle={ot("settings.identitySubtitle")}
                     actions={
                       <div className="flex items-center gap-2">
-                        <Badge
-                          variant={shopCompleteness.done === shopCompleteness.total ? "success" : "secondary"}
-                          className="rounded-full px-3 py-1 text-label-sm font-semibold tabular-nums"
-                        >
-                          {ot("settings.complete", { done: shopCompleteness.done, total: shopCompleteness.total })}
-                        </Badge>
                         {shopIsDirty && (
                           <Badge variant="warning" className="rounded-full px-3 py-1 text-label-sm font-semibold">
                             {ot("settings.unsavedBadge")}
@@ -947,37 +1032,59 @@ const Settings = () => {
                             onClick={handleConflictFetchLatest}
                             className="h-9 rounded-xl border-warning-line px-3 text-label-sm font-semibold text-warning-content hover:bg-warning-bg"
                           >
-                            <Activity size={13} className="ms-1" /> {ot("settings.conflictCompare")}
+                            <Activity size={13} className="ms-1" /> {ot("settings.conflictShowServer")}
                           </Button>
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => void handleShopSubmit(undefined, { merge: true })}
+                            onClick={() => setMergeOpen(true)}
                             className="h-9 rounded-xl border-line px-3 text-label-sm font-semibold"
                           >
-                            <GitMerge size={13} className="ms-1" /> {ot("settings.mergeSafe")}
+                            <GitMerge size={13} className="ms-1" /> {ot("settings.conflictMergeMine")}
                           </Button>
                           <Button
                             type="button"
-                            variant="outline"
                             size="sm"
                             onClick={keepConflictDraft}
-                            className="h-9 rounded-xl border-line px-3 text-label-sm font-semibold"
+                            className="h-9 rounded-xl px-3 text-label-sm font-semibold"
                           >
-                            {ot("settings.revert")}
+                            {ot("settings.conflictKeepMine")}
                           </Button>
                           {shopConflictServer && (
                             <Button
                               type="button"
+                              variant="outline"
                               size="sm"
-                              onClick={useConflictServerVersion}
-                              className="h-9 rounded-xl px-3 text-label-sm font-semibold"
+                              onClick={() => setUseServerOpen(true)}
+                              className="h-9 rounded-xl border-danger-line px-3 text-label-sm font-semibold text-danger-content"
                             >
-                              {ot("settings.fetchLatest")}
+                              {ot("settings.conflictUseServer")}
                             </Button>
                           )}
                         </div>
+                        {shopConflictFields.length > 0 && (
+                          <div className="overflow-x-auto rounded-xl border border-warning-line bg-raised/60">
+                            <table className="w-full min-w-[420px] text-start text-label-sm">
+                              <thead className="bg-sunken/60 text-content-secondary">
+                                <tr>
+                                  <th className="px-3 py-2 text-start font-semibold">{ot("settings.conflictDiffTitle")}</th>
+                                  <th className="px-3 py-2 text-start font-semibold">{ot("settings.conflictColumnMine")}</th>
+                                  <th className="px-3 py-2 text-start font-semibold">{ot("settings.conflictColumnServer")}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {shopConflictFields.map((line, index) => (
+                                  <tr key={`${line.field}-${index}`} className="border-t border-line/60">
+                                    <td className="px-3 py-2 font-semibold text-content">{conflictFieldLabel(line.field)}</td>
+                                    <td className="px-3 py-2 text-content-secondary break-words">{String(line.incoming ?? "") || "—"}</td>
+                                    <td className="px-3 py-2 text-content-secondary break-words">{String(line.server ?? "") || "—"}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -1110,27 +1217,29 @@ const Settings = () => {
                               {ot("settings.receiptPreview")}
                             </span>
                             <span className="me-auto text-label-sm font-bold text-content-secondary">{ot("settings.live")}</span>
-                            <button
-                              type="button"
-                              onClick={() => setReceiptPreviewMode(receiptPreviewMode === "digital" ? "thermal" : "digital")}
-                              className="min-h-9 rounded-lg border border-line px-2 text-label-sm font-semibold hover:border-accent hover:text-accent"
-                              aria-pressed={receiptPreviewMode === "thermal"}
-                            >
-                              {receiptPreviewMode === "digital" ? "80mm" : "Digital"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => { setReceiptPreviewMode("thermal"); setThermalWidth(thermalWidth === 80 ? 58 : 80); }}
-                              className="min-h-9 rounded-lg border border-line px-2 text-label-sm font-semibold hover:border-accent hover:text-accent"
-                            >
-                              {thermalWidth}mm
-                            </button>
+                            <SecondarySwitcher
+                              tabs={[
+                                { id: "digital", label: ot("settings.receiptModeDigital") },
+                                { id: "80mm", label: ot("settings.receiptMode80") },
+                                { id: "58mm", label: ot("settings.receiptMode58") },
+                              ]}
+                              value={receiptPreviewMode === "digital" ? "digital" : `${thermalWidth}mm`}
+                              onChange={(id) => {
+                                if (id === "digital") setReceiptPreviewMode("digital");
+                                else {
+                                  setReceiptPreviewMode("thermal");
+                                  setThermalWidth(id === "58mm" ? 58 : 80);
+                                }
+                              }}
+                              label={ot("settings.receiptPreview")}
+                              className="border-none bg-transparent p-0"
+                            />
                             <button
                               type="button"
                               onClick={() => window.print()}
                               className="min-h-9 rounded-lg border border-line p-2 hover:border-accent hover:text-accent"
-                              aria-label={ot("settings.receiptPreview")}
-                              title={ot("settings.receiptPreview")}
+                              aria-label={ot("settings.printReceipt")}
+                              title={ot("settings.printReceipt")}
                             >
                               <Printer size={14} aria-hidden="true" />
                             </button>
@@ -1245,7 +1354,8 @@ const Settings = () => {
                           </div>
                           <div className="space-y-1.5">
                             <label htmlFor="settings-business-email" className="text-label-sm font-semibold text-content-secondary">{ot("settings.businessEmail")}</label>
-                            <Input id="settings-business-email" name="business_email" type="email" value={shopSettings.business_email} onChange={(e) => setShopSettings({ ...shopSettings, business_email: e.target.value })} maxLength={255} dir="ltr" aria-invalid={Boolean(getShopFieldError("business_email"))} className="h-11 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised" />
+                            <Input id="settings-business-email" name="business_email" type="email" value={shopSettings.business_email} onChange={(e) => setShopSettings({ ...shopSettings, business_email: e.target.value })} maxLength={255} dir="ltr" aria-invalid={Boolean(getShopFieldError("business_email"))} aria-describedby={getShopFieldError("business_email") ? "settings-business-email-error" : undefined} aria-errormessage={getShopFieldError("business_email") ? "settings-business-email-error" : undefined} className="h-11 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised" />
+                            {getShopFieldError("business_email") && <p id="settings-business-email-error" role="alert" className="text-label-sm text-danger-content">{getShopFieldError("business_email")}</p>}
                           </div>
                           <div className="space-y-1.5">
                             <label htmlFor="settings-shop-phone" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
@@ -1531,6 +1641,76 @@ const Settings = () => {
                     </div>
                   </ContentPanel>
 
+                  <ContentPanel
+                    title={ot("settings.auditTitle")}
+                    subtitle={ot("settings.auditSubtitle")}
+                    actions={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => navigate("/activity-logs")}
+                        className="h-9 rounded-xl px-3 text-label-sm font-semibold print:hidden"
+                      >
+                        <ExternalLink size={13} className="ms-1" /> {ot("settings.auditViewAll")}
+                      </Button>
+                    }
+                  >
+                    {auditError ? (
+                      <p role="alert" className="rounded-xl border border-danger-line bg-danger-bg px-4 py-3 text-label-sm font-semibold text-danger-content">
+                        {auditError}
+                      </p>
+                    ) : auditLoading && auditEntries.length === 0 ? (
+                      <div className="space-y-2" aria-busy="true">
+                        {[0, 1, 2].map((i) => (
+                          <div key={i} className="h-14 animate-pulse rounded-xl bg-sunken/70" />
+                        ))}
+                      </div>
+                    ) : auditEntries.length === 0 ? (
+                      <p className="rounded-xl border border-line bg-sunken/40 px-4 py-3 text-label-sm font-semibold text-content-secondary">
+                        {ot("settings.auditEmpty")}
+                      </p>
+                    ) : (
+                      <ol className="space-y-2" aria-label={ot("settings.auditTitle")}>
+                        {auditEntries.map((entry) => (
+                          <li
+                            key={entry.id}
+                            className="flex flex-col gap-2 rounded-xl border border-line bg-sunken/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
+                                <Activity size={14} />
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                  <span className="text-label-sm font-semibold text-content">{auditActionLabel(entry.action)}</span>
+                                  {entry.version != null && (
+                                    <Badge variant="secondary" className="rounded-full px-2 py-0.5 text-label-sm tabular-nums">
+                                      {ot("settings.auditVersion", { version: entry.version })}
+                                    </Badge>
+                                  )}
+                                </div>
+                                <span className="block truncate text-label-sm text-content-secondary">
+                                  {entry.userName || ot("settings.auditActorFallback")}
+                                  {entry.created_at ? ` • ${formatDateTime(entry.created_at)}` : ""}
+                                </span>
+                              </div>
+                            </div>
+                            {entry.fields.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 sm:max-w-[45%] sm:justify-end">
+                                {entry.fields.map((field, index) => (
+                                  <span key={`${entry.id}-${index}`} className="rounded-full border border-line bg-raised px-2.5 py-1 text-label-sm font-medium text-content-secondary">
+                                    {field}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </ContentPanel>
+
                   <div className="sticky bottom-2 z-10 flex flex-col-reverse items-stretch justify-between gap-3 rounded-2xl border border-line bg-raised p-4 shadow-elev2 sm:flex-row sm:items-center" aria-live="polite">
                     <div className="space-y-1">
                       <span className="block text-xs font-semibold text-content-secondary" aria-busy={loading || shopSaveState === "saving"}>
@@ -1622,6 +1802,30 @@ const Settings = () => {
         cancelText={ot("settings.goBack")}
         variant="danger"
         onConfirm={handleLogoRemove}
+      />
+
+      <ConfirmDialog
+        open={mergeOpen}
+        onOpenChange={(open) => setMergeOpen(open)}
+        title={ot("settings.conflictMergeTitle")}
+        description={ot("settings.conflictMergeDesc")}
+        confirmText={ot("settings.conflictMergeMine")}
+        cancelText={ot("settings.goBack")}
+        onConfirm={() => {
+          setMergeOpen(false);
+          void handleShopSubmit(undefined, { merge: true });
+        }}
+      />
+
+      <ConfirmDialog
+        open={useServerOpen}
+        onOpenChange={(open) => setUseServerOpen(open)}
+        title={ot("settings.conflictUseServerTitle")}
+        description={ot("settings.conflictUseServerDesc")}
+        confirmText={ot("settings.conflictUseServer")}
+        cancelText={ot("settings.goBack")}
+        variant="danger"
+        onConfirm={useConflictServerVersion}
       />
 
       <ConfirmDialog

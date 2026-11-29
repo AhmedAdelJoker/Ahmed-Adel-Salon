@@ -33,6 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TableCard } from "@/components/shared/TableCard";
 import { PageHeader, PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
 import { formatDateTime, formatNumber } from "@/lib/core/utils";
 
@@ -51,6 +52,9 @@ const ACTION_OPTIONS = [
   { value: "refund", label: "استرداد" },
   { value: "discount", label: "خصم" },
   { value: "permission", label: "صلاحيات" },
+  { value: "UPDATE_BUSINESS_SETTINGS", label: "تعديل إعدادات المنشأة" },
+  { value: "UPDATE_WORKING_HOURS", label: "تعديل ساعات العمل" },
+  { value: "PUBLISH_PUBLIC_SITE", label: "نشر الموقع العام" },
 ] as const;
 
 const ENTITY_OPTIONS = [
@@ -63,6 +67,7 @@ const ENTITY_OPTIONS = [
   { value: "invoice", label: "فاتورة" },
   { value: "expense", label: "مصروف" },
   { value: "appointment", label: "موعد" },
+  { value: "BusinessSettings", label: "إعدادات المنشأة" },
 ] as const;
 
 const ACTION_LABEL: Record<string, string> = {
@@ -75,6 +80,9 @@ const ACTION_LABEL: Record<string, string> = {
   refund: "استرداد",
   discount: "خصم",
   permission: "صلاحيات",
+  update_business_settings: "تعديل إعدادات المنشأة",
+  update_working_hours: "تعديل ساعات العمل",
+  publish_public_site: "نشر الموقع العام",
 };
 
 const ENTITY_LABEL: Record<string, string> = {
@@ -86,6 +94,7 @@ const ENTITY_LABEL: Record<string, string> = {
   invoice: "فاتورة",
   expense: "مصروف",
   appointment: "موعد",
+  businesssettings: "إعدادات المنشأة",
 };
 
 function formatAction(value: unknown) {
@@ -451,7 +460,29 @@ export default function ActivityLogs() {
           </div>
         </PremiumCard>
       ) : (
-        <PremiumCard noPadding className="overflow-hidden" hoverable={false} animate={false}>
+        <TableCard
+          title="سجل النشاطات"
+          count={logs.length}
+          footer={
+            totalPages > 1 ? (
+              <div className="print:hidden">
+                <Pagination
+                  paginator={createPaginationState({
+                    page,
+                    size: PAGE_SIZE,
+                    total: totalCount,
+                  })}
+                  onPageChange={(p) => setPage(p)}
+                  showSizeChanger={false}
+                  locale="ar"
+                />
+                <div className="px-3 pb-2 text-center text-[10px] font-bold text-content-secondary">
+                  عرض {formatNumber(logs.length)} من أصل {formatNumber(totalCount)} سجل • صفحة {formatNumber(page)} / {formatNumber(totalPages)}
+                </div>
+              </div>
+            ) : undefined
+          }
+        >
           {/* Desktop table */}
           <div className="hidden lg:block overflow-x-auto custom-scrollbar">
             <Table>
@@ -559,29 +590,7 @@ export default function ActivityLogs() {
               ))
             )}
           </div>
-
-          {/* Phase 2: unified pagination — reads X-Total-Count header */}
-          {totalPages > 1 && (() => {
-            const paginator = createPaginationState({
-              page,
-              size: PAGE_SIZE,
-              total: totalCount,
-            });
-            return (
-              <div className="border-t border-line bg-sunken/30 print:hidden">
-                <Pagination
-                  paginator={paginator}
-                  onPageChange={(p) => setPage(p)}
-                  showSizeChanger={false}
-                  locale="ar"
-                />
-                <div className="px-3 pb-2 text-center text-[10px] font-bold text-content-secondary">
-                  عرض {formatNumber(logs.length)} من أصل {formatNumber(totalCount)} سجل • صفحة {formatNumber(page)} / {formatNumber(totalPages)}
-                </div>
-              </div>
-            );
-          })()}
-        </PremiumCard>
+        </TableCard>
       )}
     </div>
   );

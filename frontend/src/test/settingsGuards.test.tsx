@@ -241,10 +241,8 @@ describe("Settings browser-back guard", () => {
     );
     window.history.replaceState(null, "", "/owner/settings?tab=shop");
 
-    await waitFor(() => {
-      expect(confirmSpy).toHaveBeenCalled();
-    });
-    expect(confirmSpy.mock.calls[0][0]).toMatch(/ساعات العمل/);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/ساعات العمل/)).toBeInTheDocument();
   });
 
   it("follows the navigation when the user accepts the loss", async () => {
@@ -255,8 +253,10 @@ describe("Settings browser-back guard", () => {
     confirmSpy.mockReturnValue(true);
     fireEvent(window, new PopStateEvent("popstate", { state: {} }));
 
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "متابعة بدون حفظ" }));
     await waitFor(() => {
-      expect(confirmSpy).toHaveBeenCalled();
+      expect(screen.getByTestId("search")).toHaveTextContent("tab=shop");
     });
   });
 });
@@ -267,7 +267,7 @@ describe("Settings concurrency and publish state", () => {
     const input = await screen.findByLabelText(/المسمى التجاري الرسمي/);
     fireEvent.change(input, { target: { value: "اسم جديد" } });
 
-    fireEvent.click(screen.getAllByRole("button", { name: "حفظ" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /حفظ بيانات المنشأة/ }));
 
     await waitFor(() => expect(api.put).toHaveBeenCalled());
     const payload = api.put.mock.calls[0][1] as Record<string, unknown>;
@@ -281,10 +281,10 @@ describe("Settings concurrency and publish state", () => {
     renderSettings();
     const input = await screen.findByLabelText(/المسمى التجاري الرسمي/);
     fireEvent.change(input, { target: { value: "اسم جديد" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "حفظ" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /حفظ بيانات المنشأة/ }));
 
     expect(await screen.findByText("تم تعديل الإعدادات من مستخدم آخر")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /جلب أحدث نسخة/ }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /إظهار قيم الخادم/ })).toBeInTheDocument();
   });
 
   it("lists every server validation error", async () => {
@@ -302,7 +302,7 @@ describe("Settings concurrency and publish state", () => {
     renderSettings();
     const input = await screen.findByLabelText(/المسمى التجاري الرسمي/);
     fireEvent.change(input, { target: { value: "اسم جديد" } });
-    fireEvent.click(screen.getAllByRole("button", { name: "حفظ" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /حفظ بيانات المنشأة/ }));
 
     expect(await screen.findByText(/2 أخطاء من الخادم/)).toBeInTheDocument();
     // both entries survive even though the message is identical — the field differs
@@ -324,11 +324,11 @@ describe("Settings concurrency and publish state", () => {
     await screen.findByLabelText(/المسمى التجاري الرسمي/);
 
     const banner = screen.getByRole("status");
-    expect(banner).toHaveTextContent(/الموقع العام لازم ينشر تاني/);
+    expect(banner).toHaveTextContent(/يجب إعادة نشر الموقع العام/);
 
     fireEvent.click(within(banner).getByRole("button", { name: /انشر الآن/ }));
     await waitFor(() => {
-      expect(api.post).toHaveBeenCalledWith("/business-settings/publish-site");
+      expect(api.post).toHaveBeenCalledWith("/business-settings/publish-site", { expectedVersion: 4 });
     });
   });
 });
@@ -345,6 +345,8 @@ describe("Settings lazy loading", () => {
     await screen.findByText("hours-panel");
     fireEvent.click(screen.getByRole("tab", { name: /بيانات المنشأة/ }));
 
-    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(api.get.mock.calls.filter((call) => call[0] === "/business-settings")).toHaveLength(1),
+    );
   });
 });

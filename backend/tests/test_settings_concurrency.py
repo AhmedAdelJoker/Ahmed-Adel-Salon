@@ -280,6 +280,41 @@ def test_publish_writes_an_audit_entry(client, db_session):
     assert entry is not None
 
 
+# --------------------------------------------------------------------------- settings audit trail
+
+
+def test_settings_audit_trail_reports_actor_fields_and_version(client, db_session):
+    headers = _owner(client, db_session)
+    _put(client, headers, {"salonName": "audit name", "currency": "USD"})
+
+    resp = client.get("/api/v1/business-settings/audit", headers=headers)
+    assert resp.status_code == 200, resp.text
+    items = resp.json()["items"]
+    assert items, "the settings write should appear in the audit trail"
+
+    latest = items[0]
+    assert latest["action"] == "UPDATE_BUSINESS_SETTINGS"
+    assert latest["userName"], "the audit UI needs a human-readable actor"
+    assert latest["version"] and latest["version"] >= 2
+    assert any("اسم المنشأة" in field for field in latest["fields"]), ascii(latest["fields"])
+    assert any("العملة" in field for field in latest["fields"]), ascii(latest["fields"])
+
+
+def test_settings_audit_trail_includes_publish_and_honours_the_limit(client, db_session):
+    headers = _owner(client, db_session)
+    _put(client, headers, {"salonName": "before publish"})
+    client.post("/api/v1/business-settings/publish-site", headers=headers)
+
+    resp = client.get("/api/v1/business-settings/audit?limit=1", headers=headers)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["limit"] == 1
+    assert len(body["items"]) == 1
+    assert body["items"][0]["action"] == "PUBLISH_PUBLIC_SITE"
+    assert body["items"][0]["fields"] == []
+    assert body["items"][0]["version"] == 2
+
+
 # --------------------------------------------------------------------------- publish staleness
 
 
