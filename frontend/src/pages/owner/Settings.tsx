@@ -84,6 +84,12 @@ const normalizeShopSettings = (data: Record<string, any> = {}, fallback: Record<
   shop_whatsapp:
     data.shop_whatsapp ?? data.shopWhatsApp ?? fallback.shop_whatsapp ?? "",
   address: data.address ?? fallback.address ?? "",
+  address_country: data.address_country ?? data.addressCountry ?? fallback.address_country ?? "",
+  address_city: data.address_city ?? data.addressCity ?? fallback.address_city ?? "",
+  address_area: data.address_area ?? data.addressArea ?? fallback.address_area ?? "",
+  address_street: data.address_street ?? data.addressStreet ?? fallback.address_street ?? "",
+  address_building: data.address_building ?? data.addressBuilding ?? fallback.address_building ?? "",
+  address_details: data.address_details ?? data.addressDetails ?? fallback.address_details ?? "",
   logo_url: data.logo_url ?? data.logoUrl ?? fallback.logo_url ?? "",
   logoUrl: data.logoUrl ?? data.logo_url ?? fallback.logoUrl ?? "",
   google_maps_url:
@@ -128,6 +134,12 @@ type ShopField =
   | "shop_phone"
   | "shop_whatsapp"
   | "address"
+  | "address_country"
+  | "address_city"
+  | "address_area"
+  | "address_street"
+  | "address_building"
+  | "address_details"
   | "google_maps_url"
   | "receipt_footer"
   | "tax_rate"
@@ -145,6 +157,12 @@ const SHOP_FIELD_KEYS: ShopField[] = [
   "shop_phone",
   "shop_whatsapp",
   "address",
+  "address_country",
+  "address_city",
+  "address_area",
+  "address_street",
+  "address_building",
+  "address_details",
   "google_maps_url",
   "receipt_footer",
   "tax_rate",
@@ -164,6 +182,12 @@ const SHOP_MERGE_BASE_FIELDS: ShopField[] = [
   "shop_phone",
   "shop_whatsapp",
   "address",
+  "address_country",
+  "address_city",
+  "address_area",
+  "address_street",
+  "address_building",
+  "address_details",
   "logo_url",
   "google_maps_url",
   "receipt_footer",
@@ -193,6 +217,17 @@ const normalizePrintSettings = (value: unknown): PrintSettings => {
     showTax: raw.show_tax ?? raw.showTax ?? DEFAULT_PRINT_SETTINGS.showTax,
     autoPrint: raw.auto_print ?? raw.autoPrint ?? DEFAULT_PRINT_SETTINGS.autoPrint,
   } as PrintSettings;
+};
+
+/** Mirrors the backend `compose_address` so the preview is what will be saved. */
+const composeAddress = (parts: Record<string, string>): string => {
+  const street = (parts.address_street || "").trim();
+  const building = (parts.address_building || "").trim();
+  const first = [street, building].filter(Boolean).join(" ");
+  return [first, parts.address_area, parts.address_city, parts.address_country, parts.address_details]
+    .map((value) => String(value || "").trim())
+    .filter(Boolean)
+    .join("، ");
 };
 
 type SettingsAuditEntry = {
@@ -268,6 +303,8 @@ const Settings = () => {
   const [printSettings, setPrintSettings] = useState<PrintSettings>({ ...DEFAULT_PRINT_SETTINGS });
   const [printSettingsInitial, setPrintSettingsInitial] = useState<PrintSettings>({ ...DEFAULT_PRINT_SETTINGS });
   const [shopConflictServer, setShopConflictServer] = useState<Record<string, string> | null>(null);
+  const [shopConflictVersion, setShopConflictVersion] = useState<number | undefined>(undefined);
+  const [conflictDismissedMessage, setConflictDismissedMessage] = useState<string | null>(null);
   const [shopConflictFields, setShopConflictFields] = useState<Array<{ field: string; base: unknown; server: unknown; incoming: unknown }>>([]);
   const [useServerOpen, setUseServerOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
@@ -288,6 +325,12 @@ const Settings = () => {
     shop_phone: "",
     shop_whatsapp: "",
     address: "",
+    address_country: "",
+    address_city: "",
+    address_area: "",
+    address_street: "",
+    address_building: "",
+    address_details: "",
     logo_url: "",
     logoUrl: "",
     google_maps_url: "",
@@ -574,6 +617,18 @@ const Settings = () => {
     if (shopSettings.shop_phone && shopSettings.shop_phone.trim().length > 30) errors.shop_phone = ot("settings.vPhoneTooLong");
     if (shopSettings.shop_whatsapp && shopSettings.shop_whatsapp.trim().length > 30) errors.shop_whatsapp = ot("settings.vWhatsappTooLong");
     if (shopSettings.address.trim().length > 500) errors.address = ot("settings.vAddressTooLong");
+    const addressParts: Array<[ShopField, number]> = [
+      ["address_country", 100],
+      ["address_city", 100],
+      ["address_area", 100],
+      ["address_street", 200],
+      ["address_building", 50],
+      ["address_details", 500],
+    ];
+    for (const [field, max] of addressParts) {
+      if (shopSettings[field].trim().length > max) errors[field] = ot("settings.vFieldTooLong", { field: ot(`settings.addressPart.${field.replace("address_", "")}`), max });
+    }
+    if (composeAddress(shopSettings as unknown as Record<string, string>).length > 500) errors.address_details = ot("settings.vAddressTooLong");
     const email = shopSettings.business_email.trim();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.business_email = ot("settings.vEmail");
     if (shopSettings.google_maps_url) {
@@ -635,7 +690,13 @@ const Settings = () => {
         businessEmail: shopSettings.business_email.trim() || null,
         shopPhone: shopSettings.shop_phone.trim() || null,
         shopWhatsApp: shopSettings.shop_whatsapp.trim() || null,
-        address: shopSettings.address.trim() || null,
+        address: composeAddress(shopSettings as unknown as Record<string, string>) || null,
+        addressCountry: shopSettings.address_country.trim() || null,
+        addressCity: shopSettings.address_city.trim() || null,
+        addressArea: shopSettings.address_area.trim() || null,
+        addressStreet: shopSettings.address_street.trim() || null,
+        addressBuilding: shopSettings.address_building.trim() || null,
+        addressDetails: shopSettings.address_details.trim() || null,
         logoUrl: shopSettings.logo_url || shopSettings.logoUrl || null,
         googleMapsUrl: shopSettings.google_maps_url.trim() || shopSettings.googleMapsUrl.trim() || null,
         receiptFooter: shopSettings.receipt_footer.trim() || null,
@@ -673,6 +734,7 @@ const Settings = () => {
       setShopStaleFields(Array.isArray((updated as Record<string, unknown>).staleFields) ? ((updated as Record<string, unknown>).staleFields as string[]) : []);
       setShopFieldErrors({});
       setShopSaveState("saved");
+      setConflictDismissedMessage(null);
       setAuditRefreshKey((key) => key + 1);
 
       toast.success(ot("settings.saved"));
@@ -710,6 +772,12 @@ const Settings = () => {
       shopphone: "shop_phone",
       shopwhatsapp: "shop_whatsapp",
       address: "address",
+      addresscountry: "address_country",
+      addresscity: "address_city",
+      addressarea: "address_area",
+      addressstreet: "address_street",
+      addressbuilding: "address_building",
+      addressdetails: "address_details",
       logourl: "logo_url",
       googlemapsurl: "google_maps_url",
       receiptfooter: "receipt_footer",
@@ -730,6 +798,12 @@ const Settings = () => {
       shop_phone: "settings.contactLabel",
       shop_whatsapp: "settings.whatsappLabel",
       address: "settings.addressLabel",
+      address_country: "settings.addressPart.country",
+      address_city: "settings.addressPart.city",
+      address_area: "settings.addressPart.area",
+      address_street: "settings.addressPart.street",
+      address_building: "settings.addressPart.building",
+      address_details: "settings.addressPart.details",
       logo_url: "settings.logoTitle",
       google_maps_url: "settings.mapsLabel",
       receipt_footer: "settings.footerLabel",
@@ -794,12 +868,12 @@ const Settings = () => {
       const res = await api.get("/business-settings");
       const settingsData = (adaptObject(res, {}) || {}) as Record<string, unknown>;
       const normalized = normalizeShopSettings(settingsData, {}) as Record<string, string>;
-      // Update server metadata only; keep the local draft untouched, but show a real diff.
+      // Inspection only: keep the stale expectedVersion so a plain save re-conflicts.
       setShopConflictServer({ ...normalized });
-      const changedKeys = Object.keys(normalized).filter(
+      setShopConflictVersion(Number(settingsData.version) || undefined);
+      const changedKeys = SHOP_FIELD_KEYS.filter(
         (key) =>
-          SHOP_FIELD_KEYS.includes(key as ShopField) &&
-          String((shopSettings as Record<string, unknown>)[key] ?? "") !== String(normalized[key] ?? ""),
+          String((shopInitial as Record<string, unknown> | null)?.[key] ?? "") !== String(normalized[key] ?? ""),
       );
       setShopConflictFields(
         changedKeys.map((field) => ({
@@ -809,7 +883,6 @@ const Settings = () => {
           incoming: (shopSettings as Record<string, unknown>)[field] ?? "",
         })),
       );
-      setSettingsVersion(Number(settingsData.version) || undefined);
       setPublicSiteStale(Boolean(settingsData.publicSiteStale));
     } catch {
       toast.error(ot("settings.loadShopToast"));
@@ -817,8 +890,10 @@ const Settings = () => {
   };
 
   const keepConflictDraft = () => {
+    setConflictDismissedMessage(shopConflict);
     setShopConflict(null);
     setShopConflictServer(null);
+    setShopConflictVersion(undefined);
     setShopConflictFields([]);
     setShopSaveState(shopIsDirty ? "error" : "saved");
   };
@@ -829,9 +904,12 @@ const Settings = () => {
     const normalized = shopConflictServer;
     setShopSettings((prev) => ({ ...prev, ...normalized }));
     setShopInitial({ ...normalized });
+    setSettingsVersion(shopConflictVersion);
     setShopConflict(null);
     setShopConflictServer(null);
+    setShopConflictVersion(undefined);
     setShopConflictFields([]);
+    setConflictDismissedMessage(null);
     setShopSaveErrors([]);
     setShopFieldErrors({});
     setShopSaveState("saved");
@@ -1065,11 +1143,18 @@ const Settings = () => {
                         message={shopConflict}
                         mineLabel={ot("settings.conflictColumnMine")}
                         serverLabel={ot("settings.conflictColumnServer")}
-                        diff={shopConflictFields.map((line) => ({
-                          label: conflictFieldLabel(line.field),
-                          mine: String(line.incoming ?? ""),
-                          server: String(line.server ?? ""),
-                        }))}
+                        fieldLabel={ot("settings.conflictFieldColumn")}
+                        caption={ot("settings.conflictDiffCaption")}
+                        diff={shopConflictFields.map((line) => {
+                          const base = String(line.base ?? "");
+                          const mineChanged = String(line.incoming ?? "") !== base;
+                          return {
+                            label: conflictFieldLabel(line.field),
+                            mine: String(line.incoming ?? ""),
+                            server: String(line.server ?? ""),
+                            note: mineChanged ? ot("settings.conflictBoth") : ot("settings.conflictServerOnly"),
+                          };
+                        })}
                         actions={[
                           {
                             id: "show-server",
@@ -1289,8 +1374,8 @@ const Settings = () => {
                                 <Copy size={13} aria-hidden="true" />
                               </button>
                             </div>
-                            {shopSettings.address.trim() ? (
-                              <p className="text-label-sm font-medium text-content-secondary leading-relaxed max-w-full break-words">{shopSettings.address.trim()}</p>
+                            {composeAddress(shopSettings as unknown as Record<string, string>) ? (
+                              <p className="text-label-sm font-medium text-content-secondary leading-relaxed max-w-full break-words">{composeAddress(shopSettings as unknown as Record<string, string>)}</p>
                             ) : null}
                             {shopSettings.google_maps_url.trim() && (
                               <a
@@ -1579,25 +1664,51 @@ const Settings = () => {
                               </Button>
                             </div>
                           </div>
-                          <div className="md:col-span-2 space-y-1.5">
-                            <label htmlFor="settings-address" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
-                              <MapPin size={11} /> {ot("settings.addressLabel")}
-                            </label>
-                            <Input
-                              id="settings-address"
-                              name="address"
-                              value={shopSettings.address}
-                              onChange={(e) => setShopSettings({ ...shopSettings, address: e.target.value })}
-                              maxLength={500}
-                              placeholder={ot("settings.addressPlaceholder")}
-                              aria-invalid={Boolean(getShopFieldError("address"))}
-                              aria-describedby={getFieldDescribedBy("address", "settings-address-hint")}
-                              aria-errormessage={getShopFieldError("address") ? "settings-address-error" : undefined}
-                              className="h-11 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised"
-                            />
-                            <p id="settings-address-hint" className="text-label-sm text-content-secondary tabular-nums">{shopSettings.address.length}/500</p>
+                          <div className="md:col-span-2 space-y-3 rounded-2xl border border-line bg-sunken/30 p-4">
+                            <div className="flex items-center gap-2">
+                              <MapPin size={13} className="text-accent" />
+                              <p className="text-label-sm font-semibold text-content">{ot("settings.addressLabel")}</p>
+                            </div>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                              {([
+                                ["address_country", "settings.addressPart.country", 100],
+                                ["address_city", "settings.addressPart.city", 100],
+                                ["address_area", "settings.addressPart.area", 100],
+                                ["address_street", "settings.addressPart.street", 200],
+                                ["address_building", "settings.addressPart.building", 50],
+                                ["address_details", "settings.addressPart.details", 500],
+                              ] as Array<[ShopField, string, number]>).map(([field, labelKey, max]) => {
+                                const error = getShopFieldError(field);
+                                const fieldId = `settings-${field.replace(/_/g, "-")}`;
+                                return (
+                                  <div key={field} className="space-y-1.5">
+                                    <label htmlFor={fieldId} className="block text-label-sm font-semibold text-content-secondary">{ot(labelKey)}</label>
+                                    <Input
+                                      id={fieldId}
+                                      name={field}
+                                      value={shopSettings[field]}
+                                      onChange={(e) => setShopSettings({ ...shopSettings, [field]: e.target.value })}
+                                      maxLength={max}
+                                      aria-invalid={Boolean(error)}
+                                      aria-describedby={error ? `${fieldId}-error` : undefined}
+                                      aria-errormessage={error ? `${fieldId}-error` : undefined}
+                                      className="h-11 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised"
+                                    />
+                                    {error && (
+                                      <p id={`${fieldId}-error`} role="alert" className="text-label-sm font-semibold text-danger-content">{error}</p>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            <div className="rounded-xl border border-line bg-raised px-3 py-2">
+                              <p className="text-label-sm font-semibold text-content-secondary">{ot("settings.addressPreview")}</p>
+                              <p className="text-label-sm font-medium text-content break-words">
+                                {composeAddress(shopSettings as unknown as Record<string, string>) || ot("settings.contactFallback")}
+                              </p>
+                            </div>
                             {getShopFieldError("address") && (
-                              <p id="settings-address-error" role="alert" className="text-label-sm font-semibold text-danger-content">{getShopFieldError("address")}</p>
+                              <p role="alert" className="text-label-sm font-semibold text-danger-content">{getShopFieldError("address")}</p>
                             )}
                           </div>
                           <div className="md:col-span-2 space-y-1.5">
@@ -1762,14 +1873,34 @@ const Settings = () => {
 
                   <div className="sticky bottom-2 z-10 flex flex-col-reverse items-stretch justify-between gap-3 rounded-2xl border border-line bg-raised p-4 shadow-elev2 sm:flex-row sm:items-center" aria-live="polite">
                     <div className="space-y-1">
+                      {conflictDismissedMessage && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="warning" className="rounded-full px-3 py-1 text-label-sm font-semibold">
+                            {ot("settings.conflictUnresolved")}
+                          </Badge>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="h-auto p-0 text-label-sm font-semibold text-accent underline"
+                            onClick={() => {
+                              setShopConflict(conflictDismissedMessage);
+                              setConflictDismissedMessage(null);
+                            }}
+                          >
+                            {ot("settings.conflictReview")}
+                          </Button>
+                        </div>
+                      )}
                       <span className="block text-xs font-semibold text-content-secondary" aria-busy={loading || shopSaveState === "saving"}>
-                        {loading || shopSaveState === "saving"
-                          ? ot("settings.loadingSubtitle")
-                          : shopSaveState === "error"
-                            ? ot("settings.saveFailedFallback")
-                            : shopIsDirty
-                              ? ot("settings.unsavedChanges")
-                              : ot("settings.savedState")}
+                        {conflictDismissedMessage
+                          ? ot("settings.conflictUnresolved")
+                          : loading || shopSaveState === "saving"
+                            ? ot("settings.loadingSubtitle")
+                            : shopSaveState === "error"
+                              ? ot("settings.saveFailedFallback")
+                              : shopIsDirty
+                                ? ot("settings.unsavedChanges")
+                                : ot("settings.savedState")}
                       </span>
                       <p className="text-label-sm text-content-secondary">{ot("settings.saveShopHint")}</p>
                     </div>

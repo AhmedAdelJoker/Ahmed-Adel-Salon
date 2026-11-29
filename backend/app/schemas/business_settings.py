@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 from app.core.working_hours import WorkingHoursError, validate_working_hours
@@ -26,6 +26,35 @@ DEFAULT_PRINT_SETTINGS: dict[str, Any] = {
     "show_tax": True,
     "auto_print": False,
 }
+
+
+ADDRESS_PART_FIELDS = frozenset({
+    "address_country",
+    "address_city",
+    "address_area",
+    "address_street",
+    "address_building",
+    "address_details",
+})
+
+
+def compose_address(parts: dict[str, Any]) -> str:
+    """Render the structured address into the single line legacy readers use.
+
+    Street + building form one segment, then area/city/country/details, joined
+    with the Arabic comma so the result reads naturally in both the RTL UI and
+    the LTR receipt engine.
+    """
+    street = str(parts.get("address_street") or "").strip()
+    building = str(parts.get("address_building") or "").strip()
+    first = " ".join(part for part in (street, building) if part)
+    segments = [first]
+    for field in ("address_area", "address_city", "address_country", "address_details"):
+        segments.append(str(parts.get(field) or "").strip())
+    rendered = "، ".join(segment for segment in segments if segment)
+    if len(rendered) > 500:
+        raise ValueError("العنوان طويل جداً — قلّل التفاصيل")
+    return rendered
 
 
 def normalize_print_settings(value: Any) -> dict[str, Any]:
@@ -207,6 +236,12 @@ class BusinessSettingsUpdate(BaseModel):
     shop_phone: Optional[str] = Field(default=None, max_length=30)
     shop_whatsapp: Optional[str] = Field(default=None, max_length=30)
     address: Optional[str] = Field(default=None, max_length=500)
+    address_country: Optional[str] = Field(default=None, max_length=100)
+    address_city: Optional[str] = Field(default=None, max_length=100)
+    address_area: Optional[str] = Field(default=None, max_length=100)
+    address_street: Optional[str] = Field(default=None, max_length=200)
+    address_building: Optional[str] = Field(default=None, max_length=50)
+    address_details: Optional[str] = Field(default=None, max_length=500)
     logo_url: Optional[str] = Field(default=None, max_length=500)
     google_maps_url: Optional[str] = Field(default=None, max_length=1000)
     receipt_footer: Optional[str] = Field(default=None, max_length=500)
@@ -312,6 +347,15 @@ class BusinessSettingsUpdate(BaseModel):
             return None
         return normalize_print_settings(value)
 
+    @model_validator(mode="after")
+    def _sync_structured_address(self):
+        # Only recompose when the structured editor actually sent a part. A
+        # plain `address` update keeps working for older clients and integrations.
+        if ADDRESS_PART_FIELDS.intersection(self.model_fields_set):
+            parts = {field: getattr(self, field) for field in ADDRESS_PART_FIELDS}
+            self.address = compose_address(parts) or None
+        return self
+
 
 class BusinessSettingsRead(BaseModel):
     """
@@ -332,6 +376,12 @@ class BusinessSettingsRead(BaseModel):
     shop_phone: Optional[str] = None
     shop_whatsapp: Optional[str] = None
     address: Optional[str] = None
+    address_country: Optional[str] = None
+    address_city: Optional[str] = None
+    address_area: Optional[str] = None
+    address_street: Optional[str] = None
+    address_building: Optional[str] = None
+    address_details: Optional[str] = None
     logo_url: Optional[str] = None
     google_maps_url: Optional[str] = None
     receipt_footer: Optional[str] = None

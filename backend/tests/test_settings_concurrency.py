@@ -280,6 +280,46 @@ def test_publish_writes_an_audit_entry(client, db_session):
     assert entry is not None
 
 
+# --------------------------------------------------------------------------- structured address
+
+
+def test_structured_address_composes_the_legacy_one_line_field(client, db_session):
+    headers = _owner(client, db_session)
+    resp = _put(client, headers, {
+        "addressCountry": "مصر",
+        "addressCity": "القاهرة",
+        "addressArea": "مدينة نصر",
+        "addressStreet": "شارع النصر",
+        "addressBuilding": "12",
+        "addressDetails": "بجوار المسجد",
+    })
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["address"] == "شارع النصر 12، مدينة نصر، القاهرة، مصر، بجوار المسجد"
+    assert body["addressCity"] == "القاهرة"
+    assert body["addressStreet"] == "شارع النصر"
+
+    reread = client.get("/api/v1/business-settings", headers=headers).json()
+    assert reread["address"] == body["address"]
+    assert reread["addressDetails"] == "بجوار المسجد"
+
+
+def test_plain_address_update_still_works_for_older_clients(client, db_session):
+    headers = _owner(client, db_session)
+    resp = _put(client, headers, {"address": "عنوان قديم فقط"})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["address"] == "عنوان قديم فقط"
+    assert body["addressCity"] is None
+    assert body["addressDetails"] is None
+
+
+def test_structured_address_rejects_overlong_parts(client, db_session):
+    headers = _owner(client, db_session)
+    resp = _put(client, headers, {"addressStreet": "ش" * 250})
+    assert resp.status_code == 422, resp.text
+
+
 # --------------------------------------------------------------------------- print settings
 
 

@@ -17,6 +17,15 @@ class BusinessSettings(Base):
     shop_phone = Column(String(30), nullable=True)
     shop_whatsapp = Column(String(30), nullable=True)
     address = Column(String(500), nullable=True)
+    # Structured address. `address` remains the materialised one-line value
+    # consumed by receipts, the public catalog and exports; these parts are the
+    # editable source of truth for the owner UI.
+    address_country = Column(String(100), nullable=True)
+    address_city = Column(String(100), nullable=True)
+    address_area = Column(String(100), nullable=True)
+    address_street = Column(String(200), nullable=True)
+    address_building = Column(String(50), nullable=True)
+    address_details = Column(String(500), nullable=True)
     logo_url = Column(String(500), nullable=True)
     google_maps_url = Column(String(1000), nullable=True)
     receipt_footer = Column(Text, nullable=True)
