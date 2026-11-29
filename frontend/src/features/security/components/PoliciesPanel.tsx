@@ -1,5 +1,6 @@
 import React from "react";
 import { Activity, AlertTriangle, Download, FileLock2, KeyRound, Lock, ShieldAlert } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -29,20 +30,21 @@ type BooleanPolicy = {
 };
 
 export default function PoliciesPanel({ settings, updateSetting }: PoliciesPanelProps) {
+  const { t } = useTranslation("owner");
   const booleanPolicies: BooleanPolicy[] = [
-    { key: "enforceStrongPasswords", title: "فرض كلمات مرور قوية", description: "منع كلمات المرور الضعيفة عند إنشاء أو تعديل الحسابات.", icon: KeyRound },
-    { key: "requireShiftForSales", title: "منع البيع بدون وردية", description: "لا يسمح للكاشير بإصدار فاتورة قبل فتح وردية.", icon: Lock },
-    { key: "lockClosedShiftEdits", title: "قفل تعديلات الورديات المغلقة", description: "حماية العمليات المالية بعد إغلاق الوردية.", icon: FileLock2 },
-    { key: "enableActivityLogs", title: "تسجيل العمليات الحساسة", description: "تسجيل الدخول، الحذف، الخصومات، التصدير، وتعديل الصلاحيات.", icon: Activity },
-    { key: "restrictExportsToManagers", title: "تقييد التصدير للإدارة", description: "السماح للمالك والمدير فقط بتصدير البيانات الحساسة.", icon: Download },
-    { key: "requireDiscountApproval", title: "اعتماد الخصومات الكبيرة", description: "إلزام موافقة المدير عند تجاوز حد الخصم المسموح.", icon: ShieldAlert },
+    { key: "enforceStrongPasswords", title: t("securityHub.policies.p1t"), description: t("securityHub.policies.p1d"), icon: KeyRound },
+    { key: "requireShiftForSales", title: t("securityHub.policies.p2t"), description: t("securityHub.policies.p2d"), icon: Lock },
+    { key: "lockClosedShiftEdits", title: t("securityHub.policies.p3t"), description: t("securityHub.policies.p3d"), icon: FileLock2 },
+    { key: "enableActivityLogs", title: t("securityHub.policies.p4t"), description: t("securityHub.policies.p4d"), icon: Activity },
+    { key: "restrictExportsToManagers", title: t("securityHub.policies.p5t"), description: t("securityHub.policies.p5d"), icon: Download },
+    { key: "requireDiscountApproval", title: t("securityHub.policies.p6t"), description: t("securityHub.policies.p6d"), icon: ShieldAlert },
   ];
 
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-      <Card className="rounded-3xl border border-line bg-raised p-6 shadow-sm   xl:col-span-2">
+      <Card className="rounded-3xl border border-line bg-raised p-6 shadow-sm xl:col-span-2">
         <h2 className="mb-5 text-xl font-black text-content">
-          سياسات الوصول والحماية
+          {t("securityHub.policies.title")}
         </h2>
         <div className="space-y-4">
           {booleanPolicies.map((policy) => {
@@ -50,10 +52,10 @@ export default function PoliciesPanel({ settings, updateSetting }: PoliciesPanel
             return (
               <div
                 key={policy.key}
-                className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-sunken p-4  dark:bg-raised/5"
+                className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-sunken p-4"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent shadow-sm border border-accent/10  ">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent shadow-sm border border-accent/10">
                     <Icon size={20} />
                   </div>
                   <div className="min-w-0">
@@ -77,14 +79,14 @@ export default function PoliciesPanel({ settings, updateSetting }: PoliciesPanel
         </div>
       </Card>
 
-      <Card className="rounded-3xl border border-line bg-raised p-6 shadow-sm  ">
+      <Card className="rounded-3xl border border-line bg-raised p-6 shadow-sm">
         <h2 className="mb-5 text-xl font-black text-content">
-          إعدادات الجلسات
+          {t("securityHub.policies.sessionsTitle")}
         </h2>
         <div className="space-y-5">
           <label className="block space-y-2">
             <span className="text-xs font-black text-content-secondary">
-              مدة انتهاء الجلسة بالدقائق
+              {t("securityHub.policies.sessionTimeout")}
             </span>
             <Input
               type="number"
@@ -98,7 +100,7 @@ export default function PoliciesPanel({ settings, updateSetting }: PoliciesPanel
           </label>
           <label className="block space-y-2">
             <span className="text-xs font-black text-content-secondary">
-              أقصى محاولات دخول فاشلة
+              {t("securityHub.policies.maxFailed")}
             </span>
             <Input
               type="number"
@@ -110,14 +112,13 @@ export default function PoliciesPanel({ settings, updateSetting }: PoliciesPanel
               className="h-11 bg-sunken border-line focus:bg-raised"
             />
           </label>
-          <div className="rounded-2xl bg-warning-soft p-4 text-warning border border-warning/20 dark:bg-warning-soft0/10 ">
+          <div className="rounded-2xl bg-warning-soft p-4 text-warning border border-warning/20">
             <div className="mb-2 flex items-center gap-2">
               <AlertTriangle size={18} />
-              <p className="text-sm font-black">تنبيه</p>
+              <p className="text-sm font-black">{t("securityHub.policies.warningTitle")}</p>
             </div>
             <p className="text-xs font-bold leading-6">
-              إذا لم تكن endpoints الخاصة بسياسات الأمان مفعلة في الباك إند،
-              سيتم عرض القيم محليًا فقط لحين إضافة API.
+              {t("securityHub.policies.warningDesc")}
             </p>
           </div>
         </div>

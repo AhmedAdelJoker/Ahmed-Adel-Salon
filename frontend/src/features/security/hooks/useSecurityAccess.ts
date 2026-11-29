@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { toast } from "react-hot-toast";
+import { useTranslation } from "react-i18next";
 import api from "@/services/api";
 import {
   SECURITY_SETTINGS_STORAGE_KEY,
@@ -15,35 +16,62 @@ import {
   riskKeywords,
 } from "@/features/security/utils";
 
+export type SecuritySuggestion = {
+  id?: number | string;
+  action?: string;
+  entity_type?: string;
+  description?: string;
+  user_name?: string | null;
+  created_at?: string | null;
+};
+
 export function useSecurityAccess() {
+  const { t } = useTranslation("owner");
   const [usersLoading, setUsersLoading] = useState(true);
   const [logsLoading, setLogsLoading] = useState(true);
   const [sessionsLoading, setSessionsLoading] = useState(true);
   const [settingsLoading, setSettingsLoading] = useState(true);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [users, setUsers] = useState<any[]>([]);
   const [logs, setLogs] = useState<any[]>([]);
   const [sessions, setSessions] = useState<any[]>([]);
+  const [suggestions, setSuggestions] = useState<SecuritySuggestion[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState("overview");
   const [settings, setSettings] = useState(() => readStoredSecuritySettings());
   const [syncStatus, setSyncStatus] = useState(DEFAULT_SECURITY_SYNC_STATUS);
+  const [dirty, setDirty] = useState(false);
+  const initialSettingsRef = useRef<string>(
+    (() => {
+      try {
+        return JSON.stringify(settings);
+      } catch {
+        return "";
+      }
+    })(),
+  );
 
-  const tabs = [
-    { id: "overview", label: "نظرة عامة", icon: "Shield" },
-    { id: "users", label: "المستخدمين والأدوار", icon: "Users" },
-    { id: "policies", label: "سياسات الوصول", icon: "Lock" },
-    { id: "activity", label: "سجل العمليات الحساسة", icon: "Activity" },
-  ];
+  const tabs = useMemo(
+    () => [
+      { id: "overview", label: t("securityHub.tabs.overview"), icon: "Shield" },
+      { id: "users", label: t("securityHub.tabs.users"), icon: "Users" },
+      { id: "policies", label: t("securityHub.tabs.policies"), icon: "Lock" },
+      { id: "activity", label: t("securityHub.tabs.activity"), icon: "Activity" },
+      { id: "suggestions", label: t("securityHub.tabs.suggestions"), icon: "Lightbulb" },
+    ],
+    [t],
+  );
 
   const updateSetting = useCallback((key: string, value: any) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
+    setDirty(true);
   }, []);
 
   const exportSecurityReport = useCallback(() => {
-    toast.success("جاري تصدير تقرير الأمان بصيغة CSV تلقائياً...");
+    toast.success(t("securityHub.exporting"));
     try {
       const headers = ["ID", "Action", "Description", "Entity Type", "Date"];
       const rows = logs.map((log) => [
@@ -64,9 +92,9 @@ export function useSecurityAccess() {
       link.click();
       document.body.removeChild(link);
     } catch (_err) {
-      toast.error("فشل استخراج ملف التقرير.");
+      toast.error(t("securityHub.exportFailed"));
     }
-  }, [logs]);
+  }, [logs, t]);
 
   const saveSettings = useCallback(async () => {
     setSaving(true);
@@ -74,16 +102,22 @@ export function useSecurityAccess() {
       localStorage.setItem(SECURITY_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
       const res = await captureRequest(api.put("/security/settings", settings));
       if (res.ok) {
-        toast.success("تم حفظ وتطبيق سياسات الأمان بنجاح على الخادم.");
+        toast.success(t("securityHub.saveSuccessServer"));
       } else {
-        toast.success("تم الحفظ محلياً بنجاح (الخادم قيد التحديث).");
+        toast.success(t("securityHub.saveSuccessLocal"));
       }
     } catch (_error) {
-      toast.error("حدث خطأ أثناء محاولة حفظ الإعدادات.");
+      toast.error(t("securityHub.saveError"));
     } finally {
+      setDirty(false);
+      try {
+        initialSettingsRef.current = JSON.stringify(settings);
+      } catch {
+        initialSettingsRef.current = "";
+      }
       setSaving(false);
     }
-  }, [settings]);
+  }, [settings, t]);
 
   const metrics = useMemo(() => {
     const activeU = users.filter((u) => u.is_active !== false).length;
@@ -152,7 +186,14 @@ export function useSecurityAccess() {
         const res = await captureRequest(api.get("/security/settings"));
         const serverSettings = res.ok ? res.response?.data : null;
         if (serverSettings && typeof serverSettings === "object") {
-          setSettings(sanitizeSecuritySettings(serverSettings));
+          const next = sanitizeSecuritySettings(serverSettings);
+          setSettings(next);
+          try {
+            initialSettingsRef.current = JSON.stringify(next);
+          } catch {
+            initialSettingsRef.current = "";
+          }
+          setDirty(false);
         }
         return res;
       } finally {
@@ -160,12 +201,28 @@ export function useSecurityAccess() {
       }
     };
 
+    const fetchSuggestions = async () => {
+      try {
+        setSuggestionsLoading(true);
+        const res = await captureRequest(
+          api.get("/activity-logs", {
+            params: { action: "suggestion", page: 1, page_size: 20 },
+          }),
+        );
+        setSuggestions(res.ok ? asArray(res.response) : []);
+        return res;
+      } finally {
+        setSuggestionsLoading(false);
+      }
+    };
+
     try {
-      const [usersRes, logsRes, sessionsRes, settingsRes] = await Promise.all([
+      const [usersRes, logsRes, sessionsRes, settingsRes, suggestionsRes] = await Promise.all([
         fetchUsers(),
         fetchLogs(),
         fetchSessions(),
         fetchSettings(),
+        fetchSuggestions(),
       ]);
 
       let lastMessage = "";
@@ -173,15 +230,17 @@ export function useSecurityAccess() {
         const statusCode = (settingsRes.error as any)?.response?.status;
         lastMessage =
           statusCode === 404
-            ? "سياسات الأمان تُعرض من النسخة المحلية مؤقتًا حتى يجهز endpoint أو يعاد تحميل الخادم."
-            : "تعذر الوصول إلى خادم سياسات الأمان، لذلك يتم استخدام آخر نسخة محلية محفوظة.";
+            ? t("securityHub.sync.settingsLocal404")
+            : t("securityHub.sync.settingsLocal");
       } else if (!sessionsRes.ok) {
         lastMessage =
           (sessionsRes.error as any)?.response?.status === 404
-            ? "معلومات الجلسات غير متاحة حاليًا من الخادم، لذلك يظهر الملخص بدون تفاصيل الجلسات."
-            : "تعذر تحميل الجلسات الحالية من الخادم، وقد تكون أرقام الجلسات تقريبية.";
+            ? t("securityHub.sync.sessions404")
+            : t("securityHub.sync.sessionsError");
       } else if (!usersRes.ok || !logsRes.ok) {
-        lastMessage = "تم تحميل مركز الأمان جزئيًا، لكن بعض بيانات المستخدمين أو السجلات لم تصل من الخادم.";
+        lastMessage = t("securityHub.sync.partial");
+      } else if (!suggestionsRes.ok) {
+        lastMessage = t("securityHub.sync.suggestionsError");
       }
 
       setSyncStatus({
@@ -193,28 +252,57 @@ export function useSecurityAccess() {
       });
     } catch (_error) {
       console.error("Security data load error:", _error);
-      toast.error("تعذر تحميل بيانات الأمان والوصول");
+      toast.error(t("securityHub.loadError"));
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadSecurityData();
   }, [loadSecurityData]);
 
-  const loading = usersLoading && logsLoading && sessionsLoading && settingsLoading;
+  const addSuggestion = useCallback(
+    async (category: string, message: string) => {
+      const trimmed = message.trim();
+      if (!trimmed) return false;
+      try {
+        const res = await api.post("/activity-logs/suggestions", {
+          category,
+          message: trimmed,
+        });
+        const row = res?.data;
+        if (row) {
+          setSuggestions((prev) => [row, ...prev].slice(0, 20));
+        } else {
+          await loadSecurityData({ background: true });
+        }
+        toast.success(t("securityHub.suggestions.saved"));
+        return true;
+      } catch (_err) {
+        toast.error(t("securityHub.suggestions.saveError"));
+        return false;
+      }
+    },
+    [loadSecurityData, t],
+  );
+
+  const loading =
+    usersLoading && logsLoading && sessionsLoading && settingsLoading && suggestionsLoading;
 
   return {
     usersLoading,
     logsLoading,
     sessionsLoading,
     settingsLoading,
+    suggestionsLoading,
     refreshing,
     saving,
+    dirty,
     users,
     logs,
     sessions,
+    suggestions,
     searchTerm,
     setSearchTerm,
     activeTab,
@@ -226,6 +314,7 @@ export function useSecurityAccess() {
     updateSetting,
     exportSecurityReport,
     saveSettings,
+    addSuggestion,
     metrics,
     filteredUsers,
     loadSecurityData,

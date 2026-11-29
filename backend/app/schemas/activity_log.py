@@ -1,5 +1,6 @@
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ActivityLogRead(BaseModel):
@@ -19,3 +20,15 @@ class PaginatedActivityLogsRead(BaseModel):
     page: int = 1
     page_size: int = 20
     total_pages: int = 1
+
+
+class SuggestionCreate(BaseModel):
+    """An owner/manager suggestion submitted from the security hub.
+
+    Stored as an activity log (`action="suggestion"`) so it lands in the same
+    append-only audit trail the security hub already reads — no new table, no
+    new migration.
+    """
+
+    category: str = Field(min_length=1, max_length=40)
+    message: str = Field(min_length=3, max_length=2000)

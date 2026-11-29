@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, require_cashier_manager_owner
 from app.models.user import User
-from app.schemas.activity_log import PaginatedActivityLogsRead
+from app.schemas.activity_log import PaginatedActivityLogsRead, SuggestionCreate
 from app.services.activity_log_service import list_activity_logs
+from app.services.activity_service import log_activity
 
 router = APIRouter(prefix="/activity-logs", tags=["Activity Logs"])
 
@@ -67,4 +68,35 @@ def get_activity_logs(
         "page": data["page"],
         "page_size": data["page_size"],
         "total_pages": data["total_pages"],
+    }
+
+
+@router.post("/suggestions", status_code=201)
+def create_suggestion(
+    payload: SuggestionCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """Record a suggestion/feedback note from the security hub.
+
+    Suggestions are audit-log entries (`action="suggestion"`, `entity_type="suggestion"`)
+    so they inherit the append-only trail and the existing GET filter
+    (`?action=suggestion`) — no separate storage to keep in sync.
+    """
+    description = f"[{payload.category}] {payload.message}"
+    log = log_activity(
+        db,
+        user_id=getattr(current_user, "id", None),
+        action="suggestion",
+        entity_type="suggestion",
+        description=description,
+    )
+    return {
+        "id": log.id,
+        "user_id": log.user_id,
+        "user_name": current_user.full_name if current_user else None,
+        "action": "suggestion",
+        "entity_type": "suggestion",
+        "description": description,
+        "created_at": log.created_at,
     }

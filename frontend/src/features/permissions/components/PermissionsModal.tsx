@@ -1,4 +1,5 @@
 import { Shield, User, Phone, Lock, Award, Save } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -40,6 +41,7 @@ export default function PermissionsModal({
   loading,
   onSubmit,
 }: Props) {
+  const { t } = useTranslation("owner");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -52,10 +54,10 @@ export default function PermissionsModal({
               <div className="w-12 h-12 bg-accent rounded-xl flex items-center justify-center text-white shadow-lg">
                 <Shield size={24} />
               </div>
-              {editingUser ? "تحديث الهوية الأمنية" : "إصدار اعتماد أمني"}
+              {editingUser ? t("securityHub.permissions.modalEditTitle") : t("securityHub.permissions.modalCreateTitle")}
             </DialogTitle>
             <DialogDescription className="text-sm font-medium text-white/50">
-              تخصيص مستويات الوصول الرقمي وضمان النزاهة الإدارية للمنظومة
+              {t("securityHub.permissions.modalDesc")}
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -63,7 +65,7 @@ export default function PermissionsModal({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-3">
               <label className="text-[10px] font-black text-content-secondary ms-1">
-                الاسم القانوني الموثق
+                {t("securityHub.permissions.fullName")}
               </label>
               <div className="relative group">
                 <User
@@ -74,13 +76,13 @@ export default function PermissionsModal({
                   className="h-14 rounded-xl pe-12 font-bold bg-sunken border-line text-content focus:bg-white text-base"
                   value={formData.fullName || ""}
                   onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                  placeholder="الاسم الثلاثي أو الرباعي..."
+                  placeholder={t("securityHub.permissions.fullNamePh")}
                 />
               </div>
             </div>
             <div className="space-y-3">
               <label className="text-[10px] font-black text-content-secondary ms-1">
-                قناة التواصل الرسمية
+                {t("securityHub.permissions.phone")}
               </label>
               <div className="relative group">
                 <Phone
@@ -100,7 +102,7 @@ export default function PermissionsModal({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-3">
               <label className="text-[10px] font-black text-content-secondary ms-1">
-                معرف الدخول (Username)
+                {t("securityHub.permissions.username")}
               </label>
               <div className="relative group">
                 <Lock
@@ -117,7 +119,7 @@ export default function PermissionsModal({
             </div>
             <div className="space-y-3">
               <label className="text-[10px] font-black text-content-secondary ms-1">
-                كلمة المرور (Encrypted)
+                {t("securityHub.permissions.password")}
               </label>
               <div className="relative group">
                 <Shield
@@ -126,7 +128,7 @@ export default function PermissionsModal({
                 />
                 <Input
                   type="password"
-                  placeholder={editingUser ? "••••••••••••" : "أدخل كلمة مرور قوية..."}
+                  placeholder={editingUser ? t("securityHub.permissions.passwordEditPh") : t("securityHub.permissions.passwordCreatePh")}
                   className="h-14 rounded-xl pe-12 font-black bg-sunken border-line text-content focus:bg-white text-lg tracking-tighter"
                   value={formData.password || ""}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -137,28 +139,28 @@ export default function PermissionsModal({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-3">
               <label className="text-[10px] font-black text-content-secondary ms-1">
-                رتبة الوصول (Security Role)
+                {t("securityHub.permissions.role")}
               </label>
               <Select
                 value={formData.role || ""}
                 onValueChange={(val) => setFormData({ ...formData, role: val })}
               >
                 <SelectTrigger className="h-14 rounded-xl bg-sunken border-line font-black text-xs uppercase focus:bg-white">
-                  <SelectValue placeholder="تحديد الدور..." />
+                  <SelectValue placeholder={t("securityHub.permissions.rolePlaceholder")} />
                 </SelectTrigger>
                 <SelectContent className="rounded-xl border-line bg-raised shadow-premium">
                   <SelectItem value="BARBER" className="font-bold">
-                    حلاق معتمد (Barber)
+                    {t("securityHub.permissions.roleBarber")}
                   </SelectItem>
                   <SelectItem value="CASHIER" className="font-bold">
-                    كاشير تشغيلي (Cashier)
+                    {t("securityHub.permissions.roleCashier")}
                   </SelectItem>
                   <SelectItem value="MANAGER" className="font-bold">
-                    مدير نظام (Manager)
+                    {t("securityHub.permissions.roleManager")}
                   </SelectItem>
                   {formData.role === "OWNER" && (
                     <SelectItem value="OWNER" className="font-black text-accent">
-                      المالك المؤسس (Owner)
+                      {t("securityHub.permissions.roleOwner")}
                     </SelectItem>
                   )}
                 </SelectContent>
@@ -166,7 +168,7 @@ export default function PermissionsModal({
             </div>
             <div className="space-y-3">
               <label className="text-[10px] font-black text-content-secondary ms-1">
-                التخصص الاستراتيجي
+                {t("securityHub.permissions.specialty")}
               </label>
               <div className="relative group">
                 <Award
@@ -177,7 +179,7 @@ export default function PermissionsModal({
                   className="h-14 rounded-xl pe-12 font-bold bg-sunken border-line text-content focus:bg-white text-base"
                   value={formData.specialty || ""}
                   onChange={(e) => setFormData({ ...formData, specialty: e.target.value })}
-                  placeholder="المهارة الفنية الأساسية..."
+                  placeholder={t("securityHub.permissions.specialtyPh")}
                 />
               </div>
             </div>
@@ -190,7 +192,7 @@ export default function PermissionsModal({
             onClick={() => onOpenChange(false)}
             className="flex-1 rounded-xl font-black h-14"
           >
-            إلغاء الأمر
+            {t("securityHub.permissions.cancel")}
           </Button>
           <Button
             disabled={isActionLoading}
@@ -199,7 +201,7 @@ export default function PermissionsModal({
             className="flex-[2] rounded-xl font-black text-lg h-14 shadow-lg shadow-accent/20"
           >
             <Save size={20} className="ms-2" />
-            {editingUser ? "اعتماد التعديلات الأمنية" : "إصدار الاعتماد الرقمي"}
+            {editingUser ? t("securityHub.permissions.saveEdit") : t("securityHub.permissions.saveCreate")}
           </Button>
         </DialogFooter>
       </DialogContent>

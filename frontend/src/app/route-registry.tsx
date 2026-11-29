@@ -181,9 +181,6 @@ const ActivityLogs = lazy(() => import("@/pages/common/ActivityLogs"));
 const OwnerDashboard = lazy(() => import("@/pages/owner/ReportsDashboard"));
 const HRManagement = lazy(() => import("@/pages/manager/HRManagement"));
 const EmployeeArchive = lazy(() => import("@/pages/manager/EmployeeArchive"));
-const PermissionsManagement = lazy(
-  () => import("@/pages/owner/PermissionsManagement"),
-);
 const FinancialReports = lazy(() => import("@/pages/owner/FinancialReports"));
 const EmployeeReports = lazy(() => import("@/pages/owner/EmployeeReports"));
 const FinancialRules = lazy(() => import("@/pages/owner/FinancialRules"));
@@ -783,32 +780,25 @@ export const APP_ROUTES: readonly AppRoute[] = [
     // Only reachable from the "نظام الولاء" tab in /owner/settings.
   },
   {
-    path: "/owner/permissions",
-    component: PermissionsManagement,
-    roles: ROLES.OWNER,
-    title: "صلاحيات الوصول",
+    path: "/owner/security-access",
+    component: SecurityAccess,
+    roles: [...ROLES.MANAGEMENT, "CASHIER", "ACCOUNTANT"],
+    title: "مركز الأمان والصلاحيات",
+    embeddedIn: "/owner/settings",
     nav: {
-      label: "صلاحيات الوصول",
+      label: "مركز الأمان والصلاحيات",
       icon: ShieldCheck,
       group: "system",
       order: 6,
+      quick: true,
       roles: ["OWNER", "ADMIN"],
     },
   },
   {
-    path: "/owner/security-access",
-    component: SecurityAccess,
-    roles: [...ROLES.MANAGEMENT, "CASHIER", "ACCOUNTANT"],
-    title: "الأمان والوصول",
-    embeddedIn: "/owner/settings",
-    nav: {
-      label: "الأمان والوصول",
-      icon: ShieldCheck,
-      group: "system",
-      order: 7,
-      quick: true,
-      roles: ["OWNER", "ADMIN"],
-    },
+    path: "/owner/permissions",
+    redirectTo: "/owner/security-access",
+    roles: ROLES.OWNER,
+    title: "صلاحيات الوصول",
   },
   {
     path: "/owner/alerts",

@@ -1,4 +1,5 @@
 import { Activity, CheckCircle2, Clock, Download, FileLock2, KeyRound, Lock, ShieldAlert } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { riskKeywords, formatDate } from "@/features/security/utils";
@@ -35,6 +36,7 @@ export interface OverviewPanelProps {
 }
 
 export default function OverviewPanel({ settings, logs, sessions }: OverviewPanelProps) {
+  const { t } = useTranslation("owner");
   const lastSensitive = logs.find((log) =>
     riskKeywords.test(`${String(log?.action ?? "")} ${String(log?.description ?? "")}`),
   );
@@ -45,48 +47,28 @@ export default function OverviewPanel({ settings, logs, sessions }: OverviewPane
         <div className="mb-6 flex items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-black text-content">
-              حالة الحماية العامة
+              {t("securityHub.overview.title")}
             </h2>
             <p className="mt-1 text-xs font-bold text-content-secondary">
-              ملخص سريع لأهم قواعد حماية النظام.
+              {t("securityHub.overview.desc")}
             </p>
           </div>
           <Badge variant="success" className="rounded-2xl px-4 py-2">
-            مفعل
+            {t("securityHub.overview.enabled")}
           </Badge>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <StatusRow
-            icon={KeyRound}
-            title="كلمات مرور قوية"
-            enabled={settings.enforceStrongPasswords}
-          />
+          <StatusRow icon={KeyRound} title={t("securityHub.overview.strongPw")} enabled={settings.enforceStrongPasswords} />
           <StatusRow
             icon={Clock}
-            title="انتهاء الجلسة تلقائيًا"
+            title={t("securityHub.overview.autoSession")}
             enabled={Number(settings.sessionTimeoutMinutes) > 0}
-            note={`${settings.sessionTimeoutMinutes} دقيقة`}
+            note={t("securityHub.overview.minutes", { count: settings.sessionTimeoutMinutes })}
           />
-          <StatusRow
-            icon={Lock}
-            title="منع البيع بدون وردية"
-            enabled={settings.requireShiftForSales}
-          />
-          <StatusRow
-            icon={FileLock2}
-            title="قفل تعديل الورديات المغلقة"
-            enabled={settings.lockClosedShiftEdits}
-          />
-          <StatusRow
-            icon={Activity}
-            title="تسجيل العمليات الحساسة"
-            enabled={settings.enableActivityLogs}
-          />
-          <StatusRow
-            icon={Download}
-            title="تقييد التصدير للإدارة"
-            enabled={settings.restrictExportsToManagers}
-          />
+          <StatusRow icon={Lock} title={t("securityHub.overview.requireShift")} enabled={settings.requireShiftForSales} />
+          <StatusRow icon={FileLock2} title={t("securityHub.overview.lockClosed")} enabled={settings.lockClosedShiftEdits} />
+          <StatusRow icon={Activity} title={t("securityHub.overview.activityLogs")} enabled={settings.enableActivityLogs} />
+          <StatusRow icon={Download} title={t("securityHub.overview.restrictExports")} enabled={settings.restrictExportsToManagers} />
         </div>
       </Card>
 
@@ -94,16 +76,16 @@ export default function OverviewPanel({ settings, logs, sessions }: OverviewPane
         <div className="mb-5 flex items-center gap-3">
           <ShieldAlert className="text-warning" />
           <h2 className="text-lg font-black text-content">
-            آخر تنبيه حساس
+            {t("securityHub.overview.lastAlert")}
           </h2>
         </div>
         {lastSensitive ? (
           <div className="space-y-3">
             <Badge variant="warning" className="rounded-xl px-3 py-1">
-              {lastSensitive.action || "عملية حساسة"}
+              {lastSensitive.action || t("securityHub.activity.fallbackAction")}
             </Badge>
             <p className="text-sm font-bold text-content">
-              {lastSensitive.description || "لا يوجد وصف تفصيلي"}
+              {lastSensitive.description || t("securityHub.activity.fallbackDesc")}
             </p>
             <p className="text-xs font-bold text-content-secondary">
               {formatDate((lastSensitive.created_at || lastSensitive.createdAt) as string | null | undefined)}
@@ -113,13 +95,13 @@ export default function OverviewPanel({ settings, logs, sessions }: OverviewPane
           <div className="rounded-2xl bg-success-soft p-5 text-center border border-success/20">
             <CheckCircle2 className="mx-auto mb-3 text-success" />
             <p className="text-sm font-black text-success">
-              لا توجد تنبيهات حساسة حديثة
+              {t("securityHub.overview.noAlerts")}
             </p>
           </div>
         )}
         <div className="mt-6 rounded-2xl border border-line bg-sunken p-4">
           <p className="mb-2 text-xs font-black text-content-secondary">
-            الجلسات الحالية
+            {t("securityHub.overview.currentSessions")}
           </p>
           <p className="text-2xl font-black text-content">
             {sessions.length || "---"}

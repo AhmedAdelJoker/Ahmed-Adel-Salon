@@ -1,6 +1,7 @@
 import { Search, Shield, Edit3, Power, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { TableCard } from "@/components/shared/TableCard";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import type { ManagedUser } from "@/types/employee";
@@ -26,48 +27,45 @@ export default function PermissionsMatrix({
   onToggle,
   onDelete,
 }: Props) {
+  const { t } = useTranslation("owner");
   return (
-    <Card className="rounded-premium overflow-hidden border-line/60 bg-raised shadow-soft transition-all hover:shadow-premium">
-      <div className="p-8 border-b border-line/40 flex flex-col md:flex-row items-center justify-between gap-8 bg-sunken/30">
-        <div className="space-y-1">
-          <h2 className="text-2xl font-black text-content uppercase tracking-tight leading-none">
-            مصفوفة الهويات والوصول
-          </h2>
-          <p className="text-sm font-medium text-content-secondary">
-            الرقابة الكاملة على الكوادر الفنية والإدارية المعتمدة في النظام
-          </p>
-        </div>
+    <TableCard
+      title={t("securityHub.permissions.matrixTitle")}
+      description={t("securityHub.permissions.matrixDesc")}
+      count={filteredUsers.length}
+      tools={
         <div className="relative w-full md:w-96 group">
           <Search
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-content-secondary group-focus-within:text-accent transition-colors"
+            className="absolute end-4 top-1/2 -translate-y-1/2 text-content-secondary group-focus-within:text-accent transition-colors"
             size={18}
           />
           <Input
-            placeholder="البحث الذكي بالهوية، الاسم أو المسمى الوظيفي..."
-            className="h-12 rounded-xl pe-12 bg-white border-line text-base font-medium shadow-none focus:border-accent"
+            placeholder={t("securityHub.permissions.searchPlaceholder")}
+            className="h-11 rounded-xl pe-11 bg-raised border-line text-sm font-medium shadow-none focus:border-accent"
             value={searchTerm || ""}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-      </div>
+      }
+    >
       <div className="overflow-x-auto custom-scrollbar">
         <table className="w-full text-right">
           <thead>
             <tr className="border-b border-line bg-sunken/50">
-              <th className="px-8 py-5 text-[10px] font-black text-content-secondary">
-                المسؤول المعتمد
+              <th className="px-6 py-4 text-[11px] font-black text-content-secondary">
+                {t("securityHub.permissions.colUser")}
               </th>
-              <th className="px-8 py-5 text-[10px] font-black text-content-secondary">
-                اسم الدخول
+              <th className="px-6 py-4 text-[11px] font-black text-content-secondary">
+                {t("securityHub.permissions.colUsername")}
               </th>
-              <th className="px-8 py-5 text-[10px] font-black text-content-secondary text-center">
-                المستوى الأمني
+              <th className="px-6 py-4 text-center text-[11px] font-black text-content-secondary">
+                {t("securityHub.permissions.colLevel")}
               </th>
-              <th className="px-8 py-5 text-[10px] font-black text-content-secondary text-center">
-                حالة الحساب
+              <th className="px-6 py-4 text-center text-[11px] font-black text-content-secondary">
+                {t("securityHub.permissions.colStatus")}
               </th>
-              <th className="px-8 py-5 text-center text-[10px] font-black text-content-secondary">
-                الإجراءات
+              <th className="px-6 py-4 text-center text-[11px] font-black text-content-secondary">
+                {t("securityHub.permissions.colActions")}
               </th>
             </tr>
           </thead>
@@ -84,7 +82,7 @@ export default function PermissionsMatrix({
                         {user.fullName}
                       </div>
                       <div className="text-[10px] font-bold text-content-secondary">
-                        معرف: #SEC-{user.id}
+                        {t("securityHub.permissions.idPrefix")}: #SEC-{user.id}
                       </div>
                     </div>
                   </div>
@@ -111,7 +109,7 @@ export default function PermissionsMatrix({
                     variant={user.status === "ACTIVE" ? "success" : "danger"}
                     className="h-6 px-4 font-black text-[9px]"
                   >
-                    {user.status === "ACTIVE" ? "نشط آمن" : "معلق إدارياً"}
+                    {user.status === "ACTIVE" ? t("securityHub.permissions.active") : t("securityHub.permissions.suspendedStatus")}
                   </Badge>
                 </td>
                 <td className="px-8 py-5">
@@ -123,7 +121,7 @@ export default function PermissionsMatrix({
                       disabled={loading}
                       onClick={() => onEdit(user)}
                       className="h-10 w-10 rounded-xl border border-line group-hover:border-accent/20 transition-all shadow-sm"
-                      title="تحديث بيانات الصلاحيات"
+                      title={t("securityHub.permissions.edit")}
                     >
                       <Edit3 size={18} strokeWidth={2} />
                     </Button>
@@ -136,8 +134,8 @@ export default function PermissionsMatrix({
                       className={`h-10 w-10 rounded-xl transition-all ${user.status === "ACTIVE" ? "text-content-secondary hover:text-warning hover:bg-warning-soft" : "text-success hover:bg-success-soft"}`}
                       title={
                         user.status === "ACTIVE"
-                          ? "تعليق الصلاحيات الأمنية"
-                          : "استعادة الوصول الفوري"
+                          ? t("securityHub.permissions.suspend")
+                          : t("securityHub.permissions.restore")
                       }
                     >
                       <Power size={18} strokeWidth={2.5} />
@@ -149,7 +147,7 @@ export default function PermissionsMatrix({
                         size="icon"
                         onClick={() => onDelete(user.id)}
                         className="h-10 w-10 rounded-xl text-danger/40 hover:text-danger hover:bg-danger-soft transition-all"
-                        title="سحب الصلاحيات نهائياً"
+                        title={t("securityHub.permissions.revoke")}
                       >
                         <Trash2 size={18} strokeWidth={2} />
                       </Button>
@@ -164,10 +162,10 @@ export default function PermissionsMatrix({
                   <div className="flex flex-col items-center gap-4">
                     <Shield size={80} strokeWidth={1} className="text-content-secondary" />
                     <h4 className="text-2xl font-black text-content uppercase tracking-tight">
-                      لا يوجد هويات موثقة
+                      {t("securityHub.permissions.emptyTitle")}
                     </h4>
                     <p className="text-sm font-medium">
-                      لم يتم رصد أي مستخدمين مسجلين في مصفوفة الوصول الحالية
+                      {t("securityHub.permissions.emptyDesc")}
                     </p>
                   </div>
                 </td>
@@ -176,6 +174,6 @@ export default function PermissionsMatrix({
           </tbody>
         </table>
       </div>
-    </Card>
+    </TableCard>
   );
 }
