@@ -87,7 +87,7 @@ export interface EmployeeRecord {
 }
 
 /**
- * Managed user row (moved from pages/owner/PermissionsManagement.tsx).
+ * Managed user row (used by the security hub permissions matrix).
  */
 export interface ManagedUser {
   id: string | number;
