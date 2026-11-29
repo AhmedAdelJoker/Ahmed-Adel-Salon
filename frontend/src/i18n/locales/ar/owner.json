@@ -3939,6 +3939,7 @@
     "saved": "تم حفظ بيانات المنشأة بنجاح",
     "conflictFallback": "تم تعديل الإعدادات من مستخدم آخر",
     "conflictToast": "تعارض في الحفظ — الإعدادات تغيّرت من مستخدم آخر",
+    "mergeSafe": "دمج آمن",
     "saveFailedFallback": "فشل حفظ بيانات المنشأة",
     "published": "تم نشر الموقع العام بنجاح",
     "publishFailed": "فشل نشر الموقع العام",
@@ -3968,6 +3969,9 @@
     "unsavedBadge": "غير محفوظ",
     "save": "حفظ",
     "fetchLatest": "جلب أحدث نسخة",
+    "conflictCompare": "مقارنة بنسخة الخادم",
+    "conflictUseServer": "استخدام نسخة الخادم (تجاهل تعديلاتي)",
+    "conflictKeepMine": "الاحتفاظ بمسودتي",
     "saveFailedOne": "تعذر الحفظ",
     "saveFailedMany": "تعذر الحفظ — {{count}} أخطاء من الخادم",
     "logoAlt": "شعار المنشأة",
@@ -4160,6 +4164,8 @@
     }
   },
   "website": {
+    "jumpToSection": "الانتقال إلى قسم",
+    "advancedOptions": "خيارات متقدمة",
     "tabContent": "المحتوى",
     "tabContentDesc": "العنوان الرئيسي، وصف الصفحة، وقسم من نحن.",
     "tabSections": "الأقسام",

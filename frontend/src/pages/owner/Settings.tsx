@@ -15,6 +15,7 @@ import {
   Trophy,
   Settings as SettingsIcon,
   Globe,
+  GitMerge,
   Activity,
   Clock,
   Scissors,
@@ -148,6 +149,25 @@ const SHOP_FIELD_KEYS: ShopField[] = [
   "logo_url",
 ];
 
+/**
+ * Shop fields that participate in the server-side safe merge. Keys are the
+ * persisted (snake_case) names used by the backend merge contract.
+ */
+const SHOP_MERGE_BASE_FIELDS: ShopField[] = [
+  "salon_name",
+  "legal_name",
+  "tax_id",
+  "business_email",
+  "shop_phone",
+  "shop_whatsapp",
+  "address",
+  "logo_url",
+  "google_maps_url",
+  "receipt_footer",
+  "currency",
+  "tax_rate",
+];
+
 const SETTINGS_TABS = [
   { id: "shop", key: "settings.tabShop", icon: Store },
   { id: "hours", key: "settings.tabHours", icon: Clock },
@@ -208,6 +228,7 @@ const Settings = () => {
   const [receiptPreviewMode, setReceiptPreviewMode] = useState<"digital" | "thermal">("digital");
   const [thermalWidth, setThermalWidth] = useState<58 | 80>(80);
   const [shopConflictServer, setShopConflictServer] = useState<Record<string, string> | null>(null);
+  const [shopConflictFields, setShopConflictFields] = useState<Array<{ field: string; base: unknown; server: unknown; incoming: unknown }>>([]);
   const [sharedSettings, setSharedSettings] = useState<unknown>(null);
   const shopFormRef = useRef<HTMLFormElement>(null);
   const reducedMotion = useReducedMotion();
@@ -392,13 +413,14 @@ const Settings = () => {
   );
 
   const requestTab = useCallback(
-    (tab: string) => {
-      if (tab === activeTab) return;
+    (tab: string): boolean => {
+      if (tab === activeTab) return true;
       if (anyDirty) {
         setPendingTab(tab);
-        return;
+        return false;
       }
       commitTab(tab);
+      return true;
     },
     [activeTab, anyDirty, commitTab],
   );
@@ -454,9 +476,10 @@ const Settings = () => {
       nextIndex = (index - 1 + visibleTabs.length) % visibleTabs.length;
     }
     const nextTab = visibleTabs[nextIndex];
-    requestTab(nextTab.id);
+    const moved = requestTab(nextTab.id);
+    const focusTab = moved ? nextTab.id : activeTab;
     const node = tabListRef.current?.querySelector<HTMLButtonElement>(
-      `#settings-tab-${nextTab.id}`,
+      `#settings-tab-${focusTab}`,
     );
     node?.focus();
   };
@@ -484,7 +507,19 @@ const Settings = () => {
     return errors;
   }, [shopSettings, t]);
 
-  const handleShopSubmit = async (e?: React.FormEvent) => {
+  const buildConflictBaseValues = (): Record<string, unknown> => {
+    const base: Record<string, unknown> = {};
+    const initial = (shopInitial ?? {}) as Record<string, string>;
+    const numericFields: ShopField[] = ["tax_rate"];
+    for (const field of SHOP_MERGE_BASE_FIELDS) {
+      const value = initial[field];
+      if (value === undefined || value === null) continue;
+      base[field] = numericFields.includes(field) ? Number(value) || 0 : value;
+    }
+    return base;
+  };
+
+  const handleShopSubmit = async (e?: React.FormEvent, opts?: { merge?: boolean }) => {
     if (e) e.preventDefault();
     if (!settingsReady) {
       toast.error(ot("settings.notLoaded"));
@@ -506,6 +541,7 @@ const Settings = () => {
     setShopSaveState("saving");
     setShopConflict(null);
     setShopConflictServer(null);
+    setShopConflictFields([]);
 
     try {
       const payload: Record<string, unknown> = {
@@ -525,6 +561,14 @@ const Settings = () => {
       };
       if (settingsVersion) payload.expectedVersion = settingsVersion;
 
+      if (opts?.merge) {
+        // Server-side safe merge: send the current draft together with the
+        // last-known baseline so the backend can tell "we changed it" apart
+        // from "we changed it AND someone else did too".
+        payload.merge = true;
+        payload.baseValues = buildConflictBaseValues();
+      }
+
       const res = await api.put("/business-settings", payload);
       const updated = (adaptObject(res, {}) || {}) as Record<string, unknown>;
       const normalized = normalizeShopSettings(updated, shopSettings) as Record<string, string>;
@@ -538,8 +582,13 @@ const Settings = () => {
       toast.success(ot("settings.saved"));
     } catch (err: unknown) {
       if (isConflict(err)) {
+        const data = (err as { response?: { data?: { detail?: unknown; conflicts?: unknown } } })?.response?.data;
+        const conflicts = Array.isArray(data?.conflicts)
+          ? (data.conflicts as Array<{ field: string; base: unknown; server: unknown; incoming: unknown }>)
+          : [];
         const [line] = toErrorLines(err, ot("settings.conflictFallback"));
         setShopConflict(line?.message ?? ot("settings.conflictFallback"));
+        setShopConflictFields(conflicts);
         // Preserve the user's local draft. Never overwrite it with server state on conflict.
         setShopSaveState("error");
         toast.error(ot("settings.conflictToast"));
@@ -889,7 +938,16 @@ const Settings = () => {
                             onClick={handleConflictFetchLatest}
                             className="h-9 rounded-xl border-warning-line px-3 text-label-sm font-semibold text-warning-content hover:bg-warning-bg"
                           >
-                            <Activity size={13} className="ms-1" /> {ot("settings.fetchLatest")}
+                            <Activity size={13} className="ms-1" /> {ot("settings.conflictCompare")}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void handleShopSubmit(undefined, { merge: true })}
+                            className="h-9 rounded-xl border-line px-3 text-label-sm font-semibold"
+                          >
+                            <GitMerge size={13} className="ms-1" /> {ot("settings.mergeSafe")}
                           </Button>
                           <Button
                             type="button"

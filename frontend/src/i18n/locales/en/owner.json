@@ -3939,6 +3939,7 @@
     "saved": "Shop data saved successfully",
     "conflictFallback": "Settings were changed by another user",
     "conflictToast": "Save conflict — settings were changed by another user",
+    "mergeSafe": "Merge safely",
     "saveFailedFallback": "Failed to save shop data",
     "published": "Public site published successfully",
     "publishFailed": "Failed to publish the public site",
@@ -3968,6 +3969,9 @@
     "unsavedBadge": "Unsaved",
     "save": "Save",
     "fetchLatest": "Fetch latest version",
+    "conflictCompare": "Compare with server version",
+    "conflictUseServer": "Use server version (discard my edits)",
+    "conflictKeepMine": "Keep my draft",
     "saveFailedOne": "Could not save",
     "saveFailedMany": "Could not save — {{count}} server errors",
     "logoAlt": "Shop logo",
@@ -4160,6 +4164,8 @@
     }
   },
   "website": {
+    "jumpToSection": "Jump to section",
+    "advancedOptions": "Advanced options",
     "tabContent": "Content",
     "tabContentDesc": "Hero title, page description, and about section.",
     "tabSections": "Sections",
