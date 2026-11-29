@@ -113,6 +113,9 @@ class BusinessSettings(Base):
     
     # Loyalty System Configuration
     loyalty_settings = Column(JSON, nullable=True) # {enabled: bool, tiers: [], points_per_egp: float, etc}
+    # Persisted receipt preferences: paper_width (58|80), show_logo, show_tax,
+    # auto_print. NULL means "use the documented defaults".
+    print_settings = Column(JSON, nullable=True)
 
     # Monthly revenue target (EGP) shown on the owner financial dashboard
     monthly_revenue_target = Column(Numeric(12, 2), nullable=False, default=500000)

@@ -15,7 +15,11 @@ from app.core.rate_limit import rate_limit
 from app.models.user import User
 from app.models.activity_log import ActivityLog
 from app.models.business_settings import BusinessSettings
-from app.schemas.business_settings import BusinessSettingsRead, BusinessSettingsUpdate
+from app.schemas.business_settings import (
+    BusinessSettingsRead,
+    BusinessSettingsUpdate,
+    normalize_print_settings,
+)
 from app.services.activity_log_service import log_activity
 from app.utils.media import process_image_content, get_upload_path
 from app.core.upload_security import validate_image, validate_video
@@ -156,6 +160,9 @@ def _row_to_response(row: BusinessSettings, etag: bool = False):
     # that enables the button.
     payload["publicSiteStale"] = _public_site_is_stale(row)
     payload["staleFields"] = _public_site_stale_fields(row)
+    # Old rows have NULL here; readers get the full documented baseline rather
+    # than an empty object the frontend would have to guess at.
+    payload["printSettings"] = normalize_print_settings(row.print_settings)
     out = JSONResponse(content=payload)
     if etag:
         # Returning a Response drops FastAPI's `response.headers` merge, so the
@@ -180,6 +187,7 @@ def _changed_fields(before: dict, after: dict) -> list[str]:
         "currency": "العملة",
         "monthly_revenue_target": "هدف المبيعات الشهري",
         "loyalty_settings": "إعدادات الولاء",
+        "print_settings": "إعدادات الطباعة",
     }
     return [labels.get(k, k) for k in after if before.get(k) != after.get(k)]
 

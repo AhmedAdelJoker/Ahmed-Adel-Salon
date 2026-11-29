@@ -56,7 +56,9 @@ import {
   SkeletonCard,
 } from "@/components/shared/PremiumUI";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import ConflictBanner from "@/components/shared/ConflictBanner";
 import SecondarySwitcher from "@/components/shared/SecondarySwitcher";
+import { Switch } from "@/components/ui/switch";
 
 // New Panel Components
 import WorkingHoursPanel from "@/pages/owner/WorkingHoursPanel";
@@ -169,6 +171,30 @@ const SHOP_MERGE_BASE_FIELDS: ShopField[] = [
   "tax_rate",
 ];
 
+type PrintSettings = {
+  paperWidth: 58 | 80;
+  showLogo: boolean;
+  showTax: boolean;
+  autoPrint: boolean;
+};
+
+const DEFAULT_PRINT_SETTINGS: PrintSettings = {
+  paperWidth: 80,
+  showLogo: true,
+  showTax: true,
+  autoPrint: false,
+};
+
+const normalizePrintSettings = (value: unknown): PrintSettings => {
+  const raw = (value ?? {}) as Record<string, unknown>;
+  return {
+    paperWidth: Number(raw.paper_width ?? raw.paperWidth) === 58 ? 58 : 80,
+    showLogo: raw.show_logo ?? raw.showLogo ?? DEFAULT_PRINT_SETTINGS.showLogo,
+    showTax: raw.show_tax ?? raw.showTax ?? DEFAULT_PRINT_SETTINGS.showTax,
+    autoPrint: raw.auto_print ?? raw.autoPrint ?? DEFAULT_PRINT_SETTINGS.autoPrint,
+  } as PrintSettings;
+};
+
 type SettingsAuditEntry = {
   id: number;
   action: string;
@@ -239,6 +265,8 @@ const Settings = () => {
   const [shopSaveState, setShopSaveState] = useState<ShopSaveState>("idle");
   const [receiptPreviewMode, setReceiptPreviewMode] = useState<"digital" | "thermal">("digital");
   const [thermalWidth, setThermalWidth] = useState<58 | 80>(80);
+  const [printSettings, setPrintSettings] = useState<PrintSettings>({ ...DEFAULT_PRINT_SETTINGS });
+  const [printSettingsInitial, setPrintSettingsInitial] = useState<PrintSettings>({ ...DEFAULT_PRINT_SETTINGS });
   const [shopConflictServer, setShopConflictServer] = useState<Record<string, string> | null>(null);
   const [shopConflictFields, setShopConflictFields] = useState<Array<{ field: string; base: unknown; server: unknown; incoming: unknown }>>([]);
   const [useServerOpen, setUseServerOpen] = useState(false);
@@ -329,6 +357,10 @@ const Settings = () => {
         setSharedSettings(settingsData);
         setShopSettings((prev) => ({ ...prev, ...normalized }));
         setShopInitial({ ...normalized } as Record<string, string>);
+        const loadedPrint = normalizePrintSettings(settingsData.printSettings ?? settingsData.print_settings);
+        setPrintSettings(loadedPrint);
+        setPrintSettingsInitial({ ...loadedPrint });
+        setThermalWidth(loadedPrint.paperWidth);
         setSettingsVersion(Number(settingsData.version) || undefined);
         setPublicSiteStale(Boolean(settingsData.publicSiteStale));
         setShopStaleFields(Array.isArray(settingsData.staleFields) ? (settingsData.staleFields as string[]) : []);
@@ -372,8 +404,11 @@ const Settings = () => {
       "google_maps_url",
       "googleMapsUrl",
     ];
-    return keys.some((k) => String(shopSettings[k] ?? "") !== String(shopInitial[k] ?? ""));
-  }, [shopSettings, shopInitial]);
+    return (
+      keys.some((k) => String(shopSettings[k] ?? "") !== String(shopInitial[k] ?? "")) ||
+      JSON.stringify(printSettings) !== JSON.stringify(printSettingsInitial)
+    );
+  }, [shopSettings, shopInitial, printSettings, printSettingsInitial]);
 
   const shopCompletenessChecks = useMemo(() => [
     {
@@ -607,6 +642,12 @@ const Settings = () => {
         currency: shopSettings.currency.trim() || "EGP",
         // 0 disables the tax line on invoices entirely.
         taxRate: Number(shopSettings.tax_rate || 0),
+        printSettings: {
+          paperWidth: printSettings.paperWidth,
+          showLogo: printSettings.showLogo,
+          showTax: printSettings.showTax,
+          autoPrint: printSettings.autoPrint,
+        },
       };
       if (settingsVersion) payload.expectedVersion = settingsVersion;
 
@@ -623,6 +664,10 @@ const Settings = () => {
       const normalized = normalizeShopSettings(updated, shopSettings) as Record<string, string>;
       setShopSettings((prev) => ({ ...prev, ...normalized }));
       setShopInitial({ ...normalized });
+      const savedPrint = normalizePrintSettings(updated.printSettings ?? updated.print_settings);
+      setPrintSettings(savedPrint);
+      setPrintSettingsInitial({ ...savedPrint });
+      setThermalWidth(savedPrint.paperWidth);
       setSettingsVersion(Number(updated.version) || settingsVersion);
       setPublicSiteStale(Boolean(updated.publicSiteStale));
       setShopStaleFields(Array.isArray((updated as Record<string, unknown>).staleFields) ? ((updated as Record<string, unknown>).staleFields as string[]) : []);
@@ -1016,76 +1061,45 @@ const Settings = () => {
                     className="overflow-hidden"
                   >
                     {shopConflict && (
-                      <div
-                        role="alert"
-                        className="mb-4 flex flex-col gap-3 rounded-xl border border-warning-line bg-warning-bg px-4 py-3"
-                      >
-                        <div className="flex items-center gap-2 text-label-sm font-semibold text-warning-content">
-                          <ShieldCheck size={16} className="shrink-0" />
-                          {shopConflict}
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={handleConflictFetchLatest}
-                            className="h-9 rounded-xl border-warning-line px-3 text-label-sm font-semibold text-warning-content hover:bg-warning-bg"
-                          >
-                            <Activity size={13} className="ms-1" /> {ot("settings.conflictShowServer")}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setMergeOpen(true)}
-                            className="h-9 rounded-xl border-line px-3 text-label-sm font-semibold"
-                          >
-                            <GitMerge size={13} className="ms-1" /> {ot("settings.conflictMergeMine")}
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={keepConflictDraft}
-                            className="h-9 rounded-xl px-3 text-label-sm font-semibold"
-                          >
-                            {ot("settings.conflictKeepMine")}
-                          </Button>
-                          {shopConflictServer && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setUseServerOpen(true)}
-                              className="h-9 rounded-xl border-danger-line px-3 text-label-sm font-semibold text-danger-content"
-                            >
-                              {ot("settings.conflictUseServer")}
-                            </Button>
-                          )}
-                        </div>
-                        {shopConflictFields.length > 0 && (
-                          <div className="overflow-x-auto rounded-xl border border-warning-line bg-raised/60">
-                            <table className="w-full min-w-[420px] text-start text-label-sm">
-                              <thead className="bg-sunken/60 text-content-secondary">
-                                <tr>
-                                  <th className="px-3 py-2 text-start font-semibold">{ot("settings.conflictDiffTitle")}</th>
-                                  <th className="px-3 py-2 text-start font-semibold">{ot("settings.conflictColumnMine")}</th>
-                                  <th className="px-3 py-2 text-start font-semibold">{ot("settings.conflictColumnServer")}</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {shopConflictFields.map((line, index) => (
-                                  <tr key={`${line.field}-${index}`} className="border-t border-line/60">
-                                    <td className="px-3 py-2 font-semibold text-content">{conflictFieldLabel(line.field)}</td>
-                                    <td className="px-3 py-2 text-content-secondary break-words">{String(line.incoming ?? "") || "—"}</td>
-                                    <td className="px-3 py-2 text-content-secondary break-words">{String(line.server ?? "") || "—"}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
-                      </div>
+                      <ConflictBanner
+                        message={shopConflict}
+                        mineLabel={ot("settings.conflictColumnMine")}
+                        serverLabel={ot("settings.conflictColumnServer")}
+                        diff={shopConflictFields.map((line) => ({
+                          label: conflictFieldLabel(line.field),
+                          mine: String(line.incoming ?? ""),
+                          server: String(line.server ?? ""),
+                        }))}
+                        actions={[
+                          {
+                            id: "show-server",
+                            label: ot("settings.conflictShowServer"),
+                            icon: Activity,
+                            onClick: () => void handleConflictFetchLatest(),
+                          },
+                          {
+                            id: "merge",
+                            label: ot("settings.conflictMergeMine"),
+                            icon: GitMerge,
+                            onClick: () => setMergeOpen(true),
+                          },
+                          {
+                            id: "keep",
+                            label: ot("settings.conflictKeepMine"),
+                            onClick: keepConflictDraft,
+                          },
+                          ...(shopConflictServer
+                            ? [
+                                {
+                                  id: "use-server",
+                                  label: ot("settings.conflictUseServer"),
+                                  onClick: () => setUseServerOpen(true),
+                                  tone: "danger" as const,
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
                     )}
 
                     {shopSaveErrors.length > 0 && (
@@ -1229,6 +1243,7 @@ const Settings = () => {
                                 else {
                                   setReceiptPreviewMode("thermal");
                                   setThermalWidth(id === "58mm" ? 58 : 80);
+                                    setPrintSettings((prev) => ({ ...prev, paperWidth: id === "58mm" ? 58 : 80 }));
                                 }
                               }}
                               label={ot("settings.receiptPreview")}
@@ -1245,7 +1260,7 @@ const Settings = () => {
                             </button>
                           </div>
                           <div className="p-4 flex flex-col items-center gap-2 text-center">
-                            {getLogoPreviewUrl() ? (
+                            {printSettings.showLogo && getLogoPreviewUrl() ? (
                               <img
                                 src={getLogoPreviewUrl() ?? ""}
                                 alt=""
@@ -1292,13 +1307,47 @@ const Settings = () => {
                               {shopSettings.receipt_footer.trim() || ot("settings.footerFallback")}
                             </p>
                             <p className="text-label-sm font-bold text-content-secondary/60">{ot("settings.currencyLine", { code: shopSettings.currency || "EGP" })}</p>
-                            {Number(shopSettings.tax_rate || 0) > 0 && (
+                            {printSettings.showTax && Number(shopSettings.tax_rate || 0) > 0 && (
                               <p className="text-label-sm font-bold text-content-secondary/60">
                                 {t("pos:settings_tax.preview_tax", {
                                   rate: Number(shopSettings.tax_rate),
                                 })}
                               </p>
                             )}
+                          </div>
+                        </div>
+
+                        {/* Persisted print preferences */}
+                        <div className="rounded-2xl border border-line bg-sunken/40 p-4 space-y-3 print:hidden">
+                          <div>
+                            <p className="text-label-sm font-semibold text-content">{ot("settings.printSettingsTitle")}</p>
+                            <p className="text-label-sm text-content-secondary">{ot("settings.printSettingsSubtitle")}</p>
+                          </div>
+                          <div className="space-y-2.5">
+                            <label htmlFor="settings-print-logo" className="flex items-center justify-between gap-3 rounded-xl border border-line bg-raised px-3 py-2 text-label-sm font-semibold text-content">
+                              {ot("settings.printShowLogo")}
+                              <Switch
+                                id="settings-print-logo"
+                                checked={printSettings.showLogo}
+                                onCheckedChange={(checked) => setPrintSettings((prev) => ({ ...prev, showLogo: checked }))}
+                              />
+                            </label>
+                            <label htmlFor="settings-print-tax" className="flex items-center justify-between gap-3 rounded-xl border border-line bg-raised px-3 py-2 text-label-sm font-semibold text-content">
+                              {ot("settings.printShowTax")}
+                              <Switch
+                                id="settings-print-tax"
+                                checked={printSettings.showTax}
+                                onCheckedChange={(checked) => setPrintSettings((prev) => ({ ...prev, showTax: checked }))}
+                              />
+                            </label>
+                            <label htmlFor="settings-print-auto" className="flex items-center justify-between gap-3 rounded-xl border border-line bg-raised px-3 py-2 text-label-sm font-semibold text-content">
+                              {ot("settings.printAutoPrint")}
+                              <Switch
+                                id="settings-print-auto"
+                                checked={printSettings.autoPrint}
+                                onCheckedChange={(checked) => setPrintSettings((prev) => ({ ...prev, autoPrint: checked }))}
+                              />
+                            </label>
                           </div>
                         </div>
                       </div>

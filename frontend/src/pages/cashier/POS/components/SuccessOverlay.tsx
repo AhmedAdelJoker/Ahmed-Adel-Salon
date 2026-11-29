@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePOS } from "@/pages/cashier/POS/POSContext";
 import { useSalon } from "@/context/SalonContext";
@@ -37,6 +37,23 @@ const SuccessOverlay = () => {
   const [printMethod, setPrintMethod] = useState("browser"); // "browser" | "native"
    
   const [nativePrinterError, setNativePrinterError] = useState<any>(null);
+  const autoPrintedRef = useRef<string | null>(null);
+
+  const printPrefs = (settings?.print_settings ?? settings?.printSettings ?? {}) as Record<string, any>;
+  const paperWidth = Number(printPrefs.paper_width ?? printPrefs.paperWidth) === 58 ? 58 : 80;
+  const autoPrint = printPrefs.auto_print ?? printPrefs.autoPrint ?? false;
+
+  // Owner preference: print the receipt as soon as a sale completes. Track the
+  // invoice id so re-renders (or the confetti effect) cannot print twice.
+  useEffect(() => {
+    if (!lastInvoice || !autoPrint) return;
+    const key = String(lastInvoice.invoice_id ?? lastInvoice.invoiceId ?? lastInvoice.id ?? "");
+    if (!key || autoPrintedRef.current === key) return;
+    autoPrintedRef.current = key;
+    void printThermalReceipt(lastInvoice, settings).catch(() => {
+      autoPrintedRef.current = null;
+    });
+  }, [lastInvoice, autoPrint, settings]);
 
   useEffect(() => {
     if (lastInvoice) {
@@ -116,16 +133,21 @@ const SuccessOverlay = () => {
 
     const taxAmount = Number(invoice.tax_amount || invoice.taxAmount || 0);
     const taxRate = Number(invoice.tax_rate || invoice.taxRate || 0);
-    const discount = Number(
+    const pointsRedeemed = Number(invoice.points_redeemed || invoice.pointsRedeemed || 0);
+    const redemptionDiscount = Number(
+      invoice.redemption_discount_amount || invoice.redemptionDiscountAmount || 0,
+    );
+    const rawDiscount = Number(
       invoice.discount_amount || invoice.discountAmount || 0,
     );
+    const discount = Math.max(0, rawDiscount - redemptionDiscount);
     const total = Number(invoice.total_amount || invoice.totalAmount || 0);
     // Mirrors receipt.ts: derive the pre-tax subtotal for legacy invoices
     // that never snapshotted one (total_amount is tax-inclusive now).
     const subtotal = Number(
       invoice.subtotal_amount ||
         invoice.subtotalAmount ||
-        Math.max(0, total - discount - taxAmount) ||
+        Math.max(0, total - rawDiscount - taxAmount) ||
         0,
     );
 
@@ -143,13 +165,15 @@ const SuccessOverlay = () => {
       discount,
       taxRate,
       taxAmount,
+      pointsRedeemed,
+      redemptionDiscount,
       total,
       shopName,
       shopPhone,
       shopAddress,
       footer,
       qrDataUrl,
-      widthMm: 80,
+      widthMm: paperWidth,
     };
   };
 
@@ -210,7 +234,7 @@ const SuccessOverlay = () => {
 
           <div className="relative z-10 space-y-6">
             <div className="flex justify-center">
-              <div className="h-24 w-24 rounded-[2rem] bg-success flex items-center justify-center text-white shadow-xl shadow-success/30 animate-bounce-slow">
+              <div className="h-24 w-24 rounded-[2rem] bg-success flex items-center justify-center text-white shadow-premium">
                 <CheckCircle2 size={56} strokeWidth={2.5} />
               </div>
             </div>

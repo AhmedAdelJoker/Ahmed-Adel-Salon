@@ -280,6 +280,46 @@ def test_publish_writes_an_audit_entry(client, db_session):
     assert entry is not None
 
 
+# --------------------------------------------------------------------------- print settings
+
+
+def test_print_settings_default_to_the_80mm_baseline(client, db_session):
+    headers = _owner(client, db_session)
+    body = client.get("/api/v1/business-settings", headers=headers).json()
+
+    assert body["printSettings"] == {
+        "paper_width": 80,
+        "show_logo": True,
+        "show_tax": True,
+        "auto_print": False,
+    }
+
+
+def test_print_settings_round_trip_camel_case(client, db_session):
+    headers = _owner(client, db_session)
+    desired = {"paperWidth": 58, "showLogo": False, "showTax": False, "autoPrint": True}
+
+    resp = _put(client, headers, {"printSettings": desired})
+    assert resp.status_code == 200, resp.text
+    saved = resp.json()["printSettings"]
+    assert saved["paper_width"] == 58
+    assert saved["show_logo"] is False
+    assert saved["show_tax"] is False
+    assert saved["auto_print"] is True
+
+    reread = client.get("/api/v1/business-settings", headers=headers).json()
+    assert reread["printSettings"] == saved
+
+    audit = client.get("/api/v1/business-settings/audit?limit=1", headers=headers).json()
+    assert any("إعدادات الطباعة" in field for field in audit["items"][0]["fields"])
+
+
+def test_print_settings_reject_unsupported_paper_width(client, db_session):
+    headers = _owner(client, db_session)
+    resp = _put(client, headers, {"printSettings": {"paperWidth": 120}})
+    assert resp.status_code == 422, resp.text
+
+
 # --------------------------------------------------------------------------- settings audit trail
 
 

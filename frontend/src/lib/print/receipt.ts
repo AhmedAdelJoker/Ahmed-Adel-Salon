@@ -1,7 +1,7 @@
 import QRCode from "qrcode";
 import i18n from "@/i18n";
 import { getIntlLocale } from "@/lib/format/locale";
-import { getCurrency } from "@/lib/core/currency";
+import { formatCurrency } from "@/lib/core/utils";
 
 /**
  * Professional Thermal Receipt Printer Utility
@@ -11,14 +11,6 @@ import { getCurrency } from "@/lib/core/currency";
 /** Intl locale follows the live UI language (Arabic pinned to Latin digits). */
 const intlLocale = (): string =>
   getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
-
-const formatCurrency = (value: unknown): string => {
-  return new Intl.NumberFormat(intlLocale(), {
-    style: "currency",
-    currency: getCurrency(),
-    maximumFractionDigits: 2,
-  }).format((value as number) || 0);
-};
 
 const formatDate = (date: unknown): string => {
   if (!date) return "-";
@@ -49,6 +41,14 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
   const footer =
     settings.receipt_footer || settings.receiptFooter || i18n.t("pos:receipt.thank_you_default");
   const publicSlug = settings.public_slug || "default-salon";
+
+  // Persisted owner preferences (see /owner/settings?tab=shop). Old rows have
+  // no printSettings, so every value falls back to the original 80mm receipt.
+  const printPrefs = (settings.print_settings || settings.printSettings || {}) as Record<string, any>;
+  const paperWidth = Number(printPrefs.paper_width ?? printPrefs.paperWidth) === 58 ? 58 : 80;
+  const contentWidth = paperWidth - 8;
+  const showLogo = printPrefs.show_logo ?? printPrefs.showLogo ?? true;
+  const showTax = printPrefs.show_tax ?? printPrefs.showTax ?? true;
 
   const invoiceId = invoice.invoice_id || invoice.invoiceId || invoice.id || "";
   const invoiceNo =
@@ -131,9 +131,15 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
 
   const taxAmount = Number(invoice.tax_amount || invoice.taxAmount || 0);
   const taxRate = Number(invoice.tax_rate || invoice.taxRate || 0);
-  const discount = Number(
+  const pointsRedeemed = Number(invoice.points_redeemed || invoice.pointsRedeemed || 0);
+  const redemptionDiscount = Number(
+    invoice.redemption_discount_amount || invoice.redemptionDiscountAmount || 0,
+  );
+  const rawDiscount = Number(
     invoice.discount_amount || invoice.discountAmount || 0,
   );
+  // discount_amount includes manual + tier + redemption; show redemption separately.
+  const discount = Math.max(0, rawDiscount - redemptionDiscount);
   const total = Number(invoice.total_amount || invoice.totalAmount || 0);
   // Older invoices never snapshotted a subtotal — derive it so the printed
   // "المجموع الفرعي" stays the pre-tax figure even when only total_amount
@@ -168,13 +174,13 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
         @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
         
         @page {
-          size: 80mm auto;
+          size: ${paperWidth}mm auto;
           margin: 0;
         }
 
         body {
           font-family: 'Cairo', sans-serif;
-          width: 80mm;
+          width: ${paperWidth}mm;
           margin: 0;
           padding: 4mm;
           background: #fff;
@@ -184,7 +190,7 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
         }
 
         .container {
-          width: 72mm;
+          width: ${contentWidth}mm;
           margin: 0 auto;
         }
 
@@ -329,8 +335,8 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
         }
 
         @media print {
-          body { width: 80mm; }
-          .container { width: 72mm; }
+          body { width: ${paperWidth}mm; }
+          .container { width: ${contentWidth}mm; }
           .no-print { display: none; }
         }
       </style>
@@ -339,9 +345,11 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
       <div class="container">
         <div class="header">
           ${
-            logoUrl
-              ? `<img src="${logoUrl}" class="logo" />`
-              : `
+            !showLogo
+              ? ""
+              : logoUrl
+                ? `<img src="${logoUrl}" class="logo" />`
+                : `
             <div style="width: 25mm; height: 25mm; background: #000; color: #fff; border-radius: 6mm; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 900; margin-bottom: 3mm;">
               ${shopName.charAt(0)}
             </div>
@@ -393,7 +401,16 @@ export const printThermalReceipt = async (invoice: Record<string, any> | null | 
               : ""
           }
           ${
-            taxAmount > 0
+            redemptionDiscount > 0
+              ? `
+          <div class="total-row" style="color: #059669">
+            <span>${i18n.t("pos:receipt.points_redeemed", { points: Math.round(pointsRedeemed) })}</span>
+            <span>-${formatCurrency(redemptionDiscount)}</span>
+          </div>`
+              : ""
+          }
+          ${
+            showTax && taxAmount > 0
               ? `
           <div class="total-row">
             <span>${i18n.t("pos:receipt.tax")}${taxRate > 0 ? ` (${Number(taxRate)}%)` : ""}</span>

@@ -17,6 +17,46 @@ LOYALTY_EXPIRY_MONTHS_MAX = 60
 LOYALTY_TIERS_MAX = 20
 LOYALTY_TIER_NAME_MAX = 40
 
+# Receipt preferences are stored as one JSON object so adding a preference does
+# not require another column migration. Every reader must fill in missing keys
+# from this baseline — an old row with NULL must not print a broken receipt.
+DEFAULT_PRINT_SETTINGS: dict[str, Any] = {
+    "paper_width": 80,
+    "show_logo": True,
+    "show_tax": True,
+    "auto_print": False,
+}
+
+
+def normalize_print_settings(value: Any) -> dict[str, Any]:
+    """Validate/normalize persisted print preferences.
+
+    Accepts both camelCase (React) and snake_case (storage); rejects widths
+    other than the two thermal paper sizes the receipt engine supports.
+    """
+    if value is None:
+        return dict(DEFAULT_PRINT_SETTINGS)
+    if not isinstance(value, dict):
+        raise ValueError("إعدادات الطباعة يجب أن تكون كائناً")
+
+    result = dict(DEFAULT_PRINT_SETTINGS)
+    raw_width = value.get("paper_width", value.get("paperWidth", result["paper_width"]))
+    try:
+        width = int(raw_width)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("عرض الورق يجب أن يكون 58 أو 80 ملم") from exc
+    if width not in (58, 80):
+        raise ValueError("عرض الورق يجب أن يكون 58 أو 80 ملم")
+    result["paper_width"] = width
+
+    for key in ("show_logo", "show_tax", "auto_print"):
+        camel = "".join(part.capitalize() if i else part for i, part in enumerate(key.split("_")))
+        raw = value.get(key, value.get(camel, result[key]))
+        if isinstance(raw, str):
+            raw = raw.strip().lower() == "true"
+        result[key] = bool(raw)
+    return result
+
 
 def _coerce_loyalty_number(value: Any, field: str) -> float:
     if isinstance(value, bool) or value is None:
@@ -232,6 +272,7 @@ class BusinessSettingsUpdate(BaseModel):
     social_tiktok: Optional[str] = None
     social_youtube: Optional[str] = None
     loyalty_settings: Optional[dict[str, Any]] = None
+    print_settings: Optional[dict[str, Any]] = None
     monthly_revenue_target: Optional[float] = Field(default=None, ge=0)
 
     # VAT percentage on invoices, 0–100. 0 disables the tax line entirely —
@@ -263,6 +304,13 @@ class BusinessSettingsUpdate(BaseModel):
         if value is None:
             return None
         return validate_loyalty_settings(value)
+
+    @field_validator("print_settings")
+    @classmethod
+    def _check_print_settings(cls, value: Optional[dict[str, Any]]):
+        if value is None:
+            return None
+        return normalize_print_settings(value)
 
 
 class BusinessSettingsRead(BaseModel):
@@ -350,6 +398,7 @@ class BusinessSettingsRead(BaseModel):
     social_tiktok: Optional[str] = None
     social_youtube: Optional[str] = None
     loyalty_settings: Optional[dict[str, Any]] = None
+    print_settings: Optional[dict[str, Any]] = None
     monthly_revenue_target: float = 500000
 
     # The discount a cashier may apply without a manager's approval. The POS
