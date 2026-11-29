@@ -21,11 +21,12 @@ export type {
 };
 
 export type AttendanceViewMode =
-  | "dashboard"
-  | "pulse"
-  | "monthly"
+  | "today"
+  | "register"
   | "leaves"
   | "calendar"
+  | "analytics"
+  | "penalties"
   | "archive";
 
 export interface CalendarDay {
@@ -39,6 +40,8 @@ export interface CalendarDay {
   records: AttendanceRecord[];
   presentCount: number;
   lateCount: number;
+  /** EmployeeIds with no logs on this day. */
+  absentCount: number;
 }
 
 export interface LeaveFormState {

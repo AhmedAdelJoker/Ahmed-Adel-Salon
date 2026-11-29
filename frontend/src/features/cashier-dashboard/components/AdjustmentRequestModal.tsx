@@ -48,13 +48,13 @@ export function AdjustmentRequestModal({
           <DialogTitle className="text-xl font-black">
             طلب تعديل مالي
           </DialogTitle>
-          <DialogDescription className="text-[11px] font-bold text-muted">
+          <DialogDescription className="text-[11px] font-bold text-content-secondary">
             سيتم إرسال هذا الطلب للمراجعة والاعتماد من قبل الإدارة.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-5 p-1">
           <div className="space-y-2">
-            <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+            <label className="text-[10px] font-black text-content-secondary">
               نوع التعديل
             </label>
             <Select
@@ -78,11 +78,11 @@ export function AdjustmentRequestModal({
             </Select>
           </div>
           <div className="space-y-2">
-            <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+            <label className="text-[10px] font-black text-content-secondary">
               سبب التعديل
             </label>
             <textarea
-              className="w-full h-24 rounded-xl bg-soft p-4 text-sm font-bold border border-border focus:outline-none focus:ring-4 focus:ring-primary/10 transition-all placeholder:text-muted/40"
+              className="w-full h-24 rounded-xl bg-sunken p-4 text-sm font-bold border border-line focus:outline-none focus:ring-4 focus:ring-accent/10 transition-all placeholder:text-content-secondary/40"
               placeholder="يرجى كتابة تفاصيل السبب..."
               value={adjForm.reason}
               onChange={(e) =>
@@ -92,7 +92,7 @@ export function AdjustmentRequestModal({
           </div>
           {adjForm.type !== "void" && (
             <div className="space-y-2">
-              <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+              <label className="text-[10px] font-black text-content-secondary">
                 القيمة الجديدة
               </label>
               <Input

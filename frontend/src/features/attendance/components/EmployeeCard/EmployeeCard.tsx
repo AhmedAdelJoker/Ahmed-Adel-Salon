@@ -22,7 +22,7 @@ const EmployeeCard = ({ rec, employees }: { rec: any; employees: any[] }) => {
     <>
       <motion.div
         layout
-        className="group relative rounded-2xl border border-border bg-card p-4 shadow-soft transition-all hover:border-primary/30 hover:shadow-premium sm:rounded-2xl sm:p-5"
+        className="group relative rounded-2xl border border-line bg-raised p-4 shadow-soft transition-all hover:border-accent/30 hover:shadow-premium sm:rounded-2xl sm:p-5"
       >
         <EmployeeCardHeader
           empName={empName}

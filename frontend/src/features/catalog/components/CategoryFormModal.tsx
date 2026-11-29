@@ -30,15 +30,15 @@ export default function CategoryFormModal({
 }) {
   return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="bg-card border-border">
+        <DialogContent className="bg-raised border-line">
           <DialogHeader className="text-right">
-            <DialogTitle className="text-xl font-black text-main">
+            <DialogTitle className="text-xl font-black text-content">
               {editing ? "تعديل التصنيف" : "إضافة تصنيف جديد"}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <label className="text-xs font-black text-main">
+              <label className="text-xs font-black text-content">
                 اسم التصنيف (عربي)
               </label>
               <Input
@@ -55,7 +55,7 @@ export default function CategoryFormModal({
               />
             </div>
             <div className="space-y-2">
-              <label className="text-xs font-black text-main">
+              <label className="text-xs font-black text-content">
                 ترتيب الأولوية في العرض
               </label>
               <Input
@@ -71,7 +71,7 @@ export default function CategoryFormModal({
               />
             </div>
           </div>
-          <DialogFooter className="gap-2 border-t border-border/40 pt-4">
+          <DialogFooter className="gap-2 border-t border-line/40 pt-4">
             <Button
               variant="outline"
               onClick={() => onOpenChange(false)}

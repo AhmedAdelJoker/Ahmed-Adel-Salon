@@ -41,19 +41,19 @@ export function EmployeeCardHeader({
         />
         <div className="min-w-0">
           <h3
-            className="truncate text-base font-black text-main sm:text-lg"
+            className="truncate text-base font-black text-content sm:text-lg"
             title={empName}
           >
             {empName}
           </h3>
           <Badge
             className={cn(
-              "mt-0.5 rounded-md px-2 py-0.5 text-[8px] font-black uppercase tracking-wider sm:text-[9px]",
+              "mt-0.5 rounded-md px-2 py-0.5 text-[8px] font-black sm:text-[9px]",
               aiInfo.bgColor,
               aiInfo.color,
             )}
           >
-            {aiInfo.icon && <aiInfo.icon size={9} className="ml-0.5" />}
+            {aiInfo.icon && <aiInfo.icon size={9} className="ms-0.5" />}
             {aiLabel}
           </Badge>
         </div>
@@ -65,7 +65,7 @@ export function EmployeeCardHeader({
             statusInfo.color,
           )}
         />
-        <span className="text-[10px] font-bold text-muted sm:text-xs">
+        <span className="text-[10px] font-bold text-content-secondary sm:text-xs">
           {statusInfo.label}
         </span>
       </div>

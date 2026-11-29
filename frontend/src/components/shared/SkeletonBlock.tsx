@@ -1,7 +1,7 @@
 export function SkeletonBlock({ className = "" }) {
   return (
     <div
-      className={`skeleton rounded-2xl bg-soft ${className}`}
+      className={`skeleton rounded-2xl bg-sunken ${className}`}
       aria-hidden="true"
     />
   );

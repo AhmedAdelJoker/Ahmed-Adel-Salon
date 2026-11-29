@@ -3,7 +3,7 @@ import { SkeletonBlock, SkeletonLines } from "@/components/shared/SkeletonBlock"
 export default function SkeletonCard({ className = "" }) {
   return (
     <div
-      className={`card rounded-3xl border border-border bg-card p-5 shadow-soft ${className}`}
+      className={`card rounded-3xl border border-line bg-raised p-5 shadow-soft ${className}`}
       aria-hidden="true"
     >
       <div className="flex items-start gap-4">

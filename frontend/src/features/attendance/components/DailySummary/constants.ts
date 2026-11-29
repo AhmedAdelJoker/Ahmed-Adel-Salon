@@ -22,10 +22,10 @@ export const statusConfig: Record<
 > = {
   in: {
     label: "حضور",
-    color: "bg-emerald-500",
-    textColor: "text-emerald-500",
-    bg: "bg-emerald-500/10",
-    border: "border-emerald-500/20",
+    color: "bg-success",
+    textColor: "text-success",
+    bg: "bg-success-bg",
+    border: "border-success-line",
     icon: CheckCircle2,
   },
   break: {

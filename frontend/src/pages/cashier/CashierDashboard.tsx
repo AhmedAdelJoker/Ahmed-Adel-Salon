@@ -47,9 +47,9 @@ export default function CashierDashboard() {
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="flex flex-col items-center gap-4 text-primary">
+        <div className="flex flex-col items-center gap-4 text-accent">
           <Zap className="h-10 w-10 animate-pulse" />
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted">
+          <p className="text-[10px] font-black text-content-secondary">
             جاري تحضير مصفوفة الكاشير...
           </p>
         </div>
@@ -81,11 +81,11 @@ export default function CashierDashboard() {
             </Button>
             <Badge
               variant={summary?.has_open_shift ? "success" : "warning"}
-              className="h-10 px-4 rounded-xl font-black text-[10px] uppercase tracking-wider"
+              className="h-10 px-4 rounded-xl font-black text-[10px]"
             >
               <div
                 className={cn(
-                  "h-1.5 w-1.5 rounded-full ml-2",
+                  "h-1.5 w-1.5 rounded-full ms-2",
                   summary?.has_open_shift
                     ? "bg-white animate-pulse"
                     : "bg-white",
@@ -121,7 +121,7 @@ export default function CashierDashboard() {
                     className={cn(
                       "flex h-12 w-12 items-center justify-center rounded-2xl transition-all duration-300 group-hover:scale-110",
                       action.variant === "primary"
-                        ? "bg-primary-soft text-primary"
+                        ? "bg-accent-soft text-accent"
                         : action.variant === "success"
                           ? "bg-success-soft text-success"
                           : action.variant === "info"
@@ -134,10 +134,10 @@ export default function CashierDashboard() {
                     <action.icon size={24} />
                   </div>
                   <div className="space-y-1">
-                    <p className="text-xs font-black text-main">
+                    <p className="text-xs font-black text-content">
                       {action.title}
                     </p>
-                    <p className="text-[9px] font-bold text-muted uppercase">
+                    <p className="text-[9px] font-bold text-content-secondary uppercase">
                       {action.desc}
                     </p>
                   </div>
@@ -159,7 +159,7 @@ export default function CashierDashboard() {
 
         <div className="space-y-6">
           <PremiumCard
-            className="bg-gradient-to-br from-primary to-primary-strong text-white border-none shadow-xl relative overflow-hidden group"
+            className="bg-gradient-to-br from-accent to-accent-strong text-white border-none shadow-xl relative overflow-hidden group"
             hoverable={false}
           >
             <div className="absolute -right-8 -top-8 h-32 w-32 bg-white/10 rounded-full blur-2xl transition-all group-hover:scale-150" />
@@ -177,7 +177,7 @@ export default function CashierDashboard() {
                 </Badge>
               </div>
               <div>
-                <p className="text-[10px] font-bold text-white/70 uppercase tracking-widest">
+                <p className="text-[10px] font-bold text-white/70">
                   إجمالي النقدية والشبكة
                 </p>
                 <h2 className="text-3xl font-black mt-1 tracking-tight">
@@ -225,8 +225,8 @@ export default function CashierDashboard() {
               </div>
             ) : (
               <div className="text-center py-4">
-                <Boxes size={32} className="mx-auto text-muted/30 mb-2" />
-                <p className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <Boxes size={32} className="mx-auto text-content-secondary/30 mb-2" />
+                <p className="text-[10px] font-black text-content-secondary">
                   المخزون مستقر
                 </p>
               </div>

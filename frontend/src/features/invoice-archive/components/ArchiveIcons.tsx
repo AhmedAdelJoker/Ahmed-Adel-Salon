@@ -7,7 +7,7 @@ export function CheckIcon() {
       fill="none"
       stroke="currentColor"
       strokeWidth="3"
-      className="text-emerald-500"
+      className="text-success"
     >
       <path strokeLinecap="round" strokeLinejoin="round" d="m5 13 4 4L19 7" />
     </svg>

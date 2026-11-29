@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import {
   AlertTriangle,
@@ -24,7 +25,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
-import { cn, formatTime12h } from "@/lib/core/utils";
+import {
+  cn,
+  formatCurrency,
+  formatTime12h,
+} from "@/lib/core/utils";
 import {
   TODAY,
   normalizeStatus,
@@ -47,11 +52,11 @@ export default function BookingCardFull({
   canEdit,
   loading,
 }: any) {
+  const { t } = useTranslation("bookings");
   const [showAllServices, setShowAllServices] = useState(false);
   const config = statusConfig(booking.status);
   const status = normalizeStatus(booking.status);
   const isOnline = booking.booking_source === "online";
-  const isWalkIn = booking.booking_source === "walkin";
 
   const isToday = booking.appointment_date === TODAY;
   const now = new Date();
@@ -84,27 +89,27 @@ export default function BookingCardFull({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95 }}
       className={cn(
-        "group relative bg-card border border-border rounded-3xl p-4 sm:p-5 transition-all duration-300 hover:shadow-premium hover:border-primary/30 flex flex-col justify-between gap-3.5 overflow-x-hidden overflow-y-visible min-w-0",
+        "group relative bg-raised border border-line rounded-3xl p-4 sm:p-5 transition-all duration-300 hover:shadow-premium hover:border-accent/30 flex flex-col justify-between gap-3.5 overflow-x-hidden overflow-y-visible min-w-0",
         isLateHour &&
-          "bg-rose-500/[0.05] border-rose-500/40 ring-2 ring-rose-500/30",
+          "bg-danger/[0.05] border-danger-line ring-2 ring-danger/30",
         isLate &&
           !isLateHour &&
-          "bg-rose-500/[0.03] border-rose-500/30 ring-1 ring-rose-500/20",
+          "bg-danger/[0.03] border-danger-line ring-1 ring-danger/20",
         isSoon &&
-          "bg-amber-500/[0.03] border-amber-500/30 shadow-[0_0_30px_rgba(245,158,11,0.08)]",
+          "bg-warning/[0.03] border-warning-line shadow-[0_0_30px_rgba(245,158,11,0.08)]",
       )}
     >
       {/* Late Warning Banner */}
       {isLateHour && (
-        <div className="absolute top-0 left-0 right-0 bg-rose-600 text-white text-[10px] font-black text-center py-1 rounded-t-3xl">
-          ⚠ متأخر أكثر من ساعة - يحتاج تفعيل أو إعادة جدولة
+        <div className="absolute top-0 left-0 right-0 bg-danger text-white text-[10px] font-black text-center py-1 rounded-t-3xl">
+          {t("card.lateBanner")}
         </div>
       )}
       {/* Background Glow */}
       <div
         className={cn(
           "absolute top-0 right-0 w-28 h-28 blur-2xl opacity-10 transition-all duration-500 group-hover:opacity-25 -mr-10 -mt-10 rounded-full pointer-events-none",
-          isOnline ? "bg-sky-500" : "bg-primary",
+          isOnline ? "bg-sky-500" : "bg-accent",
         )}
       />
 
@@ -122,27 +127,30 @@ export default function BookingCardFull({
                    onOpenCustomer(booking.customer_id);
                  }
                }}
-               className="text-sm sm:text-base font-black text-main group-hover:text-primary transition-colors cursor-pointer flex items-center gap-1"
+               className="text-sm sm:text-base font-black text-content group-hover:text-accent transition-colors cursor-pointer flex items-center gap-1"
 
-              title="عرض سجل العميل الكامل"
+              aria-label={t("card.viewCustomerAria", {
+                name: getBookingCustomerName(booking),
+              })}
+              title={t("card.viewCustomerTitle")}
             >
               <span className="break-words leading-snug">
                 {getBookingCustomerName(booking)}
               </span>
               <ExternalLink
                 size={12}
-                className="opacity-0 group-hover:opacity-100 transition-opacity text-primary shrink-0"
+                className="opacity-0 group-hover:opacity-100 transition-opacity text-accent shrink-0"
               />
             </h4>
             {booking.customer?.cancellation_count >= 3 && (
               <AlertTriangle
                 size={14}
-                className="text-amber-500 shrink-0"
-                {...({ title: "عميل غير ملتزم" } as any)}
+                className="text-warning shrink-0"
+                {...({ title: t("card.unCommitted") } as any)}
               />
             )}
             {booking.visit_count > 10 && (
-              <Badge className="bg-amber-500 text-white text-[10px] font-black px-1.5 h-4 border-none shrink-0">
+              <Badge className="bg-warning text-white text-[10px] font-black px-1.5 h-4 border-none shrink-0">
                 VIP
               </Badge>
             )}
@@ -150,45 +158,46 @@ export default function BookingCardFull({
 
           {/* Phone & WhatsApp Quick Menu */}
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-bold text-muted dir-ltr text-right">
-              {booking.customer_phone || "غير متوفر"}
+            <span className="text-xs font-bold text-content-secondary dir-ltr text-right">
+              {booking.customer_phone || t("card.phoneUnavailable")}
             </span>
 
             {booking.customer_phone && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
-                    className="h-6 px-2 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white transition-all flex items-center gap-1 text-[11px] font-black shadow-sm"
-                    title="خيارات الرسائل الفورية عبر واتساب"
+                    className="h-6 px-2 rounded-full bg-success-bg text-success hover:bg-success hover:text-white transition-all flex items-center gap-1 text-[11px] font-black shadow-sm"
+                    title={t("card.whatsappAria")}
+                    aria-label={t("card.whatsappAria")}
                   >
                     <MessageCircle size={12} />
-                    <span>واتساب</span>
+                    <span>{t("card.whatsapp")}</span>
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   align="start"
-                  className="rounded-2xl p-1.5 shadow-premium border-border"
+                  className="rounded-2xl p-1.5 shadow-premium border-line"
                 >
                   <DropdownMenuItem
                     onClick={() => sendWhatsAppMessage(booking, "reminder")}
                     className="text-xs font-bold cursor-pointer py-2 flex items-center gap-2"
                   >
-                    <Clock size={14} className="text-amber-500" />
-                    <span>إرسال تذكير بالموعد</span>
+                    <Clock size={14} className="text-warning" />
+                    <span>{t("card.reminder")}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => sendWhatsAppMessage(booking, "confirm")}
                     className="text-xs font-bold cursor-pointer py-2 flex items-center gap-2"
                   >
-                    <CheckCircle2 size={14} className="text-emerald-500" />
-                    <span>إرسال تأكيد الحجز</span>
+                    <CheckCircle2 size={14} className="text-success" />
+                    <span>{t("card.confirm")}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => sendWhatsAppMessage(booking, "thank_you")}
                     className="text-xs font-bold cursor-pointer py-2 flex items-center gap-2"
                   >
-                    <Sparkles size={14} className="text-primary" />
-                    <span>إرسال رسالة شكر بعد الزيارة</span>
+                    <Sparkles size={14} className="text-accent" />
+                    <span>{t("card.thankYou")}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -206,17 +215,9 @@ export default function BookingCardFull({
               ONLINE
             </Badge>
           )}
-          {isWalkIn && (
-            <Badge
-              variant="outline"
-              className="text-[10px] font-black text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 px-2 h-5"
-            >
-              مشاة
-            </Badge>
-          )}
           {isLate && (
-            <Badge className="text-[10px] font-black bg-rose-600 text-white border-none px-1.5 h-4 animate-pulse">
-              متأخر {Math.abs(diffMinutes)} دقيقة
+            <Badge className="text-[10px] font-black bg-danger text-white border-none px-1.5 h-4 animate-pulse">
+              {t("card.lateMinutes", { minutes: Math.abs(diffMinutes) })}
             </Badge>
           )}
         </div>
@@ -228,14 +229,14 @@ export default function BookingCardFull({
           className={cn(
             "flex items-center justify-between px-3 py-2 rounded-xl text-xs font-black border transition-all dir-ltr gap-2",
             isLate
-              ? "bg-rose-600 text-white border-rose-600 shadow-md"
-              : "bg-soft/70 border-border/60 text-main",
+              ? "bg-danger text-white border-danger-line shadow-md"
+              : "bg-sunken/70 border-line/60 text-content",
           )}
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <Clock
               size={13}
-              className={isLate ? "text-white" : "text-primary"}
+              className={isLate ? "text-white" : "text-accent"}
             />
             <span className="whitespace-nowrap">
               {formatTime12h(timeOnly(booking.appointment_time))}
@@ -244,16 +245,16 @@ export default function BookingCardFull({
             <span className="whitespace-nowrap">{expectedEnd}</span>
           </div>
           <span className="text-[11px] opacity-70 dir-rtl shrink-0">
-            ({duration} د)
+            ({duration} {t("card.minutesShort")})
           </span>
         </div>
-        <div className="flex justify-between items-center text-[11px] font-bold text-muted px-1 gap-2">
+        <div className="flex justify-between items-center text-[11px] font-bold text-content-secondary px-1 gap-2">
           <span className="flex items-center gap-1 min-w-0 truncate">
             <Calendar size={11} /> {booking.appointment_date}
           </span>
           {booking.total_estimated_price > 0 && (
-            <span className="text-primary font-black tabular-nums shrink-0">
-              {booking.total_estimated_price} ج.م
+            <span className="text-accent font-black tabular-nums shrink-0">
+              {formatCurrency(booking.total_estimated_price)}
             </span>
           )}
         </div>
@@ -273,9 +274,9 @@ export default function BookingCardFull({
             <Badge
               key={i}
               variant="secondary"
-              className="rounded-lg py-0.5 px-2 bg-soft border border-border/40 text-[11px] font-bold text-muted h-6 flex items-center"
+              className="rounded-lg py-0.5 px-2 bg-sunken border border-line/40 text-[11px] font-bold text-content-secondary h-6 flex items-center"
             >
-              {s.service_name_snapshot || "خدمة"}
+              {s.service_name_snapshot || t("card.service")}
             </Badge>
           ))}
         </div>
@@ -283,15 +284,15 @@ export default function BookingCardFull({
         {servicesList.length > 3 && (
           <button
             onClick={() => setShowAllServices(!showAllServices)}
-            className="text-[11px] font-black text-primary hover:underline flex items-center gap-0.5 pt-0.5"
+            className="text-[11px] font-black text-accent hover:underline flex items-center gap-0.5 pt-0.5"
           >
             {showAllServices ? (
               <>
-                <span>عرض أقل</span> <ChevronUp size={10} />
+                <span>{t("card.showLess")}</span> <ChevronUp size={10} />
               </>
             ) : (
               <>
-                <span>عرض كافة الخدمات ({servicesList.length})</span>{" "}
+                <span>{t("card.showAll", { count: servicesList.length })}</span>{" "}
                 <ChevronDown size={10} />
               </>
             )}
@@ -300,7 +301,7 @@ export default function BookingCardFull({
       </div>
 
       {/* Row 4: Barber Info & Status */}
-      <div className="p-2.5 rounded-xl bg-soft/40 border border-border/50 flex items-center justify-between gap-2">
+      <div className="p-2.5 rounded-xl bg-sunken/40 border border-line/50 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <EmployeeAvatar
             name={booking.barber_name}
@@ -310,11 +311,11 @@ export default function BookingCardFull({
             role={undefined}
           />
           <div className="min-w-0">
-            <p className="text-[10px] font-bold text-muted leading-none mb-0.5">
-              الخبير المسؤول
+            <p className="text-[10px] font-bold text-content-secondary leading-none mb-0.5">
+              {t("card.barberLabel")}
             </p>
-            <p className="text-xs font-black text-main break-words leading-tight">
-              {booking.barber_name || "غير محدد"}
+            <p className="text-xs font-black text-content break-words leading-tight">
+              {booking.barber_name || t("card.barberUnassigned")}
             </p>
           </div>
         </div>
@@ -326,12 +327,12 @@ export default function BookingCardFull({
             config.color,
           )}
         >
-          {config.label}
+          {t(config.label)}
         </Badge>
       </div>
 
       {/* Row 5: Dynamic Integrated Actions (POS / Activation / Edit) */}
-      <div className="flex flex-col gap-2 pt-1 border-t border-border/40">
+      <div className="flex flex-col gap-2 pt-1 border-t border-line/40">
         <div className="flex items-center gap-2">
           {status !== "DONE" && status !== "CANCELLED" ? (
             <>
@@ -339,20 +340,24 @@ export default function BookingCardFull({
                 <Button
                   onClick={() => onActivate(booking)}
                   loading={loading === `${booking.id}-activate`}
-                  className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white font-black text-xs shadow-md flex items-center justify-center gap-1.5 min-w-0"
+                  className="flex-1 h-10 rounded-xl bg-accent hover:bg-accent/90 text-white font-black text-xs shadow-md flex items-center justify-center gap-1.5 min-w-0"
+                  aria-label={t("card.activateAria")}
                 >
                   <span className="whitespace-nowrap">
-                    تفعيل ونقل للاستقبال
+                    {t("card.activate")}
                   </span>
                   <ArrowUpRight size={14} className="shrink-0" />
                 </Button>
               ) : (
                 <Button
                   onClick={() => onTransferToPOS(booking)}
-                  className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-md flex items-center justify-center gap-1.5 min-w-0"
+                  className="flex-1 h-10 rounded-xl bg-success hover:bg-success text-white font-black text-xs shadow-md flex items-center justify-center gap-1.5 min-w-0"
+                  aria-label={t("card.transferPOSAria")}
                 >
                   <CreditCard size={14} className="shrink-0" />
-                  <span className="whitespace-nowrap">تحويل لـ POS والدفع</span>
+                  <span className="whitespace-nowrap">
+                    {t("card.transferPOS")}
+                  </span>
                 </Button>
               )}
 
@@ -361,8 +366,9 @@ export default function BookingCardFull({
                   <Button
                     variant="ghost"
                     onClick={onEdit}
-                    className="h-10 w-10 p-0 rounded-xl bg-soft text-muted hover:bg-card hover:text-primary border border-border/50"
-                    title="تعديل الحجز"
+                    className="h-10 w-10 p-0 rounded-xl bg-sunken text-content-secondary hover:bg-raised hover:text-accent border border-line/50"
+                    title={t("card.edit")}
+                    aria-label={t("card.edit")}
                   >
                     <Edit3 size={15} />
                   </Button>
@@ -371,8 +377,9 @@ export default function BookingCardFull({
                   <Button
                     variant="ghost"
                     onClick={() => onReschedule(booking)}
-                    className="h-10 w-10 p-0 rounded-xl bg-amber-500/10 text-amber-600 hover:bg-amber-600 hover:text-white border border-amber-500/20"
-                    title="إعادة جدولة"
+                    className="h-10 w-10 p-0 rounded-xl bg-warning-bg text-warning hover:bg-warning hover:text-white border border-warning-line"
+                    title={t("card.reschedule")}
+                    aria-label={t("card.rescheduleAria")}
                   >
                     <Calendar size={15} />
                   </Button>
@@ -380,22 +387,25 @@ export default function BookingCardFull({
                 <Button
                   variant="ghost"
                   onClick={() => onStatus(booking, "CANCELLED")}
-                  className="h-10 w-10 p-0 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-600 hover:text-white border border-rose-500/20"
-                  title="إلغاء الحجز"
+                  className="h-10 w-10 p-0 rounded-xl bg-danger-bg text-danger hover:bg-danger hover:text-white border border-danger-line"
+                  title={t("card.cancel")}
+                  aria-label={t("card.cancel")}
                 >
                   <Trash2 size={15} />
                 </Button>
               </div>
             </>
           ) : (
-            <div className="flex-1 flex items-center justify-center h-10 rounded-xl bg-soft/40 border border-dashed border-border text-xs font-black text-muted">
-              {status === "DONE" ? "حجز مكتمل ومغلق" : "حجز ملغي"}
+            <div className="flex-1 flex items-center justify-center h-10 rounded-xl bg-sunken/40 border border-dashed border-line text-xs font-black text-content-secondary">
+              {status === "DONE"
+                ? t("card.done")
+                : t("card.cancelledByUs")}
             </div>
           )}
         </div>
         {!canEdit && status !== "DONE" && status !== "CANCELLED" && (
-          <p className="text-[9px] font-bold text-rose-500 text-center">
-            لا يمكن تعديل حجز يوم سابق - أنشئ حجز جديد
+          <p className="text-[9px] font-bold text-danger text-center">
+            {t("card.pastEdit")}
           </p>
         )}
       </div>

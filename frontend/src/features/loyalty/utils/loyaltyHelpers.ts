@@ -21,7 +21,7 @@ export const DEFAULT_LOYALTY_SETTINGS: LoyaltySettings = {
   tiers: [
     { name: "برونزي", min_visits: 0, discount_percent: 0, color: "bg-orange-600" },
     { name: "فضي", min_visits: 6, discount_percent: 5, color: "bg-slate-400" },
-    { name: "ذهبي", min_visits: 16, discount_percent: 10, color: "bg-amber-400" },
+    { name: "ذهبي", min_visits: 16, discount_percent: 10, color: "bg-warning" },
   ],
 };
 

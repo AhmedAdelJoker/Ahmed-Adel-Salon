@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { CategoryRecord, ProductRecord, ServiceFormData, ServiceIngredient, ServiceRecord } from "@/types/catalog";
+import { ImagePicker } from "@/components/shared/ImagePicker";
 
 export default function ServiceFormModal({
   open,
@@ -50,22 +51,35 @@ export default function ServiceFormModal({
   return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
-          className="sm:max-w-[620px] bg-card border-border"
+          className="sm:max-w-[620px] bg-raised border-line"
         >
           <DialogHeader className="text-right">
-            <DialogTitle className="text-xl font-black text-main">
+            <DialogTitle className="text-xl font-black text-content">
               {editing
                 ? "تعديل بيانات الخدمة"
                 : "إضافة خدمة جديدة للكتالوج"}
             </DialogTitle>
-            <DialogDescription className="text-xs font-bold text-muted">
+            <DialogDescription className="text-xs font-bold text-content-secondary">
               قم بملء تفاصيل الخدمة والأسعار والمواد المستهلكة من المخزون بدقة.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-5 py-4 max-h-[60vh] overflow-y-auto pl-2 custom-scrollbar">
+          {/*
+            A service photo. `Service.image_url` has existed since the schema
+            was written and the upload endpoint since the same commit, but no
+            form ever wrote it and the public site never rendered it — so the
+            column was permanently null and the whole images feature was
+            unreachable from the UI.
+          */}
+          <ImagePicker
+            value={formData.image_url}
+            onChange={(url) => setFormData({ ...formData, image_url: url })}
+            label="صورة الخدمة"
+            shape="wide"
+          />
+          <div className="grid gap-5 py-4 max-h-[60vh] overflow-y-auto ps-2 custom-scrollbar">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <label className="text-xs font-black text-main">
+                <label className="text-xs font-black text-content">
                   اسم الخدمة (عربي)
                 </label>
                 <Input
@@ -78,7 +92,7 @@ export default function ServiceFormModal({
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-black text-main">
+                <label className="text-xs font-black text-content">
                   السعر (ج.م)
                 </label>
                 <Input
@@ -95,7 +109,7 @@ export default function ServiceFormModal({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <label className="text-xs font-black text-main">
+                <label className="text-xs font-black text-content">
                   المدة المتوقعة (بالدقائق)
                 </label>
                 <Input
@@ -111,7 +125,7 @@ export default function ServiceFormModal({
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-black text-main">
+                <label className="text-xs font-black text-content">
                   تصنيف الفئة
                 </label>
                 <Select
@@ -127,10 +141,10 @@ export default function ServiceFormModal({
                     });
                   }}
                 >
-                  <SelectTrigger className="h-11 rounded-xl border-border">
+                  <SelectTrigger className="h-11 rounded-xl border-line">
                     <SelectValue placeholder="اختر التصنيف الفني" />
                   </SelectTrigger>
-                  <SelectContent className="bg-card border-border">
+                  <SelectContent className="bg-raised border-line">
                     {categories.map((c) => (
                       <SelectItem key={c.id ?? ""} value={c.id?.toString() ?? ""}>
                         {c.name_ar || c.name}
@@ -142,9 +156,9 @@ export default function ServiceFormModal({
             </div>
 
             {/* Link Ingredients / Products */}
-            <div className="space-y-3 border-t border-border/40 pt-4">
+            <div className="space-y-3 border-t border-line/40 pt-4">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-black text-muted uppercase tracking-wider">
+                <h4 className="text-xs font-black text-content-secondary">
                   ربط استهلاك المواد والمنتجات (المخزون التشغيلي)
                 </h4>
                 <Button
@@ -154,14 +168,14 @@ export default function ServiceFormModal({
                   onClick={onAddIngredient}
                   className="h-9 rounded-xl px-3 font-bold text-xs"
                 >
-                  <Plus size={14} className="ml-1.5" /> إضافة منتج مستهلك
+                  <Plus size={14} className="ms-1.5" /> إضافة منتج مستهلك
                 </Button>
               </div>
 
               {(formData.ingredients as ServiceIngredient[]).map((ing, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center gap-3 bg-soft p-3 rounded-xl border border-border/30"
+                  className="flex items-center gap-3 bg-sunken p-3 rounded-xl border border-line/30"
                 >
                   <div className="flex-1">
                     <Select
@@ -170,10 +184,10 @@ export default function ServiceFormModal({
                         onUpdateIngredient(idx, "product_id", val)
                       }
                     >
-                      <SelectTrigger className="h-10 rounded-lg border-border text-xs">
+                      <SelectTrigger className="h-10 rounded-lg border-line text-xs">
                         <SelectValue placeholder="اختر المنتج المستهلك" />
                       </SelectTrigger>
-                      <SelectContent className="bg-card border-border">
+                      <SelectContent className="bg-raised border-line">
                         {products.map((p) => (
                           <SelectItem key={p.id?.toString()} value={p.id?.toString() || ""}>
                             {p.name}
@@ -198,7 +212,7 @@ export default function ServiceFormModal({
                     variant="ghost"
                     size="icon"
                     onClick={() => onRemoveIngredient(idx)}
-                    className="h-10 w-10 text-muted hover:text-rose-600 hover:bg-rose-50 rounded-xl"
+                    className="h-10 w-10 text-content-secondary hover:text-danger hover:bg-danger rounded-xl"
                   >
                     <Trash2 size={16} />
                   </Button>
@@ -206,7 +220,7 @@ export default function ServiceFormModal({
               ))}
             </div>
           </div>
-          <DialogFooter className="gap-2 border-t border-border/40 pt-4">
+          <DialogFooter className="gap-2 border-t border-line/40 pt-4">
             <Button
               variant="outline"
               onClick={() => onOpenChange(false)}

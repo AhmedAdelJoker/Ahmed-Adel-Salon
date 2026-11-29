@@ -20,6 +20,8 @@
  *   );
  */
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+// RTL note: "first" points right and "last" points left, but each uses the
+// double-chevron icon so it is visually distinct from prev/next.
 import { useMemo } from "react";
 
 export interface PaginationState {
@@ -144,7 +146,7 @@ export function Pagination({
     >
       {/* Left side: size selector */}
       {showSizeChanger && sizePosition === "left" && (
-        <div className="flex items-center gap-2 text-xs text-muted">
+        <div className="flex items-center gap-2 text-xs text-content-secondary">
           <label htmlFor="pagination-size" className="font-bold">
             {labels.rows}:
           </label>
@@ -152,7 +154,7 @@ export function Pagination({
             id="pagination-size"
             value={size}
             onChange={handleSizeChange}
-            className="rounded-lg border border-border bg-card px-2 py-1 text-xs font-bold text-main focus-ring"
+            className="rounded-lg border border-line bg-raised px-2 py-1 text-xs font-bold text-content focus-ring"
           >
             {sizeOptions.map((s) => (
               <option key={s} value={s}>
@@ -164,10 +166,10 @@ export function Pagination({
       )}
 
       {/* Middle: stats */}
-      <div className="text-xs text-muted truncate-1">
-        {labels.showing} <span className="font-bold text-main">{start}</span>–
-        <span className="font-bold text-main">{end}</span> {labels.of}{" "}
-        <span className="font-bold text-main">{total}</span>
+      <div className="text-xs text-content-secondary truncate-1">
+        {labels.showing} <span className="font-bold text-content">{start}</span>–
+        <span className="font-bold text-content">{end}</span> {labels.of}{" "}
+        <span className="font-bold text-content">{total}</span>
       </div>
 
       {/* Right side: page buttons */}
@@ -178,7 +180,7 @@ export function Pagination({
           disabled={page === 1}
           aria-label={labels.first}
         >
-          {locale === "ar" ? <ChevronRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
+          {locale === "en" ? <ChevronsLeft className="h-4 w-4" /> : <ChevronsRight className="h-4 w-4" />}
         </PageBtn>
 
         {/* Previous */}
@@ -187,7 +189,7 @@ export function Pagination({
           disabled={page === 1}
           aria-label={labels.prev}
         >
-          <ChevronRight className="h-4 w-4" />
+          {locale === "en" ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </PageBtn>
 
         {/* Page numbers */}
@@ -197,7 +199,7 @@ export function Pagination({
           return (
             <span key={p} className="flex items-center gap-1">
               {gap && (
-                <span className="px-1 text-xs text-muted" aria-hidden="true">
+                <span className="px-1 text-xs text-content-secondary" aria-hidden="true">
                   …
                 </span>
               )}
@@ -219,7 +221,7 @@ export function Pagination({
           disabled={page === totalPages}
           aria-label={labels.next}
         >
-          <ChevronLeft className="h-4 w-4" />
+          {locale === "en" ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </PageBtn>
 
         {/* Last page */}
@@ -228,13 +230,13 @@ export function Pagination({
           disabled={page === totalPages}
           aria-label={labels.last}
         >
-          {locale === "ar" ? <ChevronLeft className="h-4 w-4" /> : <ChevronsRight className="h-4 w-4" />}
+          {locale === "en" ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
         </PageBtn>
       </div>
 
       {/* Right: size selector */}
       {showSizeChanger && sizePosition === "right" && (
-        <div className="flex items-center gap-2 text-xs text-muted">
+        <div className="flex items-center gap-2 text-xs text-content-secondary">
           <label htmlFor="pagination-size-right" className="font-bold">
             {labels.rows}:
           </label>
@@ -242,7 +244,7 @@ export function Pagination({
             id="pagination-size-right"
             value={size}
             onChange={handleSizeChange}
-            className="rounded-lg border border-border bg-card px-2 py-1 text-xs font-bold text-main focus-ring"
+            className="rounded-lg border border-line bg-raised px-2 py-1 text-xs font-bold text-content focus-ring"
           >
             {sizeOptions.map((s) => (
               <option key={s} value={s}>
@@ -276,10 +278,10 @@ function PageBtn({
       className={[
         "focus-ring inline-flex h-8 min-w-[2rem] items-center justify-center rounded-lg px-2 text-xs font-bold transition-colors",
         active
-          ? "bg-primary text-inverse shadow-soft"
+          ? "bg-accent text-inverse shadow-soft"
           : disabled
-            ? "cursor-not-allowed text-muted/40"
-            : "text-main hover:bg-soft",
+            ? "cursor-not-allowed text-content-secondary/40"
+            : "text-content hover:bg-sunken",
       ]
         .filter(Boolean)
         .join(" ")}

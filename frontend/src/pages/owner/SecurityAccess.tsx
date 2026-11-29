@@ -1,7 +1,10 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   Activity,
   Download,
+  Lightbulb,
   Lock,
   RefreshCw,
   Save,
@@ -14,25 +17,42 @@ import {
   Wallet,
   XCircle,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PageShell } from "@/components/shared/PageShell";
 import { PageHeader, PremiumCard, SkeletonCard, StatCard } from "@/components/shared/PremiumUI";
 import InlineNotice from "@/components/shared/InlineNotice";
+import SecondarySwitcher from "@/components/shared/SecondarySwitcher";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
+import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 import { cn } from "@/lib/core/utils";
 import {
   useSecurityAccess,
   OverviewPanel,
-  UsersPanelTab,
   PoliciesPanel,
   ActivityPanel,
 } from "@/features/security";
+import SuggestionsPanel from "@/features/security/components/SuggestionsPanel";
+import {
+  usePermissions,
+  PermissionsMatrix,
+  PermissionsModal,
+} from "@/features/permissions";
 
-export default function SecurityAccess({ embedded = false }: { embedded?: boolean }) {
+export default function SecurityAccess({
+  embedded = false,
+  onDirtyChange,
+}: {
+  embedded?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
+  const { t, i18n } = useTranslation("owner");
   const navigate = useNavigate();
   const {
     loading,
     refreshing,
+    dirty,
     metrics,
     syncStatus,
     tabs,
@@ -42,79 +62,138 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
     updateSetting,
     exportSecurityReport,
     saveSettings,
-    filteredUsers,
     loadSecurityData,
     logs,
     sessions,
-    searchTerm,
-    setSearchTerm,
+    suggestions,
+    suggestionsLoading,
+    addSuggestion,
   } = useSecurityAccess();
 
-  return (
-    <div className={embedded ? "space-y-6" : "erp-page space-y-8 pb-12"}>
+  const {
+    loading: permsLoading,
+    isActionLoading,
+    searchTerm: permsSearch,
+    setSearchTerm: setPermsSearch,
+    isModalOpen,
+    setIsModalOpen,
+    editingUser,
+    confirmAction,
+    setConfirmAction,
+    formData,
+    setFormData,
+    filteredUsers: permsFiltered,
+    handleEdit,
+    handleConfirmAction,
+    handleSubmit,
+    openCreate,
+  } = usePermissions();
+
+  const { pageRows, page, setPage, total } = usePagedRows(
+    permsFiltered,
+    TABLE_PAGE_SIZE,
+  );
+
+  React.useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  const tabIcon = (icon: string) => {
+    switch (icon) {
+      case "Shield":
+        return Shield;
+      case "Users":
+        return Users;
+      case "Lock":
+        return Lock;
+      case "Activity":
+        return Activity;
+      case "Lightbulb":
+        return Lightbulb;
+      default:
+        return Shield;
+    }
+  };
+
+  const quickLinks = [
+    { label: t("security.navUsers"), desc: t("security.navUsersDesc"), icon: Users, href: "/owner/users", color: "bg-accent text-white" },
+    { label: t("security.navActivity"), desc: t("security.navActivityDesc"), icon: Activity, href: "/activity-logs", color: "bg-info text-white" },
+    { label: t("security.navHR"), desc: t("security.navHRDesc"), icon: ShieldAlert, href: "/manager/hr", color: "bg-warning text-white" },
+    { label: t("security.navPayroll"), desc: t("security.navPayrollDesc"), icon: Wallet, href: "/owner/payroll", color: "bg-success text-white" },
+  ];
+
+  const headerActions = (
+    <div className="flex flex-wrap gap-2 sm:gap-3">
+      <Button
+        type="button"
+        variant="outline"
+        disabled={loading}
+        onClick={() => loadSecurityData({ background: true })}
+        className={cn("h-10 rounded-xl border-line bg-raised/60", embedded && "h-9")}
+      >
+        <RefreshCw size={16} className={cn("ms-2", refreshing && "animate-spin")} />
+        {!embedded && t("security.refresh")}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={loading}
+        onClick={exportSecurityReport}
+        className={cn("h-10 rounded-xl border-line bg-raised/60", embedded && "h-9")}
+      >
+        <Download size={16} className={cn(!embedded && "ms-2")} />
+        {!embedded && t("security.exportReport")}
+      </Button>
+      <Button
+        type="button"
+        disabled={loading}
+        onClick={async () => {
+          await saveSettings();
+          onDirtyChange?.(false);
+        }}
+        className={cn("h-10 rounded-xl bg-accent text-white shadow-lg shadow-accent/20 hover:bg-accent/90", embedded && "h-9")}
+      >
+        <Save size={16} className="ms-2" />
+        {embedded ? t("security.save") : t("security.savePolicies")}
+      </Button>
+    </div>
+  );
+
+  const body = (
+    <>
+      <ConfirmDialog
+        open={!!confirmAction}
+        onOpenChange={(open) => !open && setConfirmAction(null)}
+        title={confirmAction?.type === "delete" ? t("permissions.revokeTitle") : t("permissions.changeTitle")}
+        description={
+          confirmAction?.type === "delete"
+            ? t("permissions.revokeDesc")
+            : t("permissions.changeDesc")
+        }
+        onConfirm={handleConfirmAction}
+        loading={isActionLoading}
+      />
+
       {!embedded ? (
         <PageHeader
-          title="الأمان والوصول"
-          subtitle="مراقبة المستخدمين، الجلسات، الصلاحيات، وسياسات حماية العمليات المالية"
-          badge="الأمن والوصول"
+          title={t("security.title")}
+          subtitle={t("security.subtitle")}
+          badge={t("security.badge")}
           icon={ShieldCheck}
-          className={undefined}
-          actions={
-            <div className="flex flex-wrap gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={loading}
-                onClick={() => loadSecurityData({ background: true })}
-                className="h-11 rounded-2xl border-border bg-card/50"
-              >
-                <RefreshCw
-                  size={16}
-                  className={cn("ml-2", refreshing && "animate-spin")}
-                />
-                تحديث
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={loading}
-                onClick={exportSecurityReport}
-                className="h-11 rounded-2xl border-border bg-card/50"
-              >
-                <Download size={16} className="ml-2" />
-                تصدير التقرير
-              </Button>
-              <Button
-                type="button"
-                disabled={loading}
-                onClick={saveSettings}
-                className="h-11 rounded-2xl bg-accent text-white shadow-lg shadow-accent/20 hover:bg-accent/90"
-              >
-                <Save size={16} className="ml-2" />
-                حفظ السياسات
-              </Button>
-            </div>
-          }
+          actions={headerActions}
         />
       ) : (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-border">
+        <div className="flex flex-col gap-3 border-b border-line pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="text-sm font-black text-main flex items-center gap-2">
-              <ShieldCheck size={16} className="text-primary" /> الأمان والوصول
+            <h3 className="flex items-center gap-2 text-sm font-black text-content">
+              <ShieldCheck size={16} className="text-accent" />
+              {t("security.title")}
             </h3>
-            <p className="text-[11px] font-bold text-muted mt-1">سياسات الحماية والجلسات • مراقبة مباشرة</p>
+            <p className="mt-1 text-[11px] font-bold text-content-secondary">
+              {t("security.embeddedDesc")}
+            </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => loadSecurityData({ background: true })} className="h-9 rounded-xl">
-              <RefreshCw size={14} className={cn(refreshing && "animate-spin")} />
-            </Button>
-            <Button type="button" variant="outline" size="sm" disabled={loading} onClick={exportSecurityReport} className="h-9 rounded-xl">
-              <Download size={14} />
-            </Button>
-            <Button type="button" size="sm" disabled={loading} onClick={saveSettings} className="h-9 rounded-xl">
-              <Save size={14} className="ml-1.5" /> حفظ
-            </Button>
-          </div>
+          {headerActions}
         </div>
       )}
 
@@ -126,65 +205,61 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="مستخدمون نشطون"
-          value={metrics.activeUsers}
-          icon={UserCheck}
-          variant="success"
-          trend={undefined}
-          trendValue={undefined}
-        />
-        <StatCard
-          label="جلسات نشطة"
-          value={metrics.activeSessions}
-          icon={Smartphone}
-          variant="info"
-          trend={undefined}
-          trendValue={undefined}
-        />
-        <StatCard
-          label="عمليات حساسة"
-          value={metrics.sensitiveLogs}
-          icon={ShieldAlert}
-          variant={metrics.sensitiveLogs > 0 ? "warning" : "success"}
-          trend={undefined}
-          trendValue={undefined}
-        />
-        <StatCard
-          label="حسابات غير نشطة"
-          value={metrics.inactiveUsers}
-          icon={XCircle}
-          variant="secondary"
-          trend={undefined}
-          trendValue={undefined}
-        />
-      </div>
+          <StatCard
+            label={t("security.activeUsers")}
+            value={metrics.activeUsers}
+            icon={UserCheck}
+            variant="success"
+            trend={undefined}
+            trendValue={undefined}
+          />
+          <StatCard
+            label={t("security.activeSessions")}
+            value={metrics.activeSessions}
+            icon={Smartphone}
+            variant="info"
+            trend={undefined}
+            trendValue={undefined}
+          />
+          <StatCard
+            label={t("security.sensitiveOps")}
+            value={metrics.sensitiveLogs}
+            icon={ShieldAlert}
+            variant={metrics.sensitiveLogs > 0 ? "warning" : "success"}
+            trend={undefined}
+            trendValue={undefined}
+          />
+          <StatCard
+            label={t("security.inactiveUsers")}
+            value={metrics.inactiveUsers}
+            icon={XCircle}
+            variant="secondary"
+            trend={undefined}
+            trendValue={undefined}
+          />
+        </div>
       )}
 
-      {/* شريط هوية — انتقال سريع (مرحلة 3) */}
       {!embedded && (
         <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
           <div className="flex flex-wrap items-center gap-2 p-3 sm:p-4">
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-black tracking-widest text-muted uppercase ml-2">
-              <ShieldCheck size={12} className="text-accent" /> انتقال سريع
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-black tracking-widest text-content-secondary uppercase ms-1">
+              <ShieldCheck size={12} className="text-accent" />
+              {t("security.quickNav")}
             </span>
-            {[
-              { label: "المستخدمون", desc: "إدارة الحسابات", icon: Users, href: "/owner/users", color: "bg-primary text-white" },
-              { label: "سجل النشاط", desc: "العمليات الحساسة", icon: Activity, href: "/activity-logs", color: "bg-info text-white" },
-              { label: "الموارد البشرية", desc: "الكادر والصلاحيات", icon: ShieldAlert, href: "/owner/hr", color: "bg-warning text-white" },
-              { label: "الرواتب", desc: "المستحقات والسلف", icon: Wallet, href: "/owner/payroll", color: "bg-success text-white" },
-            ].map((l) => (
+            {quickLinks.map((l) => (
               <button
                 key={l.href}
+                type="button"
                 onClick={() => navigate(l.href)}
-                className="inline-flex items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2.5 text-right hover:border-accent/20 hover:bg-soft transition-colors group"
+                className="inline-flex items-center gap-2.5 rounded-xl border border-line bg-raised px-3.5 py-2.5 text-start hover:border-accent/20 hover:bg-sunken transition-colors group"
               >
                 <span className={cn("h-8 w-8 rounded-lg flex items-center justify-center shrink-0", l.color)}>
                   <l.icon size={14} />
                 </span>
-                <span className="text-right">
-                  <span className="block text-xs font-black text-main group-hover:text-accent transition-colors">{l.label}</span>
-                  <span className="block text-[10px] font-bold text-muted leading-none">{l.desc}</span>
+                <span className="text-start">
+                  <span className="block text-xs font-black text-content group-hover:text-accent transition-colors">{l.label}</span>
+                  <span className="block text-[10px] font-bold text-content-secondary leading-none">{l.desc}</span>
                 </span>
               </button>
             ))}
@@ -196,38 +271,27 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
       syncStatus.sessionsAvailable &&
       syncStatus.usersAvailable &&
       syncStatus.logsAvailable ? (
-        <InlineNotice tone="success">
-          البيانات متصلة بالخادم الآن، ويمكن حفظ السياسات ومراجعة الجلسات
-          والسجلات مباشرة.
-        </InlineNotice>
+        <InlineNotice tone="success">{t("security.serverConnected")}</InlineNotice>
       ) : null}
 
       {syncStatus.lastMessage ? (
-        <InlineNotice
-          tone={syncStatus.settingsSource === "local" ? "warning" : "info"}
-        >
+        <InlineNotice tone={syncStatus.settingsSource === "local" ? "warning" : "info"}>
           {syncStatus.lastMessage}
         </InlineNotice>
       ) : null}
 
-      <Card className="rounded-3xl border border-border bg-card p-2 shadow-sm">
-        <div className="flex gap-2 overflow-x-auto custom-scrollbar p-1">
-          {tabs.map((tab) => {
-            const Icon = tab.icon === "Shield" ? Shield : tab.icon === "Users" ? Users : tab.icon === "Lock" ? Lock : Activity;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                disabled={loading}
-                onClick={() => setActiveTab(tab.id)}
-                className={cn("flex shrink-0 items-center gap-2 rounded-2xl border px-5 py-3 text-xs font-black transition", activeTab === tab.id ? "bg-accent text-white shadow-md border-accent" : "text-muted hover:bg-soft border-transparent")}
-              >
-                <Icon size={16} />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+      <Card className="rounded-3xl border border-line bg-raised p-2 shadow-sm">
+        <SecondarySwitcher
+          tabs={tabs.map((tab) => ({
+            id: tab.id,
+            label: tab.label,
+            icon: tabIcon(tab.icon),
+          }))}
+          value={activeTab}
+          onChange={setActiveTab}
+          label={t("security.title")}
+          disabled={loading}
+        />
       </Card>
 
       {activeTab === "overview" ? (
@@ -235,11 +299,62 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
       ) : null}
 
       {activeTab === "users" ? (
-        <UsersPanelTab
-          users={filteredUsers}
-          searchTerm={searchTerm}
-          setSearchTerm={setSearchTerm}
-        />
+        <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-lg font-black text-content">
+                {t("securityHub.tabs.users")}
+              </h2>
+              <p className="text-xs font-bold text-content-secondary">
+                {t("securityHub.permissions.matrixDesc")}
+              </p>
+            </div>
+            <Button
+              type="button"
+              onClick={openCreate}
+              className="h-10 rounded-xl bg-accent text-white hover:bg-accent/90"
+            >
+              {t("securityHub.permissions.addUser")}
+            </Button>
+          </div>
+
+          <PermissionsMatrix
+            searchTerm={permsSearch}
+            setSearchTerm={setPermsSearch}
+            filteredUsers={pageRows as any}
+            loading={permsLoading}
+            isActionLoading={isActionLoading}
+            onEdit={handleEdit as any}
+            onToggle={(u) => setConfirmAction({ type: "toggle", payload: u as any })}
+            onDelete={(id) => setConfirmAction({ type: "delete", id })}
+          />
+
+          {total > TABLE_PAGE_SIZE ? (
+            <div className="rounded-2xl border border-line bg-raised px-2 py-1">
+              <Pagination
+                paginator={createPaginationState({
+                  page,
+                  size: TABLE_PAGE_SIZE,
+                  total,
+                })}
+                onPageChange={setPage}
+                showSizeChanger={false}
+                locale={i18n.language.startsWith("ar") ? "ar" : "en"}
+              />
+            </div>
+          ) : null}
+
+          <PermissionsModal
+            open={isModalOpen}
+            onOpenChange={setIsModalOpen}
+            editingUser={editingUser as any}
+            formData={formData}
+            setFormData={setFormData}
+            isActionLoading={isActionLoading}
+            loading={permsLoading}
+            onSubmit={handleSubmit}
+          />
+        </div>
       ) : null}
 
       {activeTab === "policies" ? (
@@ -247,6 +362,20 @@ export default function SecurityAccess({ embedded = false }: { embedded?: boolea
       ) : null}
 
       {activeTab === "activity" ? <ActivityPanel logs={logs} /> : null}
-    </div>
+
+      {activeTab === "suggestions" ? (
+        <SuggestionsPanel
+          suggestions={suggestions}
+          onAdd={addSuggestion}
+          loading={suggestionsLoading}
+        />
+      ) : null}
+    </>
   );
+
+  if (embedded) {
+    return <div className="space-y-6">{body}</div>;
+  }
+
+  return <PageShell>{body}</PageShell>;
 }

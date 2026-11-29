@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 /**
  * Inventory Feature Design Tokens
  * Derived from the global Midnight Gold Luxury design system (src/styles/index.css)
@@ -54,8 +55,8 @@ export const inventoryTokens = {
     // Surface / Background
     surface: {
       page: "var(--bg-main)", // #FDFBF7
-      card: "var(--bg-card)", // rgba(255,255,255,0.95)
-      soft: "var(--bg-soft)", // #F5F2EB
+      card: "var(--bg-raised)", // rgba(255,255,255,0.95)
+      soft: "var(--bg-sunken)", // #F5F2EB
       overlay: "var(--bg-overlay)", // rgba(253,251,247,0.85)
       border: "var(--border)", // rgba(166,139,92,0.12)
       borderStrong: "var(--border-strong)", // if defined
@@ -63,8 +64,8 @@ export const inventoryTokens = {
 
     // Text
     text: {
-      main: "var(--text-main)", // #1C1917
-      muted: "var(--text-muted)", // #57534E
+      main: "var(--text-content)", // #1C1917
+      muted: "var(--text-content-secondary)", // #57534E
       soft: "var(--text-soft)", // #A8A29E
       inverse: "var(--inverse)", // #09090B
     },
@@ -302,11 +303,11 @@ export function getProductStatusLabel(product) {
   const qty = Number(product?.quantity || 0);
   const threshold = Number(product?.min_quantity_alert || 0);
   const isArchived = product?.is_archived;
-
-  if (isArchived) return "مؤرشف";
-  if (qty <= 0) return "منتهٍ";
-  if (qty <= threshold) return "منخفض";
-  return "مستقر";
+  const tr = (k, fb) => { try { return i18n.t(`owner:inventory.${k}`, { defaultValue: fb }); } catch { return fb; } };
+  if (isArchived) return tr("archived", "مؤرشف");
+  if (qty <= 0) return tr("statusOut", "نفد");
+  if (qty <= threshold) return tr("low", "منخفض");
+  return tr("stable", "مستقر");
 }
 
 /**
@@ -317,12 +318,14 @@ export function getCategoryTone(category) {
   const isOil =
     normalized.includes("زيت") ||
     normalized.includes("serum") ||
-    normalized.includes("سيروم");
+    normalized.includes("سيروم") ||
+    normalized.includes("oil");
+  const tr = (k, fb) => { try { return i18n.t(`owner:inventory.${k}`, { defaultValue: fb }); } catch { return fb; } };
 
   if (isOil) {
     return {
       icon: "Droplets",
-      badge: "زيوت وسوائل",
+      badge: tr("categoryLiquids", "سوائل وأمصال"),
       bg: "var(--info-soft)",
       text: "var(--info)",
       border: "var(--info)",
@@ -330,7 +333,7 @@ export function getCategoryTone(category) {
   }
   return {
     icon: "Box",
-    badge: "مستلزمات وتشغيل",
+    badge: tr("categoryEssentials", "منتجات أساسية"),
     bg: "var(--primary-soft)",
     text: "var(--primary)",
     border: "var(--primary)",
@@ -356,13 +359,13 @@ export const cssVars = {
   "--inv-archived-soft": "var(--muted-soft)",
 
   // Surface
-  "--inv-surface": "var(--bg-card)",
-  "--inv-surface-soft": "var(--bg-soft)",
+  "--inv-surface": "var(--bg-raised)",
+  "--inv-surface-soft": "var(--bg-sunken)",
   "--inv-border": "var(--border)",
 
   // Text
-  "--inv-text": "var(--text-main)",
-  "--inv-text-muted": "var(--text-muted)",
+  "--inv-text": "var(--text-content)",
+  "--inv-text-content-secondary": "var(--text-content-secondary)",
   "--inv-text-soft": "var(--text-soft)",
 
   // Radius
@@ -443,6 +446,9 @@ export const DEFAULT_STOCK_FORM = {
   create_expense: true,
   purchase_price: "",
   invoice_image_url: "",
+  newPack: false,
+  newPackWeight: "",
+  newPackName: "",
 };
 
 export function normalizeUnit(value) {
@@ -489,6 +495,14 @@ export function getEstimatedUnitCost(product) {
 
   if (weight > 0) return costPrice / weight;
   return costPrice > 0 ? costPrice : 0;
+}
+
+export function getEstimatedUnitPrice(product) {
+  const sellPrice = Number(product?.sell_price || 0);
+  const weight = Number(product?.weight || 0);
+
+  if (weight > 0) return sellPrice / weight;
+  return sellPrice > 0 ? sellPrice : 0;
 }
 
 export function formatNumber(value, maximumFractionDigits = 2) {

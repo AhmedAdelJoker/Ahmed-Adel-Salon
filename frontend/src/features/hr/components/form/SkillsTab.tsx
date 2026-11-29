@@ -3,7 +3,10 @@ import type { Dispatch, SetStateAction } from "react";
 import type { EmployeeRecord } from "@/types/employee";
 import type { ServiceRecord } from "@/types/catalog";
 import { Scissors } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/core/utils";
+import { formatEmployeeMoney } from "@/features/hr/utils/helpers";
+import { getIntlLocale } from "@/lib/format/locale";
 
 export default function SkillsTab({
   allServices,
@@ -14,19 +17,21 @@ export default function SkillsTab({
   formData: EmployeeRecord;
   setFormData: Dispatch<SetStateAction<EmployeeRecord>>;
 }) {
+  const { t, i18n } = useTranslation("owner");
+  const language = i18n.resolvedLanguage || i18n.language || "ar";
+  const locale = getIntlLocale(language);
   return (
           <div className="space-y-8 animate-in fade-in duration-500">
             <div className="p-6 rounded-[2rem] bg-accent/5 border border-accent/10 flex items-center gap-6">
-              <div className="h-16 w-16 shrink-0 rounded-2xl bg-primary-soft text-primary flex items-center justify-center">
+              <div className="h-16 w-16 shrink-0 rounded-2xl bg-accent-soft text-accent flex items-center justify-center">
                 <Scissors size={32} />
               </div>
               <div>
-                <h3 className="text-xl font-black text-main">
-                  المؤهلات والخدمات
+                <h3 className="text-xl font-black text-content">
+                  {t("hr.skillsTitle")}
                 </h3>
-                <p className="text-xs font-bold text-muted mt-1">
-                  حدد الخدمات التي يتقنها الموظف ليتم عرضها له ديناميكياً في
-                  شاشة الـ POS والحجوزات.
+                <p className="text-xs font-bold text-content-secondary mt-1">
+                  {t("hr.skillsDesc")}
                 </p>
               </div>
             </div>
@@ -46,16 +51,16 @@ export default function SkillsTab({
                   className={cn(
                     "flex flex-col p-4 rounded-2xl border transition-all text-right group",
                     ((formData.serviceIds as (string | number)[]) ?? []).includes(service.id as string | number)
-                      ? "bg-primary-soft border-primary/40 text-primary shadow-sm"
-                      : "bg-card border-border hover:border-accent/40",
+                      ? "bg-accent-soft border-accent/40 text-accent shadow-sm"
+                      : "bg-raised border-line hover:border-accent/40",
                   )}
                 >
                   <div
                     className={cn(
                       "text-[13px] font-black",
                       ((formData.serviceIds as (string | number)[]) ?? []).includes(service.id as string | number)
-                        ? "text-primary"
-                        : "text-main group-hover:text-accent",
+                        ? "text-accent"
+                        : "text-content group-hover:text-accent",
                     )}
                   >
                     {service.name_ar || service.name}
@@ -65,10 +70,11 @@ export default function SkillsTab({
                       "text-xs font-bold mt-1",
                       ((formData.serviceIds as (string | number)[]) ?? []).includes(service.id as string | number)
                         ? "text-white/70"
-                        : "text-muted",
+                        : "text-content-secondary",
                     )}
                   >
-                    {service.category} • {service.price} ج.م
+                    {service.category} •{" "}
+                    {formatEmployeeMoney(service.price, locale, language)}
                   </div>
                 </button>
               ))}

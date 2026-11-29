@@ -14,11 +14,11 @@ interface TierRowProps {
   onRemove: (index: number) => void;
 }
 
-const labelCls = "text-[10px] font-bold uppercase tracking-wider text-muted";
+const labelCls = "text-[10px] font-bold text-content-secondary";
 
 export function TierRow({ tier, index, canRemove, onChange, onRemove }: TierRowProps) {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-soft/40 p-4 md:flex-row md:items-center">
+    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-sunken/40 p-4 md:flex-row md:items-center">
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <span
           className={cn("h-2.5 w-2.5 shrink-0 rounded-full shadow-sm", tier.color || "bg-accent")}
@@ -28,7 +28,7 @@ export function TierRow({ tier, index, canRemove, onChange, onRemove }: TierRowP
           <Input
             value={tier.name}
             onChange={(e) => onChange(index, "name", e.target.value)}
-            className="h-11 rounded-xl bg-card font-bold"
+            className="h-11 rounded-xl bg-raised font-bold"
           />
         </div>
       </div>
@@ -41,19 +41,19 @@ export function TierRow({ tier, index, canRemove, onChange, onRemove }: TierRowP
             min={0}
             value={tier.min_visits}
             onChange={(e) => onChange(index, "min_visits", Number(e.target.value))}
-            className="h-11 rounded-xl bg-card font-bold tabular-nums"
+            className="h-11 rounded-xl bg-raised font-bold tabular-nums"
           />
         </div>
         <div className="space-y-1">
           <label className={labelCls}>خصم %</label>
           <div className="relative">
-            <Percent className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" size={14} />
+            <Percent className="absolute left-3 top-1/2 -translate-y-1/2 text-content-secondary" size={14} />
             <Input
               type="number"
               min={0}
               value={tier.discount_percent}
               onChange={(e) => onChange(index, "discount_percent", Number(e.target.value))}
-              className="h-11 rounded-xl bg-card pl-9 font-bold tabular-nums"
+              className="h-11 rounded-xl bg-raised ps-9 font-bold tabular-nums"
             />
           </div>
         </div>

@@ -1,4 +1,7 @@
 import type { CashboxSummary, Transaction } from "@/types/cashbox";
+import { chartColor } from "@/lib/core/chart";
+import { getCurrency } from "@/lib/core/currency";
+import { daySpan, longDayLabel, salonDayKey } from "@/lib/format/salonTime";
 
 export const TYPE_LABELS: Record<string, string> = {
   invoice_payment: "تحصيل فاتورة",
@@ -12,16 +15,48 @@ export const TYPE_LABELS: Record<string, string> = {
   salary_advance: "سلفة",
 };
 
+/** Transaction type → owner namespace key. UI code passes `t` to localize. */
+export const TYPE_LABEL_KEYS: Record<string, string> = {
+  invoice_payment: "typeInvoice",
+  expense_payment: "typeExpense",
+  manual_deposit: "typeDeposit",
+  manual_withdraw: "typeWithdraw",
+  opening_balance: "typeOpening",
+  closing_balance: "typeClosing",
+  refund: "typeRefund",
+  payroll_payment: "typePayroll",
+  salary_advance: "typeAdvance",
+};
+
+/** Payment method → owner namespace key. */
+export const METHOD_LABEL_KEYS: Record<string, string> = {
+  cash: "methodCash",
+  card: "methodCard",
+  bank_transfer: "methodBank",
+  wallet: "methodWallet",
+  non_cash: "methodNonCash",
+};
+
+type Translator = (key: string) => string;
+
+/**
+ * Accent colour per cashbox transaction type.
+ *
+ * Money-in is green, money-out is red, and the opening/closing balances fall
+ * back to the brand and muted text. These were raw Tailwind hex, so the red for
+ * withdrawals was not the theme's danger red and the pairs did not match the
+ * charts on the same page.
+ */
 export const TYPE_COLORS: Record<string, string> = {
-  manual_deposit: "#10b981",
-  invoice_payment: "#6366f1",
-  manual_withdraw: "#ef4444",
-  expense_payment: "#f59e0b",
-  refund: "#06b6d4",
-  payroll_payment: "#8b5cf6",
-  salary_advance: "#f97316",
-  opening_balance: "#0ea5e9",
-  closing_balance: "#475569",
+  manual_deposit: "var(--chart-3)",
+  invoice_payment: "var(--chart-2)",
+  manual_withdraw: "var(--chart-7)",
+  expense_payment: "var(--chart-4)",
+  refund: "var(--chart-6)",
+  payroll_payment: "var(--chart-5)",
+  salary_advance: "var(--warning)",
+  opening_balance: "var(--primary)",
+  closing_balance: "var(--text-content-secondary)",
 };
 
 export const PAYMENT_LABELS: Record<string, string> = {
@@ -36,21 +71,26 @@ export function isVoided(row: Transaction): boolean {
   return Number(v ?? 0) === 1 || v === true;
 }
 
-export function getTypeLabel(type?: string | null): string {
-  if (!type) return "غير محدد";
+export function getTypeLabel(type?: string | null, t?: Translator): string {
+  if (!type) return t ? t("cashbox.unspecified") : "غير محدد";
+  const key = TYPE_LABEL_KEYS[type];
+  if (key && t) return t(`cashbox.${key}`);
   return TYPE_LABELS[type] ?? type;
+}
+
+/** Localized payment-method label; falls back to the raw method key. */
+export function getPaymentLabel(method?: string | null, t?: Translator): string {
+  const key = String(method ?? "cash").trim().toLowerCase();
+  const labelKey = METHOD_LABEL_KEYS[key];
+  if (labelKey && t) return t(`cashbox.${labelKey}`);
+  return PAYMENT_LABELS[key] ?? key;
 }
 
 export function getTypeColor(type?: string | null, idx = 0): string {
   if (type && TYPE_COLORS[type]) return TYPE_COLORS[type];
-  return `hsl(${(idx * 47) % 360} 70% 50%)`;
-}
-
-export function toLocalDateKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${dd}`;
+  // Unknown types fall back to the theme-aware chart palette instead of a
+  // generated random hue (which produced off-palette colours per session).
+  return chartColor(idx);
 }
 
 export function formatDateTimeLocal(value?: string | null): string {
@@ -65,26 +105,69 @@ export function formatDateTimeLocal(value?: string | null): string {
   return `${dd}/${mm}/${yyyy} ${hh}:${mi}`;
 }
 
+/**
+ * The label of a day the endpoint bucketed.
+ *
+ * The insights endpoint groups by the stored date and sends "YYYY-MM-DD".
+ * Parsing that with `new Date()` reads it as UTC midnight, which lands on the
+ * previous day in any negative offset — the best day was printed a day late.
+ * A plain day key is therefore kept as it is, and a full timestamp is folded
+ * into the salon-local day first.
+ */
+export function salonDayLabel(day?: string | null): string {
+  const raw = String(day ?? "").trim();
+  if (!raw) return "";
+  const key = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : salonDayKey(raw);
+  return key ? longDayLabel(key) : raw;
+}
+
 export function escapeCsvCell(value: unknown): string {
   const s = String(value ?? "");
   const escaped = s.replace(/"/g, '""');
   return `"${escaped}"`;
 }
 
-export function buildCashboxCsv(rows: Transaction[]): string {
-  const headers = ["رقم العملية", "التاريخ", "الاتجاه", "النوع", "المبلغ", "طريقة الدفع", "المرجع", "الملاحظات", "الرصيد بعد", "الحالة"];
+/**
+ * The cashbox ledger as a CSV.
+ *
+ * The file states its currency: a spreadsheet full of bare numbers says
+ * nothing about the unit they are in, and the salon can change the currency
+ * in its settings at any time.
+ */
+export function buildCashboxCsv(rows: Transaction[], t?: Translator, currency = getCurrency()): string {
+  const tr = (key: string, fallback: string) => {
+    if (!t) return fallback;
+    const value = t(`cashbox.${key}`);
+    // A key the locale does not carry yet comes back as the key itself, so the
+    // export keeps its own wording instead of printing "cashbox.csvCurrency".
+    return value && value !== `cashbox.${key}` ? value : fallback;
+  };
+  const headers = [
+    tr("csvNo", "Transaction no."),
+    tr("csvDate", "Date"),
+    tr("csvDirection", "Direction"),
+    tr("csvType", "Type"),
+    tr("csvAmount", "Amount"),
+    tr("csvMethod", "Payment method"),
+    tr("csvReference", "Reference"),
+    tr("csvNotes", "Notes"),
+    tr("csvBalanceAfter", "Balance after"),
+    tr("csvStatus", "Status"),
+    tr("csvCurrency", "Currency"),
+  ];
   const lines = rows.map((r) =>
     [
       escapeCsvCell(r.transaction_no ?? `#${r.id}`),
       escapeCsvCell(formatDateTimeLocal(r.transaction_date ?? r.created_at)),
-      escapeCsvCell(r.direction === "in" ? "وارد" : "صادر"),
-      escapeCsvCell(getTypeLabel(r.type)),
+      escapeCsvCell(r.direction === "in" ? tr("csvIn", "In") : tr("csvOut", "Out")),
+      escapeCsvCell(getTypeLabel(r.type, t)),
       escapeCsvCell(r.amount),
-      escapeCsvCell(PAYMENT_LABELS[String(r.payment_method ?? "cash")] ?? String(r.payment_method ?? "")),
+      escapeCsvCell(getPaymentLabel(r.payment_method, t)),
       escapeCsvCell(r.reference_no ?? ""),
       escapeCsvCell((r.notes ?? "").replace(/\r?\n/g, " ")),
       escapeCsvCell(r.balance_after ?? ""),
-      escapeCsvCell(isVoided(r) ? "ملغاة" : "معتمدة"),
+      escapeCsvCell(isVoided(r) ? tr("csvVoided", "Voided") : tr("csvApproved", "Approved")),
+      escapeCsvCell(currency),
     ].join(","),
   );
   return ["\uFEFF" + headers.join(","), ...lines].join("\n");
@@ -128,38 +211,81 @@ export function emptySummary(): CashboxSummary {
   };
 }
 
+/**
+ * Translate the backend's Arabic period label (all/today/week/month/year/custom)
+ * so the vault screen never shows "الكل" in English mode.
+ */
+export function translatePeriodLabel(raw: string | null | undefined, t: (key: string) => string): string {
+  const map: Record<string, string> = {
+    الكل: "periodAll",
+    اليوم: "periodDay",
+    "هذا الأسبوع": "periodWeek",
+    "هذا الشهر": "periodMonth",
+    "هذه السنة": "periodYear",
+    مخصص: "custom",
+  };
+  const trimmed = (raw ?? "").trim();
+  return map[trimmed] ? t(`cashbox.${map[trimmed]}`) : trimmed;
+}
+
 export type VaultPeriod = "all" | "day" | "week" | "month" | "year" | "custom";
 
-export function getPeriodRange(period: VaultPeriod, from: string, to: string): { start: string | null; end: string | null } {
-  if (period === "custom") return { start: from || null, end: to || null };
-  if (period === "all") return { start: null, end: null };
-  // الباقي يحسب في الباك، الفرونت يرسل period فقط
-  return { start: null, end: null };
+/**
+ * How many days the ledger pulse should look back for the selected period.
+ *
+ * The pulse used to ask for 30 days whatever the page was showing, so the
+ * screen carried three windows at once (all-time KPIs, today's net, and a
+ * 30-day pulse). Deriving the window from the period keeps every figure on
+ * the page talking about the same slice of the vault. The endpoint caps the
+ * window at 365 days, which is also the closest it can get to "everything".
+ */
+export function insightsDaysFor(period: VaultPeriod, from?: string, to?: string): number {
+  if (period === "day") return 1;
+  if (period === "week") return 7;
+  if (period === "month") return 30;
+  if (period === "year") return 365;
+  if (period === "custom" && from && to) {
+    const span = daySpan(from, to);
+    if (span > 0) return Math.min(365, span);
+  }
+  return 365;
 }
 
-export function isCashPayment(pm?: string | null): boolean {
-  return String(pm ?? "cash").toLowerCase() === "cash";
+/** Stable key for a calendar month, used to match a report to a month row. */
+export function monthKey(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, "0")}`;
 }
 
-export function getPaymentMethodMeta(pm?: string | null): { label: string; color: string; bg: string } {
-  const key = String(pm ?? "cash").toLowerCase();
-  const map: Record<string, { label: string; color: string; bg: string }> = {
-    cash: { label: "نقدي", color: "text-emerald-700", bg: "bg-emerald-50 border-emerald-200" },
-    card: { label: "شبكة", color: "text-indigo-700", bg: "bg-indigo-50 border-indigo-200" },
-    bank_transfer: { label: "تحويل بنكي", color: "text-sky-700", bg: "bg-sky-50 border-sky-200" },
-    wallet: { label: "محفظة", color: "text-amber-700", bg: "bg-amber-50 border-amber-200" },
-  };
-  return map[key] ?? { label: key, color: "text-muted", bg: "bg-soft border-border" };
+/** Move a (year, month) pair by a signed number of months. */
+export function shiftMonth(year: number, month: number, delta: number): { year: number; month: number } {
+  const index = year * 12 + (month - 1) + delta;
+  return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
+
+/** Full month name in the interface language, e.g. "أكتوبر ٢٠٢٦". */
+export function formatMonthLabel(year: number, month: number, language: string): string {
+  const locale = language === "ar" ? "ar-EG" : "en-US";
+  return new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(
+    new Date(year, month - 1, 1),
+  );
+}
+
+/** Weekday label for a `YYYY-MM-DD` key without UTC date-shift surprises. */
+export function weekdayLabel(dateKey: string, language: string, width: "short" | "long" = "short"): string {
+  const [year, month, day] = String(dateKey).split("-").map(Number);
+  if (!year || !month || !day) return dateKey;
+  const locale = language === "ar" ? "ar-EG" : "en-US";
+  return new Intl.DateTimeFormat(locale, { weekday: width }).format(new Date(year, month - 1, day));
 }
 
 export function getRoleMeta(role?: string | null): { label: string; color: string; bg: string } {
   const r = String(role ?? "").toLowerCase();
-  if (["owner", "admin"].includes(r)) return { label: "مالك", color: "text-slate-900", bg: "bg-slate-900 text-white" };
-  if (r === "manager") return { label: "مدير", color: "text-indigo-700", bg: "bg-indigo-50 border-indigo-200 text-indigo-700" };
-  if (r === "accountant") return { label: "محاسب", color: "text-amber-700", bg: "bg-amber-50 border-amber-200 text-amber-700" };
-  if (r === "cashier") return { label: "كاشير", color: "text-emerald-700", bg: "bg-emerald-50 border-emerald-200 text-emerald-700" };
-  if (r === "barber") return { label: "حلاق", color: "text-sky-700", bg: "bg-sky-50 border-sky-200 text-sky-700" };
-  return { label: role || "مستخدم", color: "text-muted", bg: "bg-soft border-border text-muted" };
+  if (["owner", "admin"].includes(r)) return { label: "مالك", color: "text-content-accent", bg: "bg-accent-subtle border-line-accent text-content-accent" };
+  if (r === "manager") return { label: "مدير", color: "text-info-content", bg: "bg-info-bg border-info-line text-info-content" };
+  if (r === "accountant") return { label: "محاسب", color: "text-warning-content", bg: "bg-warning-bg border-warning-line text-warning-content" };
+  if (r === "cashier") return { label: "كاشير", color: "text-success-content", bg: "bg-success-bg border-success-line text-success-content" };
+  if (r === "barber") return { label: "حلاق", color: "text-content-secondary", bg: "bg-sunken border-line text-content-secondary" };
+  return { label: role || "مستخدم", color: "text-content-secondary", bg: "bg-sunken border-line text-content-secondary" };
 }
 
 export function getCreator(tx: Transaction): { name: string; role?: string | null; avatar?: string | null } {

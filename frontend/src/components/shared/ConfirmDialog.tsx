@@ -42,13 +42,13 @@ export const ConfirmDialog = ({
             {isDanger ? <AlertTriangle size={24} /> : <Info size={24} />}
           </div>
 
-          <DialogTitle className="text-xl font-black text-main">
+          <DialogTitle className="text-xl font-black text-content">
             {title || "تأكيد الإجراء"}
           </DialogTitle>
 
           <DialogDescription
             className={cn(
-              "text-sm font-bold leading-relaxed text-muted",
+              "text-sm font-bold leading-relaxed text-content-secondary",
               !description && "sr-only",
             )}
           >

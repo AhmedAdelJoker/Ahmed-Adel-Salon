@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -13,17 +14,22 @@ class ExpenseCreator(BaseModel):
 
 class ExpenseBase(BaseModel):
     title: Optional[str] = Field(None, max_length=255)
-    amount: float = Field(..., gt=0)
+    amount: Decimal = Field(..., gt=0)
     category: str = Field(..., min_length=1, max_length=100)
     description: Optional[str] = Field(None, max_length=500)
     recipient_name: Optional[str] = Field(None, max_length=255)
     payment_method: Optional[str] = Field("cash", max_length=50)
     expense_date: Optional[datetime] = None
+    business_date: Optional[date] = None
     invoice_image_url: Optional[str] = Field(None, max_length=500)
     reference_type: Optional[str] = Field(None, max_length=50)
     reference_id: Optional[int] = None
     internal_notes: Optional[str] = Field(None, max_length=500)
-    status: Optional[str] = Field(None, max_length=30)
+    # NOTE: no `status` here on purpose. The lifecycle (pending_audit →
+    # approved / rejected) moves only through the /approve and /reject
+    # endpoints so an approved expense can never skip the cash-box write or
+    # the audit trail. Clients may still *send* a `status` key — Pydantic
+    # ignores unknown fields, which keeps older frontends safe.
 
 
 class ExpenseCreate(ExpenseBase):
@@ -41,6 +47,9 @@ class ExpenseRead(ExpenseBase):
     created_by_user: Optional[ExpenseCreator] = None
     # alias for frontend convenience
     created_by: Optional[ExpenseCreator] = None
+    # P1-4: which shift drawer + which cash_transactions row it produced.
+    shift_id: Optional[int] = None
+    cash_transaction_id: Optional[int] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
 
@@ -48,7 +57,7 @@ class ExpenseRead(ExpenseBase):
 
 
 class ExpenseSummary(BaseModel):
-    total_amount: float
+    total_amount: Decimal
     count: int
     categories: list[dict] = []
 
@@ -56,4 +65,4 @@ class ExpenseSummary(BaseModel):
 class ExpenseArchiveResponse(BaseModel):
     items: list[ExpenseRead]
     total: int
-    total_amount: float
+    total_amount: Decimal

@@ -117,41 +117,41 @@ const DatePicker = React.forwardRef<HTMLButtonElement, DatePickerProps>(
             type="button"
             disabled={disabled}
             className={cn(
-              "flex h-12 w-full items-center justify-between gap-2 rounded-xl border border-border bg-bg-main/50 px-4 py-2 text-sm font-bold outline-none transition-all duration-300",
-              "hover:border-primary/40 focus:border-primary/50 focus:ring-4 focus:ring-primary/10",
+              "flex h-12 w-full items-center justify-between gap-2 rounded-xl border border-line bg-bg-main/50 px-4 py-2 text-sm font-bold outline-none transition-all duration-300",
+              "hover:border-accent/40 focus:border-accent/50 focus:ring-4 focus:ring-accent/10",
               "disabled:cursor-not-allowed disabled:opacity-50",
-              selectedDate ? "text-main" : "text-muted",
+              selectedDate ? "text-content" : "text-content-secondary",
               className,
             )}
             {...props}
           >
             <span className="flex items-center gap-2">
-              <CalendarDays size={16} className="text-primary/60" />
+              <CalendarDays size={16} className="text-accent/60" />
               {formatDisplay()}
             </span>
-            <ChevronLeft size={14} className="text-muted" />
+            <ChevronLeft size={14} className="text-content-secondary" />
           </button>
         </PopoverTrigger>
         <PopoverContent
-          className="w-[280px] p-0 rounded-2xl border border-border bg-card shadow-premium"
+          className="w-[280px] p-0 rounded-2xl border border-line bg-raised shadow-premium"
           align="start"
         >
           {/* Header */}
-          <div className="flex items-center justify-between p-4 border-b border-border/50">
+          <div className="flex items-center justify-between p-4 border-b border-line/50">
             <button
               type="button"
               onClick={prevMonth}
-              className="h-8 w-8 rounded-lg flex items-center justify-center text-muted hover:bg-primary/10 hover:text-primary transition-colors"
+              className="h-8 w-8 rounded-lg flex items-center justify-center text-content-secondary hover:bg-accent/10 hover:text-accent transition-colors"
             >
               <ChevronRight size={16} />
             </button>
-            <div className="text-sm font-black text-main">
+            <div className="text-sm font-black text-content">
               {MONTHS[month]} {year}
             </div>
             <button
               type="button"
               onClick={nextMonth}
-              className="h-8 w-8 rounded-lg flex items-center justify-center text-muted hover:bg-primary/10 hover:text-primary transition-colors"
+              className="h-8 w-8 rounded-lg flex items-center justify-center text-content-secondary hover:bg-accent/10 hover:text-accent transition-colors"
             >
               <ChevronLeft size={16} />
             </button>
@@ -162,7 +162,7 @@ const DatePicker = React.forwardRef<HTMLButtonElement, DatePickerProps>(
             {WEEKDAYS.map((day) => (
               <div
                 key={day}
-                className="text-center text-[9px] font-black uppercase tracking-wider text-muted/60 py-1"
+                className="text-center text-[9px] font-black text-content-secondary/60 py-1"
               >
                 {day}
               </div>
@@ -186,12 +186,12 @@ const DatePicker = React.forwardRef<HTMLButtonElement, DatePickerProps>(
                     "h-9 w-full rounded-lg text-xs font-bold transition-all duration-200",
                     "hover:scale-105 active:scale-95",
                     isSelected(day)
-                      ? "bg-primary text-white shadow-lg shadow-primary/20"
+                      ? "bg-accent text-white shadow-lg shadow-accent/20"
                       : isToday(day)
-                        ? "bg-primary/10 text-primary border border-primary/20"
+                        ? "bg-accent/10 text-accent border border-accent/20"
                         : isDisabled(day)
-                          ? "text-muted/30 cursor-not-allowed"
-                          : "text-main hover:bg-primary/10 hover:text-primary",
+                          ? "text-content-secondary/30 cursor-not-allowed"
+                          : "text-content hover:bg-accent/10 hover:text-accent",
                   )}
                 >
                   {day}
@@ -201,7 +201,7 @@ const DatePicker = React.forwardRef<HTMLButtonElement, DatePickerProps>(
           </div>
 
           {/* Today button */}
-          <div className="border-t border-border/50 p-3">
+          <div className="border-t border-line/50 p-3">
             <button
               type="button"
               onClick={() => {
@@ -209,7 +209,7 @@ const DatePicker = React.forwardRef<HTMLButtonElement, DatePickerProps>(
                 selectDate(today.getDate());
                 setViewDate(today);
               }}
-              className="w-full h-9 rounded-lg text-xs font-black text-primary hover:bg-primary/10 transition-colors"
+              className="w-full h-9 rounded-lg text-xs font-black text-accent hover:bg-accent/10 transition-colors"
             >
               اليوم
             </button>

@@ -11,8 +11,8 @@ import {
 export const statusConfig = {
   in: {
     label: "متواجد",
-    color: "bg-emerald-500",
-    textColor: "text-emerald-500",
+    color: "bg-success",
+    textColor: "text-success",
     icon: UserCheck,
   },
   break: {

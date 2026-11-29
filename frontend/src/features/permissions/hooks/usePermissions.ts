@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import api from "@/services/api";
 import { toast } from "react-hot-toast";
+import { useTranslation } from "react-i18next";
 import type { ManagedUser } from "@/types/employee";
 
 export type ConfirmAction =
@@ -30,6 +31,7 @@ const DEFAULT_FORM: PermissionsFormData = {
 };
 
 export function usePermissions() {
+  const { t } = useTranslation("owner");
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [isActionLoading, setIsActionLoading] = useState(false);
@@ -56,11 +58,11 @@ export function usePermissions() {
         })),
       );
     } catch (_err) {
-      toast.error("فشل في تحميل مصفوفة البيانات الأمنية");
+      toast.error(t("securityHub.permissions.loadError", { defaultValue: "فشل في تحميل مصفوفة البيانات الأمنية" }));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchUsers();
@@ -87,7 +89,7 @@ export function usePermissions() {
       setIsActionLoading(true);
       if (confirmAction.type === "delete") {
         await api.delete(`/users/${confirmAction.id}`);
-        toast.success("تم أرشفة الهوية بنجاح");
+        toast.success(t("securityHub.permissions.archived", { defaultValue: "تم أرشفة الهوية بنجاح" }));
       } else if (confirmAction.type === "toggle") {
         const user = confirmAction.payload;
         const newStatus = (user as any).status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
@@ -96,18 +98,18 @@ export function usePermissions() {
         });
         toast.success(
           newStatus === "ACTIVE"
-            ? "تم استعادة صلاحيات الدخول"
-            : "تم تعليق الصلاحيات الأمنية",
+            ? t("securityHub.permissions.restored", { defaultValue: "تم استعادة صلاحيات الدخول" })
+            : t("securityHub.permissions.suspended", { defaultValue: "تم تعليق الصلاحيات الأمنية" }),
         );
       }
       fetchUsers();
     } catch (_err) {
-      toast.error("فشل في تنفيذ العملية");
+      toast.error(t("securityHub.permissions.actionError", { defaultValue: "فشل في تنفيذ العملية" }));
     } finally {
       setIsActionLoading(false);
       setConfirmAction(null);
     }
-  }, [confirmAction, fetchUsers]);
+  }, [confirmAction, fetchUsers, t]);
 
   const handleSubmit = useCallback(async () => {
     try {
@@ -116,7 +118,7 @@ export function usePermissions() {
         !formData.username ||
         (!editingUser && !formData.password)
       ) {
-        toast.error("يرجى ملء كافة الحقول الأمنية الأساسية");
+        toast.error(t("securityHub.permissions.requiredFields", { defaultValue: "يرجى ملء كافة الحقول الأمنية الأساسية" }));
         return;
       }
       setIsActionLoading(true);
@@ -129,19 +131,19 @@ export function usePermissions() {
       };
       if (editingUser) {
         await api.put(`/users/${(editingUser as any).id}`, payload);
-        toast.success("تم تحديث بروتوكولات الموظف");
+        toast.success(t("securityHub.permissions.updated", { defaultValue: "تم تحديث بروتوكولات الموظف" }));
       } else {
         await api.post("/users", payload);
-        toast.success("تم إنشاء الهوية الأمنية بنجاح");
+        toast.success(t("securityHub.permissions.created", { defaultValue: "تم إنشاء الهوية الأمنية بنجاح" }));
       }
       setIsModalOpen(false);
       fetchUsers();
     } catch (_err) {
-      toast.error(((_err as any).response?.data?.detail as string) || "حدث خطأ أثناء حفظ التعديلات");
+      toast.error(((_err as any).response?.data?.detail as string) || t("securityHub.permissions.saveError", { defaultValue: "حدث خطأ أثناء حفظ التعديلات" }));
     } finally {
       setIsActionLoading(false);
     }
-  }, [editingUser, fetchUsers, formData]);
+  }, [editingUser, fetchUsers, formData, t]);
 
   const filteredUsers = useMemo(() => {
     const term = searchTerm.toLowerCase();

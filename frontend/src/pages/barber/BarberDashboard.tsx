@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Zap, Scissors, BarChart3, CalendarDays, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { ErrorState } from "@/components/shared/AsyncState";
+import { PageShell } from "@/components/shared/PageShell";
 
 const BarberDashboard = () => {
   const {
@@ -26,26 +28,42 @@ const BarberDashboard = () => {
     completedCount,
     totalRevenue,
     totalServices,
+    loading,
+    loadError,
   } = useBarberDashboard();
 
+  // A failed load used to render an empty queue, which the barber reads as
+  // "no customers waiting" rather than "the request failed".
+  if (loadError && !loading) {
+    return (
+      <div className="mx-auto max-w-7xl px-3 pt-4 sm:px-4 lg:px-6">
+        <ErrorState
+          title="تعذر تحميل لوحة الحلاق"
+          message={loadError}
+          onRetry={fetchDashboardData}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen pb-12">
-      <div className="mx-auto max-w-7xl space-y-4 px-3 pt-4 sm:space-y-5 sm:px-4 lg:px-6">
+    <div>
+      <PageShell contained>
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 bg-gradient-to-br from-primary to-primary/70 rounded-2xl flex items-center justify-center shadow-lg">
+            <div className="w-14 h-14 bg-gradient-to-br from-accent to-accent/70 rounded-2xl flex items-center justify-center shadow-lg">
               <Scissors className="text-inverse w-7 h-7" />
             </div>
             <div>
-              <h1 className="text-2xl font-black text-main tracking-tight">
+              <h1 className="text-2xl font-black text-content tracking-tight">
                 مرحباً، {user?.full_name || "حلاق"} 👋
               </h1>
-              <p className="text-sm text-muted font-bold">لوحة التحكم الخاصة بك - تابع أداءك وإدارة عملك</p>
+              <p className="text-sm text-content-secondary font-bold">لوحة التحكم الخاصة بك - تابع أداءك وإدارة عملك</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Badge className="h-10 px-4 rounded-xl bg-success-soft text-success border-none font-black text-[10px] uppercase tracking-widest gap-2">
+            <Badge className="h-10 px-4 rounded-xl bg-success-soft text-success border-none font-black text-[10px] gap-2">
               <div className="h-2 w-2 rounded-full bg-success animate-pulse" />
               الوردية نشطة
             </Badge>
@@ -63,24 +81,24 @@ const BarberDashboard = () => {
 
         {/* Main Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-card border border-border p-1">
+          <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-raised border border-line p-1">
             <TabsTrigger
               value="queue"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
-              <Zap size={14} className="ml-1.5" /> قائمة الانتظار
+              <Zap size={14} className="ms-1.5" /> قائمة الانتظار
             </TabsTrigger>
             <TabsTrigger
               value="performance"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
-              <BarChart3 size={14} className="ml-1.5" /> الأداء
+              <BarChart3 size={14} className="ms-1.5" /> الأداء
             </TabsTrigger>
             <TabsTrigger
               value="schedule"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
-              <CalendarDays size={14} className="ml-1.5" /> الجدول
+              <CalendarDays size={14} className="ms-1.5" /> الجدول
             </TabsTrigger>
           </TabsList>
 
@@ -106,12 +124,11 @@ const BarberDashboard = () => {
 
           {/* Schedule Tab */}
           <TabsContent value="schedule" className="space-y-4">
-            <BarberSchedule />
-          </TabsContent>
-        </Tabs>
-      </div>
+              <BarberSchedule />
+            </TabsContent>
+          </Tabs>
+      </PageShell>
     </div>
   );
 };
-
 export default BarberDashboard;

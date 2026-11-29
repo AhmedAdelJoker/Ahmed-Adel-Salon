@@ -118,7 +118,7 @@ export default function AccountantDashboard() {
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-accent">
           <PieChartIcon className="h-10 w-10 animate-pulse" />
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted">
+          <p className="text-[10px] font-black text-content-secondary">
             جاري تحليل المؤشرات المالية...
           </p>
         </div>
@@ -144,7 +144,7 @@ export default function AccountantDashboard() {
             </Button>
             <Button onClick={loadData} variant="outline" className="h-11">
               <Activity
-                className={cn("ml-2 h-4 w-4", loading ? "animate-spin" : "")}
+                className={cn("ms-2 h-4 w-4", loading ? "animate-spin" : "")}
               />
               تحديث الأرقام
             </Button>
@@ -176,13 +176,13 @@ export default function AccountantDashboard() {
           <div className="p-6 sm:p-8">
             <h3 className="flex items-center gap-3 text-xl font-black tracking-tight">
               منحنى النمو المالي{" "}
-              <TrendingUp size={20} className="text-emerald-500" />
+              <TrendingUp size={20} className="text-success" />
             </h3>
-            <p className="mt-1 text-xs font-bold text-muted">
+            <p className="mt-1 text-xs font-bold text-content-secondary">
               مقارنة الإيرادات اليومية والاتجاه العام للسيولة.
             </p>
           </div>
-          <div className="h-[320px] pb-8 pr-4 sm:h-[380px]" dir="ltr">
+          <div className="h-[320px] pb-8 pe-4 sm:h-[380px]" dir="ltr">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartRows}>
                 <defs>
@@ -210,7 +210,7 @@ export default function AccountantDashboard() {
                   axisLine={false}
                   tickLine={false}
                   tick={{
-                    fill: "var(--text-muted)",
+                    fill: "var(--text-content-secondary)",
                     fontSize: 10,
                     fontWeight: 800,
                   }}
@@ -220,7 +220,7 @@ export default function AccountantDashboard() {
                   axisLine={false}
                   tickLine={false}
                   tick={{
-                    fill: "var(--text-muted)",
+                    fill: "var(--text-content-secondary)",
                     fontSize: 10,
                     fontWeight: 800,
                   }}
@@ -229,7 +229,7 @@ export default function AccountantDashboard() {
                   contentStyle={{
                     borderRadius: "20px",
                     border: "none",
-                    backgroundColor: "var(--bg-card)",
+                    backgroundColor: "var(--bg-raised)",
                     boxShadow: "var(--shadow-premium)",
                   }}
                 />
@@ -248,15 +248,15 @@ export default function AccountantDashboard() {
 
         <div className="space-y-6">
           <PremiumCard className={undefined}>
-            <h4 className="text-[10px] font-black uppercase tracking-[0.25em] text-muted">
+            <h4 className="text-[10px] font-black uppercase tracking-[0.25em] text-content-secondary">
               مؤشر صحة التدفق النقدي
             </h4>
             <div className="relative mt-4 h-64 w-full" dir="ltr">
               <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center">
-                <div className="text-5xl font-black text-main tracking-tighter">
+                <div className="text-5xl font-black text-content tracking-tighter">
                   ٨٨٪
                 </div>
-                <div className="mt-1 text-[9px] font-black uppercase tracking-[0.3em] text-muted">
+                <div className="mt-1 text-[9px] font-black uppercase tracking-[0.3em] text-content-secondary">
                   كفاءة التحصيل
                 </div>
               </div>
@@ -288,21 +288,21 @@ export default function AccountantDashboard() {
               </div>
               <Badge
                 variant="default"
-                className="text-[9px] font-black uppercase tracking-widest"
+                className="text-[9px] font-black"
               >
                 تنبيه ذكي
               </Badge>
             </div>
-            <p className="text-sm font-bold leading-7 text-main">
+            <p className="text-sm font-bold leading-7 text-content">
               معدل المصروفات النثرية زاد بنسبة ١٢٪ عن الشهر الماضي. يفضل مراجعة
               بنود المشتريات الاستهلاكية.
             </p>
             <Button
               variant="outline"
               onClick={() => navigate("/expenses")}
-              className="mt-8 w-full text-[10px] font-black uppercase tracking-widest h-12 rounded-xl"
+              className="mt-8 w-full text-[10px] font-black h-12 rounded-xl"
             >
-              مراجعة المصروفات <TrendingDown size={16} className="mr-2" />
+              مراجعة المصروفات <TrendingDown size={16} className="me-2" />
             </Button>
           </PremiumCard>
         </div>
@@ -333,12 +333,12 @@ export default function AccountantDashboard() {
             key={item.label}
             type="button"
             onClick={() => navigate(item.to)}
-            className="group flex min-h-[10rem] flex-col items-center justify-center gap-4 rounded-[2rem] border border-border bg-card/40 p-5 text-center transition-all duration-500 hover:border-accent/20 hover:bg-accent/5"
+            className="group flex min-h-[10rem] flex-col items-center justify-center gap-4 rounded-[2rem] border border-line bg-raised/40 p-5 text-center transition-all duration-500 hover:border-accent/20 hover:bg-accent/5"
           >
-            <div className="rounded-[1.25rem] bg-soft p-4 text-muted transition-all duration-500 group-hover:bg-accent group-hover:text-white">
+            <div className="rounded-[1.25rem] bg-sunken p-4 text-content-secondary transition-all duration-500 group-hover:bg-accent group-hover:text-white">
               <item.icon size={28} strokeWidth={1.8} />
             </div>
-            <span className="text-[10px] font-black tracking-widest text-muted transition-colors group-hover:text-accent">
+            <span className="text-[10px] font-black tracking-widest text-content-secondary transition-colors group-hover:text-accent">
               {item.label}
             </span>
           </button>

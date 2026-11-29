@@ -1,4 +1,5 @@
 import { memo, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { Clock3 } from "lucide-react";
 import { cn, formatTime12h } from "@/lib/core/utils";
 import { getStatusConfig, getAppointmentDuration } from "@/pages/cashier/schedule/scheduleUtils";
@@ -10,6 +11,7 @@ const ListView = memo(function ListView({
   selectedDate,
   onOpenDetails,
 }: any) {
+  const { t } = useTranslation("schedule");
   const sorted = useMemo(
     () =>
       [...appointments]
@@ -42,14 +44,14 @@ const ListView = memo(function ListView({
   if (sorted.length === 0) {
     return (
       <div className="py-24 flex flex-col items-center gap-6">
-        <div className="bg-soft p-10 rounded-[3rem] border border-border shadow-inner">
-          <CalendarDays size={56} className="text-muted/30" />
+        <div className="bg-sunken p-10 rounded-[3rem] border border-line shadow-inner">
+          <CalendarDays size={56} className="text-content-secondary/30" />
         </div>
-        <p className="text-xl font-black text-main">
-          لا توجد مواعيد في هذا اليوم
+        <p className="text-xl font-black text-content">
+          {t("empty.title")}
         </p>
-        <p className="text-muted font-bold text-sm">
-          استخدم زر "حجز جديد" لإضافة أول موعد اليوم.
+        <p className="text-content-secondary font-bold text-sm">
+          {t("empty.message")}
         </p>
       </div>
     );
@@ -72,20 +74,20 @@ const ListView = memo(function ListView({
                 )}
               >
                 <span className={cn("w-1.5 h-1.5 rounded-full", cfg.dot)} />
-                {cfg.label}: {n}
+                {t(cfg.label)}: {n}
               </Badge>
             );
           })}
       </div>
 
-      <div className="bg-card rounded-3xl border border-border shadow-sm overflow-hidden">
-        <div className="grid grid-cols-12 gap-3 px-5 py-3.5 bg-soft/70 border-b border-border/60 text-[9px] font-black text-muted uppercase tracking-widest">
-          <div className="col-span-3">الوقت</div>
-          <div className="col-span-3">العميل</div>
-          <div className="col-span-2 hidden md:block">الموظف</div>
-          <div className="col-span-2 hidden lg:block">الخدمة</div>
-          <div className="col-span-2 hidden sm:block">الهاتف</div>
-          <div className="col-span-2">الحالة</div>
+      <div className="bg-raised rounded-3xl border border-line shadow-sm overflow-hidden">
+        <div className="grid grid-cols-12 gap-3 px-5 py-3.5 bg-sunken/70 border-b border-line/60 text-[9px] font-black text-content-secondary">
+          <div className="col-span-3">{t("listView.time")}</div>
+          <div className="col-span-3">{t("listView.customer")}</div>
+          <div className="col-span-2 hidden md:block">{t("listView.barber")}</div>
+          <div className="col-span-2 hidden lg:block">{t("listView.service")}</div>
+          <div className="col-span-2 hidden sm:block">{t("listView.phone")}</div>
+          <div className="col-span-2">{t("listView.status")}</div>
         </div>
         <div className="divide-y divide-border/40">
           {sorted.map((appt, i) => {
@@ -104,8 +106,8 @@ const ListView = memo(function ListView({
                 key={appt.id}
                 onClick={() => onOpenDetails?.(appt)}
                 className={cn(
-                  "w-full text-right grid grid-cols-12 gap-3 px-5 py-4 items-center hover:bg-soft/60 transition-colors group cursor-pointer",
-                  i % 2 === 1 && "bg-soft/30",
+                  "w-full text-right grid grid-cols-12 gap-3 px-5 py-4 items-center hover:bg-sunken/60 transition-colors group cursor-pointer",
+                  i % 2 === 1 && "bg-sunken/30",
                 )}
               >
                 <div className="col-span-3 flex items-center gap-2.5">
@@ -113,7 +115,7 @@ const ListView = memo(function ListView({
                     <Clock3 size={15} />
                   </div>
                   <div>
-                    <p className="text-xs font-black text-main tabular-nums">
+                    <p className="text-xs font-black text-content tabular-nums">
                       {formatTime12h(
                         String(
                           appt.appointment_time || appt.appointmentTime,
@@ -121,37 +123,37 @@ const ListView = memo(function ListView({
                       )}
                     </p>
                     {dur != null && (
-                      <p className="text-[8px] font-bold text-muted">
-                        {dur} دقيقة
+                      <p className="text-[8px] font-bold text-content-secondary">
+                        {dur} {t("listView.minuteShort")}
                       </p>
                     )}
                   </div>
                 </div>
                 <div className="col-span-3 min-w-0">
-                  <p className="text-xs font-black text-main truncate group-hover:text-accent transition-colors">
-                    {appt.customer_name || "عميل مجهول"}
+                  <p className="text-xs font-black text-content truncate group-hover:text-accent transition-colors">
+                    {appt.customer_name || t("appointmentCard.unknownCustomer")}
                   </p>
                   {appt.booking_source === "online" && (
                     <p className="text-[8px] font-bold text-sky-500">
-                      حجز أونلاين
+                      {t("scheduleModal.bookingSourceOnline")}
                     </p>
                   )}
                 </div>
                 <div className="col-span-2 hidden md:block">
-                  <p className="text-[10px] font-bold text-muted truncate">
+                  <p className="text-[10px] font-bold text-content-secondary truncate">
                     {appt.barber_name || appt.employee_name || "—"}
                   </p>
                 </div>
                 <div className="col-span-2 hidden lg:flex items-center gap-1.5 min-w-0">
                   <Scissors size={11} className="text-accent shrink-0" />
-                  <p className="text-[10px] font-bold text-muted truncate">
+                  <p className="text-[10px] font-bold text-content-secondary truncate">
                     {service}
                   </p>
                 </div>
                 <div className="col-span-2 hidden sm:flex items-center gap-1.5 min-w-0">
-                  <Phone size={11} className="text-muted shrink-0" />
+                  <Phone size={11} className="text-content-secondary shrink-0" />
                   <p
-                    className="text-[10px] font-bold text-muted truncate"
+                    className="text-[10px] font-bold text-content-secondary truncate"
                     dir="ltr"
                   >
                     {appt.customer_phone || "—"}

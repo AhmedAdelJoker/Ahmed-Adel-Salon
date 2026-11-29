@@ -33,7 +33,7 @@ export function highlightText(
     regex.test(part) ? (
       <mark
         key={i}
-        className="bg-primary/20 text-primary font-black rounded-sm px-0.5"
+        className="bg-accent/20 text-accent font-black rounded-sm px-0.5"
       >
         {part}
       </mark>
@@ -70,14 +70,14 @@ export function TodayInvoicesList({
         <div className="flex items-center gap-2">
           <div className="relative">
             <Search
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted/60"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary/60"
               size={14}
             />
             <Input
               value={searchTerm}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="بحث برقم الفاتورة أو العميل..."
-              className="pr-9 h-9 text-[11px] font-bold"
+              className="pe-9 h-9 text-[11px] font-bold"
             />
           </div>
           <Button
@@ -86,14 +86,14 @@ export function TodayInvoicesList({
             onClick={onArchive}
             className="text-[10px] font-black uppercase"
           >
-            الأرشيف <ArrowRight size={14} className="mr-2 rotate-180" />
+            الأرشيف <ArrowRight size={14} className="me-2 rotate-180" />
           </Button>
         </div>
       }
     >
       <div className="overflow-x-auto max-h-[400px] overflow-y-auto">
         <Table>
-          <TableHeader className="sticky top-0 bg-card z-10">
+          <TableHeader className="sticky top-0 bg-raised z-10">
             <TableRow>
               <TableHead className="h-10 text-[10px] font-black uppercase">
                 رقم الفاتورة
@@ -117,18 +117,18 @@ export function TodayInvoicesList({
               invoices.map((inv) => (
                 <TableRow
                   key={inv.id}
-                  className="hover:bg-soft/50 transition-colors group"
+                  className="hover:bg-sunken/50 transition-colors group"
                 >
-                  <TableCell className="py-3 font-black text-main tabular-nums text-xs">
+                  <TableCell className="py-3 font-black text-content tabular-nums text-xs">
                     #{highlightText(inv.invoice_no || inv.id, searchTerm)}
                   </TableCell>
-                  <TableCell className="py-3 text-xs font-bold text-muted">
+                  <TableCell className="py-3 text-xs font-bold text-content-secondary">
                     {highlightText(
                       inv.customer_name || "عميل عام",
                       searchTerm,
                     )}
                   </TableCell>
-                  <TableCell className="py-3 text-xs font-black text-primary tabular-nums">
+                  <TableCell className="py-3 text-xs font-black text-accent tabular-nums">
                     {formatCurrency(inv.total_amount)}
                   </TableCell>
                   <TableCell className="py-3 text-center">
@@ -144,7 +144,7 @@ export function TodayInvoicesList({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 hover:text-primary"
+                        className="h-7 w-7 hover:text-accent"
                         onClick={() => onView(inv)}
                       >
                         <Eye size={14} />
@@ -152,7 +152,7 @@ export function TodayInvoicesList({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 hover:text-primary"
+                        className="h-7 w-7 hover:text-accent"
                         onClick={() => onPrint(inv)}
                       >
                         <Printer size={14} />
@@ -177,9 +177,9 @@ export function TodayInvoicesList({
                 >
                   <Receipt
                     size={32}
-                    className="mx-auto text-muted mb-2"
+                    className="mx-auto text-content-secondary mb-2"
                   />
-                  <p className="text-[10px] font-black uppercase tracking-widest">
+                  <p className="text-[10px] font-black">
                     لا توجد فواتير مطابقة
                   </p>
                 </TableCell>

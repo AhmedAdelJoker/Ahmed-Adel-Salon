@@ -49,3 +49,4 @@ def log_activity(
         db.rollback()
         # Fallback: try again without commit, let caller handle
         db.add(log)
+    return log

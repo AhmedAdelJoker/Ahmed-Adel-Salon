@@ -15,6 +15,7 @@ import type { PaginatedParams, PaginatedResult } from "@/types/common";
 const queryKeys = {
   employees: ["employees"],
   employeesArchive: ["employees", "archive"],
+  employeeStats: ["employees", "stats"],
   employeePerformance: ["reports", "employee-performance"],
   dailySummary: ["reports", "daily-summary"],
   products: ["products"],
@@ -29,12 +30,12 @@ const queryKeys = {
  
 type AnyRecord = Record<string, any>;
 
-function fetchEmployees(params?: PaginatedParams): Promise<unknown> {
-  return api.get("/employees", { params }).then((r) => r.data);
+function fetchEmployeesArchive(params?: PaginatedParams): Promise<PaginatedResult<AnyRecord>> {
+  return api.get("/employees/archive", { params }).then((r) => normalizeListResponse(r));
 }
 
-function fetchEmployeesArchive(params?: PaginatedParams): Promise<unknown> {
-  return api.get("/employees/archive", { params }).then((r) => r.data);
+function fetchEmployeeStats(): Promise<AnyRecord> {
+  return api.get("/employees/stats").then((r) => r.data);
 }
 
 function fetchProducts(params?: PaginatedParams): Promise<unknown> {
@@ -93,27 +94,38 @@ function fetchDailySummary(date: string): Promise<any> {
   );
 }
 
+function fetchDailySummaryArchive(
+  startDate: string,
+  endDate: string,
+  limit: number,
+): Promise<any[]> {
+  return api
+    .get("/pos-shifts/daily-summary-archive", {
+      params: { start_date: startDate, end_date: endDate, limit },
+    })
+    .then((r) => r.data);
+}
+
 type QueryOpts<T> = Omit<UseQueryOptions<T>, "queryKey" | "queryFn">;
 
-export function useEmployees<T = unknown>(
-  params: PaginatedParams = {},
+export function useEmployeeStats<T = AnyRecord>(
   options: QueryOpts<T> = {},
 ) {
   return useQuery<T>({
-    queryKey: [...queryKeys.employees, params],
-    queryFn: () => fetchEmployees(params) as Promise<T>,
-    staleTime: 60_000,
+    queryKey: [...queryKeys.employeeStats],
+    queryFn: () => fetchEmployeeStats() as Promise<T>,
+    staleTime: 30_000,
     ...options,
   });
 }
 
-export function useEmployeesArchive<T = unknown>(
+export function useEmployeesArchive<T = AnyRecord>(
   params: PaginatedParams = {},
-  options: QueryOpts<T> = {},
+  options: QueryOpts<PaginatedResult<T>> = {},
 ) {
-  return useQuery<T>({
+  return useQuery<PaginatedResult<T>>({
     queryKey: [...queryKeys.employeesArchive, params],
-    queryFn: () => fetchEmployeesArchive(params) as Promise<T>,
+    queryFn: () => fetchEmployeesArchive(params) as Promise<PaginatedResult<T>>,
     staleTime: 60_000,
     ...options,
   });
@@ -228,6 +240,44 @@ export function useDailySummary(date: string, options: QueryOpts<any> = {}) {
     placeholderData: (previousData) => previousData, // keepPreviousData equivalent
     ...options,
   });
+}
+
+export function useDailySummaryArchive(
+  startDate: string,
+  endDate: string,
+  limit = 30,
+  options: QueryOpts<any[]> = {},
+) {
+  return useQuery({
+    queryKey: [...queryKeys.dailySummary, "archive", startDate, endDate, limit],
+    queryFn: () => fetchDailySummaryArchive(startDate, endDate, limit),
+    staleTime: 30_000,
+    placeholderData: (previousData) => previousData,
+    ...options,
+  });
+}
+
+export function fetchCashSettlement(date: string): Promise<any> {
+  return api.get("/pos-shifts/cash-settlement", { params: { date_str: date } }).then(
+    (r) => r.data,
+  );
+}
+
+export function useCashSettlement(date: string, options: QueryOpts<any> = {}) {
+  return useQuery({
+    queryKey: [...queryKeys.dailySummary, "settlement", date],
+    queryFn: () => fetchCashSettlement(date),
+    staleTime: 30_000,
+    placeholderData: (previousData) => previousData,
+    ...options,
+  });
+}
+
+export function settleShift(
+  shiftId: number,
+  payload: { counted_cash: number; settlement_note?: string },
+): Promise<any> {
+  return api.post(`/pos-shifts/${shiftId}/settle`, payload).then((r) => r.data);
 }
 
 export function useInvalidateEmployees(): () => void {

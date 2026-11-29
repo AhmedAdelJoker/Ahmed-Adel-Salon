@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { usePOS } from "@/pages/cashier/POS/POSContext";
 import { useSalon } from "@/context/SalonContext";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/core/utils";
+import { useIntlLocale } from "@/hooks/useAppLocale";
 import { printThermalReceipt } from "@/lib/print/receipt";
 import { printReceiptNative } from "@/lib/print/thermal";
 import {
@@ -21,6 +23,8 @@ import { toast } from "react-hot-toast";
 import { AnimatePresence } from "framer-motion";
 
 const SuccessOverlay = () => {
+  const { t } = useTranslation("pos");
+  const locale = useIntlLocale();
   const {
     lastInvoice,
     setLastInvoice,
@@ -33,6 +37,23 @@ const SuccessOverlay = () => {
   const [printMethod, setPrintMethod] = useState("browser"); // "browser" | "native"
    
   const [nativePrinterError, setNativePrinterError] = useState<any>(null);
+  const autoPrintedRef = useRef<string | null>(null);
+
+  const printPrefs = (settings?.print_settings ?? settings?.printSettings ?? {}) as Record<string, any>;
+  const paperWidth = Number(printPrefs.paper_width ?? printPrefs.paperWidth) === 58 ? 58 : 80;
+  const autoPrint = printPrefs.auto_print ?? printPrefs.autoPrint ?? false;
+
+  // Owner preference: print the receipt as soon as a sale completes. Track the
+  // invoice id so re-renders (or the confetti effect) cannot print twice.
+  useEffect(() => {
+    if (!lastInvoice || !autoPrint) return;
+    const key = String(lastInvoice.invoice_id ?? lastInvoice.invoiceId ?? lastInvoice.id ?? "");
+    if (!key || autoPrintedRef.current === key) return;
+    autoPrintedRef.current = key;
+    void printThermalReceipt(lastInvoice, settings).catch(() => {
+      autoPrintedRef.current = null;
+    });
+  }, [lastInvoice, autoPrint, settings]);
 
   useEffect(() => {
     if (lastInvoice) {
@@ -49,11 +70,11 @@ const SuccessOverlay = () => {
 
   const buildReceiptData = () => {
     const invoice = lastInvoice;
-    const shopName = settings?.salon_name || settings?.salonName || "صالون برو";
+    const shopName = settings?.salon_name || settings?.salonName || t("receipt.default_shop");
     const shopPhone = settings?.shop_phone || settings?.shopPhone || "";
     const shopAddress = settings?.address || settings?.shopAddress || "";
     const footer =
-      settings?.receipt_footer || settings?.receiptFooter || "شكراً لزيارتكم";
+      settings?.receipt_footer || settings?.receiptFooter || t("receipt.thank_you_default");
     const publicSlug = settings?.public_slug || "default-salon";
 
     const invoiceNo =
@@ -67,10 +88,10 @@ const SuccessOverlay = () => {
       invoice.customer_name ||
       invoice.customerName ||
       completedCustomerName ||
-      "عميل نقدي";
+      t("receipt.walk_in_customer");
     const createdAt = new Date(
       invoice.created_at || invoice.createdAt || new Date(),
-    ).toLocaleString("ar-EG", {
+    ).toLocaleString(locale, {
       dateStyle: "short",
       timeStyle: "short",
     });
@@ -93,7 +114,7 @@ const SuccessOverlay = () => {
         item.product_name ||
         item.productName ||
         item.name ||
-        "بند",
+        t("receipt.item_fallback"),
       qty: Number(item.quantity || item.qty || 1),
       price: Number(
         item.total_price ||
@@ -110,16 +131,25 @@ const SuccessOverlay = () => {
         "",
     }));
 
+    const taxAmount = Number(invoice.tax_amount || invoice.taxAmount || 0);
+    const taxRate = Number(invoice.tax_rate || invoice.taxRate || 0);
+    const pointsRedeemed = Number(invoice.points_redeemed || invoice.pointsRedeemed || 0);
+    const redemptionDiscount = Number(
+      invoice.redemption_discount_amount || invoice.redemptionDiscountAmount || 0,
+    );
+    const rawDiscount = Number(
+      invoice.discount_amount || invoice.discountAmount || 0,
+    );
+    const discount = Math.max(0, rawDiscount - redemptionDiscount);
+    const total = Number(invoice.total_amount || invoice.totalAmount || 0);
+    // Mirrors receipt.ts: derive the pre-tax subtotal for legacy invoices
+    // that never snapshotted one (total_amount is tax-inclusive now).
     const subtotal = Number(
       invoice.subtotal_amount ||
         invoice.subtotalAmount ||
-        invoice.total_amount ||
+        Math.max(0, total - rawDiscount - taxAmount) ||
         0,
     );
-    const discount = Number(
-      invoice.discount_amount || invoice.discountAmount || 0,
-    );
-    const total = Number(invoice.total_amount || invoice.totalAmount || 0);
 
     // Generate QR code data URL for native printing
     const qrDataUrl = `https://salon-pro.com/${publicSlug}?invoice=${invoiceNo}`;
@@ -133,13 +163,17 @@ const SuccessOverlay = () => {
       items,
       subtotal,
       discount,
+      taxRate,
+      taxAmount,
+      pointsRedeemed,
+      redemptionDiscount,
       total,
       shopName,
       shopPhone,
       shopAddress,
       footer,
       qrDataUrl,
-      widthMm: 80,
+      widthMm: paperWidth,
     };
   };
 
@@ -151,26 +185,25 @@ const SuccessOverlay = () => {
       const receiptData = buildReceiptData();
 
       if (printMethod === "native") {
-         
         await printReceiptNative(receiptData as any);
-        toast.success("تم الإرسال للطابعة الحرارية");
+        toast.success(t("print_toasts.sent_native"));
       } else {
         await printThermalReceipt(lastInvoice, settings);
-        toast.success("تم فتح نافذة الطباعة");
+        toast.success(t("print_toasts.opened_window"));
       }
     } catch (error) {
       console.error("Print error:", error);
-       
+
       const apiErr = error as { message?: string };
       setNativePrinterError(apiErr.message as string);
-      toast.error(`فشل الطباعة: ${apiErr.message}`);
+      toast.error(t("print_toasts.failed", { msg: apiErr.message }));
       // Fallback to browser print
       if (printMethod === "native") {
         try {
           await printThermalReceipt(lastInvoice, settings);
-          toast.success("تم فتح نافذة الطباعة كبديل");
+          toast.success(t("print_toasts.fallback_window"));
         } catch (_fallbackError) {
-          toast.error("فشل الطباعة تماماً");
+          toast.error(t("print_toasts.failed_completely"));
         }
       }
     } finally {
@@ -201,49 +234,51 @@ const SuccessOverlay = () => {
 
           <div className="relative z-10 space-y-6">
             <div className="flex justify-center">
-              <div className="h-24 w-24 rounded-[2rem] bg-success flex items-center justify-center text-white shadow-xl shadow-success/30 animate-bounce-slow">
+              <div className="h-24 w-24 rounded-[2rem] bg-success flex items-center justify-center text-white shadow-premium">
                 <CheckCircle2 size={56} strokeWidth={2.5} />
               </div>
             </div>
 
             <div className="space-y-2">
-              <h2 className="text-3xl font-black text-main tracking-tight">
-                تم الدفع بنجاح!
+              <h2 className="text-3xl font-black text-content tracking-tight">
+                {t("success.title")}
               </h2>
-              <p className="text-sm font-bold text-muted flex items-center justify-center gap-2 uppercase tracking-widest">
+              <p className="text-sm font-bold text-content-secondary flex items-center justify-center gap-2">
                 <ShoppingBag size={14} />
-                فاتورة رقم: #{lastInvoice.invoice_no || lastInvoice.id}
+                {t("success.invoice_no", {
+                  no: lastInvoice.invoice_no || lastInvoice.id,
+                })}
               </p>
             </div>
 
             <div className="p-6 rounded-[2.5rem] bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/10 space-y-4">
               <div className="flex justify-between items-center text-right">
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-800 flex items-center justify-center text-primary shadow-sm">
+                  <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-800 flex items-center justify-center text-accent shadow-sm">
                     <User size={20} />
                   </div>
                   <div>
-                    <p className="text-[10px] font-black text-muted uppercase">
-                      العميل
+                    <p className="text-[10px] font-black text-content-secondary uppercase">
+                      {t("success.customer")}
                     </p>
-                    <p className="text-sm font-black text-main">
-                      {completedCustomerName || "عميل مجهول"}
+                    <p className="text-sm font-black text-content">
+                      {completedCustomerName || t("success.unknown_customer")}
                     </p>
                   </div>
                 </div>
                 <div className="text-left">
-                  <p className="text-[10px] font-black text-muted uppercase">
-                    الخبير
+                  <p className="text-[10px] font-black text-content-secondary uppercase">
+                    {t("success.expert")}
                   </p>
-                  <p className="text-sm font-black text-primary">
-                    {completedBarberName || "الخبير"}
+                  <p className="text-sm font-black text-accent">
+                    {completedBarberName || t("success.expert")}
                   </p>
                 </div>
               </div>
 
               <div className="pt-4 border-t border-slate-200 dark:border-white/10">
-                <p className="text-[10px] font-black text-muted uppercase tracking-[0.2em] mb-1">
-                  المبلغ المحصل
+                <p className="text-[10px] font-black text-content-secondary uppercase tracking-[0.2em] mb-1">
+                  {t("success.collected")}
                 </p>
                 <p className="text-5xl font-black text-success tabular-nums tracking-tighter">
                   {formatCurrency(lastInvoice.total_amount)}
@@ -253,21 +288,21 @@ const SuccessOverlay = () => {
 
             {/* Print Method Selector */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/10 space-y-3">
-              <p className="text-[10px] font-black text-muted uppercase tracking-widest text-right">
-                طريقة الطباعة
+              <p className="text-[10px] font-black text-content-secondary text-right">
+                {t("success.print_method")}
               </p>
               <div className="flex gap-2">
                 <button
                   onClick={() => setPrintMethod("browser")}
                   className={`flex-1 h-12 rounded-xl font-black text-sm transition-all border-2 ${
                     printMethod === "browser"
-                      ? "bg-primary text-white border-primary shadow-md"
-                      : "bg-white dark:bg-white/5 text-muted border-slate-200 dark:border-white/10 hover:border-primary/30"
+                      ? "bg-accent text-white border-accent shadow-md"
+                      : "bg-white dark:bg-white/5 text-content-secondary border-slate-200 dark:border-white/10 hover:border-accent/30"
                   }`}
                 >
                   <span className="flex items-center justify-center gap-2">
                     <Printer size={18} />
-                    متصفح (افتراضي)
+                    {t("success.browser")}
                   </span>
                 </button>
                 <button
@@ -275,25 +310,25 @@ const SuccessOverlay = () => {
                   className={`flex-1 h-12 rounded-xl font-black text-sm transition-all border-2 ${
                     printMethod === "native"
                       ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
-                      : "bg-white dark:bg-white/5 text-muted border-slate-200 dark:border-white/10 hover:border-primary/30"
+                      : "bg-white dark:bg-white/5 text-content-secondary border-slate-200 dark:border-white/10 hover:border-accent/30"
                   }`}
                 >
                   <span className="flex items-center justify-center gap-2">
                     <Zap size={18} fill="currentColor" />
-                    أصلية (WebUSB/Electron)
+                    {t("success.native")}
                   </span>
                 </button>
               </div>
               {nativePrinterError && (
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[10px] font-bold">
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-danger border border-danger-line text-danger text-[10px] font-bold">
                   <AlertTriangle size={14} />
                   <span>{nativePrinterError}</span>
                 </div>
               )}
-              <p className="text-[9px] font-bold text-slate-400 text-center">
+              <p className="text-[10px] font-bold text-slate-400 text-center">
                 {printMethod === "browser"
-                  ? "يفتح نافذة طباعة في المتصفح — يعمل على أي جهاز"
-                  : "يتطلب توصيل طابعة عبر USB أو تطبيق سطح مكتب (Electron/TAURI)"}
+                  ? t("success.browser_hint")
+                  : t("success.native_hint")}
               </p>
             </div>
 
@@ -307,7 +342,7 @@ const SuccessOverlay = () => {
                 {printing ? (
                   <>
                     <Loader2 size={22} className="animate-spin" />
-                    جاري الطباعة...
+                    {t("success.printing")}
                   </>
                 ) : (
                   <>
@@ -315,7 +350,7 @@ const SuccessOverlay = () => {
                       size={22}
                       className="group-hover:rotate-12 transition-transform"
                     />
-                    طباعة الفاتورة الحرارية
+                    {t("success.print")}
                   </>
                 )}
               </Button>
@@ -323,12 +358,12 @@ const SuccessOverlay = () => {
                 variant="ghost"
                 onClick={handleNextCustomer}
                 disabled={printing}
-                className="h-14 rounded-[1.5rem] font-black text-muted hover:text-main hover:bg-slate-100 group disabled:opacity-50"
+                className="h-14 rounded-[1.5rem] font-black text-content-secondary hover:text-content hover:bg-slate-100 group disabled:opacity-50"
               >
-                العميل التالي
+                {t("success.next_customer")}
                 <ArrowRight
                   size={18}
-                  className="mr-2 group-hover:-translate-x-1 transition-transform rotate-180"
+                  className="me-2 group-hover:-translate-x-1 transition-transform rotate-180"
                 />
               </Button>
             </div>

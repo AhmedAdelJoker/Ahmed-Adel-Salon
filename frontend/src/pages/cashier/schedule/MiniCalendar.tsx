@@ -3,6 +3,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { cn } from "@/lib/core/utils";
 import { normalizeStatus } from "@/pages/cashier/schedule/scheduleUtils";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import i18n from "@/i18n";
 
 function formatDateInput(date) {
   const y = date.getFullYear();
@@ -16,13 +17,13 @@ function shiftMonth(date, offset) {
 }
 
 const DAY_LABELS = [
-  "السبت",
-  "الأحد",
-  "الاثنين",
-  "الثلاثاء",
-  "الأربعاء",
-  "الخميس",
-  "الجمعة",
+  i18n.t("schedule:miniCalendar.days.saturday"),
+  i18n.t("schedule:miniCalendar.days.sunday"),
+  i18n.t("schedule:miniCalendar.days.monday"),
+  i18n.t("schedule:miniCalendar.days.tuesday"),
+  i18n.t("schedule:miniCalendar.days.wednesday"),
+  i18n.t("schedule:miniCalendar.days.thursday"),
+  i18n.t("schedule:miniCalendar.days.friday"),
 ];
 
 function DayCell({
@@ -64,16 +65,24 @@ function DayCell({
         selected &&
           isToday &&
           "bg-accent text-white shadow-md shadow-accent/30 ring-0",
-        !selected && !isToday && "hover:bg-soft text-main",
+        !selected && !isToday && "hover:bg-sunken text-content",
         highlighted && "bg-accent/20 ring-2 ring-accent",
       )}
       role="gridcell"
-      aria-label={day === null ? "" : `يوم ${day}`}
+      aria-label={day === null ? "" : i18n.t("miniCalendar.dayLabel", { day })}
       aria-selected={selected}
       title={
         counts.total > 0
-          ? `${counts.total} مواعيد${counts.confirmed > 0 ? ` (${counts.confirmed} مؤكد)` : ""}`
-          : "لا توجد مواعيد"
+          ? i18n.t("miniCalendar.totalAppointments", {
+              total: counts.total,
+              confirmedSuffix:
+                counts.confirmed > 0
+                  ? i18n.t("miniCalendar.confirmedSuffix", {
+                      count: counts.confirmed,
+                    })
+                  : "",
+            })
+          : i18n.t("miniCalendar.noAppointments")
       }
     >
       {day !== null && (
@@ -88,7 +97,7 @@ function DayCell({
           </span>
           <span className="flex items-center gap-0.5 mt-1">
             {counts.confirmed > 0 && (
-              <span className="w-1 h-1 rounded-full bg-amber-500" />
+              <span className="w-1 h-1 rounded-full bg-warning" />
             )}
             {counts.pending > 0 && (
               <span className="w-1 h-1 rounded-full bg-blue-500" />
@@ -100,7 +109,7 @@ function DayCell({
               counts.confirmed === 0 &&
               counts.pending === 0 &&
               counts.progress === 0 && (
-                <span className="w-1 h-1 rounded-full bg-emerald-500" />
+                <span className="w-1 h-1 rounded-full bg-success" />
               )}
           </span>
         </>
@@ -159,26 +168,29 @@ const MiniCalendar = memo(function MiniCalendar({
     return cells;
   }, [viewMonth]);
 
-  const monthLabel = viewMonth.toLocaleDateString("ar-EG", {
-    month: "long",
-    year: "numeric",
-  });
+  const monthLabel = viewMonth.toLocaleDateString(
+    i18n.language === "ar" ? "ar-EG" : "en-US",
+    {
+      month: "long",
+      year: "numeric",
+    },
+  );
 
   return (
     <div className="select-none">
       <div className="flex items-center justify-between mb-4">
         <button
           onClick={() => setViewMonth((m) => shiftMonth(m, -1))}
-          className="h-8 w-8 flex items-center justify-center rounded-lg bg-soft text-muted hover:text-accent hover:bg-card transition-all border border-border/60"
-          aria-label="الشهر السابق"
+          className="h-8 w-8 flex items-center justify-center rounded-lg bg-sunken text-content-secondary hover:text-accent hover:bg-raised transition-all border border-line/60"
+          aria-label={i18n.t("miniCalendar.prevMonth")}
         >
           <ChevronRight size={16} />
         </button>
-        <p className="text-sm font-black text-main">{monthLabel}</p>
+        <p className="text-sm font-black text-content">{monthLabel}</p>
         <button
           onClick={() => setViewMonth((m) => shiftMonth(m, 1))}
-          className="h-8 w-8 flex items-center justify-center rounded-lg bg-soft text-muted hover:text-accent hover:bg-card transition-all border border-border/60"
-          aria-label="الشهر التالي"
+          className="h-8 w-8 flex items-center justify-center rounded-lg bg-sunken text-content-secondary hover:text-accent hover:bg-raised transition-all border border-line/60"
+          aria-label={i18n.t("miniCalendar.nextMonth")}
         >
           <ChevronLeft size={16} />
         </button>
@@ -188,7 +200,7 @@ const MiniCalendar = memo(function MiniCalendar({
         {DAY_LABELS.map((label) => (
           <div
             key={label}
-            className="text-center text-[9px] font-black text-muted uppercase tracking-wider py-1"
+            className="text-center text-[9px] font-black text-content-secondary py-1"
           >
             {label}
           </div>

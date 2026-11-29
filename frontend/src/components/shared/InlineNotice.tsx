@@ -4,7 +4,7 @@ const tones = {
   danger: "border-danger-border bg-danger-bg text-danger",
   warning: "border-warning-border bg-warning-bg text-warning",
   info: "border-info-border bg-info-bg text-info",
-  neutral: "border-border bg-soft text-muted",
+  neutral: "border-line bg-sunken text-content-secondary",
 };
 
 export default function InlineNotice({

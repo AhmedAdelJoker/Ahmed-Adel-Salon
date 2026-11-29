@@ -12,6 +12,8 @@ interface ProfileTabProps {
   avatarPreview: string | null;
   onAvatarChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   loading: boolean;
+  /** True while the photo is uploading, so the label is not a dead click. */
+  avatarLoading?: boolean;
   onSaveProfile: () => void | Promise<void>;
   onLoadProfile: () => void | Promise<void>;
   user: AuthUser | null;
@@ -23,6 +25,7 @@ export const ProfileTab = ({
   avatarPreview,
   onAvatarChange,
   loading,
+  avatarLoading = false,
   onSaveProfile,
   onLoadProfile,
   user,
@@ -32,70 +35,75 @@ export const ProfileTab = ({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Avatar Card */}
         <div className="lg:col-span-1 space-y-4">
-          <div className="rounded-2xl border border-border bg-white p-5 shadow-soft text-center">
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-soft text-center">
             <div className="relative inline-block mb-4">
-              <div className="relative w-28 h-28 mx-auto rounded-full overflow-hidden border-4 border-primary/20">
+              <div className="relative w-28 h-28 mx-auto rounded-full overflow-hidden border-4 border-accent/20">
                 {avatarPreview ? (
                   <img
                     src={avatarPreview}
                     alt="Avatar"
-                    className="w-full h-full object-cover"
-                  />
+                    className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                 ) : profile.avatar_url ? (
                   <img
                     src={profile.avatar_url}
                     alt="Avatar"
-                    className="w-full h-full object-cover"
-                  />
+                    className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                 ) : (
-                  <div className="w-full h-full bg-primary/10 flex items-center justify-center">
-                    <User size={32} className="text-primary" />
+                  <div className="w-full h-full bg-accent/10 flex items-center justify-center">
+                    <User size={32} className="text-accent" />
                   </div>
                 )}
               </div>
               <label className="absolute bottom-0 left-1/2 -translate-x-1/2">
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
                   onChange={onAvatarChange}
                   className="hidden"
+                  disabled={avatarLoading}
                 />
                 <button
                   type="button"
-                  className="h-8 w-8 rounded-full bg-primary text-white flex items-center justify-center shadow-lg hover:bg-primary/90 transition-colors"
+                  disabled={avatarLoading}
+                  aria-busy={avatarLoading}
+                  aria-label={avatarLoading ? "جاري رفع الصورة" : "تغيير الصورة"}
+                  className="h-8 w-8 rounded-full bg-accent text-white flex items-center justify-center shadow-lg hover:bg-accent/90 transition-colors disabled:opacity-60 disabled:cursor-wait"
                 >
-                  <Camera size={16} />
+                  <Camera size={16} className={avatarLoading ? "animate-pulse" : undefined} />
                 </button>
               </label>
+              {avatarLoading && (
+                <p className="mt-2 text-[11px] font-bold text-content-secondary">جاري رفع الصورة…</p>
+              )}
             </div>
-            <h3 className="font-black text-main">
+            <h3 className="font-black text-content">
               {profile.full_name || "غير محدد"}
             </h3>
-            <p className="text-sm text-muted">حلاق • {user?.role || "BARBER"}</p>
-            <div className="mt-4 p-3 rounded-xl bg-primary/5 border border-primary/20">
-              <p className="text-xs font-bold text-primary uppercase">معدل العمولة</p>
-              <p className="text-2xl font-black text-primary">{profile.commission_rate}%</p>
+            <p className="text-sm text-content-secondary">حلاق • {user?.role || "BARBER"}</p>
+            <div className="mt-4 p-3 rounded-xl bg-accent/5 border border-accent/20">
+              <p className="text-xs font-bold text-accent uppercase">معدل العمولة</p>
+              <p className="text-2xl font-black text-accent">{profile.commission_rate}%</p>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-border bg-white p-5 shadow-soft">
-            <h4 className="font-black text-main mb-3">معلومات الحساب</h4>
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+            <h4 className="font-black text-content mb-3">معلومات الحساب</h4>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted">المعرف</span>
+                <span className="text-content-secondary">المعرف</span>
                 <span className="font-black">{String(user?.id ?? "")}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">البريد</span>
+                <span className="text-content-secondary">البريد</span>
                 <span className="font-black">{profile.email || "غير محدد"}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">الهاتف</span>
+                <span className="text-content-secondary">الهاتف</span>
                 <span className="font-black">{profile.phone || "غير محدد"}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">الدور</span>
-                <span className="font-black text-primary">{String(user?.role ?? "")}</span>
+                <span className="text-content-secondary">الدور</span>
+                <span className="font-black text-accent">{String(user?.role ?? "")}</span>
               </div>
             </div>
           </div>
@@ -103,13 +111,13 @@ export const ProfileTab = ({
 
         {/* Form Card */}
         <div className="lg:col-span-2 space-y-4">
-          <div className="rounded-2xl border border-border bg-white p-5 shadow-soft">
-            <h3 className="text-sm font-black text-main mb-4 flex items-center gap-2">
-              <User size={16} className="text-primary" /> المعلومات الشخصية
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+            <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
+              <User size={16} className="text-accent" /> المعلومات الشخصية
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   الاسم الكامل *
                 </label>
                 <Input
@@ -120,7 +128,7 @@ export const ProfileTab = ({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   الهاتف *
                 </label>
                 <Input
@@ -132,7 +140,7 @@ export const ProfileTab = ({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   البريد الإلكتروني
                 </label>
                 <Input
@@ -144,7 +152,7 @@ export const ProfileTab = ({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   معدل العمولة (%)
                 </label>
                 <Input
@@ -163,7 +171,7 @@ export const ProfileTab = ({
                 />
               </div>
               <div className="md:col-span-2 space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   العنوان
                 </label>
                 <Input
@@ -174,13 +182,13 @@ export const ProfileTab = ({
                 />
               </div>
               <div className="md:col-span-2 space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   نبذة عنك
                 </label>
                 <textarea
                   value={profile.bio}
                   onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
-                  className="w-full h-24 rounded-xl border border-border bg-soft p-3 text-sm font-bold resize-none focus:border-primary focus:ring-0"
+                  className="w-full h-24 rounded-xl border border-line bg-sunken p-3 text-sm font-bold resize-none focus:border-accent focus:ring-0"
                   placeholder="اكتب نبذة مختصرة عن خبرتك وتخصصاتك..."
                 />
               </div>
@@ -189,10 +197,10 @@ export const ProfileTab = ({
 
           <div className="flex gap-2 justify-end">
             <Button variant="outline" className="h-10 rounded-xl px-6" onClick={onLoadProfile}>
-              <ArrowLeft size={14} className="ml-1.5" /> استعادة
+              <ArrowLeft size={14} className="ms-1.5" /> استعادة
             </Button>
             <Button onClick={onSaveProfile} loading={loading} className="h-10 rounded-xl px-6">
-              <Save size={14} className="ml-1.5" /> حفظ التغييرات
+              <Save size={14} className="ms-1.5" /> حفظ التغييرات
             </Button>
           </div>
         </div>

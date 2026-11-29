@@ -1,4 +1,6 @@
 import { useAuth } from "@/context/AuthContext";
+import { PageShell } from "@/components/shared/PageShell";
+import { EmptyState } from "@/components/shared/EmptyState";
 import React, { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,10 +36,24 @@ import { Textarea } from "@/components/ui/textarea";
 import api from "@/services/api";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { isManagementLike } from "@/lib/access/roles";
 
 const BarberClients = () => {
   const { user } = useAuth();
-   
+
+  /**
+   * `Customer` is a shop-wide record, so writing to one is management-only --
+   * `PUT /barber/clients/{id}` answers 403 for a barber, deliberately: one
+   * appointment used to be enough to earn permanent write access to the address
+   * book every other barber and the cashier read from.
+   *
+   * The edit button used to render for everyone, so a barber could fill in the
+   * dialog, press save, and be handed a 403 with their typing discarded. It now
+   * only renders for the roles the API accepts, which is the same set as the
+   * backend's `_SUPERVISOR_ROLES` (`manager`, `admin`, `owner`).
+   */
+  const canEditClients = isManagementLike(user?.role);
+
   const [clients, setClients] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -118,8 +134,8 @@ const BarberClients = () => {
   );
 
   return (
-    <div className="min-h-screen pb-12">
-      <div className="mx-auto max-w-7xl space-y-4 px-3 pt-4 sm:space-y-5 sm:px-4 lg:px-6">
+    <div>
+      <PageShell contained>
         <PageHeader
           title="عملائي"
           subtitle="إدارة العملاء وتاريخهم وتفضيلاتهم"
@@ -144,23 +160,23 @@ const BarberClients = () => {
                 setIsModalOpen(true);
               }}
             >
-              <Plus size={14} className="ml-1.5" /> إضافة عميل
+              <Plus size={14} className="ms-1.5" /> إضافة عميل
             </Button>
           }
         />
 
         {/* Search */}
-        <div className="rounded-2xl border border-border bg-card p-3 shadow-soft">
+        <div className="rounded-2xl border border-line bg-raised p-3 shadow-soft">
           <div className="relative flex-1 max-w-md">
             <Search
               size={14}
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted/60"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary/60"
             />
             <Input
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="بحث بالاسم أو الهاتف..."
-              className="h-10 w-full pr-9 text-sm"
+              className="h-10 w-full pe-9 text-sm"
             />
           </div>
         </div>
@@ -171,17 +187,11 @@ const BarberClients = () => {
             [...Array(6)].map((_, i) => (
               <div
                 key={i}
-                className="h-40 rounded-xl bg-card border border-border animate-pulse"
+                className="h-40 rounded-xl bg-raised border border-line animate-pulse"
               />
             ))
           ) : filteredClients.length === 0 ? (
-            <div className="col-span-full flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card py-16 text-center">
-              <Users size={40} className="mb-3 text-muted" />
-              <p className="text-base font-black text-main">لا توجد عملاء</p>
-              <p className="mt-1 text-xs font-bold text-muted">
-                ابدأ بإضافة أول عميل
-              </p>
-            </div>
+            <EmptyState variant="section" icon={Users} title="لا توجد عملاء" message="ابدأ بإضافة أول عميل" />
           ) : (
             filteredClients.map((client, i) => (
               <motion.div
@@ -189,27 +199,30 @@ const BarberClients = () => {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.03 }}
-                className="rounded-xl border border-border bg-card p-4 shadow-soft hover:shadow-premium transition-all"
+                className="rounded-xl border border-line bg-raised p-4 shadow-soft hover:shadow-premium transition-all"
               >
                 <div className="flex items-start gap-3">
-                  <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center">
-                    <User size={20} className="text-primary" />
+                  <div className="h-12 w-12 rounded-xl bg-accent/10 flex items-center justify-center">
+                    <User size={20} className="text-accent" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <p className="text-sm font-black text-main truncate">
+                      <p className="text-sm font-black text-content truncate">
                         {client.name}
                       </p>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7"
-                        onClick={() => handleEdit(client)}
-                      >
-                        <Edit2 size={12} />
-                      </Button>
+                      {canEditClients && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => handleEdit(client)}
+                          aria-label={`تعديل بيانات ${client.name}`}
+                        >
+                          <Edit2 size={12} />
+                        </Button>
+                      )}
                     </div>
-                    <p className="text-[10px] font-bold text-muted mt-0.5">
+                    <p className="text-[10px] font-bold text-content-secondary mt-0.5">
                       {client.phone}
                     </p>
                     <div className="flex items-center gap-2 mt-2">
@@ -222,13 +235,13 @@ const BarberClients = () => {
                         </Badge>
                       )}
                       {client.total_visits > 0 && (
-                        <span className="text-[9px] font-bold text-muted flex items-center gap-1">
+                        <span className="text-[9px] font-bold text-content-secondary flex items-center gap-1">
                           <Star size={10} /> {client.total_visits} زيارة
                         </span>
                       )}
                     </div>
                     {client.notes && (
-                      <p className="text-[9px] font-bold text-muted mt-2 line-clamp-1">
+                      <p className="text-[9px] font-bold text-content-secondary mt-2 line-clamp-1">
                         {client.notes}
                       </p>
                     )}
@@ -250,7 +263,7 @@ const BarberClients = () => {
             </DialogHeader>
             <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   الاسم *
                 </label>
                 <Input
@@ -263,7 +276,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   الهاتف *
                 </label>
                 <Input
@@ -276,7 +289,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   الإيميل
                 </label>
                 <Input
@@ -290,7 +303,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   الخدمة المفضلة
                 </label>
                 <Select
@@ -312,7 +325,7 @@ const BarberClients = () => {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   الموعد المفضل
                 </label>
                 <Input
@@ -325,7 +338,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   تاريخ الميلاد
                 </label>
                 <Input
@@ -338,7 +351,7 @@ const BarberClients = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+                <label className="text-[10px] font-black text-content-secondary">
                   ملاحظات
                 </label>
                 <Textarea
@@ -373,11 +386,10 @@ const BarberClients = () => {
                 {isEditing ? "حفظ" : "إضافة"}
               </Button>
             </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
+            </DialogContent>
+          </Dialog>
+      </PageShell>
     </div>
   );
 };
-
 export default BarberClients;

@@ -1,48 +1,109 @@
-import { useCallback, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Activity,
+  AlertTriangle,
   ArrowUpRight,
+  Banknote,
   Building2,
   Clock,
-  DollarSign,
   Download,
-  FileText,
+  Percent,
   Printer,
   RefreshCw,
   ShoppingBag,
   TrendingUp,
   UserCheck,
-  Wallet,
+  Users,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import EmptyState from "@/components/shared/EmptyState";
-import {
-  PageHeader,
-  PremiumCard,
-  StatCard,
-} from "@/components/shared/PremiumUI";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { PageShell } from "@/components/shared/PageShell";
+import { PremiumCard } from "@/components/shared/PremiumUI";
 import { cn, formatCurrency, formatNumber } from "@/lib/core/utils";
 import { useDailySummary } from "@/hooks/useApi";
+import { useTranslation } from "react-i18next";
+import { getIntlLocale } from "@/lib/format/locale";
+import { longDayLabel } from "@/lib/format/salonTime";
 import {
   DAILY_SUMMARY_LINKS,
+  DateCommandBar,
+  ExpenseRow,
+  KpiTile,
+  ShiftRow,
+  SummarySkeleton,
+  VerdictBand,
   buildDailySummaryCsv,
+  calcDaySales,
+  calcDiscountsRefunds,
+  calcExpenseSplitByMethod,
+  calcHeadcount,
   calcNetProfit,
+  countOpenShifts,
   downloadCsv,
-  getShiftDisplayName,
-  getShiftInitial,
+  expenseStatusLabels,
+  getDailySummaryLabels,
+  printDailySummary,
   todayKey,
+  type DailySummaryCsvLabels,
   type DailySummaryData,
+  ShiftDetailTable,
+  ArchiveView,
 } from "@/features/daily-summary";
 
+/**
+ * Daily close report.
+ *
+ * Rebuilt inside the project's Royal OS system: PageShell + global page header
+ * (no duplicate title), one sticky toolbar for date + actions, a compact KPI
+ * strip, a verdict summary, shifts/expenses panels and quick links. All copy
+ * comes from i18n; all amounts are LTR-isolated; logical spacing keeps RTL/LTR
+ * symmetric. No nested cards.
+ */
 const DailySummaryReport = () => {
+  const { t, i18n } = useTranslation("owner");
+  const language = i18n.resolvedLanguage || i18n.language || "ar";
+  const isAr = language.toLowerCase().startsWith("ar");
+  const locale = getIntlLocale(language);
+  const labels = getDailySummaryLabels(isAr);
   const navigate = useNavigate();
-  const [date, setDate] = useState(todayKey());
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const { data, isLoading, isFetching, refetch } =
+  const LS_DATE = "dailySummary.date";
+  const LS_MODE = "dailySummary.viewMode";
+  type ViewMode = "daily" | "shifts" | "archive";
+
+  const [date, setDate] = useState<string>(() => {
+    if (searchParams.get("date")) return searchParams.get("date") as string;
+    if (typeof window !== "undefined") {
+      const saved = window.localStorage.getItem(LS_DATE);
+      if (saved) return saved;
+    }
+    return todayKey();
+  });
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    if (typeof window !== "undefined") {
+      const saved = window.localStorage.getItem(LS_MODE) as ViewMode | null;
+      if (saved === "daily" || saved === "shifts" || saved === "archive") return saved;
+    }
+    return "daily";
+  });
+
+  // Sync date to URL (`?date=`) + remember it, without polluting history.
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    if (date) next.set("date", date);
+    setSearchParams(next, { replace: true });
+    if (typeof window !== "undefined") window.localStorage.setItem(LS_DATE, date);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") window.localStorage.setItem(LS_MODE, viewMode);
+  }, [viewMode]);
+
+  const { data, isLoading, isFetching, isError, isPlaceholderData, refetch } =
     useDailySummary(date);
 
   const report: DailySummaryData | undefined = data;
@@ -51,337 +112,519 @@ const DailySummaryReport = () => {
   const expenses = report?.expenses || [];
   const net = calcNetProfit(report);
 
-  const handlePrint = () => {
-    window.print();
-  };
+  const revenue = calcDaySales(report);
+  const expensesTotal = Number(summary?.total_expenses || 0);
+  const invoices = Number(summary?.invoice_count || 0);
+  const openCount = countOpenShifts(shifts);
+  const closedCount = shifts.length - openCount;
+  const pendingCount = Number(summary?.pending_expenses_count || 0);
+  const pendingTotal = Number(summary?.pending_expenses_total || 0);
+  const isToday = date === todayKey();
+
+  const isStale =
+    isPlaceholderData && Boolean(report) && report?.date !== date;
+
+  const { cash, nonCash } = calcExpenseSplitByMethod(expenses, summary);
+  const headcount = calcHeadcount(shifts);
+  const discountsRefunds = calcDiscountsRefunds(report);
+
+  const handlePrint = useCallback(() => {
+    if (!report) {
+      toast.error(t("daily.exportError"));
+      return;
+    }
+    try {
+      printDailySummary(t, report, {
+        locale: isAr ? "ar" : "en",
+        direction: isAr ? "rtl" : "ltr",
+        shiftFallback: (id) => t("dailyFeature.shiftFallback", { id }),
+        statusLabels: expenseStatusLabels(t),
+      });
+    } catch {
+      toast.error(t("daily.printFailed"));
+    }
+  }, [report, t, isAr]);
 
   const handleExport = useCallback(() => {
     if (!report || (!shifts.length && !expenses.length))
-      return toast.error("لا توجد بيانات للتصدير");
-    downloadCsv(`daily_summary_${date}.csv`, buildDailySummaryCsv(report));
-    toast.success("تم تصدير الملخص بنجاح");
-  }, [report, shifts.length, expenses.length, date]);
+      return toast.error(t("daily.exportError"));
+    const csvLabels: DailySummaryCsvLabels = {
+      headers: [
+        t("dailyFeature.cvs.item"),
+        t("dailyFeature.cvs.details"),
+        t("dailyFeature.cvs.value"),
+      ],
+      date: t("dailyFeature.cvs.date"),
+      revenue: t("daily.statRevenue"),
+      invoices: t("daily.statInvoices"),
+      expenses: t("daily.statExpenses"),
+      shifts: t("dailyFeature.cvs.shiftCount"),
+      netProfit: t("daily.statNetProfit"),
+      shiftSingular: t("dailyFeature.cvs.shifts"),
+      shiftPlural: t("dailyFeature.cvs.expensesSection"),
+      expenseFallback: t("dailyFeature.cvs.expenseFallback"),
+      shiftNameFallback: (id) => t("dailyFeature.shiftFallback", { id }),
+      shiftSalesLine: (total, count) =>
+        t("dailyFeature.cvs.shiftSalesLine", { total, count }),
+      active: t("dailyFeature.cvs.active"),
+      completed: t("dailyFeature.cvs.completed"),
+    };
+    downloadCsv(`daily_summary_${date}.csv`, buildDailySummaryCsv(report, csvLabels));
+    toast.success(t("daily.exported"));
+  }, [report, shifts.length, expenses.length, date, t]);
 
   if (isLoading && !report) {
+    return <SummarySkeleton />;
+  }
+
+  if (isError && !report) {
     return (
-      <div className="flex h-[60vh] items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <RefreshCw className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-xs font-bold text-muted">جاري تحميل ملخص اليوم...</p>
+      <PageShell className="print:hidden">
+        <div
+          role="alert"
+          className="mx-auto mt-14 flex max-w-md flex-col items-center gap-3 rounded-2xl border border-danger-line bg-danger-bg px-8 py-10 text-center"
+        >
+          <span
+            aria-hidden="true"
+            className="flex h-14 w-14 items-center justify-center rounded-2xl border border-danger-line bg-raised text-danger-content"
+          >
+            <AlertTriangle size={26} strokeWidth={1.75} />
+          </span>
+          <h2 className="font-display text-lg font-bold text-content">
+            {labels.loadErrorTitle}
+          </h2>
+          <p className="text-sm font-semibold leading-relaxed text-content-secondary">
+            {labels.loadErrorHint}
+          </p>
+          <Button
+            onClick={() => refetch()}
+            className="mt-2 h-11 rounded-xl px-6 font-black"
+          >
+            <RefreshCw size={16} className="ms-1.5" aria-hidden="true" />
+            {labels.retry}
+          </Button>
         </div>
-      </div>
+      </PageShell>
     );
   }
 
   return (
-    <div className="erp-page space-y-6 pb-10">
-      <div className="print:hidden">
-        <PageHeader
-          title="الملخص التشغيلي لليوم"
-          subtitle="مراجعة شاملة لكافة الورديات والمصروفات والمبيعات — مع صافي الربح لحظياً"
-          badge="الملخص اليومي"
-          icon={Activity}
-          className={undefined}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="h-11 w-auto rounded-xl bg-card border-border font-black text-sm"
-              />
-              <Button
-                variant="outline"
-                onClick={handleExport}
-                disabled={!shifts.length && !expenses.length}
-                className="h-11 rounded-xl px-4 font-black border-border bg-card"
-              >
-                <Download size={16} className="ml-1.5" /> تصدير CSV
-              </Button>
-              <Button
-                onClick={handlePrint}
-                variant="outline"
-                className="h-11 rounded-xl px-4 font-black border-border bg-card"
-              >
-                <Printer size={16} className="ml-1.5" /> طباعة
-              </Button>
-              <Button
-                onClick={() => refetch()}
-                disabled={isFetching}
-                className="h-11 w-11 rounded-xl p-0"
-              >
-                <RefreshCw
-                  size={18}
-                  className={isFetching ? "animate-spin" : ""}
-                />
-              </Button>
-            </div>
-          }
-        />
-      </div>
-
+    <PageShell className="print:gap-3">
       {/* Print-only title */}
-      <div className="hidden print:block text-center">
-        <h1 className="text-2xl font-black">الملخص التشغيلي لليوم — {date}</h1>
+      <div className="hidden print:block border-b border-line pb-3 text-center">
+        <p className="font-display text-2xl font-black text-content">
+          {t("daily.printTitle", { date: longDayLabel(date) })}
+        </p>
       </div>
 
-      {/* System Relations */}
-      <PremiumCard
-        noPadding
-        className="overflow-hidden border-dashed bg-gradient-to-br from-card via-card to-soft/20 print:hidden"
+      {/* Sticky toolbar: date stepper + actions */}
+      <div
+        className={cn(
+          "sticky top-0 z-sticky -mx-4 border-b border-line bg-canvas/95 px-4 py-3 backdrop-blur-sm print:hidden",
+          "sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8",
+        )}
       >
-        <div className="p-4 sm:p-5 space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-primary text-white flex items-center justify-center">
-              <Building2 size={16} />
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <DateCommandBar
+            date={date}
+            onDateChange={setDate}
+            labels={labels}
+            locale={locale}
+            isAr={isAr}
+            isToday={isToday}
+            todayKeyValue={todayKey()}
+          />
+          {/* View mode: summary / detailed shifts / multi-day archive */}
+          <div
+            role="group"
+            aria-label={labels.dailyView}
+            className="inline-flex flex-wrap gap-1 rounded-xl border border-line bg-inset p-1"
+          >
+            {([
+              ["daily", labels.dailyView],
+              ["shifts", labels.detailedShiftsView],
+              ["archive", labels.archiveView],
+            ] as const).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setViewMode(mode)}
+                aria-pressed={viewMode === mode}
+                className={cn(
+                  "h-9 rounded-lg px-3 text-xs font-black transition-colors",
+                  viewMode === mode
+                    ? "bg-raised text-accent shadow-soft"
+                    : "text-content-secondary hover:text-content",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+            <Button
+              variant="outline"
+              onClick={handleExport}
+              disabled={!shifts.length && !expenses.length}
+              className="h-11 rounded-xl px-4 font-black"
+            >
+              <Download size={16} className="ms-1.5" aria-hidden="true" />
+              {t("daily.exportCsv")}
+            </Button>
+            <Button
+              onClick={handlePrint}
+              variant="outline"
+              className="h-11 rounded-xl px-4 font-black"
+            >
+              <Printer size={16} className="ms-1.5" aria-hidden="true" />
+              {t("daily.print")}
+            </Button>
+            <Button
+              onClick={() => refetch()}
+              disabled={isFetching}
+              aria-label={labels.refresh}
+              title={labels.refresh}
+              className="h-11 w-11 rounded-xl p-0"
+            >
+              <RefreshCw
+                size={18}
+                className={isFetching ? "animate-spin" : ""}
+                aria-hidden="true"
+              />
+            </Button>
+          </div>
+        </div>
+        {isStale && report ? (
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-2 flex items-center gap-1.5 text-label-sm font-bold text-content-secondary"
+          >
+            <RefreshCw
+              size={12}
+              className="shrink-0 animate-spin text-content-accent"
+              aria-hidden="true"
+            />
+            {t("daily.updatingWithDate", { date: longDayLabel(report.date) })}
+          </p>
+        ) : null}
+      </div>
+
+      <div aria-busy={isStale} className="space-y-4 sm:space-y-6">
+        {viewMode === "archive" ? (
+          <ArchiveView
+            labels={labels}
+            shiftNameFallback={(id) => t("dailyFeature.shiftFallback", { id })}
+          />
+        ) : (
+        <>
+        {/* Day-at-a-glance verdict */}
+        {report ? <VerdictBand report={report} labels={labels} /> : null}
+
+        {/* KPI strip */}
+        <section
+          aria-label={t("daily.title")}
+          className="grid grid-cols-1 gap-3 xs:grid-cols-2 sm:grid-cols-3 xl:grid-cols-6"
+        >
+          <KpiTile
+            label={t("daily.statRevenue")}
+            value={formatCurrency(revenue)}
+            icon={TrendingUp}
+            tint="success"
+            context={`${formatNumber(invoices)} ${t("daily.invoices")}`}
+          />
+          <KpiTile
+            label={labels.cashVsNonCash}
+            value={formatCurrency(cash)}
+            icon={Banknote}
+            tint="neutral"
+            context={
+              <>
+                {labels.nonCash}:{" "}
+                <span dir="ltr">{formatCurrency(nonCash)}</span>
+              </>
+            }
+          />
+          <KpiTile
+            label={t("daily.statExpenses")}
+            value={formatCurrency(expensesTotal)}
+            icon={ShoppingBag}
+            tint="danger"
+            context={
+              pendingCount > 0
+                ? `${labels.expenseLines(expenses.length)} · ${labels.pendingExpensesLine(
+                    pendingCount,
+                    pendingTotal,
+                  )}`
+                : labels.expenseLines(expenses.length)
+            }
+          />
+          <KpiTile
+            label={labels.discountsRefunds}
+            value={discountsRefunds === null ? "—" : formatCurrency(discountsRefunds)}
+            icon={Percent}
+            tint="neutral"
+          />
+          <KpiTile
+            label={t("daily.statShifts")}
+            value={formatNumber(summary?.shift_count || 0)}
+            icon={Clock}
+            tint="warning"
+            context={labels.openClosedShort(openCount, closedCount)}
+          />
+          <KpiTile
+            label={labels.headcount}
+            value={formatNumber(headcount)}
+            icon={Users}
+            tint="neutral"
+          />
+        </section>
+
+        {/* Source / meta strip — honesty about where the numbers come from */}
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-inset/60 px-4 py-2.5 text-label-sm font-semibold text-content-tertiary">
+          <Badge
+            variant={summary?.day_state === "open" ? "success" : "outline"}
+            className="rounded-pill px-2.5 py-1 text-label-sm font-bold"
+          >
+            {summary?.day_state === "open"
+              ? labels.dayStateOpen
+              : summary?.day_state === "future"
+                ? labels.dayStateFuture
+                : labels.dayStateClosed}
+          </Badge>
+          <span className="tabular-nums">{labels.openShifts}: {formatNumber(summary?.open_shift_count || 0)}</span>
+          {Number(summary?.unattributed_sales || 0) !== 0 ? (
+            <span>
+              {labels.unattributedSales}:{" "}
+              <span dir="ltr" className="tabular-nums text-content-secondary">
+                {formatCurrency(Number(summary?.unattributed_sales || 0))}
+              </span>
+            </span>
+          ) : null}
+          <span className="ms-auto flex flex-wrap items-center gap-2">
+            <span>
+              {labels.generatedAt}:{" "}
+              <span dir="ltr" className="tabular-nums">
+                {summary?.generated_at
+                  ? new Date(summary.generated_at).toLocaleString(locale)
+                  : "—"}
+              </span>
+            </span>
+            <span>{labels.currency}: {summary?.currency || "—"}</span>
+            <span>{labels.timezone}: {summary?.timezone || "—"}</span>
+          </span>
+        </div>
+
+        {/* Shifts + expenses */}
+        <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-3">
+          <PremiumCard
+            animate={false}
+            wrapperClassName="xl:col-span-2"
+            className="min-w-0 rounded-2xl border-line bg-raised p-4 sm:p-5"
+          >
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h3 className="flex min-w-0 items-center gap-2.5 text-title-md font-bold text-content">
+                <span
+                  aria-hidden="true"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-accent/15 bg-accent/10 text-accent"
+                >
+                  <UserCheck size={16} />
+                </span>
+                <span className="truncate">{t("daily.shiftsTitle")}</span>
+              </h3>
+              <Badge
+                variant="outline"
+                className="shrink-0 rounded-pill border-line bg-inset text-label-sm font-bold text-content-secondary"
+              >
+                {t("daily.shiftsBadge", { count: shifts.length })}
+              </Badge>
             </div>
-            <div>
-              <h3 className="text-sm font-black text-main">ترابط الملخص بالنظام</h3>
-              <p className="text-[11px] font-bold text-muted">
-                كل رقم هنا مصدره وحدة تشغيلية — راجع المصدر من هنا
+
+            {shifts.length === 0 ? (
+              <EmptyState
+                title={t("daily.noShiftsTitle")}
+                message={`${t("daily.noShiftsMessage")} ${labels.emptyPickDate}`}
+                icon={Clock}
+                action={
+                  <Button
+                    variant="outline"
+                    className="h-10 rounded-xl border-line bg-raised px-4 text-xs font-black"
+                    onClick={() => setDate(todayKey())}
+                  >
+                    {labels.today}
+                  </Button>
+                }
+              />
+            ) : viewMode === "shifts" ? (
+              <ShiftDetailTable
+                shifts={shifts}
+                labels={labels}
+                shiftNameFallback={(id) => t("dailyFeature.shiftFallback", { id })}
+                timezone={summary?.timezone}
+              />
+            ) : (
+              <ul className="space-y-2.5">
+                {shifts.map((shift) => (
+                  <ShiftRow
+                    key={shift.id}
+                    shift={shift}
+                    labels={labels}
+                    daySales={revenue}
+                  />
+                ))}
+              </ul>
+            )}
+          </PremiumCard>
+
+          <PremiumCard
+            animate={false}
+            className="min-w-0 rounded-2xl border-line bg-raised p-4 sm:p-5"
+          >
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h3 className="flex min-w-0 items-center gap-2.5 text-title-md font-bold text-content">
+                <span
+                  aria-hidden="true"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-danger-line bg-danger-bg text-danger-content"
+                >
+                  <ShoppingBag size={16} />
+                </span>
+                <span className="truncate">{t("daily.expensesTitle")}</span>
+              </h3>
+              <Badge
+                variant="outline"
+                className="shrink-0 rounded-pill border-line bg-inset text-label-sm font-bold text-content-secondary"
+              >
+                {t("daily.expensesBadge", { count: expenses.length })}
+              </Badge>
+            </div>
+
+            {expenses.length === 0 ? (
+              <EmptyState
+                title={t("daily.noExpensesTitle")}
+                message={`${t("daily.noExpensesMessage")} ${labels.emptyPickDate}`}
+                icon={ShoppingBag}
+                action={
+                  <Button
+                    variant="outline"
+                    className="h-10 rounded-xl border-line bg-raised px-4 text-xs font-black"
+                    onClick={() => setDate(todayKey())}
+                  >
+                    {labels.today}
+                  </Button>
+                }
+              />
+            ) : (
+              <ul className="space-y-2.5">
+                {expenses.map((exp) => (
+                  <ExpenseRow key={exp.id} expense={exp} labels={labels} />
+                ))}
+              </ul>
+            )}
+
+            <div className="mt-5 grid grid-cols-2 gap-3 rounded-2xl border border-line bg-sunken/60 p-4">
+              <div className="min-w-0">
+                <p className="text-label-sm font-bold text-content-tertiary">
+                  {t("daily.totalSpent")}
+                </p>
+                <p className="mt-1 min-w-0 break-words font-display text-base font-bold tabular-nums text-danger-content sm:text-lg">
+                  <span dir="ltr">{formatCurrency(expensesTotal)}</span>
+                </p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-label-sm font-bold text-content-tertiary">
+                  {t("daily.todayNet")}
+                </p>
+                <p
+                  className={cn(
+                    "mt-1 min-w-0 break-words font-display text-base font-bold tabular-nums sm:text-lg",
+                    net >= 0 ? "text-success-content" : "text-danger-content",
+                  )}
+                >
+                  <span dir="ltr">{formatCurrency(net)}</span>
+                </p>
+              </div>
+            </div>
+          </PremiumCard>
+        </div>
+        </>
+        )}
+      </div>
+
+      {/* System relations */}
+      <PremiumCard
+        animate={false}
+        noPadding
+        className="overflow-hidden rounded-2xl border-line bg-raised print:hidden"
+      >
+        <div className="space-y-4 p-4 sm:p-5">
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-accent/15 bg-accent/10 text-accent"
+            >
+              <Building2 size={16} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-title-md font-bold text-content">
+                {t("daily.relationsTitle")}
+              </h3>
+              <p className="mt-0.5 text-body-sm font-semibold text-content-tertiary">
+                {t("daily.relationsSubtitle")}
               </p>
             </div>
-            <Badge className="mr-auto hidden sm:flex rounded-full border-primary/20 bg-primary-soft text-primary text-[10px] font-black">
-              تكامل لحظي
+            <Badge className="me-auto hidden rounded-pill border border-accent/20 bg-accent/10 text-label-sm font-bold text-accent sm:inline-flex">
+              {t("daily.relationsBadge")}
             </Badge>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {DAILY_SUMMARY_LINKS.map((l) => (
               <button
                 key={l.label}
+                type="button"
                 onClick={() => navigate(l.href)}
-                className="group flex items-center gap-3 rounded-2xl border border-border bg-card p-3 text-right hover:border-primary/40 hover:shadow-md transition-all"
+                className="group flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-raised p-3.5 text-start transition-colors duration-base hover:border-accent/40 hover:shadow-elev2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
-                <div
+                <span
+                  aria-hidden="true"
                   className={cn(
-                    "h-10 w-10 rounded-xl flex items-center justify-center shrink-0",
+                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-base group-hover:scale-105",
                     l.iconBg,
                   )}
                 >
                   <l.icon size={18} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-black text-main flex items-center gap-1">
-                    {l.label}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1 text-xs font-black text-content">
+                    {t(l.label)}
                     <ArrowUpRight
                       size={12}
-                      className="text-muted group-hover:text-primary"
+                      aria-hidden="true"
+                      className="shrink-0 text-content-tertiary transition-colors duration-fast group-hover:text-accent"
                     />
-                  </div>
-                  <div className="text-[10px] font-bold text-muted leading-tight mt-0.5 line-clamp-2">
-                    {l.desc}
-                  </div>
-                </div>
+                  </span>
+                  <span className="mt-0.5 line-clamp-2 block text-label-sm font-semibold leading-tight text-content-tertiary">
+                    {t(l.desc)}
+                  </span>
+                </span>
               </button>
             ))}
           </div>
         </div>
       </PremiumCard>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
-        <StatCard
-          label="إجمالي الإيرادات"
-          value={formatCurrency(Number(summary?.total_sales || 0))}
-          icon={TrendingUp}
-          variant="success"
-          delay={0}
-        />
-        <StatCard
-          label="صافي الربح"
-          value={formatCurrency(net)}
-          icon={Wallet}
-          variant={net >= 0 ? "success" : "danger"}
-          delay={0.05}
-        />
-        <StatCard
-          label="عدد الفواتير"
-          value={formatNumber(summary?.invoice_count || 0)}
-          icon={FileText}
-          variant="info"
-          delay={0.1}
-        />
-        <StatCard
-          label="إجمالي المصروفات"
-          value={formatCurrency(Number(summary?.total_expenses || 0))}
-          icon={ShoppingBag}
-          variant="danger"
-          delay={0.15}
-        />
-        <StatCard
-          label="الورديات المنفذة"
-          value={formatNumber(summary?.shift_count || 0)}
-          icon={Clock}
-          variant="warning"
-          delay={0.2}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 min-w-0">
-        {/* Shifts Timeline */}
-        <PremiumCard wrapperClassName="xl:col-span-2 min-w-0" className="p-5 sm:p-6 min-w-0">
-          <div className="flex items-center justify-between mb-5">
-            <h3 className="text-sm font-black flex items-center gap-2">
-              <UserCheck size={16} className="text-primary" />
-              سجل ورديات الموظفين
-            </h3>
-            <Badge variant="outline" className="rounded-full text-[10px] font-black bg-soft">
-              {shifts.length} وردية
-            </Badge>
-          </div>
-
-          {shifts.length === 0 ? (
-            <EmptyState
-              title="لا توجد ورديات"
-              text="لا توجد ورديات مسجلة لهذا اليوم."
-              icon={Clock}
-            />
-          ) : (
-            <div className="space-y-4">
-              {shifts.map((shift) => (
-                <div
-                  key={shift.id}
-                  className="group relative pr-8 pb-4 border-r-2 border-border last:pb-0 last:border-0"
-                >
-                  <div className="absolute top-1 -right-2 h-4 w-4 rounded-full bg-primary border-4 border-card shadow-md group-hover:scale-125 transition-transform" />
-
-                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-soft/50 p-4 sm:p-5 rounded-2xl border border-border hover:border-primary/30 transition-all">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-12 w-12 rounded-2xl bg-card shadow-sm border border-border flex items-center justify-center text-primary font-black text-lg shrink-0">
-                        {getShiftInitial(shift)}
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="text-base font-black text-main leading-tight truncate">
-                          {getShiftDisplayName(shift)}
-                        </h4>
-                        <div className="flex items-center gap-3 mt-1 text-xs font-bold text-muted">
-                          <span className="flex items-center gap-1">
-                            <Clock size={12} />{" "}
-                            {new Date(shift.opened_at).toLocaleTimeString("ar-EG")}
-                          </span>
-                          {shift.closed_at && (
-                            <span className="flex items-center gap-1 text-success">
-                              <UserCheck size={12} />{" "}
-                              {new Date(shift.closed_at).toLocaleTimeString("ar-EG")}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-                      <div className="px-4 py-2.5 rounded-xl bg-card shadow-sm border border-border">
-                        <p className="text-[9px] font-black text-muted uppercase tracking-widest mb-0.5">
-                          المبيعات
-                        </p>
-                        <p className="text-base font-black text-success">
-                          {formatCurrency(Number(shift.total_sales || 0))}
-                        </p>
-                      </div>
-                      <div className="px-4 py-2.5 rounded-xl bg-card shadow-sm border border-border">
-                        <p className="text-[9px] font-black text-muted uppercase tracking-widest mb-0.5">
-                          الفواتير
-                        </p>
-                        <p className="text-base font-black text-main">
-                          {formatNumber(shift.invoice_count || 0)}
-                        </p>
-                      </div>
-                      <Badge
-                        variant={shift.status === "open" ? "success" : "outline"}
-                        className="rounded-xl font-black text-[10px]"
-                      >
-                        {shift.status === "open" ? "نشط الآن" : "مكتمل"}
-                      </Badge>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </PremiumCard>
-
-        {/* Expenses Summary */}
-        <PremiumCard className="p-5 sm:p-6 min-w-0">
-          <div className="flex items-center justify-between mb-5">
-            <h3 className="text-sm font-black flex items-center gap-2">
-              <ShoppingBag size={16} className="text-danger" />
-              المصروفات النثرية
-            </h3>
-            <Badge variant="outline" className="rounded-full text-[10px] font-black bg-soft">
-              {expenses.length} مصروف
-            </Badge>
-          </div>
-
-          {expenses.length === 0 ? (
-            <EmptyState
-              title="لا توجد مصروفات"
-              text="لا توجد مصروفات مسجلة لهذا اليوم."
-              icon={ShoppingBag}
-            />
-          ) : (
-            <div className="space-y-3">
-              {expenses.map((exp) => (
-                <div
-                  key={exp.id}
-                  className="p-3.5 rounded-2xl bg-soft border border-border flex justify-between items-center gap-3 hover:border-danger/30 transition-all"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="h-10 w-10 rounded-xl bg-card shadow-sm border border-border flex items-center justify-center text-danger shrink-0">
-                      <DollarSign size={18} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-black text-main leading-tight truncate">
-                        {exp.description || "مصروف"}
-                      </p>
-                      <p className="text-[10px] font-bold text-muted uppercase tracking-widest mt-0.5 truncate">
-                        {exp.category || "---"}
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-base font-black text-danger shrink-0">
-                    {formatCurrency(Number(exp.amount || 0))}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="mt-5 pt-5 border-t border-border">
-            <div className="flex justify-between items-center px-4 py-4 rounded-2xl bg-primary text-white shadow-lg">
-              <span className="text-[10px] font-black uppercase tracking-widest text-white/70">
-                إجمالي الصرف
-              </span>
-              <span className="text-xl font-black tabular-nums">
-                {formatCurrency(Number(summary?.total_expenses || 0))}
-              </span>
-            </div>
-            <div className="mt-3 flex justify-between items-center px-4 py-4 rounded-2xl bg-soft border border-border">
-              <span className="text-[10px] font-black uppercase tracking-widest text-muted">
-                صافي ربح اليوم
-              </span>
-              <span
-                className={cn(
-                  "text-xl font-black tabular-nums",
-                  net >= 0 ? "text-success" : "text-danger",
-                )}
-              >
-                {formatCurrency(net)}
-              </span>
-            </div>
-          </div>
-        </PremiumCard>
-      </div>
-
-      {/* Footer Branding for Print */}
-      <div className="hidden print:block text-center pt-20 border-t border-dashed mt-20 opacity-50">
-        <p className="text-sm font-black">
-          تقرير الملخص اليومي آلياً - صالون برو
-        </p>
-        <p className="text-[10px] font-bold mt-2 tracking-widest">
-          تاريخ الاستخراج: {new Date().toLocaleString("ar-EG")}
+      {/* Footer branding for print */}
+      <div className="hidden print:block mt-10 border-t border-dashed border-line-strong pt-6 text-center opacity-60">
+        <p className="text-sm font-black text-content">{t("daily.printFooter")}</p>
+        <p className="mt-2 text-label-sm font-bold text-content-tertiary">
+          {t("daily.extractedAt", {
+            date: summary?.generated_at
+              ? new Date(summary.generated_at).toLocaleString(locale)
+              : new Date().toLocaleString(locale),
+          })}
+          {summary?.currency && ` · ${summary.currency}`}
         </p>
       </div>
-    </div>
+    </PageShell>
   );
 };
 

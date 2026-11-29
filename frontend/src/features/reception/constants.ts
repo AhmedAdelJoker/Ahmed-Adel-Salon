@@ -10,14 +10,14 @@ export const COLUMNS = [
     statuses: ["waiting", "pending", "confirmed"],
     targetStatus: "waiting",
     theme: {
-      text: "text-amber-600 dark:text-amber-400",
-      headerBg: "bg-amber-50 dark:bg-amber-500/10",
-      border: "border-amber-200 dark:border-amber-500/20",
+      text: "text-warning",
+      headerBg: "bg-warning",
+      border: "border-warning-line",
       iconBg:
-        "bg-white text-amber-500 dark:bg-white/5 dark:text-amber-400 border border-amber-200/60 dark:border-amber-500/20",
-      count: "bg-amber-500 text-white shadow-sm shadow-amber-500/30",
-      dot: "bg-amber-500",
-      dropRing: "ring-amber-500/40",
+        "bg-white text-warning dark:bg-white/5 border border-warning-line",
+      count: "bg-warning text-white shadow-sm shadow-warning/30",
+      dot: "bg-warning",
+      dropRing: "ring-warning/40",
     },
   },
   {
@@ -46,14 +46,14 @@ export const COLUMNS = [
     statuses: ["completed"],
     targetStatus: "completed",
     theme: {
-      text: "text-emerald-600 dark:text-emerald-400",
-      headerBg: "bg-emerald-50 dark:bg-emerald-500/10",
-      border: "border-emerald-200 dark:border-emerald-500/20",
+      text: "text-success",
+      headerBg: "bg-success",
+      border: "border-success-line",
       iconBg:
-        "bg-white text-emerald-500 dark:bg-white/5 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-500/20",
-      count: "bg-emerald-500 text-white shadow-sm shadow-emerald-500/30",
-      dot: "bg-emerald-500",
-      dropRing: "ring-emerald-500/40",
+        "bg-white text-success dark:bg-white/5 border border-success-line",
+      count: "bg-success text-white shadow-sm shadow-success/30",
+      dot: "bg-success",
+      dropRing: "ring-success/40",
     },
   },
   {

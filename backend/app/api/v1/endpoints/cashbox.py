@@ -1,9 +1,9 @@
 from datetime import datetime
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, func
+from sqlalchemy import case, or_, func
 from app.api import deps
 from app.schemas.core_business import CashTransactionCreate, CashTransactionOut, DashboardCoreSummary
 from app.crud.core_business import (
@@ -17,6 +17,8 @@ from app.models.business_settings import BusinessSettings
 from app.models.shop_settings import ShopSettings
 from app.models.user import User
 from app.services.pdf_service import generate_cash_receipt_pdf
+from app.core.clock import salon_now
+from app.core.rate_limit import rate_limit
 
 router = APIRouter(prefix="/cashbox", tags=["cashbox"])
 
@@ -59,60 +61,240 @@ def cashbox_stats(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.require_cashier_manager_owner)
 ):
-    """Aggregated stats: 7-day trend + breakdown + cash vs non-cash (يدعم المدة)."""
-    from datetime import timedelta, date
+    """Aggregated stats: 7-day trend + breakdown + cash vs non-cash (يدعم المدة).
+
+    The trend is grouped in one query instead of one per day (that was 14
+    statements). The breakdown and payment-method split are filtered by the
+    same period the caller asked for; before this they ignored it, so a
+    monthly view showed an all-time pie and the daily view the same.
+    """
+    from datetime import timedelta
+
+    from app.crud.core_business import _resolve_period_range
 
     summary = get_dashboard_core_summary(db, period=period, from_date=from_date, to_date=to_date)
 
-    # Build last 7 days — include cash + non-cash splits
-    trend = []
-    today = date.today()
-    for i in range(6, -1, -1):
-        d = today - timedelta(days=i)
-        d_str = d.isoformat()
-        day_in = db.query(func.coalesce(func.sum(CashTransaction.amount), 0)).filter(
+    today = salon_now().date()
+    since = datetime.combine(today - timedelta(days=6), datetime.min.time())
+
+    direction_rows = (
+        db.query(
+            func.date(CashTransaction.transaction_date).label("day"),
+            CashTransaction.direction,
+            func.coalesce(func.sum(CashTransaction.amount), 0).label("total"),
+        )
+        .filter(
+            CashTransaction.is_voided == 0,
+            CashTransaction.transaction_date >= since,
+        )
+        .group_by(func.date(CashTransaction.transaction_date), CashTransaction.direction)
+        .all()
+    )
+    by_day: dict[str, dict[str, float]] = {}
+    for row in direction_rows:
+        by_day.setdefault(str(row.day), {})[str(row.direction)] = float(row.total or 0)
+
+    cash_rows = (
+        db.query(
+            func.date(CashTransaction.transaction_date).label("day"),
+            func.coalesce(func.sum(CashTransaction.amount), 0).label("total"),
+        )
+        .filter(
+            CashTransaction.is_voided == 0,
             CashTransaction.direction == "in",
-            CashTransaction.is_voided == 0,
-            func.date(CashTransaction.transaction_date) == d_str,
-        ).scalar() or 0
-        day_out = db.query(func.coalesce(func.sum(CashTransaction.amount), 0)).filter(
-            CashTransaction.direction == "out",
-            CashTransaction.is_voided == 0,
-            func.date(CashTransaction.transaction_date) == d_str,
-        ).scalar() or 0
-        cash_in = db.query(func.coalesce(func.sum(CashTransaction.amount), 0)).filter(
-            CashTransaction.direction == "in",
-            CashTransaction.is_voided == 0,
             CashTransaction.payment_method == "cash",
-            func.date(CashTransaction.transaction_date) == d_str,
-        ).scalar() or 0
-        non_cash_in = float(day_in) - float(cash_in)
+            CashTransaction.transaction_date >= since,
+        )
+        .group_by(func.date(CashTransaction.transaction_date))
+        .all()
+    )
+    cash_by_day = {str(row.day): float(row.total or 0) for row in cash_rows}
+
+    day_names = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+    trend = []
+    for offset in range(6, -1, -1):
+        day = today - timedelta(days=offset)
+        key = day.isoformat()
+        pair = by_day.get(key, {})
+        day_in = pair.get("in", 0.0)
+        day_out = pair.get("out", 0.0)
+        cash_in = cash_by_day.get(key, 0.0)
+        non_cash_in = day_in - cash_in
         trend.append({
-            "date": d_str,
-            "label": d.strftime("%a"),
-            "in": float(day_in),
-            "out": float(day_out),
-            "net": float(day_in) - float(day_out),
-            "cash_in": float(cash_in),
-            "non_cash_in": float(non_cash_in),
+            "date": key,
+            # The Arabic label the screen renders directly; weekday() Monday=0.
+            "label": day_names[day.weekday()],
+            "in": day_in,
+            "out": day_out,
+            "net": day_in - day_out,
+            "cash_in": cash_in,
+            "non_cash_in": non_cash_in,
         })
 
-    # Type breakdown
-    rows = db.query(
+    # Type breakdown, scoped to the same period the summary used.
+    period_start, period_end, _ = _resolve_period_range(period, from_date, to_date)
+    breakdown_query = db.query(
         CashTransaction.type, func.sum(CashTransaction.amount).label("total")
-    ).filter(CashTransaction.is_voided == 0).group_by(CashTransaction.type).all()
+    ).filter(CashTransaction.is_voided == 0)
+    if period_start and period_end:
+        breakdown_query = breakdown_query.filter(
+            func.date(CashTransaction.transaction_date) >= period_start,
+            func.date(CashTransaction.transaction_date) <= period_end,
+        )
+    rows = breakdown_query.group_by(CashTransaction.type).all()
     breakdown = [{"type": r.type, "value": float(r.total or 0)} for r in rows]
 
-    # Payment method breakdown
-    pm_rows = db.query(
+    # Payment method breakdown, scoped identically.
+    pm_query = db.query(
         CashTransaction.payment_method, func.sum(CashTransaction.amount).label("total")
-    ).filter(CashTransaction.is_voided == 0).group_by(CashTransaction.payment_method).all()
+    ).filter(CashTransaction.is_voided == 0)
+    if period_start and period_end:
+        pm_query = pm_query.filter(
+            func.date(CashTransaction.transaction_date) >= period_start,
+            func.date(CashTransaction.transaction_date) <= period_end,
+        )
+    pm_rows = pm_query.group_by(CashTransaction.payment_method).all()
     by_method = [{"method": (r.payment_method or "cash"), "value": float(r.total or 0)} for r in pm_rows]
 
     # Cashier drawer live balance
     drawer = {"balance": summary.get("drawer_balance", 0), "open_shifts": summary.get("drawer_open_shifts", 0)}
 
     return {"summary": summary, "trend": trend, "breakdown": breakdown, "by_method": by_method, "drawer": drawer}
+
+
+@router.get("/insights")
+def cashbox_insights(
+    days: int = Query(30, ge=1, le=365),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.require_cashier_manager_owner),
+):
+    """
+    Last-days ledger pulse for the cashbox screen.
+
+    Frontend-free summary of what the window tells you: how much came in, how
+    much went out, the best and worst days, the biggest single outflow, and
+    the top expense categories. All grouped in SQL; no N+1.
+    """
+    from datetime import timedelta
+
+    today = salon_now().date()
+    since = datetime.combine(today - timedelta(days=days - 1), datetime.min.time())
+
+    day_rows = (
+        db.query(
+            func.date(CashTransaction.transaction_date).label("day"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (CashTransaction.direction == "in", CashTransaction.amount),
+                        else_=-CashTransaction.amount,
+                    )
+                ),
+                0,
+            ).label("net"),
+            func.sum(
+                case((CashTransaction.direction == "in", 1), else_=0)
+            ).label("moves_in"),
+            func.sum(
+                case((CashTransaction.direction == "out", 1), else_=0)
+            ).label("moves_out"),
+        )
+        .filter(
+            CashTransaction.is_voided == 0,
+            CashTransaction.transaction_date >= since,
+        )
+        .group_by(func.date(CashTransaction.transaction_date))
+        .order_by(func.date(CashTransaction.transaction_date))
+        .all()
+    )
+    series = [
+        {
+            "day": str(row.day),
+            "net": float(row.net or 0),
+            "moves_in": int(row.moves_in or 0),
+            "moves_out": int(row.moves_out or 0),
+        }
+        for row in day_rows
+    ]
+    total_in = float(
+        db.query(func.coalesce(func.sum(CashTransaction.amount), 0))
+        .filter(
+            CashTransaction.is_voided == 0,
+            CashTransaction.direction == "in",
+            CashTransaction.transaction_date >= since,
+        )
+        .scalar()
+        or 0
+    )
+    total_out = float(
+        db.query(func.coalesce(func.sum(CashTransaction.amount), 0))
+        .filter(
+            CashTransaction.is_voided == 0,
+            CashTransaction.direction == "out",
+            CashTransaction.transaction_date >= since,
+        )
+        .scalar()
+        or 0
+    )
+    net = total_in - total_out
+    best_day = max(series, key=lambda item: item["net"]) if series else None
+    worst_day = min(series, key=lambda item: item["net"]) if series else None
+    moves_in = sum(item["moves_in"] for item in series)
+    moves_out = sum(item["moves_out"] for item in series)
+
+    largest_outflow = (
+        db.query(CashTransaction)
+        .filter(
+            CashTransaction.is_voided == 0,
+            CashTransaction.direction == "out",
+            CashTransaction.transaction_date >= since,
+        )
+        .order_by(CashTransaction.amount.desc())
+        .first()
+    )
+    top_expense_rows = (
+        db.query(CashTransaction.type, func.sum(CashTransaction.amount).label("total"))
+        .filter(
+            CashTransaction.is_voided == 0,
+            CashTransaction.direction == "out",
+            CashTransaction.transaction_date >= since,
+        )
+        .group_by(CashTransaction.type)
+        .order_by(func.sum(CashTransaction.amount).desc())
+        .limit(3)
+        .all()
+    )
+
+    return {
+        "days": days,
+        "total_in": total_in,
+        "total_out": total_out,
+        "net": net,
+        "moves_in": moves_in,
+        "moves_out": moves_out,
+        "active_days": len(series),
+        "avg_daily_net": net / days,
+        "best_day": best_day,
+        "worst_day": worst_day,
+        "largest_outflow": (
+            {
+                "id": int(largest_outflow.id),
+                "amount": float(largest_outflow.amount or 0),
+                "type": largest_outflow.type,
+                "notes": largest_outflow.notes,
+                "created_at": largest_outflow.created_at.isoformat()
+                if largest_outflow.created_at
+                else None,
+            }
+            if largest_outflow is not None
+            else None
+        ),
+        "top_expense_types": [
+            {"type": row.type, "value": float(row.total or 0)}
+            for row in top_expense_rows
+        ],
+        "series": series,
+    }
 
 
 def _enrich_tx(tx: CashTransaction) -> CashTransaction:
@@ -140,6 +322,7 @@ def get_cash_transaction(
 
 @router.get("/transactions", response_model=list[CashTransactionOut])
 def cashbox_transactions(
+    response: Response = None,
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
     q: Optional[str] = Query(None),
@@ -221,6 +404,14 @@ def cashbox_transactions(
     if page is not None:
         offset = (page - 1) * limit
 
+    total = query.count()
+    if response is not None:
+        # The screen's "N movements / M pages" line needs the unfiltered
+        # total; without this it guesses (items < pageSize → sets total = items).
+        response.headers["X-Total-Count"] = str(total)
+        response.headers["X-Page"] = str(((offset) // limit) + 1)
+        response.headers["X-Page-Size"] = str(limit)
+
     rows = query.offset(offset).limit(limit).all()
     return [_enrich_tx(r) for r in rows]
 
@@ -249,11 +440,19 @@ def get_transaction_receipt_pdf(
     )
 
 
-@router.post("/transactions", response_model=CashTransactionOut)
+@router.post(
+    "/transactions",
+    response_model=CashTransactionOut,
+    dependencies=[Depends(rate_limit("cashbox_create_transaction", max_requests=30, window_seconds=60))],
+)
 def create_manual_cash_transaction(
     payload: CashTransactionCreate,
     db: Session = Depends(deps.get_db),
-    current_user: User = Depends(deps.require_cashier_manager_owner)
+    # Till operators record the cash they physically handle (same width as
+    # pos-shift open/close); owner_or_manager here locked the cashier's own
+    # cashbox page out of its primary write with 403. Accountant stays
+    # read/audit only, matching require_shift_operator elsewhere.
+    current_user: User = Depends(deps.require_shift_operator)
 ):
     try:
         transaction_type = "manual_deposit" if payload.direction == "in" else "manual_withdraw"

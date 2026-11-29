@@ -1,4 +1,6 @@
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
+import { EmptyState } from "@/components/shared/EmptyState";
 import React, { useEffect, useState } from "react";
 
 import {
@@ -25,6 +27,8 @@ import {
   ContentPanel,
 } from "@/components/shared/PremiumUI";
 import { Button } from "@/components/ui/button";
+import i18n from "@/i18n";
+import { getIntlLocale } from "@/lib/format/locale";
 import { cn } from "@/lib/core/utils";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -38,6 +42,7 @@ import {
 
 const ManagerDashboard = () => {
   const navigate = useNavigate();
+  const { t } = useTranslation("owner");
   const { user } = useAuth();
 
   interface ManagerStats {
@@ -88,8 +93,8 @@ const ManagerDashboard = () => {
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-accent">
           <Monitor className="w-10 h-10 animate-pulse" />
-          <p className="text-muted font-bold text-[10px] uppercase tracking-widest text-center">
-            تحليل النبض التشغيلي...
+          <p className="text-content-secondary font-bold text-[10px] text-center">
+            {t("manager.loading")}
           </p>
         </div>
       </div>
@@ -98,44 +103,44 @@ const ManagerDashboard = () => {
   return (
     <div className="erp-page space-y-8 pb-12">
       <PageHeader
-        title="مركز العمليات"
-        subtitle="متابعة الأداء الحي وكفاءة الفريق"
-        badge="لوحة المدير"
+        title={t("manager.title")}
+        subtitle={t("manager.subtitle")}
+        badge={t("manager.badge")}
         icon={Activity}
         actions={
           <Badge
             variant="success"
-            className="h-10 px-4 rounded-xl font-black text-[10px] uppercase tracking-wider"
+            className="h-10 px-4 rounded-xl font-black text-[10px]"
           >
-            <div className="h-1.5 w-1.5 rounded-full ml-2 bg-white animate-pulse" />
-            الرقابة التشغيلية نشطة
+            <div className="h-1.5 w-1.5 rounded-full ms-2 bg-white animate-pulse" />
+            {t("manager.activeBadge")}
           </Badge>
         }
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="حضور الفريق"
-          value={`${stats?.active_barbers || 0} خبير`}
+          label={t("manager.activeBarbers")}
+          value={`${stats?.active_barbers || 0} ${t("manager.expert")}`}
           icon={UserCheck}
           variant="primary"
           trend="up"
           trendValue={5}
         />
         <StatCard
-          label="مواعيد اليوم"
+          label={t("manager.todayAppointments")}
           value={stats?.today_appointments || 0}
           icon={Calendar}
           variant="info"
         />
         <StatCard
-          label="ورديات نشطة"
+          label={t("manager.openShifts")}
           value={stats?.open_shifts || 0}
           icon={Users}
           variant="warning"
         />
         <StatCard
-          label="كفاءة العمل"
+          label={t("manager.efficiency")}
           value={stats?.operational_efficiency || "95%"}
           icon={Zap}
           variant="success"
@@ -147,17 +152,17 @@ const ManagerDashboard = () => {
       <div className="grid grid-cols-1 gap-8 xl:grid-cols-3">
         <ContentPanel
           className="xl:col-span-2"
-          title="مراقبة أداء الطاقم"
-          subtitle="تتبع الحالة والإنتاجية اللحظية"
+          title={t("manager.teamPerformanceTitle")}
+          subtitle={t("manager.teamPerformanceSubtitle")}
           actions={
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => navigate("/owner/hr")}
+              onClick={() => navigate("/manager/hr")}
               className="text-[10px] font-black uppercase"
             >
-              إدارة الموظفين{" "}
-              <ArrowRight size={14} className="mr-2 rotate-180" />
+              {t("manager.manageEmployees")}{" "}
+              <ArrowRight size={14} className="me-2 rotate-180" />
             </Button>
           }
           noPadding
@@ -165,21 +170,21 @@ const ManagerDashboard = () => {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="border-b border-border bg-soft/50">
-                  <TableHead className="px-4 py-4 text-right text-[10px] font-black uppercase tracking-widest text-muted sm:px-6">
-                    الخبير
+                <TableRow className="border-b border-line bg-sunken/50">
+                  <TableHead className="px-4 py-4 text-right text-[10px] font-black text-content-secondary sm:px-6">
+                    {t("manager.barber")}
                   </TableHead>
-                  <TableHead className="px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-muted">
-                    الحالة
+                  <TableHead className="px-4 py-4 text-center text-[10px] font-black text-content-secondary">
+                    {t("manager.status")}
                   </TableHead>
-                  <TableHead className="hidden px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-muted md:table-cell">
-                    العمولة
+                  <TableHead className="hidden px-4 py-4 text-center text-[10px] font-black text-content-secondary md:table-cell">
+                    {t("manager.commission")}
                   </TableHead>
-                  <TableHead className="hidden px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-muted lg:table-cell">
-                    تاريخ القيد
+                  <TableHead className="hidden px-4 py-4 text-center text-[10px] font-black text-content-secondary lg:table-cell">
+                    {t("manager.joinDate")}
                   </TableHead>
-                  <TableHead className="px-4 py-4 text-center text-[10px] font-black uppercase tracking-widest text-muted sm:px-6">
-                    إجراء
+                  <TableHead className="px-4 py-4 text-center text-[10px] font-black text-content-secondary sm:px-6">
+                    {t("manager.action")}
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -187,19 +192,19 @@ const ManagerDashboard = () => {
                 {barberRows.map((barber) => (
                   <TableRow
                     key={barber.id}
-                    className="group transition-all hover:bg-soft/30"
+                    className="group transition-all hover:bg-sunken/30"
                   >
                     <TableCell className="px-4 py-4 sm:px-6">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/10 bg-primary-soft text-xs font-black text-primary shadow-sm transition-transform group-hover:scale-110">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/10 bg-accent-soft text-xs font-black text-accent shadow-sm transition-transform group-hover:scale-110">
                           {barber.display_name?.charAt(0) || "U"}
                         </div>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-black text-main">
-                            {barber.display_name || "غير محدد"}
+                          <p className="truncate text-sm font-black text-content">
+                            {barber.display_name || t("manager.notSpecified")}
                           </p>
-                          <p className="text-[9px] font-bold uppercase text-muted">
-                            خبير معتمد
+                          <p className="text-[9px] font-bold uppercase text-content-secondary">
+                            {t("manager.certifiedExpert")}
                           </p>
                         </div>
                       </div>
@@ -207,21 +212,21 @@ const ManagerDashboard = () => {
                     <TableCell className="px-4 py-4 text-center">
                       <Badge
                         variant={barber.is_active ? "success" : "secondary"}
-                        className="h-5 px-2 text-[8px] font-black uppercase tracking-widest"
+                        className="h-5 px-2 text-[8px] font-black"
                       >
-                        {barber.is_active ? "نشط" : "غير متصل"}
+                        {barber.is_active ? t("manager.active") : t("manager.inactive")}
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden px-4 py-4 text-center md:table-cell">
-                      <span className="text-xs font-black text-primary">
+                      <span className="text-xs font-black text-accent">
                         {barber.commission_rate || 0}%
                       </span>
                     </TableCell>
                     <TableCell className="hidden px-4 py-4 text-center lg:table-cell">
-                      <span className="text-[10px] font-bold tabular-nums text-muted">
+                      <span className="text-[10px] font-bold tabular-nums text-content-secondary">
                         {barber.created_at
                           ? new Date(barber.created_at).toLocaleDateString(
-                              "ar-EG",
+                              getIntlLocale(i18n.language),
                             )
                           : "---"}
                       </span>
@@ -230,7 +235,7 @@ const ManagerDashboard = () => {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 rounded-lg group-hover:text-primary"
+                        className="h-8 w-8 rounded-lg group-hover:text-accent"
                       >
                         <ChevronRight
                           className="rotate-180"
@@ -248,25 +253,25 @@ const ManagerDashboard = () => {
 
         <div className="space-y-8">
           <ContentPanel
-            title="مصفوفة الإجراءات"
-            subtitle="عمليات المدير السريعة"
+            title={t("manager.quickActionsTitle")}
+            subtitle={t("manager.quickActionsSubtitle")}
           >
             <div className="space-y-3">
               {[
                 {
-                  label: "سجل الحضور اليومي",
+                  label: t("manager.attendanceLog"),
                   icon: UserCheck,
                   to: "/attendance",
                   variant: "success",
                 },
                 {
-                  label: "مركز الاعتمادات",
+                  label: t("manager.approvalsCenter"),
                   icon: ShieldCheck,
                   to: "/approvals",
                   variant: "warning",
                 },
                 {
-                  label: "جدول المواعيد",
+                  label: t("manager.schedule"),
                   icon: Clock,
                   to: "/bookings",
                   variant: "info",
@@ -275,7 +280,7 @@ const ManagerDashboard = () => {
                 <button
                   key={i}
                   onClick={() => navigate(btn.to)}
-                  className="group flex w-full items-center justify-between rounded-2xl border border-border bg-card/60 p-4 text-right transition-all hover:bg-card hover:shadow-md"
+                  className="group flex w-full items-center justify-between rounded-2xl border border-line bg-raised/60 p-4 text-right transition-all hover:bg-raised hover:shadow-md"
                 >
                   <div className="flex items-center gap-4">
                     <div
@@ -290,20 +295,20 @@ const ManagerDashboard = () => {
                     >
                       <btn.icon size={18} />
                     </div>
-                    <span className="text-[11px] font-black text-muted uppercase tracking-wider group-hover:text-main">
+                    <span className="text-[11px] font-black text-content-secondary group-hover:text-content">
                       {btn.label}
                     </span>
                   </div>
                   <ChevronRight
                     size={14}
-                    className="text-muted/30 rotate-180 group-hover:text-main"
+                    className="text-content-secondary/30 rotate-180 group-hover:text-content"
                   />
                 </button>
               ))}
             </div>
           </ContentPanel>
 
-          <PremiumCard className="bg-card border-2 border-warning/20 relative overflow-hidden group">
+          <PremiumCard className="bg-raised border-2 border-warning/20 relative overflow-hidden group">
             <div className="absolute top-0 right-0 w-24 h-24 bg-warning/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:scale-150 transition-transform" />
             <div className="relative z-10 space-y-6">
               <div className="flex items-center justify-between">
@@ -312,39 +317,36 @@ const ManagerDashboard = () => {
                 </div>
                 <Badge
                   variant="warning"
-                  className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5"
+                  className="text-[9px] font-black px-2 py-0.5"
                 >
-                  مركز الموافقات
+                  {t("manager.approvalsBadge")}
                 </Badge>
               </div>
 
               {(stats?.pending_discounts ?? 0) > 0 ? (
                 <div className="space-y-4">
                   <div>
-                    <h4 className="text-2xl font-black text-main tracking-tight leading-none mb-1">
-                      {stats?.pending_discounts} طلبات
+                    <h4 className="text-2xl font-black text-content tracking-tight leading-none mb-1">
+                      {stats?.pending_discounts} {t("manager.requests")}
                     </h4>
-                    <p className="text-[10px] font-bold text-muted uppercase tracking-widest">
-                      بانتظار قرارك الإداري
+                    <p className="text-[10px] font-bold text-content-secondary">
+                      {t("manager.awaitingDecision")}
                     </p>
                   </div>
                   <Button
                     onClick={() => navigate("/approvals")}
                     variant="warning"
-                    className="h-11 w-full gap-2 rounded-xl text-xs font-black uppercase tracking-widest"
+                    className="h-11 w-full gap-2 rounded-xl text-xs font-black"
                   >
-                    عرض الطلبات <ArrowRight size={16} />
+                    {t("manager.viewRequests")} <ArrowRight size={16} />
                   </Button>
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center py-6 border-2 border-dashed border-border rounded-2xl bg-soft/30">
-                  <BarChart3 size={32} className="text-muted/30 mb-3" />
-                  <p className="text-[9px] font-black text-muted text-center uppercase tracking-widest leading-relaxed">
-                    لا توجد عمليات معلقة
-                    <br />
-                    بانتظار الموافقة
-                  </p>
-                </div>
+                <EmptyState
+                  variant="inline"
+                  icon={BarChart3}
+                  title={t("manager.noPending")}
+                />
               )}
             </div>
           </PremiumCard>

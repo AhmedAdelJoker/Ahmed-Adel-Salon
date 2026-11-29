@@ -15,13 +15,13 @@ interface SecurityTabProps {
 export const SecurityTab = ({ security, setSecurity, onSaveSecurity }: SecurityTabProps) => {
   return (
     <TabsContent value="security" className="space-y-4">
-      <div className="rounded-2xl border border-border bg-white p-5 shadow-soft">
-        <h3 className="text-sm font-black text-main mb-4 flex items-center gap-2">
-          <Shield size={16} className="text-primary" /> تغيير كلمة المرور
+      <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+        <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
+          <Shield size={16} className="text-accent" /> تغيير كلمة المرور
         </h3>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+            <label className="text-[10px] font-black text-content-secondary">
               كلمة المرور الحالية
             </label>
             <Input
@@ -38,7 +38,7 @@ export const SecurityTab = ({ security, setSecurity, onSaveSecurity }: SecurityT
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+            <label className="text-[10px] font-black text-content-secondary">
               كلمة المرور الجديدة
             </label>
             <Input
@@ -50,7 +50,7 @@ export const SecurityTab = ({ security, setSecurity, onSaveSecurity }: SecurityT
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black text-muted uppercase tracking-widest">
+            <label className="text-[10px] font-black text-content-secondary">
               تأكيد كلمة المرور الجديدة
             </label>
             <Input
@@ -72,14 +72,14 @@ export const SecurityTab = ({ security, setSecurity, onSaveSecurity }: SecurityT
         </Button>
       </div>
 
-      <div className="rounded-2xl border border-border bg-white p-5 shadow-soft">
-        <h3 className="text-sm font-black text-main mb-4 flex items-center gap-2">
-          <Shield size={16} className="text-primary" /> المصادقة الثنائية
+      <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+        <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
+          <Shield size={16} className="text-accent" /> المصادقة الثنائية
         </h3>
         <div className="flex items-center justify-between">
           <div>
-            <p className="font-black text-main">تفعيل المصادقة الثنائية (2FA)</p>
-            <p className="text-sm text-muted">أضف طبقة أمان إضافية لحسابك</p>
+            <p className="font-black text-content">تفعيل المصادقة الثنائية (2FA)</p>
+            <p className="text-sm text-content-secondary">أضف طبقة أمان إضافية لحسابك</p>
           </div>
           <Switch
             checked={security.two_factor}
@@ -92,7 +92,7 @@ export const SecurityTab = ({ security, setSecurity, onSaveSecurity }: SecurityT
         <h3 className="text-sm font-black text-danger mb-2 flex items-center gap-2">
           <LogOut size={16} /> منطقة الخطر
         </h3>
-        <p className="text-sm text-muted mb-4">هذه الإجراءات لا يمكن التراجع عنها</p>
+        <p className="text-sm text-content-secondary mb-4">هذه الإجراءات لا يمكن التراجع عنها</p>
         <Button variant="danger" className="w-full">
           تسجيل الخروج من جميع الأجهزة
         </Button>

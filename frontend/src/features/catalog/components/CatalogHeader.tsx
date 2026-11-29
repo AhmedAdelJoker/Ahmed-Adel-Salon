@@ -47,7 +47,7 @@ export default function CatalogHeader({
                 : activeTab === "categories"
                   ? "إضافة تصنيف"
                   : "إضافة عرض"}{" "}
-              <Plus className="mr-2" size={18} />
+              <Plus className="me-2" size={18} />
             </Button>
           }
         />
@@ -57,7 +57,7 @@ export default function CatalogHeader({
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-4">
           <div
-            className="flex gap-1.5 p-1.5 bg-soft rounded-2xl border border-border w-fit"
+            className="flex gap-1.5 p-1.5 bg-sunken rounded-2xl border border-line w-fit"
             role="tablist"
             aria-label="أقسام الكتالوج"
           >
@@ -73,11 +73,11 @@ export default function CatalogHeader({
                   className={cn(
                     "flex items-center gap-2 px-5 py-2.5 rounded-xl text-[11px] font-black transition-all",
                     isActive
-                      ? "bg-card text-main shadow-sm border border-border"
-                      : "text-muted hover:text-main",
+                      ? "bg-raised text-content shadow-sm border border-line"
+                      : "text-content-secondary hover:text-content",
                   )}
                 >
-                  <Icon size={14} className={isActive ? tab.color : "text-muted"} />
+                  <Icon size={14} className={isActive ? tab.color : "text-content-secondary"} />
                   {tab.label}
                 </button>
               );
@@ -88,7 +88,7 @@ export default function CatalogHeader({
             <div className="h-1 w-12 rounded-full bg-border/40" />
             <Badge
               variant="outline"
-              className="h-9 rounded-xl px-4 font-black tracking-widest text-[9px] bg-card/50"
+              className="h-9 rounded-xl px-4 font-black tracking-widest text-[9px] bg-raised/50"
             >
               كتالوج العمليات النشط
             </Badge>
@@ -99,19 +99,19 @@ export default function CatalogHeader({
         <div className="flex flex-col lg:flex-row items-center gap-3">
           <div className="relative flex-1 w-full group">
             <Search
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-muted group-focus-within:text-primary transition-colors"
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-content-secondary group-focus-within:text-accent transition-colors"
               size={16}
             />
             <Input
               value={searchTerm}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={searchPlaceholder}
-              className="h-11 w-full pr-12 rounded-xl border-border/60 bg-card text-sm font-bold focus:bg-card transition-all"
+              className="h-11 w-full pe-12 rounded-xl border-line/60 bg-raised text-sm font-bold focus:bg-raised transition-all"
             />
             {searchTerm && (
               <button
                 onClick={() => onSearchChange("")}
-                className="absolute left-4 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full bg-soft flex items-center justify-center text-muted hover:text-main transition-colors"
+                className="absolute left-4 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full bg-sunken flex items-center justify-center text-content-secondary hover:text-content transition-colors"
                 aria-label="مسح البحث"
               >
                 <XCircle size={14} />
@@ -124,14 +124,14 @@ export default function CatalogHeader({
               variant="outline"
               onClick={() => onRefresh()}
               disabled={refreshing}
-              className="h-11 flex-1 lg:flex-initial rounded-xl border-border/60 bg-card px-6 font-black text-xs hover:bg-soft"
+              className="h-11 flex-1 lg:flex-initial rounded-xl border-line/60 bg-raised px-6 font-black text-xs hover:bg-sunken"
             >
-              <RefreshCw size={15} className={cn("ml-2", refreshing && "animate-spin")} />
+              <RefreshCw size={15} className={cn("ms-2", refreshing && "animate-spin")} />
               تحديث
             </Button>
             {hideHeader && (
               <Button onClick={onCreate} className="h-11 flex-1 lg:flex-initial rounded-xl px-6 font-black text-xs shadow-sm">
-                <Plus size={16} className="ml-2" />
+                <Plus size={16} className="ms-2" />
                 {activeTab === "services"
                   ? "إضافة خدمة"
                   : activeTab === "categories"

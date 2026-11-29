@@ -25,9 +25,9 @@ const themeOptions: ThemeOption[] = [
 export const AppearanceTab = ({ appearance, setAppearance }: AppearanceTabProps) => {
   return (
     <TabsContent value="appearance" className="space-y-4">
-      <div className="rounded-2xl border border-border bg-white p-5 shadow-soft">
-        <h3 className="text-sm font-black text-main mb-4 flex items-center gap-2">
-          <Palette size={16} className="text-primary" /> السمة
+      <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+        <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
+          <Palette size={16} className="text-accent" /> السمة
         </h3>
         <div className="grid grid-cols-3 gap-3">
           {themeOptions.map((theme) => (
@@ -37,14 +37,14 @@ export const AppearanceTab = ({ appearance, setAppearance }: AppearanceTabProps)
               className={cn(
                 "p-4 rounded-xl border-2 flex flex-col items-center gap-2 transition-all",
                 appearance.theme === theme.value
-                  ? "border-primary bg-primary/5"
-                  : "border-border hover:border-primary/50",
+                  ? "border-accent bg-accent/5"
+                  : "border-line hover:border-accent/50",
               )}
             >
               <theme.icon
                 size={24}
                 className={cn(
-                  appearance.theme === theme.value ? "text-primary" : "text-muted",
+                  appearance.theme === theme.value ? "text-accent" : "text-content-secondary",
                 )}
               />
               <span className="font-black text-sm">{theme.label}</span>
@@ -53,15 +53,15 @@ export const AppearanceTab = ({ appearance, setAppearance }: AppearanceTabProps)
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border bg-white p-5 shadow-soft">
-        <h3 className="text-sm font-black text-main mb-4 flex items-center gap-2">
-          <Settings size={16} className="text-primary" /> تفضيلات الواجهة
+      <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+        <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
+          <Settings size={16} className="text-accent" /> تفضيلات الواجهة
         </h3>
         <div className="space-y-3">
-          <label className="flex items-center justify-between cursor-pointer p-3 rounded-xl border border-border hover:bg-soft transition-colors">
+          <label className="flex items-center justify-between cursor-pointer p-3 rounded-xl border border-line hover:bg-sunken transition-colors">
             <div>
-              <p className="font-black text-main">الوضع المدمج</p>
-              <p className="text-xs text-muted">تقليل المسافات لعرض محتوى أكثر</p>
+              <p className="font-black text-content">الوضع المدمج</p>
+              <p className="text-xs text-content-secondary">تقليل المسافات لعرض محتوى أكثر</p>
             </div>
             <Switch
               checked={appearance.compact_mode}
@@ -70,10 +70,10 @@ export const AppearanceTab = ({ appearance, setAppearance }: AppearanceTabProps)
               }
             />
           </label>
-          <label className="flex items-center justify-between cursor-pointer p-3 rounded-xl border border-border hover:bg-soft transition-colors">
+          <label className="flex items-center justify-between cursor-pointer p-3 rounded-xl border border-line hover:bg-sunken transition-colors">
             <div>
-              <p className="font-black text-main">الرسوم المتحركة</p>
-              <p className="text-xs text-muted">تفعيل انتقالات وتأثيرات الحركة</p>
+              <p className="font-black text-content">الرسوم المتحركة</p>
+              <p className="text-xs text-content-secondary">تفعيل انتقالات وتأثيرات الحركة</p>
             </div>
             <Switch
               checked={appearance.animations}
@@ -82,10 +82,10 @@ export const AppearanceTab = ({ appearance, setAppearance }: AppearanceTabProps)
               }
             />
           </label>
-          <label className="flex items-center justify-between cursor-pointer p-3 rounded-xl border border-border hover:bg-soft transition-colors">
+          <label className="flex items-center justify-between cursor-pointer p-3 rounded-xl border border-line hover:bg-sunken transition-colors">
             <div>
-              <p className="font-black text-main">الأصوات</p>
-              <p className="text-xs text-muted">أصوات التنبيهات والتفاعلات</p>
+              <p className="font-black text-content">الأصوات</p>
+              <p className="text-xs text-content-secondary">أصوات التنبيهات والتفاعلات</p>
             </div>
             <Switch
               checked={appearance.sound}

@@ -18,7 +18,7 @@ export function Skeleton({
 
 export function CardSkeleton() {
   return (
-    <div className="rounded-[2rem] border border-border bg-white p-6 dark:border-slate-800/60 dark:bg-slate-900/50 space-y-4">
+    <div className="rounded-[2rem] border border-line bg-white p-6 dark:border-slate-800/60 dark:bg-slate-900/50 space-y-4">
       <div className="flex items-center gap-4">
         <Skeleton className="h-12 w-12 rounded-xl" />
         <div className="space-y-2">
@@ -49,7 +49,7 @@ export function TableSkeleton({ rows = 5 }: { rows?: number }) {
       {Array.from({ length: rows }).map((_, i) => (
         <div
           key={i}
-          className="flex items-center justify-between border-t border-border dark:border-slate-800/50 p-4"
+          className="flex items-center justify-between border-t border-line dark:border-slate-800/50 p-4"
         >
           <div className="flex items-center gap-3">
             <Skeleton className="h-10 w-10 rounded-lg" />

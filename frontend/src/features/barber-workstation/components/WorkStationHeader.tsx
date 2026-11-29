@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/core/utils";
 import { ArrowLeft } from "lucide-react";
+import { STATUS_LABELS, STATUS_VARIANTS } from "@/lib/barberStatus";
 
 interface WorkStationHeaderProps {
   status: string;
@@ -9,26 +10,16 @@ interface WorkStationHeaderProps {
 }
 
 export const WorkStationHeader = ({ status, onBack }: WorkStationHeaderProps) => {
-  const statusLabels: Record<string, string> = {
-    waiting: "في الانتظار",
-    "in-service": "قيد الخدمة",
-    completed: "مكتمل",
-    ready_for_payment: "جاهز للدفع",
-    cancelled: "ملغي",
-    pending: "قيد التأكيد",
-  };
+  // Labels and colours come from the shared module. These two local copies
+  // covered six statuses while the API writes ten, so `confirmed`,
+  // `in_progress`, `done` and `no_show` rendered as the raw English key in a
+  // neutral grey. The copies also disagreed with each other on `pending`.
+  const statusLabels = STATUS_LABELS;
+  const statusColors = STATUS_VARIANTS;
 
-  const statusColors: Record<string, "warning" | "info" | "success" | "danger" | "secondary"> = {
-    waiting: "warning",
-    "in-service": "info",
-    completed: "success",
-    ready_for_payment: "success",
-    cancelled: "danger",
-    pending: "secondary",
-  };
 
   return (
-    <div className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-border">
+    <div className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-line">
       <div className="mx-auto max-w-7xl px-4 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -41,8 +32,8 @@ export const WorkStationHeader = ({ status, onBack }: WorkStationHeaderProps) =>
               <ArrowLeft size={20} />
             </Button>
             <div>
-              <h1 className="text-xl font-black text-main">محطة العمل</h1>
-              <p className="text-sm text-muted">جلسة خدمة نشطة</p>
+              <h1 className="text-xl font-black text-content">محطة العمل</h1>
+              <p className="text-sm text-content-secondary">جلسة خدمة نشطة</p>
             </div>
           </div>
           <div className="flex items-center gap-2">

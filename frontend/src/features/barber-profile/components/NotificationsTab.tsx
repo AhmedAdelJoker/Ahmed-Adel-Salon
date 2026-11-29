@@ -64,23 +64,23 @@ export const NotificationsTab = ({
 }: NotificationsTabProps) => {
   return (
     <TabsContent value="notifications" className="space-y-4">
-      <div className="rounded-2xl border border-border bg-white p-5 shadow-soft">
-        <h3 className="text-sm font-black text-main mb-4 flex items-center gap-2">
-          <Bell size={16} className="text-primary" /> تفضيلات الإشعارات
+      <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+        <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
+          <Bell size={16} className="text-accent" /> تفضيلات الإشعارات
         </h3>
         <div className="space-y-3">
           {notificationItems.map((item) => (
             <label
               key={item.key}
-              className="flex items-center justify-between p-3 rounded-xl border border-border bg-soft/50 hover:bg-soft transition-colors cursor-pointer"
+              className="flex items-center justify-between p-3 rounded-xl border border-line bg-sunken/50 hover:bg-sunken transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <item.icon size={16} className="text-primary" />
+                <div className="h-10 w-10 rounded-lg bg-accent/10 flex items-center justify-center">
+                  <item.icon size={16} className="text-accent" />
                 </div>
                 <div>
-                  <p className="font-black text-main">{item.label}</p>
-                  <p className="text-xs text-muted">{item.desc}</p>
+                  <p className="font-black text-content">{item.label}</p>
+                  <p className="text-xs text-content-secondary">{item.desc}</p>
                 </div>
               </div>
               <Switch

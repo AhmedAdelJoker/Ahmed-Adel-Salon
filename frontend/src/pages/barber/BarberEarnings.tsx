@@ -1,4 +1,5 @@
 import { useAuth } from "@/context/AuthContext";
+import { PageShell } from "@/components/shared/PageShell";
 import React, { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,6 +53,7 @@ import {
 } from "@/components/ui/table";
 
 const BarberEarnings = () => {
+  const { locale } = useAppLocale();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("overview");
   const [earnings, setEarnings] = useState({
@@ -63,6 +65,10 @@ const BarberEarnings = () => {
     cash: 0,
     card: 0,
     transfer: 0,
+    // Payment methods outside the known vocabulary (`split`, and anything a
+    // shop configures later). Previously absent here and silently dropped from
+    // the chart, so the slices did not sum to the day's real total.
+    other: 0,
     total_sales: 0,
   });
    
@@ -97,8 +103,8 @@ const BarberEarnings = () => {
   }, [fetchEarnings]);
 
   return (
-    <div className="min-h-screen pb-12">
-      <div className="mx-auto max-w-7xl space-y-4 px-3 pt-4 sm:space-y-5 sm:px-4 lg:px-6">
+    <div>
+      <PageShell contained>
         <PageHeader
           title="الأرباح والعمولات"
           subtitle="متابعة تفصيلية لدخلك وعمولاتك"
@@ -112,11 +118,11 @@ const BarberEarnings = () => {
                 className="h-10 rounded-xl px-3"
                 onClick={fetchEarnings}
               >
-                <RefreshCw size={14} className="ml-1.5" />
+                <RefreshCw size={14} className="ms-1.5" />
                 <span className="hidden sm:inline">تحديث</span>
               </Button>
               <Button variant="outline" className="h-10 rounded-xl px-3">
-                <Download size={14} className="ml-1.5" />
+                <Download size={14} className="ms-1.5" />
                 <span className="hidden sm:inline">تصدير</span>
               </Button>
             </div>
@@ -131,10 +137,10 @@ const BarberEarnings = () => {
                 <DollarSign size={14} />
               </div>
               <div>
-                <p className="text-[8px] font-bold uppercase text-muted">
+                <p className="text-[8px] font-bold uppercase text-content-secondary">
                   اليوم
                 </p>
-                <p className="text-lg font-black text-main">
+                <p className="text-lg font-black text-content">
                   {formatCurrency(earnings.today)}
                 </p>
               </div>
@@ -142,14 +148,14 @@ const BarberEarnings = () => {
           </PremiumCard>
           <PremiumCard className="p-3 group" delay={0.1}>
             <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:scale-105 transition-transform">
+              <div className="h-8 w-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center group-hover:scale-105 transition-transform">
                 <Calendar size={14} />
               </div>
               <div>
-                <p className="text-[8px] font-bold uppercase text-muted">
+                <p className="text-[8px] font-bold uppercase text-content-secondary">
                   الأسبوع
                 </p>
-                <p className="text-lg font-black text-main">
+                <p className="text-lg font-black text-content">
                   {formatCurrency(earnings.week)}
                 </p>
               </div>
@@ -161,10 +167,10 @@ const BarberEarnings = () => {
                 <CalendarDays size={14} />
               </div>
               <div>
-                <p className="text-[8px] font-bold uppercase text-muted">
+                <p className="text-[8px] font-bold uppercase text-content-secondary">
                   الشهر
                 </p>
-                <p className="text-lg font-black text-main">
+                <p className="text-lg font-black text-content">
                   {formatCurrency(earnings.month)}
                 </p>
               </div>
@@ -176,7 +182,7 @@ const BarberEarnings = () => {
                 <Clock size={14} />
               </div>
               <div>
-                <p className="text-[8px] font-bold uppercase text-muted">
+                <p className="text-[8px] font-bold uppercase text-content-secondary">
                   مستحق (معلق)
                 </p>
                 <p className="text-lg font-black text-warning">
@@ -188,9 +194,9 @@ const BarberEarnings = () => {
         </div>
 
         {/* Period Selector */}
-        <div className="rounded-2xl border border-border bg-card p-3 shadow-soft">
+        <div className="rounded-2xl border border-line bg-raised p-3 shadow-soft">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted">الفترة:</span>
+            <span className="text-xs font-bold text-content-secondary">الفترة:</span>
             <div className="flex items-center gap-2">
               {["today", "week", "month", "year"].map((p) => (
                 <button
@@ -199,8 +205,8 @@ const BarberEarnings = () => {
                   className={cn(
                     "h-8 px-3 rounded-lg text-xs font-black transition-all",
                     selectedPeriod === p
-                      ? "bg-primary text-white"
-                      : "bg-soft text-muted hover:bg-card",
+                      ? "bg-accent text-white"
+                      : "bg-sunken text-content-secondary hover:bg-raised",
                   )}
                 >
                   {p === "today" && "اليوم"}
@@ -219,24 +225,24 @@ const BarberEarnings = () => {
           onValueChange={setActiveTab}
           className="space-y-4"
         >
-          <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-card border border-border p-1 max-w-md">
+          <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-raised border border-line p-1 max-w-md">
             <TabsTrigger
               value="overview"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
-              <TrendingUp size={14} className="ml-1.5" /> نظرة عامة
+              <TrendingUp size={14} className="ms-1.5" /> نظرة عامة
             </TabsTrigger>
             <TabsTrigger
               value="commissions"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
-              <Wallet size={14} className="ml-1.5" /> العمولات
+              <Wallet size={14} className="ms-1.5" /> العمولات
             </TabsTrigger>
             <TabsTrigger
               value="chart"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-primary data-[state=active]:text-white"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
-              <PieIcon size={14} className="ml-1.5" /> الرسوم البيانية
+              <PieIcon size={14} className="ms-1.5" /> الرسوم البيانية
             </TabsTrigger>
           </TabsList>
 
@@ -244,9 +250,9 @@ const BarberEarnings = () => {
           <TabsContent value="overview" className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Earnings Trend Chart */}
-              <div className="lg:col-span-2 rounded-2xl border border-border bg-card p-5 shadow-soft">
-                <h3 className="text-sm font-black text-main mb-4 flex items-center gap-2">
-                  <TrendingUp size={16} className="text-primary" /> اتجاه
+              <div className="lg:col-span-2 rounded-2xl border border-line bg-raised p-5 shadow-soft">
+                <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
+                  <TrendingUp size={16} className="text-accent" /> اتجاه
                   الإيرادات
                 </h3>
                 <div className="h-64">
@@ -262,14 +268,14 @@ const BarberEarnings = () => {
                       <Tooltip
                         formatter={(v) => [formatCurrency(v), "إيرادات"]}
                         labelFormatter={(v) =>
-                          new Date(v).toLocaleDateString("ar-EG")
+                          new Date(v).toLocaleDateString(locale)
                         }
                       />
                       <Area
                         type="monotone"
                         dataKey="revenue"
-                        stroke="#10b981"
-                        fill="#10b981"
+                        stroke="var(--primary)"
+                        fill="var(--primary)"
                         fillOpacity={0.15}
                         strokeWidth={2}
                       />
@@ -279,8 +285,8 @@ const BarberEarnings = () => {
               </div>
 
               {/* Payment Methods Pie */}
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-                <h3 className="text-sm font-black text-main mb-4 flex items-center gap-2">
+              <div className="rounded-2xl border border-line bg-raised p-5 shadow-soft">
+                <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
                   <CreditCard size={16} className="text-info" /> طرق الدفع
                 </h3>
                 <div className="h-48">
@@ -291,17 +297,27 @@ const BarberEarnings = () => {
                           {
                             name: "نقدي",
                             value: earnings.cash || 0,
-                            color: "#10b981",
+                            color: "var(--chart-3)",
                           },
                           {
                             name: "بطاقة",
                             value: earnings.card || 0,
-                            color: "#3b82f6",
+                            color: "var(--chart-2)",
                           },
                           {
                             name: "تحويل",
                             value: earnings.transfer || 0,
-                            color: "#8b5cf6",
+                            color: "var(--chart-5)",
+                          },
+                          // Any payment method outside the known vocabulary
+                          // (`split`, and whatever a shop adds later) is
+                          // reported by the API as `other`. Rendering it keeps
+                          // the chart adding up to the day's real total instead
+                          // of quietly dropping an unknown share.
+                          {
+                            name: "أخرى",
+                            value: earnings.other || 0,
+                            color: "var(--chart-4)",
                           },
                         ].filter((d) => d.value > 0)}
                         cx="50%"
@@ -311,9 +327,10 @@ const BarberEarnings = () => {
                         dataKey="value"
                       >
                         {[
-                          { color: "#10b981" },
-                          { color: "#3b82f6" },
-                          { color: "#8b5cf6" },
+                          { color: "var(--chart-3)" },
+                          { color: "var(--chart-2)" },
+                          { color: "var(--chart-5)" },
+                          { color: "var(--chart-4)" },
                         ].map((e, i) => (
                           <Cell key={i} fill={e.color} />
                         ))}
@@ -325,28 +342,28 @@ const BarberEarnings = () => {
               </div>
 
               {/* Commission Rate Info */}
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-                <h3 className="text-sm font-black text-main mb-4 flex items-center gap-2">
-                  <ShieldCheck size={16} className="text-primary" /> معدل
+              <div className="rounded-2xl border border-line bg-raised p-5 shadow-soft">
+                <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
+                  <ShieldCheck size={16} className="text-accent" /> معدل
                   العمولة
                 </h3>
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-soft">
-                    <span className="text-xs font-bold text-muted">
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-sunken">
+                    <span className="text-xs font-bold text-content-secondary">
                       معدل العمولة
                     </span>
-                    <span className="text-lg font-black text-primary">15%</span>
+                    <span className="text-lg font-black text-accent">15%</span>
                   </div>
-                  <div className="flex items-center justify-between p-3 rounded-xl bg-soft">
-                    <span className="text-xs font-bold text-muted">
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-sunken">
+                    <span className="text-xs font-bold text-content-secondary">
                       إجمالي المبيعات
                     </span>
-                    <span className="text-lg font-black text-main">
+                    <span className="text-lg font-black text-content">
                       {formatCurrency(earnings.total_sales || 0)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between p-3 rounded-xl bg-success/10">
-                    <span className="text-xs font-bold text-muted">
+                    <span className="text-xs font-bold text-content-secondary">
                       صافي العمولة
                     </span>
                     <span className="text-lg font-black text-success">
@@ -360,9 +377,9 @@ const BarberEarnings = () => {
 
           {/* Commissions Tab */}
           <TabsContent value="commissions" className="space-y-4">
-            <div className="rounded-2xl border border-border bg-card shadow-soft overflow-hidden">
-              <div className="p-4 border-b border-border flex items-center justify-between">
-                <h3 className="text-sm font-black text-main">
+            <div className="rounded-2xl border border-line bg-raised shadow-soft overflow-hidden">
+              <div className="p-4 border-b border-line flex items-center justify-between">
+                <h3 className="text-sm font-black text-content">
                   تفاصيل العمولات
                 </h3>
               </div>
@@ -370,22 +387,22 @@ const BarberEarnings = () => {
                 <Table className="min-w-[700px]">
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="text-[10px] font-bold text-muted">
+                      <TableHead className="text-[10px] font-bold text-content-secondary">
                         التاريخ
                       </TableHead>
-                      <TableHead className="text-[10px] font-bold text-muted">
+                      <TableHead className="text-[10px] font-bold text-content-secondary">
                         العميل
                       </TableHead>
-                      <TableHead className="text-[10px] font-bold text-muted">
+                      <TableHead className="text-[10px] font-bold text-content-secondary">
                         الخدمة
                       </TableHead>
-                      <TableHead className="text-[10px] font-bold text-muted">
+                      <TableHead className="text-[10px] font-bold text-content-secondary">
                         المبلغ
                       </TableHead>
-                      <TableHead className="text-[10px] font-bold text-muted">
+                      <TableHead className="text-[10px] font-bold text-content-secondary">
                         العمولة
                       </TableHead>
-                      <TableHead className="text-[10px] font-bold text-muted">
+                      <TableHead className="text-[10px] font-bold text-content-secondary">
                         الحالة
                       </TableHead>
                     </TableRow>
@@ -405,9 +422,9 @@ const BarberEarnings = () => {
                         <TableCell colSpan={6} className="py-8 text-center">
                           <FileText
                             size={32}
-                            className="mx-auto mb-2 text-muted"
+                            className="mx-auto mb-2 text-content-secondary"
                           />
-                          <p className="text-xs font-bold text-muted">
+                          <p className="text-xs font-bold text-content-secondary">
                             لا توجد عمولات
                           </p>
                         </TableCell>
@@ -415,10 +432,10 @@ const BarberEarnings = () => {
                     ) : (
                       commissions.map((c, i) => (
                         <TableRow key={i}>
-                          <TableCell className="text-[10px] font-bold text-muted">
-                            {new Date(c.date).toLocaleDateString("ar-EG")}
+                          <TableCell className="text-[10px] font-bold text-content-secondary">
+                            {new Date(c.date).toLocaleDateString(locale)}
                           </TableCell>
-                          <TableCell className="font-black text-main">
+                          <TableCell className="font-black text-content">
                             {c.customer_name}
                           </TableCell>
                           <TableCell>
@@ -429,7 +446,7 @@ const BarberEarnings = () => {
                               {c.service_name}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-primary font-black">
+                          <TableCell className="text-accent font-black">
                             {formatCurrency(c.amount)}
                           </TableCell>
                           <TableCell className="text-success font-black">
@@ -437,10 +454,10 @@ const BarberEarnings = () => {
                           </TableCell>
                           <TableCell>
                             <Badge
-                              variant={c.paid ? "success" : "warning"}
+                              variant={c.voided ? "danger" : "success"}
                               className="h-5 text-[9px] font-black"
                             >
-                              {c.paid ? "مدفوع" : "معلق"}
+                              {c.voided ? "ملغاة" : "مدفوع"}
                             </Badge>
                           </TableCell>
                         </TableRow>
@@ -455,8 +472,8 @@ const BarberEarnings = () => {
           {/* Chart Tab */}
           <TabsContent value="chart" className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-                <h3 className="text-sm font-black text-main mb-4">
+              <div className="rounded-2xl border border-line bg-raised p-5 shadow-soft">
+                <h3 className="text-sm font-black text-content mb-4">
                   إيرادات يومية
                 </h3>
                 <div className="h-64">
@@ -473,15 +490,15 @@ const BarberEarnings = () => {
                       />
                       <Bar
                         dataKey="revenue"
-                        fill="#6366f1"
+                        fill="var(--primary)"
                         radius={[8, 8, 0, 0]}
                       />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               </div>
-              <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-                <h3 className="text-sm font-black text-main mb-4">
+              <div className="rounded-2xl border border-line bg-raised p-5 shadow-soft">
+                <h3 className="text-sm font-black text-content mb-4">
                   مقارنة الفترات
                 </h3>
                 <div className="h-64">
@@ -499,7 +516,7 @@ const BarberEarnings = () => {
                       <Line
                         type="monotone"
                         dataKey="revenue"
-                        stroke="#10b981"
+                        stroke="var(--primary)"
                         strokeWidth={3}
                         dot={{ r: 4 }}
                       />
@@ -508,14 +525,14 @@ const BarberEarnings = () => {
                 </div>
               </div>
             </div>
-          </TabsContent>
-        </Tabs>
-      </div>
+            </TabsContent>
+          </Tabs>
+      </PageShell>
     </div>
   );
 };
-
 import api from "@/services/api";
 import { Badge } from "@/components/ui/badge";
+import { useAppLocale } from "@/hooks/useAppLocale";
 
 export default BarberEarnings;
