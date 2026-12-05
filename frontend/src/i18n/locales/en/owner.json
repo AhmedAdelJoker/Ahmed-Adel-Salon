@@ -690,6 +690,15 @@
     }
   },
   "opRep": {
+    "dq": {
+      "title": "Data quality alerts",
+      "total": "{{count}} issues need review",
+      "unattributed_invoices": "Invoices with no attributed employee (30 days)",
+      "stale_drafts": "Drafts older than a week",
+      "stale_open_shifts": "Shifts open for over 24 hours",
+      "expenses_missing_business_date": "Approved expenses with no business date",
+      "unpaid_past_payroll": "Past-month payrolls not yet paid"
+    },
     "title": "Operational Reports",
     "subtitle": "Advanced operating analysis: flows, service efficiency, and the movement ledger.",
     "badge": "Operational Reports",
@@ -2798,9 +2807,6 @@
     "scanPlaceholder": "Scan item barcode…",
     "scanNotFound": "No item with this barcode",
     "scanFailed": "Could not look up the item",
-    "scanCamera": "Camera scan",
-    "scanCameraHint": "Point the camera at the item barcode — the supply dialog opens on detection",
-    "scanCameraUnsupported": "Camera scanning is not supported on this device or browser",
     "heroMissingPack": "{{count}} item without pack capacity, priced at face value",
     "packLockedHint": "Pack capacity is locked — this product already has stock. Create a new line for a different pack.",
     "scopeCatalogue": "Whole catalogue",

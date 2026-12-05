@@ -1,7 +1,6 @@
 import {
   AlertCircle,
   Archive,
-  Camera,
   ChevronLeft,
   ChevronRight,
   Database,
@@ -19,16 +18,9 @@ import {
   ShoppingCart,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { PageShell } from "@/components/shared/PageShell";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -125,9 +117,6 @@ export default function Inventory() {
   const [selection, setSelection] = useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [scanCode, setScanCode] = useState("");
-  const [cameraOpen, setCameraOpen] = useState(false);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
   // The upload and details modals still carry the legacy static-base-url prop.
   const staticBaseUrl = baseURL.replace("/api/v1", "");
 
@@ -360,77 +349,6 @@ export default function Inventory() {
     },
     [openStockModal, t],
   );
-
-  const stopCamera = useCallback(() => {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-  }, []);
-
-  // Camera scan via the native BarcodeDetector (Chromium/Electron): no
-  // scanning library to ship. Where the API or getUserMedia is unavailable
-  // the dialog explains instead of failing silently.
-  useEffect(() => {
-    if (!cameraOpen) return;
-    let cancelled = false;
-    let timer: number | undefined;
-    void (async () => {
-      const Detector = (
-        window as unknown as {
-          BarcodeDetector?: new (options?: { formats?: string[] }) => {
-            detect(source: HTMLVideoElement): Promise<Array<{ rawValue?: string }>>;
-          };
-        }
-      ).BarcodeDetector;
-      if (!Detector || !navigator.mediaDevices?.getUserMedia) {
-        toast.error(t("inventory.scanCameraUnsupported"));
-        setCameraOpen(false);
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment" },
-        });
-        if (cancelled) {
-          stream.getTracks().forEach((track) => track.stop());
-          return;
-        }
-        streamRef.current = stream;
-        const video = videoRef.current;
-        if (!video) return;
-        video.srcObject = stream;
-        await video.play().catch(() => undefined);
-        const detector = new Detector({
-          formats: ["qr_code", "ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"],
-        });
-        const tick = async () => {
-          if (cancelled) return;
-          try {
-            const codes = await detector.detect(video);
-            const raw = codes?.[0]?.rawValue?.trim();
-            if (raw) {
-              setCameraOpen(false);
-              void handleScan(raw);
-              return;
-            }
-          } catch {
-            // Frame not ready yet — next tick.
-          }
-          timer = window.setTimeout(() => void tick(), 300);
-        };
-        void tick();
-      } catch {
-        if (!cancelled) {
-          toast.error(t("inventory.scanCameraUnsupported"));
-          setCameraOpen(false);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-      if (timer) window.clearTimeout(timer);
-      stopCamera();
-    };
-  }, [cameraOpen, handleScan, stopCamera, t]);
 
   /**
    * The reorder sheet: every short item in the current filtered view with
@@ -819,17 +737,6 @@ export default function Inventory() {
               )}
             />
           </form>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="h-11 w-11 shrink-0 rounded-2xl"
-            onClick={() => setCameraOpen(true)}
-            title={t("inventory.scanCamera")}
-            aria-label={t("inventory.scanCamera")}
-          >
-            <Camera size={16} aria-hidden />
-          </Button>
           <select
             value={sort}
             onChange={(event) => setSort(event.target.value)}
@@ -1070,27 +977,6 @@ export default function Inventory() {
         onCopyPurchaseList={() => void handleCopyPurchaseList()}
         onClear={() => setSelection(new Set())}
       />
-
-      {/* Camera barcode scan (native BarcodeDetector; wedge input stays the fallback) */}
-      <Dialog
-        open={cameraOpen}
-        onOpenChange={(open) => {
-          if (!open) setCameraOpen(false);
-        }}
-      >
-        <DialogContent className="max-w-md rounded-3xl">
-          <DialogHeader>
-            <DialogTitle>{t("inventory.scanCamera")}</DialogTitle>
-            <DialogDescription>{t("inventory.scanCameraHint")}</DialogDescription>
-          </DialogHeader>
-          <video
-            ref={videoRef}
-            className="aspect-[4/3] w-full rounded-2xl border border-line bg-sunken object-cover"
-            playsInline
-            muted
-          />
-        </DialogContent>
-      </Dialog>
 
       {/* Modals */}
       <ProductFormModal
