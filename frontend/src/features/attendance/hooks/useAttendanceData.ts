@@ -21,6 +21,16 @@ import {
 
 const PAGE_SIZE = 25;
 
+// Stable empty fallbacks. An inline `|| {}` / `?? []` here creates a NEW
+// object on every render while a query is pending, and the page seeds its
+// settings form from `workingHours` in an effect — new identity each render
+// re-fired that effect, which setState'd, which re-rendered: the classic
+// "Maximum update depth exceeded" loop on the attendance page.
+const EMPTY_EMPLOYEES: EmployeeRecord[] = [];
+const EMPTY_RECORDS: AttendanceRecord[] = [];
+const EMPTY_LEAVES: LeaveRecord[] = [];
+const EMPTY_WORKING_HOURS: WorkingHours = {};
+
 type AbsenceToday = {
   day_open: boolean;
   day_ended: boolean | null;
@@ -145,8 +155,9 @@ export function useAttendanceData(opts?: { t?: TranslateFn }) {
     retry: 1,
   });
 
-  const employees = employeesQuery.data ?? [];
-  const workingHours: WorkingHours = workingHoursQuery.data?.working_hours || {};
+  const employees = employeesQuery.data ?? EMPTY_EMPLOYEES;
+  const workingHours: WorkingHours =
+    workingHoursQuery.data?.working_hours ?? EMPTY_WORKING_HOURS;
   // The engine's own numbers — the payroll view used to hardcode 2 EGP/minute
   // while the backend applied 0.5, so the monthly view and /analytics
   // disagreed 4x. Both sides now read the same value.
@@ -162,7 +173,7 @@ export function useAttendanceData(opts?: { t?: TranslateFn }) {
     [currentQuery.data, employees],
   );
 
-  const historyRecords = historyQuery.data ?? [];
+  const historyRecords = historyQuery.data ?? EMPTY_RECORDS;
 
   const fetchAttendance = useCallback(async () => {
     await Promise.allSettled([
@@ -273,7 +284,7 @@ export function useAttendanceData(opts?: { t?: TranslateFn }) {
     lateThreshold,
     autoPenaltyEnabled,
     penaltyPinConfigured,
-    leaves: leavesQuery.data ?? [],
+    leaves: leavesQuery.data ?? EMPTY_LEAVES,
     // First-load gate only: background refetches (socket punches) keep the
     // board mounted instead of flashing the full-page loader each time.
     loading:

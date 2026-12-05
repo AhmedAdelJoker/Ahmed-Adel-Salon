@@ -36,6 +36,11 @@ const EMPTY_STATS: InventoryStats = {
   uniqueCats: 0,
 };
 
+// Stable empty fallbacks (same lesson as useAttendanceData): an inline
+// `?? []` is a new array on every render while a query is pending.
+const EMPTY_PRODUCTS: InventoryProduct[] = [];
+const EMPTY_CATEGORIES: CategoryAggregate[] = [];
+
 /**
  * Inventory listing data — server-paginated, React Query cached.
  *
@@ -262,9 +267,9 @@ export function useInventoryData(
     [searchTerm, activeTab, category, lowStockOnly],
   );
 
-  const pageItems = listQuery.data?.items ?? [];
+  const pageItems = listQuery.data?.items ?? EMPTY_PRODUCTS;
   const total = listQuery.data?.total ?? 0;
-  const categoryAggregates = facetsQuery.data?.categories ?? [];
+  const categoryAggregates = facetsQuery.data?.categories ?? EMPTY_CATEGORIES;
 
   return {
     /** The current page of the filtered set (server-paginated). */

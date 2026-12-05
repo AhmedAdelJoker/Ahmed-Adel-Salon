@@ -19,6 +19,12 @@ const EMPTY_STATS: HrStats = {
   assistants: 0,
 };
 
+// Stable empty fallbacks (same lesson as useAttendanceData): an inline
+// `?? []` is a new array on every render while a query is pending, which
+// defeats every memo downstream and can feed effect loops.
+const EMPTY_EMPLOYEES: EmployeeRecord[] = [];
+const EMPTY_SERVICES: ServiceRecord[] = [];
+
 /**
  * One keystroke, one request is not a search on a roster — it is a denial of
  * service the owner writes against themselves. The board waits for the pause.
@@ -157,7 +163,7 @@ export function useHrData() {
     await Promise.allSettled([employeesQuery.refetch(), statsQuery.refetch()]);
   }, [employeesQuery, statsQuery]);
 
-  const employees = employeesQuery.data?.items ?? [];
+  const employees = employeesQuery.data?.items ?? EMPTY_EMPLOYEES;
 
   const filteredEmployees = useMemo(() => {
     // The server already excluded leavers; this is the same rule stated once
@@ -174,7 +180,7 @@ export function useHrData() {
 
   return {
     employees,
-    allServices: servicesQuery.data ?? [],
+    allServices: servicesQuery.data ?? EMPTY_SERVICES,
     loading: employeesQuery.isFetching,
     isInitialLoading,
     loadError: employeesQuery.isError,

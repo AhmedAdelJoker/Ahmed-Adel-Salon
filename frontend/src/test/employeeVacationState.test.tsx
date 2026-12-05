@@ -8,12 +8,26 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import api from "@/services/api";
 import { EmployeeTable, useHrData } from "@/features/hr";
 
 vi.mock("@/context/UIContext", () => ({
   useUI: () => ({ openEmployeeQuickView: vi.fn() }),
 }));
+
+// useHrData is React Query-backed since the RQ migration; rendering it
+// without a QueryClientProvider throws "No QueryClient set".
+const withQueryClient = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider
+    client={
+      new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    }
+  >
+    {children}
+  </QueryClientProvider>
+);
 
 /**
  * "On vacation" is not "suspended" and not "archived".
@@ -106,7 +120,9 @@ describe("useHrData keeps the team honest", () => {
       ),
     );
 
-    const { result } = renderHook(() => useHrData());
+    const { result } = renderHook(() => useHrData(), {
+      wrapper: withQueryClient,
+    });
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     const names = result.current.filteredEmployees.map((e) => e.fullName);
