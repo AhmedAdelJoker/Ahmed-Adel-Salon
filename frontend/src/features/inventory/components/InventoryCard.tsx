@@ -7,6 +7,7 @@ import {
   Layers,
   Boxes,
   Package,
+  Tag,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
@@ -104,7 +105,7 @@ export function InventoryCard({
   return (
     <article
       className={cn(
-        "group flex flex-col rounded-2xl border bg-raised shadow-elev1 transition-all duration-base ease-smooth motion-reduce:transition-none",
+        "group flex flex-col rounded-2xl border bg-raised p-4 shadow-elev1 transition-all duration-base ease-smooth motion-reduce:transition-none",
         selected
           ? "border-line-accent ring-2 ring-accent/25 shadow-elev2"
           : "border-line hover:border-line-accent/60 hover:shadow-elev2",
@@ -136,9 +137,9 @@ export function InventoryCard({
             />
             <Check size={14} strokeWidth={3.5} aria-hidden />
           </label>
-          <ProductThumb product={product} className="h-11 w-11 shrink-0" />
+          <ProductThumb product={product} className="h-14 w-14 shrink-0" />
           <div className="min-w-0">
-            <h3 className="truncate font-display text-sm font-bold leading-snug text-content sm:text-base">
+            <h3 className="font-display text-base font-bold leading-snug text-content line-clamp-2">
               {product.name}
             </h3>
             <div className="mt-0.5 flex flex-wrap items-center gap-1 truncate text-[10px] font-medium leading-tight text-content-tertiary">
@@ -146,6 +147,11 @@ export function InventoryCard({
               <CategoryChip category={product.category} />
               {product.sku ? `· ${product.sku}` : ""}
             </div>
+            {product.company_name ? (
+              <div className="mt-0.5 truncate text-[11px] font-medium text-content-tertiary">
+                {product.company_name}
+              </div>
+            ) : null}
           </div>
         </div>
         <Badge
@@ -171,11 +177,15 @@ export function InventoryCard({
         className="mt-3 h-2"
       />
 
-      <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl border border-line bg-inset p-3">
+      <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-line bg-inset p-3 xl:grid-cols-4">
         <VitalStat
           icon={<Layers size={13} strokeWidth={2} aria-hidden />}
           label={t("inventory.stock")}
-          value={formatQuantity(qty, product.unit)}
+          value={
+            minQty > 0
+              ? `${formatQuantity(qty, product.unit)} / ${formatQuantity(minQty, product.unit)}`
+              : formatQuantity(qty, product.unit)
+          }
           tone={isLow && !archived ? "danger" : "content"}
         />
         <VitalStat
@@ -190,10 +200,16 @@ export function InventoryCard({
           tone="success"
           ltr
         />
+        <VitalStat
+          icon={<Tag size={13} strokeWidth={2} aria-hidden />}
+          label={t("inventory.modal.sellPrice")}
+          value={product.sell_price != null ? formatCurrency(product.sell_price) : "—"}
+          ltr
+        />
       </div>
 
       {suggestion > 0 && !archived && (
-        <div className="mb-2 mt-3 flex items-center gap-1.5 rounded-xl border border-warning-line bg-warning-bg px-2.5 py-1.5 text-[9px] font-bold text-warning-content">
+        <div className="mb-2 mt-3 flex items-center gap-1.5 rounded-xl border border-warning-line bg-warning-bg px-2.5 py-1.5 text-[11px] font-bold text-warning-content">
           <Package size={11} strokeWidth={2.5} aria-hidden />
           {t("inventory.suggestReorder", {
             qty: formatCount(suggestion, 0),
@@ -207,7 +223,7 @@ export function InventoryCard({
           type="button"
           variant="outline"
           size="sm"
-          className="h-9 w-9 rounded-lg p-0 focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="h-10 w-10 rounded-lg p-0 focus-visible:ring-2 focus-visible:ring-accent/50"
           onClick={() => onView(product)}
           title={t("inventory.viewDetails")}
           aria-label={t("inventory.viewDetails")}
@@ -219,7 +235,7 @@ export function InventoryCard({
             type="button"
             variant="primary"
             size="sm"
-            className="h-9 rounded-lg px-3 text-[11px] focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="h-10 rounded-lg px-3 text-[11px] focus-visible:ring-2 focus-visible:ring-accent/50"
             onClick={() => onSupply(product)}
           >
             <Plus size={12} className="me-1" aria-hidden />
@@ -230,7 +246,7 @@ export function InventoryCard({
           type="button"
           variant="secondary"
           size="sm"
-          className="h-9 rounded-lg px-3 text-[11px] focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="h-10 rounded-lg px-3 text-[11px] focus-visible:ring-2 focus-visible:ring-accent/50"
           onClick={() => onEdit(product)}
         >
           {t("inventory.edit")}
@@ -239,7 +255,7 @@ export function InventoryCard({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-9 w-9 rounded-lg p-0 focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="h-10 w-10 rounded-lg p-0 focus-visible:ring-2 focus-visible:ring-accent/50"
           onClick={() => onHistory(product)}
           title={t("inventory.movementTitle")}
           aria-label={t("inventory.movementTitle")}

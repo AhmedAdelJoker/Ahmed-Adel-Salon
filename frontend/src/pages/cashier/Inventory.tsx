@@ -615,7 +615,7 @@ export default function Inventory() {
           className="mb-0"
           actions={headerActions}
         />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
           {Array.from({ length: 8 }, (_, i) => (
             <InventoryCardSkeleton key={i} />
           ))}
@@ -831,7 +831,7 @@ export default function Inventory() {
       <div aria-busy={loading} aria-live="polite">
         {loading ? (
           view === "cards" ? (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
               {Array.from({ length: 8 }, (_, i) => (
                 <InventoryCardSkeleton key={i} />
               ))}
@@ -899,7 +899,7 @@ export default function Inventory() {
           />
         )
       ) : view === "cards" ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
           {filteredProducts.map((product) => (
             <InventoryCard
               key={product.id}

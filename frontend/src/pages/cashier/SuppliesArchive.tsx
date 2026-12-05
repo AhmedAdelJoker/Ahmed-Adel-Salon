@@ -5,13 +5,9 @@ import {
   ChevronRight,
   Download,
   History,
-  Package,
   RefreshCw,
   Printer,
   Loader2,
-  Wallet,
-  Receipt,
-  Gift,
   ArrowRight,
   Plus,
 } from "lucide-react";
@@ -41,13 +37,6 @@ import {
 } from "@/features/inventory-archive";
 
 const PAGE_SIZE = 25;
-
-const LINKS = [
-  { labelKey: "inventoryArchive.goInventory", descKey: "inventoryArchive.goInventoryDesc", href: "/inventory", icon: Package },
-  { labelKey: "inventoryArchive.goBundles", descKey: "inventoryArchive.goBundlesDesc", href: "/inventory/bundles", icon: Gift },
-  { labelKey: "inventoryArchive.goExpenses", descKey: "inventoryArchive.goExpensesDesc", href: "/expenses", icon: Wallet },
-  { labelKey: "inventoryArchive.goInvoices", descKey: "inventoryArchive.goInvoicesDesc", href: "/invoices", icon: Receipt },
-] as const;
 
 function presetRange(preset: Exclude<ArchivePreset, null>): { from: string; to: string } {
   const today = new Date();
@@ -407,32 +396,6 @@ export default function SuppliesArchive() {
           </Button>
         </div>
       )}
-
-      <div>
-        <p className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-content-secondary">
-          {t("inventoryArchive.systemTitle")}
-        </p>
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-          {LINKS.map(({ labelKey, descKey, href, icon: Icon }) => (
-            <button
-              key={href}
-              type="button"
-              onClick={() => navigate(href)}
-              className="rounded-2xl border border-line bg-raised p-3.5 text-start transition-all hover:border-accent/30 hover:shadow-soft"
-            >
-              <div className="flex items-center gap-2 text-sm font-black text-content">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent/10 text-accent">
-                  <Icon size={14} />
-                </span>
-                {t(labelKey)}
-              </div>
-              <div className="mt-1.5 text-[10px] font-medium leading-snug text-content-secondary">
-                {t(descKey)}
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
 
       <StockAdjustDialog
         open={isAdjustOpen}
