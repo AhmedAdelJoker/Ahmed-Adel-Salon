@@ -259,3 +259,51 @@ def test_inventory_logs_invalid_date(client, db_session):
         headers=headers,
     )
     assert resp.status_code == 400
+
+
+def test_inventory_activity_follows_explicit_range(client, db_session):
+    from datetime import datetime
+
+    from app.core.clock import salon_now, salon_to_utc_naive
+
+    headers = _owner_headers(client, db_session)
+    product = _seed_product(db_session)
+    today = salon_now().date()
+    in_range_day = today - timedelta(days=5)
+    out_of_range_day = today - timedelta(days=40)
+    for day, change in ((in_range_day, 7), (out_of_range_day, 99)):
+        db_session.add(
+            InventoryLog(
+                product_id=product.id,
+                change_amount=Decimal(str(change)),
+                type="add",
+                created_at=salon_to_utc_naive(datetime(day.year, day.month, day.day, 12, 0)),
+            )
+        )
+    db_session.commit()
+
+    resp = client.get(
+        "/api/v1/products/logs/activity",
+        params={
+            "from_date": (today - timedelta(days=9)).isoformat(),
+            "to_date": today.isoformat(),
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["days"] == 10
+    assert len(body["series"]) == 10
+    by_day = {row["day"]: row for row in body["series"]}
+    assert by_day[in_range_day.isoformat()]["adds"] == 1
+    assert body["totals"]["adds"] == 1
+
+
+def test_inventory_activity_range_requires_both_dates(client, db_session):
+    headers = _owner_headers(client, db_session)
+    resp = client.get(
+        "/api/v1/products/logs/activity",
+        params={"from_date": "2026-01-01"},
+        headers=headers,
+    )
+    assert resp.status_code == 400

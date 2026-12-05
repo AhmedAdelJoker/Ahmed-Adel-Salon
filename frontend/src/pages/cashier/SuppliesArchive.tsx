@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Archive,
-  ChevronLeft,
-  ChevronRight,
   Download,
   History,
   RefreshCw,
@@ -22,6 +20,7 @@ import { formatDate } from "@/lib/core/utils";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageShell } from "@/components/shared/PageShell";
 import { PageHeader } from "@/components/shared/PremiumUI";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import { Button } from "@/components/ui/button";
 import {
   LogDetailDialog,
@@ -370,30 +369,13 @@ export default function SuppliesArchive() {
       )}
 
       {totalPages > 1 && (
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-10 rounded-xl px-4"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            aria-label={t("common.back", { defaultValue: "السابق" })}
-          >
-            <ChevronRight size={15} />
-          </Button>
-          <span className="px-2 text-sm font-bold text-content-secondary tabular-nums">
-            {t("inventoryArchive.showingPage", { page, pages: totalPages })}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-10 rounded-xl px-4"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            aria-label={t("common.next", { defaultValue: "التالي" })}
-          >
-            <ChevronLeft size={15} />
-          </Button>
+        <div className="rounded-xl border border-line bg-raised px-2 py-2">
+          <Pagination
+            paginator={createPaginationState({ page, size: PAGE_SIZE, total })}
+            onPageChange={setPage}
+            showSizeChanger={false}
+            locale={i18n.language.startsWith("ar") ? "ar" : "en"}
+          />
         </div>
       )}
 

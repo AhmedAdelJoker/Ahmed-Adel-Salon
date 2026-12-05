@@ -132,14 +132,18 @@ export function useInventoryArchiveData({
   const fetchActivity = useCallback(async () => {
     try {
       setActivityLoading(true);
-      const res = await api.get("/products/logs/activity", { params: { days: 30 } });
+      // The chart follows the page's date filters instead of always
+      // describing the last 30 days next to a filtered table.
+      const params =
+        fromDate && toDate ? { from_date: fromDate, to_date: toDate } : { days: 30 };
+      const res = await api.get("/products/logs/activity", { params });
       setActivity(res.data as InventoryActivity);
     } catch {
       setActivity(null);
     } finally {
       setActivityLoading(false);
     }
-  }, []);
+  }, [fromDate, toDate]);
 
   useEffect(() => {
     void fetchLogs();

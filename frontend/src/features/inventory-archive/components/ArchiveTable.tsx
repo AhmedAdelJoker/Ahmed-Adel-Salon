@@ -46,7 +46,8 @@ export function ArchiveTable({ logs, onOpen }: ArchiveTableProps) {
         : t("inventoryArchive.creatorSystem");
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-line bg-raised shadow-sm">
+    <>
+    <div className="hidden overflow-x-auto rounded-2xl border border-line bg-raised shadow-sm lg:block">
       <table className="w-full min-w-[780px] border-collapse text-start">
         <thead>
           <tr className="border-b border-line bg-sunken/40 text-[10px]">
@@ -137,6 +138,63 @@ export function ArchiveTable({ logs, onOpen }: ArchiveTableProps) {
         </tbody>
       </table>
     </div>
+
+    {/* Mobile: the same ledger, stacked — no sideways scrolling to audit a movement. */}
+    <div className="divide-y divide-line-subtle overflow-hidden rounded-2xl border border-line bg-raised shadow-sm lg:hidden">
+      {logs.map((log) => {
+        const meta = TYPE_META[log.type as keyof typeof TYPE_META] ?? TYPE_META.adjust;
+        const Icon = meta.icon;
+        const change = Number(log.change_amount);
+        return (
+          <button
+            key={log.id}
+            type="button"
+            onClick={() => onOpen(log)}
+            aria-label={t("inventoryArchive.movementNo", { id: log.id })}
+            className="flex w-full items-start gap-3 p-4 text-start transition-colors hover:bg-sunken/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+          >
+            <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", meta.cls)}>
+              <Icon size={15} strokeWidth={2.2} aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center justify-between gap-2">
+                <span className="truncate text-sm font-black text-content">
+                  {log.product_name || t("inventoryArchive.unknownProduct", { id: log.product_id })}
+                </span>
+                <span
+                  className={cn(
+                    "shrink-0 text-sm font-black tabular-nums",
+                    change > 0 ? "text-success" : change < 0 ? "text-danger" : "text-content",
+                  )}
+                >
+                  {change > 0 ? "+" : ""}
+                  {formatNumber(change)} {log.product_unit || ""}
+                </span>
+              </span>
+              <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-content-secondary">
+                <Badge variant={meta.badge} className="rounded-md px-1.5 py-0 text-[9px] font-bold">
+                  {t(meta.key)}
+                </Badge>
+                <span className="tabular-nums">#{log.id}</span>
+                <span>{creatorOf(log)}</span>
+                <span className="tabular-nums">{log.created_at ? formatDate(log.created_at) : "—"}</span>
+                {log.stock_before != null && log.stock_after != null && (
+                  <span className="tabular-nums">
+                    {formatNumber(log.stock_before)} → {formatNumber(log.stock_after)}
+                  </span>
+                )}
+              </span>
+              {log.note && (
+                <span className="mt-1 block truncate text-[11px] font-medium text-content-tertiary">
+                  {log.note}
+                </span>
+              )}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+    </>
   );
 }
 

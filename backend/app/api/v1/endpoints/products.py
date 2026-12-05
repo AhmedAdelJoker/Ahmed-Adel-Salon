@@ -667,22 +667,46 @@ def list_all_inventory_logs(
 @router.get("/logs/activity")
 def list_inventory_activity(
     days: int = Query(30, ge=1, le=365),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
     """
-    Movement cadence for the last `days`, one bucket per calendar day.
+    Movement cadence, one bucket per calendar day.
 
     The archive is an audit trail: "how much moved" matters more than "when"
-    when the owner is chasing a missing bottle, but the shape of the month is
+    when the owner is chasing a missing bottle, but the shape of the period is
     what tells them whether the shelf is starving or just unlucky. Returned as
     a fixed-length series so the chart needs no gaps handling.
+
+    Window: `from_date`/`to_date` together select an explicit range
+    (max 365 days, matching what the filters on the page can ask for);
+    otherwise the last `days` ending today, as before.
     """
     from datetime import datetime
 
-    start_day = salon_now().date() - timedelta(days=days - 1)
-    _, window_end = salon_day_bounds_utc(salon_now().date())
-    start_dt, _ = salon_day_bounds_utc(start_day)
+    if from_date or to_date:
+        if not from_date or not to_date:
+            raise HTTPException(status_code=400, detail="from_date و to_date مطلوبان معًا")
+        start_window = parse_day_window(from_date)
+        end_window = parse_day_window(to_date)
+        if start_window is None or end_window is None:
+            raise HTTPException(status_code=400, detail="invalid date, expected YYYY-MM-DD")
+        start_dt = start_window[0]
+        window_end = end_window[1]
+        start_day = utc_to_salon_naive(start_window[0]).date()
+        end_day = utc_to_salon_naive(end_window[1]).date()
+        span = (end_day - start_day).days + 1
+        if span < 1:
+            raise HTTPException(status_code=400, detail="from_date لا يمكن أن يكون بعد to_date")
+        if span > 365:
+            raise HTTPException(status_code=400, detail="النطاق يتجاوز 365 يومًا")
+        days = span
+    else:
+        start_day = salon_now().date() - timedelta(days=days - 1)
+        _, window_end = salon_day_bounds_utc(salon_now().date())
+        start_dt, _ = salon_day_bounds_utc(start_day)
 
     # Bucket by salon day from a UTC-bounded scan; func.date() on a UTC column
     # would shift the last/first hours of the shop's day into the wrong bucket.

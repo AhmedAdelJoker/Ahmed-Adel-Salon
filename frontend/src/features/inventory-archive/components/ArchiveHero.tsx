@@ -23,8 +23,8 @@ interface ArchiveHeroProps {
 
 /**
  * The audit hero. Stocked shelves tell stories in movements, and this band is
- * the cover of the book: how much moved, which way, and whether the last 30
- * days look like a rhythm or a leak.
+ * the cover of the book: how much moved, which way, and whether the selected
+ * period looks like a rhythm or a leak.
  *
  * The headline is the *filtered* summary -- the same numbers the next section
  * of the page dissects row by row, so the number that catches the eye and the
@@ -50,7 +50,7 @@ export function ArchiveHero({
     const tones = {
       success: "text-success",
       danger: "text-danger",
-      info: "text-sky-300",
+      info: "text-info",
       primary: "text-white",
     } as const;
     return (
@@ -71,7 +71,7 @@ export function ArchiveHero({
   return (
     <section
       aria-label={t("inventoryArchive.heroTitle")}
-      className="relative overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-l from-accent-strong via-accent to-accent-strong text-white shadow-premium"
+      className="relative overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-l from-accent-700 via-accent-600 to-accent-700 text-white shadow-premium"
     >
       <div
         aria-hidden
