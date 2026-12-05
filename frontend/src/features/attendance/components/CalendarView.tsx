@@ -1,6 +1,8 @@
+import { useEffect, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/core/utils";
+import api from "@/services/api";
 import { buildCalendarDays, type TranslateFn } from "@/features/attendance/utils/attendance";
 import type { AttendanceRecord, CalendarDay, WorkingHours } from "@/features/attendance/types";
 import type { EmployeeRecord } from "@/types/employee";
@@ -26,7 +28,79 @@ export default function CalendarView({
   allEmployeeIds?: Array<string | number>;
   onSelectDay?: (day: CalendarDay) => void;
 }) {
-  const days = buildCalendarDays(records, calendarMonth, workingHours, allEmployeeIds);
+  const now = new Date();
+  const currentMonthIdx = now.getFullYear() * 12 + now.getMonth();
+  // Month navigation is bounded below by the first salon day attendance was
+  // ever recorded (the system start) and above by the current month. Until
+  // the earliest date is known the lower bound stays at the current month,
+  // so a fast click can never land in empty pre-system months.
+  const [earliestMonthIdx, setEarliestMonthIdx] = useState(currentMonthIdx);
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get("/barber-presence/earliest-date")
+      .then((res) => {
+        if (cancelled) return;
+        const raw = res.data?.earliest_date as string | null | undefined;
+        if (raw) {
+          const [y, m] = raw.split("-").map(Number);
+          if (Number.isFinite(y) && Number.isFinite(m)) {
+            setEarliestMonthIdx(y * 12 + (m - 1));
+          }
+        }
+      })
+      .catch(() => {
+        // Keep the current-month bound; the prop records still render.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // The prop records only cover the hook's current fetch window (this month
+  // by default), so navigating to any other month showed everyone absent.
+  // Fetch the displayed month's own history; the prop records remain the
+  // instant fallback while it loads (and if it fails).
+  const [fetchedRecords, setFetchedRecords] = useState<AttendanceRecord[] | null>(null);
+  const calY = calendarMonth.getFullYear();
+  const calM = calendarMonth.getMonth();
+  useEffect(() => {
+    let cancelled = false;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const start = `${calY}-${pad(calM + 1)}-01`;
+    const lastDay = new Date(calY, calM + 1, 0).getDate();
+    const end = `${calY}-${pad(calM + 1)}-${pad(lastDay)}`;
+    api
+      .get("/barber-presence/history", { params: { start_date: start, end_date: end } })
+      .then((res) => {
+        if (cancelled) return;
+        const rows: AttendanceRecord[] = Array.isArray(res.data) ? res.data : [];
+        setFetchedRecords(
+          rows.map((row) => ({
+            ...row,
+            employee_name: row.employee_name || "—",
+            all_logs: [],
+          })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setFetchedRecords(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [calY, calM]);
+
+  const monthIdx = calY * 12 + calM;
+  const canPrevMonth = monthIdx > earliestMonthIdx;
+  const canNextMonth = monthIdx < currentMonthIdx;
+  const shiftMonth = (delta: number) => {
+    const nextIdx = monthIdx + delta;
+    if (nextIdx < earliestMonthIdx || nextIdx > currentMonthIdx) return;
+    setCalendarMonth(new Date(calY, calM + delta, 1));
+  };
+
+  const days = buildCalendarDays(fetchedRecords ?? records, calendarMonth, workingHours, allEmployeeIds);
   const weekDayKeys = [0, 1, 2, 3, 4, 5, 6].map((i) =>
     new Date(2024, 0, 7 + i).toLocaleDateString(locale, { weekday: "short" }),
   );
@@ -41,16 +115,40 @@ export default function CalendarView({
           <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.calendarHint")}</p>
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-line bg-raised p-1">
-          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))} aria-label="Previous month">
+          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" disabled={!canPrevMonth} onClick={() => shiftMonth(-1)} aria-label={t("attendance.registerPrevMonth")}>
             <ChevronRight size={16} className="rtl:rotate-180" />
           </Button>
           <div className="min-w-[140px] px-2 text-center text-sm font-black text-content">
             {calendarMonth.toLocaleDateString(locale, { month: "long", year: "numeric" })}
           </div>
-          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))} aria-label="Next month">
+          <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" disabled={!canNextMonth} onClick={() => shiftMonth(1)} aria-label={t("attendance.registerNextMonth")}>
             <ChevronLeft size={16} className="rtl:rotate-180" />
           </Button>
         </div>
+      </div>
+
+      {/* Legend: one swatch per colour used in the grid below. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-bold text-content-secondary">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded bg-success-bg ring-1 ring-success/30" />
+          {t("attendance.registerPresent")}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded bg-warning-soft ring-1 ring-warning/30" />
+          {t("attendance.registerLate")}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded bg-danger-soft ring-1 ring-danger/30" />
+          {t("attendance.registerAbsent")}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded bg-sunken ring-1 ring-line" />
+          {t("attendance.dayOff")}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded bg-accent/5 ring-1 ring-accent/40" />
+          {t("attendance.registerToday")}
+        </span>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-line bg-raised p-3 sm:p-4">
@@ -92,12 +190,12 @@ export default function CalendarView({
                     </div>
                   )}
                   {day.lateCount > 0 && (
-                    <div className="rounded-md bg-red-500/10 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                    <div className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[10px] font-bold text-warning">
                       {t("attendance.lateCount", { count: day.lateCount })}
                     </div>
                   )}
                   {day.absentCount > 0 && (
-                    <div className="rounded-md bg-danger px-1.5 py-0.5 text-[10px] font-bold text-danger">
+                    <div className="rounded-md bg-danger-soft px-1.5 py-0.5 text-[10px] font-bold text-danger">
                       {t("attendance.absentCount", { count: day.absentCount })}
                     </div>
                   )}

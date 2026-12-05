@@ -5,6 +5,7 @@ import {
   calculatePayroll,
 } from "@/lib/domain/attendance";
 import { buildA4Sheet, printA4Document } from "@/lib/print/a4";
+import { salonDayKey } from "@/lib/format/salonTime";
 import type {
   AttendanceRecord,
   AttendanceViewMode,
@@ -287,7 +288,7 @@ export function buildCalendarDays(
     const date = new Date(year, month, i);
     const dateStr = todayKey(date);
     const dayOfWeek = date.toLocaleDateString("en-US", { weekday: "long" }).toLowerCase();
-    const dayRecords = flat.filter((r) => String(r.created_at ?? "").startsWith(dateStr));
+    const dayRecords = flat.filter((r) => salonDayKey(r.created_at) === dateStr);
     const lateCount = dayRecords.filter(
       (r) => Boolean(r.is_late) || Number(r?.stats?.lateMinutes) > 0 || Number((r as any).late_minutes) > 0,
     ).length;

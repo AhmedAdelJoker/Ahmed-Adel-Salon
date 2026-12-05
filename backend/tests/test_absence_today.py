@@ -16,6 +16,7 @@ import itertools
 
 from app.core.clock import salon_now
 from app.models.employee import Employee
+from app.models.employee_presence_log import EmployeePresenceLog
 from tests.helpers import auth_headers, make_user
 
 _PHONES = itertools.count(11_000_000)
@@ -97,3 +98,53 @@ def test_month_register_shape(client, db_session):
         assert day["present"] >= 0
     past_days = [d for d in body["days"] if not d["future"]]
     assert past_days, "at least one day of the month must exist"
+
+
+def test_earliest_date_reports_first_recorded_salon_day(client, db_session):
+    make_user(db_session, username="owner_earliest", password="Ownere123", role="owner")
+    emp = _create_employee(db_session, "أول سجل")
+    headers = auth_headers(client, "owner_earliest", "Ownere123")
+
+    resp = client.get("/api/v1/barber-presence/earliest-date", headers=headers)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["earliest_date"] is None
+
+    # created_at is naive UTC; 08:00 UTC on Mar 5 is 10:00 in Cairo — the
+    # same salon day, so the earliest recorded day reads 2026-03-05.
+    db_session.add(
+        EmployeePresenceLog(
+            employee_id=emp.id,
+            status="in",
+            source="manual",
+            created_at=dt.datetime(2026, 3, 5, 8, 0, 0),
+        )
+    )
+    db_session.commit()
+
+    resp = client.get("/api/v1/barber-presence/earliest-date", headers=headers)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["earliest_date"] == "2026-03-05"
+
+
+def test_month_register_reports_locked_past_month(client, db_session):
+    make_user(db_session, username="owner_locked", password="Ownerl123", role="owner")
+    _create_employee(db_session, "شهر مقفول")
+    headers = auth_headers(client, "owner_locked", "Ownerl123")
+
+    today = salon_now().date()
+    prev_last = today.replace(day=1) - dt.timedelta(days=1)
+    resp = client.get(
+        f"/api/v1/barber-presence/month-register?year={prev_last.year}&month={prev_last.month}",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["month_locked"] is True
+    assert body["earliest_date"] is None
+
+    resp = client.get(
+        f"/api/v1/barber-presence/month-register?year={today.year}&month={today.month}",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["month_locked"] is False

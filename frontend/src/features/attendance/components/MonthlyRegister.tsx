@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
   CheckCircle2,
@@ -63,6 +63,11 @@ interface RegisterData {
   year: number;
   month: number;
   generated_at: string;
+  /** True when the month is locked (past month or an explicit closure) —
+   *  its penalties are frozen, so the screen hides them (exports keep them). */
+  month_locked?: boolean;
+  /** First salon day attendance was ever recorded — navigator lower bound. */
+  earliest_date?: string | null;
   days: RegisterDay[];
   totals: { present: number; absent: number; late: number; leave: number; penalty_amount: number };
 }
@@ -76,11 +81,13 @@ function DayDetailTable({
   t,
   locale,
   language,
+  showPenalty = true,
 }: {
   rows: RegisterRow[];
   t: TranslateFn;
   locale: string;
   language?: string;
+  showPenalty?: boolean;
 }) {
   const { pageRows, page, setPage, total } = usePagedRows(rows, TABLE_PAGE_SIZE);
 
@@ -102,7 +109,9 @@ function DayDetailTable({
             <th className="px-2 py-1.5 text-start">{t("attendance.registerColStatus")}</th>
             <th className="px-2 py-1.5 text-start">{t("attendance.registerColIn")}</th>
             <th className="px-2 py-1.5 text-start">{t("attendance.registerColOut")}</th>
-            <th className="px-2 py-1.5 text-start">{t("attendance.registerColPenalty")}</th>
+            {showPenalty && (
+              <th className="px-2 py-1.5 text-start">{t("attendance.registerColPenalty")}</th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -139,13 +148,15 @@ function DayDetailTable({
                 </td>
                 <td className="px-2 py-1.5 tabular-nums text-content-secondary">{timeFmt(row.in_time)}</td>
                 <td className="px-2 py-1.5 tabular-nums text-content-secondary">{timeFmt(row.out_time)}</td>
-                <td className="px-2 py-1.5 tabular-nums">
-                  {row.penalty_amount > 0 ? (
-                    <span className="font-black text-danger">{formatEmployeeMoney(row.penalty_amount, locale, language)}</span>
-                  ) : (
-                    <span className="text-content-secondary">—</span>
-                  )}
-                </td>
+                {showPenalty && (
+                  <td className="px-2 py-1.5 tabular-nums">
+                    {row.penalty_amount > 0 ? (
+                      <span className="font-black text-danger">{formatEmployeeMoney(row.penalty_amount, locale, language)}</span>
+                    ) : (
+                      <span className="text-content-secondary">—</span>
+                    )}
+                  </td>
+                )}
               </tr>
             );
           })}
@@ -204,14 +215,38 @@ export default function MonthlyRegister({
     };
   }, [month.y, month.m, t]);
 
+  // Month navigation bounds: below, the first month attendance was ever
+  // recorded (the system start); above, the current month. Until the first
+  // response lands, the lower bound is the current month itself.
+  const currentMonthIdx = now.getFullYear() * 12 + (now.getMonth() + 1);
+  const monthIdx = month.y * 12 + month.m;
+  const earliestMonthIdx = useMemo(() => {
+    const raw = data?.earliest_date;
+    if (!raw) return currentMonthIdx;
+    const [y, m] = raw.split("-").map(Number);
+    return Number.isFinite(y) && Number.isFinite(m) ? y * 12 + m : currentMonthIdx;
+  }, [data?.earliest_date, currentMonthIdx]);
+  const canPrevMonth = monthIdx > earliestMonthIdx;
+  const canNextMonth = monthIdx < currentMonthIdx;
+
   const shiftMonth = (delta: number) => {
     setOpenDay(null);
     setMonth((prev) => {
+      const nextIdx = prev.y * 12 + prev.m + delta;
+      if (nextIdx < earliestMonthIdx || nextIdx > currentMonthIdx) return prev;
       const d = new Date(prev.y, prev.m - 1 + delta, 1);
       return { y: d.getFullYear(), m: d.getMonth() + 1 };
     });
   };
   const isCurrentMonth = month.y === now.getFullYear() && month.m === now.getMonth() + 1;
+  // Locked months (any past month, or an explicit archive closure) have
+  // their penalties frozen server-side — the register no longer presents
+  // them as live figures. CSV/print exports still carry the full record.
+  const isClosedMonth =
+    typeof data?.month_locked === "boolean"
+      ? data.month_locked
+      : monthIdx < currentMonthIdx;
+  const showPenalty = !isClosedMonth;
   const monthLabel = new Intl.DateTimeFormat(locale || "ar-EG", { month: "long", year: "numeric" }).format(new Date(month.y, month.m - 1, 1));
   const totals = data?.totals ?? { present: 0, absent: 0, late: 0, leave: 0, penalty_amount: 0 };
 
@@ -318,7 +353,7 @@ export default function MonthlyRegister({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => shiftMonth(-1)} aria-label={t("attendance.registerPrevMonth")} className="h-10 w-10 rounded-xl border border-line bg-sunken text-content-secondary transition-colors hover:text-content">
+          <button type="button" onClick={() => shiftMonth(-1)} disabled={!canPrevMonth} aria-label={t("attendance.registerPrevMonth")} className="h-10 w-10 rounded-xl border border-line bg-sunken text-content-secondary transition-colors hover:text-content disabled:cursor-not-allowed disabled:opacity-40">
             <ChevronRight size={18} className="mx-auto rtl:rotate-180" />
           </button>
           <div className="min-w-[130px] text-center">
@@ -329,7 +364,7 @@ export default function MonthlyRegister({
               </button>
             )}
           </div>
-          <button type="button" onClick={() => shiftMonth(1)} aria-label={t("attendance.registerNextMonth")} className="h-10 w-10 rounded-xl border border-line bg-sunken text-content-secondary transition-colors hover:text-content">
+          <button type="button" onClick={() => shiftMonth(1)} disabled={!canNextMonth} aria-label={t("attendance.registerNextMonth")} className="h-10 w-10 rounded-xl border border-line bg-sunken text-content-secondary transition-colors hover:text-content disabled:cursor-not-allowed disabled:opacity-40">
             <ChevronLeft size={18} className="mx-auto rtl:rotate-180" />
           </button>
           <button type="button" onClick={handleExportCsv} className="flex h-10 items-center gap-1.5 rounded-xl border border-line bg-sunken px-3 text-[10px] font-black text-content-secondary transition-colors hover:text-content" aria-label={t("attendance.registerExportCsv")}>
@@ -346,7 +381,11 @@ export default function MonthlyRegister({
         <StatCard label={t("attendance.registerTotalsPresent")} value={totals.present} icon={CheckCircle2} variant="success" />
         <StatCard label={t("attendance.registerTotalsAbsent")} value={totals.absent} icon={UserX} variant="danger" />
         <StatCard label={t("attendance.registerTotalsLate")} value={totals.late} icon={Hourglass} variant="warning" />
-        <StatCard label={t("attendance.registerTotalsPenalty")} value={formatEmployeeMoney(totals.penalty_amount, locale, language)} icon={Wallet} variant="primary" />
+        {showPenalty ? (
+          <StatCard label={t("attendance.registerTotalsPenalty")} value={formatEmployeeMoney(totals.penalty_amount, locale, language)} icon={Wallet} variant="primary" />
+        ) : (
+          <StatCard label={t("attendance.tabLeaves")} value={totals.leave} icon={Plane} variant="info" />
+        )}
       </div>
 
       {/* Days */}
@@ -401,7 +440,7 @@ export default function MonthlyRegister({
                     )}
                   </div>
                   <div className="flex items-center gap-3">
-                    {day.penalty_amount > 0 && (
+                    {showPenalty && day.penalty_amount > 0 && (
                       <span className="hidden tabular-nums text-[10px] font-black text-danger sm:block">
                         -{formatEmployeeMoney(day.penalty_amount, locale, language)}
                       </span>
@@ -416,7 +455,7 @@ export default function MonthlyRegister({
                       <p className="text-[10px] font-black text-content-secondary">{t("attendance.registerDayDetail", { date: new Intl.DateTimeFormat(locale || "ar-EG", { day: "numeric", month: "long", year: "numeric" }).format(new Date(day.date + "T00:00:00")) })}</p>
                       <p className="text-[10px] font-bold tabular-nums text-content-secondary">{day.scheduled} {t("attendance.registerScheduled")}</p>
                     </div>
-                    <DayDetailTable rows={day.rows} t={t} locale={locale} language={language} />
+                    <DayDetailTable rows={day.rows} t={t} locale={locale} language={language} showPenalty={showPenalty} />
                   </div>
                 )}
               </div>

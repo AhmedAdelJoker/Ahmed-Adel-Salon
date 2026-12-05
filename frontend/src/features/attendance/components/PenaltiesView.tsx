@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BadgeCheck, BadgeX, Receipt, Loader2, RefreshCw, Plus, Lock, ShieldCheck, CalendarClock, Pencil } from "lucide-react";
+import { BadgeCheck, BadgeX, Loader2, RefreshCw, Plus, Lock, ShieldCheck, CalendarClock, Pencil } from "lucide-react";
 import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import { useAuth } from "@/context/AuthContext";
@@ -421,21 +421,13 @@ export default function PenaltiesView({
         </div>
       </div>
 
-      {/* Lock banners: PIN not configured / closed months frozen */}
+      {/* PIN banner only — closed months are frozen server-side and each
+          locked row already carries its own lock marker; listing every
+          frozen month as chips here was pure noise. */}
       {!pinConfigured && (
         <div className="flex items-center gap-2 rounded-xl border border-warning-line bg-warning-bg px-3 py-2 text-xs font-bold text-warning">
           <Lock size={14} className="shrink-0" />
           {t("attendance.pinNotConfigured")}
-        </div>
-      )}
-
-      {lockedMonths.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warning-line bg-warning-bg px-3 py-2 text-xs font-bold text-warning">
-          <Lock size={14} className="shrink-0" />
-          <span>{t("attendance.lockedMonthsHint")}</span>
-          {lockedMonths.map((m) => (
-            <span key={m} className="rounded-full border border-warning-line bg-warning-bg px-2 py-0.5 font-mono text-[11px]">{m}</span>
-          ))}
         </div>
       )}
 

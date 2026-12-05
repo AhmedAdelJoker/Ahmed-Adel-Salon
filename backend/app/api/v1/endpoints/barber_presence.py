@@ -177,6 +177,23 @@ def absence_today(db: Session = Depends(get_db), current_user: User = Depends(re
     }
 
 
+def _earliest_attendance_date(db: Session):
+    """First salon day the system recorded attendance for (presence logs).
+
+    The calendar and archive month navigators start here: months before the
+    salon ever recorded a punch are empty by definition, and offering them
+    only produced blank grids.
+    """
+    row = (
+        db.query(EmployeePresenceLog.created_at)
+        .order_by(EmployeePresenceLog.created_at.asc())
+        .first()
+    )
+    if not row or row[0] is None:
+        return None
+    return utc_to_salon_naive(row[0]).date()
+
+
 @router.get("/month-register")
 def month_register(
     year: int = Query(..., ge=2000, le=2100),
@@ -334,13 +351,27 @@ def month_register(
         totals["penalty_amount"] += day_penalty_total
 
     totals["penalty_amount"] = round(totals["penalty_amount"], 2)
+    earliest = _earliest_attendance_date(db)
     return {
         "year": year,
         "month": month,
         "generated_at": salon_now().isoformat(),
+        "month_locked": month_is_locked(db, date(year, month, 1)),
+        "earliest_date": earliest.isoformat() if earliest else None,
         "days": days,
         "totals": totals,
     }
+
+
+@router.get("/earliest-date")
+def get_earliest_attendance_date(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """First salon day with recorded attendance — the month navigators'
+    lower bound in the calendar and archive register."""
+    earliest = _earliest_attendance_date(db)
+    return {"earliest_date": earliest.isoformat() if earliest else None}
 
 
 @router.get("/current")
