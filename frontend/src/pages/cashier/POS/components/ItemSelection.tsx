@@ -1,6 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { usePOS } from "@/pages/cashier/POS/POSContext";
+import { usePOSCatalog } from "@/pages/cashier/POS/POSContext";
 import {
   Gift,
   LayoutGrid,
@@ -50,7 +50,7 @@ const ItemSelection = () => {
     addToCart,
     products,
     productOffers,
-  } = usePOS();
+  } = usePOSCatalog();
 
   const isProductsMode = saleMode === "products";
   const isArabic = String(i18n.language || "").startsWith("ar");

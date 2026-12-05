@@ -1,7 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import { POSProvider, usePOS } from "@/pages/cashier/POS/POSContext";
+import {
+  POSProvider,
+  usePOS,
+  usePOSCatalog,
+  usePOSQueue,
+} from "@/pages/cashier/POS/POSContext";
 import SessionsQueue from "@/pages/cashier/POS/components/SessionsQueue";
 import ItemSelection from "@/pages/cashier/POS/components/ItemSelection";
 import CheckoutBar from "@/pages/cashier/POS/components/CheckoutBar";
@@ -40,15 +45,13 @@ interface BookingHandoffState {
 
 const POSLayout = () => {
   const { t } = useTranslation("pos");
+  const { loading, catalogError } = usePOSCatalog();
+  const { readyAppointments, readyAppointmentsError, loadSession } =
+    usePOSQueue();
   const {
-    loading,
-    readyAppointments,
     cart,
     shiftError,
-    readyAppointmentsError,
-    catalogError,
     saleMode,
-    loadSession,
     startSaleMode,
     startQuickSale,
     loadCustomerById,

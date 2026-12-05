@@ -4,7 +4,15 @@
  */
 export * from "@/features/pos/types";
 export { usePOSLogic, usePOSData } from "@/features/pos/hooks/usePOSLogic";
-export { POSContext, POSProvider, usePOS } from "@/features/pos/POSContext";
+export {
+  POSContext,
+  POSCatalogContext,
+  POSQueueContext,
+  POSProvider,
+  usePOS,
+  usePOSCatalog,
+  usePOSQueue,
+} from "@/features/pos/POSContext";
 export {
   triggerSuccessEffect,
   isOpenShiftStatus,

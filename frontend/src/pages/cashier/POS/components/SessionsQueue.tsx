@@ -1,6 +1,6 @@
 import React, { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { usePOS } from "@/pages/cashier/POS/POSContext";
+import { usePOSQueue } from "@/pages/cashier/POS/POSContext";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -36,7 +36,7 @@ const SessionsQueue = () => {
     fetchReadyAppointments,
     loadSession,
     activeAppointmentId,
-  } = usePOS();
+  } = usePOSQueue();
 
   const parentRef = useRef<HTMLDivElement | null>(null);
 

@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { usePOS } from "@/pages/cashier/POS/POSContext";
+import { usePOS, usePOSQueue } from "@/pages/cashier/POS/POSContext";
 import { useSalon } from "@/context/SalonContext";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -43,10 +43,10 @@ const ShiftSidebar = () => {
   const {
     currentShift,
     fetchShift,
-    readyAppointments,
     isShopOpen,
     businessSettings,
   } = usePOS();
+  const { readyAppointments } = usePOSQueue();
   const { drawerBalance, valutBalance, vaultCashBalance, refreshBalance } = useSalon();
   const { user } = useAuth();
   // A manager/owner/admin closing their own shift is trusted with the figure:

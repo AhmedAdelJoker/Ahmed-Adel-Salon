@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { usePOS } from "@/features/pos";
+import { usePOS, usePOSCatalog, usePOSQueue } from "@/features/pos";
 import { Card } from "@/components/ui/card";
 import api from "@/services/api";
 import { toast } from "react-hot-toast";
@@ -46,15 +46,12 @@ const CheckoutBar = () => {
     selectedCustomerId,
     customerName,
     customerPhone,
-    activeAppointmentId,
     isSubmitting,
     setIsSubmitting,
     currentShift,
-    fetchReadyAppointments,
     setLastInvoice,
     setCompletedCustomerName,
     setCompletedBarberName,
-    barbers,
     subtotal,
     finalTotal,
     discountAllowance,
@@ -83,6 +80,8 @@ const CheckoutBar = () => {
     resetPOS,
     removeFromCart,
   } = usePOS();
+  const { barbers } = usePOSCatalog();
+  const { fetchReadyAppointments, activeAppointmentId } = usePOSQueue();
 
   // Feedback tones are synthesized locally (WebAudio) — no external asset
   // dependency, so they work offline and can't fail if a CDN is blocked.

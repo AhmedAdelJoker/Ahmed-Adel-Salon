@@ -179,3 +179,69 @@ export interface POSContextValue {
   updateCartItemQuantity: (uid: string, delta: number) => void;
   assignBarberToAll: (barberId: ID) => void;
 }
+
+/**
+ * Split contexts (perf): the single POSContext value used to be a fresh
+ * object on every hook render, so typing a customer phone re-rendered the
+ * whole catalogue grid and vice versa. The provider now publishes three
+ * memoized partitions — catalogue browsing (changes only on catalog/search/
+ * category/mode), the ready-session queue, and the volatile sale state.
+ * `saleMode` intentionally lives in both catalog and sale partitions:
+ * the header needs it with the sale, the grid needs it with the catalogue.
+ */
+export type POSCatalogValue = Pick<
+  POSContextValue,
+  | "categories"
+  | "services"
+  | "products"
+  | "offers"
+  | "productOffers"
+  | "barbers"
+  | "loading"
+  | "catalogError"
+  | "itemSearchQuery"
+  | "setItemSearchQuery"
+  | "activeCategory"
+  | "setActiveCategory"
+  | "categoryTabs"
+  | "filteredItems"
+  | "saleMode"
+  | "fetchData"
+  | "addToCart"
+>;
+
+export type POSQueueValue = Pick<
+  POSContextValue,
+  | "readyAppointments"
+  | "readyAppointmentsLoading"
+  | "readyAppointmentsError"
+  | "fetchReadyAppointments"
+  | "loadSession"
+  | "activeAppointmentId"
+>;
+
+export type POSSaleValue = Omit<
+  POSContextValue,
+  | "categories"
+  | "services"
+  | "products"
+  | "offers"
+  | "productOffers"
+  | "barbers"
+  | "loading"
+  | "catalogError"
+  | "itemSearchQuery"
+  | "setItemSearchQuery"
+  | "activeCategory"
+  | "setActiveCategory"
+  | "categoryTabs"
+  | "filteredItems"
+  | "fetchData"
+  | "addToCart"
+  | "readyAppointments"
+  | "readyAppointmentsLoading"
+  | "readyAppointmentsError"
+  | "fetchReadyAppointments"
+  | "loadSession"
+  | "activeAppointmentId"
+>;
