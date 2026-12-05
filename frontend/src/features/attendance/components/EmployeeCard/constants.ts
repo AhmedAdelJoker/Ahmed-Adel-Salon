@@ -6,9 +6,18 @@ import {
   Award,
   Zap,
   Coffee,
+  type LucideIcon,
 } from "lucide-react";
 
-export const statusConfig = {
+export interface AttendanceStatusMeta {
+  label: string;
+  color: string;
+  textColor: string;
+  icon: LucideIcon;
+  bg?: string;
+}
+
+export const statusConfig: Record<string, AttendanceStatusMeta> = {
   in: {
     label: "متواجد",
     color: "bg-success",
@@ -35,7 +44,14 @@ export const statusConfig = {
   },
 };
 
-export const aiConfig = {
+export interface AttendanceAiMeta {
+  label: string;
+  color: string;
+  bgColor: string;
+  icon: LucideIcon;
+}
+
+export const aiConfig: Record<string, AttendanceAiMeta> = {
   excellent: {
     label: "ممتاز",
     color: "text-success",

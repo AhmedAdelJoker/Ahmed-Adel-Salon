@@ -16,7 +16,6 @@ import {
   Copy,
   Eye,
   Loader2,
-  Pencil,
   Phone,
   RefreshCw,
   ShieldCheck,
@@ -48,6 +47,8 @@ interface PayrollSnapshot {
   earned_base_salary?: number | string;
   commission_amount?: number | string;
   fixed_deductions?: number | string;
+  social_insurance_amount?: number | string;
+  income_tax_amount?: number | string;
   auto_deduction?: number | string;
   advance_amount?: number | string;
   metrics?: {
@@ -180,22 +181,22 @@ export const EmployeeQuickView = ({
     [employee?.hireDate, locale],
   );
 
-  const archivedOn = (employee as any)?.archivedOn as string | undefined;
+  const archivedOn = employee?.archivedOn || undefined;
   const archivedDateText = useMemo(
     () => formatEmployeeDate(archivedOn, locale),
     [archivedOn, locale],
   );
-  const archiveReason = archiveReasonLabel((employee as any)?.archiveReason, t);
+  const archiveReason = archiveReasonLabel(employee?.archiveReason, t);
 
   const phone = String(employee?.phonePrimary || employee?.phone_primary || "").trim();
   const StatusIcon = statusIcon(employee?.status);
-  const serviceItems = Array.isArray((employee as any)?.services)
-    ? ((employee as any).services as Array<{ id?: string | number; name?: string; name_ar?: string }>)
-    : [];
+  const serviceItems = Array.isArray(employee?.services) ? employee.services : [];
   const name = String(employee?.fullName || employee?.full_name || t("hr.unknownEmployee"));
 
   const totalDeductions =
     toNumber(payroll?.fixed_deductions) +
+    toNumber(payroll?.social_insurance_amount) +
+    toNumber(payroll?.income_tax_amount) +
     toNumber(payroll?.auto_deduction) +
     toNumber(payroll?.advance_amount);
 
@@ -490,6 +491,14 @@ export const EmployeeQuickView = ({
                           <span className="text-content-tertiary">{t("hr.totalDeductions")}</span>
                           <span className="font-mono font-semibold tabular-nums text-content">{formatEmployeeMoney(totalDeductions, locale, language)}</span>
                         </div>
+                        {(toNumber(payroll.social_insurance_amount) > 0 ||
+                          toNumber(payroll.income_tax_amount) > 0) && (
+                          <p className="mt-1 text-[10px] font-bold tabular-nums text-content-tertiary">
+                            {t("payroll.socialInsurance")}: {formatEmployeeMoney(payroll.social_insurance_amount, locale, language)}
+                            {" · "}
+                            {t("payroll.incomeTax")}: {formatEmployeeMoney(payroll.income_tax_amount, locale, language)}
+                          </p>
+                        )}
                       </div>
                       {penalties != null && (
                         <div className="rounded-lg border border-danger-soft bg-danger-soft/40 p-2.5 text-xs sm:col-span-2" data-testid="employee-file-late-penalties">
@@ -524,11 +533,11 @@ export const EmployeeQuickView = ({
                     <div className="flex flex-wrap gap-1.5">
                       {serviceItems.map((s, idx) => (
                         <Badge
-                          key={String((s as any)?.id ?? idx)}
+                          key={String(s?.id ?? idx)}
                           variant="secondary"
                           className="rounded-md border border-line bg-sunken px-2 py-0.5 text-[10px] font-semibold text-content-secondary"
                         >
-                          {(language.startsWith("ar") ? (s as any)?.name_ar : (s as any)?.name) || (s as any)?.name_ar || (s as any)?.name}
+                          {(language.startsWith("ar") ? s?.name_ar : s?.name) || s?.name_ar || s?.name}
                         </Badge>
                       ))}
                     </div>

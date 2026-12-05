@@ -1,4 +1,5 @@
 import React from "react";
+import type { LucideIcon } from "lucide-react";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/core/utils";
@@ -11,13 +12,13 @@ interface EmployeeCardHeaderProps {
     label: string;
     color: string;
     textColor: string;
-    icon: React.ComponentType<{ size?: number; className?: string }>;
+    icon: LucideIcon;
   };
   aiInfo: {
     label: string;
     color: string;
     bgColor: string;
-    icon: React.ComponentType<{ size?: number; className?: string }>;
+    icon: LucideIcon;
   };
   aiLabel: string;
 }

@@ -1,5 +1,5 @@
 import React from "react";
-import { History, AlertTriangle, AlertCircle } from "lucide-react";
+import { History, AlertTriangle, AlertCircle, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/core/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -12,11 +12,22 @@ import {
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
 import { Badge } from "@/components/ui/badge";
 import { statusConfig } from "@/features/attendance";
+import type { AttendanceRecord } from "@/types/attendance";
+
+interface AttendanceLogEntry {
+  id?: number | string;
+  status?: string;
+  created_at?: string | null;
+  is_late?: boolean;
+  late_minutes?: number;
+  late_reason?: string | null;
+  source?: string;
+}
 
 interface EmployeeCardDetailsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  rec: any;
+  rec: AttendanceRecord;
   empName: string;
   empImage?: string;
   status: string;
@@ -24,7 +35,7 @@ interface EmployeeCardDetailsDialogProps {
     label: string;
     color: string;
     textColor: string;
-    icon: React.ComponentType<{ size?: number; className?: string }>;
+    icon: LucideIcon;
     bg?: string;
   };
 }
@@ -38,9 +49,9 @@ export function EmployeeCardDetailsDialog({
   status,
   statusInfo,
 }: EmployeeCardDetailsDialogProps) {
-  const allLogs = rec.all_logs || [];
+  const allLogs = (rec.all_logs || []) as AttendanceLogEntry[];
 
-  const formatDateTime = (timestamp: any) => {
+  const formatDateTime = (timestamp?: string | null) => {
     if (!timestamp) return "--";
     return new Date(timestamp).toLocaleString("ar-EG", {
       weekday: "short",
@@ -51,18 +62,18 @@ export function EmployeeCardDetailsDialog({
     });
   };
 
-  const getStatusIcon = (s: string) => {
-    const config = (statusConfig as any)[s] || (statusConfig as any).out;
+  const getStatusIcon = (s?: string) => {
+    const config = statusConfig[s ?? ""] || statusConfig.out;
     return config.icon;
   };
 
-  const getStatusLabel = (s: string) => {
-    const config = (statusConfig as any)[s] || (statusConfig as any).out;
+  const getStatusLabel = (s?: string) => {
+    const config = statusConfig[s ?? ""] || statusConfig.out;
     return config.label;
   };
 
-  const getStatusColor = (s: string) => {
-    const config = (statusConfig as any)[s] || (statusConfig as any).out;
+  const getStatusColor = (s?: string) => {
+    const config = statusConfig[s ?? ""] || statusConfig.out;
     return config.color.replace("bg-", "text-");
   };
 
@@ -86,11 +97,13 @@ export function EmployeeCardDetailsDialog({
                     </DialogTitle>
                     <DialogDescription className="text-sm text-content-secondary">
                       عرض تفصيلي ليوم{" "}
-                      {new Date(rec.created_at).toLocaleDateString("ar-EG", {
-                        weekday: "long",
-                        day: "numeric",
-                        month: "long",
-                      })}
+                      {rec.created_at
+                        ? new Date(rec.created_at).toLocaleDateString("ar-EG", {
+                            weekday: "long",
+                            day: "numeric",
+                            month: "long",
+                          })
+                        : "—"}
                     </DialogDescription>
                   </div>
                 </div>
@@ -98,7 +111,7 @@ export function EmployeeCardDetailsDialog({
                   <Badge
                     className={cn(
                       "px-3 py-1.5 text-xs font-bold",
-                      (statusInfo as any).bg,
+                      statusInfo.bg,
                       statusInfo.textColor,
                     )}
                   >
@@ -182,11 +195,11 @@ export function EmployeeCardDetailsDialog({
                 <div className="space-y-2">
                   {allLogs
                     .sort(
-                      (a: any, b: any) =>
+                      (a, b) =>
                         new Date(String(a.created_at)).getTime() -
                         new Date(String(b.created_at)).getTime(),
                     )
-                    .map((log: any, index: number) => {
+                    .map((log, index) => {
                       const Icon = getStatusIcon(log.status);
                       const color = getStatusColor(log.status);
                       const label = getStatusLabel(log.status);
@@ -201,7 +214,7 @@ export function EmployeeCardDetailsDialog({
                           <div
                             className={cn(
                               "w-10 h-10 rounded-xl flex items-center justify-center",
-                              (statusConfig as any)[log.status]?.bg?.replace(
+                              statusConfig[log.status ?? ""]?.bg?.replace(
                                 "bg-",
                                 "bg-",
                               ) || "bg-accent/10",
@@ -220,7 +233,7 @@ export function EmployeeCardDetailsDialog({
                           <span
                             className={cn(
                               "text-xs font-black px-2 py-1 rounded-lg",
-                              (statusConfig as any)[log.status]?.bg?.replace(
+                              statusConfig[log.status ?? ""]?.bg?.replace(
                                 "bg-",
                                 "bg-",
                               ) || "bg-accent/10",

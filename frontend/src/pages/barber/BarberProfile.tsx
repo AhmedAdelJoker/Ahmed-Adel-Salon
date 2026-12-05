@@ -21,6 +21,16 @@ import type {
   AppearanceState,
 } from "@/features/barber-profile/types";
 
+interface BarberProfileResponse {
+  full_name?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  bio?: string;
+  commission_rate?: number | string;
+  avatar_url?: string;
+}
+
 const BarberProfile = () => {
   const { user, refreshUser } = useAuth();
   const navigate = useNavigate();
@@ -31,12 +41,12 @@ const BarberProfile = () => {
 
   const [profile, setProfile] = useState<BarberProfileForm>({
     full_name: (user?.full_name as string) || "",
-    phone: ((user as unknown as Record<string, unknown>)?.phone as string) || "",
+    phone: (user?.phone) || "",
     email: (user?.email as string) || "",
     address: "",
     bio: "",
-    commission_rate: Number((user as unknown as Record<string, unknown>)?.commission_rate) || 15,
-    avatar_url: ((user as unknown as Record<string, unknown>)?.avatar_url as string) || "",
+    commission_rate: Number(user?.commission_rate) || 15,
+    avatar_url: (user?.avatar_url) || "",
   });
 
   const [notifications, setNotifications] = useState<NotificationsState>({
@@ -70,18 +80,18 @@ const BarberProfile = () => {
 
   const loadProfile = async () => {
     try {
-      const barberId = (user as unknown as Record<string, unknown>)?.barber_id ?? user?.id;
+      const barberId = user?.barber_id ?? user?.id;
       const res = await api.get(`/barbers/${barberId}`);
 
-      const data: any = adaptObject(res, {});
+      const data = adaptObject(res, {}) as BarberProfileResponse;
       setProfile({
         full_name: data?.full_name || (user?.full_name as string) || "",
-        phone: data?.phone || ((user as unknown as Record<string, unknown>)?.phone as string) || "",
+        phone: data?.phone || (user?.phone) || "",
         email: data?.email || (user?.email as string) || "",
         address: data?.address || "",
         bio: data?.bio || "",
-        commission_rate: data?.commission_rate || Number((user as unknown as Record<string, unknown>)?.commission_rate) || 15,
-        avatar_url: data?.avatar_url || (((user as unknown as Record<string, unknown>)?.avatar_url as string) || ""),
+        commission_rate: Number(data?.commission_rate) || Number(user?.commission_rate) || 15,
+        avatar_url: data?.avatar_url || ((user?.avatar_url) || ""),
       });
     } catch (err) {
       console.error("Profile load error:", err);
@@ -91,7 +101,7 @@ const BarberProfile = () => {
   const handleSaveProfile = async () => {
     try {
       setLoading(true);
-      const barberId = (user as unknown as Record<string, unknown>)?.barber_id ?? user?.id;
+      const barberId = user?.barber_id ?? user?.id;
       await api.put(`/barbers/${barberId}`, profile);
       await refreshUser();
       toast.success("تم حفظ الملف الشخصي");

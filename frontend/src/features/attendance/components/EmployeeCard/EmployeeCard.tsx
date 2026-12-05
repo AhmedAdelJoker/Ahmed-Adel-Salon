@@ -1,21 +1,22 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { statusConfig, aiConfig, EmployeeCardHeader, EmployeeCardStats, EmployeeCardDetailsDialog } from "@/features/attendance";
+import type { AttendanceRecord } from "@/types/attendance";
+import type { EmployeeRecord } from "@/types/employee";
 
-const EmployeeCard = ({ rec, employees }: { rec: any; employees: any[] }) => {
+const EmployeeCard = ({ rec, employees }: { rec: AttendanceRecord; employees: EmployeeRecord[] }) => {
   const [showDetails, setShowDetails] = useState(false);
-  const employee = employees?.find((e: any) => String(e.id) === String(rec.id));
+  const employee = employees?.find((e) => String(e.id) === String(rec.id));
   const empName = rec.employee_name || employee?.full_name || "موظف غير معروف";
   const empImage = employee?.profile_image_url;
   const status = rec.status || "out";
-  const statusInfo =
-    (statusConfig as any)[status] || (statusConfig as any).out;
+  const statusInfo = statusConfig[status] || statusConfig.out;
   const ai = rec.ai || {
     label: "ضعيف",
     color: "text-danger",
     bgColor: "bg-danger/10",
   };
-  const aiInfo = (aiConfig as any)[ai.label] || (aiConfig as any).poor;
+  const aiInfo = aiConfig[ai.label] || aiConfig.poor;
   const lateMinutes = rec.stats?.lateMinutes || 0;
 
   return (

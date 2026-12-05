@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   Gift,
   Plus,
@@ -136,6 +137,39 @@ export default function ProductBundles() {
       String(p.name || "").toLowerCase().includes(query),
     );
   }, [availableProducts, pickerSearch]);
+
+  // The picker holds up to 1,000 products (the limit=1000 fetch), and every
+  // row is an animated motion.button — rendering all of them at modal open
+  // janked the dialog. Window by grid row instead (same pattern as the POS
+  // SessionsQueue). The chunk size follows the same md breakpoint as the
+  // grid classes in the render below.
+  const pickerScrollRef = useRef<HTMLDivElement | null>(null);
+  const [pickerCols, setPickerCols] = useState(2);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 768px)");
+    const update = () => setPickerCols(mq.matches ? 3 : 2);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  const pickerRows = useMemo(() => {
+    const rows: (typeof pickerProducts)[] = [];
+    for (let i = 0; i < pickerProducts.length; i += pickerCols) {
+      rows.push(pickerProducts.slice(i, i + pickerCols));
+    }
+    return rows;
+  }, [pickerProducts, pickerCols]);
+  const pickerVirtualizer = useVirtualizer({
+    count: pickerRows.length,
+    getScrollElement: () => pickerScrollRef.current,
+    estimateSize: () => 96,
+    overscan: 4,
+  });
+  // A narrowed search while scrolled deep would otherwise leave the window
+  // past the end of the new (shorter) list, showing blank space.
+  useEffect(() => {
+    pickerScrollRef.current?.scrollTo({ top: 0 });
+  }, [pickerSearch]);
 
   const handleResetFilters = () => {
     setSearchTerm("");
@@ -801,9 +835,37 @@ export default function ProductBundles() {
                     className="h-10 rounded-xl border-line bg-raised ps-9 text-xs font-bold"
                   />
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 max-h-56 overflow-y-auto custom-scrollbar p-1">
+                <div
+                  ref={pickerScrollRef}
+                  className="max-h-56 overflow-y-auto custom-scrollbar p-1"
+                  style={{ contain: "layout paint" }}
+                >
                   {pickerProducts.length > 0 ? (
-                    pickerProducts.map((p) => {
+                    <div
+                      style={{
+                        height: `${pickerVirtualizer.getTotalSize()}px`,
+                        width: "100%",
+                        position: "relative",
+                      }}
+                    >
+                      {pickerVirtualizer.getVirtualItems().map((virtualRow) => (
+                        // Positioning + measurement live on this plain wrapper:
+                        // framer-motion owns `transform` on the buttons inside,
+                        // which would overwrite the virtualizer's translateY.
+                        <div
+                          key={virtualRow.index}
+                          data-index={virtualRow.index}
+                          ref={pickerVirtualizer.measureElement}
+                          style={{
+                            position: "absolute",
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            transform: `translateY(${virtualRow.start}px)`,
+                          }}
+                        >
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 pb-2.5">
+                            {(pickerRows[virtualRow.index] ?? []).map((p) => {
                       const qty = Number(p.quantity || 0);
                       const threshold = Number(p.min_quantity_alert || 0);
                       const sell = Number(p.sell_price || 0);
@@ -847,9 +909,13 @@ export default function ProductBundles() {
                           </div>
                         </motion.button>
                       );
-                    })
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   ) : (
-                    <div className="col-span-full py-8 flex flex-col items-center gap-2 text-content-secondary">
+                    <div className="py-8 flex flex-col items-center gap-2 text-content-secondary">
                       {availableProducts.length > 0 ? <Search size={20} /> : <CheckCircle2 size={20} />}
                       <span className="text-xs font-bold">
                         {availableProducts.length > 0

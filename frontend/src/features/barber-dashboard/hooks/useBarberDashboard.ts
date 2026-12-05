@@ -9,12 +9,55 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { statusChangeMessage } from "@/lib/barberStatus";
 import { useSocket } from "@/context/SocketContext";
 
+export interface BarberQueueRow {
+  id: string | number;
+  status: string;
+  customer_name?: string | null;
+  service_name?: string | null;
+  start_time?: string | null;
+  isWaiting?: boolean;
+  [key: string]: unknown;
+}
+
+export interface PerformanceDatum {
+  date: string;
+  revenue: number;
+  services: number;
+  [key: string]: unknown;
+}
+
+export interface ProjectedSalary {
+  net_salary?: number | string | null;
+  metrics?: { attendance_percent?: number | string | null; [key: string]: unknown } | null;
+  [key: string]: unknown;
+}
+
+interface BarberStatsResponse {
+  earned_commission?: number;
+  total_customers?: number;
+  services_today?: number;
+  received_advances?: number;
+  [key: string]: unknown;
+}
+
+interface EarningsSummaryResponse {
+  week?: number;
+  pending?: number;
+  [key: string]: unknown;
+}
+
+interface BarberQueueResponse {
+  waiting?: BarberQueueRow[];
+  completed?: BarberQueueRow[];
+  [key: string]: unknown;
+}
+
 export const useBarberDashboard = () => {
   const { user } = useAuth();
   const socketContext = useSocket();
   const socket = socketContext?.socket ?? null;
 
-  const [queue, setQueue] = useState<any[]>([]);
+  const [queue, setQueue] = useState<BarberQueueRow[]>([]);
   const [stats, setStats] = useState({
     todayCommission: 0,
     weeklyTotal: 0,
@@ -24,9 +67,9 @@ export const useBarberDashboard = () => {
     receivedAdvances: 0,
   });
 
-  const [projectedSalary, setProjectedSalary] = useState<any>(null);
+  const [projectedSalary, setProjectedSalary] = useState<ProjectedSalary | null>(null);
 
-  const [performanceData, setPerformanceData] = useState<any[]>([]);
+  const [performanceData, setPerformanceData] = useState<PerformanceDatum[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("queue");
@@ -56,11 +99,11 @@ export const useBarberDashboard = () => {
           barberService.getPerformance().catch(() => ({ data: [] })),
           barberService
             .getEarningsSummary()
-            .then((res: any) => (adaptObject(res, {}) as any))
+            .then((res) => adaptObject<EarningsSummaryResponse>(res, {}))
             .catch(() => null),
         ]);
 
-      const statsData: any = adaptObject(statsRes, {});
+      const statsData = adaptObject<BarberStatsResponse>(statsRes, {}) ?? {};
       setStats({
         todayCommission: statsData.earned_commission ?? 0,
         /**
@@ -94,7 +137,7 @@ export const useBarberDashboard = () => {
         receivedAdvances: statsData.received_advances ?? 0,
       });
 
-      const queueData: any = adaptObject(queueRes, {});
+      const queueData = adaptObject<BarberQueueResponse>(queueRes, {}) ?? {};
       const waitingQueue = Array.isArray(queueData?.waiting)
         ? queueData.waiting
         : [];
@@ -102,12 +145,12 @@ export const useBarberDashboard = () => {
         ? queueData.completed
         : [];
       setQueue([
-        ...waitingQueue.map((item: any) => ({ ...item, isWaiting: true })),
-        ...completedQueue.map((item: any) => ({ ...item, isWaiting: false })),
+        ...waitingQueue.map((item) => ({ ...item, isWaiting: true })),
+        ...completedQueue.map((item) => ({ ...item, isWaiting: false })),
       ]);
 
-      setProjectedSalary(adaptObject(projectedRes, {}));
-      setPerformanceData(performanceRes?.data || []);
+      setProjectedSalary(adaptObject<ProjectedSalary>(projectedRes, {}));
+      setPerformanceData(((performanceRes?.data ?? []) as PerformanceDatum[]));
     } catch (err) {
       // Was console-only: a failed load left the barber looking at an empty
       // queue, which reads as "no customers yet" rather than "the request
@@ -202,16 +245,16 @@ export const useBarberDashboard = () => {
 
   const queueRows = Array.isArray(queue) ? queue : [];
 
-  const waitingCount = queueRows.filter((q: any) => q.isWaiting).length;
+  const waitingCount = queueRows.filter((q) => q.isWaiting).length;
 
-  const completedCount = queueRows.filter((q: any) => !q.isWaiting).length;
+  const completedCount = queueRows.filter((q) => !q.isWaiting).length;
 
   const totalRevenue = performanceData.reduce(
-    (s: number, d: any) => s + (d.revenue || 0),
+    (s, d) => s + (d.revenue || 0),
     0,
   );
   const totalServices = performanceData.reduce(
-    (s: number, d: any) => s + (d.services || 0),
+    (s, d) => s + (d.services || 0),
     0,
   );
 
