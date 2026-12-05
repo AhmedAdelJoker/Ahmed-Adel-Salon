@@ -1,5 +1,6 @@
 import type { InventoryLog } from "@/features/inventory-archive/types";
 import { formatDate } from "@/lib/core/utils";
+import { buildA4Sheet, escapeHtml, printA4Document } from "@/lib/print/a4";
 
 interface ArchivePrintLabels {
   title: string;
@@ -40,12 +41,17 @@ interface ArchivePrintPayload {
   issuedAt?: string;
 }
 
-const escapeHtml = (value: unknown): string =>
-  String(value ?? "—")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+/** The rules this document adds on top of the shared sheet. */
+const SHEET_CSS = `
+@page{margin:15mm}
+body{font-size:11px}
+.doc{max-width:100%}
+table{font-size:9px}
+th,td{border:1px solid #e5e7eb;padding:5px 7px}
+th{background:#f3f4f6}
+tbody tr:nth-child(even){background:#fafafa}
+tfoot td{background:#f9fafb}
+`;
 
 /** Reflects the exact rows the user sees — an archive nobody can read is an archive nobody audits. */
 export function buildArchivePrintHtml(payload: ArchivePrintPayload): string {
@@ -74,14 +80,7 @@ export function buildArchivePrintHtml(payload: ArchivePrintPayload): string {
     )
     .join("");
 
-      const salonLine = salonName
-        ? `<div class="salon">${escapeHtml(salonName)}</div>`
-        : "";
-      return `<!DOCTYPE html><html lang="${escapeHtml(locale)}" dir="${escapeHtml(direction)}"><head><meta charset="utf-8"><title>${escapeHtml(
-    labels.title,
-  )}</title><style>@page{margin:15mm}body{font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;color:#111827;padding:0;font-size:11px}.doc{max-width:100%}h1{font-size:19px;margin:0 0 2px}.salon{font-size:12px;font-weight:700;color:#4b5563;margin-bottom:12px}.meta{font-size:10px;color:#6b7280;margin:0 0 16px;padding-bottom:10px;border-bottom:2px solid #e5e7eb}.stats{display:flex;gap:14px;margin-bottom:16px}.stat{flex:1;border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px}.stat-label{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#6b7280}.stat-value{font-size:15px;font-weight:800;margin-top:2px}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #e5e7eb;padding:5px 7px;text-align:start}th{background:#f3f4f6;font-size:8px;text-transform:uppercase;letter-spacing:.06em}tbody tr:nth-child(even){background:#fafafa}tfoot td{font-weight:800;background:#f9fafb}.sig{display:flex;justify-content:space-between;gap:30px;margin-top:36px}.sig-block{flex:1}.sig-line{border-top:1px solid #111827;margin-top:28px;padding-top:4px;font-size:9px;color:#374151}</style></head><body><div class="doc"><h1>${escapeHtml(labels.title)}</h1>${salonLine}<div class="meta">${escapeHtml(
-    labels.issuedMeta(issued, filterLabel || labels.filterAll),
-  )}</div><div class="stats"><div class="stat"><div class="stat-label">${escapeHtml(
+  const body = `<div class="doc"><div class="stats"><div class="stat"><div class="stat-label">${escapeHtml(
     labels.adds,
   )}</div><div class="stat-value">${escapeHtml(formatAmount(summary.adds))}</div></div><div class="stat"><div class="stat-label">${escapeHtml(
     labels.removes,
@@ -101,7 +100,17 @@ export function buildArchivePrintHtml(payload: ArchivePrintPayload): string {
     labels.signatureName,
   )}</div></div><div class="sig-block"><div class="sig-line">${escapeHtml(
     labels.signatureLine,
-  )}</div></div></div></div></body></html>`;
+  )}</div></div></div></div>`;
+
+  return buildA4Sheet({
+    title: labels.title,
+    subtitle: salonName ?? undefined,
+    meta: labels.issuedMeta(issued, filterLabel || labels.filterAll),
+    body,
+    locale,
+    direction,
+    extraCss: SHEET_CSS,
+  });
 }
 
 function formatAmount(value: unknown): string {
@@ -115,29 +124,7 @@ function formatSigned(value: number): string {
   return `${n >= 0 ? "+" : ""}${formatAmount(n)}`;
 }
 
-/** Pops a print-ready iframe, prints it and cleans up — the attendance pattern. */
+/** Pops a print-ready iframe, prints it and cleans up — the shared A4 engine. */
 export function printArchiveDocument(payload: ArchivePrintPayload): void {
-  const html = buildArchivePrintHtml(payload);
-  const iframe = document.createElement("iframe");
-  iframe.style.position = "fixed";
-  iframe.style.left = "0";
-  iframe.style.bottom = "0";
-  iframe.style.width = "0";
-  iframe.style.height = "0";
-  iframe.style.border = "none";
-  iframe.setAttribute("aria-hidden", "true");
-  document.body.appendChild(iframe);
-  try {
-    const doc = iframe.contentWindow?.document;
-    if (!doc) throw new Error("print document unavailable");
-    doc.open();
-    doc.write(html);
-    doc.close();
-    iframe.contentWindow?.focus();
-    iframe.contentWindow?.print();
-    window.setTimeout(() => iframe.remove(), 2000);
-  } catch (error) {
-    iframe.remove();
-    throw error;
-  }
+  printA4Document(buildArchivePrintHtml(payload));
 }

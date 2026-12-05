@@ -6,10 +6,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from typing import Optional
 
+from pydantic import BaseModel
+
 from app.db.session import get_db
-from app.api.deps import require_any_staff, require_owner, require_owner_or_manager
+from app.api.deps import require_any_staff, require_owner, require_owner_or_manager, require_shift_operator
 from app.models.user import User
-from app.models.customer import Customer
+from app.models.customer import Customer, normalize_phone
 from app.models.member_account import MemberAccount
 from app.models.appointment import Appointment
 from app.models.activity_log import ActivityLog
@@ -352,8 +354,21 @@ def create_customer(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_any_staff),
 ):
-    # Check for existing customer by phone (including deleted ones)
-    existing_customer = db.query(Customer).filter(Customer.phone == payload.phone).first()
+    # Check for existing customer by phone (including deleted ones).
+    # Compare normalized forms too: 0155..., +20155... and 0020155... are
+    # the same number (the partial unique index on phone_norm is the
+    # database backstop when this check races).
+    phone_norm = normalize_phone(payload.phone)
+    existing_customer = (
+        db.query(Customer)
+        .filter(
+            (Customer.phone == payload.phone)
+            | (Customer.phone_norm == phone_norm)
+            if phone_norm
+            else (Customer.phone == payload.phone)
+        )
+        .first()
+    )
     
     if existing_customer:
         if not existing_customer.is_deleted:
@@ -377,8 +392,12 @@ def create_customer(
             description=f"إعادة تنشيط العميل: {existing_customer.first_name} {existing_customer.last_name} (رقم: {existing_customer.phone})"
         )
         db.add(log)
-        
-        db.commit()
+
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="رقم الهاتف مسجل بالفعل لعميل نشط آخر")
         db.refresh(existing_customer)
         return existing_customer
 
@@ -391,7 +410,11 @@ def create_customer(
         notes=payload.notes,
     )
     db.add(customer)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="رقم الهاتف مسجل بالفعل لعميل نشط آخر")
     db.refresh(customer)
     return customer
 
@@ -407,10 +430,14 @@ def update_customer(
     if not customer:
         raise HTTPException(status_code=404, detail="العميل غير موجود")
 
+    phone_norm = normalize_phone(payload.phone)
     duplicate = (
         db.query(Customer)
         .filter(
-            Customer.phone == payload.phone,
+            (Customer.phone == payload.phone)
+            | (Customer.phone_norm == phone_norm)
+            if phone_norm
+            else (Customer.phone == payload.phone),
             Customer.customer_id != customer_id,
             Customer.is_deleted == False,
         )
@@ -429,7 +456,11 @@ def update_customer(
     customer.email = payload.email
     customer.notes = payload.notes
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="رقم الهاتف مسجل بالفعل لعميل نشط آخر")
     db.refresh(customer)
     return customer
 
@@ -603,29 +634,162 @@ def permanent_delete_customer(
     return None
 
 
+class BulkArchivePayload(BaseModel):
+    # Spec body is {"ids": [...]}; `customer_ids` is accepted as an alias so
+    # callers following the bulk-restore / bulk-permanent spelling also work.
+    ids: Optional[list[int]] = None
+    customer_ids: Optional[list[int]] = None
+
+
+@router.post("/bulk-archive")
+def bulk_archive_customers(
+    payload: BulkArchivePayload,
+    request: Request = None,
+    db: Session = Depends(get_db),
+    # require_shift_operator is exactly cashier/manager/admin/owner —
+    # accountant and barber are deliberately excluded (unlike
+    # require_cashier_manager_owner, which also admits accountant).
+    current_user: User = Depends(require_shift_operator),
+):
+    """Bulk soft-archive customers, mirroring the single DELETE exactly:
+    is_deleted/deleted_at/deleted_by/archive_reason="bulk archive", member
+    accounts deactivated with a token_version bump, one commit for the
+    batch, then one bulk audit row (the bulk-permanent pattern). Missing
+    or already-deleted ids are reported as skipped, not errors."""
+    requested_ids = payload.ids if payload.ids is not None else payload.customer_ids
+    if not requested_ids:
+        raise HTTPException(status_code=400, detail="قائمة العملاء فارغة")
+
+    ordered_ids: list[int] = []
+    seen: set[int] = set()
+    for cid in requested_ids:
+        if cid not in seen:
+            seen.add(cid)
+            ordered_ids.append(cid)
+
+    customers_by_id = {
+        c.customer_id: c
+        for c in db.query(Customer)
+        .filter(Customer.customer_id.in_(ordered_ids))
+        .all()
+    }
+    accounts_by_customer = {}
+    if customers_by_id:
+        accounts_by_customer = {
+            a.customer_id: a
+            for a in db.query(MemberAccount)
+            .filter(MemberAccount.customer_id.in_(list(customers_by_id.keys())))
+            .all()
+        }
+
+    archived_ids: list[int] = []
+    skipped_ids: list[int] = []
+    for cid in ordered_ids:
+        customer = customers_by_id.get(cid)
+        if customer is None or customer.is_deleted:
+            skipped_ids.append(cid)
+            continue
+
+        customer.is_deleted = True
+        customer.deleted_at = func.now()
+        customer.deleted_by_user_id = current_user.id
+        customer.archive_reason = "bulk archive"
+
+        account = accounts_by_customer.get(cid)
+        if account is not None:
+            account.is_active = False
+            account.token_version = int(account.token_version or 0) + 1
+            db.add(account)
+
+        db.add(
+            ActivityLog(
+                user_id=current_user.id,
+                action="soft_delete",
+                entity_type="customer",
+                entity_id=customer.customer_id,
+                description=f"حذف ناعم للعميل: {customer.first_name} {customer.last_name} (رقم: {customer.phone}) - السبب: bulk archive",
+            )
+        )
+        if account is not None:
+            db.add(
+                ActivityLog(
+                    user_id=current_user.id,
+                    action="deactivate_member_account",
+                    entity_type="member_account",
+                    entity_id=customer.customer_id,
+                    description=f"تعطيل حساب العميل العام رقم {customer.customer_id} بسبب الأرشفة",
+                )
+            )
+
+        archived_ids.append(cid)
+
+    db.commit()
+    audit_log(
+        db, request, current_user,
+        action="bulk_archive_customers",
+        entity_type="customer",
+        description={
+            "archived_ids": archived_ids,
+            "skipped_ids": skipped_ids,
+            "archive_reason": "bulk archive",
+        },
+    )
+    return {
+        "archived_ids": archived_ids,
+        "archived_count": len(archived_ids),
+        "skipped_ids": skipped_ids,
+    }
+
+
 @router.post("/archive/bulk-restore", response_model=list[CustomerRead])
 def bulk_restore_customers(
     customer_ids: list[int] = Body(..., embed=True),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner),
+    # Undo path for bulk-archive: cashier/manager/admin/owner, not
+    # owner-only (single restore stays owner-only).
+    current_user: User = Depends(require_shift_operator),
 ):
-    """Bulk restore multiple archived customers. Owner only."""
+    """Bulk restore multiple archived customers. Cashier/manager/admin/owner."""
     if not customer_ids:
         raise HTTPException(status_code=400, detail="قائمة العملاء فارغة")
-    
+
     customers = db.query(Customer).filter(
         Customer.customer_id.in_(customer_ids),
         Customer.is_deleted == True
     ).all()
-    
+
     if not customers:
         raise HTTPException(status_code=404, detail="لا يوجد عملاء في الأرشيف بالمعرفات المحددة")
-    
+
+    accounts_by_customer = {
+        a.customer_id: a
+        for a in db.query(MemberAccount)
+        .filter(MemberAccount.customer_id.in_([c.customer_id for c in customers]))
+        .all()
+    }
+
     restored = []
     for customer in customers:
         customer.is_deleted = False
         customer.deleted_at = None
-        
+
+        # Align with single restore: bringing the customer back also brings
+        # back the public-booking login (with a fresh token_version).
+        account = accounts_by_customer.get(customer.customer_id)
+        if account is not None and not account.is_active:
+            account.is_active = True
+            account.token_version = int(account.token_version or 0) + 1
+            db.add(account)
+            db.add(
+                ActivityLog(
+                    user_id=current_user.id,
+                    action="activate_member_account",
+                    entity_type="member_account",
+                    entity_id=customer.customer_id,
+                    description=f"إعادة تفعيل حساب العميل العام رقم {customer.customer_id} بعد الاستعادة",
+                )
+            )
+
         log = ActivityLog(
             user_id=current_user.id,
             action="restore",
@@ -635,7 +799,7 @@ def bulk_restore_customers(
         )
         db.add(log)
         restored.append(customer)
-    
+
     db.commit()
     for c in restored:
         db.refresh(c)

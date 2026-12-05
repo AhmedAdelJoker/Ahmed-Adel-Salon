@@ -1,5 +1,6 @@
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
@@ -47,11 +48,14 @@ class UserBrief(BaseModel):
 
 class CashTransactionCreate(BaseModel):
     direction: str
-    amount: float
+    amount: Decimal
     payment_method: Optional[str] = "cash"
     notes: Optional[str] = None
     reference_no: Optional[str] = None
     recipient_name: Optional[str] = None
+    # Phase 0: client-generated key so a retried submit replays the
+    # original movement instead of booking a duplicate.
+    idempotency_key: Optional[str] = Field(default=None, max_length=100)
 
 
 class CashTransactionOut(BaseModel):
@@ -59,8 +63,8 @@ class CashTransactionOut(BaseModel):
     transaction_no: Optional[str] = None
     type: str
     direction: str
-    amount: float
-    balance_after: Optional[float] = None
+    amount: Decimal
+    balance_after: Optional[Decimal] = None
     payment_method: Optional[str] = None
     reference_type: Optional[str] = None
     reference_id: Optional[int] = None
@@ -72,6 +76,7 @@ class CashTransactionOut(BaseModel):
     # المنشئ — عالمي متوسط: الاسم والدور
     user_id: Optional[int] = None
     created_by_user_id: Optional[int] = None
+    shift_id: Optional[int] = None
     created_by_user: Optional[UserBrief] = None
     user: Optional[UserBrief] = None
     # تفاصيل أكثر عند الإنشاء (المستفيد/المرجع)
@@ -98,42 +103,42 @@ class AuditLogOut(BaseModel):
 
 
 class DashboardCoreSummary(BaseModel):
-    total_in: float
-    total_out: float
-    cash_balance: float
-    today_sales: float
-    today_expenses: float
-    today_net: float
+    total_in: Decimal
+    total_out: Decimal
+    cash_balance: Decimal
+    today_sales: Decimal
+    today_expenses: Decimal
+    today_net: Decimal
     # --- خزنة الكاش vs غير الكاش (تفصيل احترافي) ---
-    cash_in: float = 0
-    cash_out: float = 0
-    cash_balance_detail: float = 0
-    non_cash_in: float = 0
-    non_cash_out: float = 0
-    non_cash_balance: float = 0
-    cash_today_sales: float = 0
-    cash_today_expenses: float = 0
-    cash_today_net: float = 0
-    non_cash_today_sales: float = 0
-    non_cash_today_expenses: float = 0
-    non_cash_today_net: float = 0
+    cash_in: Decimal = Decimal("0")
+    cash_out: Decimal = Decimal("0")
+    cash_balance_detail: Decimal = Decimal("0")
+    non_cash_in: Decimal = Decimal("0")
+    non_cash_out: Decimal = Decimal("0")
+    non_cash_balance: Decimal = Decimal("0")
+    cash_today_sales: Decimal = Decimal("0")
+    cash_today_expenses: Decimal = Decimal("0")
+    cash_today_net: Decimal = Decimal("0")
+    non_cash_today_sales: Decimal = Decimal("0")
+    non_cash_today_expenses: Decimal = Decimal("0")
+    non_cash_today_net: Decimal = Decimal("0")
     # رصيد ورديات الكاشير المفتوحة (drawer)
-    drawer_balance: float = 0
+    drawer_balance: Decimal = Decimal("0")
     drawer_open_shifts: int = 0
     by_payment_method: dict = {}
     # المدة (يوم/أسبوع/شهر/سنة/مخصص) — حساب شخصي + تقرير حركة
     period_label: str = "الكل"
     period_start: Optional[str] = None
     period_end: Optional[str] = None
-    period_in: float = 0
-    period_out: float = 0
-    period_net: float = 0
-    period_cash_in: float = 0
-    period_cash_out: float = 0
-    period_cash_net: float = 0
-    period_non_cash_in: float = 0
-    period_non_cash_out: float = 0
-    period_non_cash_net: float = 0
+    period_in: Decimal = Decimal("0")
+    period_out: Decimal = Decimal("0")
+    period_net: Decimal = Decimal("0")
+    period_cash_in: Decimal = Decimal("0")
+    period_cash_out: Decimal = Decimal("0")
+    period_cash_net: Decimal = Decimal("0")
+    period_non_cash_in: Decimal = Decimal("0")
+    period_non_cash_out: Decimal = Decimal("0")
+    period_non_cash_net: Decimal = Decimal("0")
 
 
 

@@ -131,6 +131,7 @@ def seed_data(include_demo_data: bool = True):
         # ✅ Business settings
         if not db.query(BusinessSettings).first():
             settings = BusinessSettings(
+                id=1,
                 salon_name="Salon Pro",
                 currency="EGP",
                 shop_phone="01094693361",

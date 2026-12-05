@@ -135,12 +135,19 @@
     "subtotal": "Subtotal",
     "discount": "Discount",
     "discount_amount": "Discount amount",
+    "discount_reason": "Discount reason",
+    "discount_reason_placeholder": "Enter the reason for the discount (required when a discount is applied)",
+    "discount_reason_required": "A discount reason is required to complete the sale",
     "over_limit": "Discount exceeds your allowance ({{label}}) — issuing will be rejected unless a manager approves.",
     "loyalty": "Loyalty discount",
     "tax": "Tax ({{rate}}%)",
     "total": "Total",
     "cash_received": "Cash received",
-    "change": "Change"
+    "change": "Change",
+    "redeem_points": "Redeem points",
+    "available_points": "Available: {{count}} pts",
+    "redeem_max": "Max",
+    "redemption_discount": "Redemption discount"
   },
   "payments": {
     "cash": "Cash",
@@ -226,7 +233,8 @@
     "col_desc_expert": "Description / Expert",
     "discount_applied": "Discount applied",
     "allow_popup": "Please allow pop-ups so printing can open",
-    "preview_label": "Invoice preview"
+    "preview_label": "Invoice preview",
+    "points_redeemed": "Points redeemed ({{points}} pts)"
   },
   "print_errors": {
     "webusb_unsupported": "WebUSB is not supported in this browser. Use Chrome/Edge.",
@@ -381,6 +389,12 @@
     "title": "Discount exceeds the allowed limit",
     "description": "The invoice was rejected because the entered discount exceeds the allowed allowance ({{label}}). Adjust the discount and issue again, or request approval for the larger discount from the management screen.",
     "limit_fallback": "the limit set by the shop owner",
-    "retry_button": "Adjust discount and retry"
+    "retry_button": "Adjust discount and retry",
+    "high_total_title": "Manager approval required",
+    "high_total_description": "This invoice exceeds the owner's approval limit. Enter a manager or owner account to continue.",
+    "manager_username": "Manager username",
+    "manager_password": "Manager password",
+    "confirm": "Approve and continue",
+    "saved_hint": "Approval details saved. Press Complete sale again."
   }
 }

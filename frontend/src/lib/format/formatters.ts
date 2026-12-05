@@ -3,10 +3,11 @@ export function currency(value = 0, locale = "ar-EG", currencyCode = "EGP") {
     return new Intl.NumberFormat(locale, {
       style: "currency",
       currency: currencyCode,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
     }).format(Number(value || 0));
   } catch (err) {
-    return `${Number(value || 0).toFixed(2)} ${currencyCode}`;
+    return `${Number(value || 0).toFixed(0)} ${currencyCode}`;
   }
 }
 

@@ -13,12 +13,15 @@ export {
 export { useExpensesData } from "./hooks/useExpensesData";
 export { default as expenseService } from "./services/expenseService";
 export { ExpensesSummaryCards } from "./components/ExpensesSummaryCards";
+export { ExpensesAnalytics } from "./components/ExpensesAnalytics";
 export { ExpensesToolbar } from "./components/ExpensesToolbar";
 export { ExpenseFormSections } from "./components/ExpenseFormSections";
 export { ExpenseDetailsPanel } from "./components/ExpenseDetailsPanel";
 export { ExpensesPageHeader } from "./components/ExpensesPageHeader";
 export { ExpenseLedger } from "./components/ExpensesLedger";
 export { ExpenseApprovalsPanel } from "./components/ExpenseApprovalsPanel";
+export { ExpenseExportDialog } from "./components/ExpenseExportDialog";
+export type { ExpenseExportFormat } from "./components/ExpenseExportDialog";
 export {
   formatExpenseDay,
   printExpenseStatement,

@@ -1,7 +1,9 @@
 from sqlalchemy import (
+    CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -48,6 +50,18 @@ class InventoryLog(Base):
             "source_id",
             "product_id",
             name="uq_inventory_logs_source_product",
+        ),
+        # Declared here for create_all parity with c4d7e9f1a3b5.
+        Index("ix_inventory_logs_product_created", "product_id", "created_at"),
+        Index("ix_inventory_logs_created_at", "created_at"),
+        Index("ix_inventory_logs_type", "type"),
+        Index("ix_inventory_logs_product_id", "product_id"),
+        # The movement vocabulary every writer uses (session_service writes
+        # "auto_from_session"); anything else is a caller bug, caught here
+        # instead of silently skewing the add/remove counters.
+        CheckConstraint(
+            "type IN ('add', 'remove', 'adjust', 'auto_from_session')",
+            name="ck_inventory_logs_type",
         ),
     )
 

@@ -73,6 +73,9 @@ function InvoiceArchive() {
   const canManageArchive = ["OWNER", "ADMIN", "MANAGER"].includes(
     String(user?.role ?? "").toUpperCase(),
   );
+  const canReopenArchive = ["OWNER", "ADMIN"].includes(
+    String(user?.role ?? "").toUpperCase(),
+  );
 
   return (
     <PageShell contained>
@@ -212,6 +215,7 @@ function InvoiceArchive() {
                     closingMonth={closingMonth}
                     reopeningMonth={reopeningMonth}
                     canManage={canManageArchive}
+                    canReopen={canReopenArchive}
                     onToggleExpand={toggleExpand}
                     onLoadMore={loadMoreInvoices}
                     onConfirmClose={setConfirmClose}
@@ -260,7 +264,7 @@ function InvoiceArchive() {
         onCancelClose={() => setConfirmClose(null)}
         onCancelReopen={() => setConfirmReopen(null)}
         onConfirmClose={handleCloseMonth}
-        onConfirmReopen={handleReopenMonth}
+        onConfirmReopen={(key, reason) => handleReopenMonth(key, reason)}
       />
 
       <DeleteDraftDialog

@@ -7,7 +7,8 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { ContentPanel } from "@/components/shared/PremiumUI";
+import { TableCard } from "@/components/shared/TableCard";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -20,6 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { formatCurrency } from "@/lib/core/utils";
+import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 import type { TodayInvoice } from "@/features/cashier-dashboard/types";
 
 export function highlightText(
@@ -62,11 +64,13 @@ export function TodayInvoicesList({
   onPrint,
   onRequestAdjustment,
 }: TodayInvoicesListProps) {
+  const { pageRows, page, setPage, total } = usePagedRows(invoices, TABLE_PAGE_SIZE);
   return (
-    <ContentPanel className={undefined}
+    <TableCard
       title="إدارة مبيعات اليوم"
-      subtitle="متابعة وتعديل فواتير اليوم بشكل سريع"
-      actions={
+      description="متابعة وتعديل فواتير اليوم بشكل سريع"
+      count={invoices.length}
+      tools={
         <div className="flex items-center gap-2">
           <div className="relative">
             <Search
@@ -89,6 +93,22 @@ export function TodayInvoicesList({
             الأرشيف <ArrowRight size={14} className="me-2 rotate-180" />
           </Button>
         </div>
+      }
+      footer={
+        total > TABLE_PAGE_SIZE ? (
+          <div className="border-t border-line px-2 py-1">
+            <Pagination
+              paginator={createPaginationState({
+                page,
+                size: TABLE_PAGE_SIZE,
+                total,
+              })}
+              onPageChange={setPage}
+              showSizeChanger={false}
+              locale="ar"
+            />
+          </div>
+        ) : undefined
       }
     >
       <div className="overflow-x-auto max-h-[400px] overflow-y-auto">
@@ -114,7 +134,7 @@ export function TodayInvoicesList({
           </TableHeader>
           <TableBody>
             {invoices.length > 0 ? (
-              invoices.map((inv) => (
+              pageRows.map((inv) => (
                 <TableRow
                   key={inv.id}
                   className="hover:bg-sunken/50 transition-colors group"
@@ -188,6 +208,6 @@ export function TodayInvoicesList({
           </TableBody>
         </Table>
       </div>
-    </ContentPanel>
+    </TableCard>
   );
 }

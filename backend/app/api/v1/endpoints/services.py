@@ -15,6 +15,7 @@ from app.models.service_category import ServiceCategory
 from app.models.service_product import ServiceProduct
 from app.schemas.inventory import ServiceProductRead
 from app.schemas.service import ServiceCreate, ServiceRead, ServiceUpdate
+from app.services.activity_service import log_activity
 from app.utils.media import process_image_content, get_upload_path
 from app.core.upload_security import validate_image
 
@@ -199,6 +200,15 @@ def create_service(
     _sync_service_ingredients(db, service, payload.ingredients)
     db.commit()
     db.refresh(service)
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="CREATE_SERVICE",
+        entity_type="Service",
+        entity_id=service.id,
+        description="تم إنشاء خدمة",
+        new_values={"name": service.name, "price": float(service.price or 0)},
+    )
     service = (
         db.query(Service)
         .options(
@@ -223,6 +233,12 @@ def update_service(
         raise HTTPException(status_code=404, detail="الخدمة غير موجودة")
 
     category_id, category_name = _resolve_category(db, payload)
+    previous = {
+        "name": service.name,
+        "price": float(service.price or 0),
+        "duration_minutes": service.duration_minutes,
+        "is_active": service.is_active,
+    }
     service.name = payload.name
     service.name_ar = payload.name_ar
     service.name_en = payload.name_en
@@ -239,6 +255,21 @@ def update_service(
     db.add(service)
     db.commit()
     db.refresh(service)
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="UPDATE_SERVICE",
+        entity_type="Service",
+        entity_id=service.id,
+        description="تم تعديل الخدمة",
+        old_values=previous,
+        new_values={
+            "name": service.name,
+            "price": float(service.price or 0),
+            "duration_minutes": service.duration_minutes,
+            "is_active": service.is_active,
+        },
+    )
     service = (
         db.query(Service)
         .options(
@@ -261,6 +292,16 @@ def delete_service(
     if not service:
         raise HTTPException(status_code=404, detail="الخدمة غير موجودة")
 
+    deleted = {"id": service.id, "name": service.name, "price": float(service.price or 0)}
     db.delete(service)
     db.commit()
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="DELETE_SERVICE",
+        entity_type="Service",
+        entity_id=deleted["id"],
+        description="تم حذف خدمة",
+        old_values=deleted,
+    )
     return None

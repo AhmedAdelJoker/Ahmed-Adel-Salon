@@ -53,8 +53,17 @@ export default function CustomerCards({
                   transition={{ delay: 0 }}
                   key={customerId(customer) || index}
                   onClick={() => onOpenDetails(customer)}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${customerName(customer)}${customer.phone ? ` — ${customer.phone}` : ""}`}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onOpenDetails(customer);
+                    }
+                  }}
                   className={cn(
-                    "group flex flex-col rounded-2xl border border-line/60 bg-raised p-4 hover:border-accent/40 hover:shadow-premium transition-all cursor-pointer active:scale-[0.98]",
+                    "group flex flex-col rounded-2xl border border-line/60 bg-raised p-4 hover:border-accent/40 hover:shadow-premium transition-all cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
                     selectedIds.has(customerId(customer)) &&
                       "ring-2 ring-accent",
                   )}

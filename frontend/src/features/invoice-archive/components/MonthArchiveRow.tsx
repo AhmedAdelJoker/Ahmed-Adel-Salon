@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronLeft,
   CreditCard,
+  Clock,
   Eye,
   FileText,
   Loader2,
@@ -46,6 +47,7 @@ export interface MonthArchiveRowProps {
   closingMonth: string | null;
   reopeningMonth: string | null;
   canManage: boolean;
+  canReopen: boolean;
   onToggleExpand: (month: ArchiveMonth) => void;
   onLoadMore: (month: ArchiveMonth) => void;
   onConfirmClose: (month: ArchiveMonth) => void;
@@ -61,6 +63,15 @@ export interface MonthArchiveRowProps {
 export interface MonthInvoiceRowProps {
   invoice: MonthInvoice;
   onSelect: () => void;
+}
+
+function parseReopenDeadline(value: string | null | undefined) {
+  if (!value) return null;
+  const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)
+    ? value
+    : `${value.replace(" ", "T")}Z`;
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 export function MonthInvoiceRow({
@@ -141,6 +152,7 @@ export function MonthArchiveRow({
   closingMonth,
   reopeningMonth,
   canManage,
+  canReopen,
   onToggleExpand,
   onLoadMore,
   onConfirmClose,
@@ -158,6 +170,11 @@ export function MonthArchiveRow({
     perDay === 0 ? "0" : perDay < 1 ? "<1" : perDay.toFixed(1);
   const hasDrafts = month.draft_count > 0;
   const voidedCount = month.voided_count || 0;
+  const reopenDeadline = parseReopenDeadline(month.reopen_deadline);
+  const reopenWindowOpen =
+    month.reopen_allowed === true &&
+    reopenDeadline !== null &&
+    reopenDeadline.getTime() > Date.now();
 
   return (
     <motion.div
@@ -177,7 +194,10 @@ export function MonthArchiveRow({
         onClick={() => onToggleExpand(month)}
         aria-expanded={isExpanded}
         aria-controls={`archive-month-panel-${month.key}`}
-        className="group w-full p-4 text-right transition-colors hover:bg-sunken/30 sm:p-5"
+        aria-describedby={
+          month.is_locked ? `archive-reopen-state-${month.key}` : undefined
+        }
+        className="group w-full p-4 pb-0 text-right transition-colors hover:bg-sunken/30 sm:p-5 sm:pb-0"
       >
         <div className="flex items-start gap-3">
           <div
@@ -232,12 +252,16 @@ export function MonthArchiveRow({
             )}
           />
         </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <MonthLockChip month={month} />
-          <ChangePill value={month.change_percent} />
-        </div>
       </button>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 px-4 pb-4 sm:px-5 sm:pb-5">
+        <MonthLockChip
+          month={month}
+          reopenDeadline={reopenDeadline}
+          reopenWindowOpen={reopenWindowOpen}
+        />
+        <ChangePill value={month.change_percent} />
+      </div>
 
       {isExpanded && (
         <motion.div
@@ -410,28 +434,40 @@ export function MonthArchiveRow({
                         </span>
                       )}
                       {month.is_locked ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          className="h-8 rounded-lg bg-blue-600 px-3 text-[10px] font-black hover:bg-blue-700"
-                          disabled={reopeningMonth === month.key}
-                          onClick={() => onConfirmReopen(month)}
-                        >
-                          {reopeningMonth === month.key ? (
-                            <Loader2 className="ms-1.5 h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Unlock size={11} className="ms-1.5" />
-                          )}
-                          إعادة فتح الشهر
-                        </Button>
+                        canReopen ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-11 rounded-xl bg-accent px-4 text-[11px] font-black text-primary-foreground hover:bg-accent-strong"
+                            disabled={
+                              !reopenWindowOpen || reopeningMonth === month.key
+                            }
+                            aria-describedby={`archive-reopen-state-${month.key}`}
+                            onClick={() => onConfirmReopen(month)}
+                            title={
+                              reopenWindowOpen
+                                ? "إعادة فتح الشهر خلال المهلة المسموحة"
+                                : "انتهت مهلة إعادة فتح الشهر"
+                            }
+                          >
+                            {reopeningMonth === month.key ? (
+                              <Loader2 className="ms-1.5 h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Unlock size={11} className="ms-1.5" />
+                            )}
+                            إعادة فتح الشهر
+                          </Button>
+                        ) : (
+                          <span className="text-[9px] font-bold text-content-secondary">
+                            إعادة فتح الشهر متاحة للمالك أو المدير العام فقط
+                          </span>
+                        )
                       ) : (
                         <Button
                           type="button"
                           size="sm"
-                          className="h-8 rounded-lg bg-warning px-3 text-[10px] font-black hover:bg-warning"
-                          disabled={
-                            closingMonth === month.key || hasDrafts
-                          }
+                          className="h-11 rounded-xl bg-warning px-4 text-[11px] font-black hover:bg-warning"
+                          disabled={closingMonth === month.key || hasDrafts}
                           onClick={() => onConfirmClose(month)}
                           title={
                             hasDrafts
@@ -450,7 +486,9 @@ export function MonthArchiveRow({
                     </div>
                   ) : (
                     <span className="text-[9px] font-bold text-content-secondary">
-                      قفل الشهر متاح للمدير أو المالك فقط
+                      {month.is_locked
+                        ? "إعادة فتح الشهر متاحة للمالك أو المدير العام فقط"
+                        : "قفل الشهر متاح للمدير أو المالك فقط"}
                     </span>
                   )}
                 </div>
@@ -541,19 +579,56 @@ function DraftRow({
   );
 }
 
-function MonthLockChip({ month }: { month: ArchiveMonth }) {
+function MonthLockChip({
+  month,
+  reopenDeadline,
+  reopenWindowOpen,
+}: {
+  month: ArchiveMonth;
+  reopenDeadline: Date | null;
+  reopenWindowOpen: boolean;
+}) {
   if (month.is_locked) {
     const locked = month.locked_at ? formatDateParts(month.locked_at) : null;
+    const deadline = reopenDeadline
+      ? formatDateParts(reopenDeadline.toISOString())
+      : null;
     return (
-      <span className="inline-flex items-center gap-1 rounded-lg bg-warning px-2 py-1 text-[9px] font-black text-warning">
-        <Lock size={10} />
-        مقفل{locked ? ` منذ ${locked.date}` : ""}
-      </span>
+      <>
+        <span className="inline-flex items-center gap-1 rounded-lg bg-warning px-2 py-1 text-[9px] font-black text-warning">
+          <Lock size={10} aria-hidden="true" />
+          مقفل{locked ? ` منذ ${locked.date}` : ""}
+        </span>
+        <span
+          id={`archive-reopen-state-${month.key}`}
+          role={!reopenWindowOpen ? "status" : undefined}
+          className={cn(
+            "inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg px-2 py-1 text-[9px] font-black",
+            reopenWindowOpen
+              ? "bg-accent-soft text-accent"
+              : "bg-danger-soft text-danger",
+          )}
+        >
+          <Clock size={10} aria-hidden="true" />
+          {deadline ? (
+            <>
+              {reopenWindowOpen
+                ? "إعادة الفتح حتى"
+                : "انتهت مهلة إعادة الفتح —"}{" "}
+              <time dateTime={reopenDeadline?.toISOString()}>
+                {deadline.full}
+              </time>
+            </>
+          ) : (
+            "مهلة إعادة الفتح غير متاحة"
+          )}
+        </span>
+      </>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 rounded-lg bg-sunken px-2 py-1 text-[9px] font-black text-content-secondary">
-      <Unlock size={10} />
+      <Unlock size={10} aria-hidden="true" />
       قابل للتعديل
     </span>
   );

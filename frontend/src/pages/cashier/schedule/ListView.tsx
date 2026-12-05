@@ -2,7 +2,7 @@ import { memo, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Clock3 } from "lucide-react";
 import { cn, formatTime12h } from "@/lib/core/utils";
-import { getStatusConfig, getAppointmentDuration } from "@/pages/cashier/schedule/scheduleUtils";
+import { getStatusConfig, getStatusLabel, getAppointmentDuration } from "@/pages/cashier/schedule/scheduleUtils";
 import { Badge } from "@/components/ui/badge";
 import { CalendarDays, Phone, Scissors } from "lucide-react";
 
@@ -167,7 +167,7 @@ const ListView = memo(function ListView({
                       status.bg,
                     )}
                   >
-                    {status.label}
+                    {getStatusLabel(appt.status)}
                   </Badge>
                 </div>
               </button>

@@ -2,9 +2,8 @@
  * Reception feature barrel.
  */
 export { COLUMNS } from "@/features/reception/constants";
-export { formatWait, getWaitMinutes } from "@/features/reception/utils/wait";
+export { getWaitMinutes } from "@/features/reception/utils/wait";
 export { useReceptionBoard } from "@/features/reception/hooks/useReceptionBoard";
-export { default as KpiCard } from "@/features/reception/components/KpiCard";
 export { default as BoardColumn } from "@/features/reception/components/BoardColumn";
 export { default as AppointmentCard } from "@/features/reception/components/AppointmentCard";
 export { default as DoneCard } from "@/features/reception/components/DoneCard";

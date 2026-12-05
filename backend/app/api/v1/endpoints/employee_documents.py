@@ -22,6 +22,7 @@ from app.core.upload_security import (
     sanitize_filename,
     validate_image_or_pdf,
 )
+from app.core.clock import utc_now_naive
 from app.core.rbac import can_access
 from app.db.session import get_db
 from app.models.employee import Employee
@@ -76,7 +77,9 @@ def get_expiring_documents(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_manage_employees),
 ):
-    now = datetime.now()
+    # expiry_date is stored naive (UTC convention); datetime.now() is server-
+    # local and shifted the warning window by the host offset on non-UTC hosts.
+    now = utc_now_naive()
     threshold = now + timedelta(days=days)
     docs = (
         db.query(EmployeeDocument)

@@ -218,6 +218,55 @@ def send_due_reminders():
             db.close()
 
 
+def scheduled_approval_sla_escalation():
+    """Remind reviewers about approval requests pending beyond the SLA.
+
+    Runs daily; the service dedupes per reviewer within 20h so a restart
+    cannot double-notify. One digest per reviewer who can act on the items.
+    """
+    with job_lock("approval_sla_escalation", ttl_seconds=1800) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from app.services.approval_sla_service import escalate_stale_approvals
+
+            result = escalate_stale_approvals(db)
+            if result["notified"]:
+                logger.info(
+                    "[Scheduler] Escalated %d stale approval(s) to %d reviewer(s).",
+                    result["stale"],
+                    result["notified"],
+                )
+        except Exception:
+            logger.exception("[Scheduler] Approval SLA escalation failed")
+        finally:
+            db.close()
+
+
+def scheduled_expiry_reminders():
+    """Remind management about contracts/documents expiring within 30 days."""
+    with job_lock("expiry_reminders", ttl_seconds=1800) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from app.services.expiry_reminders_service import send_expiry_reminders
+
+            result = send_expiry_reminders(db)
+            if result["notified"]:
+                logger.info(
+                    "[Scheduler] Expiry reminders: %d contract(s), %d document(s) -> %d reviewer(s).",
+                    result["contracts"],
+                    result["documents"],
+                    result["notified"],
+                )
+        except Exception:
+            logger.exception("[Scheduler] Expiry reminders failed")
+        finally:
+            db.close()
+
+
 def _register_jobs() -> None:
     """Declares the schedule. Split from `start_scheduler` so the job table can
     be inspected in tests without starting a thread pool."""
@@ -249,6 +298,26 @@ def _register_jobs() -> None:
         coalesce=True,
         misfire_grace_time=60,
         id="cleanup_scheduled_pdfs",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        scheduled_approval_sla_escalation,
+        "interval",
+        hours=24,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+        id="approval_sla_escalation",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        scheduled_expiry_reminders,
+        "interval",
+        hours=24,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+        id="expiry_reminders",
         replace_existing=True,
     )
     # Send WhatsApp appointment reminders every 15 minutes.
@@ -339,6 +408,8 @@ app.add_middleware(
         "X-Export-Empty",
         "X-Export-Filename",
         "X-Total-Count",
+        "X-Page",
+        "X-Page-Size",
         "X-2FA-Required",
     ],
 )

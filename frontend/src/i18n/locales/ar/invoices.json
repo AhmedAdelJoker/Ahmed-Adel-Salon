@@ -37,6 +37,7 @@
   "toolbar": {
     "presetToday": "اليوم",
     "presetWeek": "الأسبوع",
+    "presetLast30": "آخر ٣٠ يومًا",
     "presetMonth": "الشهر",
     "presetLastMonth": "الشهر الماضي",
     "customRange": "فترة مخصصة",

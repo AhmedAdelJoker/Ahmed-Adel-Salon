@@ -138,7 +138,7 @@ describe("i18n", () => {
     // resource bundle, and every lookup silently falls through to the default.
     const entry = readFileSync(join(__dirname, "..", "i18n", "index.ts"), "utf8");
     const registered = new Set(
-      [...entry.matchAll(/(\w+):\s*\w+(?:Common|Appearance|POS|Reception|Bookings|Schedule|Owner|Customers|Routes|Invoices)\b/g)].map((m) => m[1]),
+      [...entry.matchAll(/(\w+):\s*\w+(?:Common|Appearance|POS|Reception|Bookings|Schedule|Owner|Customers|Routes|Invoices|Daily)\b/g)].map((m) => m[1]),
     );
     const unregistered = [...new Set(Object.keys(readLocale("ar")))].filter(
       (ns) => !registered.has(ns),
@@ -160,6 +160,52 @@ describe("i18n", () => {
     }
 
     expect(leaks).toEqual([]);
+  });
+
+  it("resolves every literal key used by the finance pages", () => {
+    // Phase 0 regression guard: the expenses analytics tab and export
+    // dialog shipped with 43 keys that existed in neither locale, so
+    // users saw raw `expenses.export` strings. Parity checks above only
+    // compare ar against en — they cannot see a key missing from both.
+    // Every literal t("...") in the five finance pages' code must
+    // resolve in the owner namespace (all of them translate via
+    // useTranslation("owner")).
+    const SRC = join(__dirname, "..");
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) return walk(full);
+        return /\.(ts|tsx)$/.test(entry.name) ? [full] : [];
+      });
+
+    const financeFiles = [
+      ...walk(join(SRC, "features", "cashbox")),
+      ...walk(join(SRC, "features", "expenses")),
+      ...walk(join(SRC, "features", "financial-reports")),
+      ...["Cashbox.tsx", "CashboxSettlement.tsx", "FinancialReports.tsx", "Expenses.tsx", "ExpensesArchive.tsx"].map(
+        (file) => join(SRC, "pages", "owner", file),
+      ),
+    ];
+
+    const defined = new Set(flatten(readLocale("ar").owner ?? {}));
+    const used = new Map<string, string>();
+    for (const file of financeFiles) {
+      const source = readFileSync(file, "utf8");
+      for (const match of source.matchAll(/\bt\("([a-zA-Z0-9_.]+)"/g)) {
+        const key = match[1];
+        // A trailing dot is a concatenated prefix (`t("finRep.sched." + x)`)
+        // whose suffixes are literal keys elsewhere in the same file.
+        if (key.includes(".") && !key.endsWith(".")) used.set(key, file);
+      }
+    }
+
+    const missing = [...used.entries()]
+      // A trailing dot means the literal is a dynamic prefix
+      // (`t("finRep.sched." + kind)`), not a key — its suffixed forms are
+      // checked wherever they appear as full literals.
+      .filter(([key]) => !defined.has(key) && !key.endsWith("."))
+      .map(([key, file]) => `${key} (${file.split(/[\\/]/).slice(-2).join("/")})`);
+    expect(missing).toEqual([]);
   });
 
   it("does not leave English inside the Arabic locale", () => {

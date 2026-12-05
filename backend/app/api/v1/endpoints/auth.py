@@ -47,6 +47,27 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
+def _security_settings(db: Session) -> dict:
+    """DB-backed security policies, sanitized; defaults if the read fails.
+
+    Auth must never fail open *or* closed because a settings read hiccuped:
+    the sanitized defaults keep login working with the conservative values.
+    """
+    try:
+        from app.services.runtime_settings_service import get_security_settings
+
+        return get_security_settings(db)
+    except Exception:
+        logger.exception("security settings read failed; using defaults")
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        from app.services.runtime_settings_service import SECURITY_SETTINGS_DEFAULTS
+
+        return dict(SECURITY_SETTINGS_DEFAULTS)
+
+
 @router.get("/me", response_model=ProfileRead)
 def get_me(current_user: User = Depends(get_current_active_user)):
     """
@@ -89,8 +110,6 @@ def change_password(
     current_user: User = Depends(get_current_active_user),
 ):
     from app.core.security import verify_password, get_password_hash, validate_password_strength
-    from app.services.runtime_settings_service import get_runtime_settings
-    from app.api.v1.endpoints.security_settings import DEFAULT_SECURITY_SETTINGS
 
     if not verify_password(payload.current_password, current_user.hashed_password):
         audit_log(
@@ -104,7 +123,7 @@ def change_password(
             detail="كلمة المرور الحالية غير صحيحة",
         )
     # Enforce strong passwords if enabled
-    sec_settings = get_runtime_settings("security_settings", DEFAULT_SECURITY_SETTINGS)
+    sec_settings = _security_settings(db)
     if sec_settings.get("enforceStrongPasswords", True):
         try:
             validate_password_strength(payload.new_password)
@@ -189,7 +208,15 @@ def refresh_token(
         )
 
     ver = token_version_of(user)
-    new_access = create_access_token(subject=user.username, extra_claims={"ver": ver})
+    _refresh_minutes = int(
+        _security_settings(db).get("sessionTimeoutMinutes")
+        or settings.ACCESS_TOKEN_EXPIRE_MINUTES
+    )
+    new_access = create_access_token(
+        subject=user.username,
+        expires_delta=timedelta(minutes=_refresh_minutes),
+        extra_claims={"ver": ver},
+    )
     new_refresh = create_refresh_token(subject=user.username, extra_claims={"ver": ver})
 
     # Refresh rotation: the presented refresh token is single-use.
@@ -426,7 +453,10 @@ def login(
 ):
     # Phase 3: account lockout by username + IP.
     # The check is per-identifier so a single user can't lock out everyone.
-    lockout = get_lockout()
+    # The threshold comes from the owner's security policies (DB-backed);
+    # fall back to the config default when the read fails.
+    _sec = _security_settings(db)
+    lockout = get_lockout(threshold=_sec.get("maxFailedLoginAttempts"))
     # Resolved through the proxy-trust policy rather than read straight off
     # `request.client`. Behind a reverse proxy the socket peer is the proxy
     # itself, so every visitor would share one "ip:" identity — and five failed
@@ -619,9 +649,10 @@ def login(
         description={"username": form_data.username},
     )
 
+    _session_minutes = int(_sec.get("sessionTimeoutMinutes") or settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
         subject=user.username,
-        expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+        expires_delta=timedelta(minutes=_session_minutes),
         extra_claims={"ver": token_version_of(user)},
     )
     refresh_token_value = create_refresh_token(
@@ -636,7 +667,7 @@ def login(
         "access_token": access_token,
         "refresh_token": refresh_token_value,
         "token_type": "bearer",
-        "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        "expires_in": _session_minutes * 60,
         # Set only for a privileged account still inside its grace period. The
         # session is fully usable; this is the client being told to prompt before
         # the prompt becomes a block. Null for everyone else, so the frontend

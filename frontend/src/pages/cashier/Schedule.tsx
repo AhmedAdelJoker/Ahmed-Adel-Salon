@@ -3,15 +3,17 @@ import {
   DragOverlay,
   closestCorners,
 } from "@dnd-kit/core";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { PageShell } from "@/components/shared/PageShell";
+import InlineNotice from "@/components/shared/InlineNotice";
 import { cn } from "@/lib/core/utils";
 
 import Toolbar from "@/pages/cashier/schedule/Toolbar";
+import { slotLabelToTime24 } from "@/pages/cashier/schedule/scheduleUtils";
 import ScheduleStatsBar from "@/pages/cashier/schedule/ScheduleStatsBar";
 import DayBoard from "@/pages/cashier/schedule/DayBoard";
 import WeekBoard from "@/pages/cashier/schedule/WeekBoard";
@@ -19,7 +21,6 @@ import ListView from "@/pages/cashier/schedule/ListView";
 import ScheduleModal from "@/pages/cashier/schedule/ScheduleModal";
 import AgendaPanel from "@/pages/cashier/schedule/AgendaPanel";
 import { ContentPanel, PageHeader } from "@/components/shared/PremiumUI";
-import { AnimatePresence } from "framer-motion";
 import { CalendarDays } from "lucide-react";
 
 import {
@@ -29,7 +30,16 @@ import {
   ScheduleDragPreview,
 } from "@/features/schedule";
 
-function SchedulePage() {
+// Same transition for every view; vertical (direction-agnostic) rather than
+// horizontal so it never reverses in Arabic/RTL.
+const VIEW_MOTION = {
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -8 },
+  transition: { duration: 0.22, ease: [0.16, 1, 0.3, 1] as const },
+};
+
+function SchedulePage({ embedded = false }: { embedded?: boolean }) {
   const navigate = useNavigate();
   const { t } = useTranslation("schedule");
   const {
@@ -38,6 +48,7 @@ function SchedulePage() {
     appointments,
     barbers,
     loading,
+    loadError,
     search,
     setSearch,
     statusFilter,
@@ -70,32 +81,64 @@ function SchedulePage() {
     isConnected,
   } = useSchedule();
 
+  // Create-at-slot: clicking (or Enter on) an empty slot opens the unified
+  // appointments create dialog prefilled with that date/barber/time.
+  const handleCreateAtSlot = (barberId: string | number, slot: string) => {
+    navigate("/appointments?view=list", {
+      state: {
+        createAtSlot: {
+          date: selectedDate,
+          barberId,
+          time: slotLabelToTime24(slot),
+        },
+      },
+    });
+  };
+
   return (
     <PageShell className="relative">
-      <PageHeader className={undefined}
-        title={t("page.title")}
-        subtitle={t("page.subtitle")}
-        badge={t("page.badge")}
-        icon={CalendarDays}
-        actions={
-          <ScheduleHeaderActions
-            onBackToBookings={() => navigate("/bookings")}
-            onNewBooking={() =>
-              navigate("/bookings", {
-                state: {
-                  date: selectedDate,
-                  barberId: barberFilter === "all" ? undefined : barberFilter,
-                },
-              })
-            }
-          />
-        }
-      />
+      {!embedded && (
+        <PageHeader
+          title={t("page.title")}
+          subtitle={t("page.subtitle")}
+          icon={CalendarDays}
+          actions={
+            <ScheduleHeaderActions
+              onBackToBookings={() => navigate("/appointments?view=list")}
+              onNewBooking={() =>
+                navigate("/appointments?view=list", {
+                  state: {
+                    createAtSlot: {
+                      date: selectedDate,
+                      barberId: barberFilter === "all" ? undefined : barberFilter,
+                    },
+                  },
+                })
+              }
+            />
+          }
+        />
+      )}
 
       <ScheduleStatsBar stats={stats} />
 
-      <ContentPanel noPadding title={undefined} subtitle={undefined} actions={undefined} className={undefined}>
-        <div className="p-6">
+      {loadError && !loading && (
+        <InlineNotice tone="error">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="min-w-0 text-xs font-bold">{loadError}</span>
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              className="inline-flex h-9 shrink-0 items-center rounded-lg border border-danger/30 bg-raised px-3 text-[11px] font-black text-danger transition-colors hover:bg-danger/10"
+            >
+              {t("toasts.retry")}
+            </button>
+          </div>
+        </InlineNotice>
+      )}
+
+      <ContentPanel noPadding className="overflow-hidden">
+        <div className="p-4 sm:p-5">
           <Toolbar
             search={search}
             setSearch={setSearch}
@@ -129,7 +172,7 @@ function SchedulePage() {
         onDragEnd={handleDragEnd}
         onDragCancel={handleDragCancel}
       >
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
           <ContentPanel
             title={t("contentPanel.title")}
             subtitle={
@@ -139,57 +182,59 @@ function SchedulePage() {
                   ? t("contentPanel.subtitleWeek")
                   : t("contentPanel.subtitleList")
             }
+            noPadding
             className={cn("min-w-0")}
-           actions={undefined}>
-            <AnimatePresence>
-              {loading ? (
-                <ScheduleLoadingSkeleton />
-              ) : (
-                <motion.div
-                  key={`${viewMode}-${selectedDate}-${range}`}
-                  initial={{ opacity: 0, x: -15 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 15 }}
-                  transition={{ duration: 0.35, ease: "easeOut" }}
-                >
-                  {viewMode === "day" && (
-                    <DayBoard
-                      slots={rangeConfig.slots}
-                      barbers={barbersWithAppointments}
-                      operatingHours={rangeConfig}
-                      onDrop={() => {}}
-                      draggingId={draggingId}
-                      isDraggingAny={!!draggingId}
-                      onOpenDetails={setSelectedAppointment}
-                    />
-                  )}
-                  {viewMode === "week" && (
-                    <WeekBoard
-                      appointments={filteredAppointments}
-                      selectedDate={selectedDate}
-                      onOpenDetails={setSelectedAppointment}
-                    />
-                  )}
-                  {viewMode === "list" && (
-                    <ListView
-                      appointments={filteredAppointments}
-                      selectedDate={selectedDate}
-                      onOpenDetails={setSelectedAppointment}
-                    />
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
+          >
+            <div className="p-3 sm:p-4">
+              <AnimatePresence mode="wait">
+                {loading ? (
+                  <motion.div key="loading" {...VIEW_MOTION}>
+                    <ScheduleLoadingSkeleton />
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={`${viewMode}-${selectedDate}-${range}`}
+                    {...VIEW_MOTION}
+                  >
+                    {viewMode === "day" && (
+                      <DayBoard
+                        slots={rangeConfig.slots}
+                        barbers={barbersWithAppointments}
+                        operatingHours={rangeConfig}
+                        onDrop={handleCreateAtSlot}
+                        draggingId={draggingId}
+                        isDraggingAny={!!draggingId}
+                        onOpenDetails={setSelectedAppointment}
+                      />
+                    )}
+                    {viewMode === "week" && (
+                      <WeekBoard
+                        appointments={filteredAppointments}
+                        selectedDate={selectedDate}
+                        onOpenDetails={setSelectedAppointment}
+                      />
+                    )}
+                    {viewMode === "list" && (
+                      <ListView
+                        appointments={filteredAppointments}
+                        selectedDate={selectedDate}
+                        onOpenDetails={setSelectedAppointment}
+                      />
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </ContentPanel>
 
           {sidebarOpen && (
             <AnimatePresence>
               <motion.div
                 key="sidebar"
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                transition={{ duration: 0.25 }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
                 className="min-w-0"
               >
                 <AgendaPanel
@@ -235,10 +280,10 @@ function SchedulePage() {
   );
 }
 
-export default function SchedulePageSafe() {
+export default function SchedulePageSafe({ embedded = false }: { embedded?: boolean }) {
   return (
     <ErrorBoundary>
-      <SchedulePage />
+      <SchedulePage embedded={embedded} />
     </ErrorBoundary>
   );
 }

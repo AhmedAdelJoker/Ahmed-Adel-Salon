@@ -1,5 +1,6 @@
 import { FileDown, FileText, Printer, Receipt, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn, formatCurrency } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
 import { dayKeyOf, expenseCatLabelFor, paymentLabel, shortLabel } from "@/features/financial-reports/utils";
@@ -77,10 +78,10 @@ export function DrilldownPanel({
     <section className="overflow-hidden rounded-2xl border border-line/70 bg-raised shadow-soft">
       <header className="flex items-center justify-between gap-4 border-b border-line/60 px-4 py-4 sm:px-6">
         <div className="min-w-0">
-          <h3 className="text-base font-bold text-content truncate">{title}</h3>
-          <p className="mt-0.5 text-label-sm font-medium text-content-secondary">{subtitle}</p>
+          <DialogTitle className="truncate text-base font-bold text-content">{title}</DialogTitle>
+          <DialogDescription className="mt-0.5 text-label-sm font-medium text-content-secondary">{subtitle}</DialogDescription>
         </div>
-        <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl shrink-0" onClick={onClose} aria-label={t("finFeat.drill.close")}>
+        <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 rounded-xl" onClick={onClose} aria-label={t("finFeat.drill.close")}>
           <X size={18} />
         </Button>
       </header>
@@ -95,10 +96,10 @@ export function DrilldownPanel({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 print:hidden">
-              <Button onClick={onExportDay} variant="outline" size="sm" className="gap-2 rounded-xl text-label-sm font-bold" disabled={dayInvoices.length === 0 && dayExpenses.length === 0}>
+              <Button onClick={onExportDay} variant="outline" size="sm" className="h-11 gap-2 rounded-xl text-label-sm font-bold" disabled={dayInvoices.length === 0 && dayExpenses.length === 0}>
                 <FileDown size={14} /> {t("finFeat.drill.exportDay")}
               </Button>
-              <Button onClick={onPrint} variant="ghost" size="sm" className="gap-2 rounded-xl text-label-sm font-bold">
+              <Button onClick={onPrint} variant="ghost" size="sm" className="h-11 gap-2 rounded-xl text-label-sm font-bold">
                 <Printer size={14} /> {t("finFeat.drill.print")}
               </Button>
             </div>
@@ -172,8 +173,8 @@ export function DrilldownPanel({
                     <Receipt size={14} className="text-danger" aria-hidden />
                     {t("finFeat.drill.categoryMovementsSection", { count: categoryMovements.length })}
                   </h4>
-                  <Button onClick={onExportCategory} variant="outline" size="sm" className="gap-2 rounded-xl text-label-sm font-bold print:hidden">
-                    <FileDown size={14} /> {t("finFeat.drill.exportExcel")}
+                  <Button onClick={onExportCategory} variant="outline" size="sm" className="h-11 gap-2 rounded-xl text-label-sm font-bold print:hidden">
+                    <FileDown size={14} /> {t("finFeat.drill.exportCsv")}
                   </Button>
                 </div>
                 <div className="max-h-[260px] space-y-1.5 overflow-y-auto rounded-xl border border-line/60 bg-sunken/30 p-2">
@@ -210,8 +211,8 @@ export function DrilldownPanel({
                 <FileText size={14} className="text-success" aria-hidden />
                 {t("finFeat.drill.paymentInvoicesSection", { name: paymentLabel(selectedPayment.name, t), count: paymentInvoices.length })}
               </h4>
-              <Button onClick={onExportPayment} variant="outline" size="sm" className="gap-2 rounded-xl text-label-sm font-bold print:hidden" disabled={paymentInvoices.length === 0}>
-                <FileDown size={14} /> {t("finFeat.drill.exportExcel")}
+              <Button onClick={onExportPayment} variant="outline" size="sm" className="h-11 gap-2 rounded-xl text-label-sm font-bold print:hidden" disabled={paymentInvoices.length === 0}>
+                <FileDown size={14} /> {t("finFeat.drill.exportCsv")}
               </Button>
             </div>
             {paymentInvoices.length > 0 ? (

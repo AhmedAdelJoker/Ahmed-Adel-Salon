@@ -761,6 +761,10 @@ export function CashflowTab({
 
 
 
+                    aria-label={`${p.label}: ${formatCurrency(p.value)}`}
+
+
+
                     onClick={() => {
 
 
@@ -897,7 +901,7 @@ export function CashflowTab({
 
 
 
-                "flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-end transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                "flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border p-3 text-end transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
 
 
 

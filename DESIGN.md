@@ -339,7 +339,17 @@ Every page uses `<PageShell>` with optional `<PageHeader>` containing:
 
 ---
 
-## 15) Known Issues & Gaps
+## 15) Cashbox Surface (Shade Card)
+
+- **Direction**: "Shade card" vault — neutral zone ramp, hairline rules, one accent for active month/state, tabular mono figures. No hero-metric-plus-tiles, no decorative glow/glass.
+- **Hierarchy**: filter toolbar → vault zone ramp (opening/in/out/closing) → monthly statement (stepped shade rail, translucent approved-vs-live comparison sheet, approval panel, daily swatch, type/method legends) → 7-day flow/insights → full-width ledger toolbar + append-only journal.
+- **Comparison sheet**: translucent by function only; frozen approved snapshot overlays live figures; variance is cross-hatched/warning-marked.
+- **Ledger**: one full-width toolbar above the table (period, direction, payment, type, search, count, clear). No side filter panel. Journal is append-only.
+- **Files**: `frontend/src/pages/owner/Cashbox.tsx`, `frontend/src/features/cashbox/components/*`, `frontend/src/features/cashbox/styles/cashbox-mockup.css`, `.impeccable/surfaces/frontend-src-pages-owner-cashbox-tsx.md`.
+
+---
+
+## 16) Known Issues & Gaps
 
 1. **i18n not complete**: Only `bookings` and `schedule` namespaces are fully translated. `pos`, `reception` are partially done. `customers`, `owner/*`, `manager/*` pages still have hardcoded Arabic.
 2. **Two design generations coexist**: v1 (`primary`, `soft`, `main`, `muted`) and v2 (`accent`, `canvas`, `content`, `line`) — 365 files still use v1 names.
@@ -351,7 +361,7 @@ Every page uses `<PageShell>` with optional `<PageHeader>` containing:
 
 ---
 
-## 16) File Locations
+## 17) File Locations
 
 | Concern | Location |
 |---------|----------|

@@ -4,9 +4,17 @@ import { normalizeListResponse, normalizeItemResponse } from "@/services/apiAdap
 const expenseService = {
   list: (params) =>
     api.get("/expenses", { params }).then(normalizeListResponse),
+  creators: () => api.get("/expenses/creators").then(normalizeListResponse),
+  analytics: (params) =>
+    api.get("/expenses/analytics", { params }).then(normalizeItemResponse),
   summary: () => api.get("/expenses/summary").then(normalizeItemResponse),
-  archive: (params) =>
-    api.get("/expenses/archive", { params }).then(normalizeListResponse),
+  archive: async (params) => {
+    const response = await api.get("/expenses/archive", { params });
+    return {
+      ...normalizeListResponse(response),
+      total_amount: Number(response.data?.total_amount ?? 0),
+    };
+  },
   create: (payload) =>
     api.post("/expenses", payload).then(normalizeItemResponse),
   update: (id, payload) =>

@@ -8,6 +8,8 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import api from "@/services/api";
 import {
   EmployeeTable,
@@ -27,6 +29,17 @@ vi.mock("@/context/UIContext", () => ({
  * the roster down with it, and a strip whose labels read like attendance when
  * they are account states.
  */
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider
+    client={
+      new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      })
+    }
+  >
+    {children}
+  </QueryClientProvider>
+);
 describe("useHrData keeps the roster when secondary requests fail", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -53,7 +66,7 @@ describe("useHrData keeps the roster when secondary requests fail", () => {
       return Promise.resolve({ data: [] });
     });
 
-    const { result } = renderHook(() => useHrData());
+    const { result } = renderHook(() => useHrData(), { wrapper });
     await waitFor(() => expect(result.current.isInitialLoading).toBe(false));
 
     expect(result.current.loadError).toBe(false);
@@ -66,7 +79,7 @@ describe("useHrData keeps the roster when secondary requests fail", () => {
   it("marks the list as failed when the roster itself is unreachable", async () => {
     api.get = vi.fn().mockRejectedValue(new Error("offline"));
 
-    const { result } = renderHook(() => useHrData());
+    const { result } = renderHook(() => useHrData(), { wrapper });
     await waitFor(() => expect(result.current.isInitialLoading).toBe(false));
 
     expect(result.current.loadError).toBe(true);

@@ -135,12 +135,19 @@
     "subtotal": "المجموع",
     "discount": "الخصم",
     "discount_amount": "مبلغ الخصم",
+    "discount_reason": "سبب الخصم",
+    "discount_reason_placeholder": "اكتب سبب الخصم (مطلوب عند وجود خصم)",
+    "discount_reason_required": "سبب الخصم مطلوب لإتمام البيع",
     "over_limit": "الخصم يتجاوز الحد المسموح لك ({{label}}) — سيُرفض الإصدار ما لم يعتمده المدير.",
     "loyalty": "خصم الولاء",
     "tax": "الضريبة ({{rate}}%)",
     "total": "الإجمالي",
     "cash_received": "المبلغ المستلم",
-    "change": "الباقي"
+    "change": "الباقي",
+    "redeem_points": "استبدال النقاط",
+    "available_points": "المتاح: {{count}} نقطة",
+    "redeem_max": "الحد الأقصى",
+    "redemption_discount": "خصم الاستبدال"
   },
   "payments": {
     "cash": "نقدي",
@@ -226,7 +233,8 @@
     "col_desc_expert": "الوصف / الخبير",
     "discount_applied": "الخصم المطبق",
     "allow_popup": "يرجى السماح بالنوافذ المنبثقة للطباعة",
-    "preview_label": "معاينة الفاتورة"
+    "preview_label": "معاينة الفاتورة",
+    "points_redeemed": "استبدال النقاط ({{points}} نقطة)"
   },
   "print_errors": {
     "webusb_unsupported": "WebUSB غير مدعوم في هذا المتصفح. استخدم Chrome/Edge.",
@@ -381,6 +389,12 @@
     "title": "الخصم يتجاوز الحد المسموح",
     "description": "تم رفض الفاتورة لأن مبلغ الخصم المُدخل يتجاوز النسق المسموح به ({{label}}). عدّل الخصم وأعد الإصدار، أو اطلب اعتماد الخصم الأكبر من شاشة الإدارة.",
     "limit_fallback": "الحد الذي حدده صاحب المحل",
-    "retry_button": "تعديل الخصم وإعادة المحاولة"
+    "retry_button": "تعديل الخصم وإعادة المحاولة",
+    "high_total_title": "تحتاج اعتماد مدير",
+    "high_total_description": "الفاتورة تتجاوز حد الاعتماد المحدد من صاحب المحل. أدخل بيانات مدير أو صاحب محل للمتابعة.",
+    "manager_username": "اسم مستخدم المدير",
+    "manager_password": "كلمة مرور المدير",
+    "confirm": "اعتماد والمتابعة",
+    "saved_hint": "تم حفظ بيانات الاعتماد. اضغط إتمام البيع مرة أخرى."
   }
 }

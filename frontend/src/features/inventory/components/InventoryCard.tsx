@@ -1,34 +1,76 @@
-import { Eye, History, Plus, Package, Check } from "lucide-react";
+import {
+  Eye,
+  History,
+  Plus,
+  Check,
+  Coins,
+  Layers,
+  Boxes,
+  Package,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn, formatCurrency, formatNumber } from "@/lib/core/utils";
+import { cn, formatCurrency } from "@/lib/core/utils";
 import {
-  getAvailablePacks,
-  formatQuantity,
-  getUnitMeta,
-} from "@/features/inventory/design-tokens";
-import { StockBar } from "@/features/inventory/components/StockBar";
-import { ProductThumb } from "@/features/inventory/components/ProductThumb";
-import {
+  CategoryChip,
+  ProductThumb,
+  StockBar,
   computeReorderSuggestion,
+  formatCount,
+  formatQuantity,
+  getAvailablePacks,
+  getStockValue,
+  getUnitMeta,
   isLowStock,
-} from "@/features/inventory/insights";
-import type { InventoryProductAny } from "@/features/inventory/hooks/useInventoryForm";
-import type { CategoryTone } from "@/features/inventory/hooks/useInventoryData";
+} from "@/features/inventory";
+import type { InventoryProductAny } from "@/features/inventory";
+import type { ReactNode } from "react";
 
 export interface InventoryCardProps {
   product: InventoryProductAny;
-  /** Category icon/colors from useInventoryData's getCategoryTone. */
-  tone: CategoryTone;
   /** Whether the row is in the current bulk-selection set. */
   selected: boolean;
   onToggleSelected: (id: number) => void;
-  isManagement: boolean;
   onView: (product: InventoryProductAny) => void;
   onSupply: (product: InventoryProductAny) => void;
   onEdit: (product: InventoryProductAny) => void;
   onHistory: (product: InventoryProductAny) => void;
+}
+
+function VitalStat({
+  icon,
+  label,
+  value,
+  tone,
+  ltr = false,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  tone?: "content" | "success" | "danger" | "warning";
+  /** Money runs left-to-right, even on an RTL page. */
+  ltr?: boolean;
+}) {
+  const toneClass =
+    tone === "success"
+      ? "text-success-content"
+      : tone === "danger"
+        ? "text-danger-content"
+        : tone === "warning"
+          ? "text-warning-content"
+          : "text-content";
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="flex items-center gap-1.5 text-[9px] font-black text-content-tertiary">
+        {icon}
+        {label}
+      </div>
+      <p className={cn("text-xs font-black tabular-nums", toneClass)} dir={ltr ? "ltr" : undefined}>
+        {value}
+      </p>
+    </div>
+  );
 }
 
 /**
@@ -40,10 +82,8 @@ export interface InventoryCardProps {
  */
 export function InventoryCard({
   product,
-  tone,
   selected,
   onToggleSelected,
-  isManagement,
   onView,
   onSupply,
   onEdit,
@@ -53,6 +93,7 @@ export function InventoryCard({
   const qty = Number(product.quantity || 0);
   const minQty = Number(product.min_quantity_alert || 0);
   const isLow = isLowStock(qty, minQty);
+  const isOut = qty <= 0;
   const hasPack = Number(product.weight || 0) > 0;
   const packs = hasPack ? getAvailablePacks(product) : null;
   const unit = getUnitMeta(product.unit);
@@ -63,10 +104,10 @@ export function InventoryCard({
   return (
     <article
       className={cn(
-        "group flex flex-col rounded-2xl border bg-raised p-4 shadow-sm transition-all duration-300",
+        "group flex flex-col rounded-2xl border bg-raised shadow-elev1 transition-all duration-base ease-smooth motion-reduce:transition-none",
         selected
-          ? "border-accent ring-2 ring-accent/25 shadow-soft"
-          : "border-line hover:border-accent/30 hover:shadow-soft",
+          ? "border-line-accent ring-2 ring-accent/25 shadow-elev2"
+          : "border-line hover:border-line-accent/60 hover:shadow-elev2",
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -78,10 +119,11 @@ export function InventoryCard({
            */}
           <label
             className={cn(
-              "mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-all",
+              "mt-0.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-all duration-fast ease-smooth",
+              "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/50 motion-reduce:transition-none",
               selected
-                ? "border-accent bg-accent text-primary-foreground"
-                : "border-line bg-raised text-transparent hover:border-accent/50",
+                ? "border-line-accent bg-accent text-primary-foreground"
+                : "border-line bg-raised text-transparent hover:border-line-accent",
             )}
             title={t("inventory.selectItem", { name: product.name })}
           >
@@ -96,88 +138,91 @@ export function InventoryCard({
           </label>
           <ProductThumb product={product} className="h-11 w-11 shrink-0" />
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-black leading-snug text-content sm:text-base">
+            <h3 className="truncate font-display text-sm font-bold leading-snug text-content sm:text-base">
               {product.name}
             </h3>
-            <p className="mt-0.5 truncate text-[10px] font-medium leading-tight text-content-secondary">
-              {product.category || t("inventory.categoryFallback")}
-              {product.sku ? ` · ${product.sku}` : ""}
-            </p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1 truncate text-[10px] font-medium leading-tight text-content-tertiary">
+              {/* The same pill the table shows -- one visual language. */}
+              <CategoryChip category={product.category} />
+              {product.sku ? `· ${product.sku}` : ""}
+            </div>
           </div>
         </div>
         <Badge
-          variant={archived ? "secondary" : isLow ? "danger" : "success"}
-          className="shrink-0 rounded-lg px-2 py-0.5 text-[9px] font-black"
+          variant={archived ? "secondary" : isOut ? "danger" : isLow ? "warning" : "success"}
+          size="sm"
+          className="shrink-0 rounded-pill px-2 uppercase tracking-wide"
         >
           {archived
             ? t("inventory.archived")
-            : isLow
-              ? t("inventory.low")
-              : t("inventory.stable")}
+            : isOut
+              ? t("inventory.statusOut")
+              : isLow
+                ? t("inventory.low")
+                : t("inventory.stable")}
         </Badge>
       </div>
 
-      <div className="mt-3">
-        <StockBar quantity={qty} threshold={minQty} archived={archived} />
-      </div>
+      <StockBar
+        quantity={qty}
+        threshold={minQty}
+        archived={archived}
+        unit={product.unit}
+        className="mt-3 h-2"
+      />
 
-      <div className="mb-3 mt-3 grid grid-cols-3 gap-2 rounded-xl bg-sunken/50 p-2.5">
-        <div>
-          <p className="text-[8px] font-bold uppercase text-content-secondary">{t("inventory.stock")}</p>
-          <p
-            className={cn(
-              "text-xs font-black tabular-nums",
-              isLow && !archived ? "text-danger" : "text-content",
-            )}
-          >
-            {formatQuantity(qty, product.unit)}
-          </p>
-        </div>
-        <div>
-          <p className="text-[8px] font-bold uppercase text-content-secondary">{t("inventory.packs")}</p>
-          <p className="text-xs font-black tabular-nums text-content">
-            {packs === null ? "—" : formatNumber(packs)}
-          </p>
-        </div>
-        <div>
-          <p className="text-[8px] font-bold uppercase text-content-secondary">{t("inventory.sell")}</p>
-          <p className="text-xs font-black tabular-nums text-success">
-            {formatCurrency(product.sell_price || 0)}
-          </p>
-        </div>
+      <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl border border-line bg-inset p-3">
+        <VitalStat
+          icon={<Layers size={13} strokeWidth={2} aria-hidden />}
+          label={t("inventory.stock")}
+          value={formatQuantity(qty, product.unit)}
+          tone={isLow && !archived ? "danger" : "content"}
+        />
+        <VitalStat
+          icon={<Boxes size={13} strokeWidth={2} aria-hidden />}
+          label={t("inventory.packs")}
+          value={packs === null ? "—" : formatCount(packs)}
+        />
+        <VitalStat
+          icon={<Coins size={13} strokeWidth={2} aria-hidden />}
+          label={t("inventory.colValue")}
+          value={formatCurrency(getStockValue(product))}
+          tone="success"
+          ltr
+        />
       </div>
 
       {suggestion > 0 && !archived && (
-        <div className="mb-2 flex items-center gap-1.5 rounded-xl border border-warning/30 bg-warning/5 px-2.5 py-1.5 text-[9px] font-bold text-warning">
+        <div className="mb-2 mt-3 flex items-center gap-1.5 rounded-xl border border-warning-line bg-warning-bg px-2.5 py-1.5 text-[9px] font-bold text-warning-content">
           <Package size={11} strokeWidth={2.5} aria-hidden />
           {t("inventory.suggestReorder", {
-            qty: formatNumber(suggestion),
+            qty: formatCount(suggestion, 0),
             unit: unit.shortLabel,
           })}
         </div>
       )}
 
-      <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-line/50 pt-3">
+      <div className="mt-auto flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="h-8 w-8 rounded-lg p-0"
+          className="h-9 w-9 rounded-lg p-0 focus-visible:ring-2 focus-visible:ring-accent/50"
           onClick={() => onView(product)}
           title={t("inventory.viewDetails")}
           aria-label={t("inventory.viewDetails")}
         >
-          <Eye size={13} />
+          <Eye size={14} aria-hidden />
         </Button>
         {!archived && (
           <Button
             type="button"
             variant="primary"
             size="sm"
-            className="h-8 rounded-lg px-2.5 text-[10px]"
+            className="h-9 rounded-lg px-3 text-[11px] focus-visible:ring-2 focus-visible:ring-accent/50"
             onClick={() => onSupply(product)}
           >
-            <Plus size={12} className="me-1" />
+            <Plus size={12} className="me-1" aria-hidden />
             {t("inventory.supply")}
           </Button>
         )}
@@ -185,7 +230,7 @@ export function InventoryCard({
           type="button"
           variant="secondary"
           size="sm"
-          className="h-8 rounded-lg px-2.5 text-[10px]"
+          className="h-9 rounded-lg px-3 text-[11px] focus-visible:ring-2 focus-visible:ring-accent/50"
           onClick={() => onEdit(product)}
         >
           {t("inventory.edit")}
@@ -194,12 +239,12 @@ export function InventoryCard({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-8 rounded-lg px-2 text-[10px]"
+          className="h-9 w-9 rounded-lg p-0 focus-visible:ring-2 focus-visible:ring-accent/50"
           onClick={() => onHistory(product)}
           title={t("inventory.movementTitle")}
           aria-label={t("inventory.movementTitle")}
         >
-          <History size={13} />
+          <History size={14} aria-hidden />
         </Button>
       </div>
     </article>

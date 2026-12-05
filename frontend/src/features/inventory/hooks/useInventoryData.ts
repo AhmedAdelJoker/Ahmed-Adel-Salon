@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
+import { useQuery } from "@tanstack/react-query";
 import api, { baseURL } from "@/services/api";
 import i18n from "@/i18n";
 import { normalizeListResponse } from "@/services/apiAdapter";
 import { exportService } from "@/services/exportService";
-import { Droplets, Box } from "lucide-react";
+import { salonDayKey } from "@/lib/format/salonTime";
+import type { CategoryAggregate } from "@/features/inventory";
+import { TABLE_DENSE_PAGE_SIZE } from "@/lib/ui/tablePagination";
 
 export type InventoryProduct = Record<string, any>;
 
@@ -18,17 +21,41 @@ export interface InventoryStats {
   uniqueCats: number;
 }
 
-export interface CategoryTone {
-  Icon: typeof Droplets | typeof Box;
-  badge: string;
-  badgeKey?: string;
-  iconClass: string;
-}
+/** Hard stop for the on-demand print walk — the screen never fetches forever. */
+const MAX_ROWS = 5000;
+const PRINT_PAGE_SIZE = 1000;
+const SEARCH_DEBOUNCE_MS = 300;
+
+const EMPTY_STATS: InventoryStats = {
+  total: 0,
+  active: 0,
+  lowStock: 0,
+  cost: 0,
+  value: 0,
+  archived: 0,
+  uniqueCats: 0,
+};
 
 /**
- * Inventory listing data: server-paginated products (scoped by tab/search/low-stock filter),
- * plus a global summary fetched from /products/summary so KPIs remain correct
- * across pages. `products` is the current page for the selected tab.
+ * Inventory listing data — server-paginated, React Query cached.
+ *
+ * Two scopes live side by side on this screen and they are kept apart on
+ * purpose:
+ *
+ *  - the SUMMARY (`/products/summary`) and the INSIGHTS (`/products/insights`)
+ *    describe the WHOLE catalogue — they are the shelf ledger, and neither
+ *    endpoint can be narrowed by the search box (`/products/insights` has no
+ *    `q` at all). The screen says so out loud (the "catalogue" scope pill).
+ *  - the LIST is one server page of the filtered view: search, category,
+ *    low-stock, archived tab and sort all travel to `/products`, and the
+ *    category census comes from `/products/facets` over the same filters
+ *    (minus the category itself, so the chips stay stable while one is
+ *    picked). Every counter that belongs to the list — the results count,
+ *    the "needs supply" count, the chips — is counted by the server over
+ *    exactly the set the table pages through.
+ *
+ * The whole filtered set is fetched only on demand (`fetchAllFiltered`,
+ * for Print) — never on page load.
  */
 export function useInventoryData(
   searchTerm: string,
@@ -37,48 +64,40 @@ export function useInventoryData(
   sort = "",
   category = "",
 ) {
-  const [products, setProducts] = useState<InventoryProduct[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [summary, setSummary] = useState<InventoryStats | null>(null);
-  const [summaryReady, setSummaryReady] = useState(false);
   const [page, setPage] = useState(1);
-  const [pageSize] = useState(50);
-  const [total, setTotal] = useState(0);
+  const [pageSize] = useState(TABLE_DENSE_PAGE_SIZE);
+  const [debouncedSearch, setDebouncedSearch] = useState(searchTerm.trim());
+  const errorNotified = useRef(false);
 
-  const staticBaseUrl = baseURL.replace("/api/v1", "");
-
-  const fetchSummary = useCallback(async () => {
-    try {
-      const res = await api.get("/products/summary", {
-        params: { q: searchTerm || undefined },
-      });
-      const d = res.data || {};
-      setSummary({
-        total: Number(d.total || 0),
-        active: Number(d.active || 0),
-        lowStock: Number(d.low_stock || 0),
-        cost: Number(d.total_cost || 0),
-        value: Number(d.total_value || 0),
-        archived: Number(d.archived || 0),
-        uniqueCats: Number(d.categories || 0),
-      });
-    } catch {
-      setSummary(null);
-    } finally {
-      // The hero shows a shimmer skeleton rather than "0.00" while the first
-      // summary request is in flight -- a zero that flashes and then jumps to
-      // the real number reads as a bug, because it is one.
-      setSummaryReady(true);
-    }
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  const fetchData = useCallback(async () => {
-    try {
-      setLoading(true);
-      const response = await api.get("/products", {
+  useEffect(() => {
+    setPage(1);
+  }, [searchTerm, activeTab, lowStockOnly, sort, category]);
+
+  const staticBaseUrl = baseURL.replace("/api/v1", "");
+  const isArchivedScope = activeTab === "archived";
+
+  const listQuery = useQuery({
+    queryKey: [
+      "inventory",
+      "list",
+      debouncedSearch,
+      activeTab,
+      lowStockOnly,
+      sort,
+      category,
+      page,
+      pageSize,
+    ],
+    queryFn: async () => {
+      const res = await api.get("/products", {
         params: {
-          q: searchTerm || undefined,
-          is_archived: activeTab === "archived",
+          q: debouncedSearch || undefined,
+          is_archived: isArchivedScope,
           low_stock: lowStockOnly || undefined,
           sort: sort || undefined,
           category: category || undefined,
@@ -86,112 +105,197 @@ export function useInventoryData(
           page_size: pageSize,
         },
       });
-      const { items, total: totalCount } = normalizeListResponse(response);
-      setProducts(items);
-      setTotal(Number(totalCount ?? items.length));
-    } catch {
+      return normalizeListResponse<InventoryProduct>(res);
+    },
+  });
+
+  const facetsQuery = useQuery({
+    queryKey: ["inventory", "facets", debouncedSearch, activeTab, lowStockOnly],
+    queryFn: async () => {
+      const res = await api.get("/products/facets", {
+        params: {
+          q: debouncedSearch || undefined,
+          is_archived: isArchivedScope,
+          low_stock: lowStockOnly || undefined,
+        },
+      });
+      const cats = (res.data?.categories ?? []) as Array<{ category: string; count: number }>;
+      return {
+        categories: cats.map((c) => ({
+          category: c.category,
+          count: c.count,
+          value: 0,
+          cost: 0,
+        })) as CategoryAggregate[],
+        total: Number(
+          res.data?.total ?? cats.reduce((sum, c) => sum + Number(c.count || 0), 0),
+        ),
+      };
+    },
+  });
+
+  const supplyQuery = useQuery({
+    queryKey: ["inventory", "supply", debouncedSearch, activeTab, category],
+    queryFn: async () => {
+      const res = await api.get("/products", {
+        params: {
+          q: debouncedSearch || undefined,
+          is_archived: isArchivedScope,
+          low_stock: true,
+          category: category || undefined,
+          page: 1,
+          page_size: 1,
+        },
+      });
+      return normalizeListResponse(res).total;
+    },
+  });
+
+  /**
+   * The shelf ledger, over the whole catalogue. No `q` on purpose: the
+   * summary is the money on the shelf and the insights panel next to it
+   * reads the same catalogue (the insights endpoint has no search filter at
+   * all). Filtering only one of the two made the hero and the panel
+   * describe two different catalogues at the same time.
+   */
+  const summaryQuery = useQuery({
+    queryKey: ["inventory", "summary"],
+    queryFn: async () => {
+      const res = await api.get("/products/summary");
+      const d = res.data || {};
+      return {
+        total: Number(d.total || 0),
+        active: Number(d.active || 0),
+        lowStock: Number(d.low_stock || 0),
+        cost: Number(d.total_cost || 0),
+        value: Number(d.total_value || 0),
+        archived: Number(d.archived || 0),
+        uniqueCats: Number(d.categories || 0),
+      } satisfies InventoryStats;
+    },
+  });
+
+  // One toast per outage, not one per retry/page change.
+  useEffect(() => {
+    if (listQuery.isError && !errorNotified.current) {
+      errorNotified.current = true;
       toast.error(
         i18n.t("owner:inventory.loadError", {
           defaultValue: "تعذر تحميل بيانات المخزون",
         }),
       );
-    } finally {
-      setLoading(false);
     }
-  }, [searchTerm, activeTab, page, pageSize, lowStockOnly, sort, category]);
+    if (listQuery.isSuccess) errorNotified.current = false;
+  }, [listQuery.isError, listQuery.isSuccess]);
 
+  // Filters shrank the set under the current page: step back to the last
+  // page that exists instead of showing an empty shelf.
   useEffect(() => {
-    const t = setTimeout(() => {
-      void fetchData();
-      void fetchSummary();
-    }, 300);
-    return () => clearTimeout(t);
-  }, [fetchData, fetchSummary]);
+    const data = listQuery.data;
+    if (data && data.items.length === 0 && data.total > 0) {
+      const lastPage = Math.max(1, Math.ceil(data.total / pageSize));
+      if (page > lastPage) setPage(lastPage);
+    }
+  }, [listQuery.data, page, pageSize]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [searchTerm, activeTab, lowStockOnly, sort, category]);
-
-  const stats: InventoryStats = useMemo(
-    () =>
-      summary ?? {
-        total: 0,
-        active: 0,
-        lowStock: 0,
-        cost: 0,
-        value: 0,
-        archived: 0,
-        uniqueCats: 0,
-      },
-    [summary],
+  const listParams = useCallback(
+    (overrides: Record<string, unknown> = {}) => ({
+      q: debouncedSearch || undefined,
+      is_archived: isArchivedScope,
+      low_stock: lowStockOnly || undefined,
+      sort: sort || undefined,
+      category: category || undefined,
+      ...overrides,
+    }),
+    [debouncedSearch, isArchivedScope, lowStockOnly, sort, category],
   );
 
-  const uniqueCategories = useMemo(() => {
-    const cats = new Set(products.map((p) => p.category).filter(Boolean));
-    return Array.from(cats) as string[];
-  }, [products]);
-
-  const filteredProducts = products;
-
-  const getCategoryTone = (category: string): CategoryTone => {
-    const normalized = String(category || "").toLowerCase();
-    if (
-      normalized.includes("زيت") ||
-      normalized.includes("serum") ||
-      normalized.includes("سيروم") ||
-      normalized.includes("oil")
-    ) {
-      return {
-        Icon: Droplets,
-        badgeKey: "inventory.categoryLiquids",
-        badge: "سوائل وأمصال",
-        iconClass: "bg-info/10 text-info",
-      };
+  /**
+   * Every row the current filters match — fetched on demand (Print), never
+   * on page load. Walks the API's 1000-row pages up to a hard cap.
+   */
+  const fetchAllFiltered = useCallback(async (): Promise<InventoryProduct[]> => {
+    const collected: InventoryProduct[] = [];
+    let nextPage = 1;
+    for (;;) {
+      const res = await api.get("/products", {
+        params: listParams({ page: nextPage, page_size: PRINT_PAGE_SIZE }),
+      });
+      const { items, total: serverTotal } = normalizeListResponse<InventoryProduct>(res);
+      if (!items.length) break;
+      collected.push(...items);
+      if (collected.length >= serverTotal || collected.length >= MAX_ROWS) break;
+      nextPage += 1;
     }
-    return {
-      Icon: Box,
-      badgeKey: "inventory.categoryEssentials",
-      badge: "منتجات أساسية",
-      iconClass: "bg-accent/10 text-accent",
-    };
-  };
-
-  const handleExport = (_format?: string) => {
-    void exportService.downloadExcel(
-      "/exports/products/excel",
-      `products_${new Date().toISOString().slice(0, 10)}`,
-      {
-        q: searchTerm || undefined,
-        // The tab decides what is on screen, so it decides what is in the
-        // file: exporting from the active tab used to hand over the archived
-        // rows as well.
-        is_archived: activeTab === "archived" ? "true" : "false",
-      },
-    );
-  };
+    return collected;
+  }, [listParams]);
 
   const refresh = useCallback(async () => {
-    await Promise.all([fetchData(), fetchSummary()]);
-  }, [fetchData, fetchSummary]);
+    await Promise.allSettled([
+      listQuery.refetch(),
+      facetsQuery.refetch(),
+      supplyQuery.refetch(),
+      summaryQuery.refetch(),
+    ]);
+  }, [listQuery, facetsQuery, supplyQuery, summaryQuery]);
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  /**
+   * The file the owner gets must be the file the screen shows: the search
+   * term, the category, the tab and the low-stock filter all travel with it.
+   */
+  const handleExport = useCallback(
+    (_format?: string) => {
+      void exportService.downloadExcel(
+        "/exports/products/excel",
+        `products_${salonDayKey(new Date())}`,
+        {
+          q: searchTerm || undefined,
+          // The tab decides what is on screen, so it decides what is in the
+          // file: exporting from the active tab used to hand over the archived
+          // rows as well.
+          is_archived: activeTab === "archived" ? "true" : "false",
+          category: category || undefined,
+          low_stock: lowStockOnly ? "true" : undefined,
+        },
+      );
+    },
+    [searchTerm, activeTab, category, lowStockOnly],
+  );
+
+  const pageItems = listQuery.data?.items ?? [];
+  const total = listQuery.data?.total ?? 0;
+  const categoryAggregates = facetsQuery.data?.categories ?? [];
 
   return {
-    products,
-    loading,
-    stats,
-    summaryReady,
-    uniqueCategories,
-    filteredProducts,
-    getCategoryTone,
+    /** The current page of the filtered set (server-paginated). */
+    products: pageItems,
+    /** Alias kept for callers that read the visible rows as one list. */
+    listRows: pageItems,
+    /** How many rows the search matched before the category chip (facets). */
+    searchedTotal: facetsQuery.data?.total ?? 0,
+    loading: listQuery.isFetching,
+    loadError: listQuery.isError,
+    stats: summaryQuery.data ?? EMPTY_STATS,
+    summaryReady: summaryQuery.isFetched,
+    uniqueCategories: categoryAggregates.map((agg) => agg.category),
+    /** The rows the table lists: the current server page. */
+    filteredProducts: pageItems,
+    /** Category counts from /products/facets over the searched set. */
+    categoryAggregates,
+    /** Short rows inside the current category scope (server count). */
+    needsSupplyCount: supplyQuery.data ?? 0,
     handleExport,
+    /** Whole filtered set, fetched on demand (Print). */
+    fetchAllFiltered,
     fetchData: refresh,
-    fetchSummary,
+    fetchSummary: useCallback(async () => {
+      await summaryQuery.refetch();
+    }, [summaryQuery]),
     staticBaseUrl,
     page,
     setPage,
     pageSize,
     total,
-    totalPages,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
   };
 }

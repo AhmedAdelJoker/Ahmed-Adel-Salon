@@ -4,6 +4,7 @@ import {
   calculateAdvancedHours,
   calculatePayroll,
 } from "@/lib/domain/attendance";
+import { buildA4Sheet, printA4Document } from "@/lib/print/a4";
 import type {
   AttendanceRecord,
   AttendanceViewMode,
@@ -11,6 +12,27 @@ import type {
   EmployeeRecord,
   WorkingHours,
 } from "@/features/attendance/types";
+
+/**
+ * The rules the attendance sheet adds on top of the shared A4 document.
+ *
+ * The engine owns the page shell, the theme values and the escaping; this file
+ * only says what an attendance sheet looks like: bigger type, a roomier table,
+ * and the empty-state line.
+ */
+const ATTENDANCE_SHEET_CSS = `
+@page { margin: 16mm; }
+body { padding: 24px; font-size: 12px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.meta { font-size: 12px; margin-bottom: 18px; }
+table { font-size: 12px; }
+th, td { padding: 7px 9px; }
+th { font-size: 11px; }
+tbody tr:nth-child(even) { background: #fafafa; }
+tbody tr { break-inside: avoid; }
+.empty { text-align: center; padding: 32px 0; font-size: 13px; }
+@media print { body { padding: 0; } }
+`;
 
 export type TranslateFn = (
   key: string,
@@ -337,68 +359,25 @@ export async function exportAttendancePDF(opts: {
     .map((cells) => `<tr>${cells}</tr>`)
     .join("");
 
-  const html = `<!DOCTYPE html>
-<html lang="${locale.startsWith("ar") ? "ar" : "en"}" dir="${locale.startsWith("ar") ? "rtl" : "ltr"}">
-<head>
-<meta charset="utf-8" />
-<title>${escapeHtml(title)}</title>
-<style>
-  @page { margin: 16mm; }
-  * { box-sizing: border-box; }
-  body {
-    font-family: "Cairo", "Noto Kufi Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
-    color: #111827; margin: 0; padding: 24px;
-  }
-  h1 { font-size: 20px; margin: 0 0 4px; }
-  .meta { color: #6b7280; font-size: 12px; margin-bottom: 18px; }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th, td { border: 1px solid #e5e7eb; padding: 7px 9px; text-align: start; }
-  th { background: #f3f4f6; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
-  tbody tr:nth-child(even) { background: #fafafa; }
-  tbody tr { break-inside: avoid; }
-  .empty { color: #6b7280; text-align: center; padding: 32px 0; font-size: 13px; }
-  @media print { body { padding: 0; } }
-</style>
-</head>
-<body>
-  <h1>${escapeHtml(title)}</h1>
-  <div class="meta">${escapeHtml(generated)} · ${(rows || []).length} ${escapeHtml(t("attendance.colOperation"))}</div>
-  ${
-    tableRows
-      ? `<table><thead><tr><th>${escapeHtml(t("attendance.colEmployee"))}</th><th>${escapeHtml(t("attendance.colOperation"))}</th><th>${escapeHtml(t("attendance.colDateTime"))}</th></tr></thead><tbody>${tableRows}</tbody></table>`
-      : `<p class="empty">${escapeHtml(t("attendance.noDataToday"))}</p>`
-  }
-</body>
-</html>`;
-
-  // Hidden same-origin iframe: content is fully under this page's control, a
-  // popup is never requested, and print happens against `iframe.contentWindow`.
-  const iframe = document.createElement("iframe");
-  iframe.setAttribute("aria-hidden", "true");
-  iframe.style.position = "fixed";
-  iframe.style.right = "0";
-  iframe.style.bottom = "0";
-  iframe.style.width = "0";
-  iframe.style.height = "0";
-  iframe.style.border = "0";
-  document.body.appendChild(iframe);
+  const html = buildA4Sheet({
+    title,
+    meta: `${generated} · ${(rows || []).length} ${t("attendance.colOperation")}`,
+    body: tableRows
+      ? `<table><thead><tr><th>${escapeHtml(t("attendance.colEmployee"))}</th><th>${escapeHtml(
+          t("attendance.colOperation"),
+        )}</th><th>${escapeHtml(t("attendance.colDateTime"))}</th></tr></thead><tbody>${tableRows}</tbody></table>`
+      : `<p class="empty">${escapeHtml(t("attendance.noDataToday"))}</p>`,
+    locale: locale.startsWith("ar") ? "ar" : "en",
+    direction: locale.startsWith("ar") ? "rtl" : "ltr",
+    extraCss: ATTENDANCE_SHEET_CSS,
+  });
 
   try {
-    const frameDoc = iframe.contentWindow?.document;
-    if (!frameDoc) throw new Error("iframe document unavailable");
-    frameDoc.open();
-    frameDoc.write(html);
-    frameDoc.close();
-    // Let layout settle before invoking print — some engines drop the call
-    // when the document hasn't finished first paint.
-    await new Promise<void>((resolve) => window.setTimeout(resolve, 120));
-    iframe.contentWindow?.focus();
-    iframe.contentWindow?.print();
+    // Hidden same-origin iframe: content is fully under this page's control, a
+    // popup is never requested, and print happens against `iframe.contentWindow`.
+    printA4Document(html, { settleMs: 120 });
     toast.success(t("attendance.pdfSuccess"));
-    // Delay removal so the print dialog can consume the document.
-    window.setTimeout(() => iframe.remove(), 2000);
   } catch {
-    iframe.remove();
     // Fall back to the pop-up route only if the iframe was refused entirely.
     const win = window.open("", "_blank", "noopener,width=900,height=700");
     if (!win) {

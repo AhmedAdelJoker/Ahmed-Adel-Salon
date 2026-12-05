@@ -22,7 +22,11 @@
     "error_message": "Failed to load appointments from the server. Please try again.",
     "error_retry": "Retry",
     "empty_column": "Column empty",
-    "empty_column_desc": "No customers at this stage currently."
+    "empty_column_desc": "No customers at this stage currently.",
+    "reassigned_success": "Expert changed successfully",
+    "reassigned_failed": "Could not change the expert",
+    "cancelled_success": "Appointment cancelled successfully",
+    "cancelled_failed": "Could not cancel the appointment"
   },
   "columns": {
     "waiting": {
@@ -59,6 +63,7 @@
     "action_reassign": "Change Service Barber",
     "waiting_minutes": "{{mins}}m ago",
     "waiting_hours": "{{h}}h {{m}}m ago",
+    "waiting_hours_only": "{{h}}h ago",
     "waiting_now": "Now"
   },
   "fast_client": {

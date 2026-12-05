@@ -1,11 +1,18 @@
-from fastapi import APIRouter, Query, Depends
-from sqlalchemy import case, func
+from fastapi import APIRouter, Query, Depends, HTTPException, Request, Response
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_db, require_roles
+from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive
+from app.models.business_settings import BusinessSettings
+from app.models.customer import Customer
 from app.models.employee import Employee
+from app.models.expense import Expense
 from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
+from app.models.loyalty_ledger import LoyaltyLedgerEntry
+from app.models.payroll_record import PayrollRecord
+from app.models.pos_shift import PosShift
 from app.models.service import Service
 from app.models.service_session import ServiceSession
 from app.models.user import User
@@ -18,22 +25,344 @@ from app.schemas.report import (
     TopBarberRead,
     TopServiceRead,
 )
+from app.services import report_cache
+from app.services.financial_summary import as_day, build_financial_summary, money_bounds
+from app.utils.expense_labels import expense_label_ar
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
 
+def _respond_cached(request: Request, response: Response, payload):
+    """Attach an ETag and honour If‑None‑Match, then return the payload.
+
+    Report pages poll on a timer; an unchanged payload answers 304 instead
+    of re-sending (and re-serialising) the whole body every minute.
+    """
+    etag = report_cache.etag_for(payload)
+    response.headers["ETag"] = etag
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers={"ETag": etag})
+    return payload
+
+
+def _settings_version(db: Session) -> int:
+    """Settings revision for cache keys.
+
+    Report payloads embed settings values (monthly target, currency), so a
+    settings save must not hide behind a warm cache entry. The version bump
+    already happens on every settings write; a missing row keys as 0, so
+    creating the row invalidates too.
+    """
+    row = db.query(BusinessSettings.version).first()
+    return int(row[0]) if row else 0
+
+
+@router.get("/financial-summary")
+def financial_summary(
+    request: Request,
+    response: Response = None,
+    from_date: str | None = Query(None, description="بداية النطاق YYYY-MM-DD (يوم المحل)"),
+    to_date: str | None = Query(None, description="نهاية النطاق YYYY-MM-DD (يوم المحل)"),
+    compare: bool = Query(True, description="أضف الفترة السابقة المتساوية ومؤشرات النمو"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
+):
+    """أرقام صفحة التقارير المالية من مصدر واحد.
+
+    الإجماليات والمنحنى اليومي وتوزيع وسائل الدفع وبند مصروف، وكلها فوق نفس
+    النطاق: لا مسودات، لا فواتير ملغاة، ومصروفات «معتمدة» فقط. الصفحة والـ PDF
+    والواتساب يقرأون من هنا فيتّفقوا على نفس الرقم.
+    """
+    cache_key = report_cache.make_key(
+        "financial-summary", from_date or "", to_date or "", compare, _settings_version(db)
+    )
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        return _respond_cached(request, response, cached)
+    try:
+        summary = build_financial_summary(
+            db,
+            from_day=from_date,
+            to_day=to_date,
+            compare=compare,
+        )
+    except ValueError as exc:
+        # Invalid date or over-cap range: a loud 400, never a silently
+        # widened window describing a different period than asked.
+        raise HTTPException(status_code=400, detail=str(exc))
+    # Business labels are a presentation concern: the service returns the raw
+    # keys, the endpoint speaks Arabic.
+    for row in summary["categories"]:
+        row["label_ar"] = expense_label_ar(row["name"])
+    report_cache.set(cache_key, summary, ttl_seconds=60)
+    return _respond_cached(request, response, summary)
+
+
+@router.get("/daily-rollup")
+def daily_rollup(
+    from_date: str | None = Query(None, description="بداية النطاق YYYY-MM-DD (يوم المحل)"),
+    to_date: str | None = Query(None, description="نهاية النطاق YYYY-MM-DD (يوم المحل)"),
+    refresh: bool = Query(False, description="إعادة حساب الأيام حتى لو وُجدت صفوف مخزنة"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
+):
+    """Day-by-day ledger rollups (stored aggregates, same definitions as
+    the daily summary). Missing days in the range are computed on first
+    read; today is always recomputed live; `refresh=true` recomputes the
+    whole range. Ranges are capped so a first call stays bounded."""
+    from app.services.daily_rollup import (
+        list_daily_rollups,
+        resolve_rollup_range,
+        rollup_to_dict,
+    )
+
+    try:
+        from_day, to_day = resolve_rollup_range(from_date, to_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    rows = list_daily_rollups(db, from_day, to_day, force_refresh=refresh)
+    return {
+        "from_date": from_day.isoformat(),
+        "to_date": to_day.isoformat(),
+        "days": [rollup_to_dict(row) for row in rows],
+    }
+
+
+@router.get("/data-quality")
+def data_quality(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
+):
+    """Data-hygiene counters the owner pages silently trip over.
+
+    Each check is a cheap COUNT over an indexed predicate; the page can
+    surface them as attention cards instead of letting unattributed sales
+    or month-old drafts hide inside otherwise healthy totals.
+    """
+    from datetime import timedelta
+
+    del current_user
+    now = utc_now_naive()
+    today = salon_now().date()
+    window_start = salon_day_bounds_utc(today - timedelta(days=30))[0]
+    week_ago = now - timedelta(days=7)
+    day_ago = now - timedelta(hours=24)
+    quarter_ago = now - timedelta(days=90)
+
+    unattributed = (
+        db.query(func.count(Invoice.id))
+        .filter(
+            Invoice.is_draft.is_(False),
+            Invoice.is_closed.is_(False),
+            Invoice.created_at >= window_start,
+            Invoice.barber_id.is_(None),
+        )
+        .scalar()
+        or 0
+    )
+    stale_drafts = (
+        db.query(func.count(Invoice.id))
+        .filter(Invoice.is_draft.is_(True), Invoice.created_at < week_ago)
+        .scalar()
+        or 0
+    )
+    stale_shifts = (
+        db.query(func.count(PosShift.id))
+        .filter(PosShift.status == "open", PosShift.opened_at < day_ago)
+        .scalar()
+        or 0
+    )
+    missing_business_date = (
+        db.query(func.count(Expense.id))
+        .filter(
+            Expense.business_date.is_(None),
+            Expense.status.in_(("approved", "recorded")),
+            Expense.expense_date >= quarter_ago,
+        )
+        .scalar()
+        or 0
+    )
+    unpaid_past_payroll = (
+        db.query(func.count(PayrollRecord.id))
+        .filter(
+            PayrollRecord.status.in_(("calculated", "audited")),
+            or_(
+                PayrollRecord.period_year < today.year,
+                and_(
+                    PayrollRecord.period_year == today.year,
+                    PayrollRecord.period_month < today.month,
+                ),
+            ),
+        )
+        .scalar()
+        or 0
+    )
+
+    checks = [
+        {"key": "unattributed_invoices", "count": int(unattributed), "severity": "warning"},
+        {"key": "stale_drafts", "count": int(stale_drafts), "severity": "warning"},
+        {"key": "stale_open_shifts", "count": int(stale_shifts), "severity": "danger"},
+        {
+            "key": "expenses_missing_business_date",
+            "count": int(missing_business_date),
+            "severity": "warning",
+        },
+        {"key": "unpaid_past_payroll", "count": int(unpaid_past_payroll), "severity": "danger"},
+    ]
+    return {"checks": checks, "total_issues": sum(c["count"] for c in checks)}
+
+
+@router.get("/operational")
+def operational_report(
+    request: Request,
+    response: Response = None,
+    from_date: str | None = Query(None, description="بداية النطاق YYYY-MM-DD (يوم المحل)"),
+    to_date: str | None = Query(None, description="نهاية النطاق YYYY-MM-DD (يوم المحل)"),
+    compare: bool = Query(True, description="أضف الفترة السابقة المتساوية للمقارنة"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
+):
+    """التقارير التشغيلية محسوبة على السيرفر من مصدر واحد.
+
+    نفس تعريفات صفحة `/owner/reports` (تدفق نقدي تشغيلي، صافي مبيعات موزّع
+    على البنود، عمولة الـ snapshot)، لكن بطلب واحد بدل تجميع آلاف الصفوف
+    في المتصفح. كل قسم بيتدهور لوحده عند فشل مصدره (`failures`).
+    """
+    from datetime import datetime
+
+    from fastapi import HTTPException as _HTTPException
+
+    from app.services.operational_report import OperationalRangeTooLarge, build_operational_report
+
+    def _parse(value: str | None):
+        if value is None:
+            return None
+        try:
+            return datetime.strptime(value, "%Y-%m-%d").date()
+        except ValueError:
+            raise _HTTPException(status_code=400, detail="صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD")
+
+    cache_key = report_cache.make_key(
+        "operational", from_date or "", to_date or "", compare, _settings_version(db)
+    )
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        return _respond_cached(request, response, cached)
+    try:
+        # Ledger rows are paginated by /reports/operational/ledger; the main
+        # payload's cash section stays aggregates-only (rows: []).
+        payload = build_operational_report(
+            db, _parse(from_date), _parse(to_date), compare=compare, ledger_limit=0
+        )
+    except OperationalRangeTooLarge as exc:
+        raise _HTTPException(status_code=422, detail=str(exc))
+    report_cache.set(cache_key, payload, ttl_seconds=45)
+    return _respond_cached(request, response, payload)
+
+
+@router.get("/operational/ledger")
+def operational_ledger(
+    request: Request,
+    response: Response = None,
+    from_date: str | None = Query(None, description="بداية النطاق YYYY-MM-DD (يوم المحل)"),
+    to_date: str | None = Query(None, description="نهاية النطاق YYYY-MM-DD (يوم المحل)"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=200),
+    q: str = Query(""),
+    direction: str | None = Query(None, description="in|out"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
+):
+    """صفحة مرقّمة من سجل حركات الخزنة التشغيلي (بحث وفلتر على السيرفر)."""
+    from datetime import datetime
+
+    from fastapi import HTTPException as _HTTPException
+
+    from app.services.operational_report import OperationalRangeTooLarge, build_operational_ledger
+
+    def _parse(value: str | None):
+        if value is None:
+            return None
+        try:
+            return datetime.strptime(value, "%Y-%m-%d").date()
+        except ValueError:
+            raise _HTTPException(status_code=400, detail="صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD")
+
+    if direction is not None and direction not in ("in", "out"):
+        raise _HTTPException(status_code=400, detail="direction must be in|out")
+    cache_key = report_cache.make_key(
+        "operational-ledger", from_date or "", to_date or "", page, page_size, q, direction or ""
+    )
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        return _respond_cached(request, response, cached)
+    try:
+        payload = build_operational_ledger(
+            db, _parse(from_date), _parse(to_date),
+            page=page, page_size=page_size, q=q, direction=direction,
+        )
+    except OperationalRangeTooLarge as exc:
+        raise _HTTPException(status_code=422, detail=str(exc))
+    report_cache.set(cache_key, payload, ttl_seconds=45)
+    return _respond_cached(request, response, payload)
+
+
 @router.get("/overview", response_model=ReportOverviewRead)
 def reports_overview(
+    from_date: str | None = Query(None, description="بداية النطاق YYYY-MM-DD اختياري"),
+    to_date: str | None = Query(None, description="نهاية النطاق YYYY-MM-DD اختياري"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("admin", "manager", "owner")),
 ):
+    # من تاريخ/إلى تاريخ اختياريان: بدونهم يبقى التقرير كل-Time كما كان، ومعهم
+    # يقيس النطاق المطلوب على يوم المحل لا على يوم الخادم.
+    scope = [
+        Invoice.is_draft.is_(False),
+        # A voided invoice is not revenue: the ledger, the POS commission and
+        # the adjustment dialog all exclude it, so an overview that kept it
+        # stated money the salon never earned.
+        Invoice.is_closed.is_(False),
+    ]
+    start_day = as_day(from_date)
+    end_day = as_day(to_date)
+    range_start = range_end = None
+    if start_day and end_day:
+        range_start, range_end = money_bounds(start_day, end_day)
+    elif start_day:
+        range_start = money_bounds(start_day, start_day)[0]
+    elif end_day:
+        range_end = money_bounds(end_day, end_day)[1]
+    if range_start is not None:
+        scope.append(Invoice.created_at >= range_start)
+    if range_end is not None:
+        scope.append(Invoice.created_at <= range_end)
+
+    # The same salon-day window scopes the session tables. Previously
+    # done_sessions, top services and sessions-per-barber ignored the range
+    # entirely, so one response mixed ranged revenue with all-time session
+    # counts and presented them as one period.
+    session_date_scope = []
+    if range_start is not None:
+        session_date_scope.append(ServiceSession.created_at >= range_start)
+    if range_end is not None:
+        session_date_scope.append(ServiceSession.created_at <= range_end)
+    invoice_date_scope = []
+    if range_start is not None:
+        invoice_date_scope.append(Invoice.created_at >= range_start)
+    if range_end is not None:
+        invoice_date_scope.append(Invoice.created_at <= range_end)
+
     # Drafts are not sales: exclude from all revenue aggregates
-    non_draft = Invoice.is_draft == False
-    total_revenue = db.query(func.coalesce(func.sum(Invoice.total_amount), 0)).filter(non_draft).scalar() or 0
-    total_invoices = db.query(func.count(Invoice.id)).filter(non_draft).scalar() or 0
+    total_revenue = db.query(func.coalesce(func.sum(Invoice.total_amount), 0)).filter(*scope).scalar() or 0
+    total_invoices = db.query(func.count(Invoice.id)).filter(*scope).scalar() or 0
     done_sessions = (
         db.query(func.count(ServiceSession.id))
-        .filter(ServiceSession.status.in_(["completed", "completed_unpaid", "checked_out"]))
+        .filter(
+            # Stored vocabulary is only active/completed (ck_service_sessions_status);
+            # completed_unpaid/checked_out were never written by any code path.
+            ServiceSession.status == "completed",
+            *session_date_scope,
+        )
         .scalar()
         or 0
     )
@@ -42,9 +371,14 @@ def reports_overview(
 
     # NOTE: ServiceSession has no service_id and Invoice has no session_id,
     # so top services are aggregated from sold invoice items instead.
-    # Draft items are excluded via CASE so zero-rows are preserved.
-    item_revenue = case((Invoice.is_draft == False, InvoiceItem.total_price), else_=0)
-    item_count = case((Invoice.is_draft == False, 1), else_=0)
+    # Drafts are excluded via CASE so zero-rows are preserved.
+    realistic = and_(
+        Invoice.is_draft.is_(False),
+        Invoice.is_closed.is_(False),
+        *invoice_date_scope,
+    )
+    item_revenue = case((realistic, InvoiceItem.total_price), else_=0)
+    item_count = case((realistic, 1), else_=0)
     top_services_rows = (
         db.query(
             Service.id.label("service_id"),
@@ -64,12 +398,13 @@ def reports_overview(
     # separately to avoid fan-out between sessions and invoices.
     sessions_per_barber = dict(
         db.query(ServiceSession.barber_id, func.count(ServiceSession.id))
+        .filter(*session_date_scope)
         .group_by(ServiceSession.barber_id)
         .all()
     )
     revenue_per_barber = dict(
         db.query(Invoice.barber_id, func.coalesce(func.sum(Invoice.total_amount), 0))
-        .filter(Invoice.barber_id.isnot(None), non_draft)
+        .filter(Invoice.barber_id.isnot(None), *scope)
         .group_by(Invoice.barber_id)
         .all()
     )
@@ -92,7 +427,7 @@ def reports_overview(
             Invoice.payment_method.label("payment_method"),
             func.coalesce(func.sum(Invoice.total_amount), 0).label("total_amount"),
         )
-        .filter(non_draft)
+        .filter(*scope)
         .group_by(Invoice.payment_method)
         .all()
     )
@@ -130,6 +465,213 @@ def reports_overview(
     )
 
 
+def _employee_performance_results(db: Session, start_dt, end_dt) -> list[dict]:
+    """Per-employee totals for one window, computed in SQL.
+
+    One staff truth, shared with payroll and the operational cockpit: the
+    invoice NET total is allocated across its lines in proportion to line
+    gross, the line's employee is the performer (invoice barber is only the
+    fallback), products are not services, and commission is the snapshot
+    stored on the line at sale time — the same figure payroll pays.
+    Recomputing commission from the employee's *current* rate made this
+    page disagree with payslips after any rate change.
+
+    Invoices with no items at all attribute their whole total to the invoice
+    barber (one "service", top service "فاتورة"), exactly as the previous
+    in-Python aggregation did. The grouping runs in SQL (a handful of
+    grouped queries) instead of loading every invoice and item into Python
+    objects for every page of the roster.
+    """
+    from collections import defaultdict
+    from decimal import Decimal
+
+    non_draft = Invoice.is_draft == False  # noqa: E712
+    not_voided = Invoice.is_closed == False  # noqa: E712
+    date_filter = Invoice.created_at.between(start_dt, end_dt)
+
+    qty = case((InvoiceItem.quantity > 0, InvoiceItem.quantity), else_=1)
+    raw_gross = func.coalesce(InvoiceItem.total_price, InvoiceItem.unit_price * qty)
+    line_gross = case((raw_gross < 0, 0), else_=raw_gross)
+    performer = func.coalesce(InvoiceItem.employee_id, Invoice.barber_id)
+    product_only = and_(
+        InvoiceItem.product_id.isnot(None),
+        InvoiceItem.product_id > 0,
+        or_(InvoiceItem.service_id.is_(None), InvoiceItem.service_id == 0),
+    )
+
+    # Per-invoice gross (ALL lines, products included) + first line, for the
+    # proportional allocation of the invoice net total.
+    gross_subq = (
+        db.query(
+            InvoiceItem.invoice_id.label("invoice_id"),
+            func.sum(line_gross).label("inv_gross"),
+            func.min(InvoiceItem.id).label("first_item_id"),
+        )
+        .join(Invoice, Invoice.id == InvoiceItem.invoice_id)
+        .filter(non_draft, not_voided, date_filter)
+        .group_by(InvoiceItem.invoice_id)
+        .subquery()
+    )
+    allocated = case(
+        (
+            gross_subq.c.inv_gross > 0,
+            Invoice.total_amount * line_gross / gross_subq.c.inv_gross,
+        ),
+        (InvoiceItem.id == gross_subq.c.first_item_id, Invoice.total_amount),
+        else_=0,
+    )
+
+    employees = {
+        e.id: e
+        for e in db.query(Employee.id, Employee.full_name, Employee.display_name, Employee.job_title, Employee.commission_rate).all()
+    }
+
+    def _new_stat(emp_id):
+        emp = employees.get(emp_id)
+        if emp is None:
+            return None
+        return {
+            "employee_id": emp_id,
+            "employee_name": emp.full_name or emp.display_name or f"موظف #{emp_id}",
+            "job_title": emp.job_title,
+            "sales": Decimal("0"),
+            "commission": Decimal("0"),
+            "service_count": Decimal("0"),
+            "invoice_count": 0,
+            "top_service": defaultdict(Decimal),
+            "has_items": False,
+        }
+
+    stats: dict[int, dict] = {}
+
+    def _stat(emp_id):
+        if emp_id not in stats:
+            stat = _new_stat(emp_id)
+            if stat is None:
+                return None
+            stats[emp_id] = stat
+        return stats[emp_id]
+
+    rows = (
+        db.query(
+            performer.label("emp_id"),
+            func.sum(allocated).label("sales"),
+            func.coalesce(func.sum(InvoiceItem.commission_amount), 0).label("commission"),
+            func.sum(qty).label("service_qty"),
+            func.count(func.distinct(Invoice.id)).label("invoice_count"),
+        )
+        .join(Invoice, Invoice.id == InvoiceItem.invoice_id)
+        .join(gross_subq, gross_subq.c.invoice_id == InvoiceItem.invoice_id)
+        .filter(
+            non_draft,
+            not_voided,
+            date_filter,
+            performer.isnot(None),
+            ~product_only,
+        )
+        .group_by(performer)
+        .all()
+    )
+    for row in rows:
+        stat = _stat(row.emp_id)
+        if stat is None:
+            continue
+        stat["has_items"] = True
+        stat["sales"] += Decimal(str(row.sales or 0)).quantize(Decimal("0.01"))
+        stat["commission"] += Decimal(str(row.commission or 0)).quantize(Decimal("0.01"))
+        stat["service_count"] += Decimal(str(row.service_qty or 0))
+        stat["invoice_count"] += int(row.invoice_count or 0)
+
+    service_name_expr = func.coalesce(
+        func.nullif(InvoiceItem.service_name, ""), "خدمة"
+    )
+    top_rows = (
+        db.query(
+            performer.label("emp_id"),
+            service_name_expr.label("sname"),
+            func.sum(qty).label("qty"),
+        )
+        .join(Invoice, Invoice.id == InvoiceItem.invoice_id)
+        .filter(
+            non_draft,
+            not_voided,
+            date_filter,
+            performer.isnot(None),
+            ~product_only,
+        )
+        .group_by(performer, service_name_expr)
+        .all()
+    )
+    for row in top_rows:
+        stat = stats.get(row.emp_id)
+        if stat is not None:
+            stat["top_service"][row.sname] += Decimal(str(row.qty or 0))
+
+    # Invoices without any items: the whole total belongs to the barber.
+    bare_rows = (
+        db.query(
+            Invoice.barber_id.label("emp_id"),
+            func.coalesce(func.sum(Invoice.total_amount), 0).label("sales"),
+            func.count(Invoice.id).label("invoice_count"),
+        )
+        .filter(
+            non_draft,
+            not_voided,
+            date_filter,
+            Invoice.barber_id.isnot(None),
+            ~db.query(InvoiceItem.id)
+            .filter(InvoiceItem.invoice_id == Invoice.id)
+            .exists(),
+        )
+        .group_by(Invoice.barber_id)
+        .all()
+    )
+    for row in bare_rows:
+        stat = _stat(row.emp_id)
+        if stat is None:
+            continue
+        count = int(row.invoice_count or 0)
+        stat["sales"] += Decimal(str(row.sales or 0)).quantize(Decimal("0.01"))
+        stat["service_count"] += Decimal(count)
+        stat["invoice_count"] += count
+        stat["top_service"]["فاتورة"] += Decimal(count)
+
+    results = []
+    for emp_id, stat in stats.items():
+        if stat["service_count"] == 0:
+            continue
+        emp = employees[emp_id]
+        top_service = None
+        if stat["top_service"]:
+            top_service = max(
+                stat["top_service"].items(), key=lambda kv: kv[1]
+            )[0]
+        commission_rate = None
+        if stat["has_items"] and emp.commission_rate is not None:
+            rate = Decimal(str(emp.commission_rate))
+            if rate > 1:
+                rate = rate / Decimal("100")
+            commission_rate = float(rate)
+        avg_ticket = (
+            float(stat["sales"] / stat["invoice_count"])
+            if stat["invoice_count"]
+            else 0
+        )
+        results.append({
+            "employee_id": emp_id,
+            "employee_name": stat["employee_name"],
+            "job_title": stat["job_title"],
+            "sales": float(stat["sales"]),
+            "commission": float(stat["commission"]),
+            "service_count": int(stat["service_count"]),
+            "invoice_count": stat["invoice_count"],
+            "avg_ticket": avg_ticket,
+            "top_service_name": top_service,
+            "commission_rate": commission_rate,
+        })
+    return results
+
+
 @router.get("/employee-performance", response_model=EmployeePerformanceResponse)
 def employee_performance(
     db: Session = Depends(get_db),
@@ -148,132 +690,48 @@ def employee_performance(
     from collections import defaultdict
     from decimal import Decimal
 
-    # Parse dates
+    # Parse dates as salon-local calendar days and compare using UTC bounds.
     try:
-        start_dt = datetime.strptime(from_date, "%Y-%m-%d")
-        end_dt = datetime.strptime(to_date, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
+        from_day = datetime.strptime(from_date, "%Y-%m-%d").date()
+        to_day = datetime.strptime(to_date, "%Y-%m-%d").date()
+        if to_day < from_day:
+            from_day, to_day = to_day, from_day
+        start_dt, _ = salon_day_bounds_utc(from_day)
+        _, end_dt = salon_day_bounds_utc(to_day)
     except ValueError:
         from fastapi import HTTPException
         raise HTTPException(status_code=400, detail="صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD")
 
-    # Base query: non-draft invoices in date range
+    # Base query: real invoices in date range.
+    #
+    # `is_closed` is the cancel/void flag on the invoice model — "closed" here
+    # does NOT mean "paid". Every other money path in the product excludes
+    # those rows (`/invoices` sums the non-voided rows only, and the POS pays
+    # no commission for a voided invoice), so a report that kept them counted
+    # money the salon never earned.
     non_draft = Invoice.is_draft == False
+    not_voided = Invoice.is_closed == False
     date_filter = Invoice.created_at.between(start_dt, end_dt)
 
-    # Get all relevant invoices with items
-    #
-    # `selectinload(Invoice.items)` because the aggregation below walks
-    # `invoice.items` for every invoice in the window. Without it that is one
-    # lazy load per invoice — a report over a busy month is hundreds of extra
-    # round trips, and the date filter does nothing to reduce the count.
-    invoices_query = db.query(Invoice).options(selectinload(Invoice.items)).filter(
-        non_draft, date_filter
+    # The window aggregation is cached as PLAIN ROWS (search/sort/page are
+    # cheap and stay per-request): the roster pager asks for the same
+    # period once per page, and without this every page recomputed the
+    # whole window.
+    cache_key = report_cache.make_key(
+        "employee-performance", start_dt.date().isoformat(), end_dt.date().isoformat()
     )
-    invoices = invoices_query.all()
-
-    # Get all active employees for lookup
-    employees = db.query(Employee).filter(Employee.status == "active").all()
-    employee_map = {e.id: e for e in employees}
-
-    # Aggregate per employee from invoice items
-    emp_stats = defaultdict(lambda: {
-        "employee_id": None,
-        "employee_name": "",
-        "job_title": None,
-        "sales": Decimal("0"),
-        "commission": Decimal("0"),
-        "service_count": 0,
-        "invoice_ids": set(),
-        "top_service": defaultdict(int),
-    })
-
-    for invoice in invoices:
-        orm_items = invoice.items or []
-        if not orm_items:
-            # Fallback: treat whole invoice as one item
-            emp_id = invoice.barber_id
-            if not emp_id:
-                continue
-            emp = employee_map.get(emp_id)
-            if not emp:
-                continue
-            stat = emp_stats[emp_id]
-            stat["employee_id"] = emp.id
-            stat["employee_name"] = emp.full_name or emp.display_name or f"موظف #{emp.id}"
-            stat["job_title"] = emp.job_title
-            total_price = Decimal(str(invoice.total_amount or 0))
-            stat["sales"] += total_price
-            stat["service_count"] += 1
-            stat["invoice_ids"].add(invoice.id)
-            stat["top_service"]["فاتورة"] += 1
-            if emp.commission_rate is not None:
-                rate = Decimal(str(emp.commission_rate))
-                if rate > 1:
-                    rate = rate / Decimal("100")
-                stat["commission"] += total_price * rate
-                stat["commission_rate"] = float(rate)
-            continue
-
-        for item in orm_items:
-            emp_id = invoice.barber_id
-            if not emp_id:
-                continue
-
-            emp = employee_map.get(emp_id)
-            if not emp:
-                continue
-
-            stat = emp_stats[emp_id]
-            stat["employee_id"] = emp.id
-            stat["employee_name"] = emp.full_name or emp.display_name or f"موظف #{emp.id}"
-            stat["job_title"] = emp.job_title
-
-            item_price = item.total_price or (item.unit_price or 0) * (item.quantity or 1)
-            total_price = Decimal(str(item_price))
-            stat["sales"] += total_price
-            stat["service_count"] += 1
-            stat["invoice_ids"].add(invoice.id)
-
-            service_name = item.service_name or "خدمة"
-            stat["top_service"][service_name] += 1
-
-            rate = None
-            if emp.commission_rate is not None:
-                rate = Decimal(str(emp.commission_rate))
-                if rate > 1:
-                    rate = rate / Decimal("100")
-
-            if rate is not None:
-                stat["commission"] += total_price * rate
-                stat["commission_rate"] = float(rate)
-
-    # Convert to list and sort
-    results = []
-    for emp_id, stat in emp_stats.items():
-        if stat["service_count"] == 0:
-            continue
-        top_service = max(stat["top_service"].items(), key=lambda x: x[1])[0] if stat["top_service"] else None
-        avg_ticket = float(stat["sales"] / len(stat["invoice_ids"])) if stat["invoice_ids"] else 0
-        results.append({
-            "employee_id": emp_id,
-            "employee_name": stat["employee_name"],
-            "job_title": stat["job_title"],
-            "sales": float(stat["sales"]),
-            "commission": float(stat["commission"]),
-            "service_count": stat["service_count"],
-            "invoice_count": len(stat["invoice_ids"]),
-            "avg_ticket": avg_ticket,
-            "top_service_name": top_service,
-            "commission_rate": stat.get("commission_rate"),
-        })
+    results = report_cache.get(cache_key)
+    if results is None:
+        results = _employee_performance_results(db, start_dt, end_dt)
+        report_cache.set(cache_key, results, ttl_seconds=60)
 
     # Apply search filter
     if search:
         search_lower = search.lower()
         results = [r for r in results if search_lower in r["employee_name"].lower() or (r["top_service_name"] and search_lower in r["top_service_name"].lower())]
 
-    # Sort by sales desc
-    results.sort(key=lambda x: x["sales"], reverse=True)
+    # Sort by sales desc (a copy: `results` may be the cached list)
+    results = sorted(results, key=lambda x: x["sales"], reverse=True)
 
     total = len(results)
 
@@ -306,3 +764,107 @@ def employee_performance(
         page_size=page_size,
         summary=summary,
     )
+
+@router.get("/loyalty-summary")
+def loyalty_summary(
+    from_date: str | None = Query(None, description="YYYY-MM-DD"),
+    to_date: str | None = Query(None, description="YYYY-MM-DD"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
+):
+    from_day = as_day(from_date) if from_date else None
+    to_day = as_day(to_date) if to_date else None
+    start_dt, end_dt = money_bounds(from_day, to_day)
+
+    q = db.query(
+        LoyaltyLedgerEntry.entry_type,
+        func.coalesce(func.sum(LoyaltyLedgerEntry.points), 0).label("points"),
+        func.count(LoyaltyLedgerEntry.id).label("count"),
+    )
+    if start_dt is not None:
+        q = q.filter(LoyaltyLedgerEntry.created_at >= start_dt)
+    if end_dt is not None:
+        q = q.filter(LoyaltyLedgerEntry.created_at <= end_dt)
+    rows = q.group_by(LoyaltyLedgerEntry.entry_type).all()
+
+    by_type = {str(r.entry_type): {"points": float(r.points or 0), "count": int(r.count or 0)} for r in rows}
+    earned = by_type.get("earn", {"points": 0.0, "count": 0})
+    redeemed = by_type.get("redeem", {"points": 0.0, "count": 0})
+    expired = by_type.get("expire", {"points": 0.0, "count": 0})
+
+    outstanding = db.query(func.coalesce(func.sum(Customer.loyalty_points), 0)).scalar() or 0
+    active_customers = (
+        db.query(func.count(Customer.customer_id))
+        .filter(Customer.loyalty_points > 0)
+        .scalar()
+        or 0
+    )
+
+    return {
+        "earned_points": float(earned["points"]),
+        "earned_count": earned["count"],
+        "redeemed_points": abs(float(redeemed["points"])),
+        "redeemed_count": redeemed["count"],
+        "expired_points": abs(float(expired["points"])),
+        "expired_count": expired["count"],
+        "outstanding_points": float(outstanding),
+        "active_customers": int(active_customers),
+    }
+
+
+@router.get("/loyalty-ledger")
+def loyalty_ledger(
+    from_date: str | None = Query(None, description="YYYY-MM-DD"),
+    to_date: str | None = Query(None, description="YYYY-MM-DD"),
+    entry_type: str | None = Query(None, description="earn|redeem|expire|adjust"),
+    customer_id: int | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
+):
+    from_day = as_day(from_date) if from_date else None
+    to_day = as_day(to_date) if to_date else None
+    start_dt, end_dt = money_bounds(from_day, to_day)
+
+    q = (
+        db.query(LoyaltyLedgerEntry, Customer)
+        .outerjoin(Customer, Customer.customer_id == LoyaltyLedgerEntry.customer_id)
+    )
+    if start_dt is not None:
+        q = q.filter(LoyaltyLedgerEntry.created_at >= start_dt)
+    if end_dt is not None:
+        q = q.filter(LoyaltyLedgerEntry.created_at <= end_dt)
+    if entry_type:
+        q = q.filter(LoyaltyLedgerEntry.entry_type == entry_type)
+    if customer_id:
+        q = q.filter(LoyaltyLedgerEntry.customer_id == customer_id)
+
+    total = q.with_entities(func.count(LoyaltyLedgerEntry.id)).scalar() or 0
+    rows = (
+        q.order_by(LoyaltyLedgerEntry.created_at.desc(), LoyaltyLedgerEntry.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+
+    items = []
+    for entry, customer in rows:
+        name = None
+        if customer:
+            name = f"{customer.first_name or ''} {customer.last_name or ''}".strip() or None
+        items.append(
+            {
+                "id": entry.id,
+                "customer_id": entry.customer_id,
+                "customer_name": name,
+                "invoice_id": entry.invoice_id,
+                "entry_type": entry.entry_type,
+                "points": float(entry.points or 0),
+                "balance_after": float(entry.balance_after) if entry.balance_after is not None else None,
+                "note": entry.note,
+                "created_at": entry.created_at.isoformat() if entry.created_at else None,
+            }
+        )
+
+    return {"items": items, "total": int(total), "page": page, "page_size": page_size}

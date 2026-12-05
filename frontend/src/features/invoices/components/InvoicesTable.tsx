@@ -35,8 +35,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/core/utils";
+import { Money } from "@/components/shared/Money";
 import {
-  formatCurrency,
   formatDateParts,
   invoiceBarber,
   invoiceCreatedAt,
@@ -484,11 +484,12 @@ export function InvoicesTable({
                     </TableCell>
                   )}
                   {visibleColumns.amount && (
-                    <TableCell className="py-2.5 text-end">
-                      <span className="whitespace-nowrap text-[13px] font-black tabular-nums text-accent">
-                        {formatCurrency(invoiceTotal(invoice))}
-                      </span>
-                    </TableCell>
+                      <TableCell className="py-2.5 text-end">
+                        <Money
+                          value={invoiceTotal(invoice)}
+                          className="text-[13px] font-black text-accent"
+                        />
+                      </TableCell>
                   )}
                   {visibleColumns.actions && (
                     <TableCell
@@ -551,9 +552,10 @@ export function InvoicesTable({
                     </div>
                     <div className="shrink-0 text-end">
                       {visibleColumns.amount && (
-                        <p className="text-base font-black tabular-nums text-accent">
-                          {formatCurrency(invoiceTotal(invoice))}
-                        </p>
+                        <Money
+                          value={invoiceTotal(invoice)}
+                          className="text-base font-black text-accent"
+                        />
                       )}
                       {visibleColumns.date && (
                         <p className="mt-0.5 text-[10px] font-bold text-content-secondary">

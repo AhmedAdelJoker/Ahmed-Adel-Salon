@@ -1,0 +1,244 @@
+{
+  "route": "/owner/financial-rules",
+  "startedAt": "2026-11-27T22:44:09.089Z",
+  "tabs": [
+    {
+      "label": "نظرة عامة والملخص",
+      "state": {
+        "url": "http://localhost:5173/owner/financial-rules",
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "documentH1": [
+          "القواعد المالية",
+          "القواعد المالية"
+        ],
+        "mainH1": [
+          "القواعد المالية"
+        ],
+        "tabs": [
+          "نظرة عامة والملخص",
+          "قواعد الفواتير والضرائب",
+          "المدفوعات والورديات",
+          "سجل الرقابة المالية"
+        ],
+        "bodyText": "القواعد المالية\n\nالتحكم في الضرائب، سياسات الخصم، طرق الدفع، ومعايير فتح وإغلاق الورديات.\n\nمزامنة\nتصدير السجل\nتوثيق القواعد\nنظرة عامة والملخص\nقواعد الفواتير والضرائب\nالمدفوعات والورديات\nسجل الرقابة المالية\nإيرادات اليوم\n0 ج.م\nفواتير اليوم\nمصروفات اليوم\n0 ج.م\nمصروفات اليوم\nصافي اليوم\n0 ج.م\nالإيراد − المنصرف\nإجمالي الخصومات\n0 ج.م\nمن فواتير اليوم\nحالة الحماية الرقابية\n\nمدى صرامة القواعد المطبقة بالنظام\n\nموثق ومفعل\nالضرائب مفعّلة (VAT)\nمفعّل\nتنبيهات الخصم المشبوه\nمفعّل\nسبب الخصم إلزامي\nمفعّل\nموافقة المدير للخصومات\nمفعّل\nالبيع مرتبط بالوردية\nمفعّل\nقفل فواتير الوردية المغلقة\nمفعّل\nاعتماد المصروفات\nمفعّل\nمنع المخزون السالب\nمفعّل\nملخص الحركة المباشرة\nالإيراد المسجل\n0 ج.م\nالمنصرف\n0 ج.م\nالصافي الحالي\n0 ج.م\nالورديات المفتوحة (درج النقود)\n1",
+        "main": {
+          "clientHeight": 882,
+          "scrollHeight": 1106,
+          "clientWidth": 1334,
+          "scrollWidth": 1334
+        }
+      },
+      "a11y": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "nodeCount": 1,
+          "samples": [
+            [
+              ".w-fit"
+            ]
+          ]
+        }
+      ],
+      "screenshot": "financial-rules-tab-1.png",
+      "apiCalls": []
+    },
+    {
+      "label": "قواعد الفواتير والضرائب",
+      "state": {
+        "url": "http://localhost:5173/owner/financial-rules",
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "documentH1": [
+          "القواعد المالية",
+          "القواعد المالية"
+        ],
+        "mainH1": [
+          "القواعد المالية"
+        ],
+        "tabs": [
+          "نظرة عامة والملخص",
+          "قواعد الفواتير والضرائب",
+          "المدفوعات والورديات",
+          "سجل الرقابة المالية"
+        ],
+        "bodyText": "القواعد المالية\n\nالتحكم في الضرائب، سياسات الخصم، طرق الدفع، ومعايير فتح وإغلاق الورديات.\n\nمزامنة\nتصدير السجل\nتوثيق القواعد\nنظرة عامة والملخص\nقواعد الفواتير والضرائب\nالمدفوعات والورديات\nسجل الرقابة المالية\nسياسات الفواتير والخصم\n\nتنبيهات الخصم المشبوه\n\nإصدار تنبيه للمالك عند تجاوز الخصومات لمعدلات غير طبيعية.\n\nسبب الخصم إلزامي\n\nلا يسمح بإضافة أي خصم على الفاتورة بدون كتابة ملاحظة توضيحية.\n\nموافقة المدير للخصومات\n\nالمطالبة بموافقة مدير/مالك عند تجاوز نسبة الخصم حد الكاشير المسموح.\n\nاعتماد المصروفات\n\nلا يتم إدراج المصروفات الكبيرة بالتقارير إلا بعد مراجعتها واعتمادها.\n\nتتبع تكلفة المخزون\n\nاحتساب الربحية تلقائياً بناءً على متوسط تكلفة الشراء للمنتج.\n\nالسماح بالمخزون السالب\n\nتمكين بيع منتجات رصيدها صفر. (لا يُنصح به لأسباب رقابية).\n\nالقيم والحدود المالية\nنسبة الضريبة (VAT) %\n\nالنسبة المطبقة على الفواتير (0 – 100)\n\nحد خصم الكاشير (%)\n\nالأعلى من ذلك يتطلب اعتماد مدير (0 – 100)\n\nأقصى قيمة للفاتورة بدون اعتماد (ج.م)\n\nالفواتير الأعلى من هذا المبلغ تتطلب اعتماداً",
+        "main": {
+          "clientHeight": 882,
+          "scrollHeight": 931,
+          "clientWidth": 1334,
+          "scrollWidth": 1334
+        }
+      },
+      "a11y": [],
+      "screenshot": "financial-rules-tab-2.png",
+      "apiCalls": []
+    },
+    {
+      "label": "المدفوعات والورديات",
+      "state": {
+        "url": "http://localhost:5173/owner/financial-rules",
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "documentH1": [
+          "القواعد المالية",
+          "القواعد المالية"
+        ],
+        "mainH1": [
+          "القواعد المالية"
+        ],
+        "tabs": [
+          "نظرة عامة والملخص",
+          "قواعد الفواتير والضرائب",
+          "المدفوعات والورديات",
+          "سجل الرقابة المالية"
+        ],
+        "bodyText": "القواعد المالية\n\nالتحكم في الضرائب، سياسات الخصم، طرق الدفع، ومعايير فتح وإغلاق الورديات.\n\nمزامنة\nتصدير السجل\nتوثيق القواعد\nنظرة عامة والملخص\nقواعد الفواتير والضرائب\nالمدفوعات والورديات\nسجل الرقابة المالية\nضوابط درج النقود والورديات\n\nالربط بنقاط البيع المفتوحة\n\nيُمنع أي مستخدم من إصدار فواتير دون فتح وردية/درج نقود خاص به.\n\nتجميد الفواتير للورديات المغلقة\n\nتحويل فواتير الوردية المغلقة لوضع القراءة فقط (تتطلب مدير للتعديل).\n\nقنوات الدفع المسموحة للعملاء\nنقدي\nفيزا / شبكة\nمحفظة كاش\nإنستا باي\nمدى\nالتفضيل الافتراضي للدفع\nنقدي\nفيزا / شبكة\nمحفظة كاش\nإنستا باي\nمدى\nالإغلاق التلقائي للورديات\n\nالإغلاق التلقائي للورديات\n\nيقوم النظام تلقائياً بإغلاق الورديات المفتوحة بعد نهاية ساعات العمل الرسمية وفترة السماح.\n\nفترة السماح بعد نهاية الدوام (دقيقة)\n\nالمدة بعد وقت الإغلاق الرسمي قبل الإغلاق التلقائي (0 – 120)\n\nساعات القفل التلقائي للوردية (إذا نُسيت)\n\nإغلاق احترازي لأي وردية تجاوزت هذه الساعات حتى لو الدوام شغال أو غير مضبوط (0 = بدون قفل)\n\nتنبيه الكاشير قبل الإغلاق التلقائي (دقيقة)\n\nقبل نهاية الدوام بهذه الدقائق يُنبه الكاشير أن الوردية ستُغلق تلقائياً (0 = بدون تنبيه)\n\nالعجز النقدي المسموح دون مساءلة (ج.م)\n\nفارق أكبر من هذا المبلغ يتطلب ملاحظة توضيحية واعتماد مدير عند إغلاق الكاشير (0 = بلا ضوابط)",
+        "main": {
+          "clientHeight": 882,
+          "scrollHeight": 1595,
+          "clientWidth": 1334,
+          "scrollWidth": 1334
+        }
+      },
+      "a11y": [],
+      "screenshot": "financial-rules-tab-3.png",
+      "apiCalls": []
+    },
+    {
+      "label": "سجل الرقابة المالية",
+      "state": {
+        "url": "http://localhost:5173/owner/financial-rules",
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "documentH1": [
+          "القواعد المالية",
+          "القواعد المالية"
+        ],
+        "mainH1": [
+          "القواعد المالية"
+        ],
+        "tabs": [
+          "نظرة عامة والملخص",
+          "قواعد الفواتير والضرائب",
+          "المدفوعات والورديات",
+          "سجل الرقابة المالية"
+        ],
+        "bodyText": "القواعد المالية\n\nالتحكم في الضرائب، سياسات الخصم، طرق الدفع، ومعايير فتح وإغلاق الورديات.\n\nمزامنة\nتصدير السجل\nتوثيق القواعد\nنظرة عامة والملخص\nقواعد الفواتير والضرائب\nالمدفوعات والورديات\nسجل الرقابة المالية\nأرشيف الرقابة المتقدم\n2\n\nتتبع العمليات الحساسة كالخصومات، التعديلات، وإلغاء الفواتير.\n\nنوع الإجراء\tتفاصيل العملية\tالقسم/الكيان\tطابع زمني\nupdate_financial_rules\tتم تحديث القواعد المالية | changes: {\"old\": {\"taxRate\": 5.0, \"cashierDiscountLimit\": 50.0, \"requireDiscountReason\": true, \"requireManagerApprovalAboveLimit\": true, \"requireOpenShiftForInvoices\": true, \"lockInvoicesAfterShiftClose\": true, \"allowNegativeInventory\": false, \"enableProductCostTracking\": true, \"enableExpenseApproval\": true, \"enableSuspiciousDiscountAlerts\": true, \"maxInvoiceWithoutApproval\": 5000.0, \"maxCashDiscrepancyWithoutNote\": 0.0, \"enableAutoShiftClose\": true, \"autoLockShiftHours\": 24.0, \"shiftAutoCloseGracePeriod\": 30.0, \"shiftCloseWarningMinutes\": 15.0, \"defaultPaymentMethod\": \"cash\", \"enabledPaymentMethods\": {\"cash\": true, \"card\": true, \"wallet\": true, \"instapay\": true}}, \"new\": {\"taxRate\": 5.0, \"cashierDiscountLimit\": 50.0, \"requireDiscountReason\": true, \"requireManagerApprovalAboveLimit\": true, \"requireOpenShiftForInvoices\": true, \"lockInvoicesAfterShiftClose\": true, \"allowNegativeInventory\": false, \"enableProductCostTracking\": true, \"enableExpenseApproval\": true, \"enableSuspiciousDiscountAlerts\": t\tfinancial_rules\t27 نوفمبر 2026، 09:36 م\nAUTO_CLOSE_SHIFT\tتم إغلاق وردية owner touches admin تلقائياً — 2 فاتورة بإجمالي 265.00 EGP\tPosShift\t27 نوفمبر 2026، 08:13 م",
+        "main": {
+          "clientHeight": 882,
+          "scrollHeight": 882,
+          "clientWidth": 1334,
+          "scrollWidth": 1334
+        }
+      },
+      "a11y": [],
+      "screenshot": "financial-rules-tab-4.png",
+      "apiCalls": []
+    }
+  ],
+  "initial": {
+    "url": "http://localhost:5173/owner/financial-rules",
+    "language": "ar",
+    "direction": "rtl",
+    "theme": "light",
+    "documentH1": [
+      "القواعد المالية",
+      "القواعد المالية"
+    ],
+    "mainH1": [
+      "القواعد المالية"
+    ],
+    "tabs": [
+      "نظرة عامة والملخص",
+      "قواعد الفواتير والضرائب",
+      "المدفوعات والورديات",
+      "سجل الرقابة المالية"
+    ],
+    "bodyText": "القواعد المالية\n\nالتحكم في الضرائب، سياسات الخصم، طرق الدفع، ومعايير فتح وإغلاق الورديات.\n\nمزامنة\nتصدير السجل\nتوثيق القواعد\nنظرة عامة والملخص\nقواعد الفواتير والضرائب\nالمدفوعات والورديات\nسجل الرقابة المالية\nإيرادات اليوم\n0 ج.م\nفواتير اليوم\nمصروفات اليوم\n0 ج.م\nمصروفات اليوم\nصافي اليوم\n0 ج.م\nالإيراد − المنصرف\nإجمالي الخصومات\n0 ج.م\nمن فواتير اليوم\nحالة الحماية الرقابية\n\nمدى صرامة القواعد المطبقة بالنظام\n\nموثق ومفعل\nالضرائب مفعّلة (VAT)\nمفعّل\nتنبيهات الخصم المشبوه\nمفعّل\nسبب الخصم إلزامي\nمفعّل\nموافقة المدير للخصومات\nمفعّل\nالبيع مرتبط بالوردية\nمفعّل\nقفل فواتير الوردية المغلقة\nمفعّل\nاعتماد المصروفات\nمفعّل\nمنع المخزون السالب\nمفعّل\nملخص الحركة المباشرة\nالإيراد المسجل\n0 ج.م\nالمنصرف\n0 ج.م\nالصافي الحالي\n0 ج.م\nالورديات المفتوحة (درج النقود)\n1",
+    "main": {
+      "clientHeight": 882,
+      "scrollHeight": 1106,
+      "clientWidth": 1334,
+      "scrollWidth": 1334
+    }
+  },
+  "dark": {
+    "state": {
+      "url": "http://localhost:5173/owner/financial-rules",
+      "language": "ar",
+      "direction": "rtl",
+      "theme": "dark",
+      "documentH1": [
+        "القواعد المالية",
+        "القواعد المالية"
+      ],
+      "mainH1": [
+        "القواعد المالية"
+      ],
+      "tabs": [
+        "نظرة عامة والملخص",
+        "قواعد الفواتير والضرائب",
+        "المدفوعات والورديات",
+        "سجل الرقابة المالية"
+      ],
+      "bodyText": "القواعد المالية\n\nالتحكم في الضرائب، سياسات الخصم، طرق الدفع، ومعايير فتح وإغلاق الورديات.\n\nمزامنة\nتصدير السجل\nتوثيق القواعد\nنظرة عامة والملخص\nقواعد الفواتير والضرائب\nالمدفوعات والورديات\nسجل الرقابة المالية\nأرشيف الرقابة المتقدم\n2\n\nتتبع العمليات الحساسة كالخصومات، التعديلات، وإلغاء الفواتير.\n\nنوع الإجراء\tتفاصيل العملية\tالقسم/الكيان\tطابع زمني\nupdate_financial_rules\tتم تحديث القواعد المالية | changes: {\"old\": {\"taxRate\": 5.0, \"cashierDiscountLimit\": 50.0, \"requireDiscountReason\": true, \"requireManagerApprovalAboveLimit\": true, \"requireOpenShiftForInvoices\": true, \"lockInvoicesAfterShiftClose\": true, \"allowNegativeInventory\": false, \"enableProductCostTracking\": true, \"enableExpenseApproval\": true, \"enableSuspiciousDiscountAlerts\": true, \"maxInvoiceWithoutApproval\": 5000.0, \"maxCashDiscrepancyWithoutNote\": 0.0, \"enableAutoShiftClose\": true, \"autoLockShiftHours\": 24.0, \"shiftAutoCloseGracePeriod\": 30.0, \"shiftCloseWarningMinutes\": 15.0, \"defaultPaymentMethod\": \"cash\", \"enabledPaymentMethods\": {\"cash\": true, \"card\": true, \"wallet\": true, \"instapay\": true}}, \"new\": {\"taxRate\": 5.0, \"cashierDiscountLimit\": 50.0, \"requireDiscountReason\": true, \"requireManagerApprovalAboveLimit\": true, \"requireOpenShiftForInvoices\": true, \"lockInvoicesAfterShiftClose\": true, \"allowNegativeInventory\": false, \"enableProductCostTracking\": true, \"enableExpenseApproval\": true, \"enableSuspiciousDiscountAlerts\": t\tfinancial_rules\t27 نوفمبر 2026، 09:36 م\nAUTO_CLOSE_SHIFT\tتم إغلاق وردية owner touches admin تلقائياً — 2 فاتورة بإجمالي 265.00 EGP\tPosShift\t27 نوفمبر 2026، 08:13 م",
+      "main": {
+        "clientHeight": 882,
+        "scrollHeight": 882,
+        "clientWidth": 1334,
+        "scrollWidth": 1334
+      }
+    },
+    "a11y": []
+  },
+  "english": {
+    "state": {
+      "url": "http://localhost:5173/owner/financial-rules",
+      "language": "en",
+      "direction": "ltr",
+      "theme": "light",
+      "documentH1": [
+        "Financial Rules",
+        "Financial Rules"
+      ],
+      "mainH1": [
+        "Financial Rules"
+      ],
+      "tabs": [
+        "Overview & summary",
+        "Invoice & tax rules",
+        "Payments & shifts",
+        "Financial control log"
+      ],
+      "bodyText": "Financial Rules\n\nControl taxes, discount policies, payment methods, and shift open/close standards.\n\nSync\nExport log\nCommit rules\nOverview & summary\nInvoice & tax rules\nPayments & shifts\nFinancial control log\nToday's revenue\n0 ج.م\nToday's invoices\nToday's expenses\n0 ج.م\nToday's expenses\nToday's net\n0 ج.م\nRevenue − spending\nTotal discounts\n0 ج.م\nFrom today's invoices\nControl protection status\n\nHow strict the rules applied in the system are\n\nCommitted and active\nTaxes enabled (VAT)\nOn\nSuspicious discount alerts\nOn\nDiscount reason required\nOn\nManager approval for discounts\nOn\nSales tied to shifts\nOn\nLocked closed-shift invoices\nOn\nExpense approval\nOn\nNegative inventory blocked\nOn\nLive movement summary\nRecorded revenue\n0 ج.م\nSpent\n0 ج.م\nCurrent net\n0 ج.م\nOpen shifts (cash drawer)\n1",
+      "main": {
+        "clientHeight": 882,
+        "scrollHeight": 1106,
+        "clientWidth": 1334,
+        "scrollWidth": 1334
+      }
+    },
+    "arabicLeakCount": 0,
+    "arabicLeakSamples": [],
+    "a11y": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "nodeCount": 1,
+        "samples": [
+          [
+            ".w-fit"
+          ]
+        ]
+      }
+    ]
+  },
+  "completedAt": "2026-11-27T22:44:30.540Z",
+  "consoleErrors": []
+}

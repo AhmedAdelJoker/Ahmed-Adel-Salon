@@ -49,10 +49,11 @@ import {
 } from "@/components/ui/select";
 import { staticURL } from "@/services/api";
 import { useProductBundles } from "@/features/product-bundles";
+import type { OfferRow } from "@/features/product-bundles";
 import { currencyLabel } from "@/lib/core/currency";
 import { useTranslation } from "react-i18next";
 
-function resolveBundleImage(offer: any): string {
+function resolveBundleImage(offer: OfferRow): string {
   if (!offer?.image_url) return "";
   return offer.image_url.startsWith("http") ? offer.image_url : `${staticURL}${offer.image_url}`;
 }
@@ -90,19 +91,20 @@ export default function ProductBundles() {
   // local-filters
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<OfferRow | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [pickerSearch, setPickerSearch] = useState("");
 
   const stats = useMemo(() => {
     const total = offers.length;
-    const active = offers.filter((o: any) => o.is_active).length;
+    const active = offers.filter((o) => o.is_active).length;
     const inactive = total - active;
-    const pub = offers.filter((o: any) => o.is_public).length;
+    const pub = offers.filter((o) => o.is_public).length;
     const avgDiscount =
       total > 0
         ? Math.round(
-            offers.reduce((s: number, o: any) => s + Number(o.discount_percentage || 0), 0) / total,
+            offers.reduce((s: number, o) => s + Number(o.discount_percentage || 0), 0) / total,
           )
         : 0;
     return { total, active, inactive, pub, avgDiscount };
@@ -110,7 +112,7 @@ export default function ProductBundles() {
 
   const filteredOffers = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return offers.filter((o: any) => {
+    return offers.filter((o) => {
       const matchesSearch =
         !q ||
         String(o.name_ar || "").toLowerCase().includes(q) ||
@@ -126,6 +128,14 @@ export default function ProductBundles() {
   }, [offers, searchTerm, statusFilter]);
 
   const hasActiveFilters = searchTerm.trim() !== "" || statusFilter !== "all";
+
+  const pickerProducts = useMemo(() => {
+    const query = pickerSearch.trim().toLowerCase();
+    if (!query) return availableProducts;
+    return availableProducts.filter((p) =>
+      String(p.name || "").toLowerCase().includes(query),
+    );
+  }, [availableProducts, pickerSearch]);
 
   const handleResetFilters = () => {
     setSearchTerm("");
@@ -280,7 +290,7 @@ export default function ProductBundles() {
       {/* Grid */}
       {filteredOffers.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredOffers.map((offer: any) => {
+          {filteredOffers.map((offer) => {
             const img = resolveBundleImage(offer);
             const showImg = !!img && !failedImages[String(offer.id)];
             const discount = Math.round(Number(offer.discount_percentage || 0));
@@ -347,7 +357,7 @@ export default function ProductBundles() {
                       </span>
                     </div>
                     <div className="space-y-1.5 max-h-[132px] overflow-hidden">
-                      {(offer.offer_products || []).slice(0, 4).map((op: any) => (
+                      {(offer.offer_products || []).slice(0, 4).map((op) => (
                         <div
                           key={op.id}
                           className="flex items-center justify-between text-xs font-black p-2.5 rounded-xl bg-sunken border border-line group-hover:bg-accent/5 transition-colors"
@@ -360,7 +370,7 @@ export default function ProductBundles() {
                         </div>
                       ))}
                       {(offer.offer_products?.length || 0) > 4 && (
-                        <div className="text-[11px] font-bold text-content-secondary text-center">{t("productBundles.moreProducts", { count: offer.offer_products.length - 4 })}</div>
+                        <div className="text-[11px] font-bold text-content-secondary text-center">{t("productBundles.moreProducts", { count: (offer.offer_products?.length || 0) - 4 })}</div>
                       )}
                       {(offer.offer_products?.length || 0) === 0 && (
                         <div className="text-[11px] font-bold text-content-secondary text-center py-2">{t("productBundles.noProducts")}</div>
@@ -528,7 +538,7 @@ export default function ProductBundles() {
                         <Button
                           size="sm"
                           variant="danger"
-                          onClick={() => setFormData((p: any) => ({ ...p, image_url: "" }))}
+                          onClick={() => setFormData((p) => ({ ...p, image_url: null }))}
                           className="rounded-xl font-black h-9"
                         >
                           {t("productBundles.deleteImage")}
@@ -563,7 +573,7 @@ export default function ProductBundles() {
                   <span className="text-xs font-black text-content">{t("productBundles.bundleName")}</span>
                   <Input
                     value={formData.name_ar}
-                    onChange={(e) => setFormData((p: any) => ({ ...p, name_ar: e.target.value }))}
+                    onChange={(e) => setFormData((p) => ({ ...p, name_ar: e.target.value }))}
                     placeholder={t("productBundles.bundleNamePlaceholder")}
                     className="h-12 rounded-xl font-bold border-line bg-raised"
                   />
@@ -572,7 +582,7 @@ export default function ProductBundles() {
                   <span className="text-xs font-black text-content">{t("productBundles.bundleDesc")}</span>
                   <textarea
                     value={formData.description_ar}
-                    onChange={(e) => setFormData((p: any) => ({ ...p, description_ar: e.target.value }))}
+                    onChange={(e) => setFormData((p) => ({ ...p, description_ar: e.target.value }))}
                     className="w-full min-h-28 p-4 rounded-xl border border-line bg-raised font-bold text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/10 transition-all"
                     placeholder={t("productBundles.bundleDescPlaceholder")}
                   />
@@ -592,7 +602,7 @@ export default function ProductBundles() {
                     <Input
                       type="date"
                       value={formData.startDate}
-                      onChange={(e) => setFormData((p: any) => ({ ...p, startDate: e.target.value }))}
+                      onChange={(e) => setFormData((p) => ({ ...p, startDate: e.target.value }))}
                       className="h-12 rounded-xl font-bold border-line bg-raised"
                     />
                   </label>
@@ -601,7 +611,7 @@ export default function ProductBundles() {
                     <Input
                       type="date"
                       value={formData.endDate}
-                      onChange={(e) => setFormData((p: any) => ({ ...p, endDate: e.target.value }))}
+                      onChange={(e) => setFormData((p) => ({ ...p, endDate: e.target.value }))}
                       className="h-12 rounded-xl font-bold border-line bg-raised"
                     />
                   </label>
@@ -632,7 +642,7 @@ export default function ProductBundles() {
                       type="number"
                       min={1}
                       value={formData.offer_price}
-                      onChange={(e) => setFormData((p: any) => ({ ...p, offer_price: e.target.value }))}
+                      onChange={(e) => setFormData((p) => ({ ...p, offer_price: e.target.value }))}
                       className={cn(
                         "h-14 rounded-xl font-black text-xl tabular-nums ps-14 pe-4 bg-raised",
                         isPriceInvalid ? "border-danger focus:border-danger text-danger" : "border-line focus:border-accent",
@@ -691,7 +701,7 @@ export default function ProductBundles() {
                 <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar min-h-[160px] max-h-[320px]">
                   {formData.products.length > 0 ? (
                     <AnimatePresence>
-                      {formData.products.map((p: any) => (
+                      {formData.products.map((p) => (
                         <motion.div
                           layout
                           initial={{ opacity: 0, x: -12 }}
@@ -716,9 +726,9 @@ export default function ProductBundles() {
                                 variant="ghost"
                                 onClick={() => {
                                   const newQty = Math.max(1, Number(p.quantity) - 1);
-                                  setFormData((prev: any) => ({
+                                  setFormData((prev) => ({
                                     ...prev,
-                                    products: prev.products.map((x: any) => (x.product_id === p.product_id ? { ...x, quantity: newQty } : x)),
+                                    products: prev.products.map((x) => (x.product_id === p.product_id ? { ...x, quantity: newQty } : x)),
                                   }));
                                 }}
                                 className="h-7 w-7 rounded-lg"
@@ -731,9 +741,9 @@ export default function ProductBundles() {
                                 min={1}
                                 onChange={(e) => {
                                   const val = Math.max(1, Number(e.target.value) || 1);
-                                  setFormData((prev: any) => ({
+                                  setFormData((prev) => ({
                                     ...prev,
-                                    products: prev.products.map((x: any) => (x.product_id === p.product_id ? { ...x, quantity: val } : x)),
+                                    products: prev.products.map((x) => (x.product_id === p.product_id ? { ...x, quantity: val } : x)),
                                   }));
                                 }}
                                 className="w-12 h-7 p-0 border-none bg-transparent text-center font-black text-xs"
@@ -743,9 +753,9 @@ export default function ProductBundles() {
                                 variant="ghost"
                                 onClick={() => {
                                   const newQty = Number(p.quantity) + 1;
-                                  setFormData((prev: any) => ({
+                                  setFormData((prev) => ({
                                     ...prev,
-                                    products: prev.products.map((x: any) => (x.product_id === p.product_id ? { ...x, quantity: newQty } : x)),
+                                    products: prev.products.map((x) => (x.product_id === p.product_id ? { ...x, quantity: newQty } : x)),
                                   }));
                                 }}
                                 className="h-7 w-7 rounded-lg"
@@ -781,31 +791,71 @@ export default function ProductBundles() {
                   <span className="text-xs font-black text-content-secondary">{t("productBundles.availableProducts")}</span>
                   <span className="text-[10px] font-bold text-content-secondary tabular-nums">{t("productBundles.availableCount", { count: availableProducts.length })}</span>
                 </div>
+                <div className="relative">
+                  <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-tertiary" aria-hidden />
+                  <Input
+                    value={pickerSearch}
+                    onChange={(e) => setPickerSearch(e.target.value)}
+                    placeholder={t("productBundles.pickerSearchPlaceholder")}
+                    aria-label={t("productBundles.pickerSearchPlaceholder")}
+                    className="h-10 rounded-xl border-line bg-raised ps-9 text-xs font-bold"
+                  />
+                </div>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 max-h-56 overflow-y-auto custom-scrollbar p-1">
-                  {availableProducts.length > 0 ? (
-                    availableProducts.map((p: any) => (
-                      <motion.button
-                        whileHover={{ scale: 1.01 }}
-                        whileTap={{ scale: 0.98 }}
-                        key={p.id}
-                        onClick={() => handleAddProductToBundle(p)}
-                        className="p-3.5 text-right rounded-2xl border border-line bg-raised hover:bg-sunken hover:border-accent/20 transition-all shadow-sm hover:shadow-md group flex flex-col gap-2 min-h-[84px]"
-                      >
-                        <div className="text-[11px] font-black text-content line-clamp-2 leading-tight group-hover:text-accent transition-colors min-h-[28px]">
-                          {p.name}
-                        </div>
-                        <div className="flex items-center justify-between mt-auto gap-2">
-                          <span className="text-[10px] font-black text-success tabular-nums truncate">{formatCurrency(p.sell_price)}</span>
-                          <span className="h-6 w-6 rounded-lg bg-sunken border border-line text-content-secondary flex items-center justify-center group-hover:bg-accent group-hover:text-white group-hover:border-accent transition-all shrink-0">
-                            <Plus size={12} strokeWidth={3} />
-                          </span>
-                        </div>
-                      </motion.button>
-                    ))
+                  {pickerProducts.length > 0 ? (
+                    pickerProducts.map((p) => {
+                      const qty = Number(p.quantity || 0);
+                      const threshold = Number(p.min_quantity_alert || 0);
+                      const sell = Number(p.sell_price || 0);
+                      const cost = Number(p.cost_price || 0);
+                      const margin =
+                        sell > 0 && cost > 0 && cost < sell
+                          ? Math.round(((sell - cost) / sell) * 100)
+                          : null;
+                      return (
+                        <motion.button
+                          whileHover={{ scale: 1.01 }}
+                          whileTap={{ scale: 0.98 }}
+                          key={p.id}
+                          onClick={() => handleAddProductToBundle(p)}
+                          className="p-3.5 text-right rounded-2xl border border-line bg-raised hover:bg-sunken hover:border-accent/20 transition-all shadow-sm hover:shadow-md group flex flex-col gap-2 min-h-[84px]"
+                        >
+                          <div className="text-[11px] font-black text-content line-clamp-2 leading-tight group-hover:text-accent transition-colors min-h-[28px]">
+                            {p.name}
+                          </div>
+                          <div className="flex items-center justify-between mt-auto gap-2">
+                            <span className="text-[10px] font-black text-success tabular-nums truncate">{formatCurrency(p.sell_price)}</span>
+                            <span className="h-6 w-6 rounded-lg bg-sunken border border-line text-content-secondary flex items-center justify-center group-hover:bg-accent group-hover:text-white group-hover:border-accent transition-all shrink-0">
+                              <Plus size={12} strokeWidth={3} />
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {qty <= 0 ? (
+                              <span className="rounded-full border border-danger-line bg-danger-bg px-1.5 py-0.5 text-[9px] font-black text-danger">
+                                {t("productBundles.stockOut")}
+                              </span>
+                            ) : threshold > 0 && qty <= threshold ? (
+                              <span className="rounded-full border border-warning-line bg-warning-bg px-1.5 py-0.5 text-[9px] font-black text-warning-content">
+                                {t("productBundles.stockLow")}
+                              </span>
+                            ) : null}
+                            {margin !== null && (
+                              <span className="rounded-full border border-line bg-sunken px-1.5 py-0.5 text-[9px] font-black tabular-nums text-content-secondary">
+                                {t("productBundles.marginPct", { pct: margin })}
+                              </span>
+                            )}
+                          </div>
+                        </motion.button>
+                      );
+                    })
                   ) : (
                     <div className="col-span-full py-8 flex flex-col items-center gap-2 text-content-secondary">
-                      <CheckCircle2 size={20} />
-                      <span className="text-xs font-bold">{t("productBundles.allAdded")}</span>
+                      {availableProducts.length > 0 ? <Search size={20} /> : <CheckCircle2 size={20} />}
+                      <span className="text-xs font-bold">
+                        {availableProducts.length > 0
+                          ? t("productBundles.noResults")
+                          : t("productBundles.allAdded")}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -825,7 +875,7 @@ export default function ProductBundles() {
                 </div>
                 {services.length > 0 ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto custom-scrollbar p-1 border border-line rounded-2xl">
-                    {services.map((s: any) => {
+                    {services.map((s) => {
                       const selected = formData.serviceIds.includes(s.id);
                       return (
                         <label
@@ -878,7 +928,7 @@ export default function ProductBundles() {
                   type="checkbox"
                   className="hidden"
                   checked={!!formData.is_public}
-                  onChange={(e) => setFormData((p: any) => ({ ...p, is_public: e.target.checked }))}
+                  onChange={(e) => setFormData((p) => ({ ...p, is_public: e.target.checked }))}
                 />
                 <span className="text-xs font-black text-content group-hover:text-accent transition-colors flex items-center gap-1">
                   <Globe size={12} /> {t("productBundles.publishInWebsite")}
@@ -897,7 +947,7 @@ export default function ProductBundles() {
                   type="checkbox"
                   className="hidden"
                   checked={!!formData.is_active}
-                  onChange={(e) => setFormData((p: any) => ({ ...p, is_active: e.target.checked }))}
+                  onChange={(e) => setFormData((p) => ({ ...p, is_active: e.target.checked }))}
                 />
                 <span className="text-xs font-black text-content group-hover:text-success transition-colors flex items-center gap-1">
                   {formData.is_active ? <Eye size={12} /> : <Archive size={12} />} {formData.is_active ? t("productBundles.active") : t("productBundles.inactive")}

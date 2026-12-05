@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Date, Text, ForeignKey, Enum as SQLEnum
+from sqlalchemy import Column, Integer, String, Date, Text, ForeignKey, Enum as SQLEnum, CheckConstraint, Index
 from sqlalchemy.orm import relationship
 import enum
 
@@ -20,6 +20,10 @@ class LeaveType(str, enum.Enum):
 
 class LeaveRequest(Base):
     __tablename__ = "leave_requests"
+    __table_args__ = (
+        CheckConstraint("end_date >= start_date", name="ck_leave_dates_order"),
+        Index("ix_leaves_employee_start", "employee_id", "start_date"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)

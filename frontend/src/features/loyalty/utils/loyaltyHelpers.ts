@@ -8,7 +8,22 @@ export const LOYALTY_LIMITS = {
   redemptionMin: 0.1,
   redemptionMax: 2,
   expiryMonthsMax: 60,
+  tiersMax: 20,
+  tierNameMax: 40,
 } as const;
+
+export const LOYALTY_TIER_COLORS = [
+  { value: "bg-orange-600", key: "colorOrange" },
+  { value: "bg-slate-400", key: "colorSlate" },
+  { value: "bg-warning", key: "colorAmber" },
+  { value: "bg-indigo-500", key: "colorIndigo" },
+  { value: "bg-emerald-500", key: "colorEmerald" },
+  { value: "bg-rose-500", key: "colorRose" },
+  { value: "bg-sky-500", key: "colorSky" },
+  { value: "bg-violet-500", key: "colorViolet" },
+] as const;
+
+type LoyaltyTranslator = (key: string, opts?: Record<string, unknown>) => string;
 
 /** أمثلة المعاينة الحية داخل PreviewCard */
 export const LOYALTY_PREVIEW = { amount: 500, visits: 7 } as const;
@@ -81,38 +96,76 @@ function isInRange(value: number, min: number, max: number): boolean {
   return Number.isFinite(value) && value >= min && value <= max;
 }
 
-/** يرجع أول رسالة خطأ عربية، أو null إذا كانت الإعدادات صالحة للحفظ */
-export function validateLoyaltySettings(settings: LoyaltySettings): string | null {
-  if (!settings.tiers.length) return "أضف مستوى عضوية واحداً على الأقل";
+function tr(t: LoyaltyTranslator | undefined, key: string, fallback: string, opts?: Record<string, unknown>): string {
+  if (!t) return fallback;
+  const value = t(key, opts);
+  return value && value !== key ? value : fallback;
+}
+
+/** يرجع أول رسالة خطأ، أو null إذا كانت الإعدادات صالحة للحفظ */
+export function validateLoyaltySettings(settings: LoyaltySettings, t?: LoyaltyTranslator): string | null {
+  if (!settings.tiers.length) {
+    return tr(t, "loyalty.validation.tierRequired", "أضف مستوى عضوية واحداً على الأقل");
+  }
+  if (settings.tiers.length > LOYALTY_LIMITS.tiersMax) {
+    return tr(t, "loyalty.maxTiersReached", `الحد الأقصى للمستويات هو ${LOYALTY_LIMITS.tiersMax}`);
+  }
+
   const seen = new Set<string>();
   let prevVisits = -1;
   for (const tier of settings.tiers) {
     const name = tier.name?.trim();
-    if (!name) return "أدخل اسماً لكل مستوى";
-    if (seen.has(name)) return `يوجد مستويان بنفس الاسم: «${name}»`;
+    if (!name) return tr(t, "loyalty.validation.nameRequired", "أدخل اسماً لكل مستوى");
+    if (name.length > LOYALTY_LIMITS.tierNameMax) {
+      return tr(t, "loyalty.validation.nameTooLong", `اسم المستوى طويل جداً (الحد ${LOYALTY_LIMITS.tierNameMax} حرفاً)`, {
+        max: LOYALTY_LIMITS.tierNameMax,
+      });
+    }
+    if (seen.has(name)) {
+      return tr(t, "loyalty.validation.duplicateName", `يوجد مستويان بنفس الاسم: «${name}»`, { name });
+    }
     seen.add(name);
+
     const visits = Math.floor(Number(tier.min_visits));
     if (!Number.isFinite(visits) || visits < 0) {
-      return `الزيارات المطلوبة لـ «${name}» يجب أن تكون رقماً غير سالب`;
+      return tr(t, "loyalty.validation.visitsInvalid", `الزيارات المطلوبة لـ «${name}» يجب أن تكون رقماً صحيحاً غير سالب`, { name });
     }
     if (visits <= prevVisits) {
-      return `الزيارات يجب أن تتزايد: «${name}» (${visits}) أعلى من المستوى السابق (${prevVisits})`;
+      return tr(t, "loyalty.validation.visitsOrder", `زيارات المستويات يجب أن تتزايد: «${name}» (${visits}) يجب أن تكون أكبر من ${prevVisits}`, {
+        name,
+        visits,
+        prev: prevVisits,
+      });
     }
     prevVisits = visits;
+
     const discount = Number(tier.discount_percent);
     if (!isInRange(discount, 0, LOYALTY_LIMITS.discountMax)) {
-      return `نسبة خصم «${name}» بين 0 و ${LOYALTY_LIMITS.discountMax}%`;
+      return tr(t, "loyalty.validation.discountRange", `نسبة خصم «${name}» يجب أن تكون بين 0 و ${LOYALTY_LIMITS.discountMax}%`, {
+        name,
+        max: LOYALTY_LIMITS.discountMax,
+      });
     }
   }
+
   if (!isInRange(settings.points_per_egp, LOYALTY_LIMITS.pointsPerEgpMin, LOYALTY_LIMITS.pointsPerEgpMax)) {
-    return `معدل الاكتساب بين ${LOYALTY_LIMITS.pointsPerEgpMin} و ${LOYALTY_LIMITS.pointsPerEgpMax} نقطة لكل جنيه`;
+    return tr(t, "loyalty.validation.earnRateRange", `معدل الاكتساب يجب أن يكون بين ${LOYALTY_LIMITS.pointsPerEgpMin} و ${LOYALTY_LIMITS.pointsPerEgpMax} نقطة لكل جنيه`, {
+      min: LOYALTY_LIMITS.pointsPerEgpMin,
+      max: LOYALTY_LIMITS.pointsPerEgpMax,
+    });
   }
   if (!isInRange(settings.redemption_rate, LOYALTY_LIMITS.redemptionMin, LOYALTY_LIMITS.redemptionMax)) {
-    return `قيمة الاستبدال بين ${LOYALTY_LIMITS.redemptionMin} و ${LOYALTY_LIMITS.redemptionMax} جنيه لكل نقطة`;
+    return tr(t, "loyalty.validation.redeemRange", `قيمة الاستبدال يجب أن يكون بين ${LOYALTY_LIMITS.redemptionMin} و ${LOYALTY_LIMITS.redemptionMax} جنيه لكل نقطة`, {
+      min: LOYALTY_LIMITS.redemptionMin,
+      max: LOYALTY_LIMITS.redemptionMax,
+    });
   }
+
   const expiryMonths = Math.floor(Number(settings.points_expiry_months));
   if (!Number.isFinite(expiryMonths) || expiryMonths < 0 || expiryMonths > LOYALTY_LIMITS.expiryMonthsMax) {
-    return `صلاحية النقاط بين 0 و ${LOYALTY_LIMITS.expiryMonthsMax} شهراً (0 = بدون انتهاء)`;
+    return tr(t, "loyalty.validation.expiryRange", `صلاحية النقاط يجب أن تكون بين 0 و ${LOYALTY_LIMITS.expiryMonthsMax} شهراً`, {
+      max: LOYALTY_LIMITS.expiryMonthsMax,
+    });
   }
   return null;
 }

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useDraggable } from "@dnd-kit/core";
 import { cn, formatTime12h } from "@/lib/core/utils";
-import { getStatusConfig, getAppointmentDuration } from "@/pages/cashier/schedule/scheduleUtils";
+import { getStatusConfig, getStatusLabel, getAppointmentDuration } from "@/pages/cashier/schedule/scheduleUtils";
 import { Badge } from "@/components/ui/badge";
 
 function getServiceSummary(appointment) {
@@ -140,7 +140,7 @@ const AppointmentCard = memo(function AppointmentCard({
             status.bg,
           )}
         >
-          {status.label}
+          {getStatusLabel(appointment.status)}
         </Badge>
         <div
           className={cn(

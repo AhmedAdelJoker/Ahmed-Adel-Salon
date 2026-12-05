@@ -13,7 +13,7 @@ export interface DayStatusBarProps {
   className?: string;
 }
 
-const money = (value: number) => formatCurrency(Math.round(value));
+const money = (value: number) => formatCurrency(value);
 
 function when(stamp: string | null): string {
   const parsed = parseBackendStamp(stamp);

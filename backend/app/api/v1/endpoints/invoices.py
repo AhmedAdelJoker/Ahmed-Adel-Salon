@@ -2,16 +2,22 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 from datetime import date, datetime
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
-from sqlalchemy import case, extract, func, or_
+from pydantic import BaseModel, Field
+from sqlalchemy import case, func, or_
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db.session import get_db
-from app.api.deps import require_archive_manager, require_cashier_manager_owner
+from app.api.deps import (
+    require_archive_manager,
+    require_cashier_manager_owner_read,
+    require_cashier_manager_owner_write,
+    require_owner_or_admin,
+)
 from app.models.user import User
 from app.models.invoice import Invoice
 from app.models.invoice_counter import InvoiceCounter
@@ -25,22 +31,39 @@ from app.models.offer import Offer
 from app.models.invoice_payment import InvoicePayment
 from app.models.pos_shift import PosShift
 from app.models.appointment import Appointment
-from app.schemas.invoice import InvoiceItemManualCreate, InvoiceRead, InvoiceManualCreate
+from app.schemas.invoice import DraftFinalizePayload, InvoiceItemManualCreate, InvoiceRead, InvoiceManualCreate
 from app.services.activity_service import log_activity
 from app.services.meta_whatsapp_service import upload_and_send_pdf
 from app.services.pdf_service import generate_invoice_pdf
 from app.services.inventory_service import deduct_stock_for_invoice
+from app.services.expense_governance import closure_state, ensure_month_open, ensure_month_ready_to_close, reopen_month as reopen_month_closure
 from app.core.audit import audit_log
-from app.core.pos import cashier_discount_limit
+from app.core.pos import cashier_discount_limit, is_payment_method_enabled
+from app.core.security import verify_password
+from app.services.financial_policy import (
+    effective_tax_rate,
+    get_financial_policy,
+    is_rule_method_enabled,
+)
 from app.core.employee_rules import is_service_provider_job_title, normalize_phone
 from app.models.business_settings import BusinessSettings
 import hashlib
 import json
+import secrets
 from decimal import Decimal, InvalidOperation
-from app.services.loyalty_service import update_customer_loyalty, calculate_loyalty_discount
+from app.services.loyalty_service import (
+    update_customer_loyalty,
+    calculate_loyalty_discount,
+    calculate_points_redemption,
+    redeem_customer_points,
+)
 from app.services.websocket import manager
 from app.crud.core_business import create_cash_transaction
-from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive
+from app.core.clock import parse_day_window, salon_day_bounds_utc, salon_month_start_utc, salon_now, utc_now_naive, utc_to_salon_naive
+from app.core import limiter
+from app.core.config import settings as app_settings
+from app.core.locking import supports_row_lock
+from app.core.rate_limit import client_identifier
 
 logger = logging.getLogger("app.invoices")
 
@@ -186,6 +209,69 @@ def _validate_idempotency_key(value: str | None) -> str | None:
     return normalized
 
 
+def _check_manager_verify_rate_limit(username: str | None, request: Request | None) -> None:
+    """Rate-limit manager-password verification attempts.
+
+    Keyed by approver username + client IP (resolved through the shared
+    `client_identifier`, so forwarded headers are only believed from a
+    configured trusted proxy). Uses the login quota settings and the
+    shared limiter (`app.core.limiter`: Redis when configured, bounded
+    in-process memory otherwise), so the same bucket also covers the
+    shift-close approver check in `pos_shifts.py`. Only called when an
+    approver username was actually supplied, i.e. a verification attempt
+    is about to happen; a bare request with no credentials keeps the
+    pre-existing 403 behaviour and does not consume quota.
+    """
+    normalized = str(username or "").strip().lower()
+    if not normalized:
+        return
+    client_ip = client_identifier(request) if request is not None else "unknown"
+    bucket = f"manager-verify:{normalized}:{client_ip}"
+    retry_after = limiter.hit(
+        bucket,
+        max_requests=app_settings.LOGIN_RATE_LIMIT_MAX_ATTEMPTS,
+        window_seconds=app_settings.RATE_LIMIT_WINDOW_SECONDS,
+    )
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="تم تجاوز عدد محاولات اعتماد المدير المسموح، حاول مرة أخرى بعد قليل",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def _set_invoice_approver(invoice: Invoice, approver_user_id: int | None) -> None:
+    """Persist the approving manager's id when the model column exists.
+
+    The `approver_user_id` column is owned by the models/migrations
+    change; guarding on the attribute keeps this endpoint correct both
+    before and after that column lands (tests build tables with
+    `create_all` from the live models).
+    """
+    if approver_user_id and hasattr(Invoice, "approver_user_id"):
+        invoice.approver_user_id = approver_user_id
+
+
+def _generate_draft_no(db: Session) -> str:
+    """Unique draft number: salon timestamp + random suffix.
+
+    Second-granularity timestamps alone collide when two drafts are
+    created within the same second (invoice_no is unique), so a random
+    suffix is appended and checked against existing rows. The
+    `DRAFT-YYYYMMDDHHMMSS-...` shape keeps the historical prefix that
+    clients/tests rely on.
+    """
+    stamp = salon_now().strftime("%Y%m%d%H%M%S")
+    for _ in range(10):
+        candidate = f"DRAFT-{stamp}-{secrets.token_hex(3).upper()}"
+        exists = (
+            db.query(Invoice.id).filter(Invoice.invoice_no == candidate).first()
+        )
+        if exists is None:
+            return candidate
+    return f"DRAFT-{stamp}-{secrets.token_hex(8).upper()}"
+
+
 def _resolve_invoice_item(
     db: Session, item_data: InvoiceItemManualCreate
 ) -> tuple[int | None, int | None, int | None, str, Decimal]:
@@ -303,6 +389,42 @@ def _current_shift_for(db: Session, current_user: User) -> PosShift | None:
     )
 
 
+def _ensure_invoice_shift_unlocked(db: Session, invoice: Invoice) -> None:
+    """Enforce `lockInvoicesAfterShiftClose` (owner financial rule).
+
+    An invoice stamped with a shift that has since closed is frozen: it can
+    no longer be edited, finalised or deleted while the rule is on. Invoices
+    without a shift stamp (travelled here from before shift stamping, or
+    created with none open) are untouched — the month-closure lock still
+    applies to them separately.
+    """
+    shift_id = getattr(invoice, "shift_id", None)
+    if not shift_id:
+        return
+    try:
+        policy = get_financial_policy(db)
+    except Exception:
+        logger.exception("Failed to load financial policy for shift-lock check")
+        return
+    if not policy.get("lockInvoicesAfterShiftClose"):
+        return
+    shift = db.query(PosShift).filter(PosShift.id == shift_id).first()
+    if shift is not None and str(shift.status or "").lower() != "open":
+        raise HTTPException(
+            status_code=409,
+            detail="الوردية المرتبطة بهذه الفاتورة مقفلة ولا يمكن تعديلها أو إتمامها. افتح الشهر/الوردية أولًا أو أنشئ فاتورة جديدة.",
+        )
+
+
+def _stamp_open_shift(db: Session, invoice: Invoice, current_user: User) -> None:
+    """Attach the operator's open shift to an invoice that has none yet."""
+    if getattr(invoice, "shift_id", None):
+        return
+    shift = _current_shift_for(db, current_user)
+    if shift is not None:
+        invoice.shift_id = shift.id
+
+
 def _ensure_invoice_pdf_path(db: Session, invoice: Invoice) -> Path | None:
     if invoice.pdf_path:
         existing_path = Path(str(invoice.pdf_path))
@@ -347,8 +469,14 @@ def _ensure_invoice_pdf_path(db: Session, invoice: Invoice) -> Path | None:
 @router.post("/manual", response_model=InvoiceRead)
 def create_manual_invoice(
     payload: InvoiceManualCreate,
+    request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
+    # Idempotency-Key is REQUIRED: a sale request that times out mid-flight
+    # must be safely retryable (the POS generates one key per submit and
+    # reuses it across offline-queue replays). Without it, a retry after a
+    # network drop would double-charge the customer — the exact failure the
+    # header exists to prevent.
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
     # End-of-day guard: when official hours are over, close the operator's
@@ -368,12 +496,17 @@ def create_manual_invoice(
         from app.services.runtime_settings_service import get_runtime_settings
         from app.api.v1.endpoints.security_settings import DEFAULT_SECURITY_SETTINGS
         from app.core.config import settings as _cfg
+        from app.services.financial_policy import get_financial_policy as _get_policy
 
-        sec_settings = get_runtime_settings("security_settings", DEFAULT_SECURITY_SETTINGS)
+        sec_settings = get_runtime_settings("security_settings", DEFAULT_SECURITY_SETTINGS, db=db)
+        fin_policy = _get_policy(db)
         # Only enforce for cashier role and never in test mode (explicit flag,
         # not a filename sniff — test DBs are per-process files like test_<pid>.db)
         is_test_db = bool(getattr(_cfg, "TESTING", False))
-        if sec_settings.get("requireShiftForSales", True) and not is_test_db:
+        if (
+            sec_settings.get("requireShiftForSales", True)
+            or fin_policy.get("requireOpenShiftForInvoices", True)
+        ) and not is_test_db:
             from app.api.deps import get_current_active_shift
 
             get_current_active_shift(db=db, current_user=current_user)
@@ -382,6 +515,11 @@ def create_manual_invoice(
     except Exception:
         pass
     idempotency_key = _validate_idempotency_key(idempotency_key)
+    if not idempotency_key:
+        raise HTTPException(
+            status_code=400,
+            detail="مفتاح Idempotency مطلوب لإنشاء الفاتورة — أعد إرسال الطلب بمفتاح فريد",
+        )
     request_hash = _invoice_request_hash(payload) if idempotency_key else None
     if idempotency_key:
         existing_invoice = (
@@ -402,6 +540,11 @@ def create_manual_invoice(
                 Employee.id == existing_invoice.barber_id
             ).first()
             return _serialize_invoice(existing_invoice, existing_customer, existing_barber)
+
+    # Month lock, evaluated on the salon month: a closed month must not
+    # accept a new sale (after the idempotency replay above, so retrying
+    # an already-created invoice still returns it instead of failing).
+    ensure_month_open(db, salon_now().date(), "إنشاء فواتير جديدة")
 
     # 1. Resolve the customer and the exact name this invoice prints.
     entered_name = _payload_customer_name(payload)
@@ -555,6 +698,29 @@ def create_manual_invoice(
     loyalty_discount = _normalize_money(loyalty_discount)
     manual_discount = _normalize_money(payload.discount_amount)
     business_settings = db.query(BusinessSettings).first()
+    policy = get_financial_policy(db)
+
+    # Payment channels are an owner rule. The rule names (card/wallet) map to
+    # the settlement names (bank_card/vodafone_cash) inside the helpers, so the
+    # till and the invoice endpoint cannot disagree about an open channel.
+    requested_method = str(payload.payment_method or "").strip().lower()
+    if not requested_method:
+        requested_method = str(policy.get("defaultPaymentMethod", "cash") or "cash")
+        payload.payment_method = requested_method
+    if requested_method != "split":
+        if not is_rule_method_enabled(policy, requested_method):
+            raise HTTPException(status_code=400, detail="طريقة الدفع غير مفعّلة في القواعد المالية")
+        try:
+            channel_open = (
+                is_payment_method_enabled(business_settings, requested_method)
+                if business_settings is not None
+                else True
+            )
+        except ValueError:
+            channel_open = False
+        if not channel_open:
+            raise HTTPException(status_code=400, detail="طريقة الدفع غير مفعّلة في إعدادات المحل")
+
     if (
         current_user.role == "cashier"
         and business_settings
@@ -569,19 +735,120 @@ def create_manual_invoice(
                 status_code=403,
                 detail="الخصم يتجاوز الحد المسموح لك؛ أنشئ طلب خصم للاعتماد",
             )
-    total_manual_discount = manual_discount + loyalty_discount
+    requested_points = _normalize_money(getattr(payload, "points_redeemed", 0) or 0)
+    max_redeemable = (total_amount - manual_discount - loyalty_discount).quantize(Decimal("0.01"))
+    if max_redeemable < 0:
+        max_redeemable = Decimal("0.00")
+    points_redeemed, redemption_discount = calculate_points_redemption(
+        db, customer_id, requested_points, max_redeemable
+    )
+    if requested_points > 0 and points_redeemed <= 0:
+        raise HTTPException(status_code=400, detail="لا يمكن استبدال النقاط بهذه القيمة حالياً")
+
+    total_manual_discount = (manual_discount + loyalty_discount + redemption_discount).quantize(Decimal("0.01"))
     if total_manual_discount > total_amount:
         raise HTTPException(status_code=400, detail="الخصم لا يمكن أن يتجاوز إجمالي الفاتورة")
+
+    # `requireDiscountReason` now covers *every* discount, not only the cashier's
+    # manual one. A loyalty-only discount is system-generated, so the engine
+    # supplies its own reason instead of blocking a clean sale.
+    discount_reason_provided = str(payload.discount_reason or "").strip()
+    loyalty_only_discount = (
+        total_manual_discount > 0
+        and manual_discount <= 0
+        and (loyalty_discount > 0 or redemption_discount > 0)
+    )
+    if (
+        policy.get("requireDiscountReason")
+        and total_manual_discount > 0
+        and not discount_reason_provided
+        and not loyalty_only_discount
+    ):
+        raise HTTPException(status_code=422, detail="سبب الخصم مطلوب لهذه الفاتورة")
     taxable_amount = (total_amount - total_manual_discount).quantize(Decimal("0.01"))
 
     # VAT on the net amount, at the rate that was in force at sale time. The
     # rate is snapshotted on the invoice so a later settings change does not
     # rewrite what this sale owed.
-    tax_rate = Decimal(str(business_settings.tax_rate or 0)) if business_settings else Decimal("0")
-    if tax_rate < 0:
-        tax_rate = Decimal("0")
+    tax_rate = effective_tax_rate(policy, business_settings)
     tax_amount = (taxable_amount * tax_rate / Decimal("100")).quantize(Decimal("0.01"))
     final_amount = (taxable_amount + tax_amount).quantize(Decimal("0.01"))
+
+    # A cashier may not finalise a sale above the owner's approval limit without
+    # a manager signing it with their own credentials. The POS recognises this
+    # exact detail, opens the approval dialog and retries with the same
+    # idempotency key, so no money is taken before the gate is cleared.
+    approval_limit = Decimal(str(policy.get("maxInvoiceWithoutApproval", 0) or 0))
+    role = str(current_user.role or "").strip().lower()
+    approver_user_id: int | None = None
+    if (
+        policy.get("requireManagerApprovalAboveLimit")
+        and approval_limit > 0
+        and final_amount > approval_limit
+        and role == "cashier"
+    ):
+        # Rate-limit the password verification itself (approver + IP), so
+        # a cashier cannot brute-force a manager's password at the till.
+        if payload.approver_username:
+            _check_manager_verify_rate_limit(payload.approver_username, request)
+        approver = None
+        if payload.approver_username and payload.approver_password:
+            approver = (
+                db.query(User)
+                .filter(
+                    User.username == str(payload.approver_username).strip(),
+                    User.role.in_(["manager", "owner", "admin"]),
+                    # A deactivated manager's credentials must not authorise
+                    # a high-value invoice after their access was revoked.
+                    User.is_active.is_(True),
+                )
+                .first()
+            )
+        if approver is None or not verify_password(
+            payload.approver_password or "", approver.hashed_password
+        ):
+            raise HTTPException(status_code=403, detail="MANAGER_APPROVAL_REQUIRED")
+        approver_user_id = approver.id
+
+    # A suspicious discount still raises a manager notification even when the
+    # sale is allowed to proceed.
+    try:
+        notify_roles = {"manager", "owner", "admin"}
+        managers = (
+            db.query(User).filter(User.role.in_(list(notify_roles))).all()
+            if (policy.get("enableSuspiciousDiscountAlerts") or policy.get("requireManagerApprovalAboveLimit"))
+            else []
+        )
+        if managers:
+            from app.services.notification_service import create_notification
+
+            cap = cashier_discount_limit(business_settings, total_amount) if business_settings else Decimal("0")
+            limit = Decimal(str(policy.get("maxInvoiceWithoutApproval", 0) or 0))
+            messages = []
+            if (
+                policy.get("enableSuspiciousDiscountAlerts")
+                and manual_discount > 0
+                and manual_discount > cap * Decimal("1.5")
+            ):
+                messages.append(f"خصم مرتفع بقيمة {manual_discount} على فاتورة بقيمة {total_amount}")
+            if (
+                policy.get("requireManagerApprovalAboveLimit")
+                and limit > 0
+                and final_amount > limit
+                and str(current_user.role or "").strip().lower() == "cashier"
+            ):
+                messages.append(f"فاتورة بقيمة {final_amount} تتجاوز حد الاعتماد {limit}")
+            for message in messages:
+                for recipient in managers:
+                    create_notification(
+                        db,
+                        user_id=recipient.id,
+                        title="تنبيه القواعد المالية",
+                        message=message,
+                        commit=False,
+                    )
+    except Exception:
+        logger.exception("Financial-rule notification failed")
 
     if payload.payment_method == "split":
         split_total = sum(
@@ -601,6 +868,8 @@ def create_manual_invoice(
         payment_method=payload.payment_method,
         subtotal_amount=total_amount,
         discount_amount=total_manual_discount,
+        points_redeemed=points_redeemed,
+        redemption_discount_amount=redemption_discount,
         tax_rate=tax_rate,
         tax_amount=tax_amount,
         total_amount=final_amount,
@@ -609,6 +878,7 @@ def create_manual_invoice(
         idempotency_key=idempotency_key,
         request_hash=request_hash,
     )
+    _set_invoice_approver(invoice, approver_user_id)
     db.add(invoice)
     db.flush()
 
@@ -621,8 +891,10 @@ def create_manual_invoice(
     # stock is silently never deducted.
     db.flush()
 
-    # 6. Update Customer Loyalty Data
-    update_customer_loyalty(db, customer_id, final_amount)
+    # 6. Redeem points (if any), then award earned points for this payment.
+    if points_redeemed > 0:
+        redeem_customer_points(db, customer_id, points_redeemed, invoice_id=invoice.id)
+    update_customer_loyalty(db, customer_id, final_amount, invoice_id=invoice.id)
 
     # 7. Deduct stock for every invoice. The old gate skipped the call whenever
     # the appointment already had a ServiceSession — but no other code path
@@ -655,7 +927,9 @@ def create_manual_invoice(
         create_cash_transaction(
             db,
             direction="in",
-            amount=float(amount),
+            # Decimal end-to-end: get_cash_balance/create_cash_transaction
+            # now speak Decimal, so no float cast (or cent drift) here.
+            amount=amount.quantize(Decimal("0.01")),
             transaction_type="invoice_payment",
             payment_method=payment_method,
             notes=(
@@ -788,10 +1062,13 @@ def _serialize_invoice(invoice: Invoice, customer: Customer | None, barber: Empl
         "payment_method": invoice.payment_method,
         "subtotal_amount": float(invoice.subtotal_amount or 0),
         "discount_amount": float(invoice.discount_amount or 0),
+        "points_redeemed": float(getattr(invoice, "points_redeemed", 0) or 0),
+        "redemption_discount_amount": float(getattr(invoice, "redemption_discount_amount", 0) or 0),
         "tax_rate": float(invoice.tax_rate or 0),
         "tax_amount": float(invoice.tax_amount or 0),
         "total_amount": float(invoice.total_amount or 0),
         "shift_id": invoice.shift_id,
+        "approver_user_id": getattr(invoice, "approver_user_id", None),
         # Split breakdown (empty for single-method invoices). Each row is
         # shift-stamped like the invoice, so the shift's cash count can
         # reconcile against exactly these rows.
@@ -831,7 +1108,7 @@ def list_today_invoices(
     response: Response,
     limit: int = Query(2000, ge=1, le=5000),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner)
+    current_user: User = Depends(require_cashier_manager_owner_read)
 ):
     from datetime import date, datetime, time
     # Compared against `Invoice.created_at`, stored as UTC by SQLite's
@@ -866,45 +1143,84 @@ def _month_closure(db: Session, year: int, month: int) -> MonthClosure | None:
 
 
 def _invoice_month_closure(db: Session, invoice: Invoice) -> MonthClosure | None:
-    """قفل الشهر الذي تنتمي إليه الفاتورة (إن وُجد)."""
+    """قفل الشهر الذي تنتمي إليه الفاتورة (إن وُجد).
+
+    `created_at` is stored as (naive) UTC, so reading its raw
+    year/month attributes puts a sale made in the first hours of the
+    salon month (local) into the previous UTC month — the same invoice
+    then appears in one month in the salon-bounded list filter and in
+    another month for the lock check. Convert to salon wall-clock
+    first, matching `salon_month_start_utc`-based bounds.
+    """
     if invoice is None or invoice.created_at is None:
         return None
-    return _month_closure(db, invoice.created_at.year, invoice.created_at.month)
+    local_created = utc_to_salon_naive(invoice.created_at)
+    return _month_closure(db, local_created.year, local_created.month)
 
 
 @router.get("/archive/monthly")
 def get_monthly_archive(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_read),
 ):
     """تجميع الفواتير النهائية حسب الشهر مع الإحصائيات.
 
     قفل الشهر مصدره جدول `month_closures` وحده، و`invoices.is_closed` يبقى
     لعنصر واحد: فاتورة أُلغيت أو أُقفلت منفردة. لذلك لا يمكن خلط الاثنين.
     """
-    year_col = extract("year", Invoice.created_at)
-    month_col = extract("month", Invoice.created_at)
     finalized = Invoice.is_draft.is_(False)
     voided_finalized = finalized & Invoice.is_closed.is_(True)
 
-    rows = (
-        db.query(
-            year_col.label("year"),
-            month_col.label("month"),
-            func.sum(case((finalized, 1), else_=0)).label("invoice_count"),
-            func.sum(
-                case((Invoice.is_draft.is_(True), 1), else_=0)
-            ).label("draft_count"),
-            func.coalesce(
-                func.sum(case((finalized, Invoice.total_amount), else_=0)), 0
-            ).label("total_amount"),
-            func.sum(case((voided_finalized, 1), else_=0)).label("voided_count"),
-        )
+    # Salon-local month bucketing: `created_at` is stored in UTC, so the
+    # old extract(year/month) UTC grouping counted invoices from the first
+    # salon hours of a month in the previous one — disagreeing with both
+    # the month-lock check and the period list filter. Aggregate per salon
+    # month using the same `_month_bounds` windows the close/list paths use.
+    from types import SimpleNamespace
+
+    min_max = (
+        db.query(func.min(Invoice.created_at), func.max(Invoice.created_at))
         .filter(Invoice.created_at.isnot(None))
-        .group_by(year_col, month_col)
-        .order_by(year_col.desc(), month_col.desc())
-        .all()
+        .one()
     )
+    rows = []
+    if min_max and min_max[0] is not None and min_max[1] is not None:
+        first_local = utc_to_salon_naive(min_max[0])
+        last_local = utc_to_salon_naive(min_max[1])
+        year, month = first_local.year, first_local.month
+        for _ in range(600):
+            start, end = _month_bounds(year, month)
+            agg = (
+                db.query(
+                    func.sum(case((finalized, 1), else_=0)).label("invoice_count"),
+                    func.sum(
+                        case((Invoice.is_draft.is_(True), 1), else_=0)
+                    ).label("draft_count"),
+                    func.coalesce(
+                        func.sum(case((finalized, Invoice.total_amount), else_=0)), 0
+                    ).label("total_amount"),
+                    func.sum(case((voided_finalized, 1), else_=0)).label("voided_count"),
+                )
+                .filter(
+                    Invoice.created_at.isnot(None),
+                    Invoice.created_at >= start,
+                    Invoice.created_at < end,
+                )
+                .one()
+            )
+            rows.append(
+                SimpleNamespace(
+                    year=year,
+                    month=month,
+                    invoice_count=agg.invoice_count,
+                    draft_count=agg.draft_count,
+                    total_amount=agg.total_amount,
+                    voided_count=agg.voided_count,
+                )
+            )
+            if (year, month) == (last_local.year, last_local.month):
+                break
+            year, month = (year + 1, 1) if month == 12 else (year, month + 1)
 
     closures = {
         (int(row.year), int(row.month)): row
@@ -929,6 +1245,7 @@ def get_monthly_archive(
 
         voided_count = int(row.voided_count or 0)
         closure = closures.get((year, month))
+        closure_data = closure_state(closure) if closure is not None else None
         if closure is not None:
             status = "locked"
         elif voided_count > 0:
@@ -953,7 +1270,9 @@ def get_monthly_archive(
             "paid_amount": total_amount,
             "refunded_amount": 0.0,
             "is_locked": closure is not None,
-            "locked_at": closure.closed_at if closure is not None else None,
+            "locked_at": closure_data["closed_at"] if closure_data else None,
+            "reopen_deadline": closure_data["reopen_deadline"] if closure_data else None,
+            "reopen_allowed": closure_data["reopen_allowed"] if closure_data else False,
             "locked_by_user_id": (
                 closure.closed_by_user_id if closure is not None else None
             ),
@@ -993,11 +1312,16 @@ def _parse_year_month(year_month: str) -> tuple[int, int]:
 
 
 def _month_bounds(year: int, month: int) -> tuple[datetime, datetime]:
-    start = datetime(year, month, 1)
-    if month == 12:
-        end = datetime(year + 1, 1, 1)
-    else:
-        end = datetime(year, month + 1, 1)
+    """Salon-local month window as naive UTC instants.
+
+    `created_at` is stored in UTC, so bounds must be the salon month's
+    local midnights expressed in UTC (`salon_month_start_utc`), not
+    naive UTC midnights — otherwise invoices in the first hours of the
+    salon month are counted in the previous month at close time.
+    """
+    start = salon_month_start_utc(date(year, month, 1))
+    next_first = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+    end = salon_month_start_utc(next_first)
     return start, end
 
 
@@ -1021,16 +1345,7 @@ def close_month(
             detail="هذا الشهر مقفل بالفعل. أعد فتحه أولًا.",
         )
 
-    draft_count = db.query(func.count(Invoice.id)).filter(
-        Invoice.created_at >= start,
-        Invoice.created_at < end,
-        Invoice.is_draft.is_(True),
-    ).scalar() or 0
-    if draft_count:
-        raise HTTPException(
-            status_code=400,
-            detail="لا يمكن قفل الشهر لوجود مسودات غير مكتملة. أكمل أو احذف المسودات أولًا.",
-        )
+    ensure_month_ready_to_close(db, year, month)
 
     invoices = db.query(Invoice).filter(
         Invoice.created_at >= start,
@@ -1076,42 +1391,32 @@ def close_month(
     }
 
 
+class MonthReopenPayload(BaseModel):
+    reason: str = Field(min_length=3, max_length=1000)
+
+
 @router.post("/archive/monthly/{year_month}/reopen")
 def reopen_month(
     year_month: str,
+    payload: MonthReopenPayload,
+    request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_archive_manager),
+    current_user: User = Depends(require_owner_or_admin),
 ):
-    """إعادة فتح شهر مقفل للمراجعة والتعديل.
-
-    الفتح يلغي قفل الشهر فقط. الفواتير الملغاة منفردة تبقى ملغاة.
-    """
+    """إعادة فتح شهر مقفل خلال 30 يومًا، مع سبب إلزامي."""
     year, month = _parse_year_month(year_month)
-
-    closure = _month_closure(db, year, month)
-    if closure is None:
-        raise HTTPException(
-            status_code=400,
-            detail="هذا الشهر غير مقفل.",
-        )
-
-    invoice_count = closure.invoice_count or 0
-    db.delete(closure)
-    db.commit()
-
-    log_activity(
+    result = reopen_month_closure(
         db,
-        user_id=getattr(current_user, "id", None),
-        action="month_reopened",
-        entity_type="invoice_archive",
-        entity_id=0,
-        description=f"تم إعادة فتح شهر {year_month} للمراجعة: {invoice_count} فاتورة",
+        year=year,
+        month=month,
+        reason=payload.reason,
+        user=current_user,
+        request=request,
     )
-
     return {
         "message": f"تم إعادة فتح شهر {year_month}",
         "is_locked": False,
-        "invoice_count": invoice_count,
+        "invoice_count": result["invoice_count"],
     }
 
 
@@ -1119,7 +1424,7 @@ def reopen_month(
 def list_archive_month_drafts(
     year_month: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_read),
 ):
     """مسودات شهر منتهٍ، حتى يكملها المستخدم أو يحذفها قبل قفل الشهر."""
     year, month = _parse_year_month(year_month)
@@ -1184,6 +1489,7 @@ def list_invoices(
     payment_method: str | None = Query(None),
     status: str | None = Query(None),
     customer_id: int | None = Query(None, description="Filter invoices of one customer"),
+    barber_id: int | None = Query(None, description="Filter invoices of one barber (employee)"),
     sort: str = Query("created_at", description="created_at | total_amount | invoice_no"),
     order: str = Query("desc", description="asc | desc"),
     skip: int = Query(0, ge=0),
@@ -1191,7 +1497,7 @@ def list_invoices(
     page: int | None = Query(None, ge=1),
     page_size: int | None = Query(None, ge=1, le=1000),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner)
+    current_user: User = Depends(require_cashier_manager_owner_read)
 ):
     # Normalize aliases: page/page_size → skip/limit, search → q
     if page is not None and page_size is not None:
@@ -1203,33 +1509,34 @@ def list_invoices(
     if month:
         try:
             y, m = (int(x) for x in month.split("-"))
-            start = datetime(y, m, 1)
-            end = datetime(y + 1, 1, 1) if m == 12 else datetime(y, m + 1, 1)
+            start = salon_month_start_utc(date(y, m, 1))
+            nxt = date(y + 1, 1, 1) if m == 12 else date(y, m + 1, 1)
+            end = salon_month_start_utc(nxt)
             query = query.filter(Invoice.created_at >= start, Invoice.created_at < end)
         except ValueError:
             pass
     elif not from_date and not to_date and not q and not payment_method and not status and not customer_id:
-        now = datetime.now()
-        start = datetime(now.year, now.month, 1)
-        end = datetime(now.year + 1, 1, 1) if now.month == 12 else datetime(now.year, now.month + 1, 1)
+        today = salon_now().date()
+        start = salon_month_start_utc(today)
+        nxt = date(today.year + 1, 1, 1) if today.month == 12 else date(today.year, today.month + 1, 1)
+        end = salon_month_start_utc(nxt)
         query = query.filter(Invoice.created_at >= start, Invoice.created_at < end)
 
     if customer_id is not None:
         query = query.filter(Invoice.customer_id == customer_id)
 
-    if from_date:
-        try:
-            start = datetime.strptime(from_date, "%Y-%m-%d")
-            query = query.filter(Invoice.created_at >= start)
-        except ValueError:
-            pass
-            
-    if to_date:
-        try:
-            end = datetime.strptime(to_date, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
-            query = query.filter(Invoice.created_at <= end)
-        except ValueError:
-            pass
+    if barber_id is not None:
+        # The employee report opens one barber's invoice list. Without this
+        # filter the endpoint ships the whole month's invoices (up to 1000 rows)
+        # and the client narrows them down afterwards.
+        query = query.filter(Invoice.barber_id == barber_id)
+
+    start_window = parse_day_window(from_date)
+    if start_window:
+        query = query.filter(Invoice.created_at >= start_window[0])
+    end_window = parse_day_window(to_date)
+    if end_window:
+        query = query.filter(Invoice.created_at <= end_window[1])
 
     if payment_method and payment_method != "all":
         query = query.filter(Invoice.payment_method.ilike(payment_method))
@@ -1320,7 +1627,7 @@ def list_invoices(
 @router.get("/drafts")
 def list_draft_invoices(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_read),
 ):
     """قائمة الفواتير المسودة"""
     rows = (
@@ -1349,7 +1656,7 @@ def list_draft_invoices(
 
 
 @router.get("/{invoice_id}")
-def get_invoice(invoice_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner)):
+def get_invoice(invoice_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner_read)):
     invoice = db.query(Invoice).options(joinedload(Invoice.items)).filter(Invoice.id == invoice_id).first()
     if not invoice:
         raise HTTPException(status_code=404, detail="الفاتورة غير موجودة")
@@ -1358,7 +1665,7 @@ def get_invoice(invoice_id: int, db: Session = Depends(get_db), current_user: Us
     return _serialize_invoice(invoice, customer, barber)
 
 @router.get("/{invoice_id}/pdf")
-def get_invoice_pdf(invoice_id: int, inline: bool = False, db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner)):
+def get_invoice_pdf(invoice_id: int, inline: bool = False, db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner_read)):
     invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:
         raise HTTPException(status_code=404, detail="الفاتورة غير موجودة")
@@ -1372,7 +1679,7 @@ def get_invoice_pdf(invoice_id: int, inline: bool = False, db: Session = Depends
     return FileResponse(path=str(file_path), media_type="application/pdf", filename=filename)
 
 @router.post("/{invoice_id}/send-whatsapp-pdf")
-def send_invoice_pdf_to_whatsapp(invoice_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner)):
+def send_invoice_pdf_to_whatsapp(invoice_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner_write)):
     invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:
         raise HTTPException(status_code=404, detail="الفاتورة غير موجودة")
@@ -1397,7 +1704,7 @@ def send_invoice_pdf_to_whatsapp(invoice_id: int, db: Session = Depends(get_db),
 @router.post("/drafts")
 def create_draft_invoice(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     """إنشاء مسودة فاتورة جديدة"""
     walk_in = db.query(Customer).filter(Customer.first_name == "Walk-in").first()
@@ -1410,7 +1717,7 @@ def create_draft_invoice(
         db.add(walk_in)
         db.flush()
     draft = Invoice(
-        invoice_no=f"DRAFT-{datetime.now().strftime('%Y%m%d%H%M%S')}",
+        invoice_no=_generate_draft_no(db),
         customer_id=walk_in.customer_id,
         payment_method="cash",
         subtotal_amount=0,
@@ -1420,6 +1727,7 @@ def create_draft_invoice(
         is_draft=True,
         draft_saved_at=utc_now_naive(),
     )
+    _stamp_open_shift(db, draft, current_user)
     db.add(draft)
     db.commit()
     db.refresh(draft)
@@ -1431,7 +1739,7 @@ def update_draft_invoice(
     draft_id: int,
     payload: InvoiceManualCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     """تحديث مسودة الفاتورة"""
     draft = db.query(Invoice).filter(Invoice.id == draft_id, Invoice.is_draft == True).first()
@@ -1443,6 +1751,9 @@ def update_draft_invoice(
             status_code=400,
             detail="الشهر مقفل. أعد فتحه قبل تعديل المسودة.",
         )
+
+    _ensure_invoice_shift_unlocked(db, draft)
+    _stamp_open_shift(db, draft, current_user)
 
     if payload.payment_method == "split":
         raise HTTPException(status_code=400, detail="الدفع المقسوم غير متاح في المسودات")
@@ -1491,11 +1802,21 @@ def update_draft_invoice(
         loyalty_discount = _normalize_money(
             calculate_loyalty_discount(db, draft.customer_id, total)
         )
-        total_discount = _normalize_money(payload.discount_amount) + loyalty_discount
+        manual_discount = _normalize_money(payload.discount_amount)
+        requested_points = _normalize_money(getattr(payload, "points_redeemed", 0) or 0)
+        max_redeemable = (total - manual_discount - loyalty_discount).quantize(Decimal("0.01"))
+        if max_redeemable < 0:
+            max_redeemable = Decimal("0.00")
+        points_redeemed, redemption_discount = calculate_points_redemption(
+            db, draft.customer_id, requested_points, max_redeemable
+        )
+        total_discount = (manual_discount + loyalty_discount + redemption_discount).quantize(Decimal("0.01"))
         if total_discount > total:
             raise HTTPException(status_code=400, detail="الخصم لا يمكن أن يتجاوز إجمالي الفاتورة")
         draft.subtotal_amount = total
         draft.discount_amount = total_discount
+        draft.points_redeemed = points_redeemed
+        draft.redemption_discount_amount = redemption_discount
         draft.total_amount = (total - total_discount).quantize(Decimal("0.01"))
 
     
@@ -1509,13 +1830,62 @@ def update_draft_invoice(
 @router.post("/drafts/{draft_id}/finalize")
 def finalize_draft(
     draft_id: int,
+    payload: DraftFinalizePayload | None = Body(default=None),
+    request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
+    # Optional, mirroring /manual: when supplied it is stored on the
+    # finalized invoice and a retry with the same key returns that
+    # invoice instead of finalizing again. Without a key, a second
+    # finalize is a 409 (see below) rather than a double-write.
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ):
     """تحويل المسودة إلى فاتورة نهائية"""
-    draft = db.query(Invoice).filter(Invoice.id == draft_id, Invoice.is_draft == True).first()
+    idempotency_key = _validate_idempotency_key(idempotency_key)
+    finalize_hash = hashlib.sha256(f"draft-finalize:{draft_id}".encode("utf-8")).hexdigest()
+
+    # Row-lock the draft so two concurrent finalizes serialize (real
+    # FOR UPDATE on PostgreSQL, graceful on SQLite). The is_draft
+    # re-check below runs under that lock: the loser sees the winner's
+    # committed finalization and must not write payments/cash/loyalty
+    # a second time.
+    locked_query = db.query(Invoice).filter(Invoice.id == draft_id)
+    if supports_row_lock(db):
+        locked_query = locked_query.with_for_update()
+    draft = locked_query.populate_existing().first()
     if not draft:
         raise HTTPException(status_code=404, detail="المسودة غير موجودة")
+
+    if not draft.is_draft:
+        if (
+            idempotency_key
+            and draft.idempotency_key == idempotency_key
+            and draft.request_hash == finalize_hash
+        ):
+            existing_customer = db.query(Customer).filter(
+                Customer.customer_id == draft.customer_id
+            ).first()
+            existing_barber = db.query(Employee).filter(
+                Employee.id == draft.barber_id
+            ).first()
+            return _serialize_invoice(draft, existing_customer, existing_barber)
+        raise HTTPException(
+            status_code=409,
+            detail=f"تم إتمام هذه المسودة بالفعل كفاتورة {draft.invoice_no} (معرف الفاتورة {draft.id})",
+        )
+
+    if idempotency_key and draft.created_by_user_id is not None:
+        key_owner = (
+            db.query(Invoice)
+            .filter(
+                Invoice.created_by_user_id == draft.created_by_user_id,
+                Invoice.idempotency_key == idempotency_key,
+                Invoice.id != draft.id,
+            )
+            .first()
+        )
+        if key_owner is not None:
+            raise HTTPException(status_code=409, detail="مفتاح Idempotency مستخدم بطلب مختلف")
 
     if _invoice_month_closure(db, draft) is not None:
         raise HTTPException(
@@ -1523,19 +1893,66 @@ def finalize_draft(
             detail="لا يمكن إتمام مسودة في شهر مقفل. أعد فتح الشهر أولًا.",
         )
 
+    _ensure_invoice_shift_unlocked(db, draft)
+    _stamp_open_shift(db, draft, current_user)
+
     if not draft.customer_id or draft.customer_id == 1:
         raise HTTPException(status_code=400, detail="يرجى تحديد العميل")
     
     if not draft.items or len(draft.items) == 0:
         raise HTTPException(status_code=400, detail="يرجى إضافة بنود للفاتورة")
-    
+
+    # Same manager-approval gate as direct manual creation: a cashier
+    # must not bypass the above-limit approval by parking the sale in a
+    # draft and finalizing it here. Credentials are optional in the
+    # payload and only verified (rate-limited) when approval is
+    # required; the approver's id is persisted for audit.
+    approver_user_id: int | None = None
+    _policy = get_financial_policy(db)
+    _approval_limit = Decimal(str(_policy.get("maxInvoiceWithoutApproval", 0) or 0))
+    _draft_total = Decimal(str(draft.total_amount or 0))
+    if (
+        _policy.get("requireManagerApprovalAboveLimit")
+        and _approval_limit > 0
+        and _draft_total > _approval_limit
+        and str(current_user.role or "").strip().lower() == "cashier"
+    ):
+        if payload is not None and payload.approver_username:
+            _check_manager_verify_rate_limit(payload.approver_username, request)
+        approver = None
+        if payload is not None and payload.approver_username and payload.approver_password:
+            approver = (
+                db.query(User)
+                .filter(
+                    User.username == str(payload.approver_username).strip(),
+                    User.role.in_(["manager", "owner", "admin"]),
+                    # A deactivated manager's credentials must not authorise
+                    # a high-value invoice after their access was revoked.
+                    User.is_active.is_(True),
+                )
+                .first()
+            )
+        if approver is None or not verify_password(
+            (payload.approver_password if payload else "") or "",
+            approver.hashed_password,
+        ):
+            raise HTTPException(status_code=403, detail="MANAGER_APPROVAL_REQUIRED")
+        approver_user_id = approver.id
+    _set_invoice_approver(draft, approver_user_id)
+
     draft.is_draft = False
     draft.draft_saved_at = None
     draft.invoice_no = _generate_invoice_no(db)
+    if idempotency_key:
+        draft.idempotency_key = idempotency_key
+        draft.request_hash = finalize_hash
     
     customer = db.query(Customer).filter(Customer.customer_id == draft.customer_id).first()
     if customer:
-        update_customer_loyalty(db, draft.customer_id, draft.total_amount)
+        redeemed = _normalize_money(getattr(draft, "points_redeemed", 0) or 0)
+        if redeemed > 0:
+            redeem_customer_points(db, draft.customer_id, redeemed, invoice_id=draft.id)
+        update_customer_loyalty(db, draft.customer_id, draft.total_amount, invoice_id=draft.id)
     
     deduct_stock_for_invoice(db, invoice_id=draft.id, created_by_user_id=getattr(current_user, "id", None))
 
@@ -1553,7 +1970,11 @@ def finalize_draft(
         create_cash_transaction(
             db,
             direction="in",
-            amount=float(draft.total_amount),
+            # Quantized in Decimal at this boundary; see the extended
+            # note in `create_manual_invoice` on why the float cast is
+            # still required until the cash CRUD returns Decimal
+            # balances (float + Decimal raises TypeError there).
+            amount=float(_normalize_money(draft.total_amount)),
             transaction_type="invoice_payment",
             payment_method=payment_method,
             notes=f"تحصيل فاتورة {draft.invoice_no}",
@@ -1581,9 +2002,22 @@ def finalize_draft(
     except Exception as e:
         logger.exception("Error generating PDF for finalized draft: %s", e)
     
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # A concurrent finalize won the race (row lock unavailable on
+        # this engine): do not double-write — point at the invoice
+        # that now exists instead of surfacing a raw 500.
+        db.rollback()
+        winner = db.query(Invoice).filter(Invoice.id == draft_id).first()
+        if winner is not None and not winner.is_draft:
+            raise HTTPException(
+                status_code=409,
+                detail=f"تم إتمام هذه المسودة بالفعل كفاتورة {winner.invoice_no} (معرف الفاتورة {winner.id})",
+            )
+        raise
     db.refresh(draft)
-    
+
     log_activity(
         db,
         user_id=getattr(current_user, "id", None),
@@ -1602,13 +2036,21 @@ def delete_draft(
     draft_id: int,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner),
+    current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     """حذف مسودة"""
     draft = db.query(Invoice).filter(Invoice.id == draft_id, Invoice.is_draft == True).first()
     if not draft:
         raise HTTPException(status_code=404, detail="المسودة غير موجودة")
-    
+
+    if _invoice_month_closure(db, draft) is not None:
+        raise HTTPException(
+            status_code=400,
+            detail="الشهر مقفل. أعد فتحه قبل حذف المسودة.",
+        )
+
+    _ensure_invoice_shift_unlocked(db, draft)
+
     # Snapshot before delete — after `db.delete()` the ORM state is expunged.
     snapshot = {
         "invoice_number": getattr(draft, "invoice_number", None),

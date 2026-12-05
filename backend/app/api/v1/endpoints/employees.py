@@ -1,4 +1,4 @@
-from datetime import date as _date, datetime
+from datetime import date as _date, datetime, timedelta
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile, status
 from sqlalchemy import case, func
@@ -35,7 +35,7 @@ from app.core.security import get_password_hash, validate_password_strength
 from app.core.rbac import can_access
 from app.core.roles import UserRole, normalize_role
 from app.core.upload_security import validate_image
-from app.core.audit import audit_log
+from app.core.audit import audit_log, audit_log_atomic
 
 router = APIRouter(prefix="/employees", tags=["Employees"])
 
@@ -302,6 +302,46 @@ def employee_stats(
             Employee.job_title == "barber_assistant", Employee.status == "active"
         ),
     )
+
+
+@router.get("/contracts-expiring")
+def list_expiring_contracts(
+    days: int = Query(30, ge=1, le=365),
+    limit: int = Query(200, ge=1, le=500),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_view_employees),
+):
+    """Active employees whose contract ends within the next `days`.
+
+    `contract_end_date` has been stored since the column landed but nothing
+    surfaced it — renewals were discovered when payroll silently stopped or
+    a temporary employee vanished from the schedule. Names and dates only:
+    no salary fields leave this endpoint.
+    """
+    today = salon_now().date()
+    threshold = today + timedelta(days=days)
+    rows = (
+        db.query(Employee)
+        .filter(
+            Employee.contract_end_date.isnot(None),
+            Employee.contract_end_date >= today,
+            Employee.contract_end_date <= threshold,
+            Employee.status == "active",
+        )
+        .order_by(Employee.contract_end_date.asc(), Employee.id.asc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "id": employee.id,
+            "full_name": employee.full_name,
+            "job_title": employee.job_title,
+            "contract_end_date": str(employee.contract_end_date),
+            "days_remaining": (employee.contract_end_date - today).days,
+        }
+        for employee in rows
+    ]
 
 
 @router.get("/{employee_id}/archive-impact")
@@ -768,9 +808,8 @@ def archive_employee(
     employee.archived_by_user_id = current_user.id
     login_closed = _set_staff_login_enabled(db, employee, enabled=False)
 
-    db.commit()
-    db.refresh(employee)
-    audit_log(
+    # Atomic audit: the trail commits with the archive, never after it.
+    audit_log_atomic(
         db, request, current_user,
         action="archive_employee",
         entity_type="employee",
@@ -785,6 +824,8 @@ def archive_employee(
             },
         },
     )
+    db.commit()
+    db.refresh(employee)
     return employee
 
 
@@ -822,9 +863,7 @@ def restore_employee(
     employee.archived_by_user_id = None
     login_opened = _set_staff_login_enabled(db, employee, enabled=True)
 
-    db.commit()
-    db.refresh(employee)
-    audit_log(
+    audit_log_atomic(
         db, request, current_user,
         action="restore_employee",
         entity_type="employee",
@@ -838,6 +877,8 @@ def restore_employee(
             },
         },
     )
+    db.commit()
+    db.refresh(employee)
     return employee
 
 
@@ -853,6 +894,31 @@ def delete_employee(
         raise HTTPException(status_code=404, detail="الموظف غير موجود")
     _ensure_employee_mutable(db, employee, current_user)
 
+    # The archive is the way out of the roster; a hard delete is not. This
+    # endpoint still exists for rows that never accumulated history, but the
+    # ORM cascades would silently erase the attendance/penalty record on
+    # success — and blow up as a 500 on the payroll/invoice foreign keys.
+    # Refuse with 409 instead of either outcome.
+    from app.models.employee_presence_log import AttendancePenalty, EmployeePresenceLog
+    from app.models.payroll_record import PayrollRecord
+
+    has_history = (
+        db.query(PayrollRecord.id)
+        .filter(PayrollRecord.employee_id == employee_id)
+        .first()
+        or db.query(EmployeePresenceLog.id)
+        .filter(EmployeePresenceLog.employee_id == employee_id)
+        .first()
+        or db.query(AttendancePenalty.id)
+        .filter(AttendancePenalty.employee_id == employee_id)
+        .first()
+    )
+    if has_history:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="لا يمكن حذف موظف له سجل تاريخي (رواتب أو حضور أو جزاءات) — استخدم الأرشفة",
+        )
+
     # Snapshot before delete — after `db.delete()` the ORM state is expunged.
     snapshot = {
         "full_name": employee.full_name,
@@ -860,12 +926,12 @@ def delete_employee(
         "phone": employee.phone_primary,
     }
     db.delete(employee)
-    db.commit()
-    audit_log(
+    audit_log_atomic(
         db, request, current_user,
         action="delete_employee",
         entity_type="employee",
         entity_id=employee_id,
         description={"deleted": snapshot},
     )
+    db.commit()
     return None

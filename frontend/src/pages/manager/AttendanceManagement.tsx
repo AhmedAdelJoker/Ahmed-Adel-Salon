@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
+import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/shared/PageShell";
 import InlineNotice from "@/components/shared/InlineNotice";
 import { cn } from "@/lib/core/utils";
@@ -29,16 +30,20 @@ import { ArchiveView, AttendanceDashboardView, AttendanceLoading, AttendancePage
 import type { AttendanceSettingsForm, AttendanceViewMode, WorkingHours } from "@/features/attendance/types";
 import { emptyLeaveForm } from "@/features/attendance/types";
 import { exportAttendancePDF } from "@/features/attendance/utils/attendance";
+import type { TranslateFn } from "@/features/attendance/utils/attendance";
 
 const AttendanceManagement = () => {
   const { t, i18n } = useTranslation("owner");
+  // One typed boundary for the attendance subtrees (they expect the narrow
+  // TranslateFn, i18next's TFunction is wider) instead of a cast per prop.
+  const tt = t as unknown as TranslateFn;
   const [selectedDay, setSelectedDay] = useState<CalendarDay | null>(null);
   const language = i18n.resolvedLanguage || i18n.language || "ar";
   const locale = getIntlLocale(language);
   const { user } = useAuth();
   const { openEmployeeQuickView } = useUI();
 
-  const data = useAttendanceData({ t: t as any });
+  const data = useAttendanceData({ t: tt });
   const {
     historyRecords,
     employees,
@@ -77,7 +82,37 @@ const AttendanceManagement = () => {
     lateEmployees,
   } = data;
 
-  const [activeViewMode, setActiveViewMode] = useState<AttendanceViewMode>("today");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeViewMode, setActiveViewMode] = useState<AttendanceViewMode>(() => {
+    const tab = searchParams.get("tab");
+    const modes: AttendanceViewMode[] = [
+      "today",
+      "register",
+      "leaves",
+      "calendar",
+      "analytics",
+      "penalties",
+      "archive",
+    ];
+    return tab && modes.includes(tab as AttendanceViewMode)
+      ? (tab as AttendanceViewMode)
+      : "today";
+  });
+
+  // The active tab lives in the URL (?tab=) so a refresh or a shared link
+  // lands on the same attendance view instead of resetting to "today".
+  useEffect(() => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (activeViewMode === "today") next.delete("tab");
+        else next.set("tab", activeViewMode);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [activeViewMode, setSearchParams]);
+
   const [showSettings, setShowSettings] = useState(false);
   const [settingsForm, setSettingsForm] = useState<AttendanceSettingsForm>({
     open_time: "09:00",
@@ -98,16 +133,26 @@ const AttendanceManagement = () => {
   // fingerprint, leave decision). POS wired this up a while ago; the attendance
   // page never listened, so a punch made at the register only appeared after a
   // manual reload.
+  //
+  // The scan looks at the newest few notifications instead of [0] only: a
+  // punch broadcast that landed behind an unrelated notification used to sit
+  // invisible until the next reload. The timestamp guard keeps a burst of
+  // queued events from becoming a refetch storm.
   const socketContext = useSocket();
-  const lastSocketEvent = socketContext?.notifications?.[0];
+  const socketNotifications = socketContext?.notifications;
+  const lastAttendanceRefreshRef = useRef(0);
   useEffect(() => {
-    const event = (lastSocketEvent as { event?: string } | undefined)?.event;
-    if (event === "attendance_update" || event === "attendance_refresh") {
-      void data.fetchAttendance();
-      void data.fetchHistory();
-    }
-     
-  }, [lastSocketEvent]);
+    const hasAttendanceEvent = (socketNotifications ?? []).slice(0, 5).some((n) => {
+      const event = (n as { event?: string } | undefined)?.event;
+      return event === "attendance_update" || event === "attendance_refresh";
+    });
+    if (!hasAttendanceEvent) return;
+    const now = Date.now();
+    if (now - lastAttendanceRefreshRef.current < 2000) return;
+    lastAttendanceRefreshRef.current = now;
+    void data.fetchAttendance();
+    void data.fetchHistory();
+  }, [socketNotifications]);
 
   const canApproveLeaves = ["OWNER", "ADMIN", "MANAGER", "ACCOUNTANT"].includes(
     String(user?.role || "").toUpperCase(),
@@ -146,7 +191,7 @@ const AttendanceManagement = () => {
         activeViewMode,
         rows: exportRows,
         locale,
-        t: t as any,
+        t: tt,
       });
     } catch {
       toast.error(t("attendance.exportPdfFailed"));
@@ -285,7 +330,7 @@ const AttendanceManagement = () => {
         open={!!selectedDay}
         day={selectedDay}
         employees={employees}
-        t={t as any}
+        t={tt}
         onClose={() => setSelectedDay(null)}
       />
       <PageShell contained>
@@ -298,7 +343,7 @@ const AttendanceManagement = () => {
             void data.fetchHistory();
           }}
           loading={loading}
-          t={t as any}
+          t={tt}
         />
 
         {loadError && (
@@ -316,20 +361,20 @@ const AttendanceManagement = () => {
         )}
         {secondaryError && <InlineNotice tone="warning">{secondaryError}</InlineNotice>}
 
-        <AttendanceStatsCards todayRecords={todayRecords} lateEmployees={lateEmployees} t={t as any} />
-        <AttendanceViewTabs activeViewMode={activeViewMode} onChange={setActiveViewMode} t={t as any} />
+        <AttendanceStatsCards todayRecords={todayRecords} lateEmployees={lateEmployees} t={tt} />
+        <AttendanceViewTabs activeViewMode={activeViewMode} onChange={setActiveViewMode} t={tt} />
 
         {activeViewMode === "today" && (
           <AttendanceDashboardView
             todayRecords={todayRecords}
-            t={t as any}
+            t={tt}
             locale={locale}
             onOpenEmployeeFile={(id) => openEmployeeQuickView(String(id))}
             absence={absence}
           />
         )}
         {activeViewMode === "register" && (
-          <RegisterView employees={employees} onRefresh={fetchAttendance} t={t as any} />
+          <RegisterView employees={employees} onRefresh={fetchAttendance} t={tt} />
         )}
         {activeViewMode === "leaves" && (
           <LeavesView
@@ -340,7 +385,7 @@ const AttendanceManagement = () => {
             onLeaveAction={handleLeaveAction}
             canApprove={canApproveLeaves}
             loading={leavesLoading}
-            t={t as any}
+            t={tt}
             locale={locale}
           />
         )}
@@ -350,7 +395,7 @@ const AttendanceManagement = () => {
             calendarMonth={calendarMonth}
             setCalendarMonth={setCalendarMonth}
             workingHours={workingHours}
-            t={t as any}
+            t={tt}
             locale={locale}
             employees={employees}
             allEmployeeIds={employees.map((e) => String(e.id))}
@@ -358,14 +403,14 @@ const AttendanceManagement = () => {
           />
         )}
         {activeViewMode === "analytics" && (
-          <MonthlyView processedData={processedData} t={t as any} locale={locale} language={language} />
+          <MonthlyView processedData={processedData} t={tt} locale={locale} language={language} />
         )}
         {activeViewMode === "penalties" && (
-          <PenaltiesView t={t as any} locale={locale} language={language} employees={employees} />
+          <PenaltiesView t={tt} locale={locale} language={language} employees={employees} />
         )}
         {activeViewMode === "archive" && (
           <ArchiveView
-            t={t as any}
+            t={tt}
             locale={locale}
             language={language}
           />

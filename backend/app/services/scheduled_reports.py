@@ -2,12 +2,17 @@
 
 Computes a revenue/expense/net summary for the schedule's period and delivers
 it as an in-app notification and/or a WhatsApp message.
+
+The numbers come from the same scopes the reports page reads
+(`app.services.financial_summary`): no draft or voided invoice counts as
+revenue, and only approved expenses count as money out. A scheduled summary
+that used its own vocabulary reported a period the screen did not.
 """
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
-from sqlalchemy import func, or_, and_
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.business_settings import BusinessSettings
@@ -17,67 +22,82 @@ from app.models.notification import Notification
 from app.models.report_schedule import ReportSchedule
 from app.models.user import User
 from app.utils.media import get_upload_path
-from app.core.clock import utc_now_naive
+from app.core.clock import salon_day_bounds_utc, utc_now_naive, utc_to_salon_naive
+from app.services.financial_summary import (
+    EXPENSE_MOVED,
+    expense_scope,
+    invoice_scope,
+)
 
-FREQUENCY_LABELS = {"daily": "اليومي", "weekly": "الأسبوعي", "monthly": "الشهري"}
+FREQUENCY_LABELS = {"daily": "يومي", "weekly": "أسبوعي", "monthly": "شهري"}
 KEEP_PDFS = int(__import__("os").environ.get("SCHEDULED_PDF_KEEP", "20"))
 
 
 def period_for_frequency(frequency: str, now: Optional[datetime] = None) -> tuple[datetime, datetime, str]:
-    """Resolve (start, end, arabic_label) for a schedule frequency."""
+    """Resolve (start, end, arabic_label) for a schedule frequency.
+
+    The bounds are the *salon's* calendar days, expressed in the UTC the money
+    columns hold — the same window the reports page and the expenses ledger
+    filter on. Reading the server's UTC day instead reported a period three
+    hours away from the day's own total.
+    """
     now = now or utc_now_naive()
+    local_today = utc_to_salon_naive(now).date()
+    today_start, _ = salon_day_bounds_utc(local_today)
+    month_start, _ = salon_day_bounds_utc(local_today.replace(day=1))
+
     if frequency == "weekly":
-        start = (now - timedelta(days=7)).replace(hour=0, minute=0, second=0, microsecond=0)
-        label = "آخر 7 أيام"
-    elif frequency == "monthly":
-        start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        label = "الشهر الحالي حتى الآن"
-    else:  # daily -> yesterday (full day)
-        day = (now - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-        start = day
-        label = f"يوم {day.date().isoformat()}"
-    return start, now, label
+        return today_start - timedelta(days=6), now, "آخر 7 أيام"
+    if frequency == "monthly":
+        return month_start, now, "الشهر الحالي حتى الآن"
+    # daily -> yesterday's full salon day (a completed day, not a partial one)
+    yesterday = local_today - timedelta(days=1)
+    start, end = salon_day_bounds_utc(yesterday)
+    return start, end, f"يوم {yesterday.isoformat()}"
+
+
+def _next_month(moment: datetime) -> datetime:
+    """The same wall-clock day next calendar month, clamped to its last day."""
+    year = moment.year + (1 if moment.month == 12 else 0)
+    month = 1 if moment.month == 12 else moment.month + 1
+    last_day = (
+        datetime(year + (1 if month == 12 else 0), 1 if month == 12 else month + 1, 1)
+        - timedelta(days=1)
+    ).day
+    return moment.replace(year=year, month=month, day=min(moment.day, last_day))
 
 
 def compute_next_run(frequency: str, from_dt: Optional[datetime] = None) -> datetime:
+    """The next due instant, on the calendar the frequency names.
+
+    "monthly" used to add 30 days, so each firing drifted from the month it
+    reported: after a year a monthly schedule fired on the 6th of the next
+    month and summarised a period its own owner did not recognise.
+    """
     from_dt = from_dt or utc_now_naive()
     if frequency == "weekly":
         return from_dt + timedelta(days=7)
     if frequency == "monthly":
-        return from_dt + timedelta(days=30)
+        return _next_month(from_dt)
     return from_dt + timedelta(days=1)
 
 
 def compute_period_summary(db: Session, start: datetime, end: datetime) -> dict[str, Any]:
-    revenue = (
-        db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-        .filter(
-            Invoice.is_draft.is_(False),
-            Invoice.created_at >= start,
-            Invoice.created_at <= end,
-        )
-        .scalar()
-    )
-    invoice_count = (
-        db.query(func.count(Invoice.id))
-        .filter(
-            Invoice.is_draft.is_(False),
-            Invoice.created_at >= start,
-            Invoice.created_at <= end,
-        )
-        .scalar()
-    )
-    expense_filter = and_(
-        Expense.status != "rejected",
-        or_(
-            and_(Expense.expense_date.isnot(None), Expense.expense_date >= start, Expense.expense_date <= end),
-            and_(Expense.expense_date.is_(None), Expense.created_at >= start, Expense.created_at <= end),
-        ),
-    )
-    expenses = db.query(func.coalesce(func.sum(Expense.amount), 0)).filter(expense_filter).scalar()
-    expense_count = db.query(func.count(Expense.id)).filter(expense_filter).scalar()
-    revenue_f = float(revenue or 0)
-    expenses_f = float(expenses or 0)
+    """Revenue, expenses and net for the window, on the shared money scopes."""
+    revenue_amount, invoice_count = invoice_scope(
+        db.query(func.coalesce(func.sum(Invoice.total_amount), 0), func.count(Invoice.id)),
+        start,
+        end,
+    ).one()
+    expense_amount, expense_count = expense_scope(
+        db.query(func.coalesce(func.sum(Expense.amount), 0), func.count(Expense.id)),
+        utc_to_salon_naive(start).date(),
+        utc_to_salon_naive(end).date(),
+        status=EXPENSE_MOVED,
+    ).one()
+
+    revenue_f = float(revenue_amount or 0)
+    expenses_f = float(expense_amount or 0)
     return {
         "revenue": revenue_f,
         "expenses": expenses_f,
@@ -100,19 +120,18 @@ def generate_summary_pdf(
 ) -> tuple[str, str]:
     """Build an Arabic summary PDF, store it under uploads, return (file_path, public_url)."""
     from app.api.v1.endpoints.exports import _build_table_pdf
-    from app.utils.media import get_upload_path
 
     now = now or utc_now_naive()
     freq = FREQUENCY_LABELS.get(frequency, frequency)
     pdf_buffer = _build_table_pdf(
         title=f"{name} ({freq})",
         subtitle=f"{period_label} — تم التوليد {now.strftime('%Y-%m-%d %H:%M')}",
-        columns=["البيان", "القيمة"],
+        columns=["البند", "القيمة"],
         rows=[
             ["الإيرادات", _fmt_egp(summary["revenue"])],
             ["عدد الفواتير", str(summary["invoice_count"])],
             ["المصروفات", _fmt_egp(summary["expenses"])],
-            ["عدد بنود المصروفات", str(summary["expense_count"])],
+            ["عدد بنود المصروف", str(summary["expense_count"])],
             ["الصافي", _fmt_egp(summary["net"])],
         ],
     )
@@ -128,7 +147,7 @@ def generate_summary_pdf(
 def build_summary_message(name: str, frequency: str, period_label: str, summary: dict[str, Any]) -> str:
     freq = FREQUENCY_LABELS.get(frequency, frequency)
     return (
-        f"📊 {name} ({freq}) — {period_label}\n"
+        f"📄 {name} ({freq}) — {period_label}\n"
         f"الإيرادات: {summary['revenue']:,.0f} ج.م ({summary['invoice_count']} فاتورة)\n"
         f"المصروفات: {summary['expenses']:,.0f} ج.م ({summary['expense_count']} بند)\n"
         f"الصافي: {summary['net']:,.0f} ج.م"
@@ -164,7 +183,7 @@ def run_schedule(db: Session, schedule: ReportSchedule) -> dict[str, Any]:
             schedule.name, schedule.frequency, period_label, summary, now
         )
         schedule.last_pdf_url = pdf_url
-    except Exception as exc:
+    except Exception:
         pdf_path, pdf_url = None, None
 
     channels: list[str] = []
@@ -185,11 +204,11 @@ def run_schedule(db: Session, schedule: ReportSchedule) -> dict[str, Any]:
             )
 
             if not is_meta_whatsapp_configured():
-                raise RuntimeError("WhatsApp غير مُعد في متغيرات البيئة")
+                raise RuntimeError("WhatsApp غير مهيأ — أضف بيانات Meta أولاً")
             settings_row = db.query(BusinessSettings).first()
             phone = schedule.target_phone or (settings_row.shop_whatsapp if settings_row else None)
             if not phone:
-                raise RuntimeError("لا يوجد رقم واتساب (حدد رقماً للجدولة أو رقم المحل)")
+                raise RuntimeError("لا يوجد رقم واتساب (لا رقم في الجدولة ولا رقم المحل)")
             if pdf_path:
                 upload_and_send_pdf(
                     db,

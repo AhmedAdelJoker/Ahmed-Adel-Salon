@@ -7,10 +7,24 @@ def _seed_customers(db_session):
         Customer(first_name="VIP", last_name="One", phone="01000000001", visits_count=20, lifetime_spend=5000),
         Customer(first_name="Regular", last_name="Two", phone="01000000002", visits_count=5, lifetime_spend=1000),
         Customer(first_name="New", last_name="Three", phone="01000000003", visits_count=0, lifetime_spend=0),
-        Customer(first_name="Dup", last_name="Four", phone="01000000002", visits_count=1, lifetime_spend=100),
     ]
     db_session.add_all(rows)
     db_session.commit()
+    # "Dup" intentionally shares Regular's raw phone to exercise duplicate
+    # detection. The phone_norm partial unique index now forbids a second
+    # ACTIVE row with the same normalized phone (and the model's listener
+    # derives phone_norm from phone on insert), so the legacy duplicate is
+    # inserted with a placeholder phone, then rewritten in one bulk UPDATE
+    # (which bypasses ORM events) to the shared raw phone with norm NULL.
+    dup = Customer(first_name="Dup", last_name="Four", phone="01000000099", visits_count=1, lifetime_spend=100)
+    db_session.add(dup)
+    db_session.commit()
+    db_session.query(Customer).filter(
+        Customer.first_name == "Dup"
+    ).update({"phone": "01000000002", "phone_norm": None}, synchronize_session=False)
+    db_session.commit()
+    db_session.refresh(dup)
+    rows.append(dup)
     return rows
 
 

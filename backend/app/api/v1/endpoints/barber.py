@@ -18,7 +18,7 @@ from app.models.appointment_service import AppointmentService
 from app.models.customer import Customer
 from app.models.month_closure import MonthClosure
 from app.models.salary_advance import SalaryAdvance
-from app.core.clock import salon_now, utc_now_naive
+from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive
 from app.core.pos import normalize_payment_method
 from app.services.loyalty_service import sweep_expired_points
 from pydantic import BaseModel, ConfigDict
@@ -26,6 +26,11 @@ from pydantic import BaseModel, ConfigDict
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+
+def _day_start(day: date):
+    """UTC instant of a salon calendar day's start (stored clock)."""
+    return salon_day_bounds_utc(day)[0]
 
 
 # ── Money ──────────────────────────────────────────────────────────────────
@@ -284,7 +289,8 @@ def get_barber_stats(
         Invoice.barber_id == barber.id,
         Invoice.is_draft == False,  # noqa: E712 — SQL, not Python
         Invoice.is_closed == False,  # noqa: E712 — SQL, not Python
-        func.date(Invoice.created_at) == today
+        Invoice.created_at >= _day_start(today),
+        Invoice.created_at < _day_start(today + timedelta(days=1)),
     ).scalar() or 0
 
     rate = _rate_decimal(barber)
@@ -297,7 +303,11 @@ def get_barber_stats(
     # had taken an advance was shown money they did not have coming.
     # `SalaryAdvance` already carries `employee_id` and `is_deducted`, and is
     # indexed on both, so the data to answer this has always been there.
-    total_advances = db.query(func.sum(SalaryAdvance.amount)).filter(
+    # Remaining (not original) balance: a partially recovered advance still
+    # owes only what no payslip has taken back yet.
+    total_advances = db.query(
+        func.sum(SalaryAdvance.amount - func.coalesce(SalaryAdvance.settled_amount, 0))
+    ).filter(
         SalaryAdvance.employee_id == barber.id,
         SalaryAdvance.is_deducted == False,  # noqa: E712
     ).scalar() or 0
@@ -346,7 +356,7 @@ def get_barber_queue(
         selectinload(Appointment.services),
     ).filter(
         Appointment.barber_id == barber_id,
-        Appointment.status.in_(["waiting", "in-service", "pending"]),
+        Appointment.status.in_(["waiting", "in_progress", "pending"]),
         Appointment.appointment_date == today
     )
     completed_q = db.query(Appointment).options(
@@ -488,7 +498,9 @@ STATUS_ALIASES = {
     # The barber taps "finish"; the shop moves it to the POS queue as
     # "ready_for_payment". Preserved from the original implementation.
     "completed": "ready_for_payment",
-    "started": "in-service",
+    "started": "in_progress",
+    "in-service": "in_progress",
+    "in_service": "in_progress",
     "done": "completed",
     "cancel": "cancelled",
 }
@@ -499,10 +511,9 @@ STATUS_ALIASES = {
 # by hand, which is the escape hatch for a stuck appointment. Restricting them
 # too would mean a barber could wedge an appointment that only a DBA could free.
 _BARBER_TRANSITIONS: dict[str, frozenset] = {
-    "pending": frozenset({"in-service", "waiting", "confirmed", "cancelled", "no_show"}),
-    "confirmed": frozenset({"in-service", "waiting", "cancelled", "no_show"}),
-    "waiting": frozenset({"in-service", "confirmed", "cancelled", "no_show"}),
-    "in-service": frozenset({"ready_for_payment", "cancelled"}),
+    "pending": frozenset({"in_progress", "waiting", "confirmed", "cancelled", "no_show"}),
+    "confirmed": frozenset({"in_progress", "waiting", "cancelled", "no_show"}),
+    "waiting": frozenset({"in_progress", "confirmed", "cancelled", "no_show"}),
     "in_progress": frozenset({"ready_for_payment", "cancelled"}),
     # Terminal. `completed` here means "paid and closed" — reopening it would
     # un-count finished work and quietly inflate the dashboard's totals.
@@ -602,7 +613,7 @@ async def update_service_status(
     # rebuilt after a refresh. Only on the first transition into service: a
     # replay or a supervisor correction must not reset the clock on a job that
     # is already under way.
-    if new_status == "in-service" and current != "in-service" and appointment.started_at is None:
+    if new_status == "in_progress" and current != "in_progress" and appointment.started_at is None:
         # UTC, not salon local. Every other timestamp in this schema is UTC
         # (SQLite writes CURRENT_TIMESTAMP that way), and a column that disagrees
         # with its neighbours is a three-hour trap for any future query that
@@ -1079,7 +1090,11 @@ def get_my_working_hours(
         EmployeeWorkingHour.employee_id == barber_id
     ).order_by(EmployeeWorkingHour.day_of_week.asc()).all()
 
-    day_names = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+    # Python weekday() order (Monday=0) — the convention every reader of
+    # employee_working_hours uses (late engine, absence, payroll metrics).
+    # This list used to start at "sunday", so hours saved here were read
+    # against the wrong day by the punch engine.
+    day_names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
     result = {}
     for i, name in enumerate(day_names):
         result[name] = {"is_open": False, "open_time": "09:00", "close_time": "22:00"}
@@ -1102,7 +1117,11 @@ def save_my_working_hours(
     """Replace the working hours for the logged-in barber."""
     from datetime import time as dtime
     barber_id = _get_barber(db, current_user)
-    day_names = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+    # Python weekday() order (Monday=0) — the convention every reader of
+    # employee_working_hours uses (late engine, absence, payroll metrics).
+    # This list used to start at "sunday", so hours saved here were read
+    # against the wrong day by the punch engine.
+    day_names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
     db.query(EmployeeWorkingHour).filter(EmployeeWorkingHour.employee_id == barber_id).delete()
 
     days = payload.working_hours
@@ -1269,8 +1288,8 @@ def get_barber_earnings_summary(
                 Invoice.barber_id == barber_id,
                 Invoice.is_draft == False,  # noqa: E712 — SQL, not Python
                 Invoice.is_closed == False,  # noqa: E712 — SQL, not Python
-                func.date(Invoice.created_at) >= start,
-                func.date(Invoice.created_at) < end,
+                Invoice.created_at >= _day_start(start),
+                Invoice.created_at < _day_start(end),
             )
             .scalar()
         )
@@ -1302,8 +1321,8 @@ def get_barber_earnings_summary(
             Invoice.barber_id == barber_id,
             Invoice.is_draft == False,  # noqa: E712
             Invoice.is_closed == False,  # noqa: E712
-            func.date(Invoice.created_at) >= month_start,
-            func.date(Invoice.created_at) < month_end,
+            Invoice.created_at >= _day_start(month_start),
+            Invoice.created_at < _day_start(month_end),
         )
         .scalar()
     )
@@ -1329,8 +1348,8 @@ def get_barber_earnings_summary(
             Invoice.barber_id == barber_id,
             Invoice.is_draft == False,  # noqa: E712
             Invoice.is_closed == False,  # noqa: E712
-            func.date(Invoice.created_at) >= today_start,
-            func.date(Invoice.created_at) < today_end,
+            Invoice.created_at >= _day_start(today_start),
+            Invoice.created_at < _day_start(today_end),
         )
         .group_by(Invoice.payment_method)
         .all()
@@ -1381,8 +1400,8 @@ def get_barber_commissions(
         joinedload(Invoice.customer),
     ).filter(
         Invoice.barber_id == barber_id,
-        func.date(Invoice.created_at) >= start,
-        func.date(Invoice.created_at) < end,
+        Invoice.created_at >= _day_start(start),
+        Invoice.created_at < _day_start(end),
         Invoice.is_draft == False,  # noqa: E712
     ).order_by(Invoice.created_at.desc()).limit(limit).all()
 
@@ -1434,16 +1453,26 @@ def get_barber_earnings_chart(
     days = 7 if period == "week" else 30 if period == "month" else 365
     start = salon_now().date() - timedelta(days=days - 1)
 
-    rows = db.query(
-        func.date(Invoice.created_at).label("d"),
-        func.sum(Invoice.subtotal_amount).label("s"),
-    ).filter(
-        Invoice.barber_id == barber_id,
-        func.date(Invoice.created_at) >= start,
-        Invoice.is_draft == False,
-        Invoice.is_closed == False,
-    ).group_by(func.date(Invoice.created_at)).all()
-    by_day = {str(r[0]): float(r[1] or 0) for r in rows}
+    _, chart_end = salon_day_bounds_utc(salon_now().date())
+    raw = (
+        db.query(Invoice.created_at, Invoice.subtotal_amount)
+        .filter(
+            Invoice.barber_id == barber_id,
+            Invoice.created_at >= _day_start(start),
+            Invoice.created_at <= chart_end,
+            Invoice.is_draft == False,
+            Invoice.is_closed == False,
+        )
+        .all()
+    )
+    from app.core.clock import utc_to_salon_naive
+
+    by_day: dict[str, float] = {}
+    for created_at, subtotal in raw:
+        if created_at is None:
+            continue
+        key = utc_to_salon_naive(created_at).date().isoformat()
+        by_day[key] = by_day.get(key, 0.0) + float(subtotal or 0)
 
     data = []
     for i in range(days):

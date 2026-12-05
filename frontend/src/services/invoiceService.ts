@@ -8,7 +8,11 @@ export const invoiceService = {
   },
 
   createManual: async (payload) => {
-    const response = await api.post("/invoices/manual", payload);
+    // Idempotency-Key is required by the endpoint: one key per submit so a
+    // retry after a network drop replays instead of double-charging.
+    const response = await api.post("/invoices/manual", payload, {
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    });
     return normalizeItemResponse(response);
   },
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "@/services/api";
-import type { InventoryInsights } from "@/features/inventory/insights";
+import type { InventoryInsights } from "@/features/inventory";
 
 /**
  * Fetches the shelf analytics behind the redesigned inventory screen.

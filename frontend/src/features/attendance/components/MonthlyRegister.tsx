@@ -18,10 +18,24 @@ import api from "@/services/api";
 import { toast } from "react-hot-toast";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
 import { PremiumCard, StatCard } from "@/components/shared/PremiumUI";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/core/utils";
+import { buildA4Sheet, printA4Document } from "@/lib/print/a4";
 import { formatEmployeeMoney } from "@/features/hr/utils/helpers";
 import type { TranslateFn } from "@/features/attendance/utils/attendance";
+import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
+
+/** The rules the register sheet adds on top of the shared A4 document. */
+const REGISTER_SHEET_CSS = `
+@page { margin: 12mm; }
+body { padding: 16px; font-size: 12px; }
+h1 { font-size: 17px; margin: 0 0 4px; }
+table { font-size: 12px; }
+th, td { padding: 5px 8px; }
+th { font-size: 10px; }
+tr:nth-child(even) { background: #fafafa; }
+`;
 
 interface RegisterRow {
   employee_id: number;
@@ -51,6 +65,104 @@ interface RegisterData {
   generated_at: string;
   days: RegisterDay[];
   totals: { present: number; absent: number; late: number; leave: number; penalty_amount: number };
+}
+
+/**
+ * One day's roster, paginated. A day can hold the whole team, and the drawer
+ * must follow the same 30-row screen policy as every other table.
+ */
+function DayDetailTable({
+  rows,
+  t,
+  locale,
+  language,
+}: {
+  rows: RegisterRow[];
+  t: TranslateFn;
+  locale: string;
+  language?: string;
+}) {
+  const { pageRows, page, setPage, total } = usePagedRows(rows, TABLE_PAGE_SIZE);
+
+  if (rows.length === 0) {
+    return <p className="p-3 text-center text-[10px] font-bold text-content-secondary">{t("attendance.archivePenaltiesEmpty")}</p>;
+  }
+
+  const timeFmt = (iso: string | null) =>
+    iso
+      ? new Intl.DateTimeFormat(locale || "ar-EG", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso))
+      : "—";
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-line">
+      <table className="min-w-full text-[11px]">
+        <thead>
+          <tr className="border-b border-line bg-raised text-[9px] font-black text-content-secondary">
+            <th className="px-2 py-1.5 text-start">{t("attendance.registerColEmployee")}</th>
+            <th className="px-2 py-1.5 text-start">{t("attendance.registerColStatus")}</th>
+            <th className="px-2 py-1.5 text-start">{t("attendance.registerColIn")}</th>
+            <th className="px-2 py-1.5 text-start">{t("attendance.registerColOut")}</th>
+            <th className="px-2 py-1.5 text-start">{t("attendance.registerColPenalty")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {pageRows.map((row) => {
+            const ok = row.state === "present";
+            const late = row.state === "late";
+            const absent = row.state === "absent";
+            const leave = row.state === "leave";
+            return (
+              <tr key={row.employee_id} className="border-b border-line/40 bg-raised last:border-0">
+                <td className="px-2 py-1.5">
+                  <div className="flex items-center gap-2">
+                    <EmployeeAvatar name={row.employee_name} size="xs" shape="circle" />
+                    <span className="truncate font-bold text-content">{row.employee_name}</span>
+                  </div>
+                </td>
+                <td className="px-2 py-1.5">
+                  <span className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-black",
+                    ok && "bg-success-soft text-success",
+                    late && "bg-warning-soft text-warning",
+                    absent && "bg-danger-soft text-danger",
+                    leave && "bg-info-soft text-info",
+                  )}>
+                    {ok && <CheckCircle2 size={10} />}
+                    {late && <Hourglass size={10} />}
+                    {absent && <XCircle size={10} />}
+                    {leave && <Plane size={10} />}
+                    {ok && t("attendance.registerPresent")}
+                    {late && `${t("attendance.registerLate")}${row.late_minutes ? ` (+${row.late_minutes})` : ""}`}
+                    {absent && t("attendance.registerAbsent")}
+                    {leave && t("attendance.onLeaveToday")}
+                  </span>
+                </td>
+                <td className="px-2 py-1.5 tabular-nums text-content-secondary">{timeFmt(row.in_time)}</td>
+                <td className="px-2 py-1.5 tabular-nums text-content-secondary">{timeFmt(row.out_time)}</td>
+                <td className="px-2 py-1.5 tabular-nums">
+                  {row.penalty_amount > 0 ? (
+                    <span className="font-black text-danger">{formatEmployeeMoney(row.penalty_amount, locale, language)}</span>
+                  ) : (
+                    <span className="text-content-secondary">—</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {total > TABLE_PAGE_SIZE && (
+        <div className="border-t border-line bg-raised px-2 py-1">
+          <Pagination
+            paginator={createPaginationState({ page, size: TABLE_PAGE_SIZE, total })}
+            onPageChange={setPage}
+            showSizeChanger={false}
+            locale={locale.startsWith("ar") ? "ar" : "en"}
+          />
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function MonthlyRegister({
@@ -173,29 +285,22 @@ export default function MonthlyRegister({
     const escapeHtml = (v: unknown) =>
       String(v ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const tbody = rows
-      .map((r) => `<tr><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.employee)}</td><td>${escapeHtml(r.status)}</td><td>${escapeHtml(r.in) || "—"}</td><td>${escapeHtml(r.out) || "—"}</td><td>${escapeHtml(r.late_minutes)}</td><td>${escapeHtml(Number(r.penalty).toFixed(2))}</td></tr>`)
+      .map((r) => `<tr><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.employee)}</td><td>${escapeHtml(r.status)}</td><td>${escapeHtml(r.in) || "—"}</td><td>${escapeHtml(r.out) || "—"}</td><td>${escapeHtml(r.late_minutes)}</td><td>${escapeHtml(formatEmployeeMoney(r.penalty, locale, locale.startsWith("ar") ? "ar" : "en"))}</td></tr>`)
       .join("");
-    const summary = `${t("attendance.registerTotalsPresent")}: ${totals.present} · ${t("attendance.registerTotalsAbsent")}: ${totals.absent} · ${t("attendance.registerTotalsLate")}: ${totals.late} · ${t("attendance.registerTotalsPenalty")}: ${totals.penalty_amount.toFixed(2)}`;
-    const html = `<!DOCTYPE html><html lang="${locale.startsWith("ar") ? "ar" : "en"}" dir="${direction}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>@page{margin:12mm}body{font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;color:#18181b;padding:16px;font-size:12px}h1{font-size:17px;margin:0 0 4px}p{color:#52525b;font-size:11px;margin:0 0 12px;border-bottom:2px solid #18181b;padding-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e4e4e7;padding:5px 8px;text-align:start}th{background:#f4f4f5;font-size:10px;text-transform:uppercase;letter-spacing:.12em}tr:nth-child(even){background:#fafafa}</style></head><body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(summary)}</p><table><thead><tr><th>${escapeHtml(t("attendance.registerColDate"))}</th><th>${escapeHtml(t("attendance.registerColEmployee"))}</th><th>${escapeHtml(t("attendance.registerColStatus"))}</th><th>${escapeHtml(t("attendance.registerColIn"))}</th><th>${escapeHtml(t("attendance.registerColOut"))}</th><th>${escapeHtml(t("attendance.registerLateMinutes"))}</th><th>${escapeHtml(t("attendance.registerColPenalty"))}</th></tr></thead><tbody>${tbody}</tbody></table></body></html>`;
-    const iframe = document.createElement("iframe");
-    iframe.style.position = "fixed";
-    iframe.style.left = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
-    iframe.style.border = "none";
-    document.body.appendChild(iframe);
+    const summary = `${t("attendance.registerTotalsPresent")}: ${totals.present} · ${t("attendance.registerTotalsAbsent")}: ${totals.absent} · ${t("attendance.registerTotalsLate")}: ${totals.late} · ${t("attendance.registerTotalsPenalty")}: ${formatEmployeeMoney(totals.penalty_amount, locale, locale.startsWith("ar") ? "ar" : "en")}`;
+    const html = buildA4Sheet({
+      title,
+      meta: summary,
+      body: `<table><thead><tr><th>${escapeHtml(t("attendance.registerColDate"))}</th><th>${escapeHtml(t("attendance.registerColEmployee"))}</th><th>${escapeHtml(t("attendance.registerColStatus"))}</th><th>${escapeHtml(t("attendance.registerColIn"))}</th><th>${escapeHtml(t("attendance.registerColOut"))}</th><th>${escapeHtml(t("attendance.registerLateMinutes"))}</th><th>${escapeHtml(t("attendance.registerColPenalty"))}</th></tr></thead><tbody>${tbody}</tbody></table>`,
+      locale: locale.startsWith("ar") ? "ar" : "en",
+      direction,
+      extraCss: REGISTER_SHEET_CSS,
+    });
     try {
-      const d = iframe.contentWindow?.document;
-      if (!d) throw new Error("iframe unavailable");
-      d.open();
-      d.write(html);
-      d.close();
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-      window.setTimeout(() => iframe.remove(), 2000);
+      printA4Document(html);
     } catch {
-      iframe.remove();
+      // The engine removes its own iframe when the print is refused; there is
+      // nothing else to clean up here.
     }
   };
 
@@ -311,69 +416,7 @@ export default function MonthlyRegister({
                       <p className="text-[10px] font-black text-content-secondary">{t("attendance.registerDayDetail", { date: new Intl.DateTimeFormat(locale || "ar-EG", { day: "numeric", month: "long", year: "numeric" }).format(new Date(day.date + "T00:00:00")) })}</p>
                       <p className="text-[10px] font-bold tabular-nums text-content-secondary">{day.scheduled} {t("attendance.registerScheduled")}</p>
                     </div>
-                    <div className="overflow-hidden rounded-xl border border-line">
-                      {day.rows.length === 0 ? (
-                        <p className="p-3 text-center text-[10px] font-bold text-content-secondary">{t("attendance.archivePenaltiesEmpty")}</p>
-                      ) : (
-                        <table className="min-w-full text-[11px]">
-                          <thead>
-                            <tr className="border-b border-line bg-raised text-[9px] font-black text-content-secondary">
-                              <th className="px-2 py-1.5 text-start">{t("attendance.registerColEmployee")}</th>
-                              <th className="px-2 py-1.5 text-start">{t("attendance.registerColStatus")}</th>
-                              <th className="px-2 py-1.5 text-start">{t("attendance.registerColIn")}</th>
-                              <th className="px-2 py-1.5 text-start">{t("attendance.registerColOut")}</th>
-                              <th className="px-2 py-1.5 text-start">{t("attendance.registerColPenalty")}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {day.rows.map((row) => {
-                              const ok = row.state === "present";
-                              const late = row.state === "late";
-                              const absent = row.state === "absent";
-                              const leave = row.state === "leave";
-                              const timeFmt = (iso: string | null) => (iso ? new Intl.DateTimeFormat(locale || "ar-EG", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "—");
-                              return (
-                                <tr key={row.employee_id} className="border-b border-line/40 bg-raised last:border-0">
-                                  <td className="px-2 py-1.5">
-                                    <div className="flex items-center gap-2">
-                                      <EmployeeAvatar name={row.employee_name} size="xs" shape="circle" />
-                                      <span className="truncate font-bold text-content">{row.employee_name}</span>
-                                    </div>
-                                  </td>
-                                  <td className="px-2 py-1.5">
-                                    <span className={cn(
-                                      "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-black",
-                                      ok && "bg-success-soft text-success",
-                                      late && "bg-warning-soft text-warning",
-                                      absent && "bg-danger-soft text-danger",
-                                      leave && "bg-info-soft text-info",
-                                    )}>
-                                      {ok && <CheckCircle2 size={10} />}
-                                      {late && <Hourglass size={10} />}
-                                      {absent && <XCircle size={10} />}
-                                      {leave && <Plane size={10} />}
-                                      {ok && t("attendance.registerPresent")}
-                                      {late && `${t("attendance.registerLate")}${row.late_minutes ? ` (+${row.late_minutes})` : ""}`}
-                                      {absent && t("attendance.registerAbsent")}
-                                      {leave && t("attendance.onLeaveToday")}
-                                    </span>
-                                  </td>
-                                  <td className="px-2 py-1.5 tabular-nums text-content-secondary">{timeFmt(row.in_time)}</td>
-                                  <td className="px-2 py-1.5 tabular-nums text-content-secondary">{timeFmt(row.out_time)}</td>
-                                  <td className="px-2 py-1.5 tabular-nums">
-                                    {row.penalty_amount > 0 ? (
-                                      <span className="font-black text-danger">{formatEmployeeMoney(row.penalty_amount, locale, language)}</span>
-                                    ) : (
-                                      <span className="text-content-secondary">—</span>
-                                    )}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      )}
-                    </div>
+                    <DayDetailTable rows={day.rows} t={t} locale={locale} language={language} />
                   </div>
                 )}
               </div>

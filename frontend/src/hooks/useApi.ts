@@ -11,6 +11,12 @@ import {
   normalizeItemResponse,
 } from "@/services/apiAdapter";
 import type { PaginatedParams, PaginatedResult } from "@/types/common";
+import type {
+  ApproveSettlementResult,
+  CashSettlementArchiveRead,
+  CashSettlementRead,
+  SettleShiftResult,
+} from "@/features/daily-summary/types";
 
 const queryKeys = {
   employees: ["employees"],
@@ -257,13 +263,13 @@ export function useDailySummaryArchive(
   });
 }
 
-export function fetchCashSettlement(date: string): Promise<any> {
+export function fetchCashSettlement(date: string): Promise<CashSettlementRead> {
   return api.get("/pos-shifts/cash-settlement", { params: { date_str: date } }).then(
     (r) => r.data,
   );
 }
 
-export function useCashSettlement(date: string, options: QueryOpts<any> = {}) {
+export function useCashSettlement(date: string, options: QueryOpts<CashSettlementRead> = {}) {
   return useQuery({
     queryKey: [...queryKeys.dailySummary, "settlement", date],
     queryFn: () => fetchCashSettlement(date),
@@ -273,11 +279,48 @@ export function useCashSettlement(date: string, options: QueryOpts<any> = {}) {
   });
 }
 
+export function fetchCashSettlementArchive(
+  startDate: string,
+  endDate: string,
+): Promise<CashSettlementArchiveRead> {
+  return api
+    .get("/pos-shifts/cash-settlement/archive", {
+      params: { start_date: startDate, end_date: endDate },
+    })
+    .then((r) => r.data);
+}
+
+export function useCashSettlementArchive(
+  startDate: string,
+  endDate: string,
+  options: QueryOpts<CashSettlementArchiveRead> = {},
+) {
+  return useQuery({
+    queryKey: [...queryKeys.dailySummary, "settlement-archive", startDate, endDate],
+    queryFn: () => fetchCashSettlementArchive(startDate, endDate),
+    staleTime: 30_000,
+    placeholderData: (previousData) => previousData,
+    ...options,
+  });
+}
+
 export function settleShift(
   shiftId: number,
-  payload: { counted_cash: number; settlement_note?: string },
-): Promise<any> {
+  payload: {
+    counted_cash: number;
+    settlement_note?: string;
+    denominations_json?: string;
+    discrepancy_note?: string;
+  },
+): Promise<SettleShiftResult> {
   return api.post(`/pos-shifts/${shiftId}/settle`, payload).then((r) => r.data);
+}
+
+export function approveCashSettlement(
+  shiftId: number,
+  payload: { review_note?: string },
+): Promise<ApproveSettlementResult> {
+  return api.post(`/pos-shifts/${shiftId}/settlement/approve`, payload).then((r) => r.data);
 }
 
 export function useInvalidateEmployees(): () => void {

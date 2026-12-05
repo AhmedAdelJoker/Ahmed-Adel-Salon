@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Activity,
   AlertTriangle,
   CalendarRange,
   CheckCircle2,
@@ -22,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { PremiumCard, ContentPanel, SkeletonCard } from "@/components/shared/PremiumUI";
 import { StatCard } from "@/components/shared/DisplayComponents";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import ConflictBanner from "@/components/shared/ConflictBanner";
 import {
   Select,
   SelectContent,
@@ -106,12 +108,29 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [saveErrors, setSaveErrors] = useState<ApiErrorLine[]>([]);
   const [conflict, setConflict] = useState<string | null>(null);
+  const [conflictServerHours, setConflictServerHours] = useState<WorkingHoursMap | null>(null);
+  const [conflictServerVersion, setConflictServerVersion] = useState<number | undefined>(undefined);
+  const [conflictDismissed, setConflictDismissed] = useState(false);
+  const [conflictMeta, setConflictMeta] = useState<string | null>(null);
+  const [useServerOpen, setUseServerOpen] = useState(false);
   const [settingsVersion, setSettingsVersion] = useState<number | undefined>(undefined);
 
   const handleVersion = useCallback((version: number | undefined) => {
     setSettingsVersion(version);
     onVersionChange?.(version);
   }, [onVersionChange]);
+
+  const formatConflictMeta = (editor: { name?: string | null; at?: string | null } | null | undefined): string | null => {
+    if (!editor) return null;
+    const isArabic = (i18n.resolvedLanguage || i18n.language || "ar").startsWith("ar");
+    const when = editor.at
+      ? new Date(editor.at).toLocaleString(isArabic ? "ar-EG" : "en-GB", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })
+      : "—";
+    return t("settings.conflictEditedBy", { name: editor.name || "—", when });
+  };
 
   const todayKey = useMemo(() => dayKeyFor(), []);
 
@@ -238,13 +257,16 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         : hours;
       setHours(persisted);
       setInitialHours(cloneWorkingHours(persisted));
+      setConflictMeta(null);
       const nextVersion = Number(raw.version ?? 0) || undefined;
       if (nextVersion) handleVersion(nextVersion);
       toast.success(t("workingHours.saved"));
     } catch (err: unknown) {
       if (isConflict(err)) {
+        const data = (err as { response?: { data?: { last_editor?: { name?: string | null; at?: string | null } | null } } })?.response?.data;
         const [line] = toErrorLines(err, t("workingHours.conflictFallback"));
         setConflict(line?.message ?? t("workingHours.conflictFallback"));
+        setConflictMeta(formatConflictMeta(data?.last_editor));
         toast.error(t("workingHours.conflictToast"));
         return;
       }
@@ -254,6 +276,75 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleConflictFetchLatest = useCallback(async () => {
+    try {
+      const settings = await businessSettingsService.get();
+      const normalized = normalizeWorkingHours(
+        (settings?.working_hours || settings?.workingHours || {}) as Record<string, unknown>,
+      );
+      // Inspection only: keep the stale expectedVersion so a plain save re-conflicts.
+      setConflictServerHours(normalized);
+      setConflictServerVersion(Number((settings as Record<string, unknown> | undefined)?.version ?? 0) || undefined);
+    } catch {
+      toast.error(t("workingHours.loadToast"));
+    }
+  }, [t]);
+
+  const conflictDiff = useMemo(() => {
+    if (!conflictServerHours) return [];
+    return WORKING_HOURS_DAYS.filter(
+      (day) =>
+        JSON.stringify(initialHours[day] ?? null) !==
+        JSON.stringify(conflictServerHours[day] ?? null),
+    ).map((day) => ({
+      rowId: day,
+      label: dayName(day),
+      mine: formatRange(hours[day] ?? emptyDay()) ?? t("workingHours.closed"),
+      server: formatRange(conflictServerHours[day] ?? emptyDay()) ?? t("workingHours.closed"),
+      note:
+        JSON.stringify(hours[day] ?? null) !== JSON.stringify(initialHours[day] ?? null)
+          ? t("settings.conflictBoth")
+          : t("settings.conflictServerOnly"),
+    }));
+  }, [conflictServerHours, hours, initialHours, emptyDay, t]);
+
+  const keepConflictDraft = () => {
+    setConflictDismissed(true);
+    setConflictMeta(null);
+    setConflict(null);
+    setConflictServerHours(null);
+    setConflictServerVersion(undefined);
+  };
+
+  const applyServerHours = () => {
+    setUseServerOpen(false);
+    if (!conflictServerHours) return;
+    const next = cloneWorkingHours(conflictServerHours);
+    setHours(next);
+    setInitialHours(cloneWorkingHours(next));
+    if (conflictServerVersion) handleVersion(conflictServerVersion);
+    setConflictDismissed(false);
+    setConflictMeta(null);
+    setConflict(null);
+    setConflictServerHours(null);
+    setConflictServerVersion(undefined);
+  };
+
+  const useServerDay = (day: DayKey) => {
+    if (!conflictServerHours?.[day]) return;
+    const incoming = { ...(conflictServerHours[day] as object) };
+    setHours((prev) => ({ ...prev, [day]: incoming as WorkingHoursMap[DayKey] }));
+    setConflictServerHours((prev) =>
+      prev ? { ...prev, [day]: { ...(hours[day] ?? emptyDay()) } } : prev,
+    );
+  };
+
+  const keepMineDay = (day: DayKey) => {
+    setConflictServerHours((prev) =>
+      prev ? { ...prev, [day]: { ...(hours[day] ?? emptyDay()) } } : prev,
+    );
   };
 
   const runPending = () => {
@@ -365,55 +456,6 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                 {t("workingHours.unsavedBadge")}
               </Badge>
             )}
-        {conflict && (
-          <div
-            role="alert"
-            className="mb-4 flex flex-col gap-3 rounded-xl border border-warning-line bg-warning px-4 py-3"
-          >
-            <div className="flex items-center gap-2 text-[11px] font-black text-warning">
-              <AlertTriangle size={16} className="shrink-0" />
-              {conflict}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchHours}
-                className="h-8 rounded-xl border-warning-line px-3 text-[11px] font-black text-warning"
-              >
-                <RotateCcw size={13} className="ms-1" /> {t("workingHours.fetchLatest")}
-              </Button>
-              <span className="text-[10px] font-bold text-warning">
-                {t("workingHours.conflictNote")}</span>
-            </div>
-          </div>
-        )}
-
-        {saveErrors.length > 0 && (
-          <div
-            role="alert"
-            className="mb-4 rounded-xl border border-danger-line bg-danger px-4 py-3"
-          >
-            <div className="flex items-center gap-2 text-[11px] font-black text-danger">
-              <AlertTriangle size={16} className="shrink-0" />
-              {saveErrors.length === 1
-                ? t("workingHours.saveFailedOne")
-                : t("workingHours.saveFailedMany", { count: saveErrors.length })}
-            </div>
-            <ul className="mt-2 space-y-1 pe-4">
-              {saveErrors.map((line, index) => (
-                <li
-                  key={`${line.field ?? "err"}-${index}`}
-                  className="text-[11px] font-bold text-danger"
-                >
-                  {line.field ? <span className="font-black">{line.field}: </span> : null}
-                  {line.message}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
         {hasErrors && (
               <Badge variant="danger" className="rounded-full px-3 py-1 text-[10px] font-black">
                 {t("workingHours.reviewErrors")}
@@ -423,7 +465,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
               variant="outline"
               onClick={confirmDiscardAll}
               disabled={!isDirty || saving}
-              className="h-9 rounded-xl px-4 text-xs font-black hidden sm:inline-flex"
+              className="h-9 rounded-xl px-4 text-xs font-black"
             >
               <RotateCcw size={14} className="ms-1" /> {t("workingHours.revert")}
             </Button>
@@ -438,6 +480,101 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
           </div>
         }
       >
+        {conflict && (
+          <ConflictBanner
+            message={conflict}
+            meta={conflictMeta ?? undefined}
+            mineLabel={t("settings.conflictColumnMine")}
+            serverLabel={t("settings.conflictColumnServer")}
+            fieldLabel={t("settings.conflictFieldColumn")}
+            caption={t("settings.conflictDiffCaption")}
+            diff={conflictDiff}
+            renderRowActions={(row) => (
+              <div className="flex flex-wrap gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => row.rowId && keepMineDay(row.rowId as DayKey)}
+                  className="h-7 px-2 text-label-sm"
+                >
+                  {t("settings.conflictKeepMine")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => row.rowId && useServerDay(row.rowId as DayKey)}
+                  className="h-7 px-2 text-label-sm"
+                >
+                  {t("settings.conflictUseServer")}
+                </Button>
+              </div>
+            )}
+            actions={[
+              {
+                id: "show-server",
+                label: t("settings.conflictShowServer"),
+                icon: Activity,
+                onClick: () => void handleConflictFetchLatest(),
+              },
+              {
+                id: "keep",
+                label: t("settings.conflictKeepMine"),
+                onClick: keepConflictDraft,
+              },
+              ...(conflictServerHours
+                ? [
+                    {
+                      id: "use-server",
+                      label: t("settings.conflictUseServer"),
+                      onClick: () => setUseServerOpen(true),
+                      tone: "danger" as const,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        )}
+
+        {conflictDismissed && (
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-warning-line bg-warning-bg px-4 py-3">
+            <Badge variant="warning" className="rounded-full px-3 py-1 text-label-sm font-semibold">
+              {t("settings.conflictUnresolved")}
+            </Badge>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-auto p-0 text-label-sm font-semibold text-accent underline"
+              onClick={() => {
+                setConflictDismissed(false);
+                setConflict(t("workingHours.conflictFallback"));
+              }}
+            >
+              {t("settings.conflictReview")}
+            </Button>
+          </div>
+        )}
+
+        {saveErrors.length > 0 && (
+          <div role="alert" className="mb-4 rounded-xl border border-danger-line bg-danger-bg px-4 py-3">
+            <div className="flex items-center gap-2 text-label-sm font-semibold text-danger-content">
+              <AlertTriangle size={16} className="shrink-0" />
+              {saveErrors.length === 1
+                ? t("workingHours.saveFailedOne")
+                : t("workingHours.saveFailedMany", { count: saveErrors.length })}
+            </div>
+            <ul className="mt-2 space-y-1 pe-4">
+              {saveErrors.map((line, index) => (
+                <li key={`${line.field ?? "err"}-${index}`} className="text-label-sm text-danger-content">
+                  {line.field ? <span className="font-semibold">{line.field}: </span> : null}
+                  {line.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {hasErrors && (
           <div
             role="alert"
@@ -845,6 +982,17 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         variant={pending?.kind === "discard" ? "danger" : "primary"}
         onConfirm={runPending}
       />
+
+      <ConfirmDialog
+        open={useServerOpen}
+        onOpenChange={(open) => setUseServerOpen(open)}
+        title={t("settings.conflictUseServerTitle")}
+        description={t("settings.conflictUseServerDesc")}
+        confirmText={t("settings.conflictUseServer")}
+        cancelText={t("settings.goBack")}
+        variant="danger"
+        onConfirm={applyServerHours}
+      />
       <span className="sr-only" aria-live="polite">
         {isDirty ? t("workingHours.srDirty") : t("workingHours.srSaved")}
       </span>
@@ -866,6 +1014,11 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
     if (h === 0) return t("workingHours.durMin", { m });
     return t("workingHours.durHM", { h, m });
   };
+  const [nowTick, setNowTick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick((n) => n + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
   const blocks = useMemo(() => buildTimeline(hours), [hours]);
   const gaps = useMemo(() => findTimelineGaps(hours), [hours]);
   const coverage = useMemo(() => timelineCoverage(hours), [hours]);
@@ -874,7 +1027,7 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
   const nowPosition = useMemo(() => {
     const minuteOfDay = new Date().getHours() * 60 + new Date().getMinutes();
     return ((todayIndex * 24 * 60 + minuteOfDay) / (7 * 24 * 60)) * 100;
-  }, [todayIndex]);
+  }, [todayIndex, nowTick]);
 
   return (
     <PremiumCard

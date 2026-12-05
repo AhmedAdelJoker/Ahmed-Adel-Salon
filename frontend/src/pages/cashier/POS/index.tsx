@@ -5,7 +5,6 @@ import { POSProvider, usePOS } from "@/pages/cashier/POS/POSContext";
 import SessionsQueue from "@/pages/cashier/POS/components/SessionsQueue";
 import ItemSelection from "@/pages/cashier/POS/components/ItemSelection";
 import CheckoutBar from "@/pages/cashier/POS/components/CheckoutBar";
-import POSStartPanel from "@/pages/cashier/POS/components/POSStartPanel";
 import POSHeader from "@/pages/cashier/POS/components/POSHeader";
 import SuccessOverlay from "@/pages/cashier/POS/components/SuccessOverlay";
 import ManagerApprovalModal from "@/pages/cashier/POS/components/ManagerApprovalModal";
@@ -13,7 +12,13 @@ import POSBottomNav from "@/pages/cashier/POS/components/POSBottomNav";
 import { cn } from "@/lib/core/utils";
 import { toast } from "react-hot-toast";
 import { Card } from "@/components/ui/card";
-import { RefreshCw, UploadCloud, WifiOff } from "lucide-react";
+import { CalendarClock, RefreshCw, UploadCloud, WifiOff } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ErrorState } from "@/components/shared/AsyncState";
 import InlineNotice from "@/components/shared/InlineNotice";
 import { PageShell } from "@/components/shared/PageShell";
@@ -44,10 +49,14 @@ const POSLayout = () => {
     catalogError,
     saleMode,
     loadSession,
+    startSaleMode,
+    startQuickSale,
+    loadCustomerById,
   } = usePOS();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileView, setMobileView] = useState("ops"); // "ops" | "items" | "cart"
+  const [sessionsDrawerOpen, setSessionsDrawerOpen] = useState(false);
 
   // Offline money-safety: LAN/server down keeps the till alive — invoices are
   // queued locally under their idempotency key and auto-replayed on reconnect.
@@ -64,6 +73,31 @@ const POSLayout = () => {
     else if (saleMode === "session") setMobileView("cart");
     else if (saleMode === "products") setMobileView("items");
   }, [saleMode]);
+
+  // Direct selling grid on open: the till lands on the product catalogue
+  // immediately (the old promo start panel is gone; offers live in the
+  // catalogue's offers tab). Runs once — returning to the sessions tab
+  // afterwards must not bounce back into products.
+  const autoStartedProducts = useRef(false);
+  useEffect(() => {
+    if (loading || autoStartedProducts.current) return;
+    if (saleMode !== "idle" || handoffBookingId || handoff?.customerId) return;
+    autoStartedProducts.current = true;
+    startSaleMode("products", { silent: true });
+  }, [loading, saleMode, handoffBookingId, handoff?.customerId, startSaleMode]);
+
+  // Customer-file handoff ("sell to this customer" from /customers/:id):
+  // start a quick walk-in sale with that customer preloaded.
+  const consumedCustomerHandoff = useRef(false);
+  useEffect(() => {
+    const customerId = handoff?.customerId;
+    if (loading || !customerId || handoffBookingId || consumedCustomerHandoff.current) return;
+    consumedCustomerHandoff.current = true;
+    startQuickSale();
+    loadCustomerById(customerId);
+    setMobileView("items");
+    navigate("/pos", { replace: true, state: null });
+  }, [loading, handoff?.customerId, handoffBookingId, startQuickSale, loadCustomerById, navigate]);
 
   // Consume the `/bookings` handoff once the catalogue has loaded (the barber
   // list arrives in phase 1), then clear the navigation state so a browser
@@ -195,17 +229,35 @@ const POSLayout = () => {
         </div>
       )}
 
-      {/* Desktop: sessions | catalogue | cart. On lg (900px–1279px) we show 2
-          columns so the checkout CTA is never clipped; on xl (≥1280px) we show
-          all 3. Mobile: one panel at a time via bottom nav. */}
+      {/* Sessions drawer trigger — tablet (lg) only: on xl the queue is a
+          permanent column, on mobile it is the "ops" bottom-nav panel. */}
+      <div className="hidden px-2 pt-1 lg:px-0 xl:hidden">
+        <button
+          type="button"
+          onClick={() => setSessionsDrawerOpen(true)}
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-line/60 bg-raised px-3 text-xs font-black text-content shadow-sm transition-colors hover:border-accent/40"
+        >
+          <CalendarClock size={15} aria-hidden="true" className="text-accent" />
+          {t("sessions.title")}
+          {readyAppointments.length > 0 && (
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-black tabular-nums text-primary-foreground">
+              {readyAppointments.length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Layout: mobile = one panel via bottom nav (ops = sessions queue);
+          lg = catalogue | cart with sessions in the drawer above; xl =
+          sessions | catalogue | cart. */}
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-hidden px-2 pb-2 lg:grid-cols-[1fr_1.3fr] lg:px-0 lg:pb-0 xl:grid-cols-[minmax(18rem,0.9fr)_minmax(28rem,2.1fr)_minmax(21rem,1.3fr)]">
-        {/* Right column: the reception queue, shown only on xl desktop. */}
+        {/* Right column: the reception queue (mobile ops panel + xl column). */}
         <aside
           aria-label={t("sessions.title")}
           className={cn(
             "min-h-0 overflow-hidden",
-            "hidden xl:block",
-            mobileView !== "ops" && "hidden",
+            mobileView === "ops" ? "block" : "hidden",
+            "lg:hidden xl:block",
           )}
         >
           <Card className="flex h-full min-h-0 flex-col overflow-hidden border-line/60 bg-raised p-3 shadow-sm">
@@ -213,15 +265,16 @@ const POSLayout = () => {
           </Card>
         </aside>
 
-        {/* Middle column: start panel when idle, catalogue during a sale. */}
+        {/* Middle column: the selling catalogue, always directly visible. */}
         <section
           className={cn(
             "min-h-0 overflow-hidden",
-            mobileView !== "items" && "hidden lg:block",
+            mobileView === "items" ? "block" : "hidden",
+            "lg:block",
           )}
         >
           <Card className="flex h-full min-h-0 flex-col overflow-hidden border-line/60 bg-raised p-3 shadow-sm">
-            {saleMode === "idle" ? <POSStartPanel /> : <ItemSelection />}
+            <ItemSelection />
           </Card>
         </section>
 
@@ -230,12 +283,25 @@ const POSLayout = () => {
           aria-label={t("cart.title")}
           className={cn(
             "min-h-0 overflow-hidden",
-            mobileView !== "cart" && "hidden lg:block",
+            mobileView === "cart" ? "block" : "hidden",
+            "lg:block",
           )}
         >
           <CheckoutBar />
         </aside>
       </div>
+
+      {/* Tablet sessions drawer */}
+      <Dialog open={sessionsDrawerOpen} onOpenChange={setSessionsDrawerOpen}>
+        <DialogContent className="max-h-[min(92dvh,48rem)] w-[min(94vw,26rem)] p-3">
+          <DialogHeader className="text-start">
+            <DialogTitle>{t("sessions.title")}</DialogTitle>
+          </DialogHeader>
+          <div className="min-h-0 overflow-y-auto">
+            <SessionsQueue />
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Mobile Bottom Navigation (POS-specific 3-tab) */}
       <POSBottomNav

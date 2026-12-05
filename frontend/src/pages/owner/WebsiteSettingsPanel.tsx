@@ -21,24 +21,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { PremiumCard, StatCard, SkeletonCard } from "@/components/shared/PremiumUI";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { staticURL } from "@/services/api";
-import type { LucideIcon } from "lucide-react";
 import { useWebsiteSettings } from "@/features/website-settings";
 import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-
-const TAB_ICONS: Record<string, LucideIcon> = {
-  content: Layout,
-  sections: Globe,
-  portfolio: ImageIcon,
-  social: Share2,
-  extras: FileText,
-  design: Palette,
-};
 
 /**
  * The public site's palettes, mirrored from `public-site/src/lib/theme.ts`.
@@ -131,13 +120,11 @@ const SITE_PALETTES = [
   },
 ] as const;
 
-const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { onSaved?: () => void; onChangeDraft?: (s: any) => void; embedded?: boolean }) => {
+const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirtyChange }: { onSaved?: () => void; onChangeDraft?: (s: any) => void; embedded?: boolean; onDirtyChange?: (dirty: boolean) => void }) => {
   const { t } = useTranslation("owner");
   const {
     loading,
     saving,
-    activeSubTab,
-    setActiveSubTab,
     settings,
     setSettings,
     updateField,
@@ -149,7 +136,6 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
     removeHeroVideo,
     removePortfolioImage,
     updateArrayItem,
-    SUB_TABS,
   } = useWebsiteSettings({ onSaved, onChangeDraft });
 
   const [coverFailed, setCoverFailed] = useState(false);
@@ -175,6 +161,10 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
   }, [loading, settings]);
 
   useEffect(() => {
+    onDirtyChange?.(hasUnsaved);
+  }, [hasUnsaved, onDirtyChange]);
+
+  useEffect(() => {
     if (hasUnsaved && !saving) {
       const handler = (e: BeforeUnloadEvent) => {
         e.preventDefault();
@@ -198,9 +188,6 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
     }
     prevSavingRef.current = saving;
   }, [saving, settings, hasUnsaved]);
-
-  const activeTabMeta = SUB_TABS.find((tab) => tab.id === activeSubTab) || SUB_TABS[0];
-  const ActiveTabIcon = TAB_ICONS[activeTabMeta.id] || Layout;
 
   const stats = {
     cover: settings.landingCoverImageUrl ? t("website.coverReady") : t("website.coverNone"),
@@ -265,41 +252,35 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
         />
       </div>
 
-      {/* Sub-tabs — professional Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-2 border-b border-line">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-accent/10 text-accent rounded-xl border border-accent/10">
-            <ActiveTabIcon size={18} />
-          </div>
-          <div>
-            <h3 className="text-sm font-black text-content">{t(activeTabMeta.key)}</h3>
-            <p className="text-[11px] font-bold text-content-secondary">{t(activeTabMeta.descKey)}</p>
-          </div>
-        </div>
-        <Tabs value={activeSubTab} onValueChange={setActiveSubTab} className="w-full sm:w-auto">
-          <TabsList className="w-full sm:w-auto flex flex-wrap gap-1 h-auto p-1.5 rounded-2xl bg-sunken border border-line">
-            {SUB_TABS.map((tab) => {
-              const TabIcon = TAB_ICONS[tab.id] || Layout;
-              return (
-                <TabsTrigger
-                  key={tab.id}
-                  value={tab.id}
-                  className="gap-1.5 rounded-xl text-[11px] font-black data-[state=active]:bg-raised data-[state=active]:text-accent data-[state=active]:shadow-sm data-[state=active]:border data-[state=active]:border-line px-3 py-2.5 flex-1 sm:flex-none justify-center"
-                >
-                  <TabIcon size={14} />
-                  <span className="hidden sm:inline">{t(tab.key)}</span>
-                  <span className="sm:hidden text-[10px]">{t(tab.key)}</span>
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-        </Tabs>
-      </div>
+      {/* In-page jump links replace a nested tablist without hiding content. */}
+      <nav
+        aria-label={t("website.jumpToSection")}
+        className="sticky top-2 z-20 -mx-1 mb-2 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-raised/95 px-3 py-2 shadow-sm backdrop-blur-sm"
+      >
+        <span className="text-label-sm font-semibold text-content-secondary">{t("website.jumpToSection")}</span>
+        {[
+          { id: "content", key: "website.tabContent" },
+          { id: "sections", key: "website.tabSections" },
+          { id: "portfolio", key: "website.tabPortfolio" },
+          { id: "social", key: "website.tabSocial" },
+          { id: "extras", key: "website.tabExtras" },
+          { id: "design", key: "website.tabDesign" },
+        ].map((section) => (
+          <a
+            key={section.id}
+            href={`#website-section-${section.id}`}
+            className="rounded-xl px-3 py-1.5 text-label-sm font-semibold text-content-secondary transition-colors hover:bg-sunken hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          >
+            {t(section.key)}
+          </a>
+        ))}
+      </nav>
 
       <AnimatePresence>
-        {activeSubTab === "content" && (
+        {
           <motion.div
             key="content"
+            id="website-section-content"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -379,10 +360,11 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
               </PremiumCard>
             </div>
           </motion.div>
-        )}
-        {activeSubTab === "sections" && (
+        }
+        {
           <motion.div
             key="sections"
+            id="website-section-sections"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -428,6 +410,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                         onChange={(e) => updateArrayItem("landingFeatures", index, "description", e.target.value)}
                         className="min-h-[80px] w-full rounded-xl border border-line bg-raised p-3 text-[11px] font-bold outline-none focus:border-accent focus:ring-2 focus:ring-accent/10 transition-all"
                         placeholder={t("website.featureDescPlaceholder")}
+                        aria-label={t("website.featureDescAria", { n: index + 1 })}
                       />
                     </div>
                   ))}
@@ -453,12 +436,14 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                         <textarea
                           value={String(settings[key] ?? "")}
                           onChange={(e) => updateField(key, e.target.value)}
+                          aria-label={t(label)}
                           className="min-h-[80px] w-full rounded-xl border border-line bg-sunken p-4 text-[11px] font-bold outline-none focus:border-accent focus:ring-2 focus:ring-accent/10 transition-all"
                         />
                       ) : (
                         <Input
                           value={String(settings[key] ?? "")}
                           onChange={(e) => updateField(key, e.target.value)}
+                          aria-label={t(label)}
                           className="h-11 bg-sunken border-line font-bold rounded-xl"
                         />
                       )}
@@ -468,10 +453,11 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
               </SectionGroup>
             </PremiumCard>
           </motion.div>
-        )}
-        {activeSubTab === "portfolio" && (
+        }
+        {
           <motion.div
             key="portfolio"
+            id="website-section-portfolio"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -695,10 +681,11 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
               </div>
             </PremiumCard>
           </motion.div>
-        )}
-        {activeSubTab === "social" && (
+        }
+        {
           <motion.div
             key="social"
+            id="website-section-social"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -739,15 +726,19 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
               </div>
             </PremiumCard>
           </motion.div>
-        )}
-        {activeSubTab === "extras" && (
+        }
+        {
           <motion.div
             key="extras"
+            id="website-section-extras"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             className="space-y-6"
           >
+            <details className="rounded-2xl border border-line bg-sunken/40 p-3">
+              <summary className="cursor-pointer text-label-sm font-semibold text-content-secondary">{t("website.advancedOptions")}</summary>
+              <div className="mt-3 space-y-6">
             <PremiumCard className="space-y-6">
               <SectionGroup title={t("website.eyebrowsSection")} />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -769,6 +760,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                     <Input
                       value={String(settings[key] ?? "")}
                       onChange={(e) => updateField(key, e.target.value)}
+                      aria-label={t(label)}
                       className="h-11 bg-sunken border-line font-bold rounded-xl"
                       placeholder={t(label)}
                     />
@@ -783,20 +775,20 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                 <div className="space-y-3">
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-black text-content-secondary">{t("website.heroHighlightTitle")}</label>
-                    <Input value={String(settings.landingHeroHighlightTitle ?? "")} onChange={(e) => updateField("landingHeroHighlightTitle", e.target.value)} className="h-11 bg-sunken border-line font-black rounded-xl" />
+                    <Input value={String(settings.landingHeroHighlightTitle ?? "")} onChange={(e) => updateField("landingHeroHighlightTitle", e.target.value)} aria-label={t("website.heroHighlightTitle")} className="h-11 bg-sunken border-line font-black rounded-xl" />
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-black text-content-secondary">{t("website.heroHighlightSubtitle")}</label>
-                    <textarea value={String(settings.landingHeroHighlightSubtitle ?? "")} onChange={(e) => updateField("landingHeroHighlightSubtitle", e.target.value)} className="w-full min-h-[80px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent focus:ring-2 focus:ring-accent/10" />
+                    <textarea value={String(settings.landingHeroHighlightSubtitle ?? "")} onChange={(e) => updateField("landingHeroHighlightSubtitle", e.target.value)} aria-label={t("website.heroHighlightSubtitle")} className="w-full min-h-[80px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent focus:ring-2 focus:ring-accent/10" />
                   </div>
                   <div className="grid grid-cols-1 gap-3">
                     <div className="space-y-1.5">
                       <label className="text-[10px] font-black text-content-secondary">{t("website.testimonialsTitle")}</label>
-                      <Input value={String(settings.landingTestimonialsTitle ?? "")} onChange={(e) => updateField("landingTestimonialsTitle", e.target.value)} className="h-11 bg-sunken border-line font-bold rounded-xl" />
+                      <Input value={String(settings.landingTestimonialsTitle ?? "")} onChange={(e) => updateField("landingTestimonialsTitle", e.target.value)} aria-label={t("website.testimonialsTitle")} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-[10px] font-black text-content-secondary">{t("website.testimonialsSubtitle")}</label>
-                      <textarea value={String(settings.landingTestimonialsSubtitle ?? "")} onChange={(e) => updateField("landingTestimonialsSubtitle", e.target.value)} className="w-full min-h-[70px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
+                      <textarea value={String(settings.landingTestimonialsSubtitle ?? "")} onChange={(e) => updateField("landingTestimonialsSubtitle", e.target.value)} aria-label={t("website.testimonialsSubtitle")} className="w-full min-h-[70px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
                     </div>
                   </div>
                 </div>
@@ -807,21 +799,21 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                 <div className="space-y-3">
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-black text-content-secondary">{t("website.locationDesc")}</label>
-                    <textarea value={String(settings.landingLocationDescription ?? "")} onChange={(e) => updateField("landingLocationDescription", e.target.value)} className="w-full min-h-[80px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
+                    <textarea value={String(settings.landingLocationDescription ?? "")} onChange={(e) => updateField("landingLocationDescription", e.target.value)} aria-label={t("website.locationDesc")} className="w-full min-h-[80px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <label className="text-[10px] font-black text-content-secondary">{t("website.openText")}</label>
-                      <Input value={String(settings.landingLocationOpenLabel ?? "")} onChange={(e) => updateField("landingLocationOpenLabel", e.target.value)} className="h-11 bg-sunken border-line font-bold rounded-xl" />
+                      <Input value={String(settings.landingLocationOpenLabel ?? "")} onChange={(e) => updateField("landingLocationOpenLabel", e.target.value)} aria-label={t("website.openText")} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-[10px] font-black text-content-secondary">{t("website.closedText")}</label>
-                      <Input value={String(settings.landingLocationClosedLabel ?? "")} onChange={(e) => updateField("landingLocationClosedLabel", e.target.value)} className="h-11 bg-sunken border-line font-bold rounded-xl" />
+                      <Input value={String(settings.landingLocationClosedLabel ?? "")} onChange={(e) => updateField("landingLocationClosedLabel", e.target.value)} aria-label={t("website.closedText")} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                     </div>
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-black text-content-secondary">{t("website.statusText")}</label>
-                    <Input value={String(settings.landingLocationStatusText ?? "")} onChange={(e) => updateField("landingLocationStatusText", e.target.value)} className="h-11 bg-sunken border-line font-bold rounded-xl" />
+                    <Input value={String(settings.landingLocationStatusText ?? "")} onChange={(e) => updateField("landingLocationStatusText", e.target.value)} aria-label={t("website.statusText")} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                   </div>
                 </div>
               </PremiumCard>
@@ -832,40 +824,46 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-black text-content-secondary">{t("website.contactSubtitle")}</label>
-                  <textarea value={String(settings.landingContactSubtitle ?? "")} onChange={(e) => updateField("landingContactSubtitle", e.target.value)} className="w-full min-h-[70px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
+                  <textarea value={String(settings.landingContactSubtitle ?? "")} onChange={(e) => updateField("landingContactSubtitle", e.target.value)} aria-label={t("website.contactSubtitle")} className="w-full min-h-[70px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-black text-content-secondary">{t("website.quickActionsSubtitle")}</label>
-                  <textarea value={String(settings.landingQuickActionsSubtitle ?? "")} onChange={(e) => updateField("landingQuickActionsSubtitle", e.target.value)} className="w-full min-h-[70px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
+                  <textarea value={String(settings.landingQuickActionsSubtitle ?? "")} onChange={(e) => updateField("landingQuickActionsSubtitle", e.target.value)} aria-label={t("website.quickActionsSubtitle")} className="w-full min-h-[70px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-black text-content-secondary">{t("website.quickActionsTitle")}</label>
-                  <Input value={String(settings.landingQuickActionsTitle ?? "")} onChange={(e) => updateField("landingQuickActionsTitle", e.target.value)} className="h-11 bg-sunken border-line font-bold rounded-xl" />
+                  <Input value={String(settings.landingQuickActionsTitle ?? "")} onChange={(e) => updateField("landingQuickActionsTitle", e.target.value)} aria-label={t("website.quickActionsTitle")} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-black text-content-secondary">{t("website.finalButton")}</label>
-                  <Input value={String(settings.landingFinalButtonLabel ?? "")} onChange={(e) => updateField("landingFinalButtonLabel", e.target.value)} className="h-11 bg-sunken border-line font-black rounded-xl" placeholder={t("website.finalButtonPlaceholder")} />
+                  <Input value={String(settings.landingFinalButtonLabel ?? "")} onChange={(e) => updateField("landingFinalButtonLabel", e.target.value)} aria-label={t("website.finalButton")} className="h-11 bg-sunken border-line font-black rounded-xl" placeholder={t("website.finalButtonPlaceholder")} />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-black text-content-secondary">{t("website.finalTitle")}</label>
-                  <Input value={String(settings.landingFinalTitle ?? "")} onChange={(e) => updateField("landingFinalTitle", e.target.value)} className="h-11 bg-sunken border-line font-bold rounded-xl" />
+                  <Input value={String(settings.landingFinalTitle ?? "")} onChange={(e) => updateField("landingFinalTitle", e.target.value)} aria-label={t("website.finalTitle")} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
                   <label className="text-[10px] font-black text-content-secondary">{t("website.finalSubtitle")}</label>
-                  <textarea value={String(settings.landingFinalSubtitle ?? "")} onChange={(e) => updateField("landingFinalSubtitle", e.target.value)} className="w-full min-h-[80px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
+                  <textarea value={String(settings.landingFinalSubtitle ?? "")} onChange={(e) => updateField("landingFinalSubtitle", e.target.value)} aria-label={t("website.finalSubtitle")} className="w-full min-h-[80px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
                 </div>
               </div>
             </PremiumCard>
+              </div>
+            </details>
           </motion.div>
-        )}
-        {activeSubTab === "design" && (
+        }
+        {
           <motion.div
             key="design"
+            id="website-section-design"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             className="space-y-6"
           >
+            <details className="rounded-2xl border border-line bg-sunken/40 p-3" open={false}>
+              <summary className="cursor-pointer text-label-sm font-semibold text-content-secondary">{t("website.advancedOptions")}</summary>
+              <div className="mt-3 space-y-6">
             <PremiumCard className="space-y-8">
               <SectionGroup title={t("website.identitySection")} />
               <p className="-mt-2 text-xs font-bold leading-relaxed text-content-secondary">
@@ -1034,8 +1032,10 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false }: { on
                 </div>
               </PremiumCard>
             </div>
+              </div>
+            </details>
           </motion.div>
-        )}
+        }
       </AnimatePresence>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-line/60">

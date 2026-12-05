@@ -1,5 +1,5 @@
 import { formatTime12h } from "@/lib/core/utils";
-import { getStatusConfig } from "@/pages/cashier/schedule/scheduleUtils";
+import { getStatusConfig, getStatusLabel } from "@/pages/cashier/schedule/scheduleUtils";
 import i18n from "@/i18n";
 import api from "@/services/api";
 
@@ -74,7 +74,7 @@ export async function exportSchedulePDF({ appointments, selectedDate }: any): Pr
       a.customer_name || "—",
       a.customer_phone || "—",
       a.barber_name || a.employee_name || "—",
-      status.label,
+      getStatusLabel(a.status),
       a.notes || "—",
       translateBookingSource(a.booking_source),
     ];

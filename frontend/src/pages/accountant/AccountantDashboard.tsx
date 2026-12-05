@@ -224,6 +224,10 @@ export default function AccountantDashboard() {
                     fontSize: 10,
                     fontWeight: 800,
                   }}
+                  tickFormatter={(value) => new Intl.NumberFormat("en-US", {
+                    notation: "compact",
+                    maximumFractionDigits: 0,
+                  }).format(Number(value) || 0)}
                 />
                 <Tooltip
                   contentStyle={{
@@ -232,6 +236,7 @@ export default function AccountantDashboard() {
                     backgroundColor: "var(--bg-raised)",
                     boxShadow: "var(--shadow-premium)",
                   }}
+                  formatter={(value) => formatCurrency(value)}
                 />
                 <Area
                   type="monotone"

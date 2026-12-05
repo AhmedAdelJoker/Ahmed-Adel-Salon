@@ -34,7 +34,6 @@ import {
   formatCurrency,
 } from "@/lib/core/utils";
 import { TODAY } from "@/features/bookings";
-import { currencyLabel } from "@/lib/core/currency";
 
 export default function BookingFormDialog({
   open,
@@ -528,13 +527,12 @@ export default function BookingFormDialog({
                         {t("form.expectedAmount")}
                       </p>
                       <p className="text-2xl font-black text-accent tabular-nums">
-                        {formData.services.reduce((sum: number, item: any) => {
+                        {formatCurrency(formData.services.reduce((sum: number, item: any) => {
                           const s = services.find(
                             (srv: any) => srv.id === item.serviceId,
                           );
                           return sum + Number(s?.price || 0);
-                        }, 0)}{" "}
-                        <span className="text-xs font-bold opacity-60">{currencyLabel()}</span>
+                        }, 0))}
                       </p>
                     </div>
                     <div className="h-10 w-10 rounded-xl bg-accent/10 flex items-center justify-center text-accent">

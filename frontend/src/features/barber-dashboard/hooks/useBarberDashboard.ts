@@ -52,7 +52,7 @@ export const useBarberDashboard = () => {
         await Promise.all([
           barberService.getStats(),
           barberService.getQueue(),
-          payrollService.expectedNet(undefined).catch(() => null),
+          payrollService.expectedNet({}).catch(() => null),
           barberService.getPerformance().catch(() => ({ data: [] })),
           barberService
             .getEarningsSummary()

@@ -6,10 +6,13 @@ import {
   Flame,
   Archive,
   Loader2,
+  CheckCircle2,
+  TrendingDown,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { cn, formatCurrency, formatNumber, formatDate } from "@/lib/core/utils";
-import type { InventoryInsights } from "@/features/inventory/insights";
+import { cn, formatCurrency, formatDate } from "@/lib/core/utils";
+import { formatQuantity } from "@/features/inventory";
+import type { InventoryInsights } from "@/features/inventory";
 import { EmptyState } from "@/components/shared/EmptyState";
 
 type InsightTab = "value" | "consumed" | "stagnant";
@@ -40,26 +43,38 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
   return (
     <section
       aria-label={t("inventory.insightsTitle")}
-      className="flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-raised shadow-soft"
+      className="flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-raised shadow-elev1"
     >
-      <div className="flex items-center justify-between gap-3 border-b border-line/60 px-4 py-3">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
-            <BarChart3 size={16} strokeWidth={2.2} />
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/10 text-accent">
+            <BarChart3 size={17} strokeWidth={2.2} aria-hidden />
           </span>
-          <h2 className="text-sm font-black text-content">{t("inventory.insightsTitle")}</h2>
+          <h2 className="font-display text-sm font-bold text-content">
+            {t("inventory.insightsTitle")}
+          </h2>
         </div>
         {insights?.days ? (
-          <span className="rounded-full border border-line bg-sunken px-2 py-1 text-[9px] font-black uppercase tracking-wide text-content-secondary">
+          <span className="rounded-pill border border-line bg-inset px-2.5 py-1 text-[9px] font-black uppercase tracking-wide text-content-secondary tabular-nums">
             {t("inventory.insightsDays", { days: insights.days })}
           </span>
         ) : null}
       </div>
 
+      {/*
+        Scope note. `/products/insights` has no search filter, so this panel
+        always reads the WHOLE catalogue -- the same set the hero's money is
+        computed over. The list below may be filtered; saying so here is what
+        keeps the two from reading as one number.
+      */}
+      <p className="border-b border-line bg-inset/60 px-4 py-2 text-[9px] font-bold leading-tight text-content-tertiary">
+        {t("inventory.scopeCatalogueNote")}
+      </p>
+
       <div
         role="tablist"
         aria-label={t("inventory.insightsTitle")}
-        className="mx-3 mt-3 flex rounded-xl bg-sunken p-1"
+        className="mx-3 mt-3 flex rounded-2xl border border-line bg-inset p-1"
       >
         {TABS.map(({ key, icon: Icon, labelKey }) => {
           const active = tab === key;
@@ -72,13 +87,13 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
               onClick={() => setTab(key)}
               title={t(labelKey)}
               className={cn(
-                "flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[10px] font-black uppercase tracking-wide transition-all",
+                "flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl text-[10px] font-black uppercase tracking-wide transition-all duration-fast ease-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 motion-reduce:transition-none",
                 active
-                  ? "bg-raised text-accent shadow-sm"
-                  : "text-content-secondary hover:text-content",
+                  ? "bg-raised text-content-accent shadow-elev1"
+                  : "text-content-tertiary hover:text-content",
               )}
             >
-              <Icon size={12} strokeWidth={2.4} />
+              <Icon size={12} strokeWidth={2.4} aria-hidden />
               <span className="hidden min-[560px]:inline">{t(labelKey)}</span>
             </button>
           );
@@ -87,8 +102,8 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
 
       <div className="flex-1 overflow-y-auto p-3">
         {loading ? (
-          <div className="flex h-full min-h-[9rem] items-center justify-center gap-2 text-xs font-bold text-content-secondary">
-            <Loader2 size={15} className="animate-spin" />
+          <div className="flex h-full min-h-[9rem] items-center justify-center gap-2 text-xs font-bold text-content-tertiary">
+            <Loader2 size={15} className="animate-spin" aria-hidden />
             {t("inventory.loading")}
           </div>
         ) : !insights ? (
@@ -104,10 +119,10 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
             emptyTitle={t("inventory.insightsEmptyValue")}
             renderMeta={(row) => (
               <>
-                <span className="text-[10px] font-bold tabular-nums text-content-secondary">
-                  {formatNumber(row.quantity)} {row.unit}
+                <span className="text-[10px] font-bold tabular-nums text-content-tertiary">
+                  {formatQuantity(row.quantity, row.unit)}
                 </span>
-                <span className="text-xs font-black tabular-nums text-success">
+                <span className="text-xs font-black tabular-nums text-success-content" dir="ltr">
                   {formatCurrency(row.value)}
                 </span>
               </>
@@ -119,7 +134,7 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
             emptyTitle={t("inventory.insightsEmptyConsumed")}
             renderMeta={(row) => (
               <span className="text-xs font-black tabular-nums text-content">
-                {formatNumber(row.consumed)} {row.unit ?? ""}
+                {formatQuantity(row.consumed, row.unit)}
               </span>
             )}
           />
@@ -142,21 +157,24 @@ function InsightList<Row extends { id: number; name: string }>({
 }) {
   if (rows.length === 0) {
     return (
-      <div className="flex h-full min-h-[9rem] items-center justify-center text-xs font-bold text-content-secondary">
+      <div className="flex h-full min-h-[9rem] items-center justify-center text-xs font-bold text-content-tertiary">
         {emptyTitle}
       </div>
     );
   }
   return (
-    <ol className="flex h-full flex-col justify-between divide-y divide-border/50">
+    <ol className="flex h-full flex-col justify-between divide-y divide-line-subtle">
       {rows.map((row, index) => (
         <li
           key={row.id}
-          className="flex items-center gap-2.5 py-2.5 first:pt-1 last:pb-1"
+          className="group flex items-center gap-2.5 rounded-lg py-2.5 transition-colors hover:bg-inset"
         >
           <span
             aria-hidden
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-sunken text-[10px] font-black tabular-nums text-content-secondary"
+            className={cn(
+              "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-black tabular-nums text-content-tertiary",
+              index === 0 && "bg-accent/10 text-accent",
+            )}
           >
             {index + 1}
           </span>
@@ -180,18 +198,24 @@ function StagnantList({
   const { t } = useTranslation("owner");
   if (rows.length === 0) {
     return (
-      <div className="flex h-full min-h-[9rem] items-center justify-center text-xs font-bold text-content-secondary">
+      <div className="flex h-full min-h-[9rem] items-center justify-center text-xs font-bold text-content-tertiary">
         {t("inventory.insightsEmptyStagnant")}
       </div>
     );
   }
   return (
-    <ol className="flex h-full flex-col justify-between divide-y divide-border/50">
+    <ol className="flex h-full flex-col justify-between divide-y divide-line-subtle">
       {rows.map((row, index) => (
-        <li key={row.id} className="flex items-center gap-2.5 py-2.5 first:pt-1 last:pb-1">
+        <li
+          key={row.id}
+          className="group flex items-center gap-2.5 rounded-lg py-2.5 transition-colors hover:bg-inset"
+        >
           <span
             aria-hidden
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-sunken text-[10px] font-black tabular-nums text-content-secondary"
+            className={cn(
+              "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-black tabular-nums text-content-tertiary",
+              index === 0 && "bg-accent/10 text-accent",
+            )}
           >
             {index + 1}
           </span>
@@ -199,7 +223,8 @@ function StagnantList({
             <span className="block truncate text-xs font-bold text-content" title={row.name}>
               {row.name}
             </span>
-            <span className="block text-[9px] font-bold tabular-nums text-content-secondary">
+            <span className="mt-0.5 flex items-center gap-1 text-[9px] font-bold tabular-nums text-content-tertiary">
+              <TrendingDown size={10} strokeWidth={2.5} aria-hidden />
               {row.last_movement_at
                 ? t("inventory.stagnantLastMove", {
                     date: formatDate(row.last_movement_at),
@@ -207,8 +232,9 @@ function StagnantList({
                 : t("inventory.stagnantNever")}
             </span>
           </span>
-          <span className="shrink-0 text-xs font-black tabular-nums text-content">
-            {formatNumber(row.quantity)} {row.unit}
+          <span className="flex shrink-0 items-center gap-1 text-xs font-black tabular-nums text-content">
+            <CheckCircle2 size={11} strokeWidth={2.4} className="shrink-0 text-success" aria-hidden />
+            {formatQuantity(row.quantity, row.unit)}
           </span>
         </li>
       ))}

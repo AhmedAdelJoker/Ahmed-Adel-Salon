@@ -1,7 +1,6 @@
 import { ArrowDown, Trophy } from "lucide-react";
 
 import { useTranslation } from "react-i18next";
-import i18n from "@/i18n";
 import { cn, formatCurrency } from "@/lib/core/utils";
 
 export interface RankRow {
@@ -20,7 +19,7 @@ export interface RankingTableProps {
   className?: string;
 }
 
-const money = (value: number) => formatCurrency(Math.round(value));
+const money = (value: number) => formatCurrency(value);
 
 /**
  * Ranked revenue table for the cockpit.

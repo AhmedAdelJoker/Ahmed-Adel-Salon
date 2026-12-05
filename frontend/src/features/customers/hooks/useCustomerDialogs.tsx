@@ -143,7 +143,60 @@ export function useCustomerDialogs(
     }
   }
 
+  /**
+   * Bulk soft-archive via the server (never local-only): POST
+   * /customers/bulk-archive, then offer a real Undo through bulk-restore.
+   * Returns the archived ids so the caller can clear its selection.
+   */
+  async function bulkArchiveCustomers(ids: Array<number | string>) {
+    const numericIds = ids
+      .map((id) => Number(id))
+      .filter((id) => Number.isFinite(id));
+    if (numericIds.length === 0) return [];
+    try {
+      const res = await api.post("/customers/bulk-archive", { ids: numericIds });
+      const archivedIds: number[] =
+        res.data?.archived_ids ?? numericIds;
+      toast.success(
+        (toastObj) => (
+          <span className="flex items-center gap-3">
+            <span>
+              {t("bulk.archived", { count: archivedIds.length })}
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                toast.dismiss(toastObj.id);
+                try {
+                  await api.post("/customers/archive/bulk-restore", {
+                    customer_ids: archivedIds,
+                  });
+                  toast.success(t("bulk.restored"));
+                } catch {
+                  toast.error(t("bulk.restoreFailed"));
+                }
+                fetchCustomers();
+              }}
+              className="shrink-0 font-black underline underline-offset-2"
+            >
+              {t("bulk.undo")}
+            </button>
+          </span>
+        ),
+        { duration: 8000 },
+      );
+      fetchCustomers();
+      return archivedIds;
+    } catch (error) {
+      console.error("Customer bulk archive error:", error);
+      toast.error(t("bulk.archiveFailed"));
+      fetchCustomers();
+      return [];
+    }
+  }
+
   return {
+    bulkArchiveCustomers,
     selectedCustomer,
     isDetailsOpen,
     setIsDetailsOpen,

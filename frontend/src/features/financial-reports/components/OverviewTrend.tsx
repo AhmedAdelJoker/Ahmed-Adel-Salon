@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Activity, History } from "lucide-react";
 import {
   Area,
@@ -37,8 +37,16 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
   const { t } = useTranslation("owner");
   const [showPrev, setShowPrev] = useState(true);
 
+  const chartData = useMemo(
+    () => trends.map((point, index) => ({
+      ...point,
+      previousRevenue: previousTrends[index]?.rev,
+      previousExpenses: previousTrends[index]?.exp,
+    })),
+    [trends, previousTrends],
+  );
   const hasData = trends.some((point) => point.rev > 0 || point.exp > 0);
-  const hasPrevious = previousTrends.length > 0;
+  const hasPrevious = previousTrends.length === trends.length && previousTrends.length > 0;
 
   return (
     <ChartCard
@@ -48,8 +56,8 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
         </span>
       }
       subtitle={t("finRep.trend.subtitle")}
-      data={trends}
-      height={300}
+      data={chartData}
+      height={320}
       emptyTitle={t("finRep.trend.emptyTitle")}
       emptyHint={t("finRep.trend.emptyHint")}
       className="overflow-hidden"
@@ -65,7 +73,7 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
       }
       actions={
         hasPrevious ? (
-          <label className="flex shrink-0 items-center gap-1.5 rounded-xl border border-line bg-sunken/60 px-2.5 py-1.5 text-label-sm font-bold text-content-secondary">
+          <label className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-sunken/60 px-2.5 py-1.5 text-label-sm font-bold text-content-secondary">
             <History size={12} aria-hidden="true" />
             <Switch
               checked={showPrev}
@@ -78,9 +86,9 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
       }
     >
       {!hasData ? null : (
-        <div className="h-[280px] w-full sm:h-[300px]" dir="ltr">
+        <div className="h-[300px] w-full sm:h-[320px]" dir="ltr">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={trends} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+            <ComposedChart data={chartData} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
               <defs>
                 <linearGradient id="ovRev" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="var(--chart-3)" stopOpacity={0.28} />
@@ -113,8 +121,7 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
                 <>
                   <Line
                     type="monotone"
-                    data={previousTrends}
-                    dataKey="rev"
+                    dataKey="previousRevenue"
                     name={t("finFeat.cashflow.prevRevenue")}
                     stroke="var(--chart-6)"
                     strokeWidth={1.5}
@@ -123,8 +130,7 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
                   />
                   <Line
                     type="monotone"
-                    data={previousTrends}
-                    dataKey="exp"
+                    dataKey="previousExpenses"
                     name={t("finFeat.cashflow.prevExpenses")}
                     stroke="var(--chart-6)"
                     strokeWidth={1.5}

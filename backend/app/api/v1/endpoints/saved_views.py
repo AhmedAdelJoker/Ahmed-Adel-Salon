@@ -1,0 +1,111 @@
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_db, require_roles
+from app.models.saved_view import SavedView
+from app.models.user import User
+from app.schemas.saved_view import (
+    VALID_KINDS,
+    SavedViewCreate,
+    SavedViewRead,
+    SavedViewUpdate,
+)
+
+router = APIRouter(prefix="/saved-views", tags=["Saved Views"])
+
+_ALLOWED_ROLES = require_roles("admin", "manager", "owner", "accountant")
+
+
+def _validate_kind(kind: str | None) -> None:
+    if kind is not None and kind not in VALID_KINDS:
+        raise HTTPException(status_code=422, detail=f"kind must be one of {VALID_KINDS}")
+
+
+def _own_view(db: Session, view_id: int, user_id: int) -> SavedView:
+    row = (
+        db.query(SavedView)
+        .filter(SavedView.id == view_id, SavedView.user_id == user_id)
+        .first()
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Saved view not found")
+    return row
+
+
+@router.get("", response_model=list[SavedViewRead])
+def list_saved_views(
+    kind: str = Query("reports"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(_ALLOWED_ROLES),
+):
+    _validate_kind(kind)
+    return (
+        db.query(SavedView)
+        .filter(SavedView.user_id == current_user.id, SavedView.kind == kind)
+        .order_by(SavedView.updated_at.desc(), SavedView.id.desc())
+        .all()
+    )
+
+
+@router.post("", response_model=SavedViewRead, status_code=201)
+def create_saved_view(
+    payload: SavedViewCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(_ALLOWED_ROLES),
+):
+    _validate_kind(payload.kind)
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="name is required")
+    row = SavedView(
+        user_id=current_user.id,
+        kind=payload.kind,
+        name=name,
+        payload=payload.payload or {},
+    )
+    db.add(row)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="A saved view with this name already exists")
+    db.refresh(row)
+    return row
+
+
+@router.put("/{view_id}", response_model=SavedViewRead)
+def update_saved_view(
+    view_id: int,
+    payload: SavedViewUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(_ALLOWED_ROLES),
+):
+    row = _own_view(db, view_id, current_user.id)
+    if payload.name is not None:
+        name = payload.name.strip()
+        if not name:
+            raise HTTPException(status_code=422, detail="name is required")
+        row.name = name
+    if payload.payload is not None:
+        row.payload = payload.payload
+    db.add(row)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="A saved view with this name already exists")
+    db.refresh(row)
+    return row
+
+
+@router.delete("/{view_id}", status_code=204)
+def delete_saved_view(
+    view_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(_ALLOWED_ROLES),
+):
+    row = _own_view(db, view_id, current_user.id)
+    db.delete(row)
+    db.commit()
+    return None

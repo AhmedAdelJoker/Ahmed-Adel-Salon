@@ -120,7 +120,7 @@ def test_a_released_booking_frees_its_slot(db_session):
 def test_a_booking_in_progress_still_owns_its_slot(db_session):
     """The allow-list bug, kept from coming back.
 
-    `in-service` and `ready_for_payment` were absent from
+    `in_progress` and `ready_for_payment` were absent from
     `ACTIVE_BOOKING_STATUSES`, so `_build_busy_intervals` returned nothing for
     them and the scheduler offered a barber's current appointment to the public
     site as if the chair were empty.
@@ -128,7 +128,7 @@ def test_a_booking_in_progress_still_owns_its_slot(db_session):
     employee = _barber(db_session)
     customer = _customer(db_session)
 
-    for status in ("in-service", "ready_for_payment", "completed", "pending", "waiting"):
+    for status in ("in_progress", "ready_for_payment", "completed", "pending", "waiting"):
         db_session.query(Appointment).delete()
         db_session.commit()
         _booking(db_session, customer, employee, status=status)

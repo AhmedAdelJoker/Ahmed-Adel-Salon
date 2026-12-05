@@ -66,7 +66,10 @@ export const PerformanceTab = ({ performanceData, totalRevenue, totalServices }:
                   })
                 }
               />
-              <YAxis tick={{ fontSize: 10 }} />
+              <YAxis
+                tick={{ fontSize: 10 }}
+                tickFormatter={(value: number) => String(Math.round(Number(value) || 0))}
+              />
               <Tooltip
                 formatter={(value: number | string, name: string) =>
                   name === "revenue" ? [formatCurrency(value), "الإيرادات"] : [value, "الخدمات"]

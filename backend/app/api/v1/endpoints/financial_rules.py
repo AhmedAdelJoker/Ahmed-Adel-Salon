@@ -1,46 +1,24 @@
-from datetime import datetime
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict
-from pydantic.alias_generators import to_camel
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
+from decimal import Decimal
 
-from app.api.deps import require_owner
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session, joinedload
+
+from app.api.deps import require_owner, require_owner_or_manager
 from app.db.session import get_db
+from app.models.business_settings import BusinessSettings
+from app.models.financial_rule_version import FinancialRuleVersion
 from app.models.user import User
 from app.services.activity_service import log_activity
-from app.services.runtime_settings_service import (
-    get_runtime_settings,
-    update_runtime_settings,
+from app.services.financial_policy import (
+    get_financial_policy,
+    is_rule_method_enabled,
+    sanitize_financial_rules,
+    save_financial_policy,
 )
 
 router = APIRouter(prefix="/financial-rules", tags=["Financial Rules"])
-
-DEFAULT_FINANCIAL_RULES = {
-    "taxRate": 0,
-    "cashierDiscountLimit": 50,
-    "requireDiscountReason": True,
-    "requireManagerApprovalAboveLimit": True,
-    "requireOpenShiftForInvoices": True,
-    "lockInvoicesAfterShiftClose": True,
-    "allowNegativeInventory": False,
-    "enableProductCostTracking": True,
-    "enableExpenseApproval": True,
-    "maxCashDiscrepancyWithoutNote": 0,
-    "enableAutoShiftClose": True,
-    "autoLockShiftHours": 24,
-    "shiftAutoCloseGracePeriod": 30,
-    "shiftCloseWarningMinutes": 15,
-    "defaultPaymentMethod": "cash",
-    "enabledPaymentMethods": {
-        "cash": True,
-        "card": True,
-        "wallet": True,
-        "instapay": True,
-    },
-}
-
-ALLOWED_PAYMENT_METHODS = {"cash", "card", "wallet", "instapay", "mada"}
 
 
 class EnabledPaymentMethodsPayload(BaseModel):
@@ -54,8 +32,8 @@ class EnabledPaymentMethodsPayload(BaseModel):
 
 
 class FinancialRulesPayload(BaseModel):
-    tax_rate: float = 0
-    cashier_discount_limit: float = 50
+    tax_rate: float = Field(default=0, ge=0, le=100)
+    cashier_discount_limit: float = Field(default=50, ge=0, le=100)
     require_discount_reason: bool = True
     require_manager_approval_above_limit: bool = True
     require_open_shift_for_invoices: bool = True
@@ -63,82 +41,158 @@ class FinancialRulesPayload(BaseModel):
     allow_negative_inventory: bool = False
     enable_product_cost_tracking: bool = True
     enable_expense_approval: bool = True
-    max_cash_discrepancy_without_note: float = 0
+    enable_suspicious_discount_alerts: bool = True
+    max_invoice_without_approval: float = Field(default=5000, ge=0)
+    max_cash_discrepancy_without_note: float = Field(default=0, ge=0)
     enable_auto_shift_close: bool = True
-    auto_lock_shift_hours: float = 24
-    shift_auto_close_grace_period: float = 30
-    shift_close_warning_minutes: float = 15
+    auto_lock_shift_hours: float = Field(default=24, ge=0)
+    shift_auto_close_grace_period: float = Field(default=30, ge=0)
+    shift_close_warning_minutes: float = Field(default=15, ge=0)
     default_payment_method: str = "cash"
     enabled_payment_methods: EnabledPaymentMethodsPayload = EnabledPaymentMethodsPayload()
+    version: int = Field(default=1, ge=1)
+    expected_version: int | None = Field(default=None, ge=1)
+    # Optional change reason, stored on the version-history row (never in
+    # the policy document itself). Owners should give one for tax/rail
+    # changes; it stays optional so existing API clients keep working.
+    reason: str | None = Field(default=None, max_length=500)
 
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
-
-
-def _sanitize_financial_rules(data: dict) -> dict:
-    merged = {**DEFAULT_FINANCIAL_RULES, **(data or {})}
-    enabled_payment_methods = merged.get("enabledPaymentMethods", {})
-    if not isinstance(enabled_payment_methods, dict):
-        enabled_payment_methods = {}
-    merged["enabledPaymentMethods"] = {
-        **DEFAULT_FINANCIAL_RULES["enabledPaymentMethods"],
-        **{
-            key: bool(value)
-            for key, value in enabled_payment_methods.items()
-            if key in ALLOWED_PAYMENT_METHODS
-        },
-    }
-    merged["taxRate"] = max(0, float(merged.get("taxRate", 15) or 0))
-    merged["cashierDiscountLimit"] = max(
-        0, float(merged.get("cashierDiscountLimit", 50) or 0)
+    # Unknown keys must fail loudly instead of being silently dropped: that is
+    # exactly how two owner rules went missing earlier.
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, extra="forbid"
     )
-    merged["maxCashDiscrepancyWithoutNote"] = max(
-        0, float(merged.get("maxCashDiscrepancyWithoutNote", 0) or 0)
-    )
-    merged["autoLockShiftHours"] = max(
-        0, float(merged.get("autoLockShiftHours", 24) or 0)
-    )
-    merged["shiftAutoCloseGracePeriod"] = max(
-        0, float(merged.get("shiftAutoCloseGracePeriod", 30) or 0)
-    )
-    merged["shiftCloseWarningMinutes"] = max(
-        0, float(merged.get("shiftCloseWarningMinutes", 15) or 0)
-    )
-    default_payment_method = str(
-        merged.get("defaultPaymentMethod", "cash") or "cash"
-    ).strip().lower()
-    if default_payment_method not in ALLOWED_PAYMENT_METHODS:
-        default_payment_method = "cash"
-    merged["defaultPaymentMethod"] = default_payment_method
-    return merged
 
 
-@router.get("", response_model=FinancialRulesPayload)
+def _sync_policy_to_engine(db: Session, rules: dict) -> None:
+    """Fan the owner's rules out to the tables the engine actually reads.
+
+    Invoices read VAT and the cashier discount cap from business_settings, and
+    the POS reads its accepted payment channels from the same row. Writing only
+    the runtime JSON left the till using the old values. The endpoint now owns
+    both writes, so a PUT from any client (not just this page) takes effect.
+    """
+    settings = db.query(BusinessSettings).first()
+    if settings is None:
+        return
+
+    settings.tax_rate = Decimal(str(rules.get("taxRate", 0) or 0))
+    settings.cashier_discount_limit_type = "percent"
+    settings.cashier_discount_limit_value = Decimal(
+        str(rules.get("cashierDiscountLimit", 50) or 0)
+    )
+    try:
+        settings.shift_auto_close_grace_period = int(
+            rules.get("shiftAutoCloseGracePeriod", 30) or 0
+        )
+    except (TypeError, ValueError):
+        settings.shift_auto_close_grace_period = 30
+
+    methods = rules.get("enabledPaymentMethods", {}) or {}
+    settings.allow_cash = bool(methods.get("cash", True))
+    # Mada settles on the card rail; either switch opening the rail keeps the
+    # settlement row usable, while the rule key still gates each method.
+    settings.allow_bank_card = bool(methods.get("card", True)) or bool(
+        methods.get("mada", False)
+    )
+    settings.allow_vodafone_cash = bool(methods.get("wallet", True))
+    settings.allow_instapay = bool(methods.get("instapay", True))
+    db.add(settings)
+
+
+@router.get("", response_model=FinancialRulesPayload, response_model_exclude={"expected_version"})
 def read_financial_rules(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner),
 ):
-    del db, current_user
-    return _sanitize_financial_rules(
-        get_runtime_settings("financial_rules", DEFAULT_FINANCIAL_RULES)
-    )
+    del current_user
+    policy = get_financial_policy(db)
+    settings = db.query(BusinessSettings).first()
+    policy["version"] = settings.version if settings else 1
+    return policy
 
 
-@router.put("", response_model=FinancialRulesPayload)
+@router.put("", response_model=FinancialRulesPayload, response_model_exclude={"expected_version"})
 def update_financial_rules(
     payload: FinancialRulesPayload,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner),
 ):
-    previous = _sanitize_financial_rules(
-        get_runtime_settings("financial_rules", DEFAULT_FINANCIAL_RULES)
+    settings = db.query(BusinessSettings).first()
+    current_version = settings.version if settings else 1
+    if (
+        payload.expected_version is not None
+        and payload.expected_version != current_version
+    ):
+        raise HTTPException(status_code=409, detail="القواعد المالية تغيّرت من جهة أخرى، حدّث الصفحة وحاول مجددًا")
+
+    previous = get_financial_policy(db)
+    # Partial writes merge onto the stored policy. Every payload field has a
+    # default, so dumping the whole model would silently reset every rule the
+    # caller did not mention back to its default. Only fields the client
+    # actually sent (exclude_unset) override the stored values; the nested
+    # payment-method switches merge the same way.
+    incoming = payload.model_dump(
+        by_alias=True,
+        exclude={"version", "expected_version", "reason"},
+        exclude_unset=True,
     )
-    updated = _sanitize_financial_rules(
-        update_runtime_settings(
-            "financial_rules",
-            payload.model_dump(by_alias=True),
-            DEFAULT_FINANCIAL_RULES,
+    merged = dict(previous)
+    for key, value in incoming.items():
+        if key == "enabledPaymentMethods" and isinstance(value, dict):
+            merged[key] = {**(previous.get(key) or {}), **value}
+        else:
+            merged[key] = value
+    updated = save_financial_policy(db, merged)
+    _sync_policy_to_engine(db, updated)
+    db.flush()
+    # Re-query: save_financial_policy creates the settings row when none
+    # exists yet, and the `settings` snapshot above is still None in that
+    # case — bumping the version on it silently dropped the increment (the
+    # response claimed version+1 while the stored row stayed at 1, defeating
+    # the optimistic lock on the next save).
+    saved_settings = db.query(BusinessSettings).first()
+    if saved_settings is None:  # pragma: no cover - save just flushed the row
+        raise HTTPException(status_code=500, detail="تعذّر حفظ القواعد المالية")
+    if payload.expected_version is not None:
+        # Atomic compare-and-swap: the version only advances when it still
+        # equals what the writer read, so two concurrent saves cannot both
+        # pass a read-then-write check and clobber each other.
+        bumped = (
+            db.query(BusinessSettings)
+            .filter(
+                BusinessSettings.id == saved_settings.id,
+                BusinessSettings.version == payload.expected_version,
+            )
+            .update({"version": payload.expected_version + 1}, synchronize_session=False)
+        )
+        if bumped != 1:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="القواعد المالية تغيّرت من جهة أخرى، حدّث الصفحة وحاول مجددًا")
+        updated["version"] = payload.expected_version + 1
+    else:
+        saved_settings.version = (saved_settings.version or current_version) + 1
+        db.add(saved_settings)
+        updated["version"] = saved_settings.version
+    # Immutable version history in the SAME transaction: the rules, the
+    # mirrored engine columns, the version bump and this row commit — or
+    # roll back — together.
+    db.add(
+        FinancialRuleVersion(
+            version=updated["version"],
+            changed_by_id=current_user.id,
+            reason=(payload.reason.strip() if payload.reason and payload.reason.strip() else None),
+            old_values=previous,
+            new_values={k: v for k, v in updated.items() if k != "version"},
         )
     )
+    db.flush()
+    # Commit the rules explicitly BEFORE the audit log. log_activity also
+    # commits internally (and swallows/rolls back on failure); relying on it
+    # meant this endpoint could report "saved" for a write that a later
+    # rollback in the log call silently undid. Now the save is durable first,
+    # and a failed audit entry can only lose the log line — never the rules.
+    db.commit()
     log_activity(
         db,
         user_id=current_user.id,
@@ -151,4 +205,113 @@ def update_financial_rules(
     return updated
 
 
+@router.get("/history")
+def read_financial_rules_history(
+    limit: int = Query(default=30, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner),
+):
+    """Newest-first structured history of rule saves (before/after + reason)."""
+    del current_user
+    rows = (
+        db.query(FinancialRuleVersion)
+        .options(joinedload(FinancialRuleVersion.changed_by))
+        .order_by(FinancialRuleVersion.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "id": row.id,
+            "version": row.version,
+            "changed_by_id": row.changed_by_id,
+            "changed_by_name": (
+                (row.changed_by.full_name or row.changed_by.username)
+                if row.changed_by
+                else None
+            ),
+            "reason": row.reason,
+            "old_values": row.old_values,
+            "new_values": row.new_values,
+            "created_at": row.created_at,
+        }
+        for row in rows
+    ]
 
+
+class FinancialRulesPreviewRequest(BaseModel):
+    """A candidate policy (partial is fine) plus one sample sale."""
+
+    policy: FinancialRulesPayload | None = None
+    subtotal: float = Field(default=0, ge=0)
+    discount_amount: float = Field(default=0, ge=0)
+    payment_method: str = "cash"
+    role: str = "cashier"
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+
+
+@router.post("/preview")
+def preview_financial_rules(
+    payload: FinancialRulesPreviewRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    """Simulate a candidate policy on one sample sale — no writes.
+
+    Merges the candidate onto the stored policy exactly like a PUT would,
+    sanitizes it, then reports the till outcomes an owner wants to see
+    before saving: VAT amount, whether the discount fits the cashier cap,
+    whether manager approval would trigger, and whether the payment
+    channel is enabled under the candidate rails.
+    """
+    del current_user
+    previous = get_financial_policy(db)
+    merged = dict(previous)
+    if payload.policy is not None:
+        incoming = payload.policy.model_dump(
+            by_alias=True,
+            exclude={"version", "expected_version", "reason"},
+            exclude_unset=True,
+        )
+        for key, value in incoming.items():
+            if key == "enabledPaymentMethods" and isinstance(value, dict):
+                merged[key] = {**(previous.get(key) or {}), **value}
+            else:
+                merged[key] = value
+    candidate = sanitize_financial_rules(merged)
+
+    subtotal = Decimal(str(payload.subtotal or 0)).quantize(Decimal("0.01"))
+    discount = Decimal(str(payload.discount_amount or 0)).quantize(Decimal("0.01"))
+    if discount > subtotal:
+        discount = subtotal
+    taxable = (subtotal - discount).quantize(Decimal("0.01"))
+    tax_rate = Decimal(str(candidate.get("taxRate", 0) or 0)).quantize(Decimal("0.01"))
+    tax_amount = (taxable * tax_rate / Decimal("100")).quantize(Decimal("0.01"))
+    final_total = (taxable + tax_amount).quantize(Decimal("0.01"))
+
+    discount_cap = (
+        subtotal * Decimal(str(candidate.get("cashierDiscountLimit", 0) or 0)) / Decimal("100")
+    ).quantize(Decimal("0.01"))
+    approval_limit = Decimal(str(candidate.get("maxInvoiceWithoutApproval", 0) or 0))
+    role = str(payload.role or "cashier").strip().lower()
+
+    return {
+        "tax_rate": float(tax_rate),
+        "taxable_amount": float(taxable),
+        "tax_amount": float(tax_amount),
+        "final_total": float(final_total),
+        "discount_cap": float(discount_cap),
+        "discount_within_cap": bool(discount <= discount_cap),
+        "discount_reason_required": bool(
+            candidate.get("requireDiscountReason") and discount > 0
+        ),
+        "manager_approval_required": bool(
+            candidate.get("requireManagerApprovalAboveLimit")
+            and approval_limit > 0
+            and final_total > approval_limit
+            and role == "cashier"
+        ),
+        "payment_method_enabled": is_rule_method_enabled(candidate, payload.payment_method),
+        "policy": candidate,
+    }

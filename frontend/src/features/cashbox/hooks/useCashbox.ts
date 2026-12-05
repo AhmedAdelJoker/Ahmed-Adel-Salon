@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
-import api from "@/services/api";
 import cashboxService from "@/services/cashboxService";
 import { adaptList, adaptObject } from "@/services/apiAdapter";
 import { getApiErrorMessage } from "@/lib/core/utils";
@@ -15,12 +14,13 @@ import type {
   CreateCashTransactionPayload,
   CashboxInsights,
 } from "@/types/cashbox";
-import { emptySummary, insightsDaysFor, type VaultPeriod } from "@/features/cashbox/utils/cashboxHelpers";
+import { emptySummary, insightsDaysFor, monthDateRange, type VaultPeriod } from "@/features/cashbox/utils/cashboxHelpers";
 
 export type CashDirectionTab = "all" | "in" | "out" | "voided";
 
 interface UseCashboxOptions {
   pageSize?: number;
+  ledgerMonth?: { year: number; month: number };
 }
 
 function normalizeSummary(raw: unknown): CashboxSummary {
@@ -64,44 +64,21 @@ function normalizeSummary(raw: unknown): CashboxSummary {
   };
 }
 
-function resolvePeriodDates(period: VaultPeriod, from: string, to: string): { from: string | null; to: string | null } {
-  if (period === "all") return { from: null, to: null };
-  if (period === "custom") return { from: from || null, to: to || null };
-  // للباقي الباك يحسب المدة، لكن للجدول نحسب محلياً لنفس المدة لضمان التطابق
-  const today = new Date();
-  const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  if (period === "day") {
-    const s = fmt(today);
-    return { from: s, to: s };
-  }
-  if (period === "week") {
-    const wd = today.getDay() === 0 ? 6 : today.getDay() - 1; // الاثنين بداية
-    const start = new Date(today);
-    start.setDate(today.getDate() - wd);
-    return { from: fmt(start), to: fmt(today) };
-  }
-  if (period === "month") {
-    const start = new Date(today.getFullYear(), today.getMonth(), 1);
-    return { from: fmt(start), to: fmt(today) };
-  }
-  if (period === "year") {
-    const start = new Date(today.getFullYear(), 0, 1);
-    return { from: fmt(start), to: fmt(today) };
-  }
-  return { from: null, to: null };
-}
-
 export function useCashbox(options: UseCashboxOptions = {}) {
   const { t } = useTranslation("owner");
   const pageSize = options.pageSize ?? 20;
+  const ledgerMonth = options.ledgerMonth ?? { year: new Date().getFullYear(), month: new Date().getMonth() + 1 };
 
   const [summary, setSummary] = useState<CashboxSummary>(emptySummary());
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [transactionsLoading, setTransactionsLoading] = useState(false);
   const [statsLoading, setStatsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [transactionsError, setTransactionsError] = useState<string | null>(null);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
 
   const [trend, setTrend] = useState<CashboxTrendPoint[]>([]);
   const [breakdown, setBreakdown] = useState<CashboxTypeBreakdown[]>([]);
@@ -133,14 +110,29 @@ export function useCashbox(options: UseCashboxOptions = {}) {
     setCurrentPage(1);
   }, [direction, paymentMethod, typeFilter, startDate, endDate, period]);
 
+  // The ledger pulse used to look back 30 days whatever the page was showing,
+  // so the screen carried three different windows at once. Deriving the window
+  // from the selected period keeps every figure on the page about the same
+  // slice of the vault.
+  const insightDays = useMemo(
+    () => insightsDaysFor(period, startDate, endDate),
+    [period, startDate, endDate],
+  );
+
   const fetchSummaryAndStats = useCallback(async () => {
     try {
       setStatsLoading(true);
+      setInsightsLoading(true);
       setError(null);
       const pd = period === "custom" ? { from_date: startDate || undefined, to_date: endDate || undefined } : {};
-      const stats = await cashboxService.getStats({ period, ...pd });
+      // Phase 1: one overview call carries summary + stats + insights
+      // (was /stats [+ /summary fallback] and a separate /insights).
+      const overview = await cashboxService.getOverview({ period, ...pd, insights_days: insightDays });
+      const stats = overview;
       const sumRaw = stats?.summary ?? (await cashboxService.getSummary({ period, ...pd }));
+      setInsights((overview?.insights as CashboxInsights | undefined) ?? null);
       setSummary(normalizeSummary(sumRaw));
+      setLastUpdatedAt(new Date().toISOString());
       // The endpoint always returns the 7 trend points and the type split, so
       // there is no local fallback any more: the screen used to rebuild the
       // chart from one page of transactions, which drew a "week" out of the
@@ -194,19 +186,23 @@ export function useCashbox(options: UseCashboxOptions = {}) {
       toast.error(getApiErrorMessage(err, t("cashbox.loadError")));
     } finally {
       setStatsLoading(false);
+      setInsightsLoading(false);
     }
-  }, [period, startDate, endDate, t]);
+  }, [period, startDate, endDate, insightDays, t]);
 
   const fetchTransactions = useCallback(
     async (opts: { silent?: boolean } = {}) => {
       try {
         if (opts.silent) setRefreshing(true);
-        else setLoading(true);
+        else setTransactionsLoading(true);
+        setTransactionsError(null);
 
-        const pd = resolvePeriodDates(period, startDate, endDate);
+        const range = monthDateRange(ledgerMonth.year, ledgerMonth.month);
         const params: CashboxListParams = {
           limit: pageSize,
           page: currentPage,
+          from_date: range.start,
+          to_date: range.end,
         };
         if (debouncedSearch) params.q = debouncedSearch;
         // Every total on this screen excludes voided movements, so the ledger
@@ -220,12 +216,6 @@ export function useCashbox(options: UseCashboxOptions = {}) {
         }
         if (paymentMethod !== "all") params.payment_method = paymentMethod;
         if (typeFilter !== "all") params.type = typeFilter;
-        // فلترة المدة ديناميكية — لو period محدد نستخدم تواريخه، وإلا custom dates
-        const from = pd.from ?? (startDate || undefined);
-        const to = pd.to ?? (endDate || undefined);
-        if (from) params.from_date = from;
-        if (to) params.to_date = to;
-
         const { items, total } = await cashboxService.listTransactions(params);
         setTransactions(adaptList<Transaction>(items));
         // The endpoint sends X-Total-Count; the heuristic below stays as a
@@ -234,14 +224,18 @@ export function useCashbox(options: UseCashboxOptions = {}) {
         else if (items.length < pageSize) setTotalCount((currentPage - 1) * pageSize + items.length);
         else setTotalCount((prev) => Math.max(prev, currentPage * pageSize + 1));
       } catch (err) {
-        toast.error(getApiErrorMessage(err, t("cashbox.txLoadError")));
+        const message = getApiErrorMessage(err, t("cashbox.txLoadError"));
+        setTransactionsError(message);
+        toast.error(message);
         setTransactions([]);
+        setTotalCount(0);
       } finally {
         setLoading(false);
+        setTransactionsLoading(false);
         setRefreshing(false);
       }
     },
-    [pageSize, currentPage, debouncedSearch, direction, paymentMethod, typeFilter, startDate, endDate, period, t],
+    [pageSize, currentPage, debouncedSearch, direction, paymentMethod, typeFilter, ledgerMonth.year, ledgerMonth.month, t],
   );
 
   useEffect(() => {
@@ -252,44 +246,50 @@ export function useCashbox(options: UseCashboxOptions = {}) {
     fetchSummaryAndStats();
   }, [fetchSummaryAndStats]);
 
-  // The ledger pulse used to look back 30 days whatever the page was showing,
-  // so the screen carried three different windows at once. Deriving the window
-  // from the selected period keeps every figure on the page about the same
-  // slice of the vault.
-  const insightDays = useMemo(
-    () => insightsDaysFor(period, startDate, endDate),
-    [period, startDate, endDate],
-  );
-
-  const fetchInsights = useCallback(async () => {
-    try {
-      setInsightsLoading(true);
-      const res = await api.get("/cashbox/insights", { params: { days: insightDays } });
-      setInsights(res.data as CashboxInsights);
-    } catch {
-      setInsights(null);
-    } finally {
-      setInsightsLoading(false);
-    }
-  }, [insightDays]);
-
-  useEffect(() => {
-    void fetchInsights();
-  }, [fetchInsights]);
-
   const refresh = useCallback(async () => {
-    await Promise.all([fetchTransactions({ silent: true }), fetchSummaryAndStats(), fetchInsights()]);
-  }, [fetchTransactions, fetchSummaryAndStats, fetchInsights]);
+    await Promise.all([fetchTransactions({ silent: true }), fetchSummaryAndStats()]);
+  }, [fetchTransactions, fetchSummaryAndStats]);
+
+  // Phase 0 idempotency: one key per manual-entry intent. A failed
+  // submit keeps the key (retry replays the same intent); success or
+  // opening the modal for a fresh entry rotates it (new intent).
+  const cashCreateKeyRef = useRef<string>("");
+  const rotateCashCreateKey = useCallback(() => {
+    cashCreateKeyRef.current =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `cash-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }, []);
 
   const createTransaction = useCallback(
     async (payload: CreateCashTransactionPayload) => {
       try {
-        await cashboxService.createTransaction(payload);
+        if (!cashCreateKeyRef.current) rotateCashCreateKey();
+        await cashboxService.createTransaction({
+          ...payload,
+          idempotency_key: payload.idempotency_key ?? cashCreateKeyRef.current,
+        });
+        rotateCashCreateKey();
         toast.success(t("cashbox.txCreateSuccess"));
         await refresh();
         return true;
       } catch (err) {
         toast.error(getApiErrorMessage(err, t("cashbox.txCreateError")));
+        return false;
+      }
+    },
+    [refresh, rotateCashCreateKey, t],
+  );
+
+  const voidTransaction = useCallback(
+    async (id: number | string, reason: string) => {
+      try {
+        await cashboxService.voidTransaction(id, reason);
+        toast.success(t("cashbox.voidSuccess"));
+        await refresh();
+        return true;
+      } catch (err) {
+        toast.error(getApiErrorMessage(err, t("cashbox.voidError")));
         return false;
       }
     },
@@ -324,14 +324,11 @@ export function useCashbox(options: UseCashboxOptions = {}) {
     setDirection("all");
     setPaymentMethod("all");
     setTypeFilter("all");
-    setPeriod("all");
-    setStartDate("");
-    setEndDate("");
     setCurrentPage(1);
   }, []);
 
   const hasActiveFilters = Boolean(
-    debouncedSearch || startDate || endDate || direction !== "all" || paymentMethod !== "all" || typeFilter !== "all" || period !== "all",
+    debouncedSearch || direction !== "all" || paymentMethod !== "all" || typeFilter !== "all",
   );
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -346,8 +343,11 @@ export function useCashbox(options: UseCashboxOptions = {}) {
     pageSize,
     loading,
     refreshing,
+    transactionsLoading,
     statsLoading,
     error,
+    transactionsError,
+    lastUpdatedAt,
     insights,
     insightsLoading,
     trend,
@@ -374,6 +374,8 @@ export function useCashbox(options: UseCashboxOptions = {}) {
     clearFilters,
     refresh,
     createTransaction,
+    rotateCashCreateKey,
+    voidTransaction,
     downloadReceipt,
   };
 }

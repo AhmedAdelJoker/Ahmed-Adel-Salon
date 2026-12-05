@@ -7,6 +7,7 @@ import {
   meanStd,
   monthKeyOf,
   monthLabelAr,
+  neutralizeCsvFormula,
   pctGrowth,
 } from "@/lib/money/financialAnalytics";
 
@@ -161,5 +162,34 @@ describe("downloadCsvFile", () => {
     expect(createdAnchors[0].getAttribute("download")).toBe("day_detail_2026-09-14.csv");
     expect(createdAnchors[0].click).toHaveBeenCalledOnce();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:fake-url");
+  });
+
+  it("neutralises spreadsheet formula injection in text cells only", async () => {
+    const createObjectURL = vi.fn().mockReturnValue("blob:fake-url-2");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
+    const realCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation(((tag: string, options?: ElementCreationOptions) => {
+      const el = realCreateElement(tag, options);
+      if (tag === "a") {
+        vi.spyOn(el as HTMLAnchorElement, "click").mockImplementation(() => undefined);
+      }
+      return el;
+    }) as typeof document.createElement);
+
+    downloadCsvFile(
+      "inj",
+      ["الاسم", "المبلغ"],
+      [["=SUM(A1:A9)", -5], ["  @cmd", 100], ["عادي", 42]],
+    );
+
+    const blob = createObjectURL.mock.calls[0][0] as Blob;
+    const text = await blob.text();
+    // Text cells that would run as formulas are forced to text mode...
+    expect(text).toContain("'=SUM(A1:A9)");
+    expect(text).toContain("'  @cmd");
+    // ...while real numbers (including negatives) stay numeric.
+    expect(text).toContain(",-5\n");
+    expect(neutralizeCsvFormula("رقم عادي")).toBe("رقم عادي");
   });
 });

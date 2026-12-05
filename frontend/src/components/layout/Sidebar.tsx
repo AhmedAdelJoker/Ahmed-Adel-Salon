@@ -25,6 +25,7 @@ function SidebarLink({ item, active, collapsed, onNavigate }) {
     <NavLink
       to={item.to}
       onClick={onNavigate}
+      aria-label={item.label}
       className={cn(
         "group relative flex min-h-[3.25rem] items-center gap-4 rounded-xl px-4 py-2 text-[13px] font-bold transition-all duration-300",
         collapsed ? "justify-center" : "justify-start",
@@ -174,7 +175,7 @@ export default function Sidebar({
   return (
     <aside
       className={cn(
-        "relative h-full transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] z-[100]",
+        "relative h-full transition-all duration-500 ease-out z-[100]",
         visuallyCollapsed ? "w-20" : "w-72",
       )}
       onMouseEnter={() => collapsed && setHoverExpanded(true)}
@@ -223,6 +224,7 @@ export default function Sidebar({
           {!visuallyCollapsed && (
             <button
               onClick={onToggleCollapsed}
+              aria-label={tCommon("collapse_sidebar")}
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-line/50 bg-white/5 text-content-secondary hover:text-accent hover:border-accent/40 hover:bg-accent/5 transition-all group"
             >
               <ChevronRight

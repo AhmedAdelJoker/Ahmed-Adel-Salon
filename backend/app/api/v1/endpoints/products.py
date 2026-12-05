@@ -1,8 +1,9 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import case, desc, func, or_
 from sqlalchemy.orm import Session, joinedload
 
@@ -29,8 +30,11 @@ from app.schemas.inventory import (
 )
 from app.services.inventory_service import add_stock, remove_stock, adjust_stock, stock_balances
 from app.services.activity_log_service import log_activity
+from app.services.financial_policy import get_financial_policy
+from app.services.expense_governance import ensure_month_open
 from app.utils.media import process_image_content, get_upload_path
-from app.core.clock import salon_now
+from app.core.clock import parse_day_window, salon_day_bounds_utc, salon_now, utc_now_naive, utc_to_salon_naive
+from app.core.locking import lock_one, lock_many
 from app.core.upload_security import validate_image
 
 router = APIRouter(prefix="/products", tags=["Products Inventory"])
@@ -262,7 +266,13 @@ def get_products_insights(
     Archived rows are excluded everywhere: the panel is about the shelf as it
     is now.
     """
-    since = salon_now() - timedelta(days=days)
+    # The logs' `created_at` is stored naive UTC, so the window must be opened
+    # in UTC too. `salon_now() - days` is salon wall time: comparing it against
+    # the UTC column shifted both windows by the offset, dropping the most
+    # recent removals from `most_consumed` and branding just-moved stock as
+    # stagnant. Open the window at the salon day's UTC bound instead — the
+    # same conversion the archive endpoint below already uses.
+    since = salon_day_bounds_utc(salon_now().date() - timedelta(days=days))[0]
 
     rows = (
         db.query(
@@ -432,6 +442,91 @@ def get_products_insights(
     }
 
 
+@router.get("/facets")
+def product_facets(
+    q: Optional[str] = Query(None),
+    is_archived: Optional[bool] = Query(None),
+    low_stock: Optional[bool] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """Category counts over the same filtered set the list endpoint serves.
+
+    Exists so the inventory screen can count its category chips on the
+    server instead of downloading the whole filtered catalogue to count
+    categories in the browser. Filters mirror `list_products` exactly
+    (search fields, archived scope, low-stock rule).
+    """
+    query = db.query(Product.category, func.count(Product.id)).filter(
+        Product.category.isnot(None), Product.category != ""
+    )
+    if q:
+        search = f"%{q}%"
+        query = query.filter(
+            or_(
+                Product.name.ilike(search),
+                Product.sku.ilike(search),
+                Product.category.ilike(search),
+                Product.company_name.ilike(search),
+            )
+        )
+    if is_archived is not None:
+        query = query.filter(Product.is_archived == is_archived)
+    if low_stock:
+        query = query.filter(
+            Product.is_archived.is_(False),
+            Product.quantity <= Product.min_quantity_alert,
+        )
+
+    rows = (
+        query.group_by(Product.category)
+        .order_by(func.count(Product.id).desc(), Product.category.asc())
+        .all()
+    )
+    return {
+        "categories": [
+            {"category": category, "count": int(count)} for category, count in rows
+        ],
+        "total": sum(int(count) for _category, count in rows),
+    }
+
+
+@router.get("/consumption")
+def product_consumption(
+    days: int = Query(30, ge=1, le=365),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """Units consumed per product over the window (removals only).
+
+    The reorder sheet divides this by the window to get a daily rate and
+    floors the suggestion at roughly two weeks of real consumption — a
+    product that moves 2 units a day should not be reordered on its alert
+    threshold alone. Window opens at the salon day's UTC bound (the column
+    is naive UTC), like the insights endpoint.
+    """
+    start = salon_day_bounds_utc(salon_now().date() - timedelta(days=days))[0]
+    rows = (
+        db.query(
+            InventoryLog.product_id,
+            func.sum(-InventoryLog.change_amount).label("consumed"),
+        )
+        .filter(
+            InventoryLog.type == "remove",
+            InventoryLog.created_at >= start,
+        )
+        .group_by(InventoryLog.product_id)
+        .all()
+    )
+    return {
+        "days": days,
+        "items": [
+            {"product_id": int(product_id), "consumed": float(consumed or 0)}
+            for product_id, consumed in rows
+        ],
+    }
+
+
 @router.get("/logs/all", response_model=InventoryLogListResponse)
 def list_all_inventory_logs(
     response: Response = None,
@@ -470,17 +565,15 @@ def list_all_inventory_logs(
             pass
         filters.append(or_(*or_filters))
     if from_date:
-        try:
-            start_dt = datetime.strptime(from_date, "%Y-%m-%d")
-        except ValueError:
-            raise HTTPException(status_code=400, detail="صيغة from_date غير صحيحة. استخدم YYYY-MM-DD")
-        filters.append(InventoryLog.created_at >= start_dt)
+        start_window = parse_day_window(from_date)
+        if start_window is None:
+            raise HTTPException(status_code=400, detail="invalid from_date, expected YYYY-MM-DD")
+        filters.append(InventoryLog.created_at >= start_window[0])
     if to_date:
-        try:
-            end_dt = datetime.strptime(to_date, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="صيغة to_date غير صحيحة. استخدم YYYY-MM-DD")
-        filters.append(InventoryLog.created_at <= end_dt)
+        end_window = parse_day_window(to_date)
+        if end_window is None:
+            raise HTTPException(status_code=400, detail="invalid to_date, expected YYYY-MM-DD")
+        filters.append(InventoryLog.created_at <= end_window[1])
 
     base = db.query(InventoryLog)
     if filters:
@@ -588,21 +681,30 @@ def list_inventory_activity(
     from datetime import datetime
 
     start_day = salon_now().date() - timedelta(days=days - 1)
-    since = datetime.combine(start_day, datetime.min.time())
+    _, window_end = salon_day_bounds_utc(salon_now().date())
+    start_dt, _ = salon_day_bounds_utc(start_day)
 
-    rows = (
+    # Bucket by salon day from a UTC-bounded scan; func.date() on a UTC column
+    # would shift the last/first hours of the shop's day into the wrong bucket.
+    raw_rows = (
         db.query(
-            func.date(InventoryLog.created_at).label("day"),
-            func.sum(case((InventoryLog.type == "add", 1), else_=0)).label("adds"),
-            func.sum(case((InventoryLog.type == "remove", 1), else_=0)).label("removes"),
-            func.sum(case((InventoryLog.type == "adjust", 1), else_=0)).label("adjusts"),
-            func.coalesce(func.sum(InventoryLog.change_amount), 0).label("net"),
+            InventoryLog.created_at,
+            InventoryLog.type,
+            InventoryLog.change_amount,
         )
-        .filter(InventoryLog.created_at >= since)
-        .group_by(func.date(InventoryLog.created_at))
+        .filter(InventoryLog.created_at >= start_dt, InventoryLog.created_at <= window_end)
         .all()
     )
-    by_day = {str(row.day)[:10]: row for row in rows}
+    by_day: dict[str, dict[str, object]] = {}
+    for created_at, log_type, change in raw_rows:
+        if created_at is None:
+            continue
+        key = utc_to_salon_naive(created_at).date().isoformat()
+        bucket = by_day.setdefault(key, {"adds": 0, "removes": 0, "adjusts": 0, "net": Decimal("0")})
+        kind = {"add": "adds", "remove": "removes", "adjust": "adjusts"}.get(str(log_type or ""))
+        if kind:
+            bucket[kind] = int(bucket[kind]) + 1
+        bucket["net"] = Decimal(str(bucket["net"])) + Decimal(str(change or 0))
 
     series = []
     adds_total = removes_total = adjusts_total = 0
@@ -610,10 +712,10 @@ def list_inventory_activity(
     for index in range(days):
         day = (start_day + timedelta(days=index)).isoformat()
         row = by_day.get(day)
-        adds = int(row.adds or 0) if row else 0
-        removes = int(row.removes or 0) if row else 0
-        adjusts = int(row.adjusts or 0) if row else 0
-        net = Decimal(str(row.net or 0)) if row else Decimal("0")
+        adds = int(row["adds"] or 0) if row else 0
+        removes = int(row["removes"] or 0) if row else 0
+        adjusts = int(row["adjusts"] or 0) if row else 0
+        net = Decimal(str(row["net"] or 0)) if row else Decimal("0")
         adds_total += adds
         removes_total += removes
         adjusts_total += adjusts
@@ -659,6 +761,14 @@ def create_product(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
+    # Owner rule `enableProductCostTracking`: when cost tracking is on, a
+    # product without a purchase price would silently inflate inventory value
+    # and any margin report, so require it at creation time.
+    if bool(get_financial_policy(db).get("enableProductCostTracking", True)) and (
+        payload.cost_price is None or payload.cost_price <= 0
+    ):
+        raise HTTPException(status_code=422, detail="سعر التكلفة مطلوب لتتبع تكلفة المنتج")
+
     # Create Product with 0 quantity
     product = Product(**payload.model_dump())
     product.quantity = 0
@@ -677,7 +787,9 @@ def update_product(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
-    product = db.query(Product).filter(Product.id == product_id).first()
+    # Locked: the read-check-write on quantity below is exactly the lost-update
+    # race `lock_one` exists to serialise (no-op on SQLite's single writer).
+    product = lock_one(db, Product, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="المنتج غير موجود")
 
@@ -718,7 +830,9 @@ def add_product_stock(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
-    product = db.query(Product).filter(Product.id == product_id).first()
+    # Locked (see update_product): concurrent receipts/issues on the same
+    # product must serialise on the row, not overwrite each other's quantity.
+    product = lock_one(db, Product, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="المنتج غير موجود")
 
@@ -735,6 +849,7 @@ def add_product_stock(
         # Cashiers must not book spend into suppliers/cashbox; that is a
         # management decision. They can still receive stock into the shelf.
         _require_management(current_user)
+        ensure_month_open(db, salon_now().date(), "إضافة مصروفات إليه")
 
     total_units = Decimal(str(payload.amount)) * multiplier
 
@@ -764,6 +879,8 @@ def add_product_stock(
             description=expense_note,
             recipient_name=product.company_name or product.name,
             payment_method="cash",
+            expense_date=utc_now_naive(),
+            business_date=salon_now().date(),
             status="approved",
             created_by_user_id=current_user.id,
         )
@@ -820,7 +937,7 @@ def update_product_prices(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = lock_one(db, Product, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="المنتج غير موجود")
 
@@ -856,7 +973,7 @@ def remove_product_stock(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = lock_one(db, Product, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="المنتج غير موجود")
 
@@ -886,7 +1003,7 @@ def toggle_product_archive(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = lock_one(db, Product, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="المنتج غير موجود")
 
@@ -899,6 +1016,41 @@ def toggle_product_archive(
     return product
 
 
+class BulkArchivePayload(BaseModel):
+    ids: list[int] = Field(..., min_length=1, max_length=500)
+    archived: bool
+
+
+@router.post(
+    "/bulk-toggle-archive",
+    dependencies=[Depends(rate_limit("products_bulk_archive", max_requests=30, window_seconds=60))],
+)
+def bulk_toggle_product_archive(
+    payload: BulkArchivePayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """Archive or restore many products in one transaction.
+
+    The inventory screen used to loop the single-product endpoint once per
+    selected row: slow, and a failure halfway left a silent mix of done and
+    not-done behind a summary toast. One request, one transaction — the
+    batch lands whole or not at all.
+    """
+    _require_management(current_user)
+    ids = list(dict.fromkeys(payload.ids))
+    products = lock_many(db, Product, ids)
+    by_id = {product.id for product in products}
+    missing = [product_id for product_id in ids if product_id not in by_id]
+    if missing:
+        raise HTTPException(status_code=404, detail=f"منتجات غير موجودة: {missing}")
+    for product in products:
+        product.is_archived = payload.archived
+        product.is_active = not payload.archived
+    db.commit()
+    return {"updated": len(products), "archived": payload.archived, "ids": ids}
+
+
 @router.post("/{product_id}/adjust-stock", response_model=ProductRead)
 def adjust_product_stock(
     product_id: int,
@@ -906,7 +1058,7 @@ def adjust_product_stock(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
-    product = db.query(Product).filter(Product.id == product_id).first()
+    product = lock_one(db, Product, product_id)
     if not product:
         raise HTTPException(status_code=404, detail="المنتج غير موجود")
 

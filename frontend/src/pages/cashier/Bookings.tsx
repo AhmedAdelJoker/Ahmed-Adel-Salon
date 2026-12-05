@@ -1,7 +1,9 @@
 import { Calendar } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import { PageHeader, PremiumCard } from "@/components/shared/PremiumUI";
 import { PageShell } from "@/components/shared/PageShell";
+import SchedulePageSafe from "@/pages/cashier/Schedule";
 
 import {
   SalonCapacityBanner,
@@ -107,13 +109,25 @@ export default function Bookings() {
   } = useBookingsData();
   const { t } = useTranslation("bookings");
 
+  // Unified appointments surface: ?view=list (cards/board) or ?view=timeline
+  // (the former /schedule page, embedded). /bookings and /schedule redirect
+  // here; the create/edit dialogs below stay mounted for both surfaces.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const surfaceView = searchParams.get("view") === "timeline" ? "timeline" : "list";
+  const setSurfaceView = (v: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (v === "timeline") next.set("view", "timeline");
+    else next.delete("view");
+    setSearchParams(next, { replace: true });
+  };
+
   return (
     <PageShell className="overflow-x-hidden">
       {/* ── HEADER WITH ALL ACTION TEXTS ALWAYS VISIBLE ── */}
       <PageHeader
         className={undefined}
-        title={t("page.title")}
-        subtitle={t("page.subtitle")}
+        title={surfaceView === "timeline" ? t("page.titleTimeline") : t("page.title")}
+        subtitle={surfaceView === "timeline" ? t("page.subtitleTimeline") : t("page.subtitle")}
         badge={connected ? t("page.badgeOn") : t("page.badgeOff")}
         icon={Calendar}
         actions={
@@ -122,10 +136,16 @@ export default function Bookings() {
             setViewMode={setViewMode}
             onNavigate={navigate}
             onCreate={openCreate}
+            surfaceView={surfaceView}
+            onSurfaceViewChange={setSurfaceView}
           />
         }
       />
 
+      {surfaceView === "timeline" ? (
+        <SchedulePageSafe embedded />
+      ) : (
+        <>
       {/* ── SALON CAPACITY GAUGE ── */}
       <SalonCapacityBanner salonCapacity={salonCapacity} />
 
@@ -166,6 +186,8 @@ export default function Bookings() {
         {/* View Grid / Board Content */}
         <BookingsBoardContent
           isLoading={appointmentsQuery.isLoading}
+          isError={appointmentsQuery.isError}
+          onRetry={() => void appointmentsQuery.refetch()}
           viewMode={viewMode}
           filteredBookings={filteredBookings}
           employees={employees}
@@ -182,6 +204,8 @@ export default function Bookings() {
           handleDragOver={handleDragOver}
         />
       </PremiumCard>
+        </>
+      )}
 
       {/* ── ADVANCED BOOKING MODAL (RESPONSIVE DIALOG) ── */}
       <BookingFormDialog

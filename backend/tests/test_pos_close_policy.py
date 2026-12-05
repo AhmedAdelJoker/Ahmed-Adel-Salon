@@ -14,7 +14,10 @@ import pytest
 from decimal import Decimal
 
 import app.services.runtime_settings_service as runtime_settings_service
+from app.services.financial_policy import get_financial_policy, save_financial_policy
 from app.core.clock import utc_now_naive
+from app.models.cash_settlement_audit import CashSettlementAudit
+from app.models.cash_transaction import CashTransaction
 from app.models.customer import Customer
 from app.models.expense import Expense
 from app.models.invoice import Invoice
@@ -34,12 +37,11 @@ def _isolated_runtime_settings(tmp_path, monkeypatch):
     )
 
 
-def _set_discrepancy_limit(value):
-    runtime_settings_service.update_runtime_settings(
-        "financial_rules",
-        {"maxCashDiscrepancyWithoutNote": value},
-        {"maxCashDiscrepancyWithoutNote": 0},
-    )
+def _set_discrepancy_limit(db, value):
+    policy = get_financial_policy(db)
+    policy["maxCashDiscrepancyWithoutNote"] = value
+    save_financial_policy(db, policy)
+    db.commit()
 
 
 def _seed_cashier(db_session, username="cashier_policy", phone="01120000001"):
@@ -93,7 +95,7 @@ def test_close_within_limit_needs_no_note(client, db_session):
     user, customer = _seed_cashier(db_session)
     shift = _open_shift(db_session, user)
     _seed_invoice(db_session, user, customer, 100, tag="within")
-    _set_discrepancy_limit(50)
+    _set_discrepancy_limit(db_session, 50)
 
     # expected = 100 + 100 = 200; counted 215 → +15 variance, inside the limit
     resp = _close(client, shift.id, countedCash=215)
@@ -103,11 +105,97 @@ def test_close_within_limit_needs_no_note(client, db_session):
     assert float(resp.json()["shift"]["actual_closing_cash"]) == 215
 
 
+def test_manual_close_records_one_settlement_audit_and_correction(client, db_session):
+    user, customer = _seed_cashier(db_session)
+    manager = make_user(
+        db_session, username="close_audit_manager", password="Manager123", role="manager"
+    )
+    shift = _open_shift(db_session, user)
+    _seed_invoice(db_session, user, customer, 100, tag="close-audit")
+    _set_discrepancy_limit(db_session, 50)
+
+    response = _close(
+        client,
+        shift.id,
+        countedCash=215,
+        closingNote="cash overage counted at close",
+    )
+
+    assert response.status_code == 200, response.text
+    db_session.refresh(shift)
+    audit = (
+        db_session.query(CashSettlementAudit)
+        .filter_by(shift_id=shift.id, action="settled")
+        .one()
+    )
+    correction = (
+        db_session.query(CashTransaction)
+        .filter_by(reference_type="pos_shift", reference_id=shift.id)
+        .one()
+    )
+    assert audit.created_by_user_id == user.id
+    assert audit.expected_closing_cash == Decimal("200")
+    assert audit.actual_closing_cash == Decimal("215")
+    assert audit.variance == Decimal("-15")
+    assert audit.note == "cash overage counted at close"
+    assert audit.correction_transaction_id == correction.id
+    assert correction.type == "settlement_correction"
+    assert correction.direction == "in"
+    assert correction.amount == Decimal("15")
+
+    report = client.get(
+        "/api/v1/pos-shifts/cash-settlement",
+        headers=auth_headers(client, username=manager.username, password="Manager123"),
+    ).json()
+    row = report["shifts"][0]
+    assert row["settlement_audit"]["created_by_user_id"] == user.id
+    assert row["approval_status"] == "pending"
+    assert report["summary"]["legacy_settlement_count"] == 0
+
+    duplicate = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": 215},
+        headers=auth_headers(client, username=manager.username, password="Manager123"),
+    )
+    assert duplicate.status_code == 409, duplicate.text
+    assert db_session.query(CashSettlementAudit).filter_by(
+        shift_id=shift.id, action="settled"
+    ).count() == 1
+    assert db_session.query(CashTransaction).filter_by(
+        reference_type="pos_shift", reference_id=shift.id
+    ).count() == 1
+
+    approval_without_note = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settlement/approve",
+        json={},
+        headers=auth_headers(client, username=manager.username, password="Manager123"),
+    )
+    assert approval_without_note.status_code == 400, approval_without_note.text
+
+
+@pytest.mark.parametrize("counted_cash", ["215.001", "10000000000"])
+def test_close_rejects_excess_precision_and_range(client, db_session, counted_cash):
+    user, _ = _seed_cashier(
+        db_session,
+        username=f"close_decimal_{counted_cash}",
+        phone=f"0112{abs(hash(counted_cash)) % 100000000:08d}",
+    )
+    shift = _open_shift(db_session, user)
+    response = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/close",
+        json={"countedCash": counted_cash},
+        headers=auth_headers(client, username=user.username),
+    )
+    assert response.status_code == 422, response.text
+    db_session.refresh(shift)
+    assert shift.status == "open"
+
+
 def test_close_beyond_limit_requires_note(client, db_session):
     user, customer = _seed_cashier(db_session, phone="01120000002")
     shift = _open_shift(db_session, user)
     _seed_invoice(db_session, user, customer, 100, tag="note")
-    _set_discrepancy_limit(10)
+    _set_discrepancy_limit(db_session, 10)
 
     # expected = 200; counted 310 → +110 variance, no note
     resp = _close(client, shift.id, countedCash=310)
@@ -125,7 +213,7 @@ def test_close_beyond_limit_cashier_requires_manager_credentials(
     )
     shift = _open_shift(db_session, user)
     _seed_invoice(db_session, user, customer, 100, tag="gate")
-    _set_discrepancy_limit(10)
+    _set_discrepancy_limit(db_session, 10)
 
     # Wrong approver credentials are refused and the shift stays open.
     denied = client.post(
@@ -177,7 +265,7 @@ def test_close_beyond_limit_manager_needs_note_only(client, db_session):
         100,
         tag="mgr",
     )
-    _set_discrepancy_limit(10)
+    _set_discrepancy_limit(db_session, 10)
 
     # No note → still refused (the policy is note-based, not role-only).
     no_note = client.post(
@@ -245,7 +333,7 @@ def test_current_stats_publish_the_discrepancy_limit(client, db_session):
     user, customer = _seed_cashier(db_session, username="cashier_stats", phone="01120000007")
     shift = _open_shift(db_session, user)
     _seed_invoice(db_session, user, customer, 100, tag="stats")
-    _set_discrepancy_limit(25)
+    _set_discrepancy_limit(db_session, 25)
 
     resp = client.get(
         "/api/v1/pos-shifts/current/stats",

@@ -34,7 +34,7 @@ class AppointmentCreate(BaseModel):
     appointment_time: time
     notes: Optional[str] = None
     booking_source: Optional[str] = "shop"
-    services: List[AppointmentServiceItemCreate]
+    services: List[AppointmentServiceItemCreate] = Field(..., min_length=1)
 
     @field_validator("appointment_time", mode="before")
     @classmethod

@@ -1,6 +1,7 @@
 import { CalendarDays, Scissors, TrendingUp, Users, Wallet } from "lucide-react";
 
 import { CurrencyStatCard, StatCard } from "@/components/shared/DisplayComponents";
+import { formatCurrency } from "@/lib/core/utils";
 
 interface DashboardStatsValue {
   todayCommission: number;
@@ -80,7 +81,7 @@ export const DashboardStats = ({ stats }: DashboardStatsProps) => {
           variant="secondary"
           hint={
             typeof stats.receivedAdvances === "number" && stats.receivedAdvances > 0
-              ? `سلف مسحوبة: ${stats.receivedAdvances}`
+              ? `سلف مسحوبة: ${formatCurrency(stats.receivedAdvances)}`
               : undefined
           }
           className="col-span-2 md:col-span-1"

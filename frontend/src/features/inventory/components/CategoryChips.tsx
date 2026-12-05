@@ -1,14 +1,23 @@
 import { useTranslation } from "react-i18next";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/core/utils";
-import type { CategoryAggregate } from "@/features/inventory/insights";
+import { formatCount } from "@/features/inventory";
+import type { CategoryAggregate } from "@/features/inventory";
 
 interface CategoryChipsProps {
-  /** Aggregates from /products/insights (all non-archived rows). */
+  /**
+   * The category census of the rows the list shows.
+   *
+   * Counted from the same rows the table lists (the searched set), so a chip
+   * can never promise more rows than the list delivers -- the "All" chip and
+   * the category chips used to come from two different endpoints and
+   * disagreed about the size of the shelf.
+   */
   options: CategoryAggregate[];
   /** The selected category; "" means "all". */
   active: string;
   onChange: (category: string) => void;
-  /** Total active lines, for the "All" chip. */
+  /** The size of the searched set, for the "All" chip. */
   totalCount: number;
 }
 
@@ -44,20 +53,23 @@ export function CategoryChips({
       aria-pressed={isActive}
       onClick={() => onChange(isActive && value ? "" : value)}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+        "inline-flex h-10 items-center gap-1.5 rounded-2xl border px-3.5 text-[11px] font-bold transition-all duration-fast ease-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 motion-reduce:transition-none",
         isActive
-          ? "border-accent bg-accent text-primary-foreground shadow-soft"
-          : "border-line bg-raised text-content hover:border-accent/40 hover:text-accent",
+          ? "border-line-accent bg-accent text-white shadow-elev1"
+          : "border-line bg-raised text-content-secondary hover:border-line-accent hover:text-content-accent",
       )}
     >
+      {isActive && <Check size={11} strokeWidth={3.5} aria-hidden />}
       <span className="max-w-[10rem] truncate">{label}</span>
       <span
         className={cn(
-          "rounded-full px-1.5 text-[9px] font-black tabular-nums",
-          isActive ? "bg-white/20 text-white" : "bg-sunken text-content-secondary",
+          "rounded-full border px-1.5 py-0.5 text-[9px] font-black tabular-nums leading-none",
+          isActive
+            ? "border-white/20 bg-white/10 text-white"
+            : "border-line bg-inset text-content-tertiary",
         )}
       >
-        {count}
+        {formatCount(count, 0)}
       </span>
     </button>
   );

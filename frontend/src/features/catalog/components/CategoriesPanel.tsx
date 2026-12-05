@@ -1,8 +1,11 @@
 /** Catalog CategoriesPanel (moved from ServicesManagement page, no logic changes). */
 import { Pencil, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { TableCard } from "@/components/shared/TableCard";
 import { ContentPanel } from "@/components/shared/PremiumUI";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import {
   Table,
   TableBody,
@@ -13,6 +16,7 @@ import {
 } from "@/components/ui/table";
 import { isItemActive } from "@/features/catalog/constants";
 import type { CategoryRecord } from "@/types/catalog";
+import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 
 export default function CategoriesPanel({
   rows,
@@ -23,12 +27,14 @@ export default function CategoriesPanel({
   onEdit: (cat: CategoryRecord) => void;
   onDelete: (id: number | string) => void;
 }) {
+  const { i18n } = useTranslation();
+  const { pageRows, page, setPage, total } = usePagedRows(rows, TABLE_PAGE_SIZE);
   return (
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-          <ContentPanel
+          <TableCard
             title="إدارة التصنيفات الفنية"
-            subtitle="تنظيم الخدمات في مجموعات منطقية لتسهيل الوصول إليها في الـ POS والموقع العام."
-            noPadding
+            description="تنظيم الخدمات في مجموعات منطقية لتسهيل الوصول إليها في الـ POS والموقع العام."
+            count={rows.length}
           >
             {rows.length === 0 ? (
               <div className="py-16 flex flex-col items-center justify-center text-center opacity-60">
@@ -59,7 +65,7 @@ export default function CategoriesPanel({
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {rows.map((cat) => (
+                      {pageRows.map((cat) => (
                         <TableRow key={cat.id} className="border-line/40 hover:bg-sunken/30">
                           <TableCell className="px-5 py-4 max-w-[280px]">
                             <div className="flex items-center gap-3 min-w-0">
@@ -119,7 +125,7 @@ export default function CategoriesPanel({
                 </div>
 
                 <div className="grid gap-3 p-4 sm:hidden">
-                  {rows.map((cat) => (
+                  {pageRows.map((cat) => (
                     <div key={cat.id} className="rounded-2xl border bg-raised p-4 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="h-10 w-10 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center font-black shrink-0">
@@ -145,9 +151,24 @@ export default function CategoriesPanel({
                     </div>
                   ))}
                 </div>
+
+                {total > TABLE_PAGE_SIZE && (
+                  <div className="border-t border-line px-2 py-1">
+                    <Pagination
+                      paginator={createPaginationState({
+                        page,
+                        size: TABLE_PAGE_SIZE,
+                        total,
+                      })}
+                      onPageChange={setPage}
+                      showSizeChanger={false}
+                      locale={i18n.language.startsWith("ar") ? "ar" : "en"}
+                    />
+                  </div>
+                )}
               </>
             )}
-          </ContentPanel>
+          </TableCard>
         </div>
   );
 }

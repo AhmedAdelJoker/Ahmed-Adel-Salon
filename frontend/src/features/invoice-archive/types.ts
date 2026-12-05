@@ -15,6 +15,8 @@ export interface ArchiveMonth {
   /** الشهر مقفل في جدول `month_closures` (مصدر الحقيقة الوحيد). */
   is_locked: boolean;
   locked_at: string | null;
+  reopen_deadline: string | null;
+  reopen_allowed: boolean;
   status: ArchiveMonthStatus;
   change_percent: number | null;
 }

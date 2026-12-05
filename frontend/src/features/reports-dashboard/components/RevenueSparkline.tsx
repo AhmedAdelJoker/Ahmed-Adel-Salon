@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { cn } from "@/lib/core/utils";
+import { cn, formatCurrency } from "@/lib/core/utils";
 import { getIntlLocale } from "@/lib/format/locale";
 
 export interface RevenueSparklineProps {
@@ -74,7 +74,7 @@ export function RevenueSparkline({
         role="img"
         aria-label={
           hasRevenue
-              ? t("revenueSparkline.hasRevenue", { days: data.length, peak })
+              ? t("revenueSparkline.hasRevenue", { days: data.length, peak: formatCurrency(peak) })
               : t("revenueSparkline.noRevenue", { days: data.length })
         }
       >

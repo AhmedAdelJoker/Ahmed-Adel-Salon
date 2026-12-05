@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
+import { formatCurrency } from "@/lib/core/utils";
 
 // Imported once, statically.
 //
@@ -111,6 +112,20 @@ describe("cockpit panels", () => {
       expect((bars[1] as HTMLElement).style.width).toBe("0%");
     });
 
+    it("delegates whole-number rounding to the shared currency formatter", () => {
+      render(
+        <RankingTable
+          title="الأعلى"
+          rows={[row("تسوية", -1.5)]}
+          unavailable={false}
+        />,
+      );
+
+      // Intl rounds the magnitude 1.5 to 2; Math.round(-1.5) would incorrectly
+      // turn this into -1 before the shared formatter ever saw the value.
+      expect(screen.getByText(formatCurrency(-1.5))).toBeInTheDocument();
+    });
+
     it("uses a table so the ranking is readable by assistive tech", () => {
       render(<RankingTable title="الأعلى إيراداً" rows={[row("سالم", 1000)]} />);
 
@@ -219,6 +234,22 @@ describe("cockpit panels", () => {
 
       expect(screen.getByText("مغلق")).toBeTruthy();
       expect(screen.getByText(/آخر إغلاق/)).toBeTruthy();
+    });
+
+    it("uses the shared currency formatter without pre-rounding cash", () => {
+      render(
+        <DayStatusBar
+          status={{
+            now: "2026-10-04T22:00:00",
+            is_open: false,
+            open_shift: null,
+            last_closed_at: "2026-10-04T20:00:00",
+            last_closing_cash: -1.5,
+          }}
+        />,
+      );
+
+      expect(screen.getByText(formatCurrency(-1.5))).toBeInTheDocument();
     });
 
     it("flags an overdue shift instead of calling it merely open", () => {

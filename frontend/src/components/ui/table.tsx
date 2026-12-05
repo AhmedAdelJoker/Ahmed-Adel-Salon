@@ -3,7 +3,7 @@ import { cn } from "@/lib/core/utils";
 
 function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="premium-table custom-scrollbar relative w-full max-w-full overflow-auto rounded-[1.1rem] border border-line bg-white/90 shadow-sm dark:border-white/10 dark:bg-slate-900/72 sm:rounded-[1.4rem]">
+    <div className="premium-table custom-scrollbar relative w-full max-w-full overflow-auto rounded-[1.1rem] border border-line bg-raised shadow-sm sm:rounded-[1.4rem]">
       <table
         className={cn(
           "w-full min-w-[720px] caption-bottom table-auto text-sm",
@@ -18,7 +18,9 @@ function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTableEleme
 function TableHeader({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
   return (
     <thead
-      className={cn("premium-table__head [&_tr]:border-b", className)}
+      // The table body scrolls inside the wrapper, so the header has to stick
+      // to the top of that scroll container or the column names vanish.
+      className={cn("premium-table__head sticky top-0 z-10 [&_tr]:border-b", className)}
       {...props}
     />
   );
@@ -34,7 +36,7 @@ function TableFooter({ className, ...props }: React.HTMLAttributes<HTMLTableSect
   return (
     <tfoot
       className={cn(
-        "border-t border-line bg-sunken font-black text-gray-900 dark:border-white/10 dark:bg-white/[0.03] dark:text-gray-50",
+        "border-t border-line bg-accent/5 font-black text-content",
         className,
       )}
       {...props}
@@ -46,7 +48,7 @@ function TableRow({ className, ...props }: React.HTMLAttributes<HTMLTableRowElem
   return (
     <tr
       className={cn(
-        "border-b border-line transition-[background-color,transform] duration-300 hover:bg-slate-50/80 data-[state=selected]:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5 dark:data-[state=selected]:bg-white/5",
+        "min-h-[44px] border-b border-line transition-[background-color,transform] duration-300 hover:bg-accent/5 data-[state=selected]:bg-accent/5",
         className,
       )}
       {...props}
@@ -58,7 +60,7 @@ function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTableCell
   return (
     <th
       className={cn(
-        "h-12 px-3 text-right align-middle text-[11px] font-black uppercase tracking-normal text-gray-500 sm:px-4 [&:has([role=checkbox])]:pe-0 dark:text-gray-400",
+        "h-11 px-3 text-start align-middle text-[11px] font-black uppercase tracking-normal text-content-tertiary sm:px-4 [&:has([role=checkbox])]:pe-0",
         className,
       )}
       {...props}
@@ -70,7 +72,7 @@ function TableCell({ className, ...props }: React.TdHTMLAttributes<HTMLTableCell
   return (
     <td
       className={cn(
-        "p-3 align-middle font-bold leading-relaxed text-gray-800 sm:p-4 [&:has([role=checkbox])]:pe-0 dark:text-gray-100",
+        "p-3 align-middle font-bold leading-relaxed text-content tabular-nums sm:p-4 [&:has([role=checkbox])]:pe-0",
         className,
       )}
       {...props}
@@ -82,7 +84,7 @@ function TableCaption({ className, ...props }: React.HTMLAttributes<HTMLTableCap
   return (
     <caption
       className={cn(
-        "mt-4 text-sm font-bold text-gray-500 dark:text-gray-400",
+        "mt-4 text-sm font-bold text-content-tertiary",
         className,
       )}
       {...props}

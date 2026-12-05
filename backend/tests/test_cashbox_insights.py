@@ -1,5 +1,6 @@
 import pytest
-from datetime import datetime
+
+from app.core.clock import utc_now_naive
 
 from app.models.cash_transaction import CashTransaction
 from tests.helpers import auth_headers, make_user
@@ -19,7 +20,8 @@ def _seed_tx(db_session, direction, amount, payment_method="cash", tx_type=None,
         payment_method=payment_method,
         notes=note,
         is_voided=0,
-        transaction_date=datetime.now(),
+        # cash_transactions stores naive UTC, not the shop's wall clock.
+        transaction_date=utc_now_naive(),
     )
     db_session.add(tx)
     db_session.commit()

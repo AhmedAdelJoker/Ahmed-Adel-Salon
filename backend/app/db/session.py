@@ -72,16 +72,37 @@ if settings.DATABASE_URL.startswith("sqlite"):
         finally:
             cursor.close()
 
-SessionLocal = sessionmaker(
-    autocommit=False,
-    autoflush=False,
-    bind=engine,
-    future=True,
-)
+# Explicit isolation for engines that support row-level locking. READ COMMITTED
+# keeps the "read status -> decide -> pay" paths honest: a waiter sees the
+# status committed by the lock holder instead of a stale snapshot, while
+# `SELECT ... FOR UPDATE` serialises the write itself. SQLite stays on its
+# default (WAL + single writer) because it has no real FOR UPDATE support.
+_session_kwargs = dict(autocommit=False, autoflush=False, bind=engine, future=True)
+if not settings.DATABASE_URL.startswith("sqlite"):
+    _session_kwargs["isolation_level"] = "READ COMMITTED"
+
+SessionLocal = sessionmaker(**_session_kwargs)
 
 
 def get_db() -> Session:
     db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def get_consistent_read_db() -> Session:
+    """A repeatable snapshot for reports that read several related tables.
+
+    SQLite keeps the test/development dependency path unchanged. PostgreSQL
+    uses a separate session from authentication so the isolation level is set
+    before the first report query starts a transaction.
+    """
+    if settings.DATABASE_URL.startswith("sqlite"):
+        yield from get_db()
+        return
+    db = SessionLocal().execution_options(isolation_level="REPEATABLE READ")
     try:
         yield db
     finally:

@@ -43,13 +43,23 @@
     "bookingsCount": "{{count}} bookings",
     "expectedRevenue": "Expected revenue",
     "showMore": "Show more ({{count}} remaining)",
-    "showMoreAria": "Show more bookings ({{count}} remaining)"
+    "showMoreAria": "Show more bookings ({{count}} remaining)",
+    "loadFailedTitle": "Could not load bookings",
+    "loadFailedMessage": "Something went wrong while fetching appointments. The data shown may be incomplete — please retry.",
+    "loadFailedRetry": "Retry"
   },
   "page": {
     "title": "Bookings management",
     "subtitle": "A complete booking system connected to the POS, the reception board, and the customer records.",
+    "titleTimeline": "Smart timeline",
+    "subtitleTimeline": "Manage the daily schedule with precision",
     "badgeOn": "Live",
     "badgeOff": "Offline"
+  },
+  "views": {
+    "groupLabel": "Appointments view",
+    "list": "List & cards",
+    "timeline": "Timeline"
   },
   "header": {
     "goReceptionAria": "Go to the live reception board",
@@ -164,6 +174,7 @@
     "goingToPos": "Heading to the POS cashier...",
     "activated": "Booking activated and sent to the reception board",
     "activateFailed": "Failed to activate the booking",
+    "loadBookingFailed": "Could not load the requested booking. Please retry.",
     "rescheduled": "Booking rescheduled successfully",
     "rescheduleFailed": "Failed to reschedule the booking",
     "barberChanged": "Expert changed successfully",

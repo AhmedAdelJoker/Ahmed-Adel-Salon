@@ -28,7 +28,6 @@ from app.api.v1.endpoints.notifications import router as notifications_router
 from app.api.v1.endpoints.pos_shifts import router as pos_shifts_router
 from app.api.v1.endpoints.walk_in_queue import router as walk_in_queue_router
 from app.api.v1.endpoints.waitlist import router as waitlist_router
-from app.api.v1.endpoints.discount_approvals import router as discount_approvals_router
 from app.api.v1.endpoints.whatsapp_integration import router as whatsapp_integration_router
 from app.api.v1.endpoints.expenses import router as expenses_router
 from app.api.v1.endpoints.payroll import router as payroll_router
@@ -45,6 +44,7 @@ from app.api.v1.endpoints.public_seo import router as public_seo_router
 from app.api.v1.endpoints.reminders import router as reminders_router
 from app.api.v1.endpoints.exports import router as exports_router
 from app.api.v1.endpoints.report_schedules import router as report_schedules_router
+from app.api.v1.endpoints.saved_views import router as saved_views_router
 from app.api.v1.endpoints.imports import router as imports_router
 from app.api.v1.endpoints.security_settings import router as security_settings_router
 from app.api.v1.endpoints.financial_rules import router as financial_rules_router
@@ -101,7 +101,6 @@ api_router.include_router(notifications_router)
 api_router.include_router(pos_shifts_router)
 api_router.include_router(walk_in_queue_router)
 api_router.include_router(waitlist_router)
-api_router.include_router(discount_approvals_router)
 api_router.include_router(whatsapp_integration_router)
 api_router.include_router(expenses_router)
 # Discharge sheet must be registered before the generic `/payroll/{payroll_id}`
@@ -119,6 +118,7 @@ api_router.include_router(public_seo_router)
 api_router.include_router(reminders_router)
 api_router.include_router(exports_router)
 api_router.include_router(report_schedules_router)
+api_router.include_router(saved_views_router)
 api_router.include_router(imports_router)
 api_router.include_router(security_settings_router)
 api_router.include_router(financial_rules_router)

@@ -150,6 +150,39 @@ def salon_day_bounds_utc(day: _date | None = None) -> tuple[datetime, datetime]:
     )
 
 
+def parse_day_window(value: str | _date | datetime | None) -> tuple[datetime, datetime] | None:
+    """Parse a request date filter into UTC bounds for one salon day.
+
+    Accepts a plain ``YYYY-MM-DD`` (interpreted as a *salon* calendar day), a
+    ``date``/``datetime`` object, or a full ISO timestamp. A date-only value
+    becomes the day's UTC window so queries never drift by the UTC offset; a
+    full ISO timestamp is treated as an explicit instant and returned as
+    ``(instant, instant)`` so callers can keep their usual >= / <= semantics.
+    Returns ``None`` when the value cannot be parsed.
+    """
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return salon_day_bounds_utc(value.date())
+    if isinstance(value, _date):
+        return salon_day_bounds_utc(value)
+
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return salon_day_bounds_utc(datetime.strptime(text, "%Y-%m-%d").date())
+    except ValueError:
+        pass
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed, parsed
+
+
 def to_salon(moment: datetime) -> datetime:
     """Normalise any stored timestamp to naive salon wall-clock time."""
     if moment.tzinfo is not None:
@@ -173,6 +206,23 @@ def utc_to_salon_naive(moment: datetime) -> datetime:
     return (
         moment.replace(tzinfo=timezone.utc)
         .astimezone(salon_timezone())
+        .replace(tzinfo=None)
+    )
+
+
+def salon_to_utc_naive(moment: datetime) -> datetime:
+    """The stored (naive UTC) instant of a naive salon wall-clock reading.
+
+    The inverse of :func:`utc_to_salon_naive`. Writers that hold a salon wall
+    reading (attendance punches, sheet imports) must persist it in the same
+    naive UTC convention every reader uses, or the row silently lands outside
+    the window that looks for it.
+    """
+    if moment.tzinfo is not None:
+        return moment.astimezone(timezone.utc).replace(tzinfo=None)
+    return (
+        moment.replace(tzinfo=salon_timezone())
+        .astimezone(timezone.utc)
         .replace(tzinfo=None)
     )
 

@@ -1,12 +1,15 @@
+import logging
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_any_staff, require_owner_or_manager, require_owner_or_admin, require_roles
-from app.core.audit import audit_log
+from app.core.audit import audit_log, audit_log_atomic
 from app.core.clock import salon_now, utc_now_naive
 from app.db.session import get_db
 from app.models.employee import Employee
@@ -31,6 +34,9 @@ from app.schemas.payroll import (
     PayrollUpdate,
 )
 from app.services import payroll_service
+from app.services.expense_governance import ensure_month_open
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/payroll", tags=["Payroll"])
 
@@ -132,6 +138,7 @@ def list_payrolls(
     employee_id: Optional[int] = None,
     q: Optional[str] = Query(None, description="Search employee name snapshot"),
     status_filter: Optional[str] = Query(None, alias="status"),
+    statuses: Optional[str] = Query(None, description="Comma-separated statuses, e.g. draft,calculated"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
     page: Optional[int] = Query(None, ge=1),
@@ -149,7 +156,15 @@ def list_payrolls(
         query = query.filter(PayrollRecord.employee_id == employee_id)
     if q and q.strip():
         query = query.filter(PayrollRecord.employee_name_snapshot.ilike(f"%{q.strip()}%"))
-    if status_filter:
+    if statuses:
+        # Multi-status filter for queues that span a transition (the
+        # approvals inbox wants draft+calculated, not one terminal state).
+        wanted = [s.strip() for s in statuses.split(",") if s.strip()]
+        invalid = [s for s in wanted if s not in PAYROLL_STATUSES]
+        if invalid:
+            raise HTTPException(status_code=400, detail=f"Unknown payroll status: {invalid}")
+        query = query.filter(PayrollRecord.status.in_(wanted))
+    elif status_filter:
         if status_filter not in PAYROLL_STATUSES:
             raise HTTPException(status_code=400, detail=f"Unknown payroll status: {status_filter}")
         query = query.filter(PayrollRecord.status == status_filter)
@@ -176,9 +191,17 @@ def list_all_payrolls(
     page_size: Optional[int] = Query(None, ge=1, le=500),
     size: Optional[int] = Query(None, ge=1, le=500),
     sort: Optional[str] = Query(None),
+    statuses: Optional[str] = Query(None, description="Comma-separated statuses"),
     current_user: User = Depends(require_owner_or_manager),
 ):
-    query = _apply_sort(db.query(PayrollRecord), sort)
+    query = db.query(PayrollRecord)
+    if statuses:
+        wanted = [s.strip() for s in statuses.split(",") if s.strip()]
+        invalid = [s for s in wanted if s not in PAYROLL_STATUSES]
+        if invalid:
+            raise HTTPException(status_code=400, detail=f"Unknown payroll status: {invalid}")
+        query = query.filter(PayrollRecord.status.in_(wanted))
+    query = _apply_sort(query, sort)
     return _apply_pagination(
         query,
         response,
@@ -193,8 +216,8 @@ def list_all_payrolls(
 @router.get("/expected-net")
 def get_expected_net(
     employee_id: Optional[int] = None,
-    month: Optional[int] = None,
-    year: Optional[int] = None,
+    month: Optional[int] = Query(None, ge=1, le=12),
+    year: Optional[int] = Query(None, ge=2000, le=2100),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_any_staff),
 ):
@@ -298,8 +321,8 @@ def calculate_payroll(
 
 @router.get("/summary", response_model=PayrollSummary)
 def get_payroll_summary(
-    month: int = Query(...),
-    year: int = Query(...),
+    month: int = Query(..., ge=1, le=12),
+    year: int = Query(..., ge=2000, le=2100),
     employee_id: Optional[int] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager),
@@ -343,8 +366,8 @@ def get_payroll_summary(
 
 @router.get("/insights", response_model=PayrollInsights)
 def get_payroll_insights(
-    month: int = Query(...),
-    year: int = Query(...),
+    month: int = Query(..., ge=1, le=12),
+    year: int = Query(..., ge=2000, le=2100),
     employee_id: Optional[int] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager),
@@ -416,6 +439,13 @@ def get_payroll_insights(
         "61-90": {"count": 0, "amount": Decimal("0.00")},
         "90+": {"count": 0, "amount": Decimal("0.00")},
     }
+    # Aging measures what is still recoverable, not the original advance:
+    # a partially settled advance contributes only its remaining balance.
+    pending_advances = [
+        advance
+        for advance in pending_advances
+        if _money(getattr(advance, "remaining_amount", advance.amount)) > 0
+    ]
     for advance in pending_advances:
         advance_day = advance.advance_date
         if advance_day is not None:
@@ -426,7 +456,7 @@ def get_payroll_insights(
             age = 0
         bucket = "0-30" if age <= 30 else "31-60" if age <= 60 else "61-90" if age <= 90 else "90+"
         buckets[bucket]["count"] += 1
-        buckets[bucket]["amount"] += _money(advance.amount)
+        buckets[bucket]["amount"] += _money(getattr(advance, "remaining_amount", advance.amount))
 
     advance_aging = [
         PayrollAdvanceAgingBucket(bucket=key, count=value["count"], amount=value["amount"])
@@ -460,7 +490,10 @@ def get_payroll_insights(
             gross=base + commissions + bonuses,
             net=net,
         ),
-        "pending_advances": sum((_money(a.amount) for a in pending_advances), Decimal("0.00")),
+        "pending_advances": sum(
+            (_money(getattr(a, "remaining_amount", a.amount)) for a in pending_advances),
+            Decimal("0.00"),
+        ),
         "pending_advances_count": len(pending_advances),
         "average_net": (net / len(active)).quantize(Decimal("0.01")) if active else Decimal("0.00"),
         "median_net": median.quantize(Decimal("0.01")),
@@ -474,10 +507,11 @@ def get_payroll_insights(
 @router.get("/archive", response_model=PayrollArchiveResponse)
 def get_payroll_archive(
     db: Session = Depends(get_db),
-    start_month: Optional[int] = None,
+    start_month: Optional[int] = Query(None, ge=1, le=12),
     start_year: Optional[int] = None,
-    end_month: Optional[int] = None,
+    end_month: Optional[int] = Query(None, ge=1, le=12),
     end_year: Optional[int] = None,
+    month: Optional[int] = Query(None, ge=1, le=12),
     employee_id: Optional[int] = None,
     status: Optional[str] = None,
     q: Optional[str] = None,
@@ -485,19 +519,44 @@ def get_payroll_archive(
     limit: int = Query(20, ge=1, le=100),
     current_user: User = Depends(require_owner_or_manager),
 ):
-    query = db.query(PayrollRecord)
+    if status is not None and status not in PAYROLL_STATUSES:
+        raise HTTPException(status_code=400, detail=f"Unknown payroll status: {status}")
 
+    conditions = []
     if start_year:
-        query = query.filter(PayrollRecord.period_year >= start_year)
+        conditions.append(PayrollRecord.period_year >= start_year)
     if end_year:
-        query = query.filter(PayrollRecord.period_year <= end_year)
+        conditions.append(PayrollRecord.period_year <= end_year)
+    # Month dimension (the archive UI picks ONE month across the selected
+    # year range). `month` is the explicit form; the legacy
+    # start_month=end_month pair is honoured as the same single-month filter
+    # instead of being silently dropped (the old handler accepted the params
+    # and never applied them). A start<end pair filters the month range.
+    effective_month = month
+    if effective_month is None and start_month is not None and end_month is not None:
+        if start_month == end_month:
+            effective_month = start_month
+        else:
+            conditions.append(PayrollRecord.period_month >= start_month)
+            conditions.append(PayrollRecord.period_month <= end_month)
+    elif effective_month is None:
+        if start_month is not None:
+            conditions.append(PayrollRecord.period_month >= start_month)
+        if end_month is not None:
+            conditions.append(PayrollRecord.period_month <= end_month)
+    if effective_month is not None:
+        conditions.append(PayrollRecord.period_month == effective_month)
 
     if employee_id:
-        query = query.filter(PayrollRecord.employee_id == employee_id)
+        conditions.append(PayrollRecord.employee_id == employee_id)
     if status:
-        query = query.filter(PayrollRecord.status == status)
-    if q:
-        query = query.filter(PayrollRecord.employee_name_snapshot.ilike(f"%{q}%"))
+        conditions.append(PayrollRecord.status == status)
+    if q and q.strip():
+        conditions.append(PayrollRecord.employee_name_snapshot.ilike(f"%{q.strip()}%"))
+
+    query = db.query(PayrollRecord)
+    if conditions:
+        query = query.filter(*conditions)
 
     total = query.count()
     items = (
@@ -507,7 +566,42 @@ def get_payroll_archive(
         .all()
     )
 
-    return {"items": items, "total": total, "skip": skip, "limit": limit}
+    # Whole-filter aggregates for the KPI strip (cancelled excluded from the
+    # money figures). Computed in SQL over the same conditions so the strip
+    # can never again show just the current page dressed as a total.
+    def _sum(*extra):
+        value = (
+            db.query(func.sum(PayrollRecord.net_salary))
+            .filter(*conditions, *extra)
+            .scalar()
+        )
+        return Decimal(str(value or 0))
+
+    active_conditions = [PayrollRecord.status != "cancelled"]
+    filtered_net_total = _sum(*active_conditions)
+    filtered_paid_total = _sum(PayrollRecord.status == "paid")
+    active_count = db.query(func.count(PayrollRecord.id)).filter(*conditions, *active_conditions).scalar() or 0
+    filtered_paid_count = (
+        db.query(func.count(PayrollRecord.id))
+        .filter(*conditions, PayrollRecord.status == "paid")
+        .scalar()
+        or 0
+    )
+    filtered_average_net = (
+        (filtered_net_total / active_count).quantize(Decimal("0.01")) if active_count else Decimal("0.00")
+    )
+
+    return {
+        "items": items,
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+        "filtered_net_total": filtered_net_total,
+        "filtered_paid_total": filtered_paid_total,
+        "filtered_paid_count": int(filtered_paid_count),
+        "filtered_active_count": int(active_count),
+        "filtered_average_net": filtered_average_net,
+    }
 
 
 @router.post("", response_model=PayrollRead, status_code=status.HTTP_201_CREATED)
@@ -528,7 +622,16 @@ def create_payroll(
 
     new_record = PayrollRecord(**payload_data, created_by_id=current_user.id)
     db.add(new_record)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # One payslip per employee per period: a duplicate is a client
+        # conflict to explain, not a 500 with a database message.
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="يوجد بالفعل سجل راتب لهذا الموظف في هذه الفترة",
+        )
     db.refresh(new_record)
     return new_record
 
@@ -632,10 +735,8 @@ def update_payroll(
     for key, value in update_data.items():
         setattr(record, key, value)
 
-    db.commit()
-    db.refresh(record)
-
-    audit_log(
+    # Atomic audit: the trail commits with the change, never after it.
+    audit_log_atomic(
         db,
         request,
         current_user,
@@ -656,6 +757,8 @@ def update_payroll(
             },
         },
     )
+    db.commit()
+    db.refresh(record)
     return record
 
 
@@ -677,9 +780,7 @@ def audit_payroll(
 
     previous_status = record.status
     record.status = "audited"
-    db.commit()
-    db.refresh(record)
-    audit_log(
+    audit_log_atomic(
         db,
         request,
         current_user,
@@ -688,6 +789,8 @@ def audit_payroll(
         entity_id=payroll_id,
         description={"from": previous_status, "to": "audited"},
     )
+    db.commit()
+    db.refresh(record)
     return record
 
 
@@ -699,38 +802,52 @@ def _settle_covered_advances(db: Session, record: PayrollRecord) -> None:
     partial edit, the rest silently disappeared from the pending list without
     ever reducing anyone's pay.
 
-    The candidate window is the period the payslip covers — the exact window
-    `payroll_service.calculate_expected_net_salary` snapshotted the advances
-    from. Settling a wider set would forgive advances this payslip never
-    deducted, and settling a narrower one would leave a deducted advance
-    pending and deduct it again next month.
+    The candidate window must be the exact set the payslip's `advance_amount`
+    was snapshotted from: every still-pending advance dated before the period
+    end (`calculate_expected_net_salary` has no lower bound, because an advance
+    taken in an earlier month that no payslip settled yet is deducted from
+    THIS payslip). The old window clipped candidates to inside the period, so
+    a pre-period advance was deducted here yet stayed pending and was deducted
+    AGAIN next month. Settling is FIFO up to the deducted amount, with
+    partial settlement: when the oldest remaining advance exceeds what the
+    payslip covered, only the covered part is recorded in `settled_amount`
+    and the remainder stays pending for the next payslip.
     """
     remaining = _money(record.advance_amount)
     if remaining <= 0:
         return
 
-    start_date = _period_start(record.period_year, record.period_month)
     end_date = _period_end(record.period_year, record.period_month)
     advances = (
         db.query(SalaryAdvance)
         .filter(
             SalaryAdvance.employee_id == record.employee_id,
             SalaryAdvance.is_deducted == False,  # noqa: E712
-            SalaryAdvance.advance_date >= start_date,
             SalaryAdvance.advance_date < end_date,
         )
         .order_by(SalaryAdvance.advance_date.asc(), SalaryAdvance.id.asc())
         .all()
     )
 
-    settled = Decimal("0.00")
+    # FIFO with partial settlement: allocate the covered amount across the
+    # oldest outstanding balances. An advance larger than what is left is
+    # settled PARTIALLY (settled_amount grows, is_deducted stays False) so
+    # its remainder carries to the next payslip — it is neither forgiven
+    # nor deducted again. Only a fully covered advance closes.
     for advance in advances:
-        amount = _money(advance.amount)
-        if settled + amount > remaining:
+        if remaining <= 0:
             break
-        advance.is_deducted = True
+        outstanding = _money(advance.remaining_amount) if hasattr(advance, "remaining_amount") else _money(advance.amount)
+        if outstanding <= 0:
+            advance.is_deducted = True
+            continue
+        allocated = min(outstanding, remaining)
+        advance.settled_amount = _money(advance.settled_amount or 0) + allocated
         advance.payroll_record_id = record.id
-        settled += amount
+        remaining -= allocated
+        if _money(advance.settled_amount) >= _money(advance.amount):
+            advance.is_deducted = True
+            advance.settled_at = utc_now_naive()
 
 
 def _pay_record(
@@ -740,7 +857,7 @@ def _pay_record(
     payment_method: Optional[str],
     user_id: int,
     amount: Optional[Decimal] = None,
-) -> Expense:
+) -> Expense | None:
     """Pay a payroll record: one expense + one cash movement out of the box.
 
     `amount` overrides the record's own net. A discharge sheet pays the net
@@ -758,6 +875,29 @@ def _pay_record(
     if method not in PAYMENT_METHODS:
         raise ValueError(f"Unsupported payment method: {method}")
 
+    payment_day = salon_now().date()
+    ensure_month_open(db, payment_day, "صرف الرواتب")
+
+    # Atomic claim: flip the row to paid with a conditional UPDATE so two
+    # concurrent pay requests (single-pay racing bulk-pay, or a double
+    # click) cannot both pass the status check above. On SQLite there is
+    # no SELECT ... FOR UPDATE, but a single UPDATE ... WHERE status is
+    # still atomic — the loser matches 0 rows. The claim lives in the same
+    # transaction as the expense/cash writes below, so a later rollback
+    # (e.g. cashbox overdraft) undoes it with everything else.
+    if record.id is not None:
+        claimed = (
+            db.query(PayrollRecord)
+            .filter(
+                PayrollRecord.id == record.id,
+                PayrollRecord.status.notin_(("paid", "cancelled")),
+            )
+            .update({"status": "paid"}, synchronize_session=False)
+        )
+        if claimed != 1:
+            raise ValueError("Payroll already paid")
+        db.expire(record, ["status"])
+
     # The amount that actually leaves the cashbox.
     paid_amount = _money(record.net_salary if amount is None else amount)
 
@@ -768,28 +908,34 @@ def _pay_record(
     # The record must describe the payment that actually happened.
     record.net_salary = paid_amount
 
-    new_expense = Expense(
-        title=f"راتب {record.employee_name_snapshot} - {record.period_month}/{record.period_year}",
-        description=f"تم إنشاء هذا المصروف تلقائياً من نظام الرواتب. {record.notes or ''}",
-        amount=paid_amount,
-        category="رواتب",
-        payment_method=method,
-        expense_date=utc_now_naive(),
-        status="approved",
-        reference_type="payroll",
-        reference_id=record.id,
-        created_by_user_id=user_id,
-    )
-    db.add(new_expense)
-    db.flush()
+    # Phase 1: a zero-net record (advances already covered the gross)
+    # pays nothing — previously it still booked a 0.00 expense, which
+    # the ck_expenses_amount_positive CHECK now rightly refuses. No
+    # money moved, so no expense row and no cash movement.
+    new_expense = None
+    if paid_amount > 0:
+        new_expense = Expense(
+            title=f"راتب {record.employee_name_snapshot} - {record.period_month}/{record.period_year}",
+            description=f"تم إنشاء هذا المصروف تلقائياً من نظام الرواتب. {record.notes or ''}",
+            amount=paid_amount,
+            category="رواتب",
+            payment_method=method,
+            expense_date=utc_now_naive(),
+            business_date=payment_day,
+            status="approved",
+            reference_type="payroll",
+            reference_id=record.id,
+            created_by_user_id=user_id,
+        )
+        db.add(new_expense)
+        db.flush()
 
-    from app.crud.core_business import create_cash_transaction
+        from app.crud.core_business import create_cash_transaction
 
-    if new_expense.amount and float(new_expense.amount) > 0:
         create_cash_transaction(
             db,
             direction="out",
-            amount=float(new_expense.amount),
+            amount=paid_amount,
             transaction_type="payroll_payment",
             payment_method=method,
             notes=f"صرف راتب: {record.employee_name_snapshot} {record.period_month}/{record.period_year}",
@@ -801,7 +947,7 @@ def _pay_record(
             commit=False,
         )
 
-    record.expense_id = new_expense.id
+    record.expense_id = new_expense.id if new_expense is not None else None
     _settle_covered_advances(db, record)
     db.add(record)
     return new_expense
@@ -835,6 +981,19 @@ def pay_payroll(
             payment_method=(payment_data or {}).get("payment_method"),
             user_id=current_user.id,
         )
+        audit_log_atomic(
+            db,
+            request,
+            current_user,
+            action="pay_payroll",
+            entity_type="payroll_record",
+            entity_id=payroll_id,
+            description={
+                "amount": str(record.net_salary),
+                "payment_method": record.payment_method,
+                "expense_id": record.expense_id,
+            },
+        )
         db.commit()
         db.refresh(record)
     except ValueError as exc:
@@ -844,23 +1003,11 @@ def pay_payroll(
     except HTTPException:
         db.rollback()
         raise
-    except Exception as exc:  # noqa: BLE001 - converted to a controlled 500
+    except Exception:  # noqa: BLE001 - converted to a controlled 500
         db.rollback()
-        raise HTTPException(status_code=500, detail=str(exc))
+        logger.exception("Payroll payment failed for record %s", payroll_id)
+        raise HTTPException(status_code=500, detail="حدث خطأ أثناء صرف الراتب، حاول مجددًا")
 
-    audit_log(
-        db,
-        request,
-        current_user,
-        action="pay_payroll",
-        entity_type="payroll_record",
-        entity_id=payroll_id,
-        description={
-            "amount": str(record.net_salary),
-            "payment_method": record.payment_method,
-            "expense_id": record.expense_id,
-        },
-    )
     return record
 
 
@@ -923,6 +1070,20 @@ def pay_payroll_bulk(
                 payment_method=payload.payment_method,
                 user_id=current_user.id,
             )
+        audit_log_atomic(
+            db,
+            request,
+            current_user,
+            action="pay_payroll_bulk",
+            entity_type="payroll_record",
+            entity_id=None,
+            description={
+                "ids": ids,
+                "count": len(ids),
+                "total": str(total),
+                "payment_method": payload.payment_method or "cash",
+            },
+        )
         db.commit()
     except ValueError as exc:
         db.rollback()
@@ -930,24 +1091,11 @@ def pay_payroll_bulk(
     except HTTPException:
         db.rollback()
         raise
-    except Exception as exc:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         db.rollback()
-        raise HTTPException(status_code=500, detail=str(exc))
+        logger.exception("Bulk payroll payment failed for ids %s", ids)
+        raise HTTPException(status_code=500, detail="حدث خطأ أثناء صرف الرواتب، حاول مجددًا")
 
-    audit_log(
-        db,
-        request,
-        current_user,
-        action="pay_payroll_bulk",
-        entity_type="payroll_record",
-        entity_id=None,
-        description={
-            "ids": ids,
-            "count": len(ids),
-            "total": str(total),
-            "payment_method": payload.payment_method or "cash",
-        },
-    )
     return {"paid_count": len(ids), "total_amount": total, "ids": ids}
 
 
@@ -971,9 +1119,7 @@ def cancel_payroll(
         raise HTTPException(status_code=400, detail="Payroll record is already cancelled")
 
     record.status = "cancelled"
-    db.commit()
-    db.refresh(record)
-    audit_log(
+    audit_log_atomic(
         db,
         request,
         current_user,
@@ -982,6 +1128,8 @@ def cancel_payroll(
         entity_id=payroll_id,
         description={"amount": str(record.net_salary), "employee_id": record.employee_id},
     )
+    db.commit()
+    db.refresh(record)
     return record
 
 
@@ -1007,8 +1155,7 @@ def delete_payroll(
     }
     record.status = "cancelled"
     db.add(record)
-    db.commit()
-    audit_log(
+    audit_log_atomic(
         db,
         request,
         current_user,
@@ -1017,4 +1164,5 @@ def delete_payroll(
         entity_id=payroll_id,
         description={"deleted": snapshot, "new_status": "cancelled"},
     )
+    db.commit()
     return {"message": "Payroll record deleted successfully"}

@@ -17,9 +17,9 @@ export interface DayAnomaly {
 export interface MonthlyBucket {
   key: string;
   label: string;
-  rev: number;
-  exp: number;
-  net: number;
+  rev: number | null;
+  exp: number | null;
+  net: number | null;
 }
 
 /** % change vs baseline, or null when there is no baseline to compare against. */
@@ -90,6 +90,16 @@ export function detectAnomalies(trends: TrendPoint[]): DayAnomaly[] {
   return out.sort((a, b) => rank[a.severity] - rank[b.severity]).slice(0, 6);
 }
 
+/**
+ * Neutralise spreadsheet formula injection: a cell whose text begins with
+ * `=`, `+`, `-`, `@` or `|` is executed as a formula by Excel/Sheets when a
+ * staff/exported name (customer, employee, note) starts with it. Prefixing
+ * an apostrophe forces text mode. Numeric cells are untouched.
+ */
+export function neutralizeCsvFormula(value: string): string {
+  return /^[\s\uFEFF]*[=+\-@|]/.test(value) ? `'${value}` : value;
+}
+
 /** Client-side CSV download (BOM for Arabic Excel compatibility). No backend needed. */
 export function downloadCsvFile(
   filename: string,
@@ -97,7 +107,7 @@ export function downloadCsvFile(
   rows: Array<Array<string | number>>,
 ): void {
   const escape = (v: string | number): string => {
-    const s = String(v ?? "");
+    const s = typeof v === "string" ? neutralizeCsvFormula(v) : String(v ?? "");
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const csv = `\uFEFF${headers.map(escape).join(",")}\n${rows.map((r) => r.map(escape).join(",")).join("\n")}`;

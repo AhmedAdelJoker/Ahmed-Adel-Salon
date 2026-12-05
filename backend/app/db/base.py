@@ -3,6 +3,7 @@ from app.db.base_class import Base  # noqa
 # Core models
 from app.models.user import User  # noqa
 from app.models.customer import Customer  # noqa
+from app.models.loyalty_ledger import LoyaltyLedgerEntry  # noqa
 from app.models.member_account import MemberAccount  # noqa
 from app.models.customer_cancellation_log import CustomerCancellationLog  # noqa
 from app.models.booking_audit_log import BookingAuditLog  # noqa
@@ -32,7 +33,11 @@ from app.models.month_closure import MonthClosure  # noqa
 # only thing keeping it out, and it was one endpoint away from a migration that
 # silently drops the day's invoice numbering.
 from app.models.invoice_counter import InvoiceCounter  # noqa
+from app.models.walk_in_counter import WalkInCounter  # noqa
 from app.models.business_settings import BusinessSettings  # noqa
+from app.models.runtime_setting import RuntimeSetting  # noqa
+from app.models.financial_rule_version import FinancialRuleVersion  # noqa
+from app.models.daily_rollup import DailyRollup  # noqa
 from app.models.expense import Expense  # noqa
 from app.models.expense_edit_request import ExpenseEditRequest  # noqa
 from app.models.payroll_record import PayrollRecord  # noqa
@@ -60,7 +65,9 @@ from app.models.service_product import ServiceProduct  # noqa
 from app.models.service_session import ServiceSession  # noqa
 from app.models.session_product import SessionProduct  # noqa
 from app.models.pos_shift import PosShift  # noqa
+from app.models.cash_settlement_audit import CashSettlementAudit  # noqa
 from app.models.cash_transaction import CashTransaction  # noqa
+from app.models.cashbox_account import CashboxAccount  # noqa
 from app.models.cashbox_month_closure import CashboxMonthClosure  # noqa
 from app.models.walk_in_queue import WalkInQueue  # noqa
 from app.models.waitlist_entry import WaitlistEntry  # noqa

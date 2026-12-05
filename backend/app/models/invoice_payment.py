@@ -9,6 +9,12 @@ from app.db.base_class import Base
 
 class InvoicePayment(Base):
     __tablename__ = "invoice_payments"
+    __table_args__ = (
+        # Shift reconciliation and per-invoice payment history, both always
+        # time-ordered (migration d9f1d5e6b7c2).
+        Index("ix_invoice_payments_shift_received", "shift_id", "received_at"),
+        Index("ix_invoice_payments_invoice_received", "invoice_id", "received_at"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     invoice_id = Column(Integer, ForeignKey("invoices.id", ondelete="CASCADE"), nullable=False, index=True)

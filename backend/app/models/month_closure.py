@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, Numeric, UniqueConstraint
+from sqlalchemy import Column, CheckConstraint, DateTime, ForeignKey, Integer, Numeric, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from app.db.base_class import Base
@@ -17,6 +17,8 @@ class MonthClosure(Base):
     __tablename__ = "month_closures"
     __table_args__ = (
         UniqueConstraint("year", "month", name="uq_month_closures_year_month"),
+        CheckConstraint("month BETWEEN 1 AND 12", name="ck_month_closures_month"),
+        CheckConstraint("year BETWEEN 2000 AND 2100", name="ck_month_closures_year"),
     )
 
     id = Column(Integer, primary_key=True, index=True)

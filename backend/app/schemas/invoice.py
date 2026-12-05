@@ -47,11 +47,33 @@ class InvoiceManualCreate(BaseModel):
     customer_first_name: Optional[str] = None
     customer_last_name: Optional[str] = None
     customer_phone: Optional[str] = None
-    payment_method: Literal["cash", "card", "bank_transfer", "wallet", "split"]
+    payment_method: Literal[
+        "cash",
+        "card",
+        "bank_transfer",
+        "wallet",
+        "instapay",
+        "bank_card",
+        "vodafone_cash",
+        "mada",
+        "split",
+    ]
     split_payments: Optional[List[SplitPaymentItem]] = Field(default=None, min_length=1)
     discount_amount: Decimal = Field(
         default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2
     )
+    # Loyalty points the customer chose to redeem at checkout. The server
+    # computes the discount from the configured redemption_rate and caps it at
+    # the payable amount / available balance.
+    points_redeemed: Decimal = Field(
+        default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2
+    )
+    # Owner rule `requireDiscountReason`: the till sends the cashier's note.
+    discount_reason: Optional[str] = Field(default=None, max_length=500)
+    # Owner rule `requireManagerApprovalAboveLimit`: credentials of the
+    # manager who authorised this sale, collected in the POS dialog.
+    approver_username: Optional[str] = Field(default=None, max_length=150)
+    approver_password: Optional[str] = Field(default=None, max_length=255)
     appointment_id: Optional[int] = None
     items: List[InvoiceItemManualCreate] = Field(min_length=1)
 
@@ -62,6 +84,20 @@ class InvoiceManualCreate(BaseModel):
         if self.payment_method != "split" and self.split_payments:
             raise ValueError("قسمة الدفع متاحة فقط مع payment_method=split")
         return self
+
+
+class DraftFinalizePayload(BaseModel):
+    """Optional manager-approval credentials for draft finalisation.
+
+    Finalising a draft by a cashier above the owner's approval limit is
+    subject to the same manager-approval gate as direct manual creation,
+    so the till can send the approver's credentials with the finalize
+    call. Both fields are optional: existing clients that finalize with
+    no body keep working whenever no approval is required.
+    """
+
+    approver_username: Optional[str] = Field(default=None, max_length=150)
+    approver_password: Optional[str] = Field(default=None, max_length=255)
 
 
 class InvoiceItemRead(BaseModel):
@@ -94,6 +130,8 @@ class InvoiceRead(BaseModel):
     payment_method: str
     subtotal_amount: Decimal = Decimal("0.00")
     discount_amount: Decimal = Decimal("0.00")
+    points_redeemed: Decimal = Decimal("0.00")
+    redemption_discount_amount: Decimal = Decimal("0.00")
     # Snapshotted at sale time (see the manual-invoice endpoint): the rate the
     # VAT was applied at, and the amount it added. Changing the settings today
     # must not rewrite a year-old invoice's figures.
@@ -101,6 +139,10 @@ class InvoiceRead(BaseModel):
     tax_amount: Decimal = Decimal("0.00")
     total_amount: Decimal
     shift_id: Optional[int] = None
+    # Manager who approved this sale when approval above the configured
+    # limit was required; persisted for audit. Null when no approval was
+    # used (or for rows written before the column existed).
+    approver_user_id: Optional[int] = None
     pdf_path: Optional[str] = None
     created_at: datetime
 

@@ -1,0 +1,76 @@
+"""Per-user saved views: ownership, naming conflicts, kind scoping."""
+
+from tests.helpers import auth_headers, make_user
+
+
+def _headers(client, db_session, username, role="owner"):
+    make_user(db_session, username=username, role=role)
+    return auth_headers(client, username=username)
+
+
+def test_saved_views_crud_and_ownership(client, db_session):
+    owner = _headers(client, db_session, "sv-owner")
+    other = _headers(client, db_session, "sv-other")
+
+    created = client.post(
+        "/api/v1/saved-views",
+        json={"kind": "reports", "name": "أسبوعي", "payload": {"preset": "week"}},
+        headers=owner,
+    )
+    assert created.status_code == 201, created.text
+    view_id = created.json()["id"]
+    assert created.json()["payload"] == {"preset": "week"}
+
+    duplicate = client.post(
+        "/api/v1/saved-views",
+        json={"kind": "reports", "name": "أسبوعي", "payload": {}},
+        headers=owner,
+    )
+    assert duplicate.status_code == 409, duplicate.text
+
+    mine = client.get("/api/v1/saved-views?kind=reports", headers=owner)
+    assert mine.status_code == 200, mine.text
+    assert [row["id"] for row in mine.json()] == [view_id]
+
+    theirs = client.get("/api/v1/saved-views?kind=reports", headers=other)
+    assert theirs.status_code == 200, theirs.text
+    assert theirs.json() == []
+
+    foreign_update = client.put(
+        f"/api/v1/saved-views/{view_id}", json={"name": "خطف"}, headers=other
+    )
+    assert foreign_update.status_code == 404, foreign_update.text
+
+    updated = client.put(
+        f"/api/v1/saved-views/{view_id}",
+        json={"payload": {"preset": "month", "view": "employees"}},
+        headers=owner,
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["payload"]["view"] == "employees"
+
+    deleted = client.delete(f"/api/v1/saved-views/{view_id}", headers=owner)
+    assert deleted.status_code == 204, deleted.text
+    assert client.get("/api/v1/saved-views", headers=owner).json() == []
+
+
+def test_saved_views_validation_and_roles(client, db_session):
+    headers = _headers(client, db_session, "sv-owner-2")
+    cashier = _headers(client, db_session, "sv-cashier", role="cashier")
+
+    bad_kind = client.post(
+        "/api/v1/saved-views",
+        json={"kind": "nope", "name": "x", "payload": {}},
+        headers=headers,
+    )
+    assert bad_kind.status_code == 422, bad_kind.text
+
+    blank_name = client.post(
+        "/api/v1/saved-views",
+        json={"kind": "reports", "name": "   ", "payload": {}},
+        headers=headers,
+    )
+    assert blank_name.status_code == 422, blank_name.text
+
+    denied = client.get("/api/v1/saved-views", headers=cashier)
+    assert denied.status_code == 403, denied.text

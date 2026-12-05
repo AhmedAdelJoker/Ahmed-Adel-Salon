@@ -13,6 +13,7 @@ export const TYPE_LABELS: Record<string, string> = {
   refund: "استرداد",
   payroll_payment: "صرف راتب",
   salary_advance: "سلفة",
+  settlement_correction: "تسوية درج",
 };
 
 /** Transaction type → owner namespace key. UI code passes `t` to localize. */
@@ -26,6 +27,7 @@ export const TYPE_LABEL_KEYS: Record<string, string> = {
   refund: "typeRefund",
   payroll_payment: "typePayroll",
   salary_advance: "typeAdvance",
+  settlement_correction: "typeCorrection",
 };
 
 /** Payment method → owner namespace key. */
@@ -123,7 +125,9 @@ export function salonDayLabel(day?: string | null): string {
 
 export function escapeCsvCell(value: unknown): string {
   const s = String(value ?? "");
-  const escaped = s.replace(/"/g, '""');
+  // Formula-injection guard for free-text cells (notes, references).
+  const safe = typeof value === "string" && /^[\s\uFEFF]*[=+\-@|]/.test(s) ? `'${s}` : s;
+  const escaped = safe.replace(/"/g, '""');
   return `"${escaped}"`;
 }
 
@@ -260,6 +264,14 @@ export function monthKey(year: number, month: number): string {
 export function shiftMonth(year: number, month: number, delta: number): { year: number; month: number } {
   const index = year * 12 + (month - 1) + delta;
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
+
+/** Inclusive salon-date bounds for a complete calendar month. */
+export function monthDateRange(year: number, month: number): { start: string; end: string } {
+  const start = new Date(year, month - 1, 1);
+  const end = new Date(year, month, 0);
+  const fmt = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return { start: fmt(start), end: fmt(end) };
 }
 
 /** Full month name in the interface language, e.g. "أكتوبر ٢٠٢٦". */

@@ -94,7 +94,10 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
                 axisLine={false}
                 tickLine={false}
                 tick={{ fill: "var(--text-content-secondary)", fontSize: 12, fontWeight: 600 }}
-                tickFormatter={(value) => `${(value/1000).toFixed(0)}K`}
+                tickFormatter={(value) => new Intl.NumberFormat("en-US", {
+                  notation: "compact",
+                  maximumFractionDigits: 0,
+                }).format(Number(value) || 0)}
                 orientation="left"
                 width={50}
               />
@@ -106,8 +109,8 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
                   boxShadow: "var(--shadow-premium)",
                 }}
                 formatter={(value, name) => [
-                  name === "revenue" ? formatCurrency(value) : value,
-                  name === "revenue" ? revenueLabel : appointmentsLabel,
+                  name === revenueLabel || name === "revenue" ? formatCurrency(value) : value,
+                  name === revenueLabel || name === "revenue" ? revenueLabel : appointmentsLabel,
                 ]}
                 labelFormatter={(label) => label}
               />
@@ -147,7 +150,10 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
                 axisLine={false}
                 tickLine={false}
                 tick={{ fill: "var(--text-content-secondary)", fontSize: 12, fontWeight: 600 }}
-                tickFormatter={(value) => `${(value/1000).toFixed(0)}K`}
+                tickFormatter={(value) => new Intl.NumberFormat("en-US", {
+                  notation: "compact",
+                  maximumFractionDigits: 0,
+                }).format(Number(value) || 0)}
               />
               <YAxis
                 dataKey="name"
@@ -166,6 +172,10 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
                   backgroundColor: "var(--bg-raised)",
                   boxShadow: "var(--shadow-premium)",
                 }}
+                formatter={(value, name) => [
+                  name === revenueLabel || name === "revenue" ? formatCurrency(value) : value,
+                  name === revenueLabel || name === "revenue" ? revenueLabel : appointmentsLabel,
+                ]}
               />
               <Legend wrapperStyle={{ paddingTop: 20 }} />
               <Bar dataKey="revenue" name={revenueLabel} fill="var(--primary)" radius={[0, 8, 8, 0]} maxBarSize={40} />

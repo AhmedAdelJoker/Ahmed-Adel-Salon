@@ -1,12 +1,19 @@
 import json
 import uuid
-from datetime import datetime
+from decimal import Decimal, InvalidOperation
+from datetime import date, datetime, time, timedelta
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from app.models.shop_settings import ShopSettings
 from app.models.cash_transaction import CashTransaction
+from app.models.cashbox_account import CashboxAccount
+from app.models.pos_shift import PosShift
+from app.models.invoice import Invoice
+from app.models.expense import Expense
 from app.models.audit_log_core import AuditLog
-from app.core.clock import utc_now_naive
+from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive, salon_timezone
+from app.core.locking import supports_row_lock
 
 
 def safe_json(value):
@@ -22,12 +29,15 @@ def generate_cash_transaction_no():
     return f"CASH-{datetime.now().strftime('%y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
 
 
-def get_shop_settings(db: Session):
+def get_shop_settings(db: Session, *, commit: bool = True):
     settings = db.query(ShopSettings).filter(ShopSettings.id == 1).first()
     if not settings:
         settings = ShopSettings(id=1)
         db.add(settings)
-        db.commit()
+        if commit:
+            db.commit()
+        else:
+            db.flush()
         db.refresh(settings)
     return settings
 
@@ -68,7 +78,100 @@ def get_cash_balance(db: Session, payment_method: str | None = None):
 
     total_in = q_in.scalar() or 0
     total_out = q_out.scalar() or 0
-    return float(total_in) - float(total_out)
+    # Decimal end-to-end on the money path: returning float here forced
+    # every caller to cast back (and drift cents on large ledgers).
+    return Decimal(str(total_in)) - Decimal(str(total_out))
+
+
+def _exact_method_ledger_sum(db: Session, payment_method: str) -> Decimal:
+    """Ledger net for one exact payment_method vault (voided rows excluded)."""
+    total_in = (
+        db.query(func.coalesce(func.sum(CashTransaction.amount), 0))
+        .filter(
+            CashTransaction.direction == "in",
+            CashTransaction.is_voided == 0,
+            CashTransaction.payment_method == payment_method,
+        )
+        .scalar()
+        or 0
+    )
+    total_out = (
+        db.query(func.coalesce(func.sum(CashTransaction.amount), 0))
+        .filter(
+            CashTransaction.direction == "out",
+            CashTransaction.is_voided == 0,
+            CashTransaction.payment_method == payment_method,
+        )
+        .scalar()
+        or 0
+    )
+    return (Decimal(str(total_in)) - Decimal(str(total_out))).quantize(Decimal("0.01"))
+
+
+def lock_cashbox_account(db: Session, payment_method: str | None) -> CashboxAccount:
+    """Return the vault account row locked for this transaction.
+
+    The account row is the serialisation point for every cash movement:
+    on engines with row locks the SELECT ... FOR UPDATE holds the vault
+    until commit, so two concurrent withdrawals can no longer both read
+    the same pre-balance. First use of a vault seeds its cached balance
+    from the ledger sum inside a savepoint, so a losing seed race just
+    re-reads the winner's row instead of aborting the caller's writes.
+    """
+    method = payment_method or "cash"
+
+    def _locked_query():
+        q = db.query(CashboxAccount).filter(CashboxAccount.payment_method == method)
+        if supports_row_lock(db):
+            q = q.with_for_update()
+        return q.first()
+
+    account = _locked_query()
+    if account is not None:
+        return account
+
+    seeded = _exact_method_ledger_sum(db, method)
+    candidate = CashboxAccount(payment_method=method, balance=seeded)
+    try:
+        with db.begin_nested():
+            db.add(candidate)
+            db.flush()
+        return candidate
+    except IntegrityError:
+        # A concurrent transaction seeded the same vault first; its row
+        # is the truth (the savepoint rollback undid only our insert).
+        return _locked_query()
+
+
+def apply_cashbox_delta(
+    db: Session,
+    payment_method: str | None,
+    direction: str,
+    amount: Decimal,
+) -> Decimal:
+    """Apply a signed movement to a locked vault; return the new balance.
+
+    No overdraft policy here — callers that must refuse an overdraft
+    (create_cash_transaction) check the candidate balance first. This is
+    the only writer of cashbox_accounts.balance besides seeding.
+    """
+    amt = Decimal(str(amount)).quantize(Decimal("0.01"))
+    account = lock_cashbox_account(db, payment_method)
+    current = Decimal(str(account.balance or 0)).quantize(Decimal("0.01"))
+    new_balance = current + amt if direction == "in" else current - amt
+    account.balance = new_balance
+    account.updated_at = utc_now_naive()
+    db.flush()
+    return new_balance
+
+
+def reverse_cashbox_delta(db: Session, transaction: CashTransaction) -> Decimal:
+    """Undo a voided movement's effect on its vault's cached balance."""
+    amt = Decimal(str(transaction.amount or 0)).quantize(Decimal("0.01"))
+    if amt <= 0:
+        return Decimal("0.00")
+    opposite = "out" if transaction.direction == "in" else "in"
+    return apply_cashbox_delta(db, transaction.payment_method or "cash", opposite, amt)
 
 
 def list_cash_transactions(db: Session, limit: int = 50):
@@ -107,7 +210,7 @@ def create_cash_transaction(
     db: Session,
     *,
     direction: str,
-    amount: float,
+    amount: Decimal | int | float | str,
     transaction_type: str,
     payment_method: str = "cash",
     notes: str | None = None,
@@ -117,9 +220,30 @@ def create_cash_transaction(
     reference_no: str | None = None,
     customer_id: int | None = None,
     employee_id: int | None = None,
+    shift_id: int | None = None,
     commit: bool = True,
     prevent_duplicate: bool = True,
+    idempotency_key: str | None = None,
+    recipient_name: str | None = None,
 ):
+    # Phase 0 idempotency: a retried submit (double-click / network retry /
+    # the request actually landed but the response was lost) must return
+    # the original movement, never book a second one. Keyed per creator,
+    # like invoices (uq on (created_by_user_id, idempotency_key)).
+    if idempotency_key and user_id is not None:
+        replay = (
+            db.query(CashTransaction)
+            .filter(
+                CashTransaction.created_by_user_id == user_id,
+                CashTransaction.idempotency_key == idempotency_key,
+            )
+            .order_by(CashTransaction.id.desc())
+            .first()
+        )
+        if replay is not None:
+            replay._idempotent_replay = True
+            return replay
+
     if prevent_duplicate:
         existing_transaction = find_existing_cash_transaction(
             db,
@@ -129,22 +253,74 @@ def create_cash_transaction(
             reference_no=reference_no,
         )
         if existing_transaction is not None:
+            if existing_transaction.shift_id is None:
+                if reference_type == "pos_shift" and reference_id is not None:
+                    existing_transaction.shift_id = reference_id
+                elif reference_type == "invoice" and reference_id is not None:
+                    existing_transaction.shift_id = db.query(Invoice.shift_id).filter(Invoice.id == reference_id).scalar()
+                elif reference_type == "expense" and reference_id is not None:
+                    existing_transaction.shift_id = db.query(Expense.shift_id).filter(Expense.id == reference_id).scalar()
+                if existing_transaction.shift_id is not None and not commit:
+                    db.flush()
+                elif existing_transaction.shift_id is not None:
+                    db.commit()
             return existing_transaction
 
+    try:
+        amount = Decimal(str(amount)).quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError, TypeError):
+        raise ValueError("قيمة حركة الخزنة غير صالحة")
     if amount <= 0:
         raise ValueError("قيمة حركة الخزنة يجب أن تكون أكبر من صفر")
 
     if direction not in ("in", "out"):
         raise ValueError("اتجاه حركة الخزنة غير صحيح")
 
-    current_balance = get_cash_balance(db)
+    # The row is persisted as `payment_method or "cash"`, so the balance it is
+    # measured against must be scoped to that same vault. A merged balance let a
+    # cash withdrawal pass while the drawer was empty but a digital wallet held
+    # money, and it wrote a `balance_after` that corresponded to no single
+    # vault -- disagreeing with the cash/non-cash split shown beside it.
+    #
+    # Phase 0: the balance now comes from the locked vault account row
+    # (cashbox_accounts), not a fresh ledger SUM — so the check below and
+    # the write are serialised per vault. Two concurrent withdrawals can
+    # no longer both pass against the same pre-balance.
+    # Phase 1: one stored vocabulary (the DB CHECK enforces it) — every
+    # writer funnels through here, so normalise case/space once instead
+    # of trusting each caller ('WALLET' vs 'wallet' split the vault).
+    resolved_method = str(payment_method or "cash").strip().lower()
+    if resolved_method == "non_cash" or resolved_method not in {
+        "cash", "card", "wallet", "bank_transfer",
+    }:
+        # 'non_cash' is a read-side aggregate (every non-cash vault), not
+        # a vault of its own — booking into it would corrupt both the
+        # cached balance and the per-method split.
+        raise ValueError("طريقة دفع غير مدعومة لحركة خزنة جديدة")
+    vault = lock_cashbox_account(db, resolved_method)
+    current_balance = Decimal(str(vault.balance or 0)).quantize(Decimal("0.01"))
     balance_after = current_balance + amount if direction == "in" else current_balance - amount
 
     # Enforce allow_negative_cash setting: block overdraft if disabled
+    # (current_balance is now the available amount OF THAT METHOD).
     if direction == "out" and balance_after < 0:
-        settings = get_shop_settings(db)
+        settings = get_shop_settings(db, commit=False)
         if int(getattr(settings, "allow_negative_cash", 0) or 0) != 1:
             raise ValueError(f"الرصيد غير كافي. المتاح: {current_balance:.2f} ج.م — فعّل السماح بالسحب على المكشوف من الإعدادات")
+
+    vault.balance = balance_after
+    vault.updated_at = utc_now_naive()
+    db.flush()
+
+    if shift_id is None:
+        if reference_type == "pos_shift" and reference_id is not None:
+            shift_id = reference_id
+        elif reference_type == "invoice" and reference_id is not None:
+            shift_id = db.query(Invoice.shift_id).filter(Invoice.id == reference_id).scalar()
+        elif reference_type == "expense" and reference_id is not None:
+            shift_id = db.query(Expense.shift_id).filter(Expense.id == reference_id).scalar()
+        if shift_id is None:
+            shift_id = db.query(PosShift.id).filter(PosShift.status == "open").scalar()
 
     row = CashTransaction(
         transaction_no=generate_cash_transaction_no(),
@@ -152,21 +328,43 @@ def create_cash_transaction(
         direction=direction,
         amount=amount,
         balance_after=balance_after,
-        payment_method=payment_method or "cash",
+        payment_method=resolved_method,
         notes=notes,
         user_id=user_id,
         created_by_user_id=user_id,
+        shift_id=shift_id,
         reference_type=reference_type,
         reference_id=reference_id,
         reference_no=reference_no,
         customer_id=customer_id,
         employee_id=employee_id,
+        idempotency_key=idempotency_key,
+        recipient_name=recipient_name,
     )
 
     db.add(row)
 
     if commit:
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            if idempotency_key and user_id is not None:
+                # Lost a same-key race at commit time: the winner's row
+                # is the one movement for this intent — return it.
+                replay = (
+                    db.query(CashTransaction)
+                    .filter(
+                        CashTransaction.created_by_user_id == user_id,
+                        CashTransaction.idempotency_key == idempotency_key,
+                    )
+                    .order_by(CashTransaction.id.desc())
+                    .first()
+                )
+                if replay is not None:
+                    replay._idempotent_replay = True
+                    return replay
+            raise
         db.refresh(row)
     else:
         db.flush()
@@ -230,7 +428,16 @@ def list_audit_logs(db: Session, limit: int = 50, offset: int = 0):
     return rows, total
 
 
-def _sum_filtered(db: Session, direction: str, payment_filter: str | None, date_str: str | None = None, start: str | None = None, end: str | None = None):
+def _sum_filtered(
+    db: Session,
+    direction: str,
+    payment_filter: str | None,
+    date_str: str | None = None,
+    start: str | date | None = None,
+    end: str | date | None = None,
+    start_dt: datetime | None = None,
+    end_dt: datetime | None = None,
+):
     q = db.query(func.coalesce(func.sum(CashTransaction.amount), 0)).filter(
         CashTransaction.direction == direction,
         CashTransaction.is_voided == 0,
@@ -239,24 +446,57 @@ def _sum_filtered(db: Session, direction: str, payment_filter: str | None, date_
         q = q.filter(CashTransaction.payment_method == "cash")
     elif payment_filter == "non_cash":
         q = q.filter(CashTransaction.payment_method != "cash")
-    if date_str:
-        q = q.filter(func.date(CashTransaction.transaction_date) == date_str)
-    if start:
-        q = q.filter(func.date(CashTransaction.transaction_date) >= start)
-    if end:
-        q = q.filter(func.date(CashTransaction.transaction_date) <= end)
-    return float(q.scalar() or 0)
+
+    # Prefer explicit UTC datetime bounds (correct for salon-local windows).
+    if start_dt is not None:
+        q = q.filter(CashTransaction.transaction_date >= start_dt)
+    if end_dt is not None:
+        q = q.filter(CashTransaction.transaction_date <= end_dt)
+
+    # Legacy date/string inputs: interpret as salon calendar dates and convert to UTC bounds.
+    if start_dt is None and end_dt is None:
+        if date_str:
+            day = datetime.strptime(str(date_str), "%Y-%m-%d").date()
+            ds, de = salon_day_bounds_utc(day)
+            q = q.filter(CashTransaction.transaction_date >= ds, CashTransaction.transaction_date <= de)
+        else:
+            if start:
+                start_day = start if isinstance(start, date) and not isinstance(start, datetime) else datetime.strptime(str(start), "%Y-%m-%d").date()
+                sdt, _ = salon_day_bounds_utc(start_day)
+                q = q.filter(CashTransaction.transaction_date >= sdt)
+            if end:
+                end_day = end if isinstance(end, date) and not isinstance(end, datetime) else datetime.strptime(str(end), "%Y-%m-%d").date()
+                _, edt = salon_day_bounds_utc(end_day)
+                q = q.filter(CashTransaction.transaction_date <= edt)
+
+    # Phase 1 Decimal end-to-end: the SUM comes back Decimal from the
+    # DB; casting to float here forced every caller to drift cents.
+    return Decimal(str(q.scalar() or 0)).quantize(Decimal("0.01"))
+
+
+def _parse_date_arg(value: str | None) -> date | None:
+    if not value:
+        return None
+    try:
+        return datetime.strptime(str(value), "%Y-%m-%d").date()
+    except Exception:
+        try:
+            return datetime.fromisoformat(str(value)).date()
+        except Exception:
+            return None
 
 
 def _resolve_period_range(period: str | None, from_date: str | None, to_date: str | None):
-    """حساب start/end لفلترة المدة: day/week/month/year/custom/all"""
-    from datetime import date, timedelta
-    today = date.today()
+    """Return salon-local date strings (start, end, label) for the requested period.
+
+    Kept as YYYY-MM-DD strings for API/UI compatibility. Use
+    `_resolve_period_bounds_utc` for actual query filtering.
+    """
+    today = salon_now().date()
     if period == "day":
         s = e = today.isoformat()
         return s, e, "اليوم"
     if period == "week":
-        # أسبوع يبدأ الاثنين
         start = today - timedelta(days=today.weekday())
         return start.isoformat(), today.isoformat(), "هذا الأسبوع"
     if period == "month":
@@ -266,12 +506,30 @@ def _resolve_period_range(period: str | None, from_date: str | None, to_date: st
         start = today.replace(month=1, day=1)
         return start.isoformat(), today.isoformat(), "هذه السنة"
     if from_date or to_date:
-        # custom
         s = from_date or "2000-01-01"
         e = to_date or today.isoformat()
         return s, e, "مخصص"
     return None, None, "الكل"
 
+
+def _resolve_period_bounds_utc(period: str | None, from_date: str | None, to_date: str | None):
+    """Salon-local period expressed as UTC datetime bounds for DB filtering.
+
+    Returns: (start_dt, end_dt, label, period_start_str, period_end_str)
+    """
+    period_start_str, period_end_str, label = _resolve_period_range(period, from_date, to_date)
+    if not period_start_str or not period_end_str:
+        return None, None, label, None, None
+
+    start_day = _parse_date_arg(period_start_str) or date(2000, 1, 1)
+    end_day = _parse_date_arg(period_end_str) or salon_now().date()
+    if end_day < start_day:
+        start_day, end_day = end_day, start_day
+        period_start_str, period_end_str = start_day.isoformat(), end_day.isoformat()
+
+    start_dt, _ = salon_day_bounds_utc(start_day)
+    _, end_dt = salon_day_bounds_utc(end_day)
+    return start_dt, end_dt, label, start_day.isoformat(), end_day.isoformat()
 
 def get_dashboard_core_summary(db: Session, period: str | None = None, from_date: str | None = None, to_date: str | None = None):
     total_in = db.query(func.coalesce(func.sum(CashTransaction.amount), 0)).filter(
@@ -284,46 +542,36 @@ def get_dashboard_core_summary(db: Session, period: str | None = None, from_date
         CashTransaction.is_voided == 0
     ).scalar() or 0
 
-    today = utc_now_naive().date()
-    today_str = str(today)
+    # Salon-local day boundaries expressed in UTC (correct for stored naive-UTC timestamps).
+    today = salon_now().date()
+    today_start_dt, today_end_dt = salon_day_bounds_utc(today)
 
-    today_sales = db.query(func.coalesce(func.sum(CashTransaction.amount), 0)).filter(
-        CashTransaction.direction == "in",
-        CashTransaction.is_voided == 0,
-        func.date(CashTransaction.transaction_date) == today_str
-    ).scalar() or 0
+    today_sales = _sum_filtered(db, "in", None, start_dt=today_start_dt, end_dt=today_end_dt)
+    today_expenses = _sum_filtered(db, "out", None, start_dt=today_start_dt, end_dt=today_end_dt)
 
-    today_expenses = db.query(func.coalesce(func.sum(CashTransaction.amount), 0)).filter(
-        CashTransaction.direction == "out",
-        CashTransaction.is_voided == 0,
-        func.date(CashTransaction.transaction_date) == today_str
-    ).scalar() or 0
+    total_in = Decimal(str(total_in)).quantize(Decimal("0.01"))
+    total_out = Decimal(str(total_out)).quantize(Decimal("0.01"))
 
-    total_in = float(total_in)
-    total_out = float(total_out)
-    today_sales = float(today_sales)
-    today_expenses = float(today_expenses)
-
-    # --- تفصيل الكاش vs غير الكاش (إجمالي) ---
+    # --- Cash vs non-cash (all-time split for balances) ---
     cash_in = _sum_filtered(db, "in", "cash")
     cash_out = _sum_filtered(db, "out", "cash")
     non_cash_in = _sum_filtered(db, "in", "non_cash")
     non_cash_out = _sum_filtered(db, "out", "non_cash")
 
-    cash_today_sales = _sum_filtered(db, "in", "cash", today_str)
-    cash_today_expenses = _sum_filtered(db, "out", "cash", today_str)
-    non_cash_today_sales = _sum_filtered(db, "in", "non_cash", today_str)
-    non_cash_today_expenses = _sum_filtered(db, "out", "non_cash", today_str)
+    cash_today_sales = _sum_filtered(db, "in", "cash", start_dt=today_start_dt, end_dt=today_end_dt)
+    cash_today_expenses = _sum_filtered(db, "out", "cash", start_dt=today_start_dt, end_dt=today_end_dt)
+    non_cash_today_sales = _sum_filtered(db, "in", "non_cash", start_dt=today_start_dt, end_dt=today_end_dt)
+    non_cash_today_expenses = _sum_filtered(db, "out", "non_cash", start_dt=today_start_dt, end_dt=today_end_dt)
 
-    # --- فلترة المدة (يوم/أسبوع/شهر/سنة/مخصص) — لحساب شخصي + تقرير حركة ---
-    period_start, period_end, period_label = _resolve_period_range(period, from_date, to_date)
-    if period_start and period_end:
-        period_in = _sum_filtered(db, "in", None, start=period_start, end=period_end)
-        period_out = _sum_filtered(db, "out", None, start=period_start, end=period_end)
-        period_cash_in = _sum_filtered(db, "in", "cash", start=period_start, end=period_end)
-        period_cash_out = _sum_filtered(db, "out", "cash", start=period_start, end=period_end)
-        period_non_cash_in = _sum_filtered(db, "in", "non_cash", start=period_start, end=period_end)
-        period_non_cash_out = _sum_filtered(db, "out", "non_cash", start=period_start, end=period_end)
+    # --- Selected period (salon-local window -> UTC bounds) ---
+    period_start_dt, period_end_dt, period_label, period_start, period_end = _resolve_period_bounds_utc(period, from_date, to_date)
+    if period_start_dt and period_end_dt:
+        period_in = _sum_filtered(db, "in", None, start_dt=period_start_dt, end_dt=period_end_dt)
+        period_out = _sum_filtered(db, "out", None, start_dt=period_start_dt, end_dt=period_end_dt)
+        period_cash_in = _sum_filtered(db, "in", "cash", start_dt=period_start_dt, end_dt=period_end_dt)
+        period_cash_out = _sum_filtered(db, "out", "cash", start_dt=period_start_dt, end_dt=period_end_dt)
+        period_non_cash_in = _sum_filtered(db, "in", "non_cash", start_dt=period_start_dt, end_dt=period_end_dt)
+        period_non_cash_out = _sum_filtered(db, "out", "non_cash", start_dt=period_start_dt, end_dt=period_end_dt)
     else:
         period_in = total_in
         period_out = total_out
@@ -333,35 +581,35 @@ def get_dashboard_core_summary(db: Session, period: str | None = None, from_date
         period_non_cash_out = non_cash_out
         period_start = None
         period_end = None
-        period_label = "الكل"
+        period_label = period_label or "الكل"
 
-    # Breakdown by payment_method (مع احترام المدة إن وجدت) — inflows per
-    # method, not in+out mixed together (56,272 here includes the expenses;
-    # "how customers pay" means what came in).
-    by_method: dict[str, float] = {}
+    # Breakdown by payment_method for the selected period (inflows only).
+    by_method: dict[str, Decimal] = {}
     qm = db.query(CashTransaction.payment_method, func.sum(CashTransaction.amount)).filter(
         CashTransaction.is_voided == 0,
         CashTransaction.direction == "in",
     )
-    if period_start and period_end:
-        qm = qm.filter(func.date(CashTransaction.transaction_date) >= period_start, func.date(CashTransaction.transaction_date) <= period_end)
+    if period_start_dt and period_end_dt:
+        qm = qm.filter(
+            CashTransaction.transaction_date >= period_start_dt,
+            CashTransaction.transaction_date <= period_end_dt,
+        )
     rows = qm.group_by(CashTransaction.payment_method).all()
     for pm, total in rows:
         key = pm or "cash"
-        by_method[str(key)] = float(total or 0)
+        by_method[str(key)] = Decimal(str(total or 0)).quantize(Decimal("0.01"))
 
-    # رصيد ورديات الكاشير المفتوحة (drawer) — فقط الكاش يؤثر على الدرج
-    drawer_balance = 0.0
+    # Approximate live drawer balance for open POS shifts.
+    drawer_balance = Decimal("0.00")
     drawer_open_shifts = 0
     try:
         from app.models.pos_shift import PosShift
         from app.models.invoice import Invoice
-        from datetime import timedelta
-        from decimal import Decimal
+
         open_shifts = db.query(PosShift).filter(PosShift.status == "open").all()
         drawer_open_shifts = len(open_shifts)
-        total_opening = sum(float(s.opening_cash or 0) for s in open_shifts)
-        total_cash_sales = 0.0
+        total_opening = sum((Decimal(str(s.opening_cash or 0)) for s in open_shifts), Decimal("0"))
+        total_cash_sales = Decimal("0")
         for s in open_shifts:
             shift_start = s.opened_at - timedelta(seconds=1) if s.opened_at else utc_now_naive()
             invoices = db.query(Invoice).filter(
@@ -371,16 +619,12 @@ def get_dashboard_core_summary(db: Session, period: str | None = None, from_date
             ).all()
             for inv in invoices:
                 pm = str(inv.payment_method or "").upper()
-                # cash + split cash portion
                 if pm == "CASH":
-                    total_cash_sales += float(inv.total_amount or 0)
+                    total_cash_sales += Decimal(str(inv.total_amount or 0))
                 elif pm == "SPLIT":
-                    # approximate: count split cash if any
-                    # We don't store split details in invoices, so estimate via cashbox transactions for this shift
+                    # Split cash portion details are not stored on invoice; approximation only.
                     pass
-        # fallback: also sum cashbox cash_in for today open shifts as proxy
         drawer_balance = total_opening + total_cash_sales
-        # If no open shifts but we have cash transactions, drawer mirrors cash_balance_detail for consistency
         if drawer_open_shifts == 0:
             drawer_balance = cash_in - cash_out
     except Exception:
@@ -405,22 +649,21 @@ def get_dashboard_core_summary(db: Session, period: str | None = None, from_date
         "non_cash_today_sales": non_cash_today_sales,
         "non_cash_today_expenses": non_cash_today_expenses,
         "non_cash_today_net": non_cash_today_sales - non_cash_today_expenses,
-        "drawer_balance": float(drawer_balance),
+        "drawer_balance": Decimal(str(drawer_balance)).quantize(Decimal("0.01")),
         "drawer_open_shifts": int(drawer_open_shifts),
         "by_payment_method": by_method,
-        # المدة المختارة — حساب شخصي + تقرير حركة
         "period_label": period_label,
         "period_start": period_start,
         "period_end": period_end,
-        "period_in": float(period_in),
-        "period_out": float(period_out),
-        "period_net": float(period_in - period_out),
-        "period_cash_in": float(period_cash_in),
-        "period_cash_out": float(period_cash_out),
-        "period_cash_net": float(period_cash_in - period_cash_out),
-        "period_non_cash_in": float(period_non_cash_in),
-        "period_non_cash_out": float(period_non_cash_out),
-        "period_non_cash_net": float(period_non_cash_in - period_non_cash_out),
+        "period_in": period_in,
+        "period_out": period_out,
+        "period_net": period_in - period_out,
+        "period_cash_in": period_cash_in,
+        "period_cash_out": period_cash_out,
+        "period_cash_net": period_cash_in - period_cash_out,
+        "period_non_cash_in": period_non_cash_in,
+        "period_non_cash_out": period_non_cash_out,
+        "period_non_cash_net": period_non_cash_in - period_non_cash_out,
     }
 
 
@@ -450,6 +693,10 @@ def void_cash_transactions_by_reference(
         row.voided_by = user_id
         row.updated_at = utc_now_naive()
         db.add(row)
+        # Phase 0: voided rows drop out of every ledger SUM, so the
+        # vault's cached balance must drop the movement too — in the
+        # same transaction, or balance_after drifts from the ledger.
+        reverse_cashbox_delta(db, row)
 
     if commit:
         db.commit()

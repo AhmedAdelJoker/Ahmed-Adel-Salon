@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Date, DateTime, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, Column, Date, DateTime, Index, Integer, Numeric, String, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -7,6 +7,9 @@ from app.db.base_class import Base
 
 class Offer(Base):
     __tablename__ = "offers"
+    __table_args__ = (
+        Index("ix_offers_active_public", "is_active", "is_public"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(255), nullable=False)
@@ -23,6 +26,11 @@ class Offer(Base):
     end_date = Column(Date, nullable=True)
     is_public = Column(Boolean, nullable=False, default=True)
     is_active = Column(Boolean, nullable=False, default=True)
+    # Archive instead of hard delete: invoice_items.offer_id references this
+    # row, so deleting a sold bundle used to 500 on the FK. The row (and its
+    # price snapshot on past invoices) survives the archive.
+    is_archived = Column(Boolean, nullable=False, default=False, server_default="false")
+    archived_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     offer_services = relationship(

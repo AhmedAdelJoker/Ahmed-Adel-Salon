@@ -19,8 +19,10 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.locking import lock_one
 from app.models.product import Product
 from app.models.inventory_log import InventoryLog
+from app.services.financial_policy import get_financial_policy
 
 # Source kinds recorded on InventoryLog.source_type.
 SOURCE_INVOICE = "invoice"
@@ -73,6 +75,7 @@ def remove_stock(
     created_by_user_id: int | None,
     source_type: str | None = None,
     source_id: int | None = None,
+    allow_negative: bool = False,
 ):
     """Decreases stock and records the movement.
 
@@ -95,7 +98,7 @@ def remove_stock(
             return None
 
     current_qty = Decimal(str(product.quantity or 0))
-    if current_qty < amount:
+    if current_qty < amount and not allow_negative:
         raise HTTPException(status_code=400, detail="الكمية غير كافية في المخزون")
 
     product.quantity = current_qty - amount
@@ -115,10 +118,18 @@ def remove_stock(
     # write and therefore racy: two concurrent finalisations of the same invoice
     # can both see "not yet deducted" before either flushes. The unique
     # constraint is the real guard, so surface it as a skip rather than a 500.
+    #
+    # The flush runs inside a SAVEPOINT: a full rollback here used to take the
+    # caller's whole transaction with it (the invoice row and every deduction
+    # already applied for it), because deduct_stock_for_invoice runs mid-
+    # transaction. Rolling back to the savepoint sheds only this movement; the
+    # quantity mutation is undone by hand (`current_qty`) because expiry
+    # behaviour after a nested rollback is not something to depend on.
     try:
-        db.flush()
+        with db.begin_nested():
+            db.flush()
     except IntegrityError:
-        db.rollback()
+        product.quantity = current_qty
         return None
 
     return product
@@ -216,18 +227,27 @@ def _deduct(
     created_by_user_id: int | None,
     source_type: str,
     source_id: int,
+    allow_negative: bool = False,
 ):
     """Applies one deduction, tolerating a duplicate source."""
     if not product or amount <= 0:
         return
+    # Serialise on the product row: two documents deducting the same product
+    # concurrently must not both read the pre-deduction quantity and write
+    # back over each other (lost update). The caller may hand us a
+    # relationship-loaded instance; re-fetching through lock_one takes the
+    # row lock on the same identity-mapped object where the engine supports
+    # it and is a plain read where it cannot (SQLite's single writer).
+    locked = lock_one(db, Product, product.id)
     remove_stock(
         db,
-        product=product,
+        product=locked or product,
         amount=amount,
         note=note,
         created_by_user_id=created_by_user_id,
         source_type=source_type,
         source_id=source_id,
+        allow_negative=allow_negative,
     )
 
 
@@ -251,6 +271,7 @@ def deduct_stock_for_invoice(
         return
 
     items = db.query(InvoiceItem).filter(InvoiceItem.invoice_id == invoice.id).all()
+    allow_negative = bool(get_financial_policy(db).get("allowNegativeInventory", False))
     source = (SOURCE_INVOICE, invoice.id)
 
     for item in items:
@@ -258,15 +279,28 @@ def deduct_stock_for_invoice(
             offer = db.query(Offer).filter(Offer.id == item.offer_id).first()
             if offer:
                 for offer_product in offer.offer_products:
+                    # `OfferProduct.quantity` counts packs (that is how the
+                    # bundles screen prices them: pack price x quantity), so
+                    # the stock deduction must convert packs to base units via
+                    # the pack weight — exactly like a direct sale below.
+                    # Skipping the weight under-deducted every bundle by the
+                    # pack size.
+                    pack_weight = (
+                        Decimal(str(offer_product.product.weight or 1))
+                        if offer_product.product
+                        else Decimal("1")
+                    )
                     _deduct(
                         db,
                         product=offer_product.product,
                         amount=Decimal(str(offer_product.quantity or 0))
+                        * pack_weight
                         * Decimal(str(item.quantity or 1)),
                         note=f"عرض {offer.name} - فاتورة {invoice.invoice_no}",
                         created_by_user_id=created_by_user_id,
                         source_type=source[0],
                         source_id=source[1],
+                        allow_negative=allow_negative,
                     )
                 for offer_service in offer.offer_services:
                     service = offer_service.service
@@ -284,6 +318,7 @@ def deduct_stock_for_invoice(
                                 created_by_user_id=created_by_user_id,
                                 source_type=source[0],
                                 source_id=source[1],
+                                allow_negative=allow_negative,
                             )
 
         # Direct product sale. `weight` is the pack size, so one unit of sale
@@ -300,6 +335,7 @@ def deduct_stock_for_invoice(
                     created_by_user_id=created_by_user_id,
                     source_type=source[0],
                     source_id=source[1],
+                    allow_negative=allow_negative,
                 )
 
         # Service ingredients consumed by performing the service.
@@ -319,6 +355,7 @@ def deduct_stock_for_invoice(
                         created_by_user_id=created_by_user_id,
                         source_type=source[0],
                         source_id=source[1],
+                        allow_negative=allow_negative,
                     )
 
 
@@ -337,6 +374,7 @@ def deduct_stock_for_session(
     from app.models.session_product import SessionProduct
 
     session = db.query(ServiceSession).filter(ServiceSession.id == session_id).first()
+    allow_negative = bool(get_financial_policy(db).get("allowNegativeInventory", False))
     if not session:
         return
 
@@ -355,4 +393,5 @@ def deduct_stock_for_session(
             created_by_user_id=created_by_user_id,
             source_type=SOURCE_SESSION,
             source_id=session.id,
+            allow_negative=allow_negative,
         )

@@ -169,6 +169,112 @@ export interface CashboxListParams {
   page?: number;
 }
 
+export interface CashboxMonthDay {
+  date: string;
+  day: number;
+  in: number;
+  out: number;
+  net: number;
+  count: number;
+}
+
+export interface CashboxMonthTypeRow {
+  type: string;
+  value: number;
+  count: number;
+}
+
+export interface CashboxMonthMethodRow {
+  method: string;
+  value: number;
+  count: number;
+}
+
+export interface CashboxMonthClosure {
+  id: number;
+  year: number;
+  month: number;
+  opening_balance: number;
+  total_in: number;
+  total_out: number;
+  closing_balance: number;
+  cash_in: number;
+  cash_out: number;
+  non_cash_in: number;
+  non_cash_out: number;
+  transaction_count: number;
+  notes: string | null;
+  approved_at: string | null;
+  approved_by_user_id: number | null;
+  approved_by_name: string | null;
+  snapshot: {
+    days: CashboxMonthDay[];
+    breakdown_in: CashboxMonthTypeRow[];
+    breakdown_out: CashboxMonthTypeRow[];
+    by_method_in: CashboxMonthMethodRow[];
+    by_method_out: CashboxMonthMethodRow[];
+  } | null;
+}
+
+export interface CashboxMonthVariance {
+  total_in: number;
+  total_out: number;
+  net: number;
+  closing_balance: number;
+}
+
+export interface CashboxMonthReport {
+  year: number;
+  month: number;
+  start_date: string;
+  end_date: string;
+  is_current_month: boolean;
+  is_future_month: boolean;
+  can_approve: boolean;
+  approved: boolean;
+  opening_balance: number;
+  total_in: number;
+  total_out: number;
+  net: number;
+  closing_balance: number;
+  cash_in: number;
+  cash_out: number;
+  cash_balance: number;
+  non_cash_in: number;
+  non_cash_out: number;
+  non_cash_balance: number;
+  transaction_count: number;
+  days: CashboxMonthDay[];
+  breakdown_in: CashboxMonthTypeRow[];
+  breakdown_out: CashboxMonthTypeRow[];
+  by_method_in: CashboxMonthMethodRow[];
+  by_method_out: CashboxMonthMethodRow[];
+  closure: CashboxMonthClosure | null;
+  variance: CashboxMonthVariance | null;
+  has_variance: boolean;
+}
+
+export interface CashboxMonthSummary {
+  year: number;
+  month: number;
+  total_in: number;
+  total_out: number;
+  net: number;
+  transaction_count: number;
+  approved: boolean;
+  approved_at: string | null;
+}
+
+export interface CashboxMonthsResponse {
+  months: CashboxMonthSummary[];
+  count: number;
+  first: { year: number; month: number } | null;
+  last: { year: number; month: number } | null;
+  current_year: number;
+  first_data_date: string | null;
+  available_years: number[];
+}
+
 export interface CreateCashTransactionPayload {
   direction: CashDirection;
   amount: number;
@@ -176,4 +282,6 @@ export interface CreateCashTransactionPayload {
   notes?: string;
   reference_no?: string | null;
   recipient_name?: string | null;
+  /** Phase 0: retrying this submit replays the original movement. */
+  idempotency_key?: string;
 }

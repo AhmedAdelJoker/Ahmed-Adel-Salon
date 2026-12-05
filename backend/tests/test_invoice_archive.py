@@ -150,6 +150,7 @@ def test_month_lock_is_separate_from_voided_invoices(client, db_session):
 
     reopened = client.post(
         f"/api/v1/invoices/archive/monthly/{_month_key(-2)}/reopen",
+        json={"reason": "تصحيح موثق"},
         headers=headers,
     )
     assert reopened.status_code == 200, reopened.text
@@ -167,9 +168,10 @@ def test_month_lock_is_separate_from_voided_invoices(client, db_session):
 
     not_locked = client.post(
         f"/api/v1/invoices/archive/monthly/{_month_key(-2)}/reopen",
+        json={"reason": "الشهر مفتوح"},
         headers=headers,
     )
-    assert not_locked.status_code == 400, not_locked.text
+    assert not_locked.status_code == 404, not_locked.text
 
 
 def test_close_month_rejects_drafts_and_leaves_final_invoices_open(client, db_session):

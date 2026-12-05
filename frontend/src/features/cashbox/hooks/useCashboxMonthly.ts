@@ -12,6 +12,13 @@ interface SelectedMonth {
   month: number;
 }
 
+interface UseCashboxMonthlyOptions {
+  /** Controlled month. When provided, the hook no longer owns the selection. */
+  selected?: SelectedMonth;
+  /** Called whenever the user navigates months while controlled. */
+  onSelect?: (month: SelectedMonth) => void;
+}
+
 function currentSalonMonth(): SelectedMonth {
   const [year, month] = salonDayKey(new Date()).split("-").map(Number);
   const now = new Date();
@@ -37,11 +44,16 @@ function isAfter(a: SelectedMonth, b: SelectedMonth): boolean {
  * salon had no movement that month. The report itself is fetched separately:
  * navigating months must not refetch the whole ledger.
  */
-export function useCashboxMonthly() {
+export function useCashboxMonthly(options: UseCashboxMonthlyOptions = {}) {
   const { t } = useTranslation("owner");
   const initial = useMemo(currentSalonMonth, []);
   const [months, setMonths] = useState<CashboxMonthSummary[]>([]);
-  const [selected, setSelected] = useState<SelectedMonth>(initial);
+  const [currentYear, setCurrentYear] = useState(initial.year);
+  const [firstDataDate, setFirstDataDate] = useState<string | null>(null);
+  const [availableYears, setAvailableYears] = useState<number[]>([]);
+  const [ownedSelected, setOwnedSelected] = useState<SelectedMonth>(initial);
+  const selected = options.selected ?? ownedSelected;
+  const setSelected = options.onSelect ?? setOwnedSelected;
   const [report, setReport] = useState<CashboxMonthReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [approving, setApproving] = useState(false);
@@ -49,11 +61,16 @@ export function useCashboxMonthly() {
 
   const fetchMonths = useCallback(async () => {
     try {
-      const data = await cashboxService.getMonths(36);
+      const data = await cashboxService.getMonths();
       setMonths(Array.isArray(data?.months) ? data.months : []);
+      setCurrentYear(Number(data?.current_year) || initial.year);
+      setFirstDataDate(data?.first_data_date ?? null);
+      setAvailableYears(Array.isArray(data?.available_years) ? data.available_years.map(Number) : []);
     } catch {
       // The statement below still works without the strip; do not blank it.
       setMonths([]);
+      setAvailableYears([]);
+      setFirstDataDate(null);
     }
   }, []);
 
@@ -92,8 +109,8 @@ export function useCashboxMonthly() {
     : selectedIndex < months.length - 1;
 
   const selectMonth = useCallback((next: SelectedMonth) => {
-    setSelected((previous) => (sameMonth(previous, next) ? previous : next));
-  }, []);
+    if (!sameMonth(selected, next)) setSelected(next);
+  }, [selected, setSelected]);
 
   const goOlder = useCallback(() => {
     if (selectedIndex > 0) {
@@ -102,9 +119,9 @@ export function useCashboxMonthly() {
       return;
     }
     if (selectedIndex === -1) {
-      setSelected((previous) => shiftMonth(previous.year, previous.month, -1));
+      setSelected(shiftMonth(selected.year, selected.month, -1));
     }
-  }, [months, selectedIndex]);
+  }, [months, selectedIndex, selected.year, selected.month, setSelected]);
 
   const goNewer = useCallback(() => {
     if (selectedIndex >= 0 && selectedIndex < months.length - 1) {
@@ -113,9 +130,9 @@ export function useCashboxMonthly() {
       return;
     }
     if (selectedIndex === -1) {
-      setSelected((previous) => shiftMonth(previous.year, previous.month, 1));
+      setSelected(shiftMonth(selected.year, selected.month, 1));
     }
-  }, [months, selectedIndex]);
+  }, [months, selectedIndex, selected.year, selected.month, setSelected]);
 
   const refresh = useCallback(async () => {
     await Promise.all([fetchMonths(), fetchReport()]);
@@ -151,6 +168,9 @@ export function useCashboxMonthly() {
 
   return {
     months,
+    currentYear,
+    firstDataDate,
+    availableYears,
     selected,
     selectedKey: monthKey(selected.year, selected.month),
     report,

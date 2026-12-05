@@ -64,6 +64,11 @@ export default defineConfig({
     tailwindcss(),
     checker({
       typescript: true,
+      // No overlay: this dev server also runs on the salon floor machine,
+      // where a full-screen checker overlay blocks every click (including
+      // login) whenever a transient TS error exists. Errors still surface
+      // in the console and the `tsc` gate guards commits/CI.
+      overlay: false,
       // ESLint checker disabled: vite-plugin-checker@0.7 passes removed
       // ESLint v9 options (extensions, useEslintrc...) and crashes dev server.
       // Run lint separately via `npm run lint`.

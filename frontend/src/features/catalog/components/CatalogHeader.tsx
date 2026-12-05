@@ -1,8 +1,10 @@
-/** Catalog CatalogHeader — unified with Settings tabs. */
-import { Plus, RefreshCw, Search, XCircle, Zap } from "lucide-react";
+/** Catalog toolbar — unified with the Settings tabs, fully translated. */
+import { Plus, RefreshCw, Search, XCircle } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import SecondarySwitcher from "@/components/shared/SecondarySwitcher";
 import { PageHeader } from "@/components/shared/PremiumUI";
 import { cn } from "@/lib/core/utils";
 import { TABS } from "@/features/catalog/constants";
@@ -26,117 +28,100 @@ export default function CatalogHeader({
   onRefresh: () => void;
   onCreate: () => void;
 }) {
+  const { t } = useTranslation("owner");
+
+  const createLabel =
+    activeTab === "services"
+      ? t("catalog.header.createService")
+      : activeTab === "categories"
+        ? t("catalog.header.createCategory")
+        : t("catalog.header.createOffer");
   const searchPlaceholder =
     activeTab === "services"
-      ? "ابحث عن خدمة أو تصنيف..."
+      ? t("catalog.header.searchService")
       : activeTab === "categories"
-        ? "ابحث عن تصنيف..."
-        : "ابحث عن عرض أو خدمة مشمولة...";
+        ? t("catalog.header.searchCategory")
+        : t("catalog.header.searchOffer");
+
   return (
     <div className="flex flex-col gap-4">
       {!hideHeader && (
         <PageHeader
-          title="إدارة الخدمات"
-          subtitle="إدارة الخدمات، التصنيفات، العروض، وربط استهلاك المنتجات من مساحة تشغيلية واحدة."
-          badge="كتالوج العمليات"
-          icon={Zap}
+          title={t("catalog.header.title")}
+          subtitle={t("catalog.header.subtitle")}
+          icon={TABS[0].icon}
           actions={
             <Button onClick={onCreate} className="h-11 px-8 shadow-accent">
-              {activeTab === "services"
-                ? "إضافة خدمة"
-                : activeTab === "categories"
-                  ? "إضافة تصنيف"
-                  : "إضافة عرض"}{" "}
-              <Plus className="me-2" size={18} />
+              {createLabel}
+              <Plus className="me-2" size={18} aria-hidden="true" />
             </Button>
           }
         />
       )}
 
-      {/* Tabs — neutral like Settings/WorkingHours */}
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-4">
-          <div
-            className="flex gap-1.5 p-1.5 bg-sunken rounded-2xl border border-line w-fit"
-            role="tablist"
-            aria-label="أقسام الكتالوج"
-          >
-            {TABS.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => onTabChange(tab.key)}
-                  className={cn(
-                    "flex items-center gap-2 px-5 py-2.5 rounded-xl text-[11px] font-black transition-all",
-                    isActive
-                      ? "bg-raised text-content shadow-sm border border-line"
-                      : "text-content-secondary hover:text-content",
-                  )}
-                >
-                  <Icon size={14} className={isActive ? tab.color : "text-content-secondary"} />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+      {/* One full-width toolbar: tabs, search, refresh, primary action. */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SecondarySwitcher
+            tabs={TABS.map((tab) => ({
+              id: tab.key,
+              label: t(`catalog.header.tab${tab.key.charAt(0).toUpperCase()}${tab.key.slice(1)}`),
+              icon: tab.icon,
+            }))}
+            value={activeTab}
+            onChange={onTabChange}
+            label={t("catalog.header.tabsLabel")}
+            disabled={false}
+          />
 
-          <div className="hidden lg:flex items-center gap-4 shrink-0">
-            <div className="h-1 w-12 rounded-full bg-border/40" />
-            <Badge
-              variant="outline"
-              className="h-9 rounded-xl px-4 font-black tracking-widest text-[9px] bg-raised/50"
-            >
-              كتالوج العمليات النشط
-            </Badge>
-          </div>
+          <Badge
+            variant="outline"
+            className="hidden h-9 rounded-xl px-4 text-[9px] font-black tracking-widest bg-raised/50 md:inline-flex"
+          >
+            {t("catalog.header.activeCatalog")}
+          </Badge>
         </div>
 
-        {/* Toolbar: Search + refresh (create lives in PageHeader when visible) */}
-        <div className="flex flex-col lg:flex-row items-center gap-3">
-          <div className="relative flex-1 w-full group">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="relative w-full flex-1 group">
             <Search
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-content-secondary group-focus-within:text-accent transition-colors"
+              className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-content-secondary transition-colors group-focus-within:text-accent"
               size={16}
+              aria-hidden="true"
             />
             <Input
               value={searchTerm}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={searchPlaceholder}
-              className="h-11 w-full pe-12 rounded-xl border-line/60 bg-raised text-sm font-bold focus:bg-raised transition-all"
+              aria-label={searchPlaceholder}
+              className="h-11 w-full rounded-xl border-line/60 bg-raised pe-12 text-sm font-bold focus:bg-raised transition-all"
             />
             {searchTerm && (
               <button
+                type="button"
                 onClick={() => onSearchChange("")}
-                className="absolute left-4 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full bg-sunken flex items-center justify-center text-content-secondary hover:text-content transition-colors"
-                aria-label="مسح البحث"
+                className="absolute start-4 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-sunken text-content-secondary transition-colors hover:text-content"
+                aria-label={t("catalog.header.clearSearch")}
               >
-                <XCircle size={14} />
+                <XCircle size={14} aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2 w-full lg:w-auto">
+          <div className="flex w-full items-center gap-2 lg:w-auto">
             <Button
               variant="outline"
               onClick={() => onRefresh()}
               disabled={refreshing}
-              className="h-11 flex-1 lg:flex-initial rounded-xl border-line/60 bg-raised px-6 font-black text-xs hover:bg-sunken"
+              className="h-11 flex-1 rounded-xl border-line/60 bg-raised px-6 text-xs font-black hover:bg-sunken lg:flex-initial"
             >
-              <RefreshCw size={15} className={cn("ms-2", refreshing && "animate-spin")} />
-              تحديث
+              <RefreshCw size={15} className={cn("ms-2", refreshing && "animate-spin")} aria-hidden="true" />
+              {t("catalog.header.refresh")}
             </Button>
             {hideHeader && (
-              <Button onClick={onCreate} className="h-11 flex-1 lg:flex-initial rounded-xl px-6 font-black text-xs shadow-sm">
-                <Plus size={16} className="ms-2" />
-                {activeTab === "services"
-                  ? "إضافة خدمة"
-                  : activeTab === "categories"
-                    ? "إضافة تصنيف"
-                    : "إضافة عرض"}
+              <Button onClick={onCreate} className="h-11 flex-1 rounded-xl px-6 text-xs font-black shadow-sm lg:flex-initial">
+                <Plus size={16} className="ms-2" aria-hidden="true" />
+                {createLabel}
               </Button>
             )}
           </div>

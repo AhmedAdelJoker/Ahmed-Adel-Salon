@@ -14,6 +14,7 @@ import calendar
 import datetime as dt
 import itertools
 
+from app.core.clock import salon_now
 from app.models.employee import Employee
 from tests.helpers import auth_headers, make_user
 
@@ -21,10 +22,16 @@ _PHONES = itertools.count(11_000_000)
 
 
 def _create_employee(db_session, full_name: str) -> Employee:
+    # The employee's own schedule decides whether today is a working day, and
+    # the default schedule is "every day except Friday". Pinning the day makes
+    # this contract test independent of the weekday it happens to run on:
+    # without it, the whole file failed every Friday while passing the rest of
+    # the week.
     emp = Employee(
         full_name=full_name,
         phone_primary=str(next(_PHONES)),
         is_active=True,
+        work_days_json=[salon_now().date().weekday()],
     )
     db_session.add(emp)
     db_session.commit()

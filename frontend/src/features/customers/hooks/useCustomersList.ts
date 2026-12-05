@@ -7,6 +7,7 @@
  * held in memory. System-wide KPIs come from `GET /customers/stats`.
  */
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { loadErrorMessage } from "@/lib/core/asyncError";
 import api from "@/services/api";
@@ -67,16 +68,31 @@ function readStats(res: unknown): CustomerStats {
   };
 }
 
+const FILTER_BY_SEGMENT: Record<string, string> = {
+  all: "الكل",
+  vip: "VIP",
+  regular: "منتظم",
+  new: "جديد",
+};
+
 export function useCustomersList() {
   const { t } = useTranslation("customers");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [activeFilter, setActiveFilterState] = useState("الكل");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchTerm, setSearchTerm] = useState(() => searchParams.get("q") ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState(
+    () => searchParams.get("q") ?? "",
+  );
+  const [activeFilter, setActiveFilterState] = useState(
+    () => FILTER_BY_SEGMENT[searchParams.get("segment") ?? ""] ?? "الكل",
+  );
   const [viewMode, setViewMode] = useState("cards"); // 'cards' or 'table'
 
   const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(() => {
+    const page = Number(searchParams.get("page"));
+    return Number.isInteger(page) && page > 0 ? page : 1;
+  });
   /** Filtered total for the current query (drives pagination). */
   const [totalCount, setTotalCount] = useState(0);
   const [stats, setStats] = useState<CustomerStats>(EMPTY_CUSTOMER_STATS);
@@ -102,6 +118,19 @@ export function useCustomersList() {
     }, 450);
     return () => clearTimeout(timer);
   }, [searchTerm]);
+
+  // Persist search/filter/page in the URL (segment stored in its English
+  // API form; the Arabic label remains an internal UI value).
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (debouncedSearch.trim()) next.set("q", debouncedSearch.trim());
+    const segment = SEGMENT_BY_FILTER[activeFilter] ?? "all";
+    if (segment !== "all") next.set("segment", segment);
+    if (currentPage > 1) next.set("page", String(currentPage));
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [debouncedSearch, activeFilter, currentPage, searchParams, setSearchParams]);
 
   const changeFilter = useCallback((filter: string) => {
     setActiveFilterState(filter);

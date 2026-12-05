@@ -62,6 +62,7 @@ class OfferRead(BaseModel):
     end_date: Optional[date] = None
     is_public: bool
     is_active: bool
+    is_archived: bool = False
     created_at: datetime
     services: list[OfferServiceRead] = []
     offer_products: list[OfferProductRead] = []

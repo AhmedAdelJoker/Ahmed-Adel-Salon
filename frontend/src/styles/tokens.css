@@ -375,7 +375,7 @@
   --action-primary: var(--accent-500);
   --action-primary-hover: var(--accent-400);
   --action-primary-active: var(--accent-300);
-  --action-primary-content: #ffffff;
+  --action-primary-content: #000000;
   --action-secondary: var(--surface-raised);
   --action-secondary-hover: var(--surface-hover);
   --action-secondary-content: var(--content-primary);
@@ -469,7 +469,7 @@
   /* Motion */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-spring: cubic-bezier(0.19, 1, 0.22, 1);
   --duration-fast: 120ms;
   --duration-base: 200ms;
   --duration-slow: 320ms;

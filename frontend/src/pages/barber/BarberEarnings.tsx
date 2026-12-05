@@ -15,7 +15,6 @@ import {
   TrendingUp,
   Wallet,
   CreditCard,
-  FileText,
   Download,
   RefreshCw,
   PieChart as PieIcon,
@@ -27,6 +26,8 @@ import {
   PremiumCard,
 } from "@/components/shared/PremiumUI";
 import { cn, formatCurrency } from "@/lib/core/utils";
+import { Money } from "@/components/shared/Money";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import {
   BarChart,
   Bar,
@@ -51,9 +52,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableCard } from "@/components/shared/TableCard";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
+import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 
 const BarberEarnings = () => {
   const { locale } = useAppLocale();
+  const compactTick = new Intl.NumberFormat(locale, {
+    notation: "compact",
+    maximumFractionDigits: 0,
+  });
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("overview");
   const [earnings, setEarnings] = useState({
@@ -74,6 +82,10 @@ const BarberEarnings = () => {
    
   const [commissions, setCommissions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const { pageRows: commissionRows, page, setPage, total } = usePagedRows(
+    commissions,
+    TABLE_PAGE_SIZE,
+  );
   const [selectedPeriod, setSelectedPeriod] = useState("month");
    
   const [chartData, setChartData] = useState<any[]>([]);
@@ -264,7 +276,7 @@ const BarberEarnings = () => {
                         className="opacity-10"
                       />
                       <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                      <YAxis tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} tickFormatter={(value) => compactTick.format(Number(value) || 0)} />
                       <Tooltip
                         formatter={(v) => [formatCurrency(v), "إيرادات"]}
                         labelFormatter={(v) =>
@@ -335,7 +347,7 @@ const BarberEarnings = () => {
                           <Cell key={i} fill={e.color} />
                         ))}
                       </Pie>
-                      <Tooltip />
+                      <Tooltip formatter={(value) => formatCurrency(value)} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
@@ -377,12 +389,28 @@ const BarberEarnings = () => {
 
           {/* Commissions Tab */}
           <TabsContent value="commissions" className="space-y-4">
-            <div className="rounded-2xl border border-line bg-raised shadow-soft overflow-hidden">
-              <div className="p-4 border-b border-line flex items-center justify-between">
-                <h3 className="text-sm font-black text-content">
-                  تفاصيل العمولات
-                </h3>
-              </div>
+            <TableCard
+              title="تفاصيل العمولات"
+              count={commissions.length}
+              loading={loading}
+              empty={!loading && commissions.length === 0}
+              emptyTitle="لا توجد عمولات"
+              footer={
+                total > TABLE_PAGE_SIZE ? (
+                  <Pagination
+                    paginator={createPaginationState({
+                      page,
+                      size: TABLE_PAGE_SIZE,
+                      total,
+                    })}
+                    onPageChange={setPage}
+                    showSizeChanger={false}
+                    locale={String(locale).startsWith("ar") ? "ar" : "en"}
+                  />
+                ) : undefined
+              }
+            >
+              {!loading && commissions.length > 0 && (
               <div className="overflow-x-auto">
                 <Table className="min-w-[700px]">
                   <TableHeader>
@@ -408,65 +436,40 @@ const BarberEarnings = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {loading ? (
-                      [...Array(5)].map((_, i) => (
-                        <TableRow key={i}>
-                          <TableCell
-                            colSpan={6}
-                            className="h-12 animate-pulse"
-                          />
-                        </TableRow>
-                      ))
-                    ) : commissions.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={6} className="py-8 text-center">
-                          <FileText
-                            size={32}
-                            className="mx-auto mb-2 text-content-secondary"
-                          />
-                          <p className="text-xs font-bold text-content-secondary">
-                            لا توجد عمولات
-                          </p>
+                    {commissionRows.map((c, i) => (
+                      <TableRow key={i}>
+                        <TableCell className="text-[10px] font-bold text-content-secondary">
+                          {new Date(c.date).toLocaleDateString(locale)}
+                        </TableCell>
+                        <TableCell className="font-black text-content">
+                          {c.customer_name}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className="h-5 text-[8px] font-black"
+                          >
+                            {c.service_name}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-accent font-black">
+                          <Money value={Number(c.amount) || 0} signed />
+                        </TableCell>
+                        <TableCell className="text-success font-black">
+                          <Money value={Number(c.commission) || 0} signed />
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge tone={c.voided ? "danger" : "success"}>
+                            {c.voided ? "ملغاة" : "مدفوع"}
+                          </StatusBadge>
                         </TableCell>
                       </TableRow>
-                    ) : (
-                      commissions.map((c, i) => (
-                        <TableRow key={i}>
-                          <TableCell className="text-[10px] font-bold text-content-secondary">
-                            {new Date(c.date).toLocaleDateString(locale)}
-                          </TableCell>
-                          <TableCell className="font-black text-content">
-                            {c.customer_name}
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant="outline"
-                              className="h-5 text-[8px] font-black"
-                            >
-                              {c.service_name}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-accent font-black">
-                            {formatCurrency(c.amount)}
-                          </TableCell>
-                          <TableCell className="text-success font-black">
-                            {formatCurrency(c.commission)}
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={c.voided ? "danger" : "success"}
-                              className="h-5 text-[9px] font-black"
-                            >
-                              {c.voided ? "ملغاة" : "مدفوع"}
-                            </Badge>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
+                    ))}
                   </TableBody>
                 </Table>
               </div>
-            </div>
+              )}
+            </TableCard>
           </TabsContent>
 
           {/* Chart Tab */}
@@ -484,7 +487,7 @@ const BarberEarnings = () => {
                         className="opacity-10"
                       />
                       <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                      <YAxis tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} tickFormatter={(value) => compactTick.format(Number(value) || 0)} />
                       <Tooltip
                         formatter={(v) => [formatCurrency(v), "إيرادات"]}
                       />
@@ -509,7 +512,7 @@ const BarberEarnings = () => {
                         className="opacity-10"
                       />
                       <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                      <YAxis tick={{ fontSize: 10 }} />
+                      <YAxis tick={{ fontSize: 10 }} tickFormatter={(value) => compactTick.format(Number(value) || 0)} />
                       <Tooltip
                         formatter={(v) => [formatCurrency(v), "إيرادات"]}
                       />

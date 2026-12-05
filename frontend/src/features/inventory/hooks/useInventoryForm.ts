@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import i18n from "@/i18n";
 import api from "@/services/api";
+import { normalizeListResponse } from "@/services/apiAdapter";
 import { validateImageSize } from "@/lib/media/upload";
 import {
   DEFAULT_FORM,
@@ -12,6 +14,12 @@ import {
 
 const ft = (key: string, fallback: string) =>
   i18n.t(`owner:inventory.form.${key}`, { defaultValue: fallback });
+
+/** How many movements one request asks for. */
+const LOG_PAGE_SIZE = 200;
+
+/** Hard stop: the modal never walks an unbounded history. */
+const MAX_LOG_ROWS = 1000;
 
  
 export type InventoryProductAny = Record<string, any>;
@@ -67,6 +75,7 @@ export function useInventoryForm(options: {
     ...DEFAULT_STOCK_FORM,
   });
   const [historyLogs, setHistoryLogs] = useState<InventoryProductAny[]>([]);
+  const [historyTotal, setHistoryTotal] = useState<number | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [productImage, setProductImage] = useState<string | null>(null);
@@ -80,13 +89,18 @@ export function useInventoryForm(options: {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // The unit labels are translated, so they have to be re-resolved when the
+  // interface language changes -- otherwise a product keeps the unit wording
+  // of the language the app started in.
+  const { i18n: i18nInstance } = useTranslation("owner");
+
   const selectedUnit = useMemo(
     () => getUnitMeta(formData.unit),
-    [formData.unit],
+    [formData.unit, i18nInstance.language],
   );
   const stockUnit = useMemo(
     () => getUnitMeta(editingProduct?.unit),
-    [editingProduct?.unit],
+    [editingProduct?.unit, i18nInstance.language],
   );
 
   function openCreate() {
@@ -131,13 +145,37 @@ export function useInventoryForm(options: {
     setIsViewOpen(true);
   }
 
+  /**
+   * The movement history of one product.
+   *
+   * The endpoint answers with at most one page of rows, so the history is
+   * walked page by page (up to a hard cap) instead of showing the first 100
+   * movements as if they were all of them. Whatever is still left over is
+   * reported to the user by the modal -- a truncated history that looks
+   * complete is how an audit trail lies.
+   */
   async function openHistory(product: InventoryProductAny) {
     setEditingProduct(product);
     setHistoryLoading(true);
+    setHistoryTotal(null);
     setIsHistoryModalOpen(true);
     try {
-      const res = await api.get(`/products/${product.id}/logs`);
-      setHistoryLogs(res.data || []);
+      const collected: InventoryProductAny[] = [];
+      let total = 0;
+      let page = 1;
+      while (page <= Math.ceil(MAX_LOG_ROWS / LOG_PAGE_SIZE)) {
+        const res = await api.get(`/products/${product.id}/logs`, {
+          params: { page, page_size: LOG_PAGE_SIZE },
+        });
+        const { items, total: serverTotal } = normalizeListResponse(res);
+        const rows = Array.isArray(items) ? items : [];
+        total = Number(serverTotal ?? rows.length);
+        collected.push(...rows);
+        if (!rows.length || collected.length >= total) break;
+        page += 1;
+      }
+      setHistoryLogs(collected);
+      setHistoryTotal(total);
     } catch (err) {
       toast.error(ft("historyLoadFailed","فشل تحميل سجل الحركات"));
     } finally {
@@ -269,11 +307,30 @@ export function useInventoryForm(options: {
     }
   };
 
+  /**
+   * Write the sell price the owner typed.
+   *
+   * The value that gets saved is the value that was entered. An empty field is
+   * NOT a zero: `Number("")` is `0`, and sending that wiped the sell price of
+   * the product the moment "update price" was clicked. A blank or broken
+   * field is refused instead, and the product keeps the price it had.
+   */
   const handleUpdateSellPrice = async () => {
+    const productId = Number(editingProduct?.id);
+    const entered = String(newSellPrice ?? "").trim();
+    const parsed = Number(entered);
+    if (!entered || !Number.isFinite(parsed) || parsed < 0) {
+      toast.error(ft("sellPriceInvalid","أدخل سعر بيع صحيح"));
+      return;
+    }
+    if (!productId) {
+      toast.error(ft("sellPriceFailed","فشل تحديث سعر البيع"));
+      return;
+    }
     try {
       setSaving(true);
-      await api.patch(`/products/${editingProduct?.id}/update-prices`, null, {
-        params: { sell_price: Number(newSellPrice) },
+      await api.patch(`/products/${productId}/update-prices`, null, {
+        params: { sell_price: parsed },
       });
       toast.success(ft("sellPriceUpdated","تم تحديث سعر البيع"));
       setShowPriceAlert(false);
@@ -300,6 +357,7 @@ export function useInventoryForm(options: {
     stockFormData,
     setStockFormData,
     historyLogs,
+    historyTotal,
     historyLoading,
     uploading,
     productImage,

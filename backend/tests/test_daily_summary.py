@@ -1,11 +1,19 @@
-from datetime import date, datetime, time, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
+from threading import Barrier
 
-from sqlalchemy import create_engine, inspect
+import pytest
+from sqlalchemy import create_engine, event, inspect
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import sessionmaker
 
 from app.core.clock import salon_now
 from app.core.invoice_totals import recompute_invoice_totals
 from app.db.base_class import Base
+from app.models.activity_log import ActivityLog
+from app.models.cash_settlement_audit import CashSettlementAudit
+from app.models.cash_transaction import CashTransaction
 from app.models.customer import Customer
 from app.models.expense import Expense
 from app.models.invoice import Invoice
@@ -86,6 +94,69 @@ def _seed_shift(db_session, user_id, status="open"):
     db_session.commit()
     db_session.refresh(shift)
     return shift
+
+
+def _seed_closed_shift(
+    db_session,
+    user_id,
+    *,
+    expected=500,
+    actual=None,
+    opened_hour=9,
+    closed_hour=20,
+):
+    shift = PosShift(
+        user_id=user_id,
+        status="closed",
+        opened_at=_salon_today_at(opened_hour),
+        closed_at=_salon_today_at(closed_hour),
+        opening_cash=Decimal("200"),
+        expected_closing_cash=Decimal(str(expected)),
+        actual_closing_cash=Decimal(str(actual)) if actual is not None else None,
+        total_sales=Decimal("300"),
+        invoice_count=1,
+    )
+    db_session.add(shift)
+    db_session.commit()
+    db_session.refresh(shift)
+    return shift
+
+
+def _financial_state(db_session, shift_id):
+    """Fresh, comparable shift/ledger state for no-mutation assertions."""
+    db_session.expire_all()
+    shift = tuple(
+        db_session.query(
+            PosShift.status,
+            PosShift.opened_at,
+            PosShift.closed_at,
+            PosShift.opening_cash,
+            PosShift.expected_closing_cash,
+            PosShift.actual_closing_cash,
+            PosShift.total_sales,
+            PosShift.invoice_count,
+            PosShift.discount_total,
+        )
+        .filter(PosShift.id == shift_id)
+        .one()
+    )
+    transactions = tuple(
+        db_session.query(
+            CashTransaction.id,
+            CashTransaction.direction,
+            CashTransaction.type,
+            CashTransaction.amount,
+            CashTransaction.payment_method,
+            CashTransaction.reference_type,
+            CashTransaction.reference_id,
+            CashTransaction.reference_no,
+            CashTransaction.transaction_date,
+            CashTransaction.is_voided,
+        )
+        .order_by(CashTransaction.id)
+        .all()
+    )
+    return shift, transactions
 
 
 def _seed_expense(db_session, amount, description="قرطاسية", status="approved"):
@@ -553,8 +624,78 @@ def test_cash_settlement_shows_expected_vs_actual(client, db_session):
     assert float(row["actual_closing_cash"]) == 480
     assert float(row["variance"]) == 20
     assert row["is_settled"] is False
-    assert body["summary"]["shortage_count"] == 1
-    assert float(body["summary"]["total_variance"]) == 20
+    # This fixture predates settlement audits: a counted row is pending, not
+    # not_counted, and must be visible as a legacy settlement.
+    assert row["approval_status"] == "pending"
+    assert row["settlement_audit"] is None
+    assert row["approval_audit"] is None
+    assert body["can_settle"] is True
+    assert body["can_approve"] is True
+    summary = body["summary"]
+    assert summary["shortage_count"] == 1
+    assert summary["approved_count"] == 0
+    assert summary["pending_approval_count"] == 1
+    assert summary["legacy_settlement_count"] == 1
+    assert float(summary["total_variance"]) == 20
+
+
+def test_cash_settlement_archive_aggregates_days(client, db_session):
+    """Archive endpoint: one light row per day with counts and totals."""
+    from app.models.user import User
+
+    headers = _owner_headers(client, db_session)
+    owner = db_session.query(User).filter(User.username == "owner1").first()
+    db_session.add_all(
+        [
+            PosShift(
+                user_id=owner.id,
+                status="closed",
+                opened_at=_salon_today_at(9),
+                closed_at=_salon_today_at(18),
+                opening_cash=Decimal("100"),
+                expected_closing_cash=Decimal("300"),
+                actual_closing_cash=Decimal("300"),
+                total_sales=Decimal("200"),
+                invoice_count=1,
+            ),
+            PosShift(
+                user_id=owner.id,
+                status="closed",
+                opened_at=_salon_today_at(10),
+                closed_at=_salon_today_at(20),
+                opening_cash=Decimal("200"),
+                expected_closing_cash=Decimal("500"),
+                actual_closing_cash=Decimal("480"),
+                total_sales=Decimal("300"),
+                invoice_count=1,
+            ),
+        ]
+    )
+    db_session.commit()
+
+    resp = client.get(
+        "/api/v1/pos-shifts/cash-settlement/archive",
+        params={
+            "start_date": SALON_TODAY.isoformat(),
+            "end_date": SALON_TODAY.isoformat(),
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["start_date"] == SALON_TODAY.isoformat()
+    assert body["end_date"] == SALON_TODAY.isoformat()
+    assert len(body["days"]) == 1
+    row = body["days"][0]
+    assert row["date"] == SALON_TODAY.isoformat()
+    assert row["shift_count"] == 2
+    assert row["counted_count"] == 2
+    assert row["shortage_count"] == 1
+    assert row["overage_count"] == 0
+    assert row["status"] == "shortage"
+    assert float(row["expected_total"]) == 800
+    assert float(row["actual_total"]) == 780
+    assert float(row["variance_total"]) == 20
 
 
 def test_settle_shift_books_correction(client, db_session):
@@ -571,7 +712,7 @@ def test_settle_shift_books_correction(client, db_session):
         closed_at=_salon_today_at(20),
         opening_cash=Decimal("200"),
         expected_closing_cash=Decimal("500"),
-        actual_closing_cash=Decimal("400"),
+        actual_closing_cash=None,
         total_sales=Decimal("300"),
         invoice_count=1,
     )
@@ -590,6 +731,12 @@ def test_settle_shift_books_correction(client, db_session):
     assert float(result["variance"]) == 0
     assert result["is_settled"] is True
     assert result["correction_transaction_id"] is None
+    assert result["approval_status"] == "pending"
+    assert result["settlement_audit"]["action"] == "settled"
+    assert result["settlement_audit"]["created_by_user_id"] == owner.id
+    assert result["settlement_audit"]["created_by_username"] == "owner1"
+    assert result["settlement_audit"]["note"] == "ied test"
+    assert result["settlement_audit"]["created_at"]
 
     # Settlement endpoint now shows settled with zero variance.
     resp = client.get(
@@ -600,7 +747,13 @@ def test_settle_shift_books_correction(client, db_session):
     body = resp.json()
     assert body["shifts"][0]["is_settled"] is True
     assert float(body["shifts"][0]["variance"]) == 0
+    assert body["shifts"][0]["approval_status"] == "pending"
+    assert body["shifts"][0]["settlement_audit"]["action"] == "settled"
+    assert body["shifts"][0]["approval_audit"] is None
     assert body["summary"]["shortage_count"] == 0
+    assert body["summary"]["approved_count"] == 0
+    assert body["summary"]["pending_approval_count"] == 1
+    assert body["summary"]["legacy_settlement_count"] == 0
 
 
 def test_settle_shift_books_correction_on_variance(client, db_session):
@@ -617,7 +770,7 @@ def test_settle_shift_books_correction_on_variance(client, db_session):
         closed_at=_salon_today_at(20),
         opening_cash=Decimal("200"),
         expected_closing_cash=Decimal("500"),
-        actual_closing_cash=Decimal("400"),
+        actual_closing_cash=None,
         total_sales=Decimal("300"),
         invoice_count=1,
     )
@@ -636,6 +789,13 @@ def test_settle_shift_books_correction_on_variance(client, db_session):
     assert float(result["variance"]) == 100
     assert result["is_settled"] is False
     assert result["correction_transaction_id"] is not None
+    assert result["approval_status"] == "pending"
+    assert result["settlement_audit"]["action"] == "settled"
+    assert result["settlement_audit"]["note"] == "shortage"
+    assert (
+        result["settlement_audit"]["correction_transaction_id"]
+        == result["correction_transaction_id"]
+    )
 
     db_session.refresh(shift)
     assert shift.actual_closing_cash == Decimal("400")
@@ -648,3 +808,715 @@ def test_settle_shift_books_correction_on_variance(client, db_session):
     assert float(corr[0].amount) == 100
     assert corr[0].direction == "out"
     assert corr[0].type == "settlement_correction"
+    assert corr[0].transaction_date == shift.closed_at
+
+    report = client.get(
+        "/api/v1/pos-shifts/cash-settlement",
+        params={"date_str": SALON_TODAY.isoformat()},
+        headers=headers,
+    ).json()
+    assert float(report["summary"]["total_out"]) == 100
+    assert any(m["type"] == "settlement_correction" for m in report["shifts"][0]["movements"])
+    assert report["summary"]["approved_count"] == 0
+    assert report["summary"]["pending_approval_count"] == 1
+    assert report["summary"]["legacy_settlement_count"] == 0
+
+    duplicate = client.post(
+        f"/api/v1/pos-shifts/{shift_id}/settle",
+        json={"counted_cash": 500},
+        headers=headers,
+    )
+    assert duplicate.status_code == 409, duplicate.text
+    db_session.refresh(shift)
+    assert shift.actual_closing_cash == Decimal("400")
+    assert len(
+        db_session.query(CashTransaction)
+        .filter(CashTransaction.reference_id == shift_id, CashTransaction.reference_type == "pos_shift")
+        .all()
+    ) == 1
+    assert db_session.query(CashSettlementAudit).filter_by(
+        shift_id=shift_id, action="settled"
+    ).count() == 1
+    assert db_session.query(ActivityLog).filter_by(
+        action="cash_settlement_recorded", entity_id=str(shift_id)
+    ).count() == 1
+
+
+def test_settle_shift_rejects_negative_count(client, db_session):
+    from app.models.user import User
+
+    headers = _owner_headers(client, db_session)
+    owner = db_session.query(User).filter(User.username == "owner1").first()
+    shift = PosShift(
+        user_id=owner.id,
+        status="closed",
+        opened_at=_salon_today_at(9),
+        closed_at=_salon_today_at(20),
+        opening_cash=Decimal("200"),
+        expected_closing_cash=Decimal("500"),
+    )
+    db_session.add(shift)
+    db_session.commit()
+
+    response = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": -1},
+        headers=headers,
+    )
+    assert response.status_code == 422, response.text
+    db_session.refresh(shift)
+    assert shift.actual_closing_cash is None
+
+
+def test_settle_shift_rejects_non_finite_count(client, db_session):
+    from app.models.user import User
+
+    headers = _owner_headers(client, db_session)
+    owner = db_session.query(User).filter(User.username == "owner1").first()
+    shift = PosShift(
+        user_id=owner.id,
+        status="closed",
+        opened_at=_salon_today_at(9),
+        closed_at=_salon_today_at(20),
+        opening_cash=Decimal("200"),
+        expected_closing_cash=Decimal("500"),
+    )
+    db_session.add(shift)
+    db_session.commit()
+
+    response = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": "NaN"},
+        headers=headers,
+    )
+    assert response.status_code == 422, response.text
+    db_session.refresh(shift)
+    assert shift.actual_closing_cash is None
+
+
+@pytest.mark.parametrize("counted_cash", ["499.999", "10000000000"])
+def test_settle_shift_rejects_excess_precision_and_range(
+    client, db_session, counted_cash
+):
+    owner = make_user(db_session, username=f"decimal_owner_{counted_cash}", role="owner")
+    shift = _seed_closed_shift(db_session, owner.id)
+    headers = auth_headers(client, username=f"decimal_owner_{counted_cash}")
+
+    response = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": counted_cash},
+        headers=headers,
+    )
+
+    assert response.status_code == 422, response.text
+    db_session.refresh(shift)
+    assert shift.actual_closing_cash is None
+    assert db_session.query(CashSettlementAudit).count() == 0
+    assert db_session.query(CashTransaction).count() == 0
+
+
+def test_cash_settlement_totals_include_only_cash_movements(client, db_session):
+    owner = make_user(db_session, username="cash_methods_owner", role="owner")
+    headers = auth_headers(client, username="cash_methods_owner")
+    shift = _seed_closed_shift(db_session, owner.id, actual=500)
+    rows = [
+        ("in", "100", "cash", False),
+        ("in", "50", None, False),
+        ("in", "200", "card", False),
+        ("out", "30", "wallet", False),
+        ("out", "40", "CASH", False),
+        ("in", "999", "cash", True),
+    ]
+    for index, (direction, amount, method, voided) in enumerate(rows):
+        db_session.add(
+            CashTransaction(
+                transaction_no=f"METHOD-{shift.id}-{index}",
+                direction=direction,
+                type="invoice_payment" if direction == "in" else "expense_payment",
+                amount=Decimal(amount),
+                payment_method=method,
+                transaction_date=_salon_today_at(12),
+                is_voided=voided,
+            )
+        )
+    db_session.commit()
+    null_method = (
+        db_session.query(CashTransaction)
+        .filter_by(transaction_no=f"METHOD-{shift.id}-1")
+        .one()
+    )
+    null_method.payment_method = None
+    db_session.commit()
+
+    report = client.get(
+        "/api/v1/pos-shifts/cash-settlement",
+        params={"date_str": SALON_TODAY.isoformat()},
+        headers=headers,
+    ).json()
+    row = report["shifts"][0]
+    assert Decimal(row["cash_in_total"]) == Decimal("150")
+    assert Decimal(row["cash_out_total"]) == Decimal("40")
+    assert Decimal(row["net_cash_flow"]) == Decimal("110")
+    assert len(row["movements"]) == 5
+    assert {movement["payment_method"] for movement in row["movements"]} == {
+        "cash",
+        "CASH",
+        None,
+        "card",
+        "wallet",
+    }
+    assert Decimal(report["summary"]["total_in"]) == Decimal("150")
+    assert Decimal(report["summary"]["total_out"]) == Decimal("40")
+
+    daily = client.get(
+        "/api/v1/pos-shifts/daily-summary",
+        params={"date_str": SALON_TODAY.isoformat()},
+        headers=headers,
+    ).json()["summary"]
+    assert Decimal(daily["cash_in_total"]) == Decimal("150")
+    assert Decimal(daily["cash_out_total"]) == Decimal("40")
+    assert Decimal(daily["net_cash_flow"]) == Decimal("110")
+
+
+def test_settlement_audit_captures_actor_time_note_and_correction(client, db_session):
+    owner = make_user(db_session, username="audit_owner", role="owner")
+    owner.full_name = "Audit Owner"
+    db_session.commit()
+    shift = _seed_closed_shift(db_session, owner.id)
+    headers = auth_headers(client, username="audit_owner")
+    before = datetime.now(timezone.utc).replace(microsecond=0, tzinfo=None)
+
+    response = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": 400, "settlement_note": "  drawer short after refund  "},
+        headers=headers,
+    )
+    after = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(seconds=1)
+    assert response.status_code == 200, response.text
+    result = response.json()
+
+    audit = (
+        db_session.query(CashSettlementAudit)
+        .filter_by(shift_id=shift.id, action="settled")
+        .one()
+    )
+    assert audit.created_by_user_id == owner.id
+    assert audit.created_by.username == "audit_owner"
+    assert audit.created_by.full_name == "Audit Owner"
+    assert before <= audit.created_at <= after
+    assert audit.note == "drawer short after refund"
+    assert audit.expected_closing_cash == Decimal("500")
+    assert audit.actual_closing_cash == Decimal("400")
+    assert audit.variance == Decimal("100")
+    assert audit.correction_transaction_id == result["correction_transaction_id"]
+    assert audit.correction_transaction.id == result["correction_transaction_id"]
+    assert audit.correction_transaction.type == "settlement_correction"
+
+    payload_audit = result["settlement_audit"]
+    assert payload_audit["created_by_user_id"] == owner.id
+    assert payload_audit["created_by_username"] == "audit_owner"
+    assert payload_audit["created_by_name"] == "Audit Owner"
+    assert payload_audit["note"] == audit.note
+    assert datetime.fromisoformat(payload_audit["created_at"]) == audit.created_at
+    assert payload_audit["correction_transaction_id"] == audit.correction_transaction_id
+
+    activity = (
+        db_session.query(ActivityLog)
+        .filter_by(action="cash_settlement_recorded", entity_id=str(shift.id))
+        .one()
+    )
+    assert activity.user_id == owner.id
+    assert activity.entity_type == "pos_shift"
+    assert before <= activity.created_at <= after
+
+    report = client.get(
+        "/api/v1/pos-shifts/cash-settlement",
+        params={"date_str": SALON_TODAY.isoformat()},
+        headers=headers,
+    ).json()
+    assert report["shifts"][0]["settlement_audit"] == payload_audit
+    assert report["shifts"][0]["approval_status"] == "pending"
+    assert report["summary"]["approved_count"] == 0
+    assert report["summary"]["pending_approval_count"] == 1
+    assert report["summary"]["legacy_settlement_count"] == 0
+
+
+def test_cash_settlement_counts_approved_pending_and_legacy_rows(client, db_session):
+    owner = make_user(db_session, username="counts_owner", role="owner")
+    manager = make_user(db_session, username="counts_manager", role="manager")
+    owner_headers = auth_headers(client, username="counts_owner")
+    manager_headers = auth_headers(client, username="counts_manager")
+    uncounted = _seed_closed_shift(db_session, owner.id)
+    legacy = _seed_closed_shift(db_session, owner.id, actual=480)
+    pending = _seed_closed_shift(db_session, owner.id)
+    approved = _seed_closed_shift(db_session, owner.id)
+
+    for shift, counted in ((pending, 500), (approved, 480)):
+        response = client.post(
+            f"/api/v1/pos-shifts/{shift.id}/settle",
+            json={"counted_cash": counted, "settlement_note": "counted by supervisor"},
+            headers=owner_headers,
+        )
+        assert response.status_code == 200, response.text
+    approval = client.post(
+        f"/api/v1/pos-shifts/{approved.id}/settlement/approve",
+        json={"review_note": "shortage verified"},
+        headers=manager_headers,
+    )
+    assert approval.status_code == 200, approval.text
+
+    report = client.get(
+        "/api/v1/pos-shifts/cash-settlement",
+        params={"date_str": SALON_TODAY.isoformat()},
+        headers=owner_headers,
+    ).json()
+    rows = {row["id"]: row for row in report["shifts"]}
+    assert rows[uncounted.id]["approval_status"] == "not_counted"
+    assert rows[legacy.id]["approval_status"] == "pending"
+    assert rows[legacy.id]["settlement_audit"] is None
+    assert rows[legacy.id]["approval_audit"] is None
+    assert rows[pending.id]["approval_status"] == "pending"
+    assert rows[pending.id]["settlement_audit"]["action"] == "settled"
+    assert rows[pending.id]["approval_audit"] is None
+    assert rows[approved.id]["approval_status"] == "approved"
+    assert rows[approved.id]["approval_audit"]["action"] == "approved"
+    assert rows[approved.id]["approval_audit"]["created_by_user_id"] == manager.id
+    assert report["summary"]["shift_count"] == 4
+    assert report["summary"]["approved_count"] == 1
+    assert report["summary"]["pending_approval_count"] == 2
+    assert report["summary"]["legacy_settlement_count"] == 1
+    assert report["can_settle"] is True
+    assert report["can_approve"] is True
+    assert Decimal(report["summary"]["total_expected"]) == Decimal("1500")
+    assert Decimal(report["summary"]["total_actual"]) == Decimal("1460")
+    assert Decimal(report["summary"]["total_variance"]) == Decimal("40")
+
+
+def test_manager_approval_requires_note_and_never_mutates_finances(client, db_session):
+    owner = make_user(db_session, username="approve_owner", role="owner")
+    manager = make_user(db_session, username="approve_manager", role="manager")
+    manager.full_name = "Approval Manager"
+    db_session.commit()
+    shift = _seed_closed_shift(db_session, owner.id)
+    headers = auth_headers(client, username="approve_manager")
+
+    settled = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": 480, "settlement_note": "manager count"},
+        headers=headers,
+    )
+    assert settled.status_code == 200, settled.text
+    assert settled.json()["settlement_audit"]["created_by_user_id"] == manager.id
+    before = _financial_state(db_session, shift.id)
+
+    for payload in ({}, {"review_note": "   "}):
+        rejected = client.post(
+            f"/api/v1/pos-shifts/{shift.id}/settlement/approve",
+            json=payload,
+            headers=headers,
+        )
+        assert rejected.status_code == 400, rejected.text
+        assert _financial_state(db_session, shift.id) == before
+        assert db_session.query(CashSettlementAudit).filter_by(
+            shift_id=shift.id, action="approved"
+        ).count() == 0
+        assert db_session.query(ActivityLog).filter_by(
+            action="cash_settlement_approved", entity_id=str(shift.id)
+        ).count() == 0
+
+    approved = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settlement/approve",
+        json={"review_note": "shortage verified against refund receipt"},
+        headers=headers,
+    )
+    assert approved.status_code == 200, approved.text
+    result = approved.json()
+    assert result["approval_status"] == "approved"
+    audit = result["approval_audit"]
+    assert audit["action"] == "approved"
+    assert audit["created_by_user_id"] == manager.id
+    assert audit["created_by_username"] == "approve_manager"
+    assert audit["created_by_name"] == "Approval Manager"
+    assert audit["note"] == "shortage verified against refund receipt"
+    assert audit["expected_closing_cash"] == "500.00"
+    assert audit["actual_closing_cash"] == "480.00"
+    assert audit["variance"] == "20.00"
+    assert audit["created_at"]
+    assert audit["correction_transaction_id"] is None
+    assert _financial_state(db_session, shift.id) == before
+    assert db_session.query(CashSettlementAudit).filter_by(
+        shift_id=shift.id, action="settled"
+    ).one().note == "manager count"
+
+    report = client.get(
+        "/api/v1/pos-shifts/cash-settlement",
+        params={"date_str": SALON_TODAY.isoformat()},
+        headers=headers,
+    ).json()
+    assert report["can_settle"] is True
+    assert report["can_approve"] is True
+    assert report["shifts"][0]["approval_status"] == "approved"
+    assert report["summary"]["approved_count"] == 1
+    assert report["summary"]["pending_approval_count"] == 0
+
+    duplicate = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settlement/approve",
+        json={"review_note": "second approval must not overwrite the first"},
+        headers=headers,
+    )
+    assert duplicate.status_code == 409, duplicate.text
+    assert _financial_state(db_session, shift.id) == before
+    assert db_session.query(CashSettlementAudit).filter_by(
+        shift_id=shift.id, action="approved"
+    ).count() == 1
+    assert db_session.query(ActivityLog).filter_by(
+        action="cash_settlement_approved", entity_id=str(shift.id)
+    ).count() == 1
+    stored = (
+        db_session.query(CashSettlementAudit)
+        .filter_by(shift_id=shift.id, action="approved")
+        .one()
+    )
+    assert stored.note == "shortage verified against refund receipt"
+    assert stored.created_by_user_id == manager.id
+
+
+def test_accountant_can_read_but_cannot_settle_or_approve(client, db_session):
+    owner = make_user(db_session, username="readonly_owner", role="owner")
+    make_user(db_session, username="readonly_accountant", role="accountant")
+    shift = _seed_closed_shift(db_session, owner.id)
+    owner_headers = auth_headers(client, username="readonly_owner")
+    accountant_headers = auth_headers(client, username="readonly_accountant")
+    before = _financial_state(db_session, shift.id)
+
+    report = client.get(
+        "/api/v1/pos-shifts/cash-settlement",
+        params={"date_str": SALON_TODAY.isoformat()},
+        headers=accountant_headers,
+    )
+    assert report.status_code == 200, report.text
+    assert report.json()["can_settle"] is False
+    assert report.json()["can_approve"] is False
+    assert report.json()["shifts"][0]["approval_status"] == "not_counted"
+
+    forbidden_settle = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": 500},
+        headers=accountant_headers,
+    )
+    assert forbidden_settle.status_code == 403, forbidden_settle.text
+    assert _financial_state(db_session, shift.id) == before
+    assert db_session.query(CashSettlementAudit).count() == 0
+    assert db_session.query(ActivityLog).filter_by(
+        entity_type="pos_shift", entity_id=str(shift.id)
+    ).count() == 0
+
+    settled = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": 500},
+        headers=owner_headers,
+    )
+    assert settled.status_code == 200, settled.text
+    after_settle = _financial_state(db_session, shift.id)
+    report = client.get(
+        "/api/v1/pos-shifts/cash-settlement",
+        params={"date_str": SALON_TODAY.isoformat()},
+        headers=accountant_headers,
+    )
+    assert report.status_code == 200, report.text
+    assert report.json()["can_settle"] is False
+    assert report.json()["can_approve"] is False
+    assert report.json()["shifts"][0]["approval_status"] == "pending"
+
+    forbidden_approval = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settlement/approve",
+        json={"review_note": "accountant must remain read-only"},
+        headers=accountant_headers,
+    )
+    assert forbidden_approval.status_code == 403, forbidden_approval.text
+    assert _financial_state(db_session, shift.id) == after_settle
+    assert db_session.query(CashSettlementAudit).filter_by(
+        shift_id=shift.id, action="settled"
+    ).count() == 1
+    assert db_session.query(CashSettlementAudit).filter_by(
+        shift_id=shift.id, action="approved"
+    ).count() == 0
+    assert db_session.query(ActivityLog).filter_by(
+        action="cash_settlement_approved", entity_id=str(shift.id)
+    ).count() == 0
+
+
+def test_approval_rejects_open_uncounted_and_missing_shifts(client, db_session):
+    owner = make_user(db_session, username="guard_owner", role="owner")
+    headers = auth_headers(client, username="guard_owner")
+    open_shift = _seed_shift(db_session, owner.id, status="open")
+    open_shift.expected_closing_cash = Decimal("500")
+    db_session.commit()
+    uncounted = _seed_closed_shift(db_session, owner.id)
+
+    for shift_id in (open_shift.id, uncounted.id):
+        response = client.post(
+            f"/api/v1/pos-shifts/{shift_id}/settlement/approve",
+            json={"review_note": "must not be accepted"},
+            headers=headers,
+        )
+        assert response.status_code == 400, response.text
+
+    missing = client.post(
+        "/api/v1/pos-shifts/999999/settlement/approve",
+        json={"review_note": "missing shift"},
+        headers=headers,
+    )
+    assert missing.status_code == 404, missing.text
+    assert db_session.query(CashSettlementAudit).count() == 0
+    assert db_session.query(ActivityLog).filter_by(
+        action="cash_settlement_approved"
+    ).count() == 0
+
+
+@pytest.mark.parametrize("counted_cash", ["499.99", "500.01"])
+def test_approval_allows_exact_one_cent_variance_without_note(
+    client, db_session, counted_cash
+):
+    manager = make_user(db_session, username=f"cent_manager_{counted_cash}", role="manager")
+    shift = _seed_closed_shift(db_session, manager.id)
+    headers = auth_headers(client, username=f"cent_manager_{counted_cash}")
+    settled = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": counted_cash},
+        headers=headers,
+    )
+    assert settled.status_code == 200, settled.text
+    assert settled.json()["is_settled"] is True
+    assert settled.json()["correction_transaction_id"] is None
+
+    approved = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settlement/approve",
+        json={},
+        headers=headers,
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["approval_audit"]["note"] is None
+    assert abs(Decimal(approved.json()["approval_audit"]["variance"])) == Decimal("0.01")
+
+
+def test_competing_approval_audits_hit_unique_constraint_then_api_returns_409(
+    client, db_session
+):
+    """Test SQLite's final unique guard, not PostgreSQL row-lock serialization.
+
+    SQLite ignores FOR UPDATE. Two independent sessions therefore compete on
+    the real UNIQUE(shift_id, action) constraint: one approval commits and the
+    other receives IntegrityError. The API's already-approved guard must then
+    return 409 without a second audit. This is deliberately not claimed to be
+    a PostgreSQL lock test.
+    """
+    owner = make_user(db_session, username="race_owner", role="owner")
+    manager = make_user(db_session, username="race_manager", role="manager")
+    shift = _seed_closed_shift(db_session, owner.id)
+    settled = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": 480, "settlement_note": "counted"},
+        headers=auth_headers(client, username="race_owner"),
+    )
+    assert settled.status_code == 200, settled.text
+
+    # Capture scalar IDs before starting threads; the fixture session must not
+    # be used concurrently to lazy-load expired ORM attributes.
+    owner_id = owner.id
+    shift_id = shift.id
+    sessions = sessionmaker(bind=db_session.get_bind(), autoflush=False)
+    barrier = Barrier(2)
+
+    def insert_competing_approval():
+        session = sessions()
+        try:
+            barrier.wait(timeout=10)
+            session.add(
+                CashSettlementAudit(
+                    shift_id=shift_id,
+                    action="approved",
+                    expected_closing_cash=Decimal("500"),
+                    actual_closing_cash=Decimal("480"),
+                    variance=Decimal("20"),
+                    note="competing approval",
+                    created_by_user_id=owner_id,
+                )
+            )
+            session.commit()
+            return "committed"
+        except IntegrityError:
+            session.rollback()
+            return "unique_rejected"
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(insert_competing_approval) for _ in range(2)]
+        outcomes = [future.result() for future in futures]
+    assert sorted(outcomes) == ["committed", "unique_rejected"]
+    db_session.expire_all()
+    assert db_session.query(CashSettlementAudit).filter_by(
+        shift_id=shift.id, action="approved"
+    ).count() == 1
+    assert db_session.query(CashSettlementAudit).filter_by(
+        shift_id=shift.id, action="settled"
+    ).count() == 1
+
+    duplicate = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settlement/approve",
+        json={"review_note": "must not create another audit"},
+        headers=auth_headers(client, username="race_manager"),
+    )
+    assert duplicate.status_code == 409, duplicate.text
+    assert db_session.query(CashSettlementAudit).filter_by(
+        shift_id=shift.id, action="approved"
+    ).count() == 1
+
+
+def test_cash_settlement_movements_use_one_joined_query(db_session):
+    from app.api.v1.endpoints.pos_shifts import get_cash_settlement
+
+    owner = make_user(db_session, username="query_owner", role="owner")
+    shifts = [
+        _seed_closed_shift(
+            db_session,
+            owner.id,
+            actual=500,
+            opened_hour=9 + index * 2,
+            closed_hour=11 + index * 2,
+        )
+        for index in range(4)
+    ]
+    for index, shift in enumerate(shifts):
+        opened_at = _salon_today_at(9 + index * 2)
+        db_session.add_all(
+            [
+                CashTransaction(
+                    transaction_no=f"QUERY-IN-{index}",
+                    direction="in",
+                    type="opening_balance",
+                    amount=Decimal("200"),
+                    payment_method="cash",
+                    transaction_date=opened_at + timedelta(minutes=15),
+                ),
+                CashTransaction(
+                    transaction_no=f"QUERY-OUT-{index}",
+                    direction="out",
+                    type="expense_payment",
+                    amount=Decimal(str(10 + index)),
+                    payment_method="cash",
+                    transaction_date=opened_at + timedelta(hours=1, minutes=45),
+                ),
+                CashTransaction(
+                    transaction_no=f"QUERY-VOID-{index}",
+                    direction="in",
+                    type="manual_deposit",
+                    amount=Decimal("999"),
+                    payment_method="cash",
+                    is_voided=True,
+                    transaction_date=opened_at + timedelta(minutes=20),
+                ),
+                CashTransaction(
+                    transaction_no=f"QUERY-OUTSIDE-{index}",
+                    direction="in",
+                    type="manual_deposit",
+                    amount=Decimal("999"),
+                    payment_method="cash",
+                    transaction_date=_salon_today_at(8),
+                ),
+            ]
+        )
+    db_session.commit()
+    db_session.refresh(owner)
+
+    statements = []
+
+    def capture_statement(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    engine = db_session.get_bind()
+    event.listen(engine, "before_cursor_execute", capture_statement)
+    try:
+        report = get_cash_settlement(
+            date_str=SALON_TODAY.isoformat(), db=db_session, current_user=owner
+        )
+    finally:
+        event.remove(engine, "before_cursor_execute", capture_statement)
+
+    cash_queries = [
+        statement
+        for statement in statements
+        if statement.lstrip().upper().startswith("SELECT")
+        and "cash_transactions" in statement.lower()
+    ]
+    assert len(cash_queries) == 1, (
+        "movement loading must remain one query for all shifts; saw "
+        f"{len(cash_queries)}: {statements}"
+    )
+    assert "join cash_transactions" in " ".join(cash_queries[0].lower().split())
+    assert report.summary.shift_count == 4
+    movement_counts = [len(row.movements) for row in report.shifts]
+    assert movement_counts == [2, 2, 2, 2], movement_counts
+    assert sum(movement_counts) == 8
+
+def test_settle_shift_rejects_invalid_denominations(client, db_session):
+    """Denomination validation: reject bad keys/precision and totals that don't match counted cash."""
+    from app.models.user import User
+
+    headers = _owner_headers(client, db_session)
+    owner = db_session.query(User).filter(User.username == "owner1").first()
+    shift = PosShift(
+        user_id=owner.id,
+        status="closed",
+        opened_at=_salon_today_at(9),
+        closed_at=_salon_today_at(18),
+        opening_cash=Decimal("100"),
+        expected_closing_cash=Decimal("300"),
+        total_sales=Decimal("200"),
+    )
+    db_session.add(shift)
+    db_session.commit()
+
+    # over-precise denomination key
+    resp = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": 300, "denominations_json": '{"0.333": 1}'},
+        headers=headers,
+    )
+    assert resp.status_code == 422, resp.text
+
+    # negative denomination key
+    resp = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": 300, "denominations_json": '{"-50": 1}'},
+        headers=headers,
+    )
+    assert resp.status_code == 422, resp.text
+
+    # non-integer / negative count
+    resp = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": 300, "denominations_json": '{"100": -1}'},
+        headers=headers,
+    )
+    assert resp.status_code == 422, resp.text
+
+    # total mismatch
+    resp = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": 300, "denominations_json": '{"100": 2}'},
+        headers=headers,
+    )
+    assert resp.status_code == 400, resp.text
+    assert "لا يطابق" in resp.text
+
+    # valid denominations matching counted cash
+    resp = client.post(
+        f"/api/v1/pos-shifts/{shift.id}/settle",
+        json={"counted_cash": 300, "denominations_json": '{"200": 1, "100": 1}'},
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["is_settled"] is True

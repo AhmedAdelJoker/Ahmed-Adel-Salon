@@ -20,14 +20,16 @@ def _seed_product(db_session, name="Shampoo", category="Care"):
 
 
 def _seed_log(db_session, product_id, change, log_type="add", note="توريد", log_no=None):
-    from datetime import datetime
+    from app.core.clock import utc_now_naive
 
     log = InventoryLog(
         product_id=product_id,
         change_amount=Decimal(str(change)),
         type=log_type,
         note=f"{note} {log_no}" if log_no is not None else note,
-        created_at=datetime.now(),
+        # InventoryLog.created_at holds naive UTC; a naive local timestamp
+        # lands in the wrong salon-day bucket after 21:00 UTC.
+        created_at=utc_now_naive(),
     )
     db_session.add(log)
     db_session.commit()

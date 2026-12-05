@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import extract, func
 from datetime import datetime, timedelta, date, time as dt_time
 from typing import Optional
 from decimal import Decimal
@@ -25,7 +24,7 @@ from app.core.upload_security import validate_data_sheet
 from app.core.config import settings as app_settings
 from app.core.rate_limit import rate_limit
 from app.services.activity_log_service import log_activity
-from app.core.clock import salon_now
+from app.core.clock import salon_now, salon_day_bounds_utc, salon_to_utc_naive, utc_to_salon_naive
 from app.core.security import get_password_hash, verify_password
 from app.models.month_closure import MonthClosure
 from app.services.attendance_service import month_is_locked
@@ -38,7 +37,7 @@ from app.core.working_hours import (
     closing_datetime,
 )
 from app.models.employee_time_off import EmployeeTimeOff
-from app.services.absence_service import _employee_work_days, _hire_date
+from app.services.absence_service import _employee_work_days, _hire_date, employee_work_days
 from app.services.websocket import manager
 from app.services.attendance_service import (
     attendance_policy as _attendance_policy,
@@ -135,7 +134,10 @@ def absence_today(db: Session = Depends(get_db), current_user: User = Depends(re
     punched_today = {
         r[0]
         for r in db.query(EmployeePresenceLog.employee_id)
-        .filter(func.date(EmployeePresenceLog.created_at) == today)
+        .filter(
+            EmployeePresenceLog.created_at >= salon_day_bounds_utc(today)[0],
+            EmployeePresenceLog.created_at < salon_day_bounds_utc(today + timedelta(days=1))[0],
+        )
         .distinct()
         .all()
     }
@@ -144,7 +146,7 @@ def absence_today(db: Session = Depends(get_db), current_user: User = Depends(re
     rows = []
     for emp in employees:
         hire = _hire_date(emp)
-        scheduled = today.weekday() in _employee_work_days(emp)
+        scheduled = today.weekday() in employee_work_days(db, emp)
         if hire is not None and today < hire:
             scheduled = False
         if not scheduled:
@@ -198,14 +200,25 @@ def month_register(
     wh = normalize_working_hours(getattr(settings, "working_hours", None)) if settings and settings.working_hours else {}
     closed_keys = {k for k, v in wh.items() if v and v.get("is_open") is False}
 
-    month_start = datetime(year, month, 1)
-    month_end = datetime(year, month, days_in_month, 23, 59, 59)
+    # `created_at` is stored naive UTC; the salon's month opens and closes at
+    # salon midnights (21:00/22:00 UTC). Filtering with naive salon datetimes
+    # shifted the window by the offset and dropped edge-of-month punches.
+    month_start_utc = salon_day_bounds_utc(date(year, month, 1))[0]
+    month_end_utc = salon_day_bounds_utc(date(year, month, days_in_month) + timedelta(days=1))[0]
 
     punches = (
         db.query(EmployeePresenceLog)
-        .filter(EmployeePresenceLog.created_at >= month_start, EmployeePresenceLog.created_at <= month_end)
+        .filter(EmployeePresenceLog.created_at >= month_start_utc, EmployeePresenceLog.created_at < month_end_utc)
         .all()
     )
+    # Bucket once by the *salon* day each punch belongs to. created_at.date()
+    # is the UTC day: a 01:00 Cairo check-in is still yesterday in UTC and
+    # used to land on the wrong register row (and read as an absence).
+    punches_by_day: dict[date, dict[int, list[EmployeePresenceLog]]] = {}
+    for p in punches:
+        punches_by_day.setdefault(utc_to_salon_naive(p.created_at).date(), {}).setdefault(
+            p.employee_id, []
+        ).append(p)
     penalties = (
         db.query(AttendancePenalty)
         .filter(AttendancePenalty.date >= date(year, month, 1), AttendancePenalty.date <= date(year, month, days_in_month))
@@ -255,16 +268,13 @@ def month_register(
             continue
 
         closed = day_key(d) in closed_keys
-        day_punches: dict[int, list[EmployeePresenceLog]] = {}
-        for p in punches:
-            if p.created_at.date() == d:
-                day_punches.setdefault(p.employee_id, []).append(p)
+        day_punches = punches_by_day.get(d, {})
 
         rows = []
         counts = {"present": 0, "absent": 0, "late": 0, "leave": 0, "scheduled": 0}
         day_penalty_total = 0.0
         for emp in employees:
-            if d.weekday() not in _employee_work_days(emp):
+            if d.weekday() not in employee_work_days(db, emp):
                 continue
             if _hire_date(emp) and d < _hire_date(emp):
                 continue
@@ -358,6 +368,10 @@ def get_current_presence(db: Session = Depends(get_db), current_user: User = Dep
 @router.get("/employee/{employee_id}")
 def get_employee_details(employee_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_any_staff)):
     """Get detailed status for a specific employee."""
+    # require_any_staff alone let any barber read any colleague's presence
+    # detail (including phone). Barbers are scoped to themselves; the roles
+    # that manage staff day-to-day see everyone.
+    _require_employee_scope(current_user, employee_id)
     emp = db.query(Employee).filter(Employee.id == employee_id).first()
     if not emp:
         raise HTTPException(status_code=404, detail="الموظف غير موجود")
@@ -564,17 +578,21 @@ def _bulk_import_rows(
     if not punches:
         return 0, errors
 
-    # One query for the affected days instead of one per row.
+    # One query for the affected days instead of one per row. Sheet times are
+    # salon wall times; the column stores their UTC instant (the convention
+    # apply_punch writes), so the lookup window is the salon day expressed in
+    # UTC bounds and the dedup key is the UTC stamp — comparing salon stamps
+    # against stored UTC stamps made re-uploads look new and displaced every
+    # imported punch by the offset in salon-day reports.
     days = sorted({dt.date() for _, _, dt in punches})
     existing_keys: set[tuple[int, str, str]] = set()
     for day in days:
-        day_start = datetime.combine(day, dt_time.min)
-        day_end = datetime.combine(day, dt_time.max)
+        day_start, day_end = salon_day_bounds_utc(day)
         for log in (
             db.query(EmployeePresenceLog)
             .filter(
                 EmployeePresenceLog.created_at >= day_start,
-                EmployeePresenceLog.created_at <= day_end,
+                EmployeePresenceLog.created_at < day_end,
             )
             .all()
         ):
@@ -583,7 +601,8 @@ def _bulk_import_rows(
     imported = 0
     seen_this_run: set[tuple[int, str, str]] = set()
     for emp_id, status_type, dt in punches:
-        stamp = str(dt)
+        utc_dt = salon_to_utc_naive(dt)
+        stamp = str(utc_dt)
         key = (emp_id, status_type, stamp)
         if key in existing_keys or key in seen_this_run:
             continue
@@ -594,7 +613,7 @@ def _bulk_import_rows(
         log = EmployeePresenceLog(
             employee_id=emp_id,
             status=status_type,
-            created_at=dt,
+            created_at=utc_dt,
             is_late=is_late,
             late_minutes=late_minutes if is_late else 0,
             source=source,
@@ -656,11 +675,17 @@ def get_analytics(
     employees = db.query(Employee).filter(Employee.is_active == True).all()
     employee_map = {emp.id: emp for emp in employees}
 
-    # Single query: all logs for the month — grouped in Python below
+    # Salon-month window in the column's UTC terms. extract() on the UTC
+    # column split the month at UTC midnight — hours away from the salon's
+    # own midnight — misattributing edge punches to the neighbouring month.
+    first_day = date(year, month, 1)
+    next_month = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+    window_start = salon_day_bounds_utc(first_day)[0]
+    window_end = salon_day_bounds_utc(next_month)[0]
     all_logs = (
         db.query(EmployeePresenceLog)
-        .filter(extract("year", EmployeePresenceLog.created_at) == year)
-        .filter(extract("month", EmployeePresenceLog.created_at) == month)
+        .filter(EmployeePresenceLog.created_at >= window_start)
+        .filter(EmployeePresenceLog.created_at < window_end)
         .order_by(EmployeePresenceLog.created_at.asc())
         .all()
     )
@@ -682,7 +707,8 @@ def get_analytics(
 
         daily_logs = {}
         for log in logs:
-            day_key = log.created_at.strftime("%Y-%m-%d")
+            # Salon day, not the UTC date (see month_register).
+            day_key = utc_to_salon_naive(log.created_at).strftime("%Y-%m-%d")
             if day_key not in daily_logs:
                 daily_logs[day_key] = []
                 work_days.add(day_key)
@@ -768,7 +794,7 @@ def update_working_hours(
 
     settings = db.query(BusinessSettings).first()
     if not settings:
-        settings = BusinessSettings(salon_name="SalonPro", currency="EGP")
+        settings = BusinessSettings(id=1, salon_name="SalonPro", currency="EGP")
         db.add(settings)
         db.commit()
         db.refresh(settings)
@@ -814,9 +840,10 @@ def update_working_hours(
             raise HTTPException(status_code=422, detail="رقم الإلغاء يجب أن يكون 4 أرقام")
         settings.penalty_cancel_pin_hash = get_password_hash(pin)
 
-    db.commit()
-    db.refresh(settings)
-
+    # Same row the versioned PUT writes: bump the version here too, or the
+    # settings editors' optimistic lock is blind to this path (a lost update
+    # with no 409). Audit rides the same transaction.
+    settings.version = int(getattr(settings, "version", 1) or 1) + 1
     log_activity(
         db,
         user_id=current_user.id,
@@ -824,7 +851,11 @@ def update_working_hours(
         entity_type="BusinessSettings",
         entity_id=str(settings.id),
         description=_working_hours_diff(previous, normalize_working_hours(validated)),
+        commit=False,
     )
+
+    db.commit()
+    db.refresh(settings)
 
     return {
         "working_hours": settings.working_hours,
@@ -890,7 +921,7 @@ def list_penalties(
     scope: str = Query("open", pattern="^(open|archive|all)$"),
     limit: int = Query(500, ge=1, le=5000),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_any_staff),
 ):
     """قائمة الجزاءات المسجلة — حضور/حالات تأخير.
 
@@ -900,6 +931,18 @@ def list_penalties(
     - "archive": only archived months (read-only, not editable).
     - "all": every penalty ever recorded.
     """
+    # Scope: management/accountant see the register; a barber sees only
+    # their own penalties (self-service transparency — the same scoping the
+    # leaves endpoints already apply); other staff roles keep no access.
+    role = (current_user.role or "").lower()
+    if role == "barber":
+        own_id = _employee_id_for_user(current_user)
+        if own_id is None:
+            raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
+        employee_id = own_id
+    elif role not in ("owner", "admin", "manager", "accountant"):
+        raise HTTPException(status_code=403, detail="ليس لديك صلاحية")
+
     query = (
         db.query(AttendancePenalty)
         .options(joinedload(AttendancePenalty.employee))
@@ -1334,9 +1377,38 @@ def create_leave(
             status_code=400,
             detail="start_date and end_date must be YYYY-MM-DD dates",
         )
+    # The guards the rest of the system assumes: a leave cannot end before it
+    # starts, the type is one of the known kinds, the employee exists, and
+    # two open requests for the same person cannot cover the same days
+    # (an overlap used to be accepted silently and double-counted in
+    # absence detection).
+    leave_type = payload.get("type", "vacation")
+    if leave_type not in ("vacation", "sick", "other"):
+        raise HTTPException(status_code=400, detail="نوع الإجازة غير صحيح")
+    if end_date < start_date:
+        raise HTTPException(
+            status_code=400, detail="تاريخ نهاية الإجازة لا يمكن أن يكون قبل تاريخ البداية"
+        )
+    employee = db.query(Employee).filter(Employee.id == payload["employee_id"]).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="الموظف غير موجود")
+    overlap = (
+        db.query(LeaveRequest.id)
+        .filter(
+            LeaveRequest.employee_id == payload["employee_id"],
+            LeaveRequest.status.in_(["pending", "approved"]),
+            LeaveRequest.start_date <= end_date,
+            LeaveRequest.end_date >= start_date,
+        )
+        .first()
+    )
+    if overlap:
+        raise HTTPException(
+            status_code=409, detail="توجد إجازة متداخلة لهذا الموظف في نفس الفترة"
+        )
     leave = LeaveRequest(
         employee_id=payload.get("employee_id"),
-        type=payload.get("type", "vacation"),
+        type=leave_type,
         start_date=start_date,
         end_date=end_date,
         reason=payload.get("reason"),
@@ -1366,9 +1438,29 @@ def update_leave_status(
     leave = db.query(LeaveRequest).filter(LeaveRequest.id == leave_id).first()
     if not leave:
         raise HTTPException(status_code=404, detail="الطلب غير موجود")
-    leave.status = payload.get("status", leave.status)
+    # A decision, not a free-form field write: the status vocabulary is
+    # closed, and once a request is decided it stays decided — flipping
+    # approved back to pending (or to any string) used to be accepted with
+    # no trace in the activity log.
+    new_status = payload.get("status", leave.status)
+    if new_status not in ("pending", "approved", "rejected"):
+        raise HTTPException(status_code=422, detail="حالة الطلب غير صحيحة")
+    if new_status == leave.status:
+        return {"id": leave.id, "status": leave.status, "message": "تم تحديث الطلب"}
+    if leave.status != "pending":
+        raise HTTPException(status_code=409, detail="تم حسم الطلب بالفعل ولا يمكن تغيير قراره")
+    previous_status = leave.status
+    leave.status = new_status
     db.commit()
     db.refresh(leave)
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="LEAVE_STATUS",
+        entity_type="LeaveRequest",
+        entity_id=str(leave.id),
+        description=f"تغيير حالة إجازة الموظف #{leave.employee_id} من {previous_status} إلى {new_status}",
+    )
     return {"id": leave.id, "status": leave.status, "message": "تم تحديث الطلب"}
 
 

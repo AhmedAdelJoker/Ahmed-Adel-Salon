@@ -121,6 +121,11 @@ def approve_discount_request(
         raise HTTPException(status_code=404, detail="Discount request not found")
     if row.status != "pending":
         raise HTTPException(status_code=400, detail="Discount request is not pending")
+    # Same separation the adjustment flows enforce: whoever asked for the
+    # discount cannot grant it. Without this a manager could create a
+    # request (the cashier-manager gate admits managers) and approve it alone.
+    if row.requested_by_user_id == current_user.id:
+        raise HTTPException(status_code=403, detail="لا يمكنك اعتماد طلب أنشأته بنفسك")
 
     invoice = db.query(Invoice).filter(Invoice.id == row.invoice_id).first()
     if not invoice:
@@ -186,6 +191,8 @@ def reject_discount_request(
         raise HTTPException(status_code=404, detail="Discount request not found")
     if row.status != "pending":
         raise HTTPException(status_code=400, detail="Discount request is not pending")
+    if row.requested_by_user_id == current_user.id:
+        raise HTTPException(status_code=403, detail="لا يمكنك رفض طلب أنشأته بنفسك")
 
 
     # Atomic claim: only one reviewer can move a pending request forward.

@@ -17,7 +17,12 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.clock import salon_now
+from app.core.clock import (
+    salon_day_bounds_utc,
+    salon_now,
+    salon_to_utc_naive,
+    utc_to_salon_naive,
+)
 from app.core.working_hours import day_key, normalize_working_hours
 from app.models.business_settings import BusinessSettings
 from app.models.employee import Employee
@@ -163,10 +168,14 @@ def _log_entry(log: EmployeePresenceLog) -> dict:
 def get_employee_status(db: Session, employee_id: int) -> dict:
     """Get current employee status based on today's logs."""
     today = salon_now().date()
+    day_start, day_end = salon_day_bounds_utc(today)
     logs = (
         db.query(EmployeePresenceLog)
         .filter(EmployeePresenceLog.employee_id == employee_id)
-        .filter(func.date(EmployeePresenceLog.created_at) == today)
+        # The column holds naive UTC: `func.date()` would split the shop's
+        # day at UTC midnight and lose the first/last hours of the shift.
+        .filter(EmployeePresenceLog.created_at >= day_start)
+        .filter(EmployeePresenceLog.created_at <= day_end)
         .order_by(EmployeePresenceLog.created_at.asc())
         .all()
     )
@@ -291,7 +300,10 @@ def apply_punch(
         if not stamp:
             continue
         try:
-            delta = abs((dt - datetime.fromisoformat(str(stamp))).total_seconds())
+            # The stored stamp is naive UTC; `dt` is the salon wall reading.
+            delta = abs(
+                (dt - utc_to_salon_naive(datetime.fromisoformat(str(stamp)))).total_seconds()
+            )
         except ValueError:
             continue
         if delta <= DUPLICATE_WINDOW_SECONDS:
@@ -306,7 +318,9 @@ def apply_punch(
     log = EmployeePresenceLog(
         employee_id=employee_id,
         status=status_type,
-        created_at=dt,
+        # `dt` drives the business rules in salon time; the column stores the
+        # same instant in the naive UTC convention every report filters on.
+        created_at=salon_to_utc_naive(dt),
         is_late=is_late,
         late_minutes=late_minutes if is_late else 0,
         late_reason=str(late_reason).strip() if is_late and late_reason else None,

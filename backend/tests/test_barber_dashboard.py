@@ -127,9 +127,9 @@ def test_illegal_transition_is_refused_with_a_useful_message(client, db_session)
 @pytest.mark.parametrize(
     "start,target,expected",
     [
-        ("waiting", "in-service", "in-service"),
-        ("in-service", "completed", "ready_for_payment"),
-        ("confirmed", "in-service", "in-service"),
+        ("waiting", "in_progress", "in_progress"),
+        ("in_progress", "completed", "ready_for_payment"),
+        ("confirmed", "in_progress", "in_progress"),
     ],
 )
 def test_legal_transitions_still_work(client, db_session, start, target, expected):
@@ -170,11 +170,11 @@ def test_repeating_the_current_status_is_idempotent(client, db_session):
     """A double-tap, or a retried request, must not be an error."""
     _user, employee = _barber(db_session, "idem")
     cust = _customer(db_session)
-    apt = _appointment(db_session, cust, employee, status="in-service")
+    apt = _appointment(db_session, cust, employee, status="in_progress")
     headers = auth_headers(client, "idem")
 
     resp = client.post(
-        f"/api/v1/barber/update-status/{apt.id}", params={"status": "in-service"},
+        f"/api/v1/barber/update-status/{apt.id}", params={"status": "in_progress"},
         headers=headers,
     )
 
@@ -185,7 +185,7 @@ def test_empty_session_cannot_be_sent_to_payment(client, db_session):
     """No service row means nothing to charge; the transition is refused."""
     _user, employee = _barber(db_session, "empty")
     cust = _customer(db_session)
-    apt = _appointment(db_session, cust, employee, status="in-service")
+    apt = _appointment(db_session, cust, employee, status="in_progress")
     headers = auth_headers(client, "empty")
 
     resp = client.post(
@@ -196,7 +196,7 @@ def test_empty_session_cannot_be_sent_to_payment(client, db_session):
     assert resp.status_code == 409, resp.text
     db_session.expire_all()
     row = db_session.query(Appointment).filter(Appointment.id == apt.id).first()
-    assert row.status == "in-service"
+    assert row.status == "in_progress"
 
 
 def test_ready_payment_queue_returns_legacy_empty_sessions_to_reception(
@@ -365,7 +365,7 @@ def test_started_at_is_stamped_once_and_survives_a_reload(client, db_session):
     assert before.json()["started_at"] is None
 
     started = client.post(
-        f"/api/v1/barber/update-status/{apt.id}", params={"status": "in-service"},
+        f"/api/v1/barber/update-status/{apt.id}", params={"status": "in_progress"},
         headers=headers,
     )
     assert started.status_code == 200, started.text
@@ -376,7 +376,7 @@ def test_started_at_is_stamped_once_and_survives_a_reload(client, db_session):
 
     # A replay must not move the clock of a job already under way.
     client.post(
-        f"/api/v1/barber/update-status/{apt.id}", params={"status": "in-service"},
+        f"/api/v1/barber/update-status/{apt.id}", params={"status": "in_progress"},
         headers=headers,
     )
     replayed = client.get(f"/api/v1/barber/appointments/{apt.id}", headers=headers)
@@ -519,7 +519,7 @@ def test_a_barber_cannot_change_another_barbers_appointment_status(
 
     resp = client.post(
         f"/api/v1/barber/update-status/{apt.id}",
-        params={"status": "in-service"},
+        params={"status": "in_progress"},
         headers=auth_headers(client, "own_a"),
     )
 
@@ -538,7 +538,7 @@ def test_a_barber_can_still_change_their_own_appointment(client, db_session):
 
     resp = client.post(
         f"/api/v1/barber/update-status/{apt.id}",
-        params={"status": "in-service"},
+        params={"status": "in_progress"},
         headers=auth_headers(client, "own_c"),
     )
 
@@ -546,7 +546,7 @@ def test_a_barber_can_still_change_their_own_appointment(client, db_session):
 
     db_session.expire_all()
     row = db_session.query(Appointment).filter(Appointment.id == apt.id).first()
-    assert row.status == "in-service"
+    assert row.status == "in_progress"
 
 
 def test_a_barber_cannot_record_a_tip_against_another_barbers_appointment(
@@ -557,7 +557,7 @@ def test_a_barber_cannot_record_a_tip_against_another_barbers_appointment(
     _user_a, employee_a = _barber(db_session, "own_d")
     _user_b, employee_b = _barber(db_session, "own_e", commission_rate=Decimal("20"))
     cust = _customer(db_session, phone="01000000003")
-    apt = _appointment(db_session, cust, employee_b, status="in-service")
+    apt = _appointment(db_session, cust, employee_b, status="in_progress")
     original_notes = apt.notes
 
     resp = client.post(

@@ -6,6 +6,8 @@ from typing import Dict, Any
 
 from app.models.employee import Employee
 from app.models.employee_presence_log import EmployeePresenceLog, AttendancePenalty
+from app.core.clock import salon_now, salon_to_utc_naive, utc_to_salon_naive
+from app.services.absence_service import employee_work_days
 from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
 from app.models.salary_advance import SalaryAdvance
@@ -25,7 +27,8 @@ def calculate_attendance_metrics(
     # Python datetime: Mon=0, Tue=1, Wed=2, Thu=3, Fri=4, Sat=5, Sun=6
     # Most salons in MENA work all days except maybe one day.
     # If not specified, assume 6 days a week (excluding Friday=4)
-    work_days = employee.work_days_json or [0, 1, 2, 3, 5, 6]
+    # Table-first (single source); JSON only as the legacy fallback.
+    work_days = employee_work_days(db, employee)
 
     # New hires can't be absent before they had a chance to work — the loop
     # starts on the hire date, otherwise their expected days fills up with
@@ -42,8 +45,10 @@ def calculate_attendance_metrics(
     current_date = start_date.date()
     target_end_date = end_date.date()
     
-    # We only care about days up to today if we are calculating "Expected Net"
-    today = date.today()
+    # We only care about days up to today if we are calculating "Expected Net".
+    # Salon today, not the server's calendar date: the two disagree for the
+    # first hours of the salon's day, which is exactly when payroll runs.
+    today = salon_now().date()
     loop_end_date = min(target_end_date, today + timedelta(days=1))
     
     # For full month calculation, we iterate the whole range
@@ -51,14 +56,18 @@ def calculate_attendance_metrics(
     if not is_full_month:
         loop_end_date = target_end_date
 
-    # To avoid many queries, get all logs for this employee in this range
+    # To avoid many queries, get all logs for this employee in this range.
+    # The bounds arrive as salon wall times; the column stores UTC, so both
+    # the window and the per-day bucketing are converted — a UTC bucket
+    # misplaced early-morning check-ins by a day and moved their attendance
+    # credit to the wrong date.
     logs = db.query(EmployeePresenceLog).filter(
         EmployeePresenceLog.employee_id == employee_id,
-        EmployeePresenceLog.created_at >= start_date,
-        EmployeePresenceLog.created_at < end_date
+        EmployeePresenceLog.created_at >= salon_to_utc_naive(start_date),
+        EmployeePresenceLog.created_at < salon_to_utc_naive(end_date)
     ).all()
 
-    log_dates = {log.created_at.date() for log in logs if log.status == "in"}
+    log_dates = {utc_to_salon_naive(log.created_at).date() for log in logs if log.status == "in"}
 
     temp_date = current_date
     while temp_date < loop_end_date:
@@ -101,10 +110,15 @@ def calculate_expected_net_salary(
         # colourist or esthetician with a commission rate was silently paid
         # none of it. Attribution is now per line (InvoiceItem.employee_id);
         # lines written before the link keep falling back to Invoice.barber_id.
+        # Revenue scope only: drafts never rang up a sale and closed invoices
+        # are voids (is_closed is the void flag, matching financial_summary).
+        # Counting either paid commission on money the salon never took.
         comm_sum = (
             db.query(func.sum(InvoiceItem.commission_amount))
             .join(Invoice)
             .filter(
+                Invoice.is_draft.is_(False),
+                Invoice.is_closed.is_(False),
                 Invoice.created_at >= start_date,
                 Invoice.created_at < end_date,
                 or_(
@@ -123,6 +137,8 @@ def calculate_expected_net_salary(
             barber_sales = db.query(func.sum(InvoiceItem.total_price)).join(Invoice).filter(
                 Invoice.barber_id == emp.assistant_of_barber_id,
                 InvoiceItem.service_id.isnot(None),
+                Invoice.is_draft.is_(False),
+                Invoice.is_closed.is_(False),
                 Invoice.created_at >= start_date,
                 Invoice.created_at < end_date
             ).scalar()
@@ -205,16 +221,38 @@ def calculate_expected_net_salary(
             late_penalties = Decimal("0.00")
 
     # 4. Advances & Fixed Deductions
-    pending_advances_sum = db.query(func.sum(SalaryAdvance.amount)).filter(
+    # The recoverable balance of each advance is `amount - settled_amount`:
+    # a partially settled advance contributes only its remainder, never the
+    # part an earlier payslip already took back.
+    pending_advances_sum = db.query(
+        func.sum(
+            SalaryAdvance.amount
+            - func.coalesce(SalaryAdvance.settled_amount, 0)
+        )
+    ).filter(
         SalaryAdvance.employee_id == emp.id,
         SalaryAdvance.is_deducted == False,
         SalaryAdvance.advance_date < end_date
     ).scalar()
-    advance_amount = Decimal(str(pending_advances_sum or 0))
-    
+    pending_advance_remaining = Decimal(str(pending_advances_sum or 0)).quantize(Decimal("0.01"))
+    if pending_advance_remaining < 0:
+        pending_advance_remaining = Decimal("0.00")
+
     fixed_deductions = Decimal(str(emp.default_deductions or 0))
-    
-    net_salary = earned_base + commission_amount + bonus + discipline_bonus - (fixed_deductions + advance_amount + auto_deduction)
+
+    # A payslip can only recover advances out of what it actually pays: when
+    # deductions already exceed the earnings, the excess advance balance is
+    # NOT forgiven — it stays pending for a later payslip. Capping the
+    # snapshot here is what lets settlement allocate exactly this amount
+    # without erasing debt the employee never repaid.
+    gross_before_advance = (
+        earned_base + commission_amount + bonus + discipline_bonus
+        - (fixed_deductions + auto_deduction)
+    )
+    recoverable = gross_before_advance if gross_before_advance > 0 else Decimal("0.00")
+    advance_amount = min(pending_advance_remaining, recoverable).quantize(Decimal("0.01"))
+
+    net_salary = gross_before_advance - advance_amount
     
     return {
         "employee_id": employee_id,
@@ -230,6 +268,7 @@ def calculate_expected_net_salary(
         "late_penalties": late_penalties,
         "absence_penalties": absence_count,
         "advance_amount": advance_amount,
+        "pending_advance_remaining": pending_advance_remaining,
         "net_salary": max(Decimal("0.00"), net_salary),
         "metrics": metrics
     }

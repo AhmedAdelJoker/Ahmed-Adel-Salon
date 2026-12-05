@@ -1,4 +1,4 @@
-import { FileSpreadsheet, History, Sparkles } from "lucide-react";
+import { FileSpreadsheet, History, Package, Sparkles, Wallet } from "lucide-react";
 import { CHART_COLORS } from "@/lib/core/chart";
 
 // Re-exported so existing feature consumers keep their import path. The
@@ -34,8 +34,8 @@ export const REPORT_EXPORTS = [
     desc: "finRep.reportCards.growth.desc",
     details: "finRep.reportCards.growth.details",
     icon: Sparkles,
-    color: "text-purple-600 bg-purple-500/10",
-    format: "PREMIUM PDF",
+    color: "text-content-accent bg-accent-soft",
+    format: "finRep.reportCards.formats.premiumPdf",
     endpoint: "/exports/reports/strategic-growth/pdf",
     type: "pdf" as const,
     file: "strategic_growth_report",
@@ -45,8 +45,8 @@ export const REPORT_EXPORTS = [
     desc: "finRep.reportCards.revenue.desc",
     details: "finRep.reportCards.revenue.details",
     icon: FileSpreadsheet,
-    color: "text-indigo-600 bg-indigo-500/10",
-    format: "EXCEL SHEET",
+    color: "text-info-content bg-info-soft",
+    format: "finRep.reportCards.formats.excel",
     endpoint: "/exports/reports/revenue/excel",
     type: "excel" as const,
     file: "revenue_report",
@@ -57,10 +57,32 @@ export const REPORT_EXPORTS = [
     details: "finRep.reportCards.ledger.details",
     icon: History,
     color: "text-warning bg-warning-bg",
-    format: "ACCOUNTING PDF",
+    format: "finRep.reportCards.formats.accountingPdf",
     endpoint: "/exports/reports/daily/pdf",
     type: "pdf" as const,
     file: "daily_operations_report",
+  },
+  {
+    title: "finRep.reportCards.bestProducts.title",
+    desc: "finRep.reportCards.bestProducts.desc",
+    details: "finRep.reportCards.bestProducts.details",
+    icon: Package,
+    color: "text-success bg-success-bg",
+    format: "finRep.reportCards.formats.excel",
+    endpoint: "/exports/reports/best-products/excel",
+    type: "excel" as const,
+    file: "best_products_report",
+  },
+  {
+    title: "finRep.reportCards.expenses.title",
+    desc: "finRep.reportCards.expenses.desc",
+    details: "finRep.reportCards.expenses.details",
+    icon: Wallet,
+    color: "text-danger bg-danger-bg",
+    format: "finRep.reportCards.formats.excel",
+    endpoint: "/exports/reports/expenses/excel",
+    type: "excel" as const,
+    file: "expenses_report",
   },
 ] as const;
 

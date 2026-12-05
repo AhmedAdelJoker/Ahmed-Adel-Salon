@@ -1,23 +1,68 @@
+import logging
+
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Response
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import require_cashier_manager_owner, get_current_active_shift
 from app.core.customer_names import compose_customer_name
 from app.db.session import get_db
 from app.models.customer import Customer
 from app.models.user import User
+from app.models.walk_in_counter import WalkInCounter
 from app.models.walk_in_queue import WalkInQueue
 from app.models.pos_shift import PosShift
 from app.models.service_session import ServiceSession
 from app.schemas.walk_in_queue import WalkInQueueAssign, WalkInQueueCreate
 from app.services.activity_service import log_activity
 from app.services.session_service import convert_queue_to_session
-from app.core.clock import utc_now_naive
+from app.services.websocket import manager
+from app.core.clock import salon_now, utc_now_naive
+from sqlalchemy import func as sa_func
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
+logger = logging.getLogger("app.walk_in_queue")
 
 router = APIRouter(prefix="/walk-in-queue", tags=["Walk-in Queue"])
+
+
+def _queue_eager_options():
+    """Relationships `_serialize_queue_item` touches, loaded in batch.
+    Without this the board list paid one lazy-load query per row per
+    relationship (customer/service/requested/assigned)."""
+    return (
+        selectinload(WalkInQueue.customer),
+        selectinload(WalkInQueue.service),
+        selectinload(WalkInQueue.requested_employee),
+        selectinload(WalkInQueue.assigned_employee),
+    )
+
+
+def _publish_walkin_event(row: WalkInQueue, action: str) -> None:
+    """Sync publish (these handlers are `def`); a realtime failure must not
+    fail the already-committed queue write. No frontend listener keys on a
+    walk-in-specific name yet, so `walkin_updated` is the shared name."""
+    try:
+        manager.publish(
+            {
+                "event": "walkin_updated",
+                "queue_id": row.id,
+                "id": row.id,
+                "ticket_no": row.ticket_no,
+                "status": row.status,
+                "action": action,
+            }
+        )
+    except Exception:  # noqa: BLE001 - a failed broadcast must not fail the write
+        logger.warning(
+            "walk-in realtime event %s for queue %s could not be published",
+            action,
+            getattr(row, "id", None),
+            exc_info=True,
+        )
 
 
 def _serialize_queue_item(db: Session, row: WalkInQueue):
@@ -100,7 +145,7 @@ def list_queue(
     current_user: User = Depends(require_cashier_manager_owner),
 ):
     # Phase 2: was returning ALL queue items unbounded
-    query = db.query(WalkInQueue).filter(
+    query = db.query(WalkInQueue).options(*_queue_eager_options()).filter(
         WalkInQueue.status.in_(["waiting", "called", "in_service"])
     )
 
@@ -131,6 +176,80 @@ def list_queue(
     return [_serialize_queue_item(db, r) for r in rows]
 
 
+def _next_ticket_no(db: Session) -> str:
+    """Atomic per-day ticket number via walk_in_counters (mirrors the
+    invoice counter in invoices.py). ticket_no is globally unique, so the
+    day counter is seeded from the highest number already issued across
+    all rows — numbers keep their global `T-NNN` shape and never collide
+    or repeat after deletes, unlike the old COUNT(*)+1."""
+    counter_date = salon_now().date()
+    last_existing = 0
+    for (ticket_no,) in db.query(WalkInQueue.ticket_no).filter(
+        WalkInQueue.ticket_no.like("T-%")
+    ).all():
+        try:
+            last_existing = max(last_existing, int(str(ticket_no).rsplit("-", 1)[1]))
+        except (TypeError, ValueError, IndexError):
+            continue
+
+    dialect_name = db.get_bind().dialect.name
+    if dialect_name == "sqlite":
+        statement = sqlite_insert(WalkInCounter).values(
+            counter_date=counter_date,
+            next_ticket=last_existing + 1,
+        )
+        statement = statement.on_conflict_do_update(
+            index_elements=["counter_date"],
+            set_={
+                "next_ticket": sa_func.max(
+                    WalkInCounter.__table__.c.next_ticket,
+                    last_existing,
+                )
+                + 1
+            },
+        )
+        db.execute(statement)
+    elif dialect_name == "postgresql":
+        statement = postgresql_insert(WalkInCounter).values(
+            counter_date=counter_date,
+            next_ticket=last_existing + 1,
+        )
+        statement = statement.on_conflict_do_update(
+            index_elements=["counter_date"],
+            set_={
+                "next_ticket": sa_func.greatest(
+                    WalkInCounter.__table__.c.next_ticket,
+                    last_existing,
+                )
+                + 1
+            },
+        )
+        db.execute(statement)
+    else:
+        counter = (
+            db.query(WalkInCounter)
+            .filter(WalkInCounter.counter_date == counter_date)
+            .with_for_update()
+            .first()
+        )
+        if counter is None:
+            counter = WalkInCounter(
+                counter_date=counter_date,
+                next_ticket=last_existing,
+            )
+            db.add(counter)
+        counter.next_ticket = max(counter.next_ticket, last_existing) + 1
+        db.add(counter)
+
+    db.flush()
+    counter = (
+        db.query(WalkInCounter)
+        .filter(WalkInCounter.counter_date == counter_date)
+        .first()
+    )
+    return f"T-{counter.next_ticket:03d}"
+
+
 @router.post("")
 def add_to_queue(
     payload: WalkInQueueCreate,
@@ -139,8 +258,7 @@ def add_to_queue(
     active_shift: PosShift = Depends(get_current_active_shift)
 ):
     # ERP Rule: Walk-ins must happen during an active shift
-    count = db.query(WalkInQueue).count() + 1
-    ticket_no = f"T-{count:03d}"
+    ticket_no = _next_ticket_no(db)
     customer = _ensure_queue_customer(db, payload)
     
     row = WalkInQueue(
@@ -158,6 +276,7 @@ def add_to_queue(
     db.add(row)
     db.commit()
     db.refresh(row)
+    _publish_walkin_event(row, "created")
     return _serialize_queue_item(db, row)
 
 
@@ -191,6 +310,7 @@ def convert_to_session_route(
     )
     db.commit()
     db.refresh(row)
+    _publish_walkin_event(row, "converted")
     return {
         "queue": _serialize_queue_item(db, row),
         "session_id": session.id,
@@ -214,6 +334,7 @@ def call_queue_ticket(
     db.add(row)
     db.commit()
     db.refresh(row)
+    _publish_walkin_event(row, "called")
     return _serialize_queue_item(db, row)
 
 
@@ -234,6 +355,7 @@ def assign_queue_ticket(
     db.add(row)
     db.commit()
     db.refresh(row)
+    _publish_walkin_event(row, "assigned")
     return _serialize_queue_item(db, row)
 
 
@@ -253,6 +375,7 @@ def cancel_queue_ticket(
     db.add(row)
     db.commit()
     db.refresh(row)
+    _publish_walkin_event(row, "cancelled")
     return _serialize_queue_item(db, row)
 
 
@@ -273,6 +396,7 @@ def start_queue_service(
     db.add(row)
     db.commit()
     db.refresh(row)
+    _publish_walkin_event(row, "in_service")
     return _serialize_queue_item(db, row)
 
 

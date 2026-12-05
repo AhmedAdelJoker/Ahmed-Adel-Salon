@@ -1,7 +1,10 @@
+import { useEffect, useRef } from "react";
 import { ShieldCheck, Plus, Users2, CheckCircle2, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { PageHeader, StatCard } from "@/components/shared/PremiumUI";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
+import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 import {
   useUsersData,
   UsersToolbar,
@@ -11,8 +14,8 @@ import {
 } from "@/features/users";
 import { useTranslation } from "react-i18next";
 
-export default function UsersPanel({ embedded = false }: { embedded?: boolean }) {
-  const { t } = useTranslation("owner");
+export default function UsersPanel({ embedded = false, onDirtyChange }: { embedded?: boolean; onDirtyChange?: (dirty: boolean) => void }) {
+  const { t, i18n } = useTranslation("owner");
   const {
     users,
     loading,
@@ -41,6 +44,20 @@ export default function UsersPanel({ embedded = false }: { embedded?: boolean })
     getRolePermission,
     PERMISSION_PAGES,
   } = useUsersData();
+
+  const formBaselineRef = useRef(JSON.stringify(formData));
+  useEffect(() => {
+    if (!isModalOpen) formBaselineRef.current = JSON.stringify(formData);
+  }, [formData, isModalOpen]);
+  const formsDirty = JSON.stringify(formData) !== formBaselineRef.current;
+  useEffect(() => {
+    onDirtyChange?.(formsDirty || Boolean(isModalOpen || isPermsOpen || confirmDelete));
+  }, [formsDirty, isModalOpen, isPermsOpen, confirmDelete, onDirtyChange]);
+
+  const { pageRows, page, setPage, total } = usePagedRows(
+    filteredUsers,
+    TABLE_PAGE_SIZE,
+  );
 
   return (
     <div className={embedded ? "space-y-6" : "erp-page space-y-6 pb-10"}>
@@ -143,11 +160,26 @@ export default function UsersPanel({ embedded = false }: { embedded?: boolean })
       <UsersViewContent
         loading={loading}
         viewMode={viewMode}
-        filteredUsers={filteredUsers}
+        filteredUsers={pageRows}
         onEdit={handleEdit}
         onOpenPerms={handleOpenPerms}
         onDeleteRequest={(id) => setConfirmDelete(id)}
       />
+
+      {!loading && total > TABLE_PAGE_SIZE && (
+        <div className="rounded-2xl border border-line bg-raised px-2 py-1">
+          <Pagination
+            paginator={createPaginationState({
+              page,
+              size: TABLE_PAGE_SIZE,
+              total,
+            })}
+            onPageChange={setPage}
+            showSizeChanger={false}
+            locale={i18n.language.startsWith("ar") ? "ar" : "en"}
+          />
+        </div>
+      )}
 
       <UserFormModal
         open={isModalOpen}
@@ -168,6 +200,9 @@ export default function UsersPanel({ embedded = false }: { embedded?: boolean })
         onTogglePermission={togglePermission}
         onSubmit={handleSubmit}
         isActionLoading={isActionLoading}
+        onResetPermissions={() =>
+          setFormData((prev) => ({ ...prev, permissions: {} }))
+        }
       />
     </div>
   );

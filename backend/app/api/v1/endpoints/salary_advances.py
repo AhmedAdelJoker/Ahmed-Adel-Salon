@@ -1,9 +1,11 @@
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, Response, status, Query
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, and_, or_
 from typing import List, Optional
-from datetime import datetime
+
+from app.core.clock import salon_now, utc_now_naive
+from app.services.expense_governance import OPEN_EDIT_STATUSES, ensure_month_open
 
 from app.db.session import get_db
 from app.api.deps import require_owner_or_manager
@@ -18,9 +20,14 @@ router = APIRouter(prefix="/salary-advances", tags=["Salary Advances"])
 
 @router.get("", response_model=List[SalaryAdvanceRead])
 def list_salary_advances(
+    response: Response = None,
     db: Session = Depends(get_db),
     employee_id: Optional[int] = None,
     is_deducted: Optional[bool] = None,
+    skip: int = Query(0, ge=0),
+    # Bounded like every other list here (was an open .all()); the payroll
+    # panel reads well under this, and X-Total-Count says when there is more.
+    limit: int = Query(500, ge=1, le=500),
     current_user: User = Depends(require_owner_or_manager)
 ):
     query = db.query(SalaryAdvance).options(joinedload(SalaryAdvance.employee))
@@ -29,8 +36,12 @@ def list_salary_advances(
         query = query.filter(SalaryAdvance.employee_id == employee_id)
     if is_deducted is not None:
         query = query.filter(SalaryAdvance.is_deducted == is_deducted)
+
+    total = query.count()
+    if response is not None:
+        response.headers["X-Total-Count"] = str(total)
         
-    results = query.order_by(SalaryAdvance.advance_date.desc()).all()
+    results = query.order_by(SalaryAdvance.advance_date.desc()).offset(skip).limit(limit).all()
     
     # Map employee name for read schema
     for res in results:
@@ -39,6 +50,7 @@ def list_salary_advances(
     return results
 
 from app.models.expense import Expense
+from app.models.expense_edit_request import ExpenseEditRequest
 
 @router.post("", response_model=SalaryAdvanceRead, status_code=status.HTTP_201_CREATED)
 def create_salary_advance(
@@ -50,6 +62,10 @@ def create_salary_advance(
     employee = db.query(Employee).filter(Employee.id == payload.employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="الموظف غير موجود")
+
+    advance_date = payload.advance_date or utc_now_naive()
+    advance_day = (payload.advance_date or salon_now()).date()
+    ensure_month_open(db, advance_day, "إضافة سلفة ومصروفها")
         
     db_obj = SalaryAdvance(
         **payload.model_dump(),
@@ -64,7 +80,8 @@ def create_salary_advance(
         amount=float(payload.amount),
         category="سلف",
         payment_method="cash",
-        expense_date=datetime.now(),
+        expense_date=advance_date,
+        business_date=advance_day,
         status="approved",
         reference_type="salary_advance",
         reference_id=db_obj.id,
@@ -106,7 +123,11 @@ def delete_salary_advance(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager)
 ):
-    db_obj = db.query(SalaryAdvance).filter(SalaryAdvance.id == advance_id).first()
+    # Lock the advance while its linked expense and cash reversal are rewritten;
+    # two concurrent deletes must not both create a reversal.
+    from app.core.locking import lock_one
+
+    db_obj = lock_one(db, SalaryAdvance, advance_id)
     if not db_obj:
         raise HTTPException(status_code=404, detail="السلفة غير موجودة")
         
@@ -125,6 +146,21 @@ def delete_salary_advance(
         .first()
     )
     if linked_expense:
+        ensure_month_open(
+            db,
+            linked_expense.business_date or linked_expense.expense_date or linked_expense.created_at,
+            "حذف مصروف سلفة",
+        )
+        pending_edit = (
+            db.query(ExpenseEditRequest)
+            .filter(
+                ExpenseEditRequest.expense_id == linked_expense.id,
+                ExpenseEditRequest.status.in_(OPEN_EDIT_STATUSES),
+            )
+            .first()
+        )
+        if pending_edit:
+            raise HTTPException(status_code=409, detail="يوجد طلب تعديل قيد المراجعة لمصروف السلفة")
         db.delete(linked_expense)
 
     from app.crud.core_business import (

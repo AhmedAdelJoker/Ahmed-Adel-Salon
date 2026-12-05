@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import {
+  Bell,
   ChevronDown,
   Command,
   LayoutDashboard,
@@ -18,7 +19,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useSalon } from "@/context/SalonContext";
-import { staticURL } from "@/services/api";
+import api, { staticURL } from "@/services/api";
 import { formatCurrency } from "@/lib/core/utils";
 import {
   DropdownMenu,
@@ -69,6 +70,27 @@ export default function Header({
   const displayName = user?.full_name || user?.username || t("role.user");
 
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [alertCount, setAlertCount] = useState(0);
+
+  useEffect(() => {
+    if (role !== "OWNER" && role !== "ADMIN") return;
+    let alive = true;
+    const load = async () => {
+      try {
+        const res = await api.get("/owner/alerts", { params: { limit: 1 } });
+        const total = Number(res.data?.counts?.total ?? 0);
+        if (alive) setAlertCount(Number.isFinite(total) ? total : 0);
+      } catch {
+        if (alive) setAlertCount(0);
+      }
+    };
+    void load();
+    const id = window.setInterval(load, 60000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [role]);
 
   const getAvatarUrl = (): string | null => {
     const profileImage = user?.profile_image_url as string | undefined;
@@ -193,6 +215,21 @@ export default function Header({
         <div className="h-8 w-[1px] bg-border/40 mx-2 hidden sm:block" />
 
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+          {(role === "OWNER" || role === "ADMIN") && (
+            <button
+              type="button"
+              onClick={() => navigate("/owner/alerts")}
+              aria-label={t("notifications", { defaultValue: "Notifications" })}
+              className="focus-ring relative flex h-11 w-11 items-center justify-center rounded-2xl bg-white/5 border border-line/40 text-content-secondary hover:text-accent hover:border-accent/30 hover:bg-accent/5 transition-all"
+            >
+              <Bell size={18} strokeWidth={2.5} />
+              {alertCount > 0 && (
+                <span className="absolute -top-1 -right-1 inline-flex min-w-[20px] h-5 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-black text-white shadow-sm">
+                  {alertCount > 99 ? "99+" : alertCount}
+                </span>
+              )}
+            </button>
+          )}
           <div className="hidden sm:block">
             <LanguageSwitcher />
           </div>

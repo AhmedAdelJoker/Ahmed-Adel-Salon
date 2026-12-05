@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Boolean, Numeric, Text, Date, Float
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Boolean, Numeric, Text, Date, Float, Index, text
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 
@@ -8,6 +8,11 @@ from app.db.base_class import Base
 
 class EmployeePresenceLog(Base):
     __tablename__ = "employee_presence_logs"
+    __table_args__ = (
+        # Every presence query filters employee + salon-day window; the
+        # single-column employee index could not serve the created_at range.
+        Index("ix_presence_employee_created", "employee_id", "created_at"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -44,6 +49,20 @@ class AttendanceArchive(Base):
 class AttendancePenalty(Base):
     """Track penalties for late arrivals."""
     __tablename__ = "attendance_penalties"
+    __table_args__ = (
+        Index("ix_penalties_employee_date_source", "employee_id", "date", "source"),
+        # One absence penalty per employee per day, enforced by the schema:
+        # two concurrent absence runs used to double-charge the same day
+        # because the existence check is a read followed by an insert.
+        Index(
+            "uq_penalties_absence_employee_day",
+            "employee_id",
+            "date",
+            unique=True,
+            sqlite_where=text("source = 'absence'"),
+            postgresql_where=text("source = 'absence'"),
+        ),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)

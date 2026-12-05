@@ -169,4 +169,21 @@
     backdrop-filter: none !important;
     text-shadow: none !important;
   }
+
+  /* Settings "Print receipt" prints only the receipt, never the whole admin UI. */
+  body:has(#settings-receipt-preview) * {
+    visibility: hidden !important;
+  }
+  body:has(#settings-receipt-preview) #settings-receipt-preview,
+  body:has(#settings-receipt-preview) #settings-receipt-preview * {
+    visibility: visible !important;
+  }
+  body:has(#settings-receipt-preview) #settings-receipt-preview {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    width: 80mm;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
 }

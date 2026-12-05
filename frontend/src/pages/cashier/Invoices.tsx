@@ -19,9 +19,9 @@ import { printThermalReceipt } from "@/lib/print/receipt";
 import { getIntlLocale } from "@/lib/format/locale";
 import i18n from "@/i18n";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/core/utils";
 import { PageHeader } from "@/components/shared/PremiumUI";
+import { TableCard } from "@/components/shared/TableCard";
 import { PageShell } from "@/components/shared/PageShell";
 import InlineNotice from "@/components/shared/InlineNotice";
 import {
@@ -94,7 +94,11 @@ export default function Invoices() {
     Boolean(query.trim()) ||
     paymentFilter !== "all" ||
     statusFilter !== "all" ||
-    timePreset !== "month";
+    timePreset !== "last30";
+  // Accountant is read-only for money creation (server enforces the same).
+  const canCreateInvoice = !["ACCOUNTANT", "BARBER"].includes(
+    String(user?.role ?? "").toUpperCase(),
+  );
 
   const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
   const rangeLabel = (from: string, to: string): string => {
@@ -152,33 +156,33 @@ export default function Invoices() {
               <Archive size={14} className="ms-1.5" />
               <span className="hidden sm:inline">{t("actions.archive")}</span>
             </Button>
-            <Button
-              className="h-10 rounded-xl px-4"
-              onClick={() => navigate("/pos")}
-            >
-              <Plus size={15} className="ms-1.5" />
-              {t("actions.newInvoice")}
-            </Button>
+            {canCreateInvoice && (
+              <Button
+                className="h-10 rounded-xl px-4"
+                onClick={() => navigate("/pos")}
+              >
+                <Plus size={15} className="ms-1.5" />
+                {t("actions.newInvoice")}
+              </Button>
+            )}
           </div>
         }
       />
 
-      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-accent-strong via-accent to-accent-strong px-5 py-5 text-white shadow-premium sm:px-7 sm:py-6">
-        <div className="pointer-events-none absolute -end-20 -top-24 h-64 w-64 rounded-full border border-white/10" />
-        <div className="pointer-events-none absolute -start-14 -bottom-24 h-56 w-56 rounded-full border border-white/10" />
-        <div className="relative flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+      <section className="rounded-2xl border border-line bg-raised px-5 py-4 shadow-sm sm:px-6">
+        <div className="relative flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-white/70">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-content-secondary">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent/10 text-accent">
                 <Wallet size={14} />
               </span>
               <span>{t("hero.netSales")}</span>
-              <span className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[10px] font-black text-white/90">
+              <span className="inline-flex items-center gap-1 rounded-lg border border-line bg-sunken px-2 py-1 text-[10px] font-black text-content-secondary">
                 <CalendarDays size={11} />
                 {rangeLabel(fromDate, toDate)}
               </span>
               {timePreset === "custom" && (
-                <span className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2 py-1 text-[10px] font-black text-white/90">
+                <span className="inline-flex items-center gap-1 rounded-lg border border-line bg-sunken px-2 py-1 text-[10px] font-black text-content-secondary">
                   {t("hero.customRange")}
                 </span>
               )}
@@ -193,7 +197,7 @@ export default function Invoices() {
                 ? "—"
                 : formatCurrency(summary.total)}
             </p>
-            <p className="mt-1 text-[11px] font-bold text-white/60">
+            <p className="mt-1 text-[11px] font-bold text-content-tertiary">
               {loading && summary.count === 0
                 ? t("hero.loadingSummary")
                 : t("hero.summaryLine", {
@@ -263,13 +267,11 @@ export default function Invoices() {
         </div>
       )}
 
-      <div className="mt-4 overflow-hidden rounded-3xl border border-line/70 bg-raised shadow-soft">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/60 px-4 py-3">
+      <TableCard
+        title={t("table.ledger")}
+        count={totalCount}
+        tools={
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-black text-content">{t("table.ledger")}</h2>
-            <Badge variant="secondary" size="sm">
-              {totalCount}
-            </Badge>
             {searchPending && (
               <span className="text-[10px] font-bold text-content-secondary">
                 {t("table.searching")}
@@ -285,19 +287,30 @@ export default function Invoices() {
                 })}
               </span>
             )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 rounded-lg"
+              onClick={refreshAll}
+              disabled={loading}
+              aria-label={t("actions.refreshInvoices")}
+              title={t("actions.refresh")}
+            >
+              <RefreshCw size={15} className={cn(loading && "animate-spin")} />
+            </Button>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 rounded-lg"
-            onClick={refreshAll}
-            disabled={loading}
-            aria-label={t("actions.refreshInvoices")}
-            title={t("actions.refresh")}
-          >
-            <RefreshCw size={15} className={cn(loading && "animate-spin")} />
-          </Button>
-        </div>
+        }
+        footer={
+          !loading && filteredInvoices.length > 0 ? (
+            <InvoicesPagination
+              currentPage={currentPage}
+              pageSize={pageSize}
+              totalCount={totalCount}
+              onPageChange={setCurrentPage}
+            />
+          ) : undefined
+        }
+      >
 
         {error && filteredInvoices.length > 0 && (
           <div className="border-b border-line/60 p-2">
@@ -335,16 +348,7 @@ export default function Invoices() {
           onRetry={refreshAll}
           onCreateFromPos={() => navigate("/pos")}
         />
-
-        {!loading && filteredInvoices.length > 0 && (
-          <InvoicesPagination
-            currentPage={currentPage}
-            pageSize={pageSize}
-            totalCount={totalCount}
-            onPageChange={setCurrentPage}
-          />
-        )}
-      </div>
+      </TableCard>
 
       <InvoiceDetailsDialog
         selectedInvoice={selectedInvoice}
@@ -377,12 +381,12 @@ function HeroStat({
   value: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/10 px-3 py-2.5 backdrop-blur-sm">
-      <div className="flex items-center gap-1.5 text-[9px] font-bold text-white/60">
-        <Icon size={12} />
+    <div className="rounded-xl border border-line bg-sunken px-3 py-2.5">
+      <div className="flex items-center gap-1.5 text-[10px] font-bold text-content-secondary">
+        <Icon size={12} className="text-accent" />
         {label}
       </div>
-      <p className="mt-1 truncate text-base font-black tabular-nums">
+      <p className="mt-1 truncate text-base font-black tabular-nums text-content">
         {value}
       </p>
     </div>

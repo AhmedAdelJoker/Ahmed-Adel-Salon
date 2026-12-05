@@ -9,7 +9,7 @@ marked the cancelled invoice as paid and every real sale as pending.
 from datetime import datetime
 from decimal import Decimal
 
-from app.core.clock import salon_now
+from app.core.clock import salon_now, salon_to_utc_naive
 from app.models.customer import Customer
 from app.models.employee import Employee
 from app.models.invoice import Invoice
@@ -49,7 +49,10 @@ def _invoice(db_session, customer, employee, invoice_no, total, is_closed=False,
         is_closed=is_closed,
         # The first of the month by default, so the invoice is always inside the
         # current month's window no matter which day the suite runs on.
-        created_at=on or datetime(now.year, now.month, 1, 12),
+        # The column holds naive UTC; the test helper works in salon wall
+        # time, so convert before storing or an evening punch falls outside
+        # the day window the endpoint filters on.
+        created_at=salon_to_utc_naive(on or datetime(now.year, now.month, 1, 12)),
     )
     db_session.add(invoice)
     db_session.commit()

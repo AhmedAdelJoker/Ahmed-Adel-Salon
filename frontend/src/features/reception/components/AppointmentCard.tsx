@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
 import { cn, formatTime12h } from "@/lib/core/utils";
-import { formatWait, getWaitMinutes } from "@/features/reception/utils/wait";
+import { getWaitMinutes } from "@/features/reception/utils/wait";
 import { useTranslation } from "react-i18next";
 
 export default function AppointmentCard({
@@ -22,7 +22,16 @@ export default function AppointmentCard({
   const isOnline = appt.booking_source === "online";
   const status = String(appt.status || "").toLowerCase();
   const waitMins = getWaitMinutes(appt, now);
-  const waitLabel = formatWait(waitMins);
+  const waitLabel =
+    waitMins == null || waitMins < 0
+      ? null
+      : waitMins < 1
+        ? t("card.waiting_now")
+        : waitMins < 60
+          ? t("card.waiting_minutes", { mins: waitMins })
+          : waitMins % 60
+            ? t("card.waiting_hours", { h: Math.floor(waitMins / 60), m: waitMins % 60 })
+            : t("card.waiting_hours_only", { h: Math.floor(waitMins / 60) });
   const timeLabel = appt.appointment_time
     ? formatTime12h(String(appt.appointment_time).slice(0, 5))
     : "—";
@@ -31,6 +40,16 @@ export default function AppointmentCard({
     <motion.div
       layout
       draggable
+      tabIndex={0}
+      role="group"
+      aria-label={`${appt.customer_name || t("card.unknown_customer")} — ${timeLabel}`}
+      onKeyDown={(e) => {
+        // Keyboard path to the edit/reassign dialog (drag is mouse-only).
+        if (e.key === "Enter" && (e.target === e.currentTarget || (e.target as HTMLElement).tagName === "DIV")) {
+          e.preventDefault();
+          onEdit?.();
+        }
+      }}
       onDragStart={(e) => {
         const dragEvent = e as unknown as React.DragEvent;
         dragEvent.dataTransfer.setData("text/plain", String(appt.id));
@@ -63,12 +82,25 @@ export default function AppointmentCard({
           </h4>
           <div className="flex items-center gap-2 text-[11px] font-bold text-content-secondary min-w-0">
             <Phone size={12} className="text-content-secondary/60 shrink-0" />
-            <span className="truncate" dir="ltr" title={appt.customer_phone || ""}>
-              {appt.customer_phone || t("card.phone_unavailable")}
-            </span>
+            {appt.customer_phone ? (
+              <a
+                href={`tel:${appt.customer_phone}`}
+                className="truncate hover:text-accent hover:underline underline-offset-2"
+                dir="ltr"
+                title={appt.customer_phone}
+                onClick={(e) => e.stopPropagation()}
+                onDragStart={(e) => e.preventDefault()}
+              >
+                {appt.customer_phone}
+              </a>
+            ) : (
+              <span className="truncate" dir="ltr">
+                {t("card.phone_unavailable")}
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {(appt.services || []).slice(0, 1).map((s, i) => (
+            {(appt.services || []).map((s, i) => (
               <Badge
                 key={i}
                 variant="outline"
@@ -79,14 +111,6 @@ export default function AppointmentCard({
                 {s.service_name_snapshot || t("card.service_general")}
               </Badge>
             ))}
-            {appt.services?.length > 1 && (
-              <Badge
-                variant="outline"
-                className="text-[9px] font-black text-accent bg-accent/5 border-accent/10 px-1.5 py-0.5 rounded-lg"
-              >
-                +{appt.services.length - 1} أخرى
-              </Badge>
-            )}
           </div>
         </div>
 

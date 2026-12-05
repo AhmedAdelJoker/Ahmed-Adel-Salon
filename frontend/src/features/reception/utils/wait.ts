@@ -14,11 +14,3 @@ export function getWaitMinutes(appt: Record<string, unknown> | null | undefined,
   return Math.floor((now - start.getTime()) / 60000);
 }
 
-export function formatWait(mins: number | null | undefined): string | null {
-  if (mins == null || mins < 0) return null;
-  if (mins < 1) return "الآن";
-  if (mins < 60) return `منذ ${mins} د`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m ? `منذ ${h} س ${m} د` : `منذ ${h} س`;
-}

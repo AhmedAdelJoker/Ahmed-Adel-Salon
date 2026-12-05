@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Package } from "lucide-react";
 import { staticURL } from "@/services/api";
 import { cn } from "@/lib/core/utils";
-import type { InventoryProductAny } from "@/features/inventory/hooks/useInventoryForm";
+import type { InventoryProductAny } from "@/features/inventory";
 
 /**
  * Product thumbnail: the uploaded image when one exists and loads, otherwise
@@ -25,7 +25,7 @@ export function ProductThumb({
   return (
     <div
       className={cn(
-        "flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line/60 bg-sunken",
+        "flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-sunken",
         className,
       )}
       aria-hidden="true"

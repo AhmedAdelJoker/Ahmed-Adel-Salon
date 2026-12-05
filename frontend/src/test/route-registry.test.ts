@@ -137,6 +137,7 @@ describe("route registry integrity", () => {
       "/expenses/archive",
       "/owner/expenses/archive",
       "/manager/hr/archive",
+      "/manager/hr/:id",
       "/owner/payroll/archive",
     ]);
     for (const path of DRILLDOWNS) reachable.add(path);
@@ -160,6 +161,7 @@ describe("route registry integrity", () => {
       "/expenses/archive": "/expenses",
       "/owner/expenses/archive": "/expenses",
       "/manager/hr/archive": "/manager/hr",
+      "/manager/hr/:id": "/manager/hr",
       "/owner/payroll/archive": "/owner/payroll",
     };
     for (const [drilldown, parent] of Object.entries(PAIRS)) {

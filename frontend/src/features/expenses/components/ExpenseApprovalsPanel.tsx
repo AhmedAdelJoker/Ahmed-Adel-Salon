@@ -1,19 +1,25 @@
 import { useState } from "react";
-import { CheckCircle2, Clock3, LockKeyhole, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
+import { CheckCircle2, Clock3, LockKeyhole, RefreshCw, ShieldCheck, XCircle, UnlockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DateText } from "@/components/shared/DisplayComponents";
 import { cn, formatCurrency, formatNumber } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
 import type { ExpenseEditRequest, LockedExpenseMonth } from "@/features/expenses/hooks/useExpensesData";
+import { parseDayKey, parseServerStamp, salonDayKey, toDayKey } from "@/lib/format/salonTime";
 
 interface ExpenseApprovalsPanelProps {
   requests: ExpenseEditRequest[];
   lockedMonths: LockedExpenseMonth[];
   reviewBusy: number | string | null;
   canReview: boolean;
+  currentRole?: string;
+  canReopen: boolean;
+  currentUserId?: number | string;
   onDecide: (id: number | string, approve: boolean, note?: string) => void;
   onApproveMonth: (year: number, month: number) => void;
-  onReopenMonth: (year: number, month: number) => void;
+  onReopenMonth: (year: number, month: number, reason: string) => Promise<boolean> | void;
 }
 
 const fieldLabels: Record<string, string> = {
@@ -21,19 +27,34 @@ const fieldLabels: Record<string, string> = {
   amount: "amount",
   category: "category",
   description: "description",
-  recipient_name: "recipient_name",
-  payment_method: "payment_method",
-  expense_date: "expense_date",
-  invoice_image_url: "invoice_image_url",
-  internal_notes: "internal_notes",
+  recipient_name: "recipientName",
+  payment_method: "paymentMethod",
+  expense_date: "expenseDate",
+  invoice_image_url: "invoice",
+  internal_notes: "internalNotes",
 };
 
-function displayValue(value: unknown): string {
+function displayValue(value: unknown, key: string): string {
   if (value == null || value === "") return "—";
-  if (typeof value === "number") {
-    return Number.isFinite(value) && value > 100 ? formatCurrency(value) : formatNumber(value);
+  if (key === "amount") {
+    const amount = Number(value);
+    if (Number.isFinite(amount)) return formatCurrency(amount);
   }
+  if (typeof value === "number") return formatNumber(value);
   return String(value);
+}
+
+function reopenWindowOpen(month: LockedExpenseMonth): boolean {
+  const deadline = parseServerStamp(month.reopen_deadline);
+  return month.reopen_allowed !== false && deadline !== null && deadline.getTime() > Date.now();
+}
+
+function reopenDaysLeft(month: LockedExpenseMonth): number | null {
+  const deadline = parseServerStamp(month.reopen_deadline);
+  if (!deadline) return null;
+  const remaining = deadline.getTime() - Date.now();
+  if (remaining <= 0) return 0;
+  return Math.ceil(remaining / 86_400_000);
 }
 
 /** Approval surface for expense edits + month immutability.
@@ -43,24 +64,57 @@ export function ExpenseApprovalsPanel({
   lockedMonths,
   reviewBusy,
   canReview,
+  currentRole = "",
+  canReopen,
+  currentUserId,
   onDecide,
   onApproveMonth,
   onReopenMonth,
 }: ExpenseApprovalsPanelProps) {
   const { t } = useTranslation("owner");
-  const [monthDraft, setMonthDraft] = useState(() => {
-    // Only ended months can be approved — default to the previous month.
-    const d = new Date();
-    d.setDate(1);
-    d.setMonth(d.getMonth() - 1);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  });
-  const maxMonth = (() => {
-    const d = new Date();
-    d.setDate(1);
-    d.setMonth(d.getMonth() - 1);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  })();
+  const previousSalonMonth = () => {
+    const date = parseDayKey(`${salonDayKey(new Date()).slice(0, 7)}-01`);
+    date.setMonth(date.getMonth() - 1);
+    return toDayKey(date).slice(0, 7);
+  };
+  const [monthDraft, setMonthDraft] = useState(previousSalonMonth);
+  const maxMonth = previousSalonMonth();
+  const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
+  const [reopenTarget, setReopenTarget] = useState<LockedExpenseMonth | null>(null);
+  const [reopenReason, setReopenReason] = useState("");
+  const [reopening, setReopening] = useState(false);
+  const role = currentRole.toUpperCase();
+  const isOwnerRole = role === "OWNER" || role === "ADMIN";
+  const isManagerRole = role === "MANAGER" || role === "ADMIN";
+
+  const reviewability = (req: ExpenseEditRequest): { allowed: boolean; reason?: string } => {
+    if (currentUserId != null && String(req.requested_by_user_id) === String(currentUserId)) {
+      return { allowed: false, reason: t("expenses.cannotReviewOwnRequest") };
+    }
+    const managerStage = req.status === "pending" || req.status === "pending_manager";
+    if (managerStage && !isManagerRole) return { allowed: false, reason: t("expenses.managerStageRequired") };
+    if (!managerStage && req.status !== "pending_owner") return { allowed: false };
+    if (!managerStage && !isOwnerRole) return { allowed: false, reason: t("expenses.ownerStageRequired") };
+    if (!managerStage && currentUserId != null && String(req.manager_reviewed_by_user_id) === String(currentUserId)) {
+      return { allowed: false, reason: t("expenses.distinctReviewerRequired") };
+    }
+    return { allowed: true };
+  };
+
+  const stageLabel = (status: string) => status === "pending_owner"
+    ? t("expenses.stageOwner")
+    : t("expenses.stageManager");
+
+  const confirmReopen = async () => {
+    if (!reopenTarget || reopenReason.trim().length < 3 || !reopenWindowOpen(reopenTarget)) return;
+    setReopening(true);
+    const succeeded = await onReopenMonth(reopenTarget.year, reopenTarget.month, reopenReason.trim());
+    setReopening(false);
+    if (succeeded !== false) {
+      setReopenTarget(null);
+      setReopenReason("");
+    }
+  };
 
   if (!canReview && requests.length === 0 && lockedMonths.length === 0) return null;
 
@@ -112,9 +166,13 @@ export function ExpenseApprovalsPanel({
                       <p className="truncate text-sm font-black text-content">{req.expense_title || `#${req.expense_id}`}</p>
                       <p className="mt-0.5 text-[10px] font-bold text-content-tertiary">
                         {t("expenses.editRequestedBy")}: <span className="text-content">{req.requested_by_name || `#${req.requested_by_user_id}`}</span>
-                      </p>
-                    </div>
+                        {req.requested_by_role && <span className="ms-1 rounded-full bg-sunken px-1.5 py-0.5 text-[9px] text-content-secondary">{req.requested_by_role}</span>}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Badge variant="outline" className="rounded-full text-[9px] font-black">{stageLabel(req.status)}</Badge>
                     <Badge variant="outline" className="rounded-full text-[9px] font-black">#{req.id}</Badge>
+                  </div>
                   </div>
 
                   <div className="mt-3 rounded-xl border border-warning-line bg-warning-soft/60 p-3">
@@ -126,39 +184,68 @@ export function ExpenseApprovalsPanel({
                   {changes.length > 0 && (
                     <div className="mt-3 space-y-1.5">
                       {changes.map((key) => (
-                        <div key={key} className="flex items-center justify-between gap-2 rounded-lg bg-raised px-3 py-1.5 text-[11px]">
-                          <span className="font-black text-content-secondary">{fieldLabels[key]}</span>
-                          <span className="flex items-center gap-2 font-bold">
-                            <span className="text-danger line-through">{displayValue(req.old_values?.[key])}</span>
+                        <div key={key} className="flex min-w-0 flex-col gap-1 rounded-lg bg-raised px-3 py-2 text-[11px] sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                          <span className="shrink-0 font-black text-content-secondary">{t(`expenses.editFields.${fieldLabels[key]}`)}</span>
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-bold [overflow-wrap:anywhere]">
+                            <span className="min-w-0 text-danger line-through">{displayValue(req.old_values?.[key], key)}</span>
                             <span className="text-content-secondary">→</span>
-                            <span className="text-success">{displayValue(req.requested_values?.[key])}</span>
+                            <span className="min-w-0 text-success">{displayValue(req.requested_values?.[key], key)}</span>
                           </span>
                         </div>
                       ))}
                     </div>
                   )}
 
-                  {canReview && (
-                    <div className="mt-4 flex gap-2">
+              {req.manager_reviewed_by_name && (
+                <div className="mt-3 rounded-xl border border-info-line bg-info-soft/40 p-3 text-[10px] font-bold text-info-content">
+                  <p>{t("expenses.managerReviewComplete")}: <span className="text-content">{req.manager_reviewed_by_name}</span></p>
+                  {req.manager_reviewed_at && <p className="mt-1 text-content-secondary"><DateText value={parseServerStamp(req.manager_reviewed_at)} withTime /></p>}
+                  {req.manager_decision_note && <p className="mt-1 leading-relaxed text-content-secondary">{req.manager_decision_note}</p>}
+                </div>
+              )}
+
+              {(() => {
+                const access = canReview ? reviewability(req) : { allowed: false };
+                const note = decisionNotes[String(req.id)] || "";
+                if (!access.allowed) return access.reason ? <p className="mt-3 text-[10px] font-bold text-content-tertiary">{access.reason}</p> : null;
+                return (
+                  <div className="mt-4 space-y-2">
+                    <label className="block text-[10px] font-black text-content-tertiary" htmlFor={`decision-note-${req.id}`}>
+                      {t("expenses.decisionNoteLabel")}
+                    </label>
+                    <textarea
+                      id={`decision-note-${req.id}`}
+                      value={note}
+                      onChange={(event) => setDecisionNotes((previous) => ({ ...previous, [String(req.id)]: event.target.value }))}
+                      placeholder={t("expenses.decisionNotePlaceholder")}
+                      rows={2}
+                      className="w-full resize-none rounded-xl border border-line bg-raised px-3 py-2 text-xs font-bold text-content outline-none focus:border-accent"
+                    />
+                    <p className="text-[10px] font-bold text-content-tertiary">
+                      {req.status === "pending_owner" ? t("expenses.finalApprovalNote") : t("expenses.managerApprovalNote")}
+                    </p>
+                    <div className="flex gap-2">
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={busy}
-                        onClick={() => onDecide(req.id, false)}
-                        className="h-9 flex-1 rounded-xl border-danger-line font-black text-danger hover:bg-danger-soft/50"
+                        disabled={busy || note.trim().length < 3}
+                        onClick={() => onDecide(req.id, false, note.trim())}
+                        className="h-11 flex-1 rounded-xl border-danger-line font-black text-danger hover:bg-danger-soft/50"
                       >
                         {busy ? <RefreshCw size={12} className="animate-spin" /> : <XCircle size={12} />} {t("expenses.rejectEdit")}
                       </Button>
                       <Button
                         size="sm"
                         disabled={busy}
-                        onClick={() => onDecide(req.id, true)}
-                        className="h-9 flex-1 rounded-xl font-black text-success-foreground"
+                        onClick={() => onDecide(req.id, true, note.trim() || undefined)}
+                        className="h-11 flex-1 rounded-xl font-black text-primary-foreground"
                       >
-                        {busy ? <RefreshCw size={12} className="animate-spin" /> : <CheckCircle2 size={12} />} {t("expenses.approveEdit")}
+                        {busy ? <RefreshCw size={12} className="animate-spin" /> : <CheckCircle2 size={12} />} {req.status === "pending_owner" ? t("expenses.finalApproveEdit") : t("expenses.managerApproveEdit")}
                       </Button>
                     </div>
-                  )}
+                  </div>
+                );
+              })()}
                 </article>
               );
             })}
@@ -191,7 +278,7 @@ export function ExpenseApprovalsPanel({
                 className="h-11 w-full rounded-xl border border-line bg-sunken px-3 text-sm font-black text-content outline-none focus:border-accent"
               />
             </label>
-            {canReview && (
+            {canReopen && (
               <Button onClick={approveMonth} disabled={!!reviewBusy} className="h-11 rounded-xl px-5 font-black">
                 <LockKeyhole size={14} className="me-1.5" /> {t("expenses.approveMonth")}
               </Button>
@@ -205,18 +292,24 @@ export function ExpenseApprovalsPanel({
             ) : (
               <div className="flex flex-wrap gap-2">
                 {lockedMonths.map((m) => (
-                  <div key={m.key} className={cn("flex items-center gap-2 rounded-full border border-line bg-sunken px-3 py-1.5 text-[11px] font-black text-content")}>
-                    <LockKeyhole size={11} className="text-danger" />
-                    {m.key}
-                    {canReview && (
+                  <div key={m.key} className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-sunken px-3 py-2 text-[11px] font-black text-content">
+                    <LockKeyhole size={11} className="text-danger" aria-hidden="true" />
+                    <span>{m.key}</span>
+                    {m.reopen_deadline && (
+                      <span className={cn("text-[9px]", m.reopen_allowed === false ? "text-danger" : "text-content-tertiary")}>
+                        {m.reopen_allowed === false ? t("expenses.reopenExpired") : `${t("expenses.reopenDeadline")}: `}
+                        {m.reopen_allowed !== false && <DateText value={parseServerStamp(m.reopen_deadline)} withTime />}
+                      </span>
+                    )}
+                    {canReopen && (
                       <button
                         type="button"
-                        onClick={() => onReopenMonth(m.year, m.month)}
-                        disabled={!!reviewBusy}
-                        className="ms-1 text-[9px] font-black text-accent hover:underline"
+                        onClick={() => { setReopenTarget(m); setReopenReason(""); }}
+                        disabled={!!reviewBusy || !reopenWindowOpen(m)}
+                        className="ms-1 inline-flex min-h-11 items-center rounded-lg px-2 text-[10px] font-black text-accent hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-40"
                         aria-label={t("expenses.reopenMonth")}
                       >
-                        {t("expenses.reopenMonth")}
+                        <UnlockKeyhole size={11} className="me-1" aria-hidden="true" />{t("expenses.reopenMonth")}
                       </button>
                     )}
                   </div>
@@ -226,6 +319,43 @@ export function ExpenseApprovalsPanel({
           </div>
         </div>
       </div>
+
+      <Dialog open={!!reopenTarget} onOpenChange={(open) => { if (!open && !reopening) { setReopenTarget(null); setReopenReason(""); } }}>
+        <DialogContent className="rounded-3xl border-line bg-raised">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black">{t("expenses.reopenMonthTitle", { month: reopenTarget?.key || "" })}</DialogTitle>
+            <DialogDescription className="text-xs font-bold leading-relaxed text-content-secondary">{t("expenses.reopenMonthPolicy")}</DialogDescription>
+          </DialogHeader>
+          {reopenTarget?.reopen_deadline && (
+            <p className="rounded-xl border border-info-line bg-info-soft p-3 text-[11px] font-black text-info-content">
+              {t("expenses.reopenDeadline")}: <DateText value={parseServerStamp(reopenTarget.reopen_deadline)} withTime />
+            </p>
+          )}
+          {reopenTarget && !reopenWindowOpen(reopenTarget) && (
+            <p role="status" className="rounded-xl border border-danger-line bg-danger-soft p-3 text-[11px] font-black text-danger">
+              {t("expenses.reopenExpired")}
+            </p>
+          )}
+          <label className="space-y-2 text-[11px] font-black text-content-secondary" htmlFor="expense-reopen-reason">
+            {t("expenses.reopenReasonLabel")}
+            <textarea
+              id="expense-reopen-reason"
+              value={reopenReason}
+              onChange={(event) => setReopenReason(event.target.value)}
+              rows={3}
+              maxLength={1000}
+              placeholder={t("expenses.reopenReasonPlaceholder")}
+              className="w-full resize-none rounded-xl border border-line bg-sunken px-3 py-2 text-sm font-bold text-content outline-none focus:border-accent"
+            />
+          </label>
+          <DialogFooter>
+            <Button variant="outline" disabled={reopening} onClick={() => { setReopenTarget(null); setReopenReason(""); }} className="h-11 rounded-xl font-black">{t("expenses.cancel")}</Button>
+            <Button onClick={confirmReopen} disabled={reopening || reopenReason.trim().length < 3 || !reopenTarget || !reopenWindowOpen(reopenTarget)} className="h-11 rounded-xl font-black">
+              {reopening ? <RefreshCw size={14} className="me-1.5 animate-spin" /> : <UnlockKeyhole size={14} className="me-1.5" />}{t("expenses.confirmReopenMonth")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

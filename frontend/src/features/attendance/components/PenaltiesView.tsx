@@ -19,6 +19,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
+import { TableCard } from "@/components/shared/TableCard";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import {
   Table,
   TableBody,
@@ -34,6 +36,7 @@ import {
 } from "@/features/attendance/utils/attendance";
 import { formatEmployeeMoney } from "@/features/hr/utils/helpers";
 import { cn } from "@/lib/core/utils";
+import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 
 export interface PenaltyRow {
   id: number;
@@ -113,6 +116,7 @@ export default function PenaltiesView({
     () => (endDate || new Date().toISOString().split("T")[0]).slice(0, 7),
     [endDate],
   );
+  const { pageRows, page, setPage, total } = usePagedRows(rows, TABLE_PAGE_SIZE);
 
   // Manual-add dialog state
   const [showAddForm, setShowAddForm] = useState(false);
@@ -363,13 +367,7 @@ export default function PenaltiesView({
       role="tabpanel"
       aria-labelledby="attendance-tab-penalties"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="flex items-center gap-2 text-base font-black text-content">
-            <Receipt size={18} className="text-accent" /> {t("attendance.penaltiesTitle")}
-          </h3>
-          <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.penaltiesHint")}</p>
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
         <div className="flex flex-wrap items-center gap-2">
           {/* العرض: يومي / أسبوعي / شهري */}
           <div className="flex items-center gap-1 rounded-xl border border-line bg-raised/70 p-1 text-[11px] font-black" role="tablist" aria-label={t("attendance.penaltiesViewLabel")}>
@@ -495,20 +493,30 @@ export default function PenaltiesView({
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-line bg-raised">
-        {loading ? (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 size={22} className="animate-spin text-accent" />
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-14 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/20 text-content-secondary">
-              <Receipt size={24} />
-            </div>
-            <p className="mt-4 text-sm font-black text-content">{t("attendance.penaltiesEmpty")}</p>
-            <p className="mt-1 max-w-sm text-xs font-medium text-content-secondary">{t("attendance.penaltiesEmptyHint")}</p>
-          </div>
-        ) : (
+      <TableCard
+        title={t("attendance.penaltiesTitle")}
+        description={t("attendance.penaltiesHint")}
+        count={rows.length}
+        loading={loading}
+        empty={!loading && rows.length === 0}
+        emptyTitle={t("attendance.penaltiesEmpty")}
+        emptyDescription={t("attendance.penaltiesEmptyHint")}
+        footer={
+          total > TABLE_PAGE_SIZE ? (
+            <Pagination
+              paginator={createPaginationState({
+                page,
+                size: TABLE_PAGE_SIZE,
+                total,
+              })}
+              onPageChange={setPage}
+              showSizeChanger={false}
+              locale={locale.startsWith("ar") ? "ar" : "en"}
+            />
+          ) : undefined
+        }
+      >
+        {!loading && rows.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
@@ -523,7 +531,7 @@ export default function PenaltiesView({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row) => (
+              {pageRows.map((row) => (
                 <TableRow key={row.id} className={cn(row.is_excused && "opacity-60")}>
                   <TableCell>
                     <div className="flex items-center gap-2">
@@ -605,7 +613,7 @@ export default function PenaltiesView({
             </TableBody>
           </Table>
         )}
-      </div>
+      </TableCard>
 
       {/* Waiver confirmation — one-way door, PIN-gated */}
       <Dialog open={waiveTarget != null} onOpenChange={(open) => { if (!open) { setWaiveTarget(null); setWaiverPin(""); } }}>

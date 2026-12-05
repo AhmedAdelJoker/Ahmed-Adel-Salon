@@ -44,7 +44,19 @@ require_view_employees = require_roles("admin", "owner", "manager", "accountant"
 require_manage_appointments = require_roles("admin", "owner", "manager")
 require_manage_catalog = require_roles("admin", "owner", "manager")
 require_archive_manager = require_roles("admin", "owner", "manager")
-require_cashier_manager_owner = require_roles("cashier", "manager", "admin", "owner", "accountant")
+# Invoice read vs write split: the accountant is read-only for invoices.
+# They may list/open/export invoices (GET handlers use the *_read gate) but
+# must not create invoices, draft-write, finalise or send documents
+# (POST/PUT/DELETE handlers use the *_write gate). The original combined
+# name is retained for other endpoints (e.g. cashbox/POS reads) so their
+# gates do not change; new invoice handlers should pick read or write.
+require_cashier_manager_owner_read = require_roles("cashier", "manager", "admin", "owner", "accountant")
+require_cashier_manager_owner_write = require_roles("cashier", "manager", "admin", "owner")
+require_cashier_manager_owner = require_cashier_manager_owner_read
+# Approving a monthly vault statement is an accounting act: managers run the
+# salon day-to-day, but accountants remain read/audit only (they can view the
+# report, not freeze it).
+require_cashbox_approver = require_roles("admin", "owner", "manager")
 require_shift_operator = require_roles("cashier", "manager", "admin", "owner")
 require_any_staff = require_roles("cashier", "barber", "manager", "admin", "owner", "accountant")
 require_barber_only = require_roles("barber")
@@ -52,6 +64,14 @@ require_barber_or_manager = require_roles("barber", "admin", "owner", "manager")
 
 WORKING_HOURS_EDITOR_ROLES = ("admin", "owner", "manager")
 require_working_hours_editor = require_roles(*WORKING_HOURS_EDITOR_ROLES)
+
+# Salon settings writes (identity, tax, loyalty, landing content, publish
+# snapshot payloads). Accountants are read/audit only here: they may GET the
+# settings (any-staff) and own the financial-rules surface, but must not be
+# able to reshape tax rates, discounts or the public site through this door.
+# Managers are admitted by the gate but restricted to working-hours payloads
+# inline in the handler, matching the surface the frontend actually shows them.
+require_business_settings_writer = require_roles("admin", "owner", "manager")
 
 
 def ensure_working_hours_editor(current_user: User) -> None:

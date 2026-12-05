@@ -1,5 +1,5 @@
 import { useAuth } from "@/context/AuthContext";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useHrData, useEmployeeDocuments, useEmployeeForm } from "@/features/hr";
 import { useUI } from "@/context/UIContext";
@@ -45,7 +45,7 @@ import {
   PremiumCard,
 } from "@/components/shared/PremiumUI";
 import { cn } from "@/lib/core/utils";
-import { staticURL } from "@/services/api";
+import api, { staticURL } from "@/services/api";
 
 import {
   PersonalTab,
@@ -147,7 +147,6 @@ const HRManagement = () => {
     handleImageChange,
     applyJobTitleDefaults,
     openCreate,
-    openEdit,
     handleSubmit,
     handleToggleStatus,
     handleArchiveEmployee,
@@ -178,11 +177,65 @@ const HRManagement = () => {
     const editId = searchParams.get("edit");
     if (!editId || handledEditRef.current === editId) return;
     handledEditRef.current = editId;
-    void openEdit({ id: editId });
     const next = new URLSearchParams(searchParams);
     next.delete("edit");
     setSearchParams(next, { replace: true });
-  }, [openEdit, searchParams, setSearchParams]);
+    navigate(`/manager/hr/${editId}?tab=edit`);
+  }, [navigate, searchParams, setSearchParams]);
+
+  // Editing happens on the employee's own page now (same form tabs, no
+  // modal); the wizard remains for creating a new hire.
+  const goToProfileEdit = useCallback(
+    (emp: { id: string | number }) => {
+      navigate(`/manager/hr/${emp.id}?tab=edit`);
+    },
+    [navigate],
+  );
+
+  // Filters live in the URL so a refresh or a shared link keeps the view.
+  const appliedUrlStateRef = useRef(false);
+  useEffect(() => {
+    if (appliedUrlStateRef.current) return;
+    appliedUrlStateRef.current = true;
+    const q = searchParams.get("q");
+    if (q) setSearchTerm(q);
+    const status = searchParams.get("status");
+    if (status === "active" || status === "suspended") setStatusFilter(status);
+    const view = searchParams.get("view");
+    if (view === "table" || view === "cards") setActiveView(view);
+    const pageParam = Number(searchParams.get("page"));
+    if (Number.isInteger(pageParam) && pageParam > 0) setPage(pageParam);
+  }, [searchParams, setActiveView, setPage, setSearchTerm, setStatusFilter]);
+
+  useEffect(() => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        const sync = (key: string, value: string) => {
+          if (value) next.set(key, value);
+          else next.delete(key);
+        };
+        sync("q", searchTerm.trim());
+        sync("status", statusFilter !== "all" ? statusFilter : "");
+        sync("view", activeView === "table" ? "table" : "");
+        sync("page", page > 1 ? String(page) : "");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [searchTerm, statusFilter, activeView, page, setSearchParams]);
+
+  // Contracts ending within 30 days — stored all along, surfaced nowhere
+  // until now. A quiet strip, not an alarm: renewals are routine.
+  const [expiringContracts, setExpiringContracts] = useState<
+    Array<{ id: number; full_name: string; contract_end_date: string; days_remaining: number }>
+  >([]);
+  useEffect(() => {
+    void api
+      .get("/employees/contracts-expiring", { params: { days: 30 } })
+      .then((res) => setExpiringContracts(Array.isArray(res.data) ? res.data : []))
+      .catch(() => undefined);
+  }, []);
 
 
 
@@ -336,6 +389,25 @@ const HRManagement = () => {
 
       <ExpiringDocsAlert expiringDocs={expiringDocs} />
 
+      {expiringContracts.length > 0 && (
+        <button
+          type="button"
+          onClick={() => navigate(`/manager/hr/${expiringContracts[0].id}?tab=edit`)}
+          className="flex w-full flex-wrap items-center gap-2 rounded-xl border border-warning-line bg-warning-bg px-4 py-3 text-start transition-colors hover:border-warning"
+        >
+          <AlertTriangle size={16} className="shrink-0 text-warning" aria-hidden="true" />
+          <span className="text-sm font-black text-warning-content">
+            {t("hr.contractsExpiringTitle")}
+          </span>
+          <span className="text-xs font-bold text-warning-content/80">
+            {t("hr.contractsExpiringHint", { count: expiringContracts.length })}
+          </span>
+          <span className="ms-auto hidden text-xs font-bold text-warning-content sm:inline">
+            {expiringContracts.slice(0, 3).map((contract) => contract.full_name).join(" • ")}
+          </span>
+        </button>
+      )}
+
       <HrStatsGrid stats={stats} loading={isInitialLoading} />
 
       {/* ═══ RELATED NAV ═══ */}
@@ -430,7 +502,7 @@ const HRManagement = () => {
                 <EmployeeCardGrid
                   key="cards"
                   employees={filteredEmployees}
-                  onEdit={openEdit}
+                  onEdit={goToProfileEdit}
                   onDelete={setDeleteTarget}
                   onArchive={openArchive}
                   onCreate={openCreate}
@@ -446,7 +518,7 @@ const HRManagement = () => {
                 <EmployeeTable
                   key="table"
                   employees={filteredEmployees}
-                  onEdit={openEdit}
+                  onEdit={goToProfileEdit}
                   onDelete={setDeleteTarget}
                   onArchive={openArchive}
                   onCreate={openCreate}

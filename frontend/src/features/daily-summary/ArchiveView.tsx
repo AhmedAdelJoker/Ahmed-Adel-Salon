@@ -1,11 +1,12 @@
 import { useMemo } from "react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChevronRight, Inbox } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency, formatNumber } from "@/lib/core/utils";
 import { longDayLabel } from "@/lib/format/salonTime";
 import { useDailySummaryArchive } from "@/hooks/useApi";
 import { ShiftDetailTable } from "./ShiftDetailTable";
-import { todayKey } from "./utils";
+import { calcDaySales, calcNetProfit, todayKey } from "./utils";
 import type { DailySummaryData, DailySummaryTotals } from "./types";
 import type { DailySummaryLabels } from "./labels";
 
@@ -53,6 +54,18 @@ export function ArchiveView({ labels, shiftNameFallback, days = 30 }: ArchiveVie
 
   const rows: DailySummaryData[] = Array.isArray(data) ? data : [];
 
+  const chartData = useMemo(
+    () =>
+      [...rows]
+        .reverse()
+        .map((day) => ({
+          label: day.date.slice(5),
+          sales: calcDaySales(day),
+          profit: calcNetProfit(day),
+        })),
+    [rows],
+  );
+
   return (
     <section
       aria-label={labels.archiveTitle}
@@ -74,6 +87,61 @@ export function ArchiveView({ labels, shiftNameFallback, days = 30 }: ArchiveVie
           {rows.length}
         </Badge>
       </div>
+
+      {chartData.length > 1 && (
+        <div className="border-b border-line px-5 py-4 sm:px-6">
+          <h3 className="text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+            {labels.archiveChartTitle}
+          </h3>
+          <div dir="ltr" className="mt-2 h-52 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--line-subtle)" />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 10, fill: "var(--content-tertiary)" }}
+                  axisLine={{ stroke: "var(--line-default)" }}
+                  tickLine={false}
+                />
+                <YAxis
+                  width={44}
+                  tick={{ fontSize: 10, fill: "var(--content-tertiary)" }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(value: number) =>
+                    value >= 1000 ? `${Math.round(value / 1000)}k` : String(Math.round(value))
+                  }
+                />
+                <Tooltip
+                  formatter={(value: number, name: string) => [formatCurrency(Number(value ?? 0)), name]}
+                  cursor={{ fill: "var(--surface-sunken)", opacity: 0.5 }}
+                />
+                <Bar dataKey="sales" name={labels.archiveChartSales} fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="profit" name={labels.archiveChartNetProfit} fill="var(--chart-7)" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <table className="sr-only">
+            <caption>{labels.archiveChartTitle}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{labels.archiveTitle}</th>
+                <th scope="col">{labels.archiveChartSales}</th>
+                <th scope="col">{labels.archiveChartNetProfit}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {chartData.map((day) => (
+                <tr key={day.label}>
+                  <th scope="row">{day.label}</th>
+                  <td>{formatCurrency(day.sales)}</td>
+                  <td>{formatCurrency(day.profit)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <div aria-busy={isFetching} className="divide-y divide-line-subtle">
         {isLoading ? (

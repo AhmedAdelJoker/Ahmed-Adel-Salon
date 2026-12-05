@@ -14,9 +14,12 @@ def _owner_headers(client, db_session):
 
 
 def _seed_employee(db_session, name="Ahmed Barber", status="active"):
+    # Unique phone per seed: employees.phone_primary carries a unique index,
+    # and pagination cases seed several employees in one test.
+    _seed_employee.seq = getattr(_seed_employee, "seq", 0) + 1
     emp = Employee(
         full_name=name,
-        phone_primary="01000000000",
+        phone_primary=f"0100000{_seed_employee.seq:04d}",
         job_title="barber",
         status=status,
         is_active=(status == "active"),
@@ -48,7 +51,7 @@ def _seed_invoice_with_item(
     service_name="Haircut",
     is_draft=False,
 ):
-    from datetime import datetime
+    from app.core.clock import utc_now_naive
 
     invoice = Invoice(
         invoice_no=invoice_no,
@@ -58,7 +61,9 @@ def _seed_invoice_with_item(
         subtotal_amount=Decimal(str(total)),
         total_amount=Decimal(str(total)),
         is_draft=is_draft,
-        created_at=datetime.now(),
+        # The column holds naive UTC: seeding naive *local* time put the row
+        # outside the salon-day window once the shop's clock passed 21:00 UTC.
+        created_at=utc_now_naive(),
     )
     db_session.add(invoice)
     db_session.commit()

@@ -15,7 +15,9 @@ const DEFAULT_FINANCIAL_RULES = {
   enableProductCostTracking: true,
   enableExpenseApproval: true,
   maxCashDiscrepancyWithoutNote: 0,
-  taxRate: 14,
+  // Matches the backend canonical default: a shop that has never set a VAT
+  // rate must not silently gain 14% tax from a browser-side fallback.
+  taxRate: 0,
   maxInvoiceWithoutApproval: 5000,
   enableSuspiciousDiscountAlerts: true,
   autoLockShiftHours: 24,
@@ -28,6 +30,7 @@ const DEFAULT_FINANCIAL_RULES = {
     card: true,
     wallet: true,
     instapay: true,
+    mada: false,
   },
 };
 
@@ -83,14 +86,45 @@ function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function toBool(value: unknown, fallback: boolean): boolean {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value !== 0;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (["true", "1", "yes", "on"].includes(normalized)) return true;
+    if (["false", "0", "no", "off", ""].includes(normalized)) return false;
+  }
+  return fallback;
+}
+
+const BOOLEAN_RULE_KEYS = [
+  "requireDiscountReason",
+  "requireManagerApprovalAboveLimit",
+  "requireOpenShiftForInvoices",
+  "lockInvoicesAfterShiftClose",
+  "allowNegativeInventory",
+  "enableProductCostTracking",
+  "enableExpenseApproval",
+  "enableSuspiciousDiscountAlerts",
+  "enableAutoShiftClose",
+] as const;
+
 function sanitizeFinancialRules(input = {}) {
   const merged = {
     ...DEFAULT_FINANCIAL_RULES,
     ...(input && typeof input === "object" ? input : {}),
   };
 
+  const coercedBooleans = Object.fromEntries(
+    BOOLEAN_RULE_KEYS.map((key) => [
+      key,
+      toBool(merged[key], DEFAULT_FINANCIAL_RULES[key]),
+    ]),
+  );
+
   return {
     ...merged,
+    ...coercedBooleans,
     taxRate: Math.min(
       100,
       Math.max(
@@ -142,10 +176,20 @@ function sanitizeFinancialRules(input = {}) {
           DEFAULT_FINANCIAL_RULES.shiftCloseWarningMinutes,
       ) || 0,
     ),
-    enabledPaymentMethods: {
-      ...DEFAULT_FINANCIAL_RULES.enabledPaymentMethods,
-      ...(merged.enabledPaymentMethods || {}),
-    },
+    enabledPaymentMethods: Object.fromEntries(
+      Object.entries({
+        ...DEFAULT_FINANCIAL_RULES.enabledPaymentMethods,
+        ...(merged.enabledPaymentMethods || {}),
+      }).map(([key, value]) => [
+        key,
+        toBool(
+          value,
+          DEFAULT_FINANCIAL_RULES.enabledPaymentMethods[
+            key as keyof typeof DEFAULT_FINANCIAL_RULES.enabledPaymentMethods
+          ] ?? false,
+        ),
+      ]),
+    ),
   };
 }
 
@@ -190,11 +234,13 @@ export default function useFinancialRules() {
   const [activeTab, setActiveTab] = useState("overview");
   const [rules, setRules] = useState(() => readStoredFinancialRules());
   const [savedRules, setSavedRules] = useState(() => readStoredFinancialRules());
+  const [rulesVersion, setRulesVersion] = useState(1);
   const [invoices, setInvoices] = useState<AnyRecord[]>([]);
   const [expenses, setExpenses] = useState<AnyRecord[]>([]);
   const [shifts, setShifts] = useState<AnyRecord[]>([]);
   const [auditRows, setAuditRows] = useState<AnyRecord[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [changeReason, setChangeReason] = useState("");
   const [syncStatus, setSyncStatus] = useState(DEFAULT_FINANCIAL_SYNC_STATUS);
 
   async function loadData({ background = false } = {}) {
@@ -213,7 +259,8 @@ export default function useFinancialRules() {
           ),
           captureRequest(
             api.get("/expenses", {
-              params: { date_from: today, date_to: today, limit: 500 },
+              // /expenses caps limit at 200; 500 made the whole load 422.
+              params: { date_from: today, date_to: today, limit: 200 },
             }),
           ),
           captureRequest(api.get("/pos-shifts", { params: { limit: 20 } })),
@@ -222,14 +269,15 @@ export default function useFinancialRules() {
               params: {
                 page: 1,
                 page_size: 30,
-                q: "invoice discount expense shift payment",
               },
             }),
           ),
         ]);
 
       if (settingsRes.ok && typeof settingsRes.response?.data === "object") {
-        const sanitized = sanitizeFinancialRules(settingsRes.response.data);
+        const payload = settingsRes.response.data as AnyRecord;
+        setRulesVersion(Number(payload.version) || 1);
+        const sanitized = sanitizeFinancialRules(payload);
         setRules(sanitized);
         setSavedRules(sanitized);
         localStorage.setItem(
@@ -325,7 +373,7 @@ export default function useFinancialRules() {
   const filteredAuditRows = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     const rows = auditRows.filter((row) =>
-      /invoice|discount|expense|shift|payment|refund|cash/i.test(
+      /invoice|discount|expense|shift|payment|refund|cash|financial_rules/i.test(
         `${row.action || ""} ${row.entity_type || ""} ${row.description || ""}`,
       ),
     );
@@ -365,19 +413,19 @@ export default function useFinancialRules() {
       setSaving(true);
       const sanitizedRules = sanitizeFinancialRules(rules);
       setRules(sanitizedRules);
+      const savedResponse = await api.put("/financial-rules", {
+        ...sanitizedRules,
+        expectedVersion: rulesVersion,
+        ...(changeReason.trim() ? { reason: changeReason.trim() } : {}),
+      });
+      setChangeReason("");
+      setRulesVersion(Number(savedResponse?.data?.version) || rulesVersion + 1);
+      // No secondary /business-settings write here: the financial-rules
+      // endpoint already fans the grace period (and tax/discount/payment
+      // rails) out to the settings row in the same transaction. The extra
+      // PUT bumped the shared settings version, so the NEXT save always
+      // arrived with a stale expectedVersion and failed with 409.
       setSavedRules(sanitizedRules);
-      await api.put("/financial-rules", sanitizedRules);
-      try {
-        await api.put("/business-settings", {
-          shift_auto_close_grace_period:
-            sanitizedRules.shiftAutoCloseGracePeriod,
-        });
-      } catch (bsErr) {
-        console.error(
-          "Failed to sync shift grace period to business settings:",
-          bsErr,
-        );
-      }
       localStorage.setItem(
         FINANCIAL_RULES_STORAGE_KEY,
         JSON.stringify(sanitizedRules),
@@ -392,18 +440,40 @@ export default function useFinancialRules() {
       console.error("Financial rules save error:", error);
       const sanitizedRules = sanitizeFinancialRules(rules);
       setRules(sanitizedRules);
-      setSavedRules(sanitizedRules);
-      localStorage.setItem(
-        FINANCIAL_RULES_STORAGE_KEY,
-        JSON.stringify(sanitizedRules),
-      );
-      setSyncStatus((current) => ({
-        ...current,
-        rulesSource: "local",
-        lastMessage:
-          t("finRulesHook.savedLocally"),
-      }));
-      toast.error(t("finRulesHook.offlineToast"));
+      const status =
+        (error as { response?: { status?: number } })?.response?.status;
+      if (status === 409) {
+        // A version conflict is NOT an offline save: someone else owns the
+        // current rules. Keep the edits on screen for review, but never
+        // present them as saved and never overwrite the local copy.
+        setSyncStatus((current) => ({
+          ...current,
+          lastMessage: t("finRulesHook.saveConflict"),
+        }));
+        toast.error(t("finRulesHook.saveConflictToast"));
+      } else if (typeof status === "number" && status >= 400) {
+        // 403/422/5xx: the server actively refused this payload. Reporting
+        // it as "saved locally" would leave the owner believing a tax or
+        // payment rule is live when the till never saw it.
+        setSyncStatus((current) => ({
+          ...current,
+          lastMessage: t("finRulesHook.saveRejected"),
+        }));
+        toast.error(t("finRulesHook.saveRejected"));
+      } else {
+        // No response at all (network down): the local draft is the honest
+        // fallback until sync returns.
+        localStorage.setItem(
+          FINANCIAL_RULES_STORAGE_KEY,
+          JSON.stringify(sanitizedRules),
+        );
+        setSyncStatus((current) => ({
+          ...current,
+          rulesSource: "local",
+          lastMessage: t("finRulesHook.savedLocally"),
+        }));
+        toast.error(t("finRulesHook.offlineToast"));
+      }
     } finally {
       setSaving(false);
     }
@@ -442,6 +512,8 @@ export default function useFinancialRules() {
     isDirty,
     searchTerm,
     setSearchTerm,
+    changeReason,
+    setChangeReason,
     syncStatus,
     metrics,
     filteredAuditRows,

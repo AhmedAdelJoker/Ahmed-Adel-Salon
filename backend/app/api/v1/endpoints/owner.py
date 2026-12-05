@@ -1,4 +1,4 @@
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, date
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -11,6 +11,7 @@ from app.models.invoice_item import InvoiceItem
 from app.models.expense import Expense
 from app.models.appointment import Appointment
 from app.models.employee import Employee
+from app.core.clock import salon_day_bounds_utc, utc_to_salon_naive
 
 router = APIRouter(prefix="/owner", tags=["Owner Reports"])
 
@@ -144,30 +145,25 @@ def get_dashboard_stats(
     }
     try:
         # Revenue per day in one query
-        week_start = datetime.combine(today - timedelta(days=6), time.min)
-        week_end = datetime.combine(today, time.max)
-        rev_by_day = {}
-        rev_rows = db.query(
-            func.date(Invoice.created_at).label("d"),
-            func.sum(Invoice.total_amount).label("total")
-        ).filter(Invoice.is_draft == False, Invoice.created_at >= week_start, Invoice.created_at <= week_end)
+        week_first = today - timedelta(days=6)
+        rev_by_day: dict[str, float] = {}
+        rev_start = salon_day_bounds_utc(week_first)[0]
+        rev_end = salon_day_bounds_utc(today)[1]
+        rev_rows = (
+            db.query(Invoice.created_at, Invoice.total_amount)
+            .filter(
+                Invoice.is_draft == False,
+                Invoice.created_at >= rev_start,
+                Invoice.created_at <= rev_end,
+            )
+        )
         if employee_id:
             rev_rows = rev_rows.filter(Invoice.barber_id == employee_id)
-        rev_rows = rev_rows.group_by(func.date(Invoice.created_at)).all()
-        for r in rev_rows:
-            # r.d is date string or date object
-            d = r.d
-            if hasattr(d, "isoformat"):
-                d = d.isoformat() if isinstance(d, str) else str(d)
-            else:
-                d = str(d)
-            # Normalize to YYYY-MM-DD
-            try:
-                # Handle both date and datetime strings
-                day_key = str(d)[:10]
-                rev_by_day[day_key] = float(r.total or 0)
-            except Exception:
-                pass
+        for created_at, amount in rev_rows.all():
+            if created_at is None:
+                continue
+            day_key = utc_to_salon_naive(created_at).date().isoformat()
+            rev_by_day[day_key] = rev_by_day.get(day_key, 0.0) + float(amount or 0)
 
         app_by_day = {}
         app_rows = db.query(

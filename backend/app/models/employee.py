@@ -1,6 +1,6 @@
 from datetime import datetime
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import Column, Integer, String, Boolean, Numeric, Text, DateTime, Date, ForeignKey, JSON
+from sqlalchemy import Column, Index, Integer, String, Boolean, Numeric, Text, DateTime, Date, ForeignKey, JSON
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.db.base_class import Base
@@ -8,6 +8,21 @@ from app.models.employee_service_link import employee_services
 
 class Employee(Base):
     __tablename__ = "employees"
+    __table_args__ = (
+        # Created by migrations c4d7e9f1a3b5 (status, user_id) and
+        # a3c8e2f5d9b1 (the two uniques) on migrated databases; declared
+        # here for `create_all` parity. NULL national ids stay exempt from
+        # the unique index on both engines, which is the point — most of a
+        # roster may have no recorded id, but recorded ids are distinct.
+        Index("ix_employees_status", "status"),
+        Index("ix_employees_user_id", "user_id"),
+        Index("ix_employees_phone_primary_unique", "phone_primary", unique=True),
+        Index("ix_employees_national_id_unique", "national_id", unique=True),
+        # Roster filters usually pair status with the active flag, and the
+        # stats count by job title; both were full scans.
+        Index("ix_employees_status_active", "status", "is_active"),
+        Index("ix_employees_job_title", "job_title"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     

@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from sqlalchemy import inspect
 
 revision = "v3d4e5f6a7b8"
-down_revision = "w2c3d4e5f6a7"
+down_revision = "a1b2c3d4e5f7"
 branch_labels = None
 depends_on = None
 
@@ -25,15 +25,24 @@ def _has_column(bind, table_name: str, column_name: str) -> bool:
 def upgrade() -> None:
     bind = op.get_bind()
 
-    if not _has_column(bind, "expenses", "shift_id"):
-        op.add_column("expenses", sa.Column("shift_id", sa.Integer(), nullable=True))
-        op.create_foreign_key("fk_expenses_shift_id", "expenses", "pos_shifts", ["shift_id"], ["id"])
-        op.create_index("ix_expenses_shift_id", "expenses", ["shift_id"])
+    needs_shift = not _has_column(bind, "expenses", "shift_id")
+    needs_cash_tx = not _has_column(bind, "expenses", "cash_transaction_id")
 
-    if not _has_column(bind, "expenses", "cash_transaction_id"):
-        op.add_column("expenses", sa.Column("cash_transaction_id", sa.Integer(), nullable=True))
-        op.create_foreign_key("fk_expenses_cash_transaction_id", "expenses", "cash_transactions", ["cash_transaction_id"], ["id"])
-        op.create_index("ix_expenses_cash_transaction_id", "expenses", ["cash_transaction_id"])
+    if needs_shift or needs_cash_tx:
+        with op.batch_alter_table("expenses") as batch_op:
+            if needs_shift:
+                batch_op.add_column(sa.Column("shift_id", sa.Integer(), nullable=True))
+                batch_op.create_foreign_key("fk_expenses_shift_id", "pos_shifts", ["shift_id"], ["id"])
+                batch_op.create_index("ix_expenses_shift_id", ["shift_id"])
+            if needs_cash_tx:
+                batch_op.add_column(sa.Column("cash_transaction_id", sa.Integer(), nullable=True))
+                batch_op.create_foreign_key(
+                    "fk_expenses_cash_transaction_id",
+                    "cash_transactions",
+                    ["cash_transaction_id"],
+                    ["id"],
+                )
+                batch_op.create_index("ix_expenses_cash_transaction_id", ["cash_transaction_id"])
 
     # Backfill cash_transaction_id from the existing cashbox linkage.
     op.execute(
@@ -55,11 +64,15 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     bind = op.get_bind()
-    if _has_column(bind, "expenses", "cash_transaction_id"):
-        op.drop_index("ix_expenses_cash_transaction_id", table_name="expenses")
-        op.drop_constraint("fk_expenses_cash_transaction_id", "expenses", type_="foreignkey")
-        op.drop_column("expenses", "cash_transaction_id")
-    if _has_column(bind, "expenses", "shift_id"):
-        op.drop_index("ix_expenses_shift_id", table_name="expenses")
-        op.drop_constraint("fk_expenses_shift_id", "expenses", type_="foreignkey")
-        op.drop_column("expenses", "shift_id")
+    has_cash_tx = _has_column(bind, "expenses", "cash_transaction_id")
+    has_shift = _has_column(bind, "expenses", "shift_id")
+    if has_cash_tx or has_shift:
+        with op.batch_alter_table("expenses") as batch_op:
+            if has_cash_tx:
+                batch_op.drop_index("ix_expenses_cash_transaction_id")
+                batch_op.drop_constraint("fk_expenses_cash_transaction_id", type_="foreignkey")
+                batch_op.drop_column("cash_transaction_id")
+            if has_shift:
+                batch_op.drop_index("ix_expenses_shift_id")
+                batch_op.drop_constraint("fk_expenses_shift_id", type_="foreignkey")
+                batch_op.drop_column("shift_id")

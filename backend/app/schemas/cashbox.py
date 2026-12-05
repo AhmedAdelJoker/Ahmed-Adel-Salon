@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional, List
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class CashTransactionBase(BaseModel):
@@ -16,6 +16,12 @@ class CashTransactionBase(BaseModel):
 
 class CashTransactionCreate(CashTransactionBase):
     pass
+
+
+class CashboxMonthApproveRequest(BaseModel):
+    """A human note stored with the frozen monthly statement."""
+
+    notes: Optional[str] = Field(default=None, max_length=500)
 
 
 class CashTransactionRead(CashTransactionBase):

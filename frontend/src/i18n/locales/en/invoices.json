@@ -37,6 +37,7 @@
   "toolbar": {
     "presetToday": "Today",
     "presetWeek": "Week",
+    "presetLast30": "Last 30 days",
     "presetMonth": "Month",
     "presetLastMonth": "Last month",
     "customRange": "Custom range",

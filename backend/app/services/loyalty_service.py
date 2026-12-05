@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 from app.models.customer import Customer
 from app.models.business_settings import BusinessSettings
+from app.models.loyalty_ledger import LoyaltyLedgerEntry
 from decimal import Decimal
 from datetime import datetime, timedelta
 import json
@@ -82,7 +83,7 @@ def _points_cutoff(months: int) -> datetime:
     return utc_now_naive() - timedelta(days=30 * months)
 
 
-def _expire_stale_points(customer: Customer, cutoff: datetime) -> bool:
+def _expire_stale_points(db: Session, customer: Customer, cutoff: datetime) -> bool:
     """تصفير رصيد عميل واحد إذا انتهت صلاحيته — المدة تُحسب من آخر كسب للنقاط.
 
     الأرصدة المكتسبة قبل إضافة عمود تاريخ الكسب (بلا تاريخ) تُعتبر صالحة
@@ -96,8 +97,19 @@ def _expire_stale_points(customer: Customer, cutoff: datetime) -> bool:
         # خلط تواريخ naive/aware — نتجنب التصفير احتياطاً
         return False
     if stale:
+        expired = Decimal(str(customer.loyalty_points or 0))
         customer.loyalty_points = 0
         customer.loyalty_points_earned_at = None
+        if expired > 0:
+            db.add(
+                LoyaltyLedgerEntry(
+                    customer_id=customer.customer_id,
+                    entry_type="expire",
+                    points=-expired,
+                    balance_after=Decimal("0.00"),
+                    note="points expired",
+                )
+            )
         return True
     return False
 
@@ -116,7 +128,7 @@ def sweep_expired_points(db: Session, customers) -> bool:
     cutoff = _points_cutoff(months)
     changed = False
     for customer in customers:
-        if _expire_stale_points(customer, cutoff):
+        if _expire_stale_points(db, customer, cutoff):
             changed = True
     return changed
 
@@ -136,7 +148,12 @@ def _tier_for_visits(tiers, visits: int):
     return None
 
 
-def update_customer_loyalty(db: Session, customer_id: int, amount_paid: Decimal):
+def update_customer_loyalty(
+    db: Session,
+    customer_id: int,
+    amount_paid: Decimal,
+    invoice_id: int | None = None,
+):
     customer = db.query(Customer).filter(Customer.customer_id == customer_id).first()
     if not customer:
         return
@@ -155,11 +172,22 @@ def update_customer_loyalty(db: Session, customer_id: int, amount_paid: Decimal)
     # 2. Expire stale balance first, then earn fresh points — validity refreshes on every earn
     months = int(settings.get("points_expiry_months", 0) or 0)
     if months > 0:
-        _expire_stale_points(customer, _points_cutoff(months))
+        _expire_stale_points(db, customer, _points_cutoff(months))
     points_per_egp = Decimal(str(settings.get("points_per_egp", 0.1)))
     new_points = amount_paid * points_per_egp
     customer.loyalty_points += new_points
     customer.loyalty_points_earned_at = utc_now_naive()
+    if new_points > 0:
+        db.add(
+            LoyaltyLedgerEntry(
+                customer_id=customer.customer_id,
+                invoice_id=invoice_id,
+                entry_type="earn",
+                points=new_points.quantize(Decimal("0.01")),
+                balance_after=Decimal(str(customer.loyalty_points or 0)).quantize(Decimal("0.01")),
+                note="points earned",
+            )
+        )
 
     # 3. Update Tier
     tiers = settings.get("tiers", [])
@@ -224,3 +252,99 @@ def calculate_loyalty_discount(db: Session, customer_id: int, current_total: Dec
         return (current_total * Decimal(str(discount_percent))) / Decimal("100")
 
     return Decimal("0.00")
+
+
+def calculate_points_redemption(
+    db: Session,
+    customer_id: int,
+    points_requested: Decimal | int | float,
+    max_discountable_amount: Decimal,
+) -> tuple[Decimal, Decimal]:
+    """Compute how many points can be redeemed and the discount they buy.
+
+    Returns (points_redeemed, redemption_discount). Both are quantized to 0.01.
+    The redemption is capped by: available balance, configured redemption_rate,
+    and the remaining discountable amount (never below zero).
+    """
+    try:
+        requested = Decimal(str(points_requested or 0))
+    except Exception:
+        requested = Decimal("0.00")
+    if requested <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+
+    customer = db.query(Customer).filter(Customer.customer_id == customer_id).first()
+    if not customer:
+        return Decimal("0.00"), Decimal("0.00")
+
+    settings = get_loyalty_settings(db)
+    if not settings or not settings.get("enabled"):
+        return Decimal("0.00"), Decimal("0.00")
+
+    rate = Decimal(str(settings.get("redemption_rate", 0) or 0))
+    if rate <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+
+    available = Decimal(str(customer.loyalty_points or 0))
+    if available <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+
+    points = min(requested, available)
+    if points <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+
+    cap = max(Decimal("0.00"), Decimal(str(max_discountable_amount or 0)))
+    if cap <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+
+    discount = (points * rate).quantize(Decimal("0.01"))
+    if discount > cap:
+        # Reduce points to fit the remaining payable amount.
+        points = (cap / rate).quantize(Decimal("0.01"))
+        discount = (points * rate).quantize(Decimal("0.01"))
+        if discount > cap:
+            discount = cap.quantize(Decimal("0.01"))
+
+    if points <= 0 or discount <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+
+    return points.quantize(Decimal("0.01")), discount.quantize(Decimal("0.01"))
+
+
+def redeem_customer_points(
+    db: Session,
+    customer_id: int,
+    points: Decimal,
+    invoice_id: int | None = None,
+) -> bool:
+    """Deduct redeemed points from the customer's balance. Caller commits."""
+    try:
+        amount = Decimal(str(points or 0))
+    except Exception:
+        return False
+    if amount <= 0:
+        return False
+
+    customer = db.query(Customer).filter(Customer.customer_id == customer_id).first()
+    if not customer:
+        return False
+
+    current = Decimal(str(customer.loyalty_points or 0))
+    if amount > current:
+        amount = current
+    if amount <= 0:
+        return False
+
+    customer.loyalty_points = (current - amount).quantize(Decimal("0.01"))
+    db.add(customer)
+    db.add(
+        LoyaltyLedgerEntry(
+            customer_id=customer.customer_id,
+            invoice_id=invoice_id,
+            entry_type="redeem",
+            points=-amount.quantize(Decimal("0.01")),
+            balance_after=Decimal(str(customer.loyalty_points or 0)).quantize(Decimal("0.01")),
+            note="points redeemed",
+        )
+    )
+    return True

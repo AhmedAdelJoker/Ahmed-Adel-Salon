@@ -1,12 +1,16 @@
 from datetime import datetime
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import Column, Integer, String, Float, DateTime
+from sqlalchemy import CheckConstraint, Column, Integer, String, Float, DateTime
 from sqlalchemy.sql import func
 from app.db.base_class import Base
 
 
 class ShopSettings(Base):
     __tablename__ = "shop_settings"
+
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_shop_settings_singleton"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     shop_name = Column(String, nullable=False, default="Salon Management Pro")

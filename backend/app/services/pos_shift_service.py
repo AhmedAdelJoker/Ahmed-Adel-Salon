@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 from decimal import Decimal
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import Session, joinedload
 from app.models.pos_shift import PosShift
 from app.models.invoice import Invoice
@@ -135,14 +135,27 @@ def shift_window_totals(
         .filter(*invoice_conditions)
         .all()
     )
+    expense_conditions = [
+        Expense.created_at >= lower,
+        Expense.created_at <= upper,
+        Expense.status.in_(CASH_SETTLED_STATUSES),
+    ]
+    if shift_id is not None:
+        expense_conditions.append(
+            or_(
+                Expense.shift_id == shift_id,
+                and_(
+                    Expense.shift_id.is_(None),
+                    Expense.created_by_user_id == user_id,
+                ),
+            )
+        )
+    else:
+        expense_conditions.append(Expense.created_by_user_id == user_id)
+
     expenses = (
         db.query(Expense)
-        .filter(
-            Expense.created_by_user_id == user_id,
-            Expense.created_at >= start,
-            Expense.created_at <= upper,
-            Expense.status.in_(CASH_SETTLED_STATUSES),
-        )
+        .filter(*expense_conditions)
         .all()
     )
 
@@ -204,6 +217,221 @@ def shift_window_totals(
         "cash_expenses": cash_expenses,
         "expected_closing_cash": expected_closing_cash,
     }
+
+
+def shift_window_totals_batch(db: Session, windows: list[dict]) -> list[dict]:
+    """`shift_window_totals` for many windows in three grouped queries.
+
+    The single-window version loads every invoice/expense object in the
+    window (plus their items). The daily summary needs totals for each open
+    (or midnight-spanning) shift of the day, so calling it per shift was
+    3 queries × shifts. Here the candidate rows are fetched ONCE over the
+    union window as plain columns, item quantities arrive pre-aggregated
+    per invoice, and each window is then matched in Python with exactly the
+    attribution rule `shift_window_totals` uses (shift link wins, NULL-link
+    rows fall back to creator+window). Scalar results are identical; the
+    ORM object lists are not returned (callers that need them keep the
+    single-window version).
+
+    Each window: {"user_id", "start", "end", "shift_id" (optional),
+    "opening_cash" (optional)}; results align by index.
+    """
+    if not windows:
+        return []
+
+    prepared = []
+    for window in windows:
+        prepared.append(
+            {
+                **window,
+                "lower": window["start"] - timedelta(seconds=1),
+                "upper": window["end"] + timedelta(seconds=1),
+            }
+        )
+    union_lower = min(w["lower"] for w in prepared)
+    union_upper = max(w["upper"] for w in prepared)
+    shift_ids = {w["shift_id"] for w in prepared if w.get("shift_id") is not None}
+    user_ids = {w["user_id"] for w in prepared}
+
+    invoice_candidate_conditions = []
+    if shift_ids:
+        invoice_candidate_conditions.append(Invoice.shift_id.in_(shift_ids))
+    invoice_candidate_conditions.append(
+        and_(
+            Invoice.shift_id.is_(None),
+            Invoice.created_by_user_id.in_(user_ids),
+        )
+    )
+    invoice_rows = (
+        db.query(
+            Invoice.id,
+            Invoice.total_amount,
+            Invoice.discount_amount,
+            Invoice.payment_method,
+            Invoice.shift_id,
+            Invoice.created_by_user_id,
+            Invoice.created_at,
+        )
+        .filter(
+            Invoice.created_at >= union_lower,
+            Invoice.created_at <= union_upper,
+            Invoice.is_draft == False,  # noqa: E712
+            Invoice.is_closed == False,  # noqa: E712
+            or_(*invoice_candidate_conditions),
+        )
+        .all()
+    )
+
+    qty_or_one = case(
+        (
+            and_(
+                InvoiceItem.quantity.isnot(None),
+                InvoiceItem.quantity != 0,
+            ),
+            InvoiceItem.quantity,
+        ),
+        else_=1,
+    )
+    items_by_invoice: dict[int, tuple] = {}
+    if invoice_rows:
+        item_rows = (
+            db.query(
+                InvoiceItem.invoice_id,
+                func.sum(
+                    case(
+                        (
+                            and_(
+                                InvoiceItem.service_id.isnot(None),
+                                InvoiceItem.service_id != 0,
+                            ),
+                            qty_or_one,
+                        ),
+                        else_=0,
+                    )
+                ).label("service_qty"),
+                func.sum(
+                    case(
+                        (
+                            and_(
+                                or_(
+                                    InvoiceItem.service_id.is_(None),
+                                    InvoiceItem.service_id == 0,
+                                ),
+                                InvoiceItem.product_id.isnot(None),
+                                InvoiceItem.product_id != 0,
+                            ),
+                            qty_or_one,
+                        ),
+                        else_=0,
+                    )
+                ).label("product_qty"),
+            )
+            .filter(InvoiceItem.invoice_id.in_([row.id for row in invoice_rows]))
+            .group_by(InvoiceItem.invoice_id)
+            .all()
+        )
+        items_by_invoice = {
+            row.invoice_id: (row.service_qty or 0, row.product_qty or 0)
+            for row in item_rows
+        }
+
+    expense_candidate_conditions = []
+    if shift_ids:
+        expense_candidate_conditions.append(Expense.shift_id.in_(shift_ids))
+    expense_candidate_conditions.append(
+        and_(
+            Expense.shift_id.is_(None),
+            Expense.created_by_user_id.in_(user_ids),
+        )
+    )
+    expense_rows = (
+        db.query(
+            Expense.amount,
+            Expense.payment_method,
+            Expense.shift_id,
+            Expense.created_by_user_id,
+            Expense.created_at,
+        )
+        .filter(
+            Expense.created_at >= union_lower,
+            Expense.created_at <= union_upper,
+            Expense.status.in_(CASH_SETTLED_STATUSES),
+            or_(*expense_candidate_conditions),
+        )
+        .all()
+    )
+
+    def _belongs(row_shift_id, row_creator_id, window) -> bool:
+        if window.get("shift_id") is not None:
+            return row_shift_id == window["shift_id"] or (
+                row_shift_id is None and row_creator_id == window["user_id"]
+            )
+        return row_creator_id == window["user_id"]
+
+    results = []
+    for window in prepared:
+        total_sales = Decimal("0")
+        cash_sales = Decimal("0")
+        card_sales = Decimal("0")
+        split_sales = Decimal("0")
+        discount_total = Decimal("0")
+        invoice_count = 0
+        service_count = 0
+        product_count = 0
+        for row in invoice_rows:
+            created = coerce_naive(row.created_at)
+            if created is None or not (window["lower"] <= created <= window["upper"]):
+                continue
+            if not _belongs(row.shift_id, row.created_by_user_id, window):
+                continue
+            amount = Decimal(str(row.total_amount or 0))
+            total_sales += amount
+            discount_total += Decimal(str(row.discount_amount or 0))
+            invoice_count += 1
+            method = (row.payment_method or "").upper()
+            if method == "CASH":
+                cash_sales += amount
+            elif method == "CARD":
+                card_sales += amount
+            else:
+                split_sales += amount
+            svc_qty, prod_qty = items_by_invoice.get(row.id, (0, 0))
+            service_count += svc_qty
+            product_count += prod_qty
+
+        total_expenses = Decimal("0")
+        cash_expenses = Decimal("0")
+        for row in expense_rows:
+            created = coerce_naive(row.created_at)
+            if created is None or not (window["lower"] <= created <= window["upper"]):
+                continue
+            if not _belongs(row.shift_id, row.created_by_user_id, window):
+                continue
+            amount = Decimal(str(row.amount or 0))
+            total_expenses += amount
+            if str(row.payment_method or "cash").lower() == "cash":
+                cash_expenses += amount
+
+        results.append(
+            {
+                "total_sales": total_sales,
+                "cash_sales": cash_sales,
+                "card_sales": card_sales,
+                "split_sales": split_sales,
+                "discount_total": discount_total,
+                "invoice_count": invoice_count,
+                "service_count": service_count,
+                "product_count": product_count,
+                "total_expenses": total_expenses,
+                "cash_expenses": cash_expenses,
+                "expected_closing_cash": (
+                    Decimal(str(window.get("opening_cash") or 0))
+                    + cash_sales
+                    - cash_expenses
+                ),
+            }
+        )
+    return results
 
 
 def _shift_totals(db: Session, shift: PosShift, closed_at: datetime) -> dict:
@@ -303,13 +531,15 @@ def auto_close_expired_shifts(db: Session):
     closed_count = 0
     currency = getattr(settings, "currency", None) or "ج.م"
 
-    def _close_shift(shift: PosShift, reason_note: str) -> None:
+    def _close_shift(shift: PosShift, reason_note: str, reason_code: str) -> None:
         nonlocal closed_count
         totals = _shift_totals(db, shift, now_utc)
         operator = shift.user.full_name if shift.user else "غير معروف"
 
         shift.status = "closed"
         shift.closed_at = now_utc
+        shift.close_reason = reason_code
+        shift.closed_by_user_id = None
         shift.total_sales = totals["total_sales"]
         shift.invoice_count = totals["invoice_count"]
         shift.discount_total = totals["discount_total"]
@@ -318,7 +548,9 @@ def auto_close_expired_shifts(db: Session):
             + totals["cash_sales"]
             - totals["cash_expenses"]
         )
-        shift.actual_closing_cash = shift.expected_closing_cash
+        # No person counted this drawer. Leaving the actual amount null keeps
+        # the shift awaiting a real settlement instead of fabricating a count.
+        shift.actual_closing_cash = None
         # The note is read by a human, so it carries the salon's wall clock
         # even though the column it accompanies holds UTC.
         shift.closing_note = (
@@ -372,7 +604,7 @@ def auto_close_expired_shifts(db: Session):
         if not over_aged and age_minutes < grace:
             continue
 
-        _close_shift(shift, safety_note if over_aged else end_of_hours_note)
+        _close_shift(shift, safety_note if over_aged else end_of_hours_note, "auto_lock" if over_aged else "end_of_hours")
 
     if closed_count:
         db.commit()

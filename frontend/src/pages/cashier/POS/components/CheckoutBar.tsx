@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePOS } from "@/features/pos";
 import { Card } from "@/components/ui/card";
@@ -59,6 +59,12 @@ const CheckoutBar = () => {
     finalTotal,
     discountAllowance,
     loyaltyDiscount,
+    pointsToRedeem,
+    setPointsToRedeem,
+    redemptionDiscount,
+    availableLoyaltyPoints,
+    maxRedeemablePoints,
+    redemptionRate,
     isSplitPayment,
     setIsSplitPayment,
     splitLines,
@@ -67,6 +73,10 @@ const CheckoutBar = () => {
     updateCartItemQuantity,
     assignBarberToAll,
     setShowApprovalModal,
+    discountReason,
+    setDiscountReason,
+    approverUsername,
+    approverPassword,
     taxRate,
     taxAmount,
     validateCustomer,
@@ -194,6 +204,14 @@ const CheckoutBar = () => {
       return;
     }
 
+    // Owner rule `requireDiscountReason`: a discount needs a reason before we
+    // send anything to the till; catches it client-side before any request.
+    if (Number(discount || 0) > 0 && !discountReason.trim()) {
+      playErrorSound();
+      toast.error(t("totals.discount_reason_required"));
+      return;
+    }
+
     if (isSplitPayment) {
       const totalPaid = splitLines.reduce(
         (sum, line) => sum + Number(line.amount || 0),
@@ -242,6 +260,10 @@ const CheckoutBar = () => {
             .filter((line) => line.amount > 0)
         : null,
       discount_amount: Number(discount || 0),
+      points_redeemed: Math.max(0, Number(pointsToRedeem || 0)),
+      discount_reason: discountReason.trim() || null,
+      approver_username: approverUsername.trim() || null,
+      approver_password: approverPassword || null,
       appointment_id: activeAppointmentId || null,
       items: cart.map((item) => ({
         item_type: item.type,
@@ -317,14 +339,26 @@ const CheckoutBar = () => {
         setShowApprovalModal(true);
       }
       toast.error(
-        typeof detail === "string" && detail.trim()
+        typeof detail === "string" && detail.trim() && detail !== "MANAGER_APPROVAL_REQUIRED"
           ? detail
-          : t("checkout.failed"),
+          : detail === "MANAGER_APPROVAL_REQUIRED"
+            ? t("approval.high_total_title")
+            : t("checkout.failed"),
       );
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  // After the manager-approval dialog saves credentials, retry the same sale
+  // automatically — same idempotency key path, no manual second press.
+  useEffect(() => {
+    const retry = () => {
+      void handleCheckout();
+    };
+    window.addEventListener("pos:approval-saved", retry);
+    return () => window.removeEventListener("pos:approval-saved", retry);
+  });
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
@@ -358,8 +392,16 @@ const CheckoutBar = () => {
           subtotal={subtotal}
           discount={discount}
           setDiscount={setDiscount}
+          discountReason={discountReason}
+          setDiscountReason={setDiscountReason}
           discountAllowance={discountAllowance}
           loyaltyDiscount={loyaltyDiscount}
+          pointsToRedeem={pointsToRedeem}
+          setPointsToRedeem={setPointsToRedeem}
+          redemptionDiscount={redemptionDiscount}
+          availableLoyaltyPoints={availableLoyaltyPoints}
+          maxRedeemablePoints={maxRedeemablePoints}
+          redemptionRate={redemptionRate}
           taxRate={taxRate}
           taxAmount={taxAmount}
           finalTotal={finalTotal}

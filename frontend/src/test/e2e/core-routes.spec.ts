@@ -11,9 +11,10 @@ import { test, expect, type Page } from '@playwright/test';
 const ROUTES: Array<{ path: string; heading: string }> = [
   { path: '/reception-board', heading: 'لوحة التحكم والعمليات' },
   { path: '/pos', heading: 'الجلسات الجاهزة' },
-  { path: '/bookings', heading: 'إدارة الحجوزات' },
-  // The schedule page's own header, as `schedule.page.title` reads it.
-  { path: '/schedule', heading: 'المخطط الزمني الذكي' },
+  // Unified appointments surface: list perspective and timeline perspective
+  // of ONE page (/bookings and /schedule redirect here).
+  { path: '/appointments', heading: 'إدارة الحجوزات' },
+  { path: '/appointments?view=timeline', heading: 'المخطط الزمني الذكي' },
 ];
 
 async function login(page: Page) {

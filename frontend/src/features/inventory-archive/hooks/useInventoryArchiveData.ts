@@ -99,6 +99,36 @@ export function useInventoryArchiveData({
     }
   }, [page, filterType, searchTerm, fromDate, toDate]);
 
+  /**
+   * Every log the current filters match — fetched on demand for Print, so
+   * the paper document covers the same set the CSV export sends instead of
+   * only the visible page.
+   */
+  const fetchAllLogs = useCallback(async (): Promise<InventoryLog[]> => {
+    const params = {
+      type: filterType !== "all" ? filterType : undefined,
+      q: searchTerm || undefined,
+      from_date: fromDate || undefined,
+      to_date: toDate || undefined,
+    };
+    const collected: InventoryLog[] = [];
+    let nextPage = 1;
+    for (;;) {
+      const res = await api.get("/products/logs/all", {
+        params: { ...params, page: nextPage, page_size: 200 },
+      });
+      const data = res.data || {};
+      const items = Array.isArray(data.items) ? data.items : [];
+      if (!items.length) break;
+      collected.push(...items);
+      const serverTotal =
+        Number(data.total ?? res.headers?.["x-total-count"] ?? items.length) || items.length;
+      if (collected.length >= serverTotal || collected.length >= 5000) break;
+      nextPage += 1;
+    }
+    return collected;
+  }, [filterType, searchTerm, fromDate, toDate]);
+
   const fetchActivity = useCallback(async () => {
     try {
       setActivityLoading(true);
@@ -133,6 +163,7 @@ export function useInventoryArchiveData({
     activity,
     activityLoading,
     refresh,
+    fetchAllLogs,
   };
 }
 

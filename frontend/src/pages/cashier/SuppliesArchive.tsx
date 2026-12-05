@@ -112,6 +112,7 @@ export default function SuppliesArchive() {
     activity,
     activityLoading,
     refresh,
+    fetchAllLogs,
   } = useInventoryArchiveData({
     searchTerm: debouncedSearch,
     filterType,
@@ -185,10 +186,13 @@ export default function SuppliesArchive() {
     }
   };
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     try {
+      // Same scope as the CSV export: the whole filtered set, fetched on
+      // demand — the screen itself only holds the current page.
+      const rows = await fetchAllLogs();
       printArchiveDocument({
-        logs,
+        logs: rows,
         summary,
         filterLabel: rangeLabel,
         locale: i18n.language,
@@ -274,7 +278,7 @@ export default function SuppliesArchive() {
               variant="outline"
               size="sm"
               className="h-10 flex-1 rounded-xl gap-2 px-3 text-xs sm:flex-none"
-              onClick={handlePrint}
+              onClick={() => void handlePrint()}
               title={t("inventoryArchive.print")}
               aria-label={t("inventoryArchive.print")}
             >

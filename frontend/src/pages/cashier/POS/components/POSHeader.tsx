@@ -8,6 +8,7 @@ import {
   Store,
   Wifi,
   WifiOff,
+  Zap,
 } from "lucide-react";
 import { usePOS } from "@/features/pos";
 import { isOpenShiftStatus } from "@/features/pos/utils";
@@ -48,8 +49,14 @@ const POSHeader = ({
   const { t } = useTranslation("pos");
   const locale = useIntlLocale();
   const { settings } = useSalon();
-  const { saleMode, startSaleMode, resetPOS, currentShift, shiftLoading } =
-    usePOS();
+  const {
+    saleMode,
+    startSaleMode,
+    startQuickSale,
+    resetPOS,
+    currentShift,
+    shiftLoading,
+  } = usePOS();
   const [shiftDialogOpen, setShiftDialogOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
@@ -97,9 +104,10 @@ const POSHeader = ({
             <p className="truncate text-[9px] font-black text-content-secondary">
               {brandName}
             </p>
-            <h1 className="truncate text-base font-black leading-tight tracking-tight text-content sm:text-lg">
+            {/* The app shell renders the single page <h1>; this is a panel title. */}
+            <p className="truncate text-base font-black leading-tight tracking-tight text-content sm:text-lg">
               {t("header.title")}
-            </h1>
+            </p>
           </div>
         </div>
 
@@ -161,6 +169,19 @@ const POSHeader = ({
               {t("header.queued", { count: pendingCount })}
             </Badge>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              startQuickSale();
+              onSaleStarted?.();
+            }}
+            aria-label={t("quick_sale.cta")}
+            className="flex items-center gap-1.5 rounded-lg bg-accent px-2.5 py-2 text-[10px] font-black text-primary-foreground shadow-sm transition-colors hover:bg-accent-strong touch-target"
+          >
+            <Zap size={13} aria-hidden="true" />
+            <span className="hidden sm:inline">{t("quick_sale.cta")}</span>
+          </button>
 
           <button
             type="button"

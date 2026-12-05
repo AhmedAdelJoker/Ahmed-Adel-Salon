@@ -46,7 +46,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_owner
@@ -178,7 +178,7 @@ def _open_shift_alerts(db: Session, now: datetime) -> list[dict[str, Any]]:
 
 @router.get("/alerts")
 def list_owner_alerts(
-    limit: int = 50,
+    limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner),
 ):

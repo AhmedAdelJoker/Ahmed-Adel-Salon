@@ -188,7 +188,7 @@ export function useBookingsData() {
   const handleOpenCustomerProfile = useCallback(
     (customerId: string | number) => {
       if (!customerId) return;
-      navigate("/customers", { state: { customerId } });
+      navigate(`/customers/${customerId}`);
     },
     [navigate],
   );
@@ -588,16 +588,22 @@ export function useBookingsData() {
     t,
   ]);
 
-  const openCreate = useCallback(() => {
+  const openCreate = useCallback(
+    (preset?: { date?: string; barberId?: string | number; time?: string }) => {
     setEditingBooking(null);
     // Restore a previously saved create-draft so an accidental close never
-    // loses a half-typed form. The date is always today; everything else
-    // (name, phone, expert, time, services, notes) returns as it was.
+    // loses a half-typed form. The date is always today (unless a slot
+    // preset says otherwise); everything else (name, phone, expert, time,
+    // services, notes) returns as it was.
     const draft = readBookingDraft();
     setFormData({
       ...emptyForm,
       ...(draft || {}),
-      appointmentDate: TODAY,
+      appointmentDate: preset?.date || TODAY,
+      ...(preset?.barberId != null && preset.barberId !== ""
+        ? { employeeId: String(preset.barberId) }
+        : {}),
+      ...(preset?.time ? { appointmentTime: preset.time } : {}),
     });
     if (draft) {
       setCustomerMode(draft.customerMode === "new" ? "new" : draft.foundCustomer ? "found" : "search");
@@ -649,14 +655,45 @@ export function useBookingsData() {
     [canEditBooking, fetchAvailableSlots],
   );
 
+  // Unified handoff contract (lib/navigation/handoffs.ts): Schedule sends
+  // `editAppointmentId`; the legacy `editAppointment` object is still accepted.
   useEffect(() => {
-    const target = location.state?.editAppointment;
-    if (!target) return;
-    const booking =
-      bookings.find((b) => String(b.id) === String(target.id)) || target;
-    openEdit(booking);
-    window.history.replaceState({}, document.title);
-  }, [location.state, bookings, openEdit]);
+    const state = (location.state ?? null) as any;
+    const targetId = state?.editAppointmentId ?? state?.editAppointment?.id;
+    if (!targetId) return;
+    const found = bookings.find((b) => String(b.id) === String(targetId));
+    if (found) {
+      openEdit(found);
+    } else if (state?.editAppointment) {
+      openEdit(state.editAppointment);
+    } else {
+      // The appointment is outside the current list window (e.g. another
+      // date) — fetch it directly instead of silently doing nothing.
+      api
+        .get(`/appointments/${targetId}`)
+        .then((res) => openEdit(res.data))
+        .catch(() => toast.error(t("toasts.loadBookingFailed")));
+    }
+    navigate(location.pathname + location.search, {
+      replace: true,
+      state: null,
+    });
+  }, [location.state, location.pathname, location.search, bookings, openEdit, navigate, t]);
+
+  // Schedule slot handoff: open create prefilled with date/barber/time.
+  useEffect(() => {
+    const preset = (location.state as any)?.createAtSlot;
+    if (!preset?.date) return;
+    openCreate({
+      date: preset.date,
+      barberId: preset.barberId,
+      time: preset.time,
+    });
+    navigate(location.pathname + location.search, {
+      replace: true,
+      state: null,
+    });
+  }, [location.state, location.pathname, location.search, openCreate, navigate]);
 
   const groupedServices = useMemo(() => {
     const groups: Record<string, any[]> = { all: [] };

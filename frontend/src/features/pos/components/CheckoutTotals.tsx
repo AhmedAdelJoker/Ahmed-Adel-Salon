@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn, formatCurrency } from "@/lib/core/utils";
 import { currencyLabel } from "@/lib/core/currency";
@@ -44,9 +44,17 @@ export interface CheckoutTotalsProps {
   subtotal: number;
   discount: number;
   setDiscount: Dispatch<SetStateAction<number>>;
+  discountReason: string;
+  setDiscountReason: Dispatch<SetStateAction<string>>;
   /** The discount a cashier may apply without a manager's approval. */
   discountAllowance?: DiscountAllowance;
   loyaltyDiscount: number;
+  pointsToRedeem?: number;
+  setPointsToRedeem?: Dispatch<SetStateAction<number>>;
+  redemptionDiscount?: number;
+  availableLoyaltyPoints?: number;
+  maxRedeemablePoints?: number;
+  redemptionRate?: number;
   taxRate: number;
   taxAmount: number;
   finalTotal: number;
@@ -71,12 +79,20 @@ export interface CheckoutTotalsProps {
  * coloured payment buttons the till used to show competed with the total for
  * attention and made the CTA look like one option among many.
  */
-export const CheckoutTotals = ({
+const CheckoutTotalsInner = ({
   subtotal,
   discount,
   setDiscount,
+  discountReason,
+  setDiscountReason,
   discountAllowance,
   loyaltyDiscount,
+  pointsToRedeem = 0,
+  setPointsToRedeem,
+  redemptionDiscount = 0,
+  availableLoyaltyPoints = 0,
+  maxRedeemablePoints = 0,
+  redemptionRate = 0,
   taxRate,
   taxAmount,
   finalTotal,
@@ -175,6 +191,22 @@ export const CheckoutTotals = ({
           </div>
         </div>
 
+        {Number(discount) > 0 && (
+          <label className="block space-y-1">
+            <span className="text-[10px] font-bold text-content-secondary">
+              {t("totals.discount_reason")}
+            </span>
+            <input
+              type="text"
+              value={discountReason}
+              onChange={(event) => setDiscountReason(event.target.value)}
+              placeholder={t("totals.discount_reason_placeholder")}
+              aria-label={t("totals.discount_reason")}
+              className="h-9 w-full rounded-lg border border-line/60 bg-sunken/50 px-3 text-xs font-semibold text-content outline-none focus:border-accent/50 touch-target"
+            />
+          </label>
+        )}
+
         {discountAllowance && Number(discount) > discountAllowance.allowed && (
           <p className="text-[10px] font-bold leading-relaxed text-warning">
             {t("totals.over_limit", { label: discountAllowance.label })}
@@ -190,6 +222,49 @@ export const CheckoutTotals = ({
             <span className="text-xs font-black tabular-nums">
               -{formatCurrency(loyaltyDiscount)}
             </span>
+          </div>
+        )}
+
+        {availableLoyaltyPoints > 0 && redemptionRate > 0 && setPointsToRedeem && (
+          <div className="space-y-1.5 rounded-lg border border-line/60 bg-sunken/30 p-2">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="pos-redeem-points" className="text-[10px] font-bold text-content-secondary">
+                {t("totals.redeem_points")}
+              </label>
+              <span className="text-[10px] font-bold tabular-nums text-content-secondary">
+                {t("totals.available_points", { count: Number(availableLoyaltyPoints) })}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                id="pos-redeem-points"
+                type="number"
+                min="0"
+                max={maxRedeemablePoints}
+                step="1"
+                inputMode="numeric"
+                value={pointsToRedeem || ""}
+                onChange={(e) => {
+                  const raw = Number(e.target.value);
+                  const next = Number.isFinite(raw) ? Math.max(0, Math.min(maxRedeemablePoints, raw)) : 0;
+                  setPointsToRedeem(next);
+                }}
+                aria-label={t("totals.redeem_points")}
+                className="h-8 w-24 rounded-md border border-line/60 bg-raised px-2 text-end text-xs font-black tabular-nums text-content outline-none focus:border-accent/50"
+              />
+              <button
+                type="button"
+                className="h-8 rounded-md border border-line/60 px-2 text-[10px] font-black text-content-secondary hover:border-accent/40 hover:text-accent"
+                onClick={() => setPointsToRedeem(Number(maxRedeemablePoints.toFixed(2)))}
+              >
+                {t("totals.redeem_max")}
+              </button>
+              {Number(redemptionDiscount) > 0 && (
+                <span className="ms-auto text-xs font-black tabular-nums text-success">
+                  -{formatCurrency(redemptionDiscount)}
+                </span>
+              )}
+            </div>
           </div>
         )}
 
@@ -460,5 +535,7 @@ export const CheckoutTotals = ({
     </div>
   );
 };
+
+export const CheckoutTotals = memo(CheckoutTotalsInner);
 
 export default CheckoutTotals;

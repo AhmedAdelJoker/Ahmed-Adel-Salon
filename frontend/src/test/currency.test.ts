@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { formatCurrency } from "@/lib/core/utils";
+import { formatEmployeeMoney } from "@/features/hr/utils/helpers";
+import { compactTick } from "@/features/financial-reports/utils";
+import { printMoney } from "@/lib/print/a4";
+import { cashierDiscountAllowance } from "@/features/pos/utils";
 import {
   getCurrency,
   setCurrency,
@@ -30,12 +34,12 @@ describe("currency", () => {
 
   describe("formatCurrency", () => {
     it("defaults to EGP, which is the backend column default", () => {
-      expect(formatCurrency(100)).toBe("100.00 ج.م");
+      expect(formatCurrency(100)).toBe("100 ج.م");
     });
 
     it("follows the salon's currency", () => {
       setCurrency("SAR");
-      expect(formatCurrency(100)).toBe("100.00 ر.س");
+      expect(formatCurrency(100)).toBe("100 ر.س");
       expect(formatCurrency(100)).not.toContain("ج.م");
     });
 
@@ -46,41 +50,69 @@ describe("currency", () => {
       // on the wrong side of the cell in an RTL layout.
       setCurrency("USD");
       const rendered = formatCurrency(1234.5);
-      expect(rendered.indexOf("1,234.50")).toBeLessThan(rendered.indexOf("$"));
+      expect(rendered.indexOf("1,235")).toBeLessThan(rendered.indexOf("$"));
     });
 
-    it("always shows two decimal places", () => {
-      expect(formatCurrency(10)).toBe("10.00 " + currencyLabel());
-      expect(formatCurrency(10.5)).toBe("10.50 " + currencyLabel());
-      expect(formatCurrency("10")).toBe("10.00 " + currencyLabel());
+    it("shows the nearest whole number without decimal places", () => {
+      expect(formatCurrency(10)).toBe("10 " + currencyLabel());
+      expect(formatCurrency(10.5)).toBe("11 " + currencyLabel());
+      expect(formatCurrency("10")).toBe("10 " + currencyLabel());
     });
 
-    it("rounds a third decimal rather than truncating it", () => {
-      // 10.005 -> 10.01, not 10.00. Truncating would quietly undercharge, and
-      // the test that says otherwise is the test that would have been wrong:
-      // an earlier version of this file asserted "10.00" and failed against
-      // behaviour that is correct.
-      expect(formatCurrency(10.005)).toBe("10.01 " + currencyLabel());
+    it("rounds to the nearest whole number rather than truncating it", () => {
+      expect(formatCurrency(10.49)).toBe("10 " + currencyLabel());
+      expect(formatCurrency(10.5)).toBe("11 " + currencyLabel());
     });
 
     it("puts the minus sign in front, outside the number", () => {
-      expect(formatCurrency(-50)).toBe("-50.00 " + currencyLabel());
+      expect(formatCurrency(-50)).toBe("-50 " + currencyLabel());
+      expect(formatCurrency(-50.6)).toBe("-51 " + currencyLabel());
     });
 
     it("accepts a string, because invoices arrive as decimals", () => {
-      expect(formatCurrency("250.5")).toBe("250.50 " + currencyLabel());
+      expect(formatCurrency("250.5")).toBe("251 " + currencyLabel());
     });
 
     it("survives a null or undefined total", () => {
-      expect(formatCurrency(null)).toBe("0.00 " + currencyLabel());
-      expect(formatCurrency(undefined)).toBe("0.00 " + currencyLabel());
+      expect(formatCurrency(null)).toBe("0 " + currencyLabel());
+      expect(formatCurrency(undefined)).toBe("0 " + currencyLabel());
     });
 
     it("an explicit code still overrides the salon setting", () => {
       setCurrency("EGP");
       // One consumer needs to render in the salon's currency while a report is
       // filtered to another; the parameter is the escape hatch for that.
-      expect(formatCurrency(100, "USD")).toBe("100.00 $");
+      expect(formatCurrency(100, "USD")).toBe("100 $");
+    });
+  });
+
+  describe("currency presentation helpers", () => {
+    it("prints the same whole-number currency as the screen", () => {
+      expect(printMoney(55.5)).toBe("56 " + currencyLabel());
+      expect(printMoney(-50.6)).toBe("-51 " + currencyLabel());
+      expect(printMoney("250.5")).toBe("251 " + currencyLabel());
+    });
+
+    it("keeps employee money whole while preserving the reader's language", () => {
+      expect(formatEmployeeMoney(55.5, "en-US", "en")).toBe("56 EGP");
+      expect(formatEmployeeMoney(-50.6, "en-US", "en")).toBe("-51 EGP");
+      expect(formatEmployeeMoney("250.5", "en-US", "ar")).toBe("251 ج.م");
+    });
+
+    it("rounds the cashier limit label without changing enforcement", () => {
+      const allowance = cashierDiscountAllowance({
+        cashierDiscountLimitType: "fixed",
+        cashierDiscountLimitValue: 10.5,
+      }, 99.99);
+      expect(allowance.allowed).toBe(10.5);
+      expect(allowance.label).toBe("11 " + currencyLabel());
+    });
+
+    it("uses whole-number compact chart ticks", () => {
+      expect(compactTick(55.5)).toBe("56");
+      expect(compactTick(1500)).toBe("2k");
+      expect(compactTick(1500000)).toBe("2M");
+      expect(compactTick(-1500)).toBe("-2k");
     });
   });
 
@@ -105,10 +137,10 @@ describe("currency", () => {
     });
 
     it("keeps an unknown code, so the salon sees the code rather than the wrong currency", () => {
-      // Better "100.00 XYZ" than "100.00 ج.م": one is obviously unconfigured, the
+      // Better "100 XYZ" than "100 ج.م": one is obviously unconfigured, the
       // other is confidently wrong about the money.
       setCurrency("XYZ");
-      expect(formatCurrency(100)).toBe("100.00 XYZ");
+      expect(formatCurrency(100)).toBe("100 XYZ");
     });
   });
 

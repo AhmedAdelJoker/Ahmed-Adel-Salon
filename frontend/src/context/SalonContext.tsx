@@ -3,11 +3,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { useAuth, type AuthUser } from "@/context/AuthContext";
-import { SocketContext } from "@/context/SocketContext";
 import { generatePublicQR } from "@/lib/media/qr";
 import { setCurrency } from "@/lib/core/currency";
 import { needsTwoFactorEnrollment } from "@/lib/auth/twoFactorEnrollment";
@@ -82,7 +82,6 @@ const can = (user: AuthUser | null, allowed: string[]): boolean => {
 
 export function SalonProvider({ children }: { children: ReactNode }) {
   const auth = useAuth();
-  const socket = useContext(SocketContext);
 
   const isAuthenticated = auth?.isAuthenticated ?? false;
   const currentUser = auth?.currentUser ?? auth?.user ?? null;
@@ -103,7 +102,30 @@ export function SalonProvider({ children }: { children: ReactNode }) {
   const [vaultCashBalance, setVaultCashBalance] = useState(0);
   const [vaultDigitalBalance, setVaultDigitalBalance] = useState(0);
 
-  async function loadAll() {
+  const loadAllInFlight = useRef<Promise<void> | null>(null);
+  const lastLoadedAt = useRef(0);
+
+  /**
+   * Deduped loader: socket reconnects and StrictMode double-effects used to
+   * re-run the whole batch (settings/services/barbers/customers/sessions/
+   * invoices/reports/cashbox) several times per page load — 40+ requests
+   * before the page's own queries. Concurrent calls share one flight and
+   * repeat calls within 30s are skipped unless forced.
+   */
+  async function loadAll(force = false) {
+    if (!isAuthenticated) return;
+    if (loadAllInFlight.current) return loadAllInFlight.current;
+    if (!force && Date.now() - lastLoadedAt.current < 30_000) return;
+    const flight = runLoadAll();
+    loadAllInFlight.current = flight;
+    try {
+      await flight;
+    } finally {
+      loadAllInFlight.current = null;
+    }
+  }
+
+  async function runLoadAll() {
     if (!isAuthenticated) return;
     // An enrolment-only session is authenticated but authorised to reach the
     // 2FA setup endpoints and nothing else. Every request below would come back
@@ -207,11 +229,11 @@ export function SalonProvider({ children }: { children: ReactNode }) {
       console.error("SalonProvider loadAll error:", err);
     } finally {
       setLoading(false);
+      lastLoadedAt.current = Date.now();
     }
   }
 
   useEffect(() => {
-    if (!socket) return;
     if (isAuthenticated) {
       loadAll();
     } else {
@@ -228,7 +250,9 @@ export function SalonProvider({ children }: { children: ReactNode }) {
       setVaultCashBalance(0);
       setVaultDigitalBalance(0);
     }
-  }, [isAuthenticated, socket]);
+    // Deliberately NOT dependent on `socket`: reconnects must not re-run
+    // the whole salon batch (that was the 40+-request page-load storm).
+  }, [isAuthenticated]);
 
   const waiting = useMemo(
     () => sessions.filter((s) => s.status === "waiting"),

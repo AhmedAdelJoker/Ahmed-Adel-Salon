@@ -91,6 +91,8 @@ def test_search_spans_every_status_including_archived(client, db_session):
 
 def test_search_still_honours_the_other_filters(client, db_session):
     headers = _owner(client, db_session)
+    # Distinct phones (unique index): q matches both by their shared prefix,
+    # so the job_title filter is what narrows the result to the manager.
     db_session.add_all(
         [
             Employee(
@@ -101,7 +103,7 @@ def test_search_still_honours_the_other_filters(client, db_session):
             ),
             Employee(
                 full_name="مقيد",
-                phone_primary="01001234567",
+                phone_primary="01001234568",
                 job_title="manager",
                 status="active",
             ),
@@ -111,7 +113,7 @@ def test_search_still_honours_the_other_filters(client, db_session):
 
     resp = client.get(
         "/api/v1/employees",
-        params={"q": "01001234567", "job_title": "manager"},
+        params={"q": "0100123456", "job_title": "manager"},
         headers=headers,
     )
     assert resp.status_code == 200, resp.text

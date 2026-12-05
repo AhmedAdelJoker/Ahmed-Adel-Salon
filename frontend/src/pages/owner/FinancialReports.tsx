@@ -1,21 +1,15 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import {
   Activity,
   AlertTriangle,
   BellRing,
-  Calculator,
   Calendar,
-  ChevronDown,
-  CreditCard,
   Download,
-  FileDown,
   Info,
   LayoutGrid,
-  Play,
-  Receipt,
   RefreshCw,
-  Trash2,
   Wallet,
   Zap,
 } from "lucide-react";
@@ -24,8 +18,6 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChartCard } from "@/components/shared/DisplayComponents";
 import { ContentPanel, SkeletonCard } from "@/components/shared/PremiumUI";
@@ -46,8 +38,7 @@ import {
 } from "@/features/financial-reports";
 import { FinancialHero } from "@/features/reports";
 
-import { staticURL } from "@/services/api";
-import { cn, formatCurrency, formatNumber } from "@/lib/core/utils";
+import { cn, formatCurrency } from "@/lib/core/utils";
 import { getIntlLocale } from "@/lib/format/locale";
 
 export default function FinancialReports() {
@@ -78,19 +69,9 @@ export default function FinancialReports() {
     targetDraft,
     setTargetDraft,
     savingTarget,
-    schedules,
-    schedLoading,
-    schedBusyId,
-    schedFreq,
-    setSchedFreq,
-    schedChannel,
-    setSchedChannel,
-    schedPhone,
-    setSchedPhone,
     canEditTarget,
     hasData,
     paymentsWithPct,
-    topPayment,
     topExpense,
     topDays,
     maxDayNet,
@@ -115,11 +96,8 @@ export default function FinancialReports() {
     fetchFinancials,
     fetchSixMonths,
     applyPreset,
-    handleCreateSchedule,
-    handleToggleSchedule,
-    handleDeleteSchedule,
-    handleRunScheduleNow,
     handleSaveTarget,
+    handleCancelTarget,
     handleExport,
     handleExportDay,
     handleExportCategory,
@@ -128,7 +106,6 @@ export default function FinancialReports() {
 
   const [activeTab, setActiveTab] = useState("overview");
   const [showPrev, setShowPrev] = useState(false);
-  const [showQuick, setShowQuick] = useState(true);
 
   const drillOpen = Boolean(selectedDay || selectedExpenseCategory || selectedPayment);
 
@@ -165,28 +142,6 @@ export default function FinancialReports() {
       setSelectedDay(trend);
     }
   };
-
-  const quickMetrics = useMemo(
-    () => [
-      { icon: Receipt, key: "invoices", label: t("finRep.quick.invoices"), value: formatNumber(financials.invoiceCount), onClick: undefined as undefined | (() => void) },
-      { icon: Calculator, key: "avgTicket", label: t("finRep.quick.avgTicket"), value: formatCurrency(financials.avgTicket), onClick: undefined as undefined | (() => void) },
-      {
-        icon: CreditCard,
-        key: "topPayment",
-        label: t("finRep.quick.topPayment"),
-        value: topPayment ? topPayment.label : "—",
-        onClick: topPayment ? () => { setSelectedDay(null); setSelectedExpenseCategory(null); setSelectedPayment(topPayment); } : undefined,
-      },
-      {
-        icon: Activity,
-        key: "bestDay",
-        label: t("finRep.quick.bestDay"),
-        value: financials.bestDay ? formatCurrency(financials.bestDay.net) : "—",
-        onClick: financials.bestDay ? () => { setSelectedExpenseCategory(null); setSelectedPayment(null); setSelectedDay(financials.bestDay ?? null); } : undefined,
-      },
-    ],
-    [t, financials.invoiceCount, financials.avgTicket, financials.bestDay, topPayment, setSelectedDay, setSelectedExpenseCategory, setSelectedPayment],
-  );
 
   /* ── Loading ──────────────────────────────────────────────── */
   if (loading && !hasLoaded) {
@@ -234,55 +189,18 @@ export default function FinancialReports() {
         growthRevenue={financials.growth.revenue}
         growthNet={financials.growth.net}
         growthExpenses={financials.growth.expenses}
+        growthMargin={financials.growth.marginDelta}
         isFetching={refreshing}
         onRefresh={() => fetchFinancials()}
         onPrint={handlePrint}
         onExportAll={handleExportAll}
-        onTarget={() => setEditingTarget(true)}
+        onTarget={() => { setActiveTab("overview"); setEditingTarget(true); }}
         rangeLabel={`${fromDate} — ${toDate}`}
         compareLabel={financials.prevRange ? `${financials.prevRange.from} — ${financials.prevRange.to}` : undefined}
       />
 
       {/* KPI band */}
       <KpiRow financials={financials} />
-
-      {/* Quick metrics — collapsible; a plain band, not a card inside a card */}
-      <section className="space-y-3">
-        <button
-          type="button"
-          onClick={() => setShowQuick((v) => !v)}
-          aria-expanded={showQuick}
-          className="focus-ring flex w-full items-center justify-between gap-2 rounded-xl px-1 py-1"
-        >
-          <span className="text-label-sm font-semibold text-content-secondary">{t("finRep.quickPanelTitle")}</span>
-          <ChevronDown size={16} className={cn("text-content-secondary transition-transform duration-base", showQuick && "rotate-180")} aria-hidden />
-        </button>
-
-        {showQuick && (
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {quickMetrics.map((m) => (
-              <button
-                key={m.key}
-                type="button"
-                onClick={m.onClick}
-                disabled={!m.onClick}
-                className={cn(
-                  "focus-ring flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-raised p-3 text-start shadow-soft transition-colors duration-base",
-                  m.onClick ? "cursor-pointer hover:border-line-strong" : "cursor-default",
-                )}
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sunken text-accent" aria-hidden>
-                  <m.icon size={18} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-label-sm font-medium text-content-secondary">{m.label}</span>
-                  <span className="block truncate text-sm font-semibold tabular-nums text-content" title={m.value}>{m.value}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
 
       {/* Main tabs — full width. Sticky stack keeps period filters + tabs reachable. */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -301,38 +219,38 @@ export default function FinancialReports() {
             applyPreset={applyPreset}
           />
 
-          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1.5 rounded-2xl border border-line bg-raised p-1.5 shadow-soft">
-            <TabsTrigger value="overview" className="gap-1.5 text-xs font-semibold"><LayoutGrid size={14} /> {t("finRep.tabs.overview")}</TabsTrigger>
-            <TabsTrigger value="cashflow" className="gap-1.5 text-xs font-semibold"><Activity size={14} /> {t("finRep.tabs.cashflow")}</TabsTrigger>
-            <TabsTrigger value="expenses" className="gap-1.5 text-xs font-semibold"><Wallet size={14} /> {t("finRep.tabs.expenses")}</TabsTrigger>
-            <TabsTrigger value="forecast" className="gap-1.5 text-xs font-semibold"><Zap size={14} /> {t("finRep.tabs.forecast")}</TabsTrigger>
-            <TabsTrigger value="reports" className="gap-1.5 text-xs font-semibold"><BellRing size={14} /> {t("finRep.tabs.reports")}</TabsTrigger>
+          <TabsList aria-label={t("finRep.tabs.label")} className="flex h-auto w-full flex-wrap justify-start gap-1.5 rounded-2xl border border-line bg-raised p-1.5 shadow-soft">
+            <TabsTrigger value="overview" className="min-h-11 gap-1.5 text-xs font-semibold"><LayoutGrid size={14} /> {t("finRep.tabs.overview")}</TabsTrigger>
+            <TabsTrigger value="cashflow" className="min-h-11 gap-1.5 text-xs font-semibold"><Activity size={14} /> {t("finRep.tabs.cashflow")}</TabsTrigger>
+            <TabsTrigger value="expenses" className="min-h-11 gap-1.5 text-xs font-semibold"><Wallet size={14} /> {t("finRep.tabs.expenses")}</TabsTrigger>
+            <TabsTrigger value="forecast" className="min-h-11 gap-1.5 text-xs font-semibold"><Zap size={14} /> {t("finRep.tabs.forecast")}</TabsTrigger>
+            <TabsTrigger value="reports" className="min-h-11 gap-1.5 text-xs font-semibold"><BellRing size={14} /> {t("finRep.tabs.reports")}</TabsTrigger>
           </TabsList>
         </div>
 
         {/* ── Overview ─────────────────────────────── */}
-        <TabsContent value="overview" className="mt-4 space-y-6">
-          <OverviewTrend trends={financials.dailyTrends} previousTrends={financials.prevDailyTrends} />
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <MonthlyTargetProgress
-              monthlyTarget={monthlyTarget}
-              currentMonthRevenue={currentMonthRevenue}
-              targetProgress={targetProgress}
-              monthStart={monthStart}
-              toDate={toDate}
-              editingTarget={editingTarget}
-              targetDraft={targetDraft}
-              savingTarget={savingTarget}
-              canEditTarget={canEditTarget}
-              disabledReason={isCurrentMonth ? null : t("finRep.targetOutOfMonth")}
-              onTargetDraftChange={setTargetDraft}
-              onEditTarget={() => setEditingTarget(true)}
-              onCancelEditTarget={() => { setEditingTarget(false); setTargetDraft(String(Math.round(monthlyTarget))); }}
-              onSaveTarget={handleSaveTarget}
-            />
-
-            <AnomalyAlerts anomalies={anomalies} onInspectDay={handleInspectAnomalyDay} />
+        <TabsContent value="overview" className="mt-4 space-y-5">
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <OverviewTrend trends={financials.dailyTrends} previousTrends={financials.prevDailyTrends} />
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-1">
+              <MonthlyTargetProgress
+                monthlyTarget={monthlyTarget}
+                currentMonthRevenue={currentMonthRevenue}
+                targetProgress={targetProgress}
+                monthStart={monthStart}
+                toDate={toDate}
+                editingTarget={editingTarget}
+                targetDraft={targetDraft}
+                savingTarget={savingTarget}
+                canEditTarget={canEditTarget}
+                disabledReason={isCurrentMonth ? null : t("finRep.targetOutOfMonth")}
+                onTargetDraftChange={setTargetDraft}
+                onEditTarget={() => setEditingTarget(true)}
+                onCancelEditTarget={handleCancelTarget}
+                onSaveTarget={handleSaveTarget}
+              />
+              <AnomalyAlerts anomalies={anomalies} onInspectDay={handleInspectAnomalyDay} />
+            </div>
           </div>
 
           <ContentPanel
@@ -460,108 +378,15 @@ export default function FinancialReports() {
               subtitle={t("finRep.sched.subtitle")}
               className="print:hidden"
             >
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-dashed border-line bg-sunken/60 p-3">
-                  <label className="flex min-w-32 flex-1 flex-col gap-1 text-label-sm font-semibold text-content-secondary sm:flex-none">
-                    {t("finRep.sched.frequency")}
-                    <Select value={schedFreq} onValueChange={setSchedFreq}>
-                      <SelectTrigger className="h-10 rounded-xl text-xs font-semibold"><SelectValue placeholder={t("finRep.sched.freqPlaceholder")} /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="daily">{t("finRep.sched.freqDaily")}</SelectItem>
-                        <SelectItem value="weekly">{t("finRep.sched.freqWeekly")}</SelectItem>
-                        <SelectItem value="monthly">{t("finRep.sched.freqMonthly")}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </label>
-
-                  <label className="flex min-w-36 flex-1 flex-col gap-1 text-label-sm font-semibold text-content-secondary sm:flex-none">
-                    {t("finRep.sched.channel")}
-                    <Select value={schedChannel} onValueChange={setSchedChannel}>
-                      <SelectTrigger className="h-10 rounded-xl text-xs font-semibold"><SelectValue placeholder={t("finRep.sched.channelPlaceholder")} /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="notification">{t("finRep.sched.channelNotification")}</SelectItem>
-                        <SelectItem value="whatsapp">{t("finRep.sched.channelWhatsapp")}</SelectItem>
-                        <SelectItem value="both">{t("finRep.sched.channelBoth")}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </label>
-
-                  {(schedChannel === "whatsapp" || schedChannel === "both") && (
-                    <label className="flex min-w-40 flex-1 flex-col gap-1 text-label-sm font-semibold text-content-secondary sm:flex-none">
-                      {t("finRep.sched.phoneLabel")}
-                      <input
-                        value={schedPhone}
-                        onChange={(e) => setSchedPhone(e.target.value)}
-                        placeholder={t("finRep.sched.phonePlaceholder")}
-                        dir="ltr"
-                        className="focus-ring h-10 rounded-xl border border-line bg-raised px-3 text-label-sm font-semibold tabular-nums text-content outline-none"
-                      />
-                    </label>
-                  )}
-
-                  <Button onClick={handleCreateSchedule} loading={schedBusyId === "new"} disabled={schedBusyId !== null} className="h-10 gap-2 text-xs font-semibold">
-                    <BellRing size={15} /> {t("finRep.sched.create")}
-                  </Button>
-                </div>
-
-                {schedLoading ? (
-                  <p className="py-6 text-center text-label-sm font-medium text-content-secondary" role="status" aria-live="polite">{t("finRep.sched.loading")}</p>
-                ) : schedules.length === 0 ? (
-                  <div className="flex flex-col items-center gap-2 py-6 text-center">
-                    <BellRing size={24} className="text-content-secondary" />
-                    <p className="text-sm font-semibold text-content">{t("finRep.sched.emptyTitle")}</p>
-                    <p className="text-xs font-medium text-content-secondary">{t("finRep.sched.emptyHint")}</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {schedules.map((s) => (
-                      <div
-                        key={s.id}
-                        className={cn(
-                          "flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between",
-                          s.is_active ? "border-line bg-raised" : "border-line bg-sunken opacity-70",
-                        )}
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold text-content">
-                            {s.name} • {t("finRep.sched." + (s.frequency === "daily" ? "freqDaily" : s.frequency === "weekly" ? "freqWeekly" : "freqMonthly"))} •{" "}
-                            {t("finRep.sched." + (s.channel === "notification" ? "channelNotification" : s.channel === "whatsapp" ? "channelWhatsapp" : "channelBothShort"))}
-                          </p>
-                          <p className="mt-1 text-label-sm font-medium tabular-nums text-content-secondary">
-                            {s.last_run_at
-                              ? t("finRep.sched.lastRun", { time: s.last_run_at.slice(0, 16).replace("T", " "), status: t("finRep.sched." + (s.last_status === "ok" ? "statusOk" : "statusFailed")) })
-                              : t("finRep.sched.notRun")}
-                            {s.next_run_at ? t("finRep.sched.nextRun", { time: s.next_run_at.slice(0, 16).replace("T", " ") }) : ""}
-                          </p>
-                          {s.last_summary && <p className="mt-1 line-clamp-2 text-label-sm font-medium leading-relaxed text-content-secondary">{s.last_summary}</p>}
-                          {s.last_pdf_url && (
-                            <a
-                              href={`${staticURL}${s.last_pdf_url}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="focus-ring mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-line bg-sunken/60 px-2.5 py-1 text-label-sm font-semibold text-accent hover:underline"
-                            >
-                              <FileDown size={12} /> {t("finRep.sched.downloadPdf")}
-                            </a>
-                          )}
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-2">
-                          <label className="flex items-center gap-2 text-label-sm font-semibold text-content-secondary">
-                            <Switch checked={s.is_active} onCheckedChange={() => handleToggleSchedule(s)} aria-label={t("finRep.sched.toggleAria")} />
-                            {t("finRep.sched." + (s.is_active ? "activeOn" : "activeOff"))}
-                          </label>
-                          <Button size="sm" variant="outline" onClick={() => handleRunScheduleNow(s)} loading={schedBusyId === s.id} disabled={schedBusyId !== null} className="gap-1.5 text-label-sm font-semibold" title={t("finRep.sched.runNowTitle")}>
-                            <Play size={13} /> {t("finRep.sched.runNow")}
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => handleDeleteSchedule(s)} disabled={schedBusyId !== null} className="gap-1.5 text-label-sm font-semibold text-danger" aria-label={t("finRep.sched.deleteAria")}>
-                            <Trash2 size={13} />
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="max-w-xl text-xs font-bold leading-relaxed text-content-secondary">
+                  {t("finRep.sched.movedDesc")}
+                </p>
+                <Button asChild className="h-11 gap-2 rounded-xl text-xs font-semibold">
+                  <Link to="/owner/reports#report-schedules">
+                    <BellRing size={15} /> {t("finRep.sched.movedCta")}
+                  </Link>
+                </Button>
               </div>
             </ContentPanel>
           )}
@@ -582,7 +407,7 @@ export default function FinancialReports() {
                     <span className={cn("flex h-12 w-12 items-center justify-center rounded-2xl transition-transform duration-base", item.color)}>
                       <item.icon size={24} />
                     </span>
-                    <Badge variant="outline" className="text-label-sm font-semibold">{item.format}</Badge>
+                    <Badge variant="outline" className="text-label-sm font-semibold">{t(item.format)}</Badge>
                   </div>
                   <div>
                     <h3 className="mb-1.5 text-base font-semibold text-content">{t(item.title)}</h3>

@@ -108,6 +108,11 @@ export function getStatusConfig(status) {
   return statusMap[normalized] || statusMap.WAITING;
 }
 
+/** Translated status label — the ONLY way status text may reach the UI. */
+export function getStatusLabel(status) {
+  return i18n.t("schedule:" + getStatusConfig(status).label);
+}
+
 export const SLOT_MINUTES = 30;
 export const ROW_HEIGHT = 108;
 export const ROW_GAP = 12;

@@ -1,0 +1,1743 @@
+{
+  "screenshots": [
+    "desktop-top.png",
+    "desktop-full.png",
+    "dark-overview.png",
+    "deposit-dialog.png",
+    "desktop-ledger.png",
+    "transaction-dialog.png",
+    "desktop-monthly.png",
+    "mobile-top.png",
+    "mobile-overview-bottom.png",
+    "mobile-ledger.png",
+    "mobile-ledger-bottom.png",
+    "mobile-monthly-top.png",
+    "mobile-monthly-bottom.png",
+    "english-overview.png"
+  ],
+  "measurements": {
+    "desktop": {
+      "url": "http://localhost:5173/owner/cashbox",
+      "title": "خزينة المحل | Salon Pro Pro",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "document": {
+        "clientWidth": 1440,
+        "scrollWidth": 1430,
+        "scrollHeight": 1000,
+        "horizontalOverflow": false
+      },
+      "main": {
+        "clientWidth": 1334,
+        "scrollWidth": 1334,
+        "clientHeight": 882,
+        "scrollHeight": 1909,
+        "scrollTop": 0,
+        "horizontalOverflow": false
+      },
+      "theme": "light",
+      "language": "ar",
+      "direction": "rtl",
+      "counts": {
+        "headings": 3,
+        "buttons": 22,
+        "selects": 0,
+        "inputs": 0,
+        "tabs": 6,
+        "tables": 1,
+        "periodFilters": 1,
+        "directionFilters": 0,
+        "decimalCurrency": []
+      },
+      "duplicateIds": [],
+      "clippedText": [],
+      "offscreen": [],
+      "headings": [
+        {
+          "level": "h2",
+          "text": "تدفق آخر 7 أيام",
+          "top": 847,
+          "height": 20,
+          "fontSize": "14px"
+        },
+        {
+          "level": "h2",
+          "text": "تحليلات ذكية",
+          "top": 849,
+          "height": 20,
+          "fontSize": "13px"
+        },
+        {
+          "level": "h2",
+          "text": "أحدث الحركات",
+          "top": 1293,
+          "height": 28,
+          "fontSize": "18px"
+        }
+      ]
+    },
+    "dark": {
+      "url": "http://localhost:5173/owner/cashbox",
+      "title": "خزينة المحل | Salon Pro Pro",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "document": {
+        "clientWidth": 1440,
+        "scrollWidth": 1430,
+        "scrollHeight": 1000,
+        "horizontalOverflow": false
+      },
+      "main": {
+        "clientWidth": 1334,
+        "scrollWidth": 1334,
+        "clientHeight": 882,
+        "scrollHeight": 1909,
+        "scrollTop": 0,
+        "horizontalOverflow": false
+      },
+      "theme": "dark",
+      "language": "ar",
+      "direction": "rtl",
+      "counts": {
+        "headings": 3,
+        "buttons": 22,
+        "selects": 0,
+        "inputs": 0,
+        "tabs": 6,
+        "tables": 1,
+        "periodFilters": 1,
+        "directionFilters": 0,
+        "decimalCurrency": []
+      },
+      "duplicateIds": [],
+      "clippedText": [],
+      "offscreen": [],
+      "headings": [
+        {
+          "level": "h2",
+          "text": "تدفق آخر 7 أيام",
+          "top": 847,
+          "height": 20,
+          "fontSize": "14px"
+        },
+        {
+          "level": "h2",
+          "text": "تحليلات ذكية",
+          "top": 849,
+          "height": 20,
+          "fontSize": "13px"
+        },
+        {
+          "level": "h2",
+          "text": "أحدث الحركات",
+          "top": 1293,
+          "height": 28,
+          "fontSize": "18px"
+        }
+      ]
+    },
+    "desktopLedger": {
+      "url": "http://localhost:5173/owner/cashbox",
+      "title": "خزينة المحل | Salon Pro Pro",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "document": {
+        "clientWidth": 1440,
+        "scrollWidth": 1430,
+        "scrollHeight": 1000,
+        "horizontalOverflow": false
+      },
+      "main": {
+        "clientWidth": 1334,
+        "scrollWidth": 1334,
+        "clientHeight": 882,
+        "scrollHeight": 1587,
+        "scrollTop": 0,
+        "horizontalOverflow": false
+      },
+      "theme": "light",
+      "language": "ar",
+      "direction": "rtl",
+      "counts": {
+        "headings": 1,
+        "buttons": 65,
+        "selects": 0,
+        "inputs": 1,
+        "tabs": 3,
+        "tables": 1,
+        "periodFilters": 1,
+        "directionFilters": 0,
+        "decimalCurrency": []
+      },
+      "duplicateIds": [],
+      "clippedText": [
+        {
+          "tag": "div",
+          "className": "custom-scrollbar mt-3 flex gap-2 overflow-x-auto pb-2",
+          "text": "نوفمبر ٢٠٢٦8 حركةأكتوبر ٢٠٢٦1 حركةسبتمبر ٢٠٢٦1 حركةأغسطس ٢٠٢٦4 حركةيوليو ٢٠٢٦0 حركةيونيو ٢",
+          "clientWidth": 1244,
+          "scrollWidth": 5752,
+          "overflowX": "auto"
+        }
+      ],
+      "offscreen": [
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "مارس ٢٠٢٦0 حركة",
+          "left": -143,
+          "right": 9
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "مارس ٢٠٢٦",
+          "left": -130,
+          "right": -4
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -130,
+          "right": -4
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "فبراير ٢٠٢٦0 حركة",
+          "left": -303,
+          "right": -151
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "فبراير ٢٠٢٦",
+          "left": -290,
+          "right": -164
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -290,
+          "right": -164
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "يناير ٢٠٢٦0 حركة",
+          "left": -463,
+          "right": -311
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "يناير ٢٠٢٦",
+          "left": -450,
+          "right": -324
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -450,
+          "right": -324
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "ديسمبر ٢٠٢٥0 حركة",
+          "left": -623,
+          "right": -471
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "ديسمبر ٢٠٢٥",
+          "left": -610,
+          "right": -484
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -610,
+          "right": -484
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "نوفمبر ٢٠٢٥0 حركة",
+          "left": -783,
+          "right": -631
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "نوفمبر ٢٠٢٥",
+          "left": -770,
+          "right": -644
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -770,
+          "right": -644
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "أكتوبر ٢٠٢٥0 حركة",
+          "left": -943,
+          "right": -791
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "أكتوبر ٢٠٢٥",
+          "left": -930,
+          "right": -804
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -930,
+          "right": -804
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "سبتمبر ٢٠٢٥0 حركة",
+          "left": -1103,
+          "right": -951
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "سبتمبر ٢٠٢٥",
+          "left": -1090,
+          "right": -964
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -1090,
+          "right": -964
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "أغسطس ٢٠٢٥0 حركة",
+          "left": -1263,
+          "right": -1111
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "أغسطس ٢٠٢٥",
+          "left": -1250,
+          "right": -1124
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -1250,
+          "right": -1124
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "يوليو ٢٠٢٥0 حركة",
+          "left": -1423,
+          "right": -1271
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "يوليو ٢٠٢٥",
+          "left": -1410,
+          "right": -1284
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -1410,
+          "right": -1284
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "يونيو ٢٠٢٥0 حركة",
+          "left": -1583,
+          "right": -1431
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "يونيو ٢٠٢٥",
+          "left": -1570,
+          "right": -1444
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -1570,
+          "right": -1444
+        }
+      ],
+      "headings": [
+        {
+          "level": "h2",
+          "text": "دفتر حركات الخزنة",
+          "top": 418,
+          "height": 28,
+          "fontSize": "18px"
+        }
+      ]
+    },
+    "desktopMonthly": {
+      "url": "http://localhost:5173/owner/cashbox",
+      "title": "خزينة المحل | Salon Pro Pro",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "document": {
+        "clientWidth": 1440,
+        "scrollWidth": 1430,
+        "scrollHeight": 1000,
+        "horizontalOverflow": false
+      },
+      "main": {
+        "clientWidth": 1334,
+        "scrollWidth": 1334,
+        "clientHeight": 882,
+        "scrollHeight": 1483,
+        "scrollTop": 0,
+        "horizontalOverflow": false
+      },
+      "theme": "light",
+      "language": "ar",
+      "direction": "rtl",
+      "counts": {
+        "headings": 1,
+        "buttons": 48,
+        "selects": 0,
+        "inputs": 0,
+        "tabs": 3,
+        "tables": 1,
+        "periodFilters": 1,
+        "directionFilters": 0,
+        "decimalCurrency": []
+      },
+      "duplicateIds": [],
+      "clippedText": [],
+      "offscreen": [],
+      "headings": [
+        {
+          "level": "h2",
+          "text": "التقرير الشهري للخزنة",
+          "top": 456,
+          "height": 31,
+          "fontSize": "24px"
+        }
+      ]
+    },
+    "mobile": {
+      "url": "http://localhost:5173/owner/cashbox",
+      "title": "خزينة المحل | Salon Pro Pro",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "document": {
+        "clientWidth": 390,
+        "scrollWidth": 380,
+        "scrollHeight": 844,
+        "horizontalOverflow": false
+      },
+      "main": {
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 752,
+        "scrollHeight": 4109,
+        "scrollTop": 0,
+        "horizontalOverflow": false
+      },
+      "theme": "light",
+      "language": "ar",
+      "direction": "rtl",
+      "counts": {
+        "headings": 3,
+        "buttons": 22,
+        "selects": 0,
+        "inputs": 0,
+        "tabs": 6,
+        "tables": 1,
+        "periodFilters": 1,
+        "directionFilters": 0,
+        "decimalCurrency": []
+      },
+      "duplicateIds": [],
+      "clippedText": [],
+      "offscreen": [],
+      "headings": [
+        {
+          "level": "h2",
+          "text": "تدفق آخر 7 أيام",
+          "top": 1267,
+          "height": 20,
+          "fontSize": "14px"
+        },
+        {
+          "level": "h2",
+          "text": "تحليلات ذكية",
+          "top": 1816,
+          "height": 20,
+          "fontSize": "13px"
+        },
+        {
+          "level": "h2",
+          "text": "أحدث الحركات",
+          "top": 2077,
+          "height": 28,
+          "fontSize": "18px"
+        }
+      ]
+    },
+    "mobileBottom": {
+      "url": "http://localhost:5173/owner/cashbox",
+      "title": "خزينة المحل | Salon Pro Pro",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "document": {
+        "clientWidth": 390,
+        "scrollWidth": 380,
+        "scrollHeight": 844,
+        "horizontalOverflow": false
+      },
+      "main": {
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 752,
+        "scrollHeight": 4109,
+        "scrollTop": 3357,
+        "horizontalOverflow": false
+      },
+      "theme": "light",
+      "language": "ar",
+      "direction": "rtl",
+      "counts": {
+        "headings": 3,
+        "buttons": 22,
+        "selects": 0,
+        "inputs": 0,
+        "tabs": 6,
+        "tables": 1,
+        "periodFilters": 1,
+        "directionFilters": 0,
+        "decimalCurrency": []
+      },
+      "duplicateIds": [],
+      "clippedText": [],
+      "offscreen": [],
+      "headings": [
+        {
+          "level": "h2",
+          "text": "تدفق آخر 7 أيام",
+          "top": 1267,
+          "height": 20,
+          "fontSize": "14px"
+        },
+        {
+          "level": "h2",
+          "text": "تحليلات ذكية",
+          "top": 1816,
+          "height": 20,
+          "fontSize": "13px"
+        },
+        {
+          "level": "h2",
+          "text": "أحدث الحركات",
+          "top": 2077,
+          "height": 28,
+          "fontSize": "18px"
+        }
+      ]
+    },
+    "mobileLedger": {
+      "url": "http://localhost:5173/owner/cashbox",
+      "title": "خزينة المحل | Salon Pro Pro",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "document": {
+        "clientWidth": 390,
+        "scrollWidth": 380,
+        "scrollHeight": 844,
+        "horizontalOverflow": false
+      },
+      "main": {
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 752,
+        "scrollHeight": 4092,
+        "scrollTop": 0,
+        "horizontalOverflow": false
+      },
+      "theme": "light",
+      "language": "ar",
+      "direction": "rtl",
+      "counts": {
+        "headings": 1,
+        "buttons": 65,
+        "selects": 0,
+        "inputs": 1,
+        "tabs": 3,
+        "tables": 1,
+        "periodFilters": 1,
+        "directionFilters": 0,
+        "decimalCurrency": []
+      },
+      "duplicateIds": [],
+      "clippedText": [
+        {
+          "tag": "div",
+          "className": "custom-scrollbar mt-3 flex gap-2 overflow-x-auto pb-2",
+          "text": "نوفمبر ٢٠٢٦8 حركةأكتوبر ٢٠٢٦1 حركةسبتمبر ٢٠٢٦1 حركةأغسطس ٢٠٢٦4 حركةيوليو ٢٠٢٦0 حركةيونيو ٢",
+          "clientWidth": 322,
+          "scrollWidth": 5752,
+          "overflowX": "auto"
+        }
+      ],
+      "offscreen": [
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "سبتمبر ٢٠٢٦1 حركة",
+          "left": -121,
+          "right": 31
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "سبتمبر ٢٠٢٦",
+          "left": -108,
+          "right": 18
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "1 حركة",
+          "left": -108,
+          "right": 18
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "أغسطس ٢٠٢٦4 حركة",
+          "left": -281,
+          "right": -129
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "أغسطس ٢٠٢٦",
+          "left": -268,
+          "right": -142
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "4 حركة",
+          "left": -268,
+          "right": -142
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "يوليو ٢٠٢٦0 حركة",
+          "left": -441,
+          "right": -289
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "يوليو ٢٠٢٦",
+          "left": -428,
+          "right": -302
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -428,
+          "right": -302
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "يونيو ٢٠٢٦27 حركة",
+          "left": -601,
+          "right": -449
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "يونيو ٢٠٢٦",
+          "left": -588,
+          "right": -462
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "27 حركة",
+          "left": -588,
+          "right": -462
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "مايو ٢٠٢٦8 حركة",
+          "left": -761,
+          "right": -609
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "مايو ٢٠٢٦",
+          "left": -748,
+          "right": -622
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "8 حركة",
+          "left": -748,
+          "right": -622
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "أبريل ٢٠٢٦0 حركة",
+          "left": -921,
+          "right": -769
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "أبريل ٢٠٢٦",
+          "left": -908,
+          "right": -782
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -908,
+          "right": -782
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "مارس ٢٠٢٦0 حركة",
+          "left": -1081,
+          "right": -929
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "مارس ٢٠٢٦",
+          "left": -1068,
+          "right": -942
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -1068,
+          "right": -942
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "فبراير ٢٠٢٦0 حركة",
+          "left": -1241,
+          "right": -1089
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "فبراير ٢٠٢٦",
+          "left": -1228,
+          "right": -1102
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -1228,
+          "right": -1102
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "يناير ٢٠٢٦0 حركة",
+          "left": -1401,
+          "right": -1249
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "يناير ٢٠٢٦",
+          "left": -1388,
+          "right": -1262
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -1388,
+          "right": -1262
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "ديسمبر ٢٠٢٥0 حركة",
+          "left": -1561,
+          "right": -1409
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "ديسمبر ٢٠٢٥",
+          "left": -1548,
+          "right": -1422
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -1548,
+          "right": -1422
+        }
+      ],
+      "headings": [
+        {
+          "level": "h2",
+          "text": "دفتر حركات الخزنة",
+          "top": 507,
+          "height": 28,
+          "fontSize": "18px"
+        }
+      ]
+    },
+    "mobile320": {
+      "url": "http://localhost:5173/owner/cashbox",
+      "title": "خزينة المحل | Salon Pro Pro",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "document": {
+        "clientWidth": 320,
+        "scrollWidth": 310,
+        "scrollHeight": 740,
+        "horizontalOverflow": false
+      },
+      "main": {
+        "clientWidth": 310,
+        "scrollWidth": 310,
+        "clientHeight": 635,
+        "scrollHeight": 5618,
+        "scrollTop": 4608,
+        "horizontalOverflow": false
+      },
+      "theme": "light",
+      "language": "ar",
+      "direction": "rtl",
+      "counts": {
+        "headings": 1,
+        "buttons": 65,
+        "selects": 0,
+        "inputs": 1,
+        "tabs": 3,
+        "tables": 1,
+        "periodFilters": 1,
+        "directionFilters": 0,
+        "decimalCurrency": []
+      },
+      "duplicateIds": [],
+      "clippedText": [
+        {
+          "tag": "div",
+          "className": "custom-scrollbar mt-3 flex gap-2 overflow-x-auto pb-2",
+          "text": "نوفمبر ٢٠٢٦8 حركةأكتوبر ٢٠٢٦1 حركةسبتمبر ٢٠٢٦1 حركةأغسطس ٢٠٢٦4 حركةيوليو ٢٠٢٦0 حركةيونيو ٢",
+          "clientWidth": 252,
+          "scrollWidth": 5752,
+          "overflowX": "auto"
+        }
+      ],
+      "offscreen": [
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "أكتوبر ٢٠٢٦1 حركة",
+          "left": -31,
+          "right": 121
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "أكتوبر ٢٠٢٦",
+          "left": -18,
+          "right": 108
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "1 حركة",
+          "left": -18,
+          "right": 108
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "سبتمبر ٢٠٢٦1 حركة",
+          "left": -191,
+          "right": -39
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "سبتمبر ٢٠٢٦",
+          "left": -178,
+          "right": -52
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "1 حركة",
+          "left": -178,
+          "right": -52
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "أغسطس ٢٠٢٦4 حركة",
+          "left": -351,
+          "right": -199
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "أغسطس ٢٠٢٦",
+          "left": -338,
+          "right": -212
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "4 حركة",
+          "left": -338,
+          "right": -212
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "يوليو ٢٠٢٦0 حركة",
+          "left": -511,
+          "right": -359
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "يوليو ٢٠٢٦",
+          "left": -498,
+          "right": -372
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -498,
+          "right": -372
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "يونيو ٢٠٢٦27 حركة",
+          "left": -671,
+          "right": -519
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "يونيو ٢٠٢٦",
+          "left": -658,
+          "right": -532
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "27 حركة",
+          "left": -658,
+          "right": -532
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "مايو ٢٠٢٦8 حركة",
+          "left": -831,
+          "right": -679
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "مايو ٢٠٢٦",
+          "left": -818,
+          "right": -692
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "8 حركة",
+          "left": -818,
+          "right": -692
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "أبريل ٢٠٢٦0 حركة",
+          "left": -991,
+          "right": -839
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "أبريل ٢٠٢٦",
+          "left": -978,
+          "right": -852
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -978,
+          "right": -852
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "مارس ٢٠٢٦0 حركة",
+          "left": -1151,
+          "right": -999
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "مارس ٢٠٢٦",
+          "left": -1138,
+          "right": -1012
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -1138,
+          "right": -1012
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "فبراير ٢٠٢٦0 حركة",
+          "left": -1311,
+          "right": -1159
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "فبراير ٢٠٢٦",
+          "left": -1298,
+          "right": -1172
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -1298,
+          "right": -1172
+        },
+        {
+          "tag": "button",
+          "className": "min-w-[9.5rem] shrink-0 rounded-xl border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visibl",
+          "text": "يناير ٢٠٢٦0 حركة",
+          "left": -1471,
+          "right": -1319
+        },
+        {
+          "tag": "span",
+          "className": "block text-xs font-black",
+          "text": "يناير ٢٠٢٦",
+          "left": -1458,
+          "right": -1332
+        },
+        {
+          "tag": "span",
+          "className": "mt-0.5 block text-[10px] font-bold text-content-tertiary",
+          "text": "0 حركة",
+          "left": -1458,
+          "right": -1332
+        }
+      ],
+      "headings": [
+        {
+          "level": "h2",
+          "text": "دفتر حركات الخزنة",
+          "top": 539,
+          "height": 28,
+          "fontSize": "18px"
+        }
+      ]
+    },
+    "mobileMonthly": {
+      "url": "http://localhost:5173/owner/cashbox",
+      "title": "خزينة المحل | Salon Pro Pro",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "document": {
+        "clientWidth": 390,
+        "scrollWidth": 380,
+        "scrollHeight": 844,
+        "horizontalOverflow": false
+      },
+      "main": {
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 752,
+        "scrollHeight": 2678,
+        "scrollTop": 0,
+        "horizontalOverflow": false
+      },
+      "theme": "light",
+      "language": "ar",
+      "direction": "rtl",
+      "counts": {
+        "headings": 1,
+        "buttons": 48,
+        "selects": 0,
+        "inputs": 0,
+        "tabs": 3,
+        "tables": 1,
+        "periodFilters": 1,
+        "directionFilters": 0,
+        "decimalCurrency": []
+      },
+      "duplicateIds": [],
+      "clippedText": [
+        {
+          "tag": "div",
+          "className": "custom-scrollbar overflow-x-auto pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/50",
+          "text": "",
+          "clientWidth": 280,
+          "scrollWidth": 544,
+          "overflowX": "auto"
+        },
+        {
+          "tag": "div",
+          "className": "custom-scrollbar overflow-x-auto border-t border-line",
+          "text": "التاريخواردصادرصافي الشهر2026-11-010 ج.م0 ج.م0 ج.م2026-11-02200 ج.م0 ج.م200 ج.م2026-11-030",
+          "clientWidth": 278,
+          "scrollWidth": 480,
+          "overflowX": "auto"
+        }
+      ],
+      "offscreen": [
+        {
+          "tag": "div",
+          "className": "flex min-w-[34rem] gap-[3px]",
+          "text": "",
+          "left": -214,
+          "right": 330
+        },
+        {
+          "tag": "div",
+          "className": "flex h-[7rem] flex-1 flex-col justify-center gap-[2px]",
+          "text": "",
+          "left": -13,
+          "right": 2
+        },
+        {
+          "tag": "div",
+          "className": "flex h-12 items-end",
+          "text": "",
+          "left": -13,
+          "right": 2
+        },
+        {
+          "tag": "div",
+          "className": "h-px bg-line",
+          "text": "",
+          "left": -13,
+          "right": 2
+        },
+        {
+          "tag": "div",
+          "className": "flex h-12 items-start",
+          "text": "",
+          "left": -13,
+          "right": 2
+        },
+        {
+          "tag": "span",
+          "className": "w-full max-w-[10px] rounded-b-[2px] cb-swatch-out",
+          "text": "",
+          "left": -8,
+          "right": 2
+        },
+        {
+          "tag": "div",
+          "className": "flex h-[7rem] flex-1 flex-col justify-center gap-[2px]",
+          "text": "",
+          "left": -32,
+          "right": -16
+        },
+        {
+          "tag": "div",
+          "className": "flex h-12 items-end",
+          "text": "",
+          "left": -32,
+          "right": -16
+        },
+        {
+          "tag": "div",
+          "className": "h-px bg-line",
+          "text": "",
+          "left": -32,
+          "right": -16
+        },
+        {
+          "tag": "div",
+          "className": "flex h-12 items-start",
+          "text": "",
+          "left": -32,
+          "right": -16
+        },
+        {
+          "tag": "span",
+          "className": "w-full max-w-[10px] rounded-b-[2px] cb-swatch-out",
+          "text": "",
+          "left": -26,
+          "right": -16
+        },
+        {
+          "tag": "div",
+          "className": "flex h-[7rem] flex-1 flex-col justify-center gap-[2px]",
+          "text": "",
+          "left": -50,
+          "right": -35
+        },
+        {
+          "tag": "div",
+          "className": "flex h-12 items-end",
+          "text": "",
+          "left": -50,
+          "right": -35
+        },
+        {
+          "tag": "div",
+          "className": "h-px bg-line",
+          "text": "",
+          "left": -50,
+          "right": -35
+        },
+        {
+          "tag": "div",
+          "className": "flex h-12 items-start",
+          "text": "",
+          "left": -50,
+          "right": -35
+        },
+        {
+          "tag": "div",
+          "className": "flex h-[7rem] flex-1 flex-col justify-center gap-[2px]",
+          "text": "",
+          "left": -68,
+          "right": -53
+        },
+        {
+          "tag": "div",
+          "className": "flex h-12 items-end",
+          "text": "",
+          "left": -68,
+          "right": -53
+        },
+        {
+          "tag": "div",
+          "className": "h-px bg-line",
+          "text": "",
+          "left": -68,
+          "right": -53
+        },
+        {
+          "tag": "div",
+          "className": "flex h-12 items-start",
+          "text": "",
+          "left": -68,
+          "right": -53
+        },
+        {
+          "tag": "div",
+          "className": "flex h-[7rem] flex-1 flex-col justify-center gap-[2px]",
+          "text": "",
+          "left": -86,
+          "right": -71
+        },
+        {
+          "tag": "div",
+          "className": "flex h-12 items-end",
+          "text": "",
+          "left": -86,
+          "right": -71
+        },
+        {
+          "tag": "div",
+          "className": "h-px bg-line",
+          "text": "",
+          "left": -86,
+          "right": -71
+        },
+        {
+          "tag": "div",
+          "className": "flex h-12 items-start",
+          "text": "",
+          "left": -86,
+          "right": -71
+        },
+        {
+          "tag": "div",
+          "className": "flex h-[7rem] flex-1 flex-col justify-center gap-[2px]",
+          "text": "",
+          "left": -105,
+          "right": -89
+        },
+        {
+          "tag": "div",
+          "className": "flex h-12 items-end",
+          "text": "",
+          "left": -105,
+          "right": -89
+        },
+        {
+          "tag": "div",
+          "className": "h-px bg-line",
+          "text": "",
+          "left": -105,
+          "right": -89
+        },
+        {
+          "tag": "div",
+          "className": "flex h-12 items-start",
+          "text": "",
+          "left": -105,
+          "right": -89
+        },
+        {
+          "tag": "div",
+          "className": "flex h-[7rem] flex-1 flex-col justify-center gap-[2px]",
+          "text": "",
+          "left": -123,
+          "right": -108
+        },
+        {
+          "tag": "div",
+          "className": "flex h-12 items-end",
+          "text": "",
+          "left": -123,
+          "right": -108
+        },
+        {
+          "tag": "div",
+          "className": "h-px bg-line",
+          "text": "",
+          "left": -123,
+          "right": -108
+        }
+      ],
+      "headings": [
+        {
+          "level": "h2",
+          "text": "التقرير الشهري للخزنة",
+          "top": 562,
+          "height": 25,
+          "fontSize": "18px"
+        }
+      ]
+    },
+    "english": {
+      "url": "http://localhost:5173/owner/cashbox",
+      "title": "Shop Cashbox | Salon Pro Pro",
+      "viewport": {
+        "width": 320,
+        "height": 740
+      },
+      "document": {
+        "clientWidth": 320,
+        "scrollWidth": 310,
+        "scrollHeight": 740,
+        "horizontalOverflow": false
+      },
+      "main": {
+        "clientWidth": 310,
+        "scrollWidth": 310,
+        "clientHeight": 621,
+        "scrollHeight": 5221,
+        "scrollTop": 0,
+        "horizontalOverflow": false
+      },
+      "theme": "light",
+      "language": "en",
+      "direction": "ltr",
+      "counts": {
+        "headings": 3,
+        "buttons": 22,
+        "selects": 0,
+        "inputs": 0,
+        "tabs": 6,
+        "tables": 1,
+        "periodFilters": 1,
+        "directionFilters": 0,
+        "decimalCurrency": []
+      },
+      "duplicateIds": [],
+      "clippedText": [],
+      "offscreen": [],
+      "headings": [
+        {
+          "level": "h2",
+          "text": "Last 7 days",
+          "top": 1345,
+          "height": 20,
+          "fontSize": "14px"
+        },
+        {
+          "level": "h2",
+          "text": "Smart insights",
+          "top": 1894,
+          "height": 20,
+          "fontSize": "13px"
+        },
+        {
+          "level": "h2",
+          "text": "Recent movements",
+          "top": 2194,
+          "height": 56,
+          "fontSize": "18px"
+        }
+      ]
+    },
+    "representative": [
+      {
+        "route": "/invoices",
+        "url": "http://localhost:5173/invoices",
+        "decimalCurrency": [],
+        "horizontalOverflow": false
+      },
+      {
+        "route": "/expenses",
+        "url": "http://localhost:5173/expenses",
+        "decimalCurrency": [],
+        "horizontalOverflow": false
+      },
+      {
+        "route": "/owner/payroll",
+        "url": "http://localhost:5173/owner/payroll",
+        "decimalCurrency": [],
+        "horizontalOverflow": false
+      },
+      {
+        "route": "/owner/financial",
+        "url": "http://localhost:5173/owner/financial",
+        "decimalCurrency": [],
+        "horizontalOverflow": false
+      },
+      {
+        "route": "/owner/reports",
+        "url": "http://localhost:5173/owner/reports",
+        "decimalCurrency": [],
+        "horizontalOverflow": false
+      }
+    ]
+  },
+  "a11y": [
+    {
+      "include": "#main-content",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "include": "#main-content",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "include": "[role=\"dialog\"]",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "include": "#main-content",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "include": "[role=\"dialog\"]",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "include": "#main-content",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "include": "#main-content",
+      "violationCount": 0,
+      "violations": []
+    },
+    {
+      "include": "#main-content",
+      "violationCount": 0,
+      "violations": []
+    }
+  ],
+  "interactions": {
+    "heroDetails": {
+      "cashBreakdowns": 2,
+      "digitalBreakdowns": 2
+    },
+    "depositDialog": {
+      "activeElement": "<input type=\"number\" class=\"flex min-w-0 w-full border border-line/40 bg-bg-main/50 px-4 py-2 text-content transition-all duration-300 placeholder:text-content-secondary/30 focus-visible:border-accent/40 focus-visible:bg",
+      "inputs": [
+        {
+          "tag": "input",
+          "type": "number",
+          "label": "المبلغ",
+          "placeholder": "0.00"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "label": "المستفيد (اختياري)",
+          "placeholder": "المستفيد / المودع (اختياري)"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "label": "رقم المرجع (اختياري)",
+          "placeholder": "رقم المرجع (اختياري)"
+        },
+        {
+          "tag": "textarea",
+          "type": "textarea",
+          "label": "السبب / التفاصيل",
+          "placeholder": "السبب / التفاصيل..."
+        }
+      ]
+    },
+    "defaultLedger": {
+      "activeMonth": "نوفمبر ٢٠٢٦8 حركة",
+      "monthOptions": 36,
+      "request": {
+        "limit": "20",
+        "page": "1",
+        "from_date": "2026-11-01",
+        "to_date": "2026-11-30",
+        "is_voided": "false"
+      }
+    },
+    "monthSwitch": {
+      "activeMonth": "أكتوبر ٢٠٢٦1 حركة",
+      "request": {
+        "limit": "20",
+        "page": "1",
+        "from_date": "2026-10-01",
+        "to_date": "2026-10-31",
+        "is_voided": "false"
+      },
+      "rows": 1
+    },
+    "periodSelect": {
+      "value": "شهر",
+      "customDatesVisible": false
+    },
+    "monthlyDrillIn": {
+      "activeTab": " الحركات",
+      "period": "الكل",
+      "activeMonth": "نوفمبر ٢٠٢٦8 حركة",
+      "request": {
+        "limit": "20",
+        "page": "1",
+        "from_date": "2026-11-01",
+        "to_date": "2026-11-30",
+        "is_voided": "false"
+      }
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [
+    {
+      "url": "http://localhost:5173/api/v1/cashbox/transactions?from_date=2026-11-22&to_date=2026-11-28&page=1&limit=500",
+      "method": "GET",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://localhost:5173/api/v1/invoices?from_date=2026-11-22&to_date=2026-11-28&page=1&page_size=200",
+      "method": "GET",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://localhost:5173/api/v1/cashbox/transactions?from_date=2026-11-15&to_date=2026-11-21&page=1&limit=500",
+      "method": "GET",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://localhost:5173/api/v1/invoices?from_date=2026-11-15&to_date=2026-11-21&page=1&page_size=200",
+      "method": "GET",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://localhost:5173/api/v1/appointments?date_filter=custom&start_date=2026-11-22&end_date=2026-11-28&page=1&page_size=500",
+      "method": "GET",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://localhost:5173/api/v1/employees?limit=2000",
+      "method": "GET",
+      "error": "net::ERR_ABORTED"
+    }
+  ],
+  "apiErrors": [],
+  "ledgerRequests": [
+    {
+      "limit": "20",
+      "page": "1",
+      "from_date": "2026-11-01",
+      "to_date": "2026-11-30",
+      "is_voided": "false"
+    },
+    {
+      "limit": "20",
+      "page": "1",
+      "from_date": "2026-11-01",
+      "to_date": "2026-11-30",
+      "is_voided": "false"
+    },
+    {
+      "limit": "20",
+      "page": "1",
+      "from_date": "2026-11-01",
+      "to_date": "2026-11-30",
+      "is_voided": "false"
+    },
+    {
+      "limit": "20",
+      "page": "1",
+      "from_date": "2026-10-01",
+      "to_date": "2026-10-31",
+      "is_voided": "false"
+    },
+    {
+      "limit": "20",
+      "page": "1",
+      "from_date": "2026-11-01",
+      "to_date": "2026-11-30",
+      "is_voided": "false"
+    },
+    {
+      "limit": "20",
+      "page": "1",
+      "from_date": "2026-11-01",
+      "to_date": "2026-11-30",
+      "is_voided": "false"
+    },
+    {
+      "limit": "20",
+      "page": "1",
+      "from_date": "2026-11-01",
+      "to_date": "2026-11-30",
+      "is_voided": "false"
+    },
+    {
+      "limit": "20",
+      "page": "1",
+      "from_date": "2026-11-01",
+      "to_date": "2026-11-30",
+      "is_voided": "false"
+    },
+    {
+      "limit": "20",
+      "page": "1",
+      "from_date": "2026-11-01",
+      "to_date": "2026-11-30",
+      "is_voided": "false"
+    },
+    {
+      "limit": "20",
+      "page": "1",
+      "from_date": "2026-11-01",
+      "to_date": "2026-11-30",
+      "is_voided": "false"
+    },
+    {
+      "limit": "20",
+      "page": "1",
+      "from_date": "2026-11-01",
+      "to_date": "2026-11-30",
+      "is_voided": "false"
+    },
+    {
+      "from_date": "2026-11-22",
+      "to_date": "2026-11-28",
+      "page": "1",
+      "limit": "500"
+    },
+    {
+      "from_date": "2026-11-15",
+      "to_date": "2026-11-21",
+      "page": "1",
+      "limit": "500"
+    },
+    {
+      "from_date": "2026-11-22",
+      "to_date": "2026-11-28",
+      "page": "1",
+      "limit": "500"
+    },
+    {
+      "from_date": "2026-11-15",
+      "to_date": "2026-11-21",
+      "page": "1",
+      "limit": "500"
+    }
+  ]
+}

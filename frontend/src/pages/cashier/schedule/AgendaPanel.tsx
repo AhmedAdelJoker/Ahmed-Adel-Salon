@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
 import { cn, formatTime12h } from "@/lib/core/utils";
 import MiniCalendar from "@/pages/cashier/schedule/MiniCalendar";
-import { getStatusConfig } from "@/pages/cashier/schedule/scheduleUtils";
+import { getStatusConfig, getStatusLabel } from "@/pages/cashier/schedule/scheduleUtils";
 import { motion } from "framer-motion";
 import { AnimatePresence } from "framer-motion";
 import { Activity, CalendarDays } from "lucide-react";
@@ -197,7 +197,8 @@ const AgendaPanel = memo(function AgendaPanel({
                         "w-2 h-2 rounded-full shrink-0",
                         status.dot,
                       )}
-                      title={status.label}
+                      title={getStatusLabel(appt.status)}
+                      aria-label={getStatusLabel(appt.status)}
                     />
                   </motion.button>
                 );

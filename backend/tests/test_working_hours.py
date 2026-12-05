@@ -361,14 +361,17 @@ def test_accountant_cannot_change_hours_through_business_settings(client, db_ses
     assert resp.status_code == 403, resp.text
 
 
-def test_accountant_can_still_update_financial_settings(client, db_session):
+def test_accountant_cannot_write_business_settings(client, db_session):
+    """Accountants are read/audit on salon settings (owner decision, Dec 2026):
+    financial references like the monthly target live behind owner/admin, and
+    accountants keep their own financial-rules surface elsewhere."""
     make_user(db_session, username="acc1", password="Accountant123", role="accountant")
     resp = client.put(
         "/api/v1/business-settings",
         json={"salonName": "صالون", "monthlyRevenueTarget": 750000},
         headers=auth_headers(client, "acc1", "Accountant123"),
     )
-    assert resp.status_code == 200, resp.text
+    assert resp.status_code == 403, resp.text
 
 
 def test_manager_can_write_working_hours_but_not_malformed(client, db_session):

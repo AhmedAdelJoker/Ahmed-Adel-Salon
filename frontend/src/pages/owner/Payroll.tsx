@@ -1,35 +1,52 @@
-import { usePayroll, toNumber, formatSignedPct, PeriodChartPanel, StaffSnapshot, PayrollTable, PayrollModals } from "@/features/payroll";
-import { Pagination, createPaginationState } from "@/components/shared/Pagination";
-import exportService from "@/services/exportService";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
+  AlertTriangle,
   Archive,
   Banknote,
-  FileSpreadsheet,
+  Download,
+  Landmark,
   MinusCircle,
-  RefreshCw,
-  Trash2,
-  Clock,
-  ArrowUpRight,
-  Wallet,
-  Building2,
   Printer,
-  CheckSquare,
-  Sparkles,
-  Target,
+  RefreshCw,
+  FileSpreadsheet,
+  Send,
+  Trash2,
+  Users,
+  Wallet,
+  ChevronRight,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+
+import {
+  DischargePanel,
+  PAGE_SIZES,
+  PayrollHero,
+  PayrollInsights,
+  PayrollModals,
+  PayrollTable,
+  PAYROLL_CARD_SURFACE,
+  StaffSnapshot,
+  toNumber,
+  usePayroll,
+  usePayrollDischarge,
+} from "@/features/payroll";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
+import { ReportShell } from "@/components/shared/ReportShell";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import { cn, formatCurrency } from "@/lib/core/utils";
-import { PageHeader, PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
-import { CurrencyStatCard, StatCard as DisplayStatCard } from "@/components/shared/DisplayComponents";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
 import { Badge } from "@/components/ui/badge";
-import { useTranslation } from "react-i18next";
-import { getIntlLocale } from "@/lib/format/locale";
+import { Button } from "@/components/ui/button";
+import exportService from "@/services/exportService";
+import { cn, formatCurrency, formatDate } from "@/lib/core/utils";
+import { daySpan, salonDayKey } from "@/lib/format/salonTime";
+import { getToday } from "@/lib/format/date";
+import type { AdvanceRecord } from "@/types/payroll";
 
 export default function Payroll() {
   const { t, i18n } = useTranslation("owner");
-  const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
   const lang: "ar" | "en" = (i18n.resolvedLanguage || i18n.language || "ar").startsWith("en") ? "en" : "ar";
+
   const {
     navigate,
     employeeIdFilter,
@@ -37,34 +54,53 @@ export default function Payroll() {
     employees,
     advances,
     summary,
+    insights,
+    insightsLoading,
     loading,
     refreshing,
+    error,
+    fetchData,
     isPayModalOpen,
     setIsPayModalOpen,
+    isBulkPayModalOpen,
+    setIsBulkPayModalOpen,
+    expectedData,
+    expectedLoading,
+    isSavingAdvance,
+    isSavingEdit,
+    isPaying,
     isEditModalOpen,
-    setIsEditModalOpen,
+    closeEditModal,
+    editingRecord,
+    editData,
+    setEditData,
+    editedNetSalary,
+    handleSaveEdit,
     isAdvanceModalOpen,
     setIsAdvanceModalOpen,
     isExpectedModalOpen,
     setIsExpectedModalOpen,
-    expectedData,
-    isSavingAdvance,
-    isSavingEdit,
     selectedRecord,
-    setSelectedRecord,
-    editingRecord,
+    openPayModal,
     cancelId,
     setCancelId,
+    advanceDeleteId,
+    setAdvanceDeleteId,
+    deletingAdvance,
+    auditingId,
     period,
     setPeriod,
+    periodSynced,
+    availableYears,
+    advancesByEmployee,
     payData,
     setPayData,
     advanceData,
     setAdvanceData,
-    editData,
-    setEditData,
     searchTerm,
     setSearchTerm,
+    statusFilter,
+    setStatusFilter,
     viewMode,
     setViewMode,
     sortKey,
@@ -74,179 +110,366 @@ export default function Payroll() {
     showAllStaff,
     setShowAllStaff,
     selectedIds,
+    selectedRows,
+    selectedTotal,
     bulkPaying,
     handleCalculate,
     handlePay,
-    handleBulkPay,
+    requestBulkPay,
+    confirmBulkPay,
     handleCancel,
+    handleAudit,
     handleCreateAdvance,
+    requestDeleteAdvance,
     handleDeleteAdvance,
     fetchExpectedNet,
     openEditModal,
-    closeEditModal,
-    handleSaveEdit,
     rawRows,
-    filteredRows,
-    // Phase 2: pagination
+    recordsByEmployee,
     page,
     setPage,
     size,
+    setSize,
     totalCount,
-    editedNetSalary,
     growth,
-    paidGrowth,
-    unpaidGrowth,
-    avgSalary,
     paidPct,
     selectableRows,
     allSelected,
     toggleSelect,
     toggleSelectAll,
     handlePrint,
-    pieData,
-    pieTotal,
+    pendingAdvancesTotal,
     systemLinks,
     applyPreset,
     isCurrentPreset,
+    periodLabel,
     prevLabel,
   } = usePayroll();
 
-  if (loading && rawRows.length === 0) {
+  /**
+   * The discharge sheets of the period the owner picked.
+   *
+   * The panel used to own a period of its own, so its month picker and the
+   * payroll table could show two different months. One selection now.
+   */
+  const discharge = usePayrollDischarge(period, setPeriod);
+
+  /**
+   * Below-the-table detail tabs (Phase 4): the payslip table is the work
+   * surface and sits directly under the hero; insights, discharge sheets,
+   * staff snapshot and the advances ledger live in one tab bar below it
+   * instead of stacking ~3,000px of panels above the table.
+   */
+  type BelowTab = "insights" | "discharge" | "staff" | "advances";
+  const [belowTab, setBelowTab] = useState<BelowTab>("insights");
+
+  // Deep links (#advances / #discharge from the quick-links strip and the
+  // insights panel) must land on the tab that owns the section.
+  useEffect(() => {
+    const checkHash = () => {
+      if (window.location.hash === "#advances") setBelowTab("advances");
+      else if (window.location.hash === "#discharge") setBelowTab("discharge");
+    };
+    checkHash();
+    window.addEventListener("hashchange", checkHash);
+    return () => window.removeEventListener("hashchange", checkHash);
+  }, []);
+
+  const scrollToSection = useCallback((id: string) => {
+    requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start",
+      });
+    });
+  }, []);
+
+  const dischargeTotal = useMemo(
+    () => discharge.monthSheets.reduce((sum, sheet) => sum + toNumber(sheet.total_net_salary), 0),
+    [discharge.monthSheets],
+  );
+
+  const handleShowAdvances = () => {
+    setBelowTab("advances");
+    scrollToSection("advances");
+  };
+
+  const handleShowDischarge = () => {
+    setBelowTab("discharge");
+    scrollToSection("discharge");
+  };
+
+  const advanceToDelete = useMemo(
+    () => advances.find((advance) => String(advance.id) === String(advanceDeleteId)),
+    [advances, advanceDeleteId],
+  );
+
+  /**
+   * The ageing reference day.
+   *
+   * The server ages the advances on its own clock; the browser aged them on
+   * `Date.now()`, which put a row in a different bucket than the one the
+   * insights panel reports. `getToday()` is the salon's own day, not the
+   * browser's.
+   */
+  const todayKey = getToday();
+
+  /** The server's own ageing buckets, shown next to the rows they describe. */
+  const agingSummary = useMemo(() => {
+    const buckets = insights?.advance_aging || [];
+    if (buckets.length === 0) return "";
+    const labels: Record<string, string> = {
+      "0-30": t("payroll.bucket0_30"),
+      "31-60": t("payroll.bucket31_60"),
+      "61-90": t("payroll.bucket61_90"),
+      "90+": t("payroll.bucket90Plus"),
+    };
+    return buckets
+      .filter((bucket) => toNumber(bucket.count) > 0)
+      .map((bucket) => `${labels[bucket.bucket] || bucket.bucket}: ${bucket.count}`)
+      .join(" · ");
+  }, [insights, t]);
+
+  /**
+   * The screen is loading while the figures on it do not belong to the
+   * selected period.
+   *
+   * The previous period's numbers under the new period's name are worse than
+   * no numbers at all, so the picker and the data move together.
+   */
+  const showLoading = !periodSynced;
+
+  /**
+   * The export follows the screen: the same employee, status and search
+   * filters the table shows, so the file and the page cannot disagree.
+   */
+  const exportParams = {
+    month: period.month,
+    year: period.year,
+    employee_id: employeeIdFilter || undefined,
+    status: statusFilter === "all" ? undefined : statusFilter,
+    q: searchTerm.trim() || undefined,
+  };
+
+  if (showLoading) {
     return (
-      <div className="erp-page-container space-y-6 pb-10">
+      <div className="erp-page-container space-y-6 pb-10" role="status" aria-busy="true" aria-live="polite" aria-label={t("payroll.auditing")}>
         <div className="flex flex-col items-center gap-3 py-10">
-          <Sparkles className="h-10 w-10 animate-pulse text-accent" />
-          <p className="text-[11px] font-black uppercase tracking-[0.3em] text-content-secondary">{t("payroll.auditing")}</p>
+          <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-line-accent bg-accent-soft text-content-accent shadow-soft">
+            <RefreshCw className="h-6 w-6 animate-spin motion-reduce:animate-none" aria-hidden />
+          </span>
+          <p className="text-[11px] font-black uppercase tracking-[0.28em] text-content-tertiary">{t("payroll.auditing")}</p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <SkeletonCard variant="stats" />
-          <SkeletonCard variant="stats" />
-          <SkeletonCard variant="stats" />
-          <SkeletonCard variant="stats" />
+        <SkeletonCard variant="content" className="h-72 rounded-3xl" />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+          <SkeletonCard variant="content" className="h-80 rounded-3xl xl:col-span-7" />
+          <SkeletonCard variant="content" className="h-80 rounded-3xl xl:col-span-5" />
         </div>
-        <SkeletonCard variant="content" height={260} />
+        <SkeletonCard variant="content" className="h-64 rounded-3xl" />
       </div>
     );
   }
 
-  return (
-    <div className="erp-page-container space-y-6 pb-10">
-      <ConfirmDialog open={!!cancelId} onOpenChange={(o) => !o && setCancelId(null)} title={t("payroll.cancelTitle")} description={t("payroll.cancelDesc")} onConfirm={handleCancel} />
+  const paginator = createPaginationState({ page, size, total: totalCount });
 
-      <PageHeader
-        title={t("payroll.title")}
-        subtitle={t("payroll.subtitle")}
-        badge={t("payroll.badge")}
-        icon={Banknote}
-        actions={
-          <div className="flex flex-col gap-2 w-full xl:w-auto print:hidden">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant={isCurrentPreset ? "primary" : "outline"} size="sm" onClick={() => applyPreset("current")} className="h-9 rounded-xl text-[11px] font-black">{t("payroll.currentMonth")}</Button>
-              <Button variant={!isCurrentPreset ? "primary" : "outline"} size="sm" onClick={() => applyPreset("prev")} className="h-9 rounded-xl text-[11px] font-black">{t("payroll.prevMonth")}</Button>
-              <span className="hidden sm:inline h-6 w-px bg-border" />
-              <Button variant="outline" onClick={() => exportService.downloadExcel("/exports/payroll/excel", "payroll_report", period as unknown as Record<string, unknown>)} className="h-9 rounded-xl px-3 text-[11px] font-black"><FileSpreadsheet size={14} className="ms-1.5 text-success" />Excel</Button>
-              <Button variant="outline" onClick={handlePrint} className="h-9 rounded-xl px-3 text-[11px] font-black"><Printer size={14} className="ms-1.5" /> {t("payroll.print")}</Button>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" onClick={() => setIsAdvanceModalOpen(true)} className="h-9 rounded-xl px-3 text-[11px] font-black text-danger border-danger-line bg-danger hover:bg-danger hover:text-white"><MinusCircle size={14} className="ms-1.5" /> {t("payroll.advance")}</Button>
-              <Button variant="outline" onClick={() => navigate("/owner/payroll/archive")} className="h-9 rounded-xl px-3 text-[11px] font-black"><Archive size={14} className="ms-1.5" /> {t("payroll.archive")}</Button>
-              <Button onClick={handleCalculate} disabled={loading || refreshing} className="h-9 rounded-xl px-5 bg-accent hover:bg-accent-strong text-white font-black shadow-lg"><RefreshCw size={14} className={cn("ms-1.5", refreshing && "animate-spin")} /> {t("payroll.recalculate")}</Button>
-            </div>
+  return (
+    <ReportShell
+      title={t("payroll.title")}
+      subtitle={t("payroll.subtitle")}
+      icon={Banknote}
+      printHideHeader
+      badge={
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-line-accent bg-accent-soft px-2.5 py-1 text-[11px] font-bold tabular-nums text-content-accent">
+          {periodLabel}
+        </span>
+      }
+      actions={
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => exportService.downloadCsv("/exports/payroll/csv", "payroll_report", exportParams)}
+              className="h-9 rounded-xl px-3 text-[11px] font-black"
+            >
+              <Download size={14} className="me-1.5" aria-hidden />
+              CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => exportService.downloadExcel("/exports/payroll/excel", "payroll_report", exportParams)}
+              className="h-9 rounded-xl px-3 text-[11px] font-black"
+            >
+              <FileSpreadsheet size={14} className="me-1.5 text-success" aria-hidden />
+              Excel
+            </Button>
+            <Button variant="outline" size="sm" onClick={handlePrint} className="h-9 rounded-xl px-3 text-[11px] font-black">
+              <Printer size={14} className="me-1.5" aria-hidden />
+              {t("payroll.print")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                exportService.downloadCsv("/exports/payroll/transfers", "payroll_transfers", {
+                  month: period.month,
+                  year: period.year,
+                })
+              }
+              className="h-9 rounded-xl px-3 text-[11px] font-black"
+              title={t("payroll.transfers")}
+            >
+              <Send size={14} className="me-1.5" aria-hidden />
+              {t("payroll.transfers")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("/owner/payroll/archive")}
+              className="h-9 rounded-xl px-3 text-[11px] font-black"
+            >
+              <Archive size={14} className="me-1.5" aria-hidden />
+              {t("payroll.archive")}
+            </Button>
           </div>
-        }
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleShowDischarge}
+              className="h-9 rounded-xl border-line-accent bg-accent-soft/40 px-3 text-[11px] font-black text-content-accent hover:bg-accent-soft"
+            >
+              <Landmark size={14} className="me-1.5" aria-hidden />
+              {t("payroll.dischargeSectionTitle")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsAdvanceModalOpen(true)}
+              className="h-9 rounded-xl border-danger-line bg-danger-bg px-3 text-[11px] font-black text-danger-content transition-colors hover:border-danger hover:bg-danger hover:text-white dark:hover:text-zinc-950"
+            >
+              <MinusCircle size={14} className="me-1.5" aria-hidden />
+              {t("payroll.advance")}
+            </Button>
+            <Button
+              onClick={handleCalculate}
+              disabled={loading || refreshing}
+              className="h-9 rounded-xl bg-accent px-5 font-black text-white shadow-accent hover:bg-accent-strong focus-visible:ring-2 focus-visible:ring-accent-500/60"
+            >
+              <RefreshCw size={14} className={cn("me-1.5", refreshing && "animate-spin motion-reduce:animate-none")} aria-hidden />
+              {t("payroll.recalculate")}
+            </Button>
+          </div>
+        </>
+      }
+    >
+      <ConfirmDialog
+        open={!!cancelId}
+        onOpenChange={(open) => !open && setCancelId(null)}
+        title={t("payroll.cancelTitle")}
+        description={t("payroll.cancelDesc")}
+        onConfirm={handleCancel}
+        confirmText={t("payroll.cancelRecord")}
+        cancelText={t("payroll.cancelDialog")}
       />
 
-      {/* Dynamic System Relations */}
-      <PremiumCard noPadding className="overflow-hidden border-dashed bg-gradient-to-br from-card via-card to-soft/20" animate={false}>
-        <div className="p-4 sm:p-5 space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-accent text-white flex items-center justify-center"><Building2 size={16} /></div>
-            <div><h3 className="text-sm font-black text-content">{t("payroll.linkTitle")}</h3><p className="text-[11px] font-bold text-content-secondary">{t("payroll.linkDesc")}</p></div>
-            <Badge className="me-auto hidden rounded-full border-accent/20 bg-accent-soft text-accent text-[10px] font-black sm:flex">{t("payroll.autoSync")} • {t(`payroll.months.m${period.month}`)} {period.year}</Badge>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-            {systemLinks.map((l) => (
-              <button key={l.label} onClick={() => { if (l.href.includes("#advances")) document.getElementById("advances")?.scrollIntoView({ behavior: "smooth" }); else navigate(l.href); }} className="group flex items-center gap-3 rounded-2xl border border-line bg-raised p-3 text-right hover:border-accent hover:shadow-md transition-all">
-                <div className={cn("h-10 w-10 rounded-xl text-white flex items-center justify-center shrink-0", l.color)}><l.icon size={18} /></div>
-                <div className="min-w-0 flex-1"><div className="text-xs font-black text-content flex items-center gap-1">{l.label} <span className="me-auto rounded-full bg-sunken border border-line px-2 py-0.5 text-[9px] font-black">{l.badge}</span> <ArrowUpRight size={12} className="text-content-secondary group-hover:text-accent shrink-0" /></div><div className="text-[10px] font-bold text-content-secondary leading-tight mt-0.5 line-clamp-2 text-start">{l.desc}</div></div>
-              </button>
-            ))}
-          </div>
+      <ConfirmDialog
+        open={!!advanceDeleteId}
+        onOpenChange={(open) => !open && setAdvanceDeleteId(null)}
+        title={t("payroll.deleteAdvanceTitle")}
+        description={t("payroll.deleteAdvanceDesc", {
+          name: String(advanceToDelete?.employee_name || t("payroll.employeeShort")),
+          amount: formatCurrency(advanceToDelete?.amount),
+        })}
+        onConfirm={handleDeleteAdvance}
+        confirmText={deletingAdvance ? t("payroll.deletingLabel") : t("payroll.tblDelete")}
+        cancelText={t("payroll.cancelDialog")}
+        loading={deletingAdvance}
+      />
+
+      {error ? (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-2xl border border-danger-line bg-danger-bg px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span className="flex min-w-0 items-start gap-2.5 text-sm font-bold text-danger-content">
+            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-danger/10">
+              <AlertTriangle size={14} aria-hidden />
+            </span>
+            <span className="min-w-0 break-words">{error}</span>
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void fetchData(true)}
+            className="h-9 shrink-0 rounded-xl border-danger-line bg-raised text-[11px] font-black text-danger-content hover:bg-danger-bg"
+          >
+            {t("payroll.retry")}
+          </Button>
         </div>
-      </PremiumCard>
+      ) : null}
 
-      {/* KPIs with growth */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <CurrencyStatCard
-          label={t("payroll.totalBlock")}
-          value={toNumber(summary?.total_net_salary)}
-          icon={Wallet}
-          variant="primary"
-          trend={growth === null ? undefined : growth >= 0 ? "positive" : "negative"}
-          trendValue={growth === null ? undefined : formatSignedPct(growth)}
-          hint={t("payroll.employeesAbout", { count: toNumber(summary?.employees_count) || employees.length, period: prevLabel })}
-        />
-        <CurrencyStatCard
-          label={t("payroll.paid")}
-          value={toNumber(summary?.paid_total)}
-          icon={CheckSquare}
-          variant="success"
-          trend={paidGrowth === null ? undefined : paidGrowth >= 0 ? "positive" : "negative"}
-          trendValue={paidGrowth === null ? undefined : formatSignedPct(paidGrowth)}
-          hint={t("payroll.pctOfTotal", { pct: paidPct })}
-        />
-        <CurrencyStatCard
-          label={t("payroll.remaining")}
-          value={toNumber(summary?.unpaid_total)}
-          icon={Clock}
-          variant={unpaidGrowth === null ? "warning" : unpaidGrowth > 0 ? "danger" : "warning"}
-          trend={unpaidGrowth === null ? undefined : unpaidGrowth > 0 ? "negative" : "positive"}
-          trendValue={unpaidGrowth === null ? undefined : formatSignedPct(unpaidGrowth)}
-          hint={toNumber(summary?.unpaid_total) === 0 ? t("payroll.completed") : t("payroll.awaitingPay")}
-        />
-        <DisplayStatCard
-          label={t("payroll.avgSalary")}
-          value={formatCurrency(avgSalary)}
-          icon={Target}
-          variant="info"
-          hint={t("payroll.forPeriod", { period: `${t(`payroll.months.m${period.month}`)} ${period.year}` })}
-        />
-      </div>
-
-      <PeriodChartPanel
+      <PayrollHero
         period={period}
         setPeriod={setPeriod}
+        years={availableYears}
         summary={summary}
+        insights={insights}
         paidPct={paidPct}
-        pieData={pieData}
-        pieTotal={pieTotal}
         growth={growth}
+        periodLabel={periodLabel}
         prevLabel={prevLabel}
+        advancesCount={advances.length}
+        isCurrentPreset={isCurrentPreset}
+        applyPreset={applyPreset}
+        filtersActive={statusFilter !== "all" || searchTerm.trim().length > 0}
+        dischargeTotal={dischargeTotal}
+        loading={refreshing}
       />
 
-      {employeeIdFilter && (
-        <PremiumCard className="flex flex-col gap-3 border-accent/20 bg-accent-soft/40 p-4 sm:flex-row sm:items-center justify-between" animate={false}>
-          <div><div className="text-[10px] font-black uppercase text-accent">{t("payroll.filterEmployeeTitle")}</div><div className="font-black text-content">{employeeNameFilter || t("payroll.employeeWithId", { id: employeeIdFilter })}</div></div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => navigate(`/manager/hr?employeeId=${employeeIdFilter}`)} className="rounded-xl font-black">{t("payroll.viewEmployee")}</Button>
-            <Button variant="outline" size="sm" onClick={() => navigate("/owner/payroll")} className="rounded-xl font-black">{t("payroll.clearFilter")}</Button>
+      {employeeIdFilter ? (
+        <PremiumCard
+          className={`${PAYROLL_CARD_SURFACE} flex flex-col justify-between gap-3 border-line-accent bg-accent-soft/30 p-4 sm:flex-row sm:items-center`}
+          animate={false}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-raised text-content-accent shadow-soft ring-1 ring-line-accent/40">
+              <Users size={16} aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[10px] font-black uppercase tracking-[0.16em] text-content-accent">{t("payroll.filterEmployeeTitle")}</span>
+              <span className="mt-0.5 block truncate text-sm font-black text-content">
+                {employeeNameFilter || t("payroll.employeeWithId", { id: employeeIdFilter })}
+              </span>
+            </span>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate(`/manager/hr?employeeId=${employeeIdFilter}`)}
+              className="h-9 rounded-xl font-black"
+            >
+              {t("payroll.viewEmployee")}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => navigate("/owner/payroll")} className="h-9 rounded-xl font-black text-content-secondary hover:text-content">
+              {t("payroll.clearFilter")}
+            </Button>
           </div>
         </PremiumCard>
-      )}
-
-      <StaffSnapshot
-        employees={employees}
-        rawRows={rawRows}
-        employeeIdFilter={employeeIdFilter}
-        showAllStaff={showAllStaff}
-        setShowAllStaff={setShowAllStaff}
-        navigate={navigate}
-      />
+      ) : null}
 
       <PayrollTable
-        filteredRows={filteredRows}
+        rows={rawRows}
+        employees={employees}
+        loading={loading}
         searchTerm={searchTerm}
         setSearchTerm={setSearchTerm}
+        statusFilter={statusFilter}
+        setStatusFilter={setStatusFilter}
         viewMode={viewMode}
         setViewMode={setViewMode}
         sortKey={sortKey}
@@ -260,64 +483,303 @@ export default function Payroll() {
         toggleSelectAll={toggleSelectAll}
         payData={payData}
         setPayData={setPayData}
-        handleBulkPay={handleBulkPay}
+        onRequestBulkPay={requestBulkPay}
         bulkPaying={bulkPaying}
-        setSelectedRecord={setSelectedRecord}
-        setIsPayModalOpen={setIsPayModalOpen}
+        openPayModal={openPayModal}
         openEditModal={openEditModal}
         setCancelId={setCancelId}
+        handleAudit={handleAudit}
+        auditingId={auditingId}
         fetchExpectedNet={fetchExpectedNet}
+        onRecalculate={handleCalculate}
         period={period}
+        totalCount={totalCount}
+        selectedTotal={selectedTotal}
       />
 
-      {/* Advances */}
-      <div id="advances">
-        <PremiumCard noPadding className="overflow-hidden" animate={false}>
-          <div className="p-5 border-b border-line bg-sunken/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div><h3 className="font-black flex items-center gap-2"><Banknote size={16} className="text-danger" /> {t("payroll.advancesTitle")} <Badge className="bg-danger text-white rounded-full">{advances.length}</Badge></h3><p className="text-xs font-bold text-content-secondary">{t("payroll.advancesDesc")}</p></div>
-          <Button variant="outline" size="sm" onClick={() => setIsAdvanceModalOpen(true)} className="rounded-xl font-black text-danger border-danger-line">{t("payroll.advanceNew")}</Button>
+      {totalCount > 0 ? (
+        <PremiumCard className={`${PAYROLL_CARD_SURFACE} p-3 sm:p-4`} animate={false}>
+          <Pagination
+            paginator={paginator}
+            onPageChange={setPage}
+            onSizeChange={setSize}
+            sizeOptions={PAGE_SIZES}
+            showSizeChanger
+            sizePosition="left"
+            locale={lang}
+          />
+          <p className="mt-2 text-center text-[10px] font-bold tabular-nums text-content-tertiary">
+            {t("payroll.pageTotal", { page, total: totalCount })}
+          </p>
+        </PremiumCard>
+      ) : null}
+
+      {/* Quick links — compact, consistent navigation strip */}
+      <PremiumCard noPadding className={`${PAYROLL_CARD_SURFACE} overflow-hidden`} animate={false}>
+        <div className="flex flex-col gap-3 p-4 sm:p-5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-inset text-content-accent">
+              <Wallet size={13} aria-hidden />
+            </span>
+            <h2 className="text-[10px] font-black uppercase tracking-[0.16em] text-content-tertiary">
+              {t("payroll.linkTitle")}
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {systemLinks.map((link) => (
+              <button
+                key={link.label}
+                type="button"
+                onClick={() => {
+                  if (link.href.includes("#advances")) handleShowAdvances();
+                  else navigate(link.href);
+                }}
+                className="group flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-sunken/40 px-3 py-2.5 text-start transition-all hover:-translate-y-0.5 hover:border-line-accent hover:bg-raised hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60 motion-reduce:transform-none motion-reduce:transition-none"
+              >
+                <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-soft dark:text-zinc-950", link.color)}>
+                  <link.icon size={15} aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5 text-[11px] font-black text-content">
+                    <span className="truncate">{link.label}</span>
+                    <span className="shrink-0 rounded-full border border-line bg-raised px-1.5 py-px tabular-nums text-[9px] font-black text-content-secondary">
+                      {link.badge}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-[10px] font-bold text-content-tertiary">{link.desc}</span>
+                </span>
+                <ChevronRight
+                  size={14}
+                  aria-hidden
+                  className="shrink-0 text-content-tertiary transition-transform duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5 motion-reduce:transition-none"
+                />
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full text-start min-w-[640px]">
-            <thead><tr className="bg-sunken/50 border-b border-line"><th className="px-6 py-3 text-[10px] font-black uppercase text-content-secondary">{t("payroll.tblEmployee")}</th><th className="px-6 py-3 text-[10px] font-black uppercase text-content-secondary">{t("payroll.tblAmount")}</th><th className="px-6 py-3 text-[10px] font-black uppercase text-content-secondary">{t("payroll.tblDate")}</th><th className="px-6 py-3 text-[10px] font-black uppercase text-content-secondary">{t("payroll.tblNote")}</th><th className="px-6 py-3 text-center text-[10px] font-black uppercase text-content-secondary">{t("payroll.tblDelete")}</th></tr></thead>
-            <tbody className="divide-y divide-border/30">
-              {advances.length === 0 ? <tr><td colSpan={5} className="py-12 text-center font-bold text-content-secondary">{t("payroll.noAdvances")}</td></tr> : advances.map((adv) => (
-                <tr key={String(adv.id)} className="hover:bg-sunken/20">
-                  <td className="px-6 py-4 font-black text-sm">{String((adv as unknown as { employee_name?: string }).employee_name || t("payroll.employeeWithId", { id: String(adv.employee_id) }))}</td>
-                  <td className="px-6 py-4 font-black text-danger tabular-nums">{formatCurrency(adv.amount)}</td>
-                  <td className="px-6 py-4 text-xs font-bold text-content-secondary">{adv.advance_date ? new Date(String(adv.advance_date)).toLocaleDateString(locale) : "—"}</td>
-                  <td className="px-6 py-4 text-xs font-bold text-content-secondary truncate max-w-[220px]">{String(adv.description || "—")}</td>
-                  <td className="px-6 py-4 text-center"><Button variant="ghost" size="icon" onClick={() => handleDeleteAdvance(adv.id as number | string)} className="h-8 w-8 text-danger hover:text-danger"><Trash2 size={14} /></Button></td>
+      </PremiumCard>
+
+      {/* Below-fold detail tabs: insights / discharge sheets / staff / advances */}
+      <div
+        className="flex flex-wrap items-center gap-1 rounded-2xl border border-line bg-raised p-1.5 shadow-soft print:hidden"
+        role="tablist"
+        aria-label={t("payroll.detailTabs")}
+      >
+        {(
+          [
+            ["insights", t("payroll.insightsTitle")],
+            ["discharge", t("payroll.dischargeSectionTitle")],
+            ["staff", t("payroll.staffTitle")],
+            ["advances", t("payroll.advancesTitle")],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={belowTab === id}
+            aria-pressed={belowTab === id}
+            onClick={() => setBelowTab(id)}
+            className={cn(
+              "flex h-10 flex-1 items-center justify-center rounded-xl px-3 text-[11px] font-black transition-colors sm:flex-none sm:px-4",
+              belowTab === id
+                ? "bg-accent text-white shadow-sm"
+                : "text-content-secondary hover:bg-sunken/70 hover:text-content",
+            )}
+          >
+            {label}
+            {id === "advances" && advances.length > 0 ? (
+              <span className="ms-1.5 rounded-full bg-danger-bg px-1.5 py-px text-[9px] font-black tabular-nums text-danger-content">
+                {advances.length}
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+
+      {belowTab === "insights" && (
+      <PayrollInsights
+        insights={insights}
+        summary={summary}
+        loading={insightsLoading}
+        onShowAdvances={handleShowAdvances}
+        advancesTotal={pendingAdvancesTotal}
+        advancesCount={advances.length}
+      />
+      )}
+
+      {belowTab === "discharge" && (
+      <div id="discharge" className="scroll-mt-24">
+        <DischargePanel data={discharge} />
+      </div>
+      )}
+
+      {belowTab === "staff" && (
+      <StaffSnapshot
+        employees={employees}
+        recordsByEmployee={recordsByEmployee}
+        advancesByEmployee={advancesByEmployee}
+        employeeIdFilter={employeeIdFilter}
+        showAllStaff={showAllStaff}
+        setShowAllStaff={setShowAllStaff}
+        navigate={navigate}
+      />
+      )}
+
+      {/* Advances ledger */}
+      {belowTab === "advances" && (
+      <div id="advances" className="scroll-mt-24">
+        <PremiumCard noPadding className={`${PAYROLL_CARD_SURFACE} overflow-hidden`} animate={false}>
+          <div className="flex flex-col justify-between gap-4 border-b border-line bg-gradient-to-b from-danger-bg/40 to-transparent p-4 sm:flex-row sm:items-center sm:p-5">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-danger-line bg-danger-bg text-danger-content shadow-soft">
+                <Banknote size={18} aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <h2 className="flex flex-wrap items-center gap-2 font-display text-base font-black text-content">
+                  {t("payroll.advancesTitle")}
+                  <Badge className="rounded-full border-none bg-danger px-2.5 tabular-nums text-[10px] font-black text-white dark:text-zinc-950">
+                    {advances.length}
+                  </Badge>
+                </h2>
+                <p className="mt-0.5 text-xs font-bold text-content-tertiary">{t("payroll.advancesDesc")}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {advances.length > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-warning-line bg-warning-bg px-3 py-1.5 text-[11px] font-black tabular-nums text-warning-content">
+                  {t("payroll.pendingAdvancesTotal")}
+                  <span dir="ltr">{formatCurrency(pendingAdvancesTotal)}</span>
+                </span>
+              ) : null}
+              {agingSummary ? (
+                <span className="hidden rounded-xl border border-line bg-sunken px-3 py-1.5 text-[10px] font-black tabular-nums text-content-secondary sm:inline-flex">
+                  {agingSummary}
+                </span>
+              ) : null}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsAdvanceModalOpen(true)}
+                className="h-9 rounded-xl border-danger-line bg-raised font-black text-danger-content transition-colors hover:border-danger hover:bg-danger hover:text-white dark:hover:text-zinc-950"
+              >
+                <MinusCircle size={14} className="me-1.5" aria-hidden />
+                {t("payroll.advanceNew")}
+              </Button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto custom-scrollbar">
+            <table className="w-full min-w-[720px] text-start">
+              <thead>
+                <tr className="border-b border-line bg-sunken/60">
+                  <th scope="col" className="px-4 py-3 text-start text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
+                    {t("payroll.tblEmployee")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-end text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
+                    {t("payroll.tblAmount")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
+                    {t("payroll.tblDate")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
+                    {t("payroll.advanceAgeHeader")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
+                    {t("payroll.tblNote")}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-center text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary print:hidden sm:px-5">
+                    {t("payroll.tblDelete")}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-line-subtle">
+                {loading && advances.length === 0 ? (
+                  <tr aria-hidden>
+                    <td colSpan={6} className="px-6 py-5">
+                      <div className="h-10 motion-safe:animate-pulse rounded-xl bg-sunken" />
+                    </td>
+                  </tr>
+                ) : advances.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-6">
+                      <EmptyState
+                        variant="table"
+                        icon={Banknote}
+                        title={t("payroll.noAdvances")}
+                        message={t("payroll.noAdvancesHint")}
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  advances.map((advance) => {
+                    const age = advanceAge(advance, todayKey);
+                    const critical = age > 90;
+                    const warning = age > 60;
+                    return (
+                      <tr key={String(advance.id)} className="group transition-colors hover:bg-sunken/40">
+                        <td className="px-4 py-3.5 sm:px-5">
+                          <div className="flex items-center gap-3">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-sunken text-xs font-black text-content-accent transition-colors group-hover:border-line-accent group-hover:bg-accent-soft/30">
+                              {String(advance.employee_name || "?").slice(0, 1).toUpperCase()}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-black text-content">
+                                {String(advance.employee_name || t("payroll.employeeWithId", { id: String(advance.employee_id) }))}
+                              </div>
+                              <div className="text-[10px] font-bold text-content-tertiary">{t("payroll.pendingBadge")}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-end sm:px-5">
+                          <span className="inline-flex rounded-lg bg-danger-bg px-2 py-1 text-sm font-black tabular-nums text-danger-content" dir="ltr">
+                            {formatCurrency(advance.amount)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs font-bold tabular-nums text-content-secondary sm:px-5">
+                          {advance.advance_date ? formatDate(advance.advance_date) : "—"}
+                        </td>
+                        <td className="px-4 py-3.5 sm:px-5">
+                          <span
+                            className={cn(
+                              "inline-flex items-center rounded-full border px-2.5 py-1 text-[9px] font-black tabular-nums",
+                              critical
+                                ? "border-danger-line bg-danger-bg text-danger-content"
+                                : warning
+                                  ? "border-warning-line bg-warning-bg text-warning-content"
+                                  : "border-line bg-sunken text-content-secondary",
+                            )}
+                          >
+                            {t("payroll.ageDays", { count: age })}
+                          </span>
+                        </td>
+                        <td className="max-w-[240px] truncate px-4 py-3.5 text-xs font-bold text-content-secondary sm:px-5" title={String(advance.description || "")}>
+                          {String(advance.description || "—")}
+                        </td>
+                        <td className="px-4 py-3.5 text-center print:hidden sm:px-5">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => requestDeleteAdvance(advance.id as number | string)}
+                            className="h-8 w-8 rounded-lg text-content-tertiary transition-colors hover:bg-danger-bg hover:text-danger-content focus-visible:ring-2 focus-visible:ring-danger/40"
+                            aria-label={t("payroll.deleteAdvanceAction", {
+                              name: String(advance.employee_name || ""),
+                            })}
+                          >
+                            <Trash2 size={14} aria-hidden />
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
         </PremiumCard>
       </div>
 
-      {/* Phase 2: unified pagination — reads X-Total-Count header */}
-      {totalCount > 0 && (() => {
-        const paginator = createPaginationState({
-          page,
-          size,
-          total: totalCount,
-        });
-        return (
-          <PremiumCard className="p-3">
-            <Pagination
-              paginator={paginator}
-              onPageChange={setPage}
-              showSizeChanger={false}
-              locale={lang}
-            />
-            <p className="mt-1 text-center text-[10px] font-bold text-content-secondary">
-              {t("payroll.pageTotal", { page, total: totalCount })}
-            </p>
-          </PremiumCard>
-        );
-      })()}
-
+      )}
       <PayrollModals
         isEditModalOpen={isEditModalOpen}
         closeEditModal={closeEditModal}
@@ -333,17 +795,44 @@ export default function Payroll() {
         payData={payData}
         setPayData={setPayData}
         handlePay={handlePay}
+        isPaying={isPaying}
+        isBulkPayModalOpen={isBulkPayModalOpen}
+        setIsBulkPayModalOpen={setIsBulkPayModalOpen}
+        confirmBulkPay={confirmBulkPay}
+        bulkPaying={bulkPaying}
+        selectedRows={selectedRows}
+        selectedTotal={selectedTotal}
         isAdvanceModalOpen={isAdvanceModalOpen}
         setIsAdvanceModalOpen={setIsAdvanceModalOpen}
         advanceData={advanceData}
         setAdvanceData={setAdvanceData}
         employees={employees}
+        advancesByEmployee={advancesByEmployee}
         handleCreateAdvance={handleCreateAdvance}
         isSavingAdvance={isSavingAdvance}
         isExpectedModalOpen={isExpectedModalOpen}
         setIsExpectedModalOpen={setIsExpectedModalOpen}
         expectedData={expectedData}
+        expectedLoading={expectedLoading}
       />
-    </div>
+    </ReportShell>
   );
+}
+
+/**
+ * The age of an advance in days.
+ *
+ * The server ages the advances on its own clock and the insights panel
+ * reports its buckets; the browser used `Date.now()`, which disagreed with
+ * them around midnight and on a machine whose clock is off. A server-side age
+ * wins when the API sends one, otherwise the distance is counted on the
+ * salan's own calendar.
+ */
+function advanceAge(advance: AdvanceRecord, todayKey: string): number {
+  const serverAge = Number(advance.age_days);
+  if (Number.isFinite(serverAge) && serverAge >= 0) return serverAge;
+
+  const key = salonDayKey(advance.advance_date);
+  if (!key) return 0;
+  return Math.max(0, daySpan(key, todayKey) - 1);
 }

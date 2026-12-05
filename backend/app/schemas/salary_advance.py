@@ -34,6 +34,11 @@ class SalaryAdvanceUpdate(BaseModel):
 class SalaryAdvanceRead(SalaryAdvanceBase):
     id: int
     is_deducted: bool
+    # Partial settlement: how much a payslip has already recovered and what
+    # remains recoverable. `is_deducted` stays False until fully settled.
+    settled_amount: Decimal = Decimal("0")
+    remaining_amount: Optional[Decimal] = None
+    settled_at: Optional[datetime] = None
     payroll_record_id: Optional[int] = None
     created_by_id: Optional[int] = None
     created_at: datetime

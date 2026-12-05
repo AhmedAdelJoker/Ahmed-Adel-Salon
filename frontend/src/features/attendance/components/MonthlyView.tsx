@@ -1,5 +1,8 @@
 import { BarChart3, Receipt } from "lucide-react";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
+import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
+import { TableCard } from "@/components/shared/TableCard";
 import type { AttendanceRecord } from "@/features/attendance/types";
 import { type TranslateFn } from "@/features/attendance/utils/attendance";
 import { formatEmployeeMoney } from "@/features/hr/utils/helpers";
@@ -16,6 +19,7 @@ export default function MonthlyView({
   language?: string;
 }) {
   const rows = Array.isArray(processedData) ? processedData : [];
+  const { pageRows, page, setPage, total } = usePagedRows(rows, TABLE_PAGE_SIZE);
   const penaltyOf = (r: AttendanceRecord) =>
     Number((r as any).payroll?.latePenalty ?? 0);
   const totals = rows.reduce<{ hours: number; overtime: number; late: number; penalty: number }>(
@@ -31,30 +35,35 @@ export default function MonthlyView({
 
   return (
     <div
-      className="space-y-4"
       id="attendance-panel-analytics"
       role="tabpanel"
       aria-labelledby="attendance-tab-analytics"
     >
-      <div className="rounded-2xl border border-line bg-raised p-4 sm:p-5">
-        <h3 className="text-sm font-black text-content">{t("attendance.analyticsTitle")}</h3>
-        <p className="mt-1 text-xs font-medium text-content-secondary">{t("attendance.analyticsHint")}</p>
-
-        {rows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-14 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/20 text-content-secondary">
-              <BarChart3 size={24} />
-            </div>
-            <p className="mt-4 text-sm font-black text-content">
-              {t("attendance.analyticsUnavailable")}
-            </p>
-            <p className="mt-1 text-xs font-medium text-content-secondary">
-              {t("attendance.analyticsUnavailableHint")}
-            </p>
-          </div>
-        ) : (
+      <TableCard
+        title={t("attendance.analyticsTitle")}
+        description={t("attendance.analyticsHint")}
+        count={rows.length}
+        empty={rows.length === 0}
+        emptyTitle={t("attendance.analyticsUnavailable")}
+        emptyDescription={t("attendance.analyticsUnavailableHint")}
+        footer={
+          total > TABLE_PAGE_SIZE ? (
+            <Pagination
+              paginator={createPaginationState({
+                page,
+                size: TABLE_PAGE_SIZE,
+                total,
+              })}
+              onPageChange={setPage}
+              showSizeChanger={false}
+              locale={locale.startsWith("ar") ? "ar" : "en"}
+            />
+          ) : undefined
+        }
+      >
+        {rows.length > 0 && (
           <>
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 sm:p-5">
               <div className="rounded-xl border border-line bg-muted/10 p-3">
                 <p className="text-[11px] font-black uppercase tracking-wide text-content-secondary">{t("attendance.kpiHours")}</p>
                 <p className="mt-1 text-2xl font-black tabular-nums text-content">{totals.hours.toFixed(1)}</p>
@@ -76,7 +85,7 @@ export default function MonthlyView({
                 </p>
               </div>
             </div>
-            <div className="mt-4 overflow-x-auto">
+            <div className="overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead>
                   <tr className="border-b border-line text-start text-[11px] font-black uppercase tracking-wide text-content-secondary">
@@ -89,7 +98,7 @@ export default function MonthlyView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {rows.map((r) => (
+                  {pageRows.map((r) => (
                     <tr key={String(r.employee_id ?? r.id)}>
                       <td className="px-2 py-2">
                         <div className="flex items-center gap-2">
@@ -111,7 +120,7 @@ export default function MonthlyView({
             </div>
           </>
         )}
-      </div>
+      </TableCard>
     </div>
   );
 }

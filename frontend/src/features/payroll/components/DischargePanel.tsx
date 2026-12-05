@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 import { Wallet } from "lucide-react";
 import { PremiumCard } from "@/components/shared/PremiumUI";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/core/utils";
@@ -25,18 +24,15 @@ interface DischargePanelProps {
    * owner picked.
    */
   data: DischargeHook;
-  /** The years the period picker offers — the same list the hero offers. */
-  years: number[];
 }
 
-export function DischargePanel({ data, years }: DischargePanelProps) {
-  return <DischargePanelView data={data} years={years} />;
+export function DischargePanel({ data }: DischargePanelProps) {
+  return <DischargePanelView data={data} />;
 }
 
-function DischargePanelView({ data, years }: { data: DischargeHook; years: number[] }) {
+function DischargePanelView({ data }: { data: DischargeHook }) {
   const {
     period,
-    setPeriod,
     monthSheets,
     loading,
     building,
@@ -65,10 +61,6 @@ function DischargePanelView({ data, years }: { data: DischargeHook; years: numbe
         animate={false}
       >
         <div className="relative p-5 sm:p-6">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -end-16 -top-16 h-44 w-44 rounded-full bg-[image:var(--gradient-accent)] opacity-10 blur-3xl"
-          />
           <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div className="min-w-0">
               <div className="flex items-center gap-3">
@@ -98,36 +90,6 @@ function DischargePanelView({ data, years }: { data: DischargeHook; years: numbe
             </div>
 
             <div className="flex flex-wrap items-center gap-2 lg:gap-3">
-              <Select value={String(period.month)} onValueChange={(v) => setPeriod({ ...period, month: Number(v) })}>
-                <SelectTrigger
-                  aria-label={t("payroll.monthField")}
-                  className="h-9 w-[7rem] rounded-xl border-line bg-raised font-black text-[11px]"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
-                    <SelectItem key={m} value={String(m)}>
-                      {t(`payroll.months.m${m}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={String(period.year)} onValueChange={(v) => setPeriod({ ...period, year: Number(v) })}>
-                <SelectTrigger
-                  aria-label={t("payroll.yearField")}
-                  className="h-9 w-[4.5rem] rounded-xl border-line bg-raised font-black tabular-nums text-[11px]"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {years.map((y) => (
-                    <SelectItem key={y} value={String(y)}>
-                      {y}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
               <Button
                 type="button"
                 size="sm"

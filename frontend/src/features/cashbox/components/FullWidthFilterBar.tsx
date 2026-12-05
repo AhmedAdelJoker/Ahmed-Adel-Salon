@@ -1,46 +1,40 @@
-import { Search } from "lucide-react";
+import { useId } from "react";
+import { Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getPaymentLabel } from "@/features/cashbox/utils/cashboxHelpers";
 import type { CashDirectionTab } from "@/features/cashbox/hooks/useCashbox";
-import type { VaultPeriod } from "@/features/cashbox/utils/cashboxHelpers";
 
 interface FullWidthFilterBarProps {
   searchTerm: string;
   setSearchTerm: (value: string) => void;
-  debouncedSearch?: string;
   direction: CashDirectionTab;
   setDirection: (value: CashDirectionTab) => void;
-  period: VaultPeriod;
-  setPeriod: (value: VaultPeriod) => void;
-  startDate: string;
-  endDate: string;
-  setStartDate: (value: string) => void;
-  setEndDate: (value: string) => void;
   paymentMethod: string;
   setPaymentMethod: (value: string) => void;
   typeFilter: string;
   setTypeFilter: (value: string) => void;
   totalCount: number;
-  transactionsCount: number;
   hasActiveFilters: boolean;
   onClear: () => void;
   TYPE_LABEL_KEYS: Record<string, string>;
 }
 
-/**
- * Ledger search bar — mockup version.
- *
- * Search, type and payment method on one baseline, with the matching count at
- * the far end. The period / direction pills live in the page-level filter bar
- * above, so they are intentionally not repeated here.
- */
+const DIRECTIONS: Array<{ id: CashDirectionTab; key: string }> = [
+  { id: "all", key: "cashbox.tabAll" },
+  { id: "in", key: "cashbox.tabIn" },
+  { id: "out", key: "cashbox.tabOut" },
+  { id: "voided", key: "cashbox.tabVoided" },
+];
+
 export function FullWidthFilterBar({
   searchTerm,
   setSearchTerm,
-  startDate,
-  endDate,
-  setStartDate,
-  setEndDate,
+  direction,
+  setDirection,
   paymentMethod,
   setPaymentMethod,
   typeFilter,
@@ -51,81 +45,88 @@ export function FullWidthFilterBar({
   TYPE_LABEL_KEYS,
 }: FullWidthFilterBarProps) {
   const { t } = useTranslation("owner");
+  const id = useId();
+  const triggerClass = "h-11 w-full rounded-xl border-line bg-raised px-3 text-xs font-bold";
 
   return (
-    <div className="cb-anim cb-delay-5 cb-glass flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--line-subtle)] p-3">
-      <div className="relative min-w-[200px] flex-1">
-        <Search size={15} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--content-tertiary)]" />
-        <input
-          type="text"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder={t("cashbox.mockLedgerSearch")}
-          aria-label={t("cashbox.mockLedgerSearch")}
-          className="cb-input h-10 w-full rounded-xl pr-10 pl-4 text-sm"
-        />
-      </div>
-
-      <select
-        value={typeFilter}
-        onChange={(e) => setTypeFilter(e.target.value)}
-        aria-label={t("cashbox.typeAll")}
-        className="cb-select h-10 rounded-xl px-3 text-sm font-semibold outline-none"
-      >
-        <option value="all">{t("cashbox.typeAll")}</option>
-        {Object.entries(TYPE_LABEL_KEYS).map(([value, labelKey]) => (
-          <option key={value} value={value}>{t(`cashbox.${labelKey}`)}</option>
-        ))}
-      </select>
-
-      <select
-        value={paymentMethod}
-        onChange={(e) => setPaymentMethod(e.target.value)}
-        aria-label={t("cashbox.methodAll")}
-        className="cb-select h-10 rounded-xl px-3 text-sm font-semibold outline-none"
-      >
-        <option value="all">{t("cashbox.methodAll")}</option>
-        <option value="cash">{getPaymentLabel("cash", t)}</option>
-        <option value="non_cash">{getPaymentLabel("non_cash", t)}</option>
-        <option value="card">{getPaymentLabel("card", t)}</option>
-        <option value="bank_transfer">{getPaymentLabel("bank_transfer", t)}</option>
-        <option value="wallet">{getPaymentLabel("wallet", t)}</option>
-      </select>
-
-      {startDate || endDate ? (
-        <div className="flex items-center gap-1.5">
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            aria-label={t("inventoryArchive.fromDate")}
-            className="cb-input h-10 rounded-xl px-2 text-xs"
-          />
-          <span aria-hidden className="text-xs text-[var(--content-tertiary)]">—</span>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            aria-label={t("inventoryArchive.toDate")}
-            className="cb-input h-10 rounded-xl px-2 text-xs"
+    <div className="rounded-2xl border border-line bg-raised p-3 shadow-soft">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(15rem,1.4fr)_10rem_11rem_11rem_auto]">
+        <div className="relative min-w-0 xl:col-auto">
+          <Label htmlFor={`${id}-search`} className="sr-only">{t("cashbox.mockLedgerSearch")}</Label>
+          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-content-tertiary" />
+          <Input
+            id={`${id}-search`}
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder={t("cashbox.mockLedgerSearch")}
+            className="h-11 rounded-xl border-line bg-sunken/40 ps-9 text-xs"
           />
         </div>
-      ) : null}
 
-      <span className="rounded-full border border-[var(--line-subtle)] bg-[var(--surface-inset)] px-2.5 py-1 text-[12px] font-bold text-[var(--content-tertiary)]">
-        {t("cashbox.mockMovements", { total: totalCount })}
-      </span>
+        <div className="min-w-0">
+          <Label htmlFor={`${id}-direction`} className="sr-only">{t("cashbox.filterDirection")}</Label>
+          <Select value={direction} onValueChange={(value) => setDirection(value as CashDirectionTab)}>
+            <SelectTrigger id={`${id}-direction`} className={triggerClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {DIRECTIONS.map((item) => (
+                <SelectItem key={item.id} value={item.id}>{t(item.key)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
-      {hasActiveFilters ? (
-        <button
-          type="button"
-          onClick={onClear}
-          aria-label={t("cashbox.clearFilters")}
-          className="rounded-lg border border-[var(--line-subtle)] bg-[var(--surface-raised)] px-2.5 py-1 text-[12px] font-bold text-danger-content transition-colors hover:bg-[var(--surface-hover)]"
-        >
-          {t("cashbox.clearFilters")}
-        </button>
-      ) : null}
+        <div className="min-w-0">
+          <Label htmlFor={`${id}-type`} className="sr-only">{t("cashbox.typeAll")}</Label>
+          <Select value={typeFilter} onValueChange={setTypeFilter}>
+            <SelectTrigger id={`${id}-type`} className={triggerClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("cashbox.typeAll")}</SelectItem>
+              {Object.entries(TYPE_LABEL_KEYS).map(([value, labelKey]) => (
+                <SelectItem key={value} value={value}>{t(`cashbox.${labelKey}`)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="min-w-0">
+          <Label htmlFor={`${id}-method`} className="sr-only">{t("cashbox.methodAll")}</Label>
+          <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+            <SelectTrigger id={`${id}-method`} className={triggerClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("cashbox.methodAll")}</SelectItem>
+              <SelectItem value="cash">{getPaymentLabel("cash", t)}</SelectItem>
+              <SelectItem value="non_cash">{getPaymentLabel("non_cash", t)}</SelectItem>
+              <SelectItem value="card">{getPaymentLabel("card", t)}</SelectItem>
+              <SelectItem value="bank_transfer">{getPaymentLabel("bank_transfer", t)}</SelectItem>
+              <SelectItem value="wallet">{getPaymentLabel("wallet", t)}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 sm:col-span-2 xl:col-span-1 xl:justify-end">
+          <span className="rounded-full border border-line bg-sunken px-3 py-1.5 text-[11px] font-bold tabular-nums text-content-secondary">
+            {t("cashbox.mockMovements", { total: totalCount })}
+          </span>
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onClear}
+              className="h-10 gap-1 rounded-xl px-2.5 text-xs font-bold text-danger-content hover:text-danger-content"
+            >
+              <X size={13} aria-hidden />
+              {t("cashbox.clearFilters")}
+            </Button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

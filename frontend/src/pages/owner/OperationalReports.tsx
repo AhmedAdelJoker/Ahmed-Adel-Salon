@@ -1,136 +1,122 @@
+import { lazy, Suspense, useCallback, useMemo } from "react";
 import {
   Activity,
-  AlertTriangle,
-  ArrowDown,
-  ArrowUp,
-  Award,
+  BarChart3,
   Calendar,
   Clock,
   Download,
+  FileSpreadsheet,
+  FileText,
   History,
   Receipt,
   RefreshCw,
   Scissors,
-  Search,
-  Sparkles,
   TrendingUp,
   Users,
   Wallet,
 } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip as ReTooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/shared/EmptyState";
-import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
-import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import AIInsights from "@/components/AIInsights";
-import { ContentPanel, SkeletonCard } from "@/components/shared/PremiumUI";
-import { Pagination, createPaginationState } from "@/components/shared/Pagination";
-import {
-  ChartCard,
-  ProgressBar,
-  StatCard as StatCardDisplay,
-} from "@/components/shared/DisplayComponents";
-import {
-  CHART_COLORS,
-  FinanceTooltip,
-  PRESETS,
-  compactTick,
-  formatSignedPct,
-} from "@/features/financial-reports";
-import { OperationalHero } from "@/features/reports";
-import {
-  useOperationalReports,
-  type OpTabId,
-} from "@/features/operational-reports";
-import { cn, formatCurrency, formatDate, formatNumber } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
-import { getIntlLocale } from "@/lib/format/locale";
+import { useSearchParams } from "react-router-dom";
 
-/** Tooltip for count-based charts: shows count + revenue without a currency suffix on the count. */
-function ServiceTooltip({ active, payload, label, t }: any) {
-  if (!active || !payload?.length) return null;
-  const row = payload[0]?.payload;
-  return (
-    <div className="min-w-[200px] rounded-2xl border border-line bg-raised/95 p-4 shadow-premium backdrop-blur-md">
-      <p className="mb-2 truncate text-[10px] font-black text-content-secondary">
-        {row?.name || label || t("opRep.tooltip.fallback")}
-      </p>
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-6">
-          <span className="text-xs font-bold text-content-secondary">{t("opRep.tooltip.executions")}</span>
-          <span className="text-sm font-black tabular-nums text-content">
-            {formatNumber(row?.count ?? payload[0]?.value ?? 0)}
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-6">
-          <span className="text-xs font-bold text-content-secondary">{t("opRep.tooltip.revenue")}</span>
-          <span className="text-sm font-black tabular-nums text-content">
-            {formatCurrency(row?.revenue ?? 0)}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
+import exportService from "@/services/exportService";
 
-/** Tooltip for the hourly distribution (pure counts — no currency). */
-function HourTooltip({ active, payload, label, t }: any) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="min-w-[150px] rounded-2xl border border-line bg-raised/95 p-4 shadow-premium backdrop-blur-md">
-      <p className="mb-1 text-[10px] font-black text-content-secondary">
-        {t("opRep.tooltip.hour", { hour: label })}
-      </p>
-      <p className="text-sm font-black tabular-nums text-content">
-        {t("opRep.tooltip.count", { count: formatNumber(payload[0]?.value ?? 0) })}
-      </p>
-    </div>
-  );
-}
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { SkeletonCard } from "@/components/shared/PremiumUI";
 
-function safeTime(v: unknown): string {
-  if (!v) return "—";
-  const d = new Date(String(v));
-  if (Number.isNaN(d.getTime())) return "—";
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
+import { cn, formatCurrency, formatNumber } from "@/lib/core/utils";
+import { ReportSchedulesPanel } from "@/features/report-schedules";
+
+import {
+  CashflowChart,
+  DemandByHour,
+  LedgerTable,
+  MixDonut,
+  OpEmpty,
+  OpHeader,
+  OpKpiCell,
+  OpOnboarding,
+  OpPanel,
+  OpSummaryBar,
+  OpTruncationNotice,
+  RankList,
+  RevenueBridge,
+  ServiceRanking,
+  StaffPerformanceTable,
+  appointmentStatusKey,
+  longDayLabel,
+  printOperationalReport,
+  useOperationalReports,
+  SavedViewsMenu,
+  type OpSummaryMetric,
+  type OpTabId,
+  type ReportsViewPayload,
+} from "@/features/operational-reports";
+
+/**
+ * `/owner/reports` — the modern operational cockpit.
+ *
+ * Layout: sticky-free header band (scope, status, quick range, actions) →
+ * executive summary strip → sticky tab bar → four tabs. The data layer and
+ * the per-panel semantics are unchanged from Phase 1+2; the presentation is
+ * reworked so the page reads like a dashboard, not a worksheet.
+ */
+
+/** The three report surfaces, unified under /owner/reports (Phase 1). */
+const EmployeeReportsPage = lazy(() => import("@/pages/owner/EmployeeReports"));
+const DailySummaryPage = lazy(() => import("@/pages/owner/DailySummaryReport"));
+
+type ReportsView = "overview" | "employees" | "daily";
+
+const VIEWS: Array<{ id: ReportsView; label: string; icon: typeof Activity }> = [
+  { id: "overview", label: "opRep.views.overview", icon: BarChart3 },
+  { id: "employees", label: "opRep.views.employees", icon: Users },
+  { id: "daily", label: "opRep.views.daily", icon: Calendar },
+];
 
 const TABS: Array<{ id: OpTabId; label: string; icon: typeof Activity }> = [
-  { id: "finance", label: "opRep.tabs.finance", icon: TrendingUp },
+  { id: "overview", label: "opRep.tabs.overview", icon: TrendingUp },
+  { id: "performance", label: "opRep.tabs.performance", icon: Users },
   { id: "operations", label: "opRep.tabs.operations", icon: Activity },
-  { id: "history", label: "opRep.tabs.history", icon: History },
+  { id: "ledger", label: "opRep.tabs.ledger", icon: History },
 ];
+
+function lastDays<Row>(rows: Row[], pick: (row: Row) => number) {
+  return rows.slice(-7).map(pick);
+}
 
 export default function OperationalReports() {
   const { t, i18n } = useTranslation("owner");
-  const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
+  const dir = i18n.dir() as "rtl" | "ltr";
+
+  // Unified reports hub: ?view=overview|employees|daily replaces the old
+  // standalone /owner/employee-reports and /owner/daily-summary pages
+  // (both now redirect here). The view lives in the URL so a link pasted
+  // to a colleague opens exactly the surface that was on screen.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const viewParam = searchParams.get("view");
+  const view: ReportsView =
+    viewParam === "employees" || viewParam === "daily" ? viewParam : "overview";
+  const setView = useCallback(
+    (next: ReportsView) => {
+      const params = new URLSearchParams(searchParams);
+      if (next === "overview") params.delete("view");
+      else params.set("view", next);
+      setSearchParams(params, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
+
   const {
     activeTab,
     setActiveTab,
     preset,
     applyPreset,
+    range,
+    setFrom,
+    setTo,
+    compareRange,
     loading,
     refreshing,
     hasLoaded,
@@ -138,43 +124,210 @@ export default function OperationalReports() {
     autoRefresh,
     setAutoRefresh,
     lastUpdated,
-    startDate,
-    setStartDate,
-    endDate,
-    setEndDate,
-    searchQuery,
-    setSearchQuery,
-    historyPage,
-    setHistoryPage,
-    historyPageSize,
-    setHistoryPageSize,
-    historyTotal,
-    historyTotalPages,
-    financialMetrics,
-    operationalMetrics,
-    aiInsights,
-    pagedHistory,
-    fetchData,
-    handleExportHistoryCsv,
-    handlePrint,
-  } = useOperationalReports();
+    cash,
+    previousCash,
+    invoices,
+    previousInvoices,
+    appointments,
+    failures,
+    previousFailures,
+    deltas,
+    accrualProfit,
+    refresh,
+    exportLedgerCsv,
+    exportPerformanceCsv,
+    ledgerRows,
+    ledgerTotal,
+    ledgerVoidedCount,
+    ledgerVoidedValue,
+    ledgerLoading,
+    ledgerPage,
+    setLedgerPage,
+    ledgerPageSize,
+    setLedgerPageSize,
+    ledgerQuery,
+    setLedgerQuery,
+    ledgerDirection,
+    setLedgerDirection,
+    target,
+    rangeLabel,
+  } = useOperationalReports({ enabled: view === "overview" });
 
-  if (loading && !hasLoaded) {
+  const applySavedView = useCallback(
+    (payload: ReportsViewPayload) => {
+      if (payload.range?.to) setTo(payload.range.to);
+      if (payload.range?.from) setFrom(payload.range.from);
+      if (payload.tab) setActiveTab(payload.tab as OpTabId);
+      setView(
+        payload.view === "employees" || payload.view === "daily" ? payload.view : "overview",
+      );
+    },
+    [setActiveTab, setFrom, setTo, setView],
+  );
+
+  const locale = i18n.resolvedLanguage || i18n.language || "ar";
+  const numberLocale = locale.startsWith("ar") ? "ar-EG-u-nu-latn" : locale;
+  const anyFailure = failures.cash || failures.invoices || failures.appointments;
+
+  const lastUpdatedLabel = useMemo(
+    () =>
+      t("opRep.filters.lastUpdated", {
+        time: lastUpdated.toLocaleString(numberLocale, {
+          day: "2-digit",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        }),
+      }),
+    [lastUpdated, numberLocale, t],
+  );
+
+  const compareLabel = useMemo(
+    () => `${longDayLabel(compareRange.from)} — ${longDayLabel(compareRange.to)}`,
+    [compareRange.from, compareRange.to],
+  );
+
+  const peakHour = useMemo(() => {
+    let bestHour: string | null = null;
+    let bestCount = -1;
+    appointments.byHour.forEach((row) => {
+      if (row.count > bestCount) {
+        bestCount = row.count;
+        bestHour = row.hour;
+      }
+    });
+    return bestCount > 0 ? bestHour : null;
+  }, [appointments.byHour]);
+
+  const staffRevenue = useMemo(
+    () => invoices.staffRanking.reduce((sum, staff) => sum + staff.revenue, 0),
+    [invoices.staffRanking],
+  );
+
+  const mostExecuted = useMemo(
+    () => [...invoices.serviceRanking].sort((a, b) => b.count - a.count).slice(0, 8),
+    [invoices.serviceRanking],
+  );
+  const highestRevenue = useMemo(
+    () => [...invoices.serviceRanking].sort((a, b) => b.revenue - a.revenue).slice(0, 8),
+    [invoices.serviceRanking],
+  );
+
+  const accrualSeries = useMemo(
+    () => invoices.timeline.map((day, index) => day.revenue - (cash.timeline[index]?.expenses ?? 0)),
+    [invoices.timeline, cash.timeline],
+  );
+
+  const metrics = useMemo<OpSummaryMetric[]>(
+    () => [
+      {
+        icon: Wallet,
+        label: t("opRep.stats.income"),
+        value: failures.cash ? null : cash.income,
+        delta: deltas.income,
+        accent: "success",
+        definition: t("opRep.definitions.cashIn"),
+        series: lastDays(cash.timeline, (day) => day.income),
+      },
+      {
+        icon: TrendingUp,
+        label: t("opRep.stats.netProfit"),
+        value: failures.cash ? null : cash.net,
+        delta: deltas.net,
+        accent: "accent",
+        definition: t("opRep.definitions.cashNet"),
+        series: lastDays(cash.timeline, (day) => day.net),
+      },
+      {
+        icon: BarChart3,
+        label: t("opRep.stats.revenue"),
+        value: failures.invoices ? null : invoices.revenue,
+        delta: deltas.revenue,
+        accent: "accent",
+        definition: t("opRep.definitions.netSales"),
+        series: lastDays(invoices.timeline, (day) => day.revenue),
+      },
+      {
+        icon: TrendingUp,
+        label: t("opRep.stats.accrualProfit"),
+        value: accrualProfit,
+        delta: deltas.accrualProfit,
+        accent: "accent",
+        definition: t("opRep.definitions.accrualProfit"),
+        series: accrualSeries,
+      },
+      {
+        icon: Clock,
+        label: t("opRep.stats.completion"),
+        value: failures.appointments ? null : appointments.completionPct,
+        percent: true,
+        accent: "success",
+        definition: t("opRep.definitions.completion"),
+      },
+    ],
+    [
+      failures,
+      cash,
+      invoices,
+      appointments,
+      deltas,
+      accrualProfit,
+      accrualSeries,
+      t,
+    ],
+  );
+
+  const handlePrint = () => {
+    printOperationalReport(t, {
+      rangeLabel,
+      compareLabel,
+      generatedAt: new Date().toLocaleString(numberLocale, {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      }),
+      cash,
+      invoices,
+      appointments,
+      failures,
+      locale,
+      direction: dir,
+    });
+  };
+
+  const handleTabKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      let next = index;
+      if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = TABS.length - 1;
+      else {
+        const forward = event.key === "ArrowRight" ? dir === "ltr" : dir === "rtl";
+        next = (index + (forward ? 1 : -1) + TABS.length) % TABS.length;
+      }
+      setActiveTab(TABS[next].id);
+      document.getElementById(`oprep-tab-${TABS[next].id}`)?.focus();
+    },
+    [dir, setActiveTab],
+  );
+
+  if (view === "overview" && loading && !hasLoaded) {
     return (
-      <div className="erp-page-container space-y-6 pb-16">
-        <div className="flex flex-col items-center gap-4 py-16 text-center">
-          <Sparkles className="h-10 w-10 animate-pulse text-accent" />
-          <p className="text-[11px] font-black uppercase tracking-[0.3em] text-content-secondary">
-            {t("opRep.loading")}
-          </p>
-        </div>
-        <div data-stats-grid="true">
+      <div className="erp-page-container space-y-5 pb-16" dir={dir} aria-busy="true">
+        <span className="sr-only" role="status">
+          {t("opRep.loading")}
+        </span>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <SkeletonCard variant="stats" />
           <SkeletonCard variant="stats" />
           <SkeletonCard variant="stats" />
           <SkeletonCard variant="stats" />
         </div>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <SkeletonCard variant="chart" className="lg:col-span-2" height={320} />
           <SkeletonCard variant="chart" height={320} />
         </div>
@@ -182,670 +335,610 @@ export default function OperationalReports() {
     );
   }
 
-  const hasData = financialMetrics.hasData;
-
-  if (loadError && !hasData && hasLoaded) {
+  if (view === "overview" && loadError && !cash.timeline.length && !invoices.count) {
     return (
       <EmptyState
         variant="section"
         icon={RefreshCw}
         title={t("opRep.loadFailedTitle")}
-        message={t("opRep.loadFailedMessage", { from: startDate, to: endDate })}
+        message={t("opRep.loadFailedMessage", { from: range.from, to: range.to })}
       />
     );
   }
 
-  const margin = financialMetrics.income > 0 ? (financialMetrics.net / financialMetrics.income) * 100 : 0;
-  const topExpense = financialMetrics.categories[0] ?? null;
-  const topBarberCount = operationalMetrics.topBarbers[0]?.count || 1;
-  const hasHourly = operationalMetrics.hourlyData.some((h) => h.count > 0);
-  const topServiceByRevenue = [...operationalMetrics.topServices].sort(
-    (a, b) => b.revenue - a.revenue,
-  )[0];
+  const busy = loading || refreshing;
 
   return (
-    <div className="erp-page-container space-y-6 pb-16">
-      <OperationalHero
-        revenue={financialMetrics.income}
-        net={financialMetrics.net}
-        expenses={financialMetrics.expenses}
-        marginPct={margin}
-        growthIncome={financialMetrics.growth.income}
-        growthNet={financialMetrics.growth.net}
-        growthExpenses={financialMetrics.growth.expenses}
-        isFetching={refreshing}
-        onRefresh={fetchData}
-        onPrint={handlePrint}
-      />
-
-      {/* Filter deck — presets, dates, auto-refresh */}
-      <section className="space-y-3 rounded-2xl border border-line bg-raised p-4 shadow-sm print:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("opRep.filters.quickRanges")}>
-            {PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => applyPreset(p.id)}
-                aria-pressed={preset === p.id}
-                className={cn(
-                  "h-9 rounded-xl border px-4 text-[11px] font-black transition-all",
-                  preset === p.id
-                    ? "border-accent bg-accent text-white shadow-lg shadow-accent/20"
-                    : "border-line bg-raised text-content-secondary hover:border-accent/40 hover:text-content",
-                )}
-              >
-                {t(p.label)}
-              </button>
-            ))}
-          </div>
-          <p className="text-[10px] font-bold tabular-nums text-content-secondary">
-            {t("opRep.filters.lastUpdated", { time: lastUpdated.toLocaleString(locale, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true }) })}
-            {financialMetrics.prevRange
-              ? t("opRep.filters.compare", { from: financialMetrics.prevRange.from, to: financialMetrics.prevRange.to })
-              : ""}
-          </p>
+    <div className="erp-page-container mx-auto max-w-7xl space-y-5 pb-16" dir={dir} aria-busy={busy}>
+      <div
+        className="flex flex-wrap items-center gap-1 rounded-2xl border border-line bg-raised p-1.5 shadow-soft print:hidden"
+        role="tablist"
+        aria-label={t("opRep.viewsAria")}
+      >
+        {VIEWS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={view === item.id}
+            aria-pressed={view === item.id}
+            onClick={() => setView(item.id)}
+            className={cn(
+              "flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-black transition-all sm:flex-none",
+              view === item.id
+                ? "bg-accent text-white shadow-md shadow-accent/20"
+                : "text-content-secondary hover:bg-sunken/70 hover:text-content active:scale-[0.98]",
+            )}
+          >
+            <item.icon size={17} aria-hidden="true" />
+            {t(item.label)}
+          </button>
+        ))}
+        <div className="ms-auto flex items-center ps-2">
+          <SavedViewsMenu
+            current={{ preset, range, view, tab: activeTab }}
+            onApply={applySavedView}
+          />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-1 items-center gap-2 rounded-xl border border-line bg-sunken/40 p-2 xl:flex-none">
-            <label className="flex items-center gap-2 px-2">
-              <Calendar size={14} className="shrink-0 text-content-secondary" />
-              <span className="sr-only">{t("opRep.filters.from")}</span>
-              <input
-                type="date"
-                value={startDate}
-                max={endDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                aria-label={t("opRep.filters.from")}
-                className="w-32 bg-transparent text-[11px] font-black tabular-nums text-content outline-none"
-              />
-            </label>
-            <span className="h-5 w-px bg-border" aria-hidden="true" />
-            <label className="flex items-center gap-2 px-2">
-              <Calendar size={14} className="shrink-0 text-content-secondary" />
-              <span className="sr-only">{t("opRep.filters.to")}</span>
-              <input
-                type="date"
-                value={endDate}
-                min={startDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                aria-label={t("opRep.filters.to")}
-                className="w-32 bg-transparent text-[11px] font-black tabular-nums text-content outline-none"
-              />
-            </label>
-          </div>
-          <label className="flex h-11 items-center gap-2 rounded-xl border border-line bg-sunken/40 px-4 text-[11px] font-black text-content-secondary">
-            <Switch checked={autoRefresh} onCheckedChange={setAutoRefresh} aria-label={t("opRep.filters.autoSwitch")} />
-            {t("opRep.filters.auto")}
-          </label>
-        </div>
-      </section>
-
-      <div data-stats-grid="true">
-        <StatCardDisplay
-          label={t("opRep.stats.services")}
-          value={formatNumber(operationalMetrics.totalServices)}
-          icon={Scissors}
-          variant="info"
-          trend={
-            operationalMetrics.growth.services === null
-              ? undefined
-              : operationalMetrics.growth.services >= 0
-                ? "positive"
-                : "negative"
-          }
-          trendValue={
-            operationalMetrics.growth.services === null
-              ? undefined
-              : formatSignedPct(operationalMetrics.growth.services)
-          }
-          hint={t("opRep.stats.servicesHint", { customers: formatNumber(operationalMetrics.totalCustomers), invoices: formatNumber(operationalMetrics.totalInvoices) })}
-        />
-        <StatCardDisplay
-          label={t("opRep.stats.customers")}
-          value={formatNumber(operationalMetrics.totalCustomers)}
-          icon={Users}
-          variant="warning"
-          trend={
-            operationalMetrics.growth.customers === null
-              ? undefined
-              : operationalMetrics.growth.customers >= 0
-                ? "positive"
-                : "negative"
-          }
-          trendValue={
-            operationalMetrics.growth.customers === null
-              ? undefined
-              : formatSignedPct(operationalMetrics.growth.customers)
-          }
-          hint={t("opRep.stats.customersHint")}
-        />
-        <StatCardDisplay
-          label={t("opRep.stats.invoices")}
-          value={formatNumber(operationalMetrics.totalInvoices)}
-          icon={Receipt}
-          variant="secondary"
-        />
-        <StatCardDisplay
-          label={t("opRep.stats.avgTicket")}
-          value={formatCurrency(operationalMetrics.avgTicket || 0)}
-          icon={Wallet}
-          variant="success"
-          hint={t("opRep.stats.avgTicketHint")}
-        />
       </div>
 
+      {view === "overview" ? (
+        <>
+      <OpHeader
+        rangeLabel={rangeLabel}
+        compareLabel={compareLabel}
+        lastUpdatedLabel={lastUpdatedLabel}
+        preset={preset}
+        applyPreset={applyPreset}
+        range={range}
+        setFrom={setFrom}
+        setTo={setTo}
+        autoRefresh={autoRefresh}
+        setAutoRefresh={setAutoRefresh}
+        refresh={refresh}
+        onPrint={handlePrint}
+        canPrint={!anyFailure}
+        disabledHint={t("opRep.sources.printDisabled")}
+        failures={failures}
+      >
+        <Button
+          variant="outline"
+          onClick={() => exportPerformanceCsv()}
+          disabled={failures.invoices || !invoices.staffRanking.length}
+          title={failures.invoices ? t("opRep.sources.exportDisabled") : undefined}
+          className="h-10 gap-2 rounded-xl border-line px-4 text-[10px] font-black"
+        >
+          <Download size={14} aria-hidden="true" /> {t("opRep.hero.exportCsv")}
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() =>
+            exportService.downloadExcel("/exports/reports/operational/excel", "operational_report", {
+              from_date: range.from,
+              to_date: range.to,
+            })
+          }
+          className="h-10 gap-2 rounded-xl border-line px-4 text-[10px] font-black"
+        >
+          <FileSpreadsheet size={14} aria-hidden="true" /> {t("opRep.exportExcel")}
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() =>
+            exportService.downloadPdf("/exports/reports/operational/pdf", "operational_report", {
+              from_date: range.from,
+              to_date: range.to,
+            })
+          }
+          className="h-10 gap-2 rounded-xl border-line px-4 text-[10px] font-black"
+        >
+          <FileText size={14} aria-hidden="true" /> {t("opRep.exportPdf")}
+        </Button>
+      </OpHeader>
+
+      {target?.inSingleMonth && target.pct !== null && (
+        <section
+          className="rounded-2xl border border-line bg-raised p-4 shadow-soft print:hidden"
+          aria-label={t("opRep.target.title")}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[13px] font-black text-content">{t("opRep.target.title")}</h2>
+            <span className="text-[11px] font-bold tabular-nums text-content-secondary">
+              {t("opRep.target.progress", {
+                pct: target.pct.toFixed(1),
+                target: formatCurrency(target.monthlyTarget),
+              })}
+            </span>
+          </div>
+          <div
+            className="relative mt-3 h-2 overflow-hidden rounded-full bg-sunken"
+            role="progressbar"
+            aria-valuenow={Math.round(Math.min(100, Math.max(0, target.pct)))}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={t("opRep.target.title")}
+          >
+            <div
+              className={cn(
+                "h-full rounded-full transition-all",
+                target.paceDeltaPct !== null && target.paceDeltaPct < -10
+                  ? "bg-warning"
+                  : "bg-accent",
+              )}
+              style={{ width: `${Math.min(100, Math.max(0, target.pct))}%` }}
+            />
+          </div>
+          <p className="mt-2 text-[11px] font-bold text-content-secondary">
+            {target.expectedPct !== null &&
+              `${t("opRep.target.expected", { pct: target.expectedPct.toFixed(1) })} • `}
+            {target.paceDeltaPct === null
+              ? ""
+              : target.paceDeltaPct < -10
+                ? t("opRep.target.behind", { delta: Math.abs(target.paceDeltaPct).toFixed(1) })
+                : target.paceDeltaPct > 10
+                  ? t("opRep.target.ahead", { delta: target.paceDeltaPct.toFixed(1) })
+                  : t("opRep.target.onTrack")}
+          </p>
+        </section>
+      )}
+
+      <OpOnboarding metrics={metrics} />
+      <OpSummaryBar title={t("opRep.summary.title")} subtitle={t("opRep.summary.subtitle")} metrics={metrics} />
+
       <div
-        className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-raised p-1.5 shadow-sm print:hidden"
+        className="sticky top-2 z-10 flex flex-wrap items-center gap-1 rounded-2xl border border-line bg-raised/95 p-1.5 shadow-soft print:sticky-none print:bg-raised print:shadow-soft"
         role="tablist"
         aria-label={t("opRep.tabsAria")}
       >
-        {TABS.map((tab) => (
+        {TABS.map((tab, index) => (
           <button
             key={tab.id}
+            id={`oprep-tab-${tab.id}`}
             type="button"
             role="tab"
             aria-selected={activeTab === tab.id}
+            aria-controls={`oprep-panel-${tab.id}`}
+            tabIndex={activeTab === tab.id ? 0 : -1}
             onClick={() => setActiveTab(tab.id)}
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
             className={cn(
-              "flex h-10 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-xs font-black transition-all sm:flex-none",
+              "flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl px-5 text-sm font-black transition-all sm:flex-none",
               activeTab === tab.id
-                ? "bg-accent text-white shadow-lg shadow-accent/20"
-                : "text-content-secondary hover:bg-sunken hover:text-content",
+                ? "bg-accent text-white shadow-md shadow-accent/20"
+                : "text-content-secondary transition-colors hover:bg-sunken/70 hover:text-content active:scale-[0.98]",
             )}
           >
-            <tab.icon size={15} />
+            <tab.icon size={18} aria-hidden="true" />
             {t(tab.label)}
           </button>
         ))}
       </div>
 
-      <div className="min-h-[500px]">
-        {activeTab === "finance" && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <ChartCard
-                className="lg:col-span-2"
-                title={t("opRep.financeChart.title")}
-                subtitle={t("opRep.financeChart.subtitle", { count: financialMetrics.timeline.length })}
-                data={financialMetrics.timeline}
-                height={320}
-                emptyTitle={t("opRep.financeChart.emptyTitle")}
-                emptyHint={t("opRep.financeChart.emptyHint")}
-                actions={
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-success" /> الدخل
-                    </Badge>
-                    <Badge variant="outline" className="gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-danger" /> المصروفات
-                    </Badge>
-                  </div>
-                }
-              >
-                <div className="h-[300px] w-full sm:h-[320px]" dir="ltr">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={financialMetrics.timeline} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="opIncome" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="var(--chart-3)" stopOpacity={0.28} />
-                          <stop offset="95%" stopColor="var(--chart-3)" stopOpacity={0} />
-                        </linearGradient>
-                        <linearGradient id="opExpenses" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="var(--chart-7)" stopOpacity={0.28} />
-                          <stop offset="95%" stopColor="var(--chart-7)" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="8 8" vertical={false} stroke="var(--border)" opacity={0.5} />
-                      <XAxis
-                        dataKey="label"
-                        axisLine={false}
-                        tickLine={false}
-                        minTickGap={24}
-                        tick={{ fontSize: 10, fontWeight: 800, fill: "var(--text-content-secondary)" }}
-                        dy={8}
-                      />
-                      <YAxis
-                        axisLine={false}
-                        tickLine={false}
-                        width={56}
-                        tickFormatter={compactTick}
-                        tick={{ fontSize: 10, fontWeight: 800, fill: "var(--text-content-secondary)" }}
-                      />
-                      <ReTooltip content={<FinanceTooltip />} cursor={{ stroke: "var(--border)" }} />
-                      <Area
-                        type="monotone"
-                        dataKey="income"
-                        name={t("opRep.financeChart.income")}
-                        stroke="var(--chart-3)"
-                        strokeWidth={2.5}
-                        fill="url(#opIncome)"
-                        dot={false}
-                        activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--chart-3)", fill: "var(--bg-raised)" }}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="expenses"
-                        name={t("opRep.financeChart.expenses")}
-                        stroke="var(--chart-7)"
-                        strokeWidth={2.5}
-                        fill="url(#opExpenses)"
-                        dot={false}
-                        activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--chart-7)", fill: "var(--bg-raised)" }}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </ChartCard>
+      {activeTab === "overview" && (
+        <div role="tabpanel" id="oprep-panel-overview" aria-labelledby="oprep-tab-overview" tabIndex={0} className="space-y-5">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <OpKpiCell
+              label={t("opRep.stats.income")}
+              value={failures.cash ? null : cash.income}
+              delta={deltas.income}
+              icon={Wallet}
+              money
+              accent="success"
+              hint={failures.cash ? undefined : t("opRep.kpi.cashBasis")}
+              definition={t("opRep.definitions.cashIn")}
+            />
+            <OpKpiCell
+              label={t("opRep.stats.netProfit")}
+              value={failures.cash ? null : cash.net}
+              delta={deltas.net}
+              icon={TrendingUp}
+              money
+              accent="accent"
+              hint={failures.cash ? undefined : t("opRep.kpi.margin", { pct: cash.marginPct.toFixed(1) })}
+              definition={t("opRep.definitions.cashNet")}
+            />
+            <OpKpiCell
+              label={t("opRep.stats.expenses")}
+              value={failures.cash ? null : cash.expenses}
+              delta={deltas.expenses}
+              icon={Receipt}
+              money
+              invertDelta
+              accent="danger"
+              hint={failures.cash ? undefined : t("opRep.kpi.cashBasis")}
+              definition={t("opRep.definitions.expenses")}
+            />
+            <OpKpiCell
+              label={t("opRep.stats.revenue")}
+              value={failures.invoices ? null : invoices.revenue}
+              delta={deltas.revenue}
+              icon={BarChart3}
+              money
+              hint={failures.invoices ? undefined : t("opRep.kpi.accrualBasis")}
+              definition={t("opRep.definitions.netSales")}
+            />
+            <OpKpiCell
+              label={t("opRep.stats.invoices")}
+              value={failures.invoices ? null : invoices.count}
+              delta={deltas.count}
+              icon={Receipt}
+              hint={failures.invoices ? undefined : t("opRep.kpi.invoicesHint", { avg: formatCurrency(invoices.avgTicket) })}
+            />
+            <OpKpiCell
+              label={t("opRep.stats.customers")}
+              value={failures.invoices ? null : invoices.customers}
+              delta={deltas.customers}
+              icon={Users}
+              hint={t("opRep.kpi.customersHint")}
+            />
+            <OpKpiCell
+              label={t("opRep.stats.services")}
+              value={failures.invoices ? null : invoices.services}
+              delta={deltas.services}
+              icon={Scissors}
+              hint={t("opRep.kpi.servicesHint")}
+            />
+            <OpKpiCell
+              label={t("opRep.stats.completion")}
+              value={failures.appointments ? null : appointments.completionPct}
+              icon={Clock}
+              percent
+              hint={t("opRep.kpi.completionHint", {
+                completed: formatNumber(appointments.completed),
+                booked: formatNumber(appointments.booked),
+              })}
+              definition={t("opRep.definitions.completion")}
+            />
+          </div>
 
-              <ChartCard
-                title={t("opRep.expenseChart.title")}
-                subtitle={t("opRep.expenseChart.subtitle")}
-                data={financialMetrics.categories}
-                height={220}
-                emptyTitle={t("opRep.expenseChart.emptyTitle")}
-                emptyHint={t("opRep.expenseChart.emptyHint")}
-                actions={
-                  topExpense ? <Badge className="shrink-0">{formatCurrency(topExpense.value)}</Badge> : undefined
-                }
-              >
-                <div className="relative mx-auto h-[220px] w-full" dir="ltr">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={financialMetrics.categories.slice(0, 8)}
-                        innerRadius={64}
-                        outerRadius={92}
-                        paddingAngle={4}
-                        dataKey="value"
-                        nameKey="name"
-                        strokeWidth={0}
-                      >
-                        {financialMetrics.categories.slice(0, 8).map((_, i) => (
-                          <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <ReTooltip content={<FinanceTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-[10px] font-black text-content-secondary">
-                      {t("opRep.expenseChart.total")}
-                    </span>
-                    <span className="max-w-[170px] truncate-1 text-lg font-black tabular-nums text-content">
-                      {formatCurrency(financialMetrics.expenseTotal)}
-                    </span>
-                  </div>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+            <OpPanel
+              className="xl:col-span-2"
+              title={t("opRep.cashflow.title")}
+              subtitle={t("opRep.cashflow.subtitle")}
+              icon={TrendingUp}
+              actions={
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant="outline" size="sm" className="gap-1.5 tracking-normal text-[10px]">
+                    <span className="h-2 w-2 rounded-full bg-chart-3" />
+                    {t("opRep.cashflow.income")}
+                  </Badge>
+                  <Badge variant="outline" size="sm" className="gap-1.5 tracking-normal text-[10px]">
+                    <span className="h-2 w-2 rounded-full bg-chart-7" />
+                    {t("opRep.cashflow.expenses")}
+                  </Badge>
+                  {!previousFailures.cash && (
+                    <Badge variant="outline" size="sm" className="gap-1.5 tracking-normal text-[10px]">
+                      <span className="h-2 w-2 rounded-full bg-chart-6" />
+                      {t("opRep.cashflow.previousIncome")}
+                    </Badge>
+                  )}
                 </div>
-                <div className="mt-4 max-h-[190px] space-y-2.5 overflow-y-auto">
-                  {financialMetrics.categories.slice(0, 6).map((c, i) => {
-                    const pct = financialMetrics.expenseTotal > 0 ? (c.value / financialMetrics.expenseTotal) * 100 : 0;
-                    return (
-                      <div key={`${c.name}-${i}`} className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="flex min-w-0 items-center gap-2 text-xs font-black text-content">
-                            <span
-                              className="h-2.5 w-2.5 shrink-0 rounded-full"
-                              style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }}
-                            />
-                            <span className="truncate-1">{c.name}</span>
-                          </span>
-                          <span className="shrink-0 text-xs font-black tabular-nums text-content">
-                            {formatCurrency(c.value)} • {pct.toFixed(0)}%
-                          </span>
-                        </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-sunken">
-                          <div
-                            className="h-full rounded-full transition-all"
-                            style={{
-                              width: `${Math.max(4, Math.min(100, pct))}%`,
-                              backgroundColor: CHART_COLORS[i % CHART_COLORS.length],
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </ChartCard>
-            </div>
-
-            <ContentPanel
-              title={t("opRep.insights.title")}
-              subtitle={t("opRep.insights.subtitle")}
+              }
+              unavailable={failures.cash}
             >
-              <AIInsights data={aiInsights} />
-            </ContentPanel>
-          </div>
-        )}
+              <CashflowChart
+                current={cash.timeline}
+                previous={previousCash.timeline}
+                unavailable={failures.cash}
+                previousUnavailable={previousFailures.cash}
+              />
+            </OpPanel>
 
-        {activeTab === "operations" && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <ChartCard
-                title={t("opRep.services.title")}
-                subtitle={t("opRep.services.subtitle")}
-                data={operationalMetrics.topServices}
-                height={340}
+            <OpPanel
+              title={t("opRep.expenseChart.title")}
+              subtitle={t("opRep.expenseChart.subtitle")}
+              icon={Receipt}
+              unavailable={failures.cash}
+            >
+              <MixDonut
+                items={cash.categories.filter((category) => category.value > 0)}
+                total={cash.expenses}
+                centerLabel={t("opRep.expenseChart.total")}
+                emptyTitle={t("opRep.expenseChart.emptyTitle")}
+                unavailable={failures.cash}
+                otherLabel={t("opRep.types.other")}
+                ariaLabel={t("opRep.charts.expenseAria")}
+              />
+            </OpPanel>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <OpPanel
+              title={t("opRep.operations.title")}
+              subtitle={t("opRep.operations.subtitle")}
+              icon={Activity}
+              unavailable={failures.appointments}
+              actions={
+                !failures.appointments ? (
+                  <Badge variant="outline" size="sm" className="tracking-normal text-[10px]">
+                    {t("opRep.operations.completion", { pct: appointments.completionPct.toFixed(1) })}
+                  </Badge>
+                ) : undefined
+              }
+            >
+              {failures.appointments ? (
+                <OpEmpty title={t("opRep.panel.unavailable")} />
+              ) : (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <OpKpiCell
+                    label={t("opRep.operations.booked")}
+                    value={appointments.booked}
+                    icon={Calendar}
+                    hint={t("opRep.operations.bookedHint")}
+                  />
+                  <OpKpiCell
+                    label={t("opRep.operations.completed")}
+                    value={appointments.completed}
+                    icon={Activity}
+                    accent="success"
+                    hint={t("opRep.operations.completedHint", { pct: appointments.completionPct.toFixed(1) })}
+                  />
+                  <OpKpiCell
+                    label={t("opRep.operations.cancelled")}
+                    value={appointments.cancelled}
+                    icon={Clock}
+                    accent="danger"
+                    hint={t("opRep.operations.cancelledHint", { pct: appointments.cancelledPct.toFixed(1) })}
+                  />
+                  <OpKpiCell
+                    label={t("opRep.operations.noShow")}
+                    value={appointments.noShow}
+                    icon={Users}
+                    accent="warning"
+                    hint={t("opRep.operations.noShowHint", { pct: appointments.noShowPct.toFixed(1) })}
+                  />
+                </div>
+              )}
+            </OpPanel>
+
+            <OpPanel
+              title={t("opRep.methods.title")}
+              subtitle={t("opRep.methods.subtitle")}
+              icon={Wallet}
+              unavailable={failures.cash}
+            >
+              <MixDonut
+                items={cash.methods}
+                total={failures.cash ? 0 : cash.income}
+                centerLabel={t("opRep.methods.total")}
+                emptyTitle={t("opRep.methods.emptyTitle")}
+                unavailable={failures.cash}
+                otherLabel={t("opRep.methods.other")}
+                ariaLabel={t("opRep.charts.methodsAria")}
+              />
+            </OpPanel>
+          </div>
+        </div>
+      )}
+
+      {activeTab === "performance" && (
+        <div role="tabpanel" id="oprep-panel-performance" aria-labelledby="oprep-tab-performance" tabIndex={0} className="space-y-5">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <OpKpiCell
+              label={t("opRep.performance.totalSales")}
+              value={failures.invoices ? null : invoices.revenue}
+              delta={deltas.revenue}
+              icon={TrendingUp}
+              money
+              accent="accent"
+              hint={failures.invoices ? undefined : t("opRep.performance.totalSalesHint", { gross: formatCurrency(invoices.grossRevenue) })}
+              definition={t("opRep.definitions.netSales")}
+            />
+            <OpKpiCell
+              label={t("opRep.performance.totalServices")}
+              value={failures.invoices ? null : invoices.services}
+              delta={deltas.services}
+              icon={Scissors}
+              hint={t("opRep.performance.totalServicesHint")}
+            />
+            <OpKpiCell
+              label={t("opRep.performance.products")}
+              value={failures.invoices ? null : invoices.productCount}
+              icon={Wallet}
+              hint={failures.invoices ? undefined : t("opRep.performance.productsHint", { value: formatCurrency(invoices.productRevenue) })}
+            />
+            <OpKpiCell
+              label={t("opRep.performance.staffCount")}
+              value={failures.invoices ? null : invoices.staffRanking.length}
+              icon={Users}
+              hint={t("opRep.performance.staffCountHint")}
+            />
+            <OpKpiCell
+              label={t("opRep.performance.avgTicket")}
+              value={failures.invoices ? null : invoices.avgTicket}
+              delta={deltas.avgTicket}
+              icon={Receipt}
+              money
+            />
+          </div>
+
+          <RevenueBridge
+            gross={invoices.grossRevenue}
+            discount={invoices.discount}
+            tax={invoices.tax}
+            net={invoices.revenue}
+            products={invoices.productRevenue}
+            staff={staffRevenue}
+            unattributed={invoices.unattributedRevenue}
+            difference={invoices.bridgeDifference}
+            unavailable={failures.invoices}
+          />
+
+          <OpPanel
+            title={t("opRep.team.title")}
+            subtitle={t("opRep.team.subtitle")}
+            icon={Users}
+            unavailable={failures.invoices}
+          >
+            <StaffPerformanceTable rows={invoices.staffRanking} unavailable={failures.invoices} onExport={exportPerformanceCsv} />
+            <OpTruncationNotice rows={invoices.fetched} total={invoices.total} />
+          </OpPanel>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <OpPanel
+              title={t("opRep.services.title")}
+              subtitle={t("opRep.services.subtitle")}
+              icon={Scissors}
+              unavailable={failures.invoices}
+            >
+              <ServiceRanking rows={mostExecuted} metric="count" unavailable={failures.invoices} emptyTitle={t("opRep.services.emptyTitle")} />
+            </OpPanel>
+
+            <OpPanel
+              title={t("opRep.services.byRevenue")}
+              subtitle={t("opRep.services.byRevenueHint")}
+              icon={BarChart3}
+              unavailable={failures.invoices}
+            >
+              <RankList
+                rows={highestRevenue.map((service) => ({
+                  name: service.name,
+                  value: service.revenue,
+                  trailing: formatCurrency(service.revenue),
+                }))}
+                unavailable={failures.invoices}
                 emptyTitle={t("opRep.services.emptyTitle")}
-                emptyHint={t("opRep.services.emptyHint")}
-              >
-                <div className="h-[320px] w-full sm:h-[340px]" dir="ltr">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={operationalMetrics.topServices} layout="vertical" margin={{ left: 8, right: 12 }}>
-                      <XAxis type="number" hide />
-                      <YAxis
-                        dataKey="name"
-                        type="category"
-                        axisLine={false}
-                        tickLine={false}
-                        tick={{ fontSize: 11, fontWeight: 800, fill: "var(--text-content-secondary)" }}
-                        width={120}
-                      />
-                      <ReTooltip content={<ServiceTooltip t={t} />} cursor={{ fill: "var(--border)", opacity: 0.25 }} />
-                      <Bar dataKey="count" name={t("opRep.services.barName")} radius={[0, 10, 10, 0]} barSize={26}>
-                        {operationalMetrics.topServices.map((_, i) => (
-                          <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </ChartCard>
-
-              <ContentPanel
-                title={t("opRep.team.title")}
-                subtitle={t("opRep.team.subtitle")}
-                actions={
-                  operationalMetrics.topBarbers.length > 0 ? (
-                    <Badge variant="outline" className="gap-1.5">
-                      <Award size={12} /> {t("opRep.team.badge", { count: operationalMetrics.topBarbers.length })}
-                    </Badge>
-                  ) : undefined
-                }
-              >
-                {!operationalMetrics.topBarbers.length ? (
-                  <div className="flex flex-col items-center gap-2 py-10 text-center">
-                    <Users size={26} className="text-content-secondary" />
-                    <p className="text-sm font-black text-content">لا توجد بيانات فريق بعد</p>
-                    <p className="text-xs font-bold text-content-secondary">ستُبنى القائمة تلقائياً من بنود الفواتير.</p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {operationalMetrics.topBarbers.map((b, i) => (
-                      <div
-                        key={b.name}
-                        className="flex items-center gap-3 rounded-2xl border border-line/50 bg-sunken/50 p-3"
-                      >
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-raised text-sm font-black text-content shadow-sm">
-                          {i + 1}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-xs font-black text-content">{b.name}</span>
-                            <span className="shrink-0 text-[10px] font-black tabular-nums text-content-secondary">
-                              {t("opRep.team.memberLine", { count: b.count, revenue: formatCurrency(b.revenue) })}
-                            </span>
-                          </div>
-                          <div className="mt-2">
-                            <ProgressBar value={(b.count / topBarberCount) * 100} tone="primary" />
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </ContentPanel>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <ChartCard
-                className="lg:col-span-2"
-                title={t("opRep.hourly.title")}
-                subtitle={t("opRep.hourly.subtitle")}
-                data={hasHourly ? operationalMetrics.hourlyData : []}
-                height={230}
-                emptyTitle={t("opRep.hourly.emptyTitle")}
-                emptyHint={t("opRep.hourly.emptyHint")}
-              >
-                <div className="h-[210px] w-full sm:h-[230px]" dir="ltr">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={operationalMetrics.hourlyData} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="8 8" vertical={false} stroke="var(--border)" opacity={0.5} />
-                      <XAxis
-                        dataKey="hour"
-                        axisLine={false}
-                        tickLine={false}
-                        interval={2}
-                        tick={{ fontSize: 9, fontWeight: 800, fill: "var(--text-content-secondary)" }}
-                        dy={8}
-                      />
-                      <YAxis
-                        axisLine={false}
-                        tickLine={false}
-                        width={40}
-                        allowDecimals={false}
-                        tick={{ fontSize: 10, fontWeight: 800, fill: "var(--text-content-secondary)" }}
-                      />
-                      <ReTooltip content={<HourTooltip t={t} />} cursor={{ fill: "var(--border)", opacity: 0.25 }} />
-                      <Bar dataKey="count" name={t("opRep.hourly.barName")} radius={[5, 5, 0, 0]} maxBarSize={22}>
-                        {operationalMetrics.hourlyData.map((h, i) => (
-                          <Cell
-                            key={i}
-                            fill={operationalMetrics.peakHour?.hour === h.hour ? "var(--primary)" : "var(--primary-soft)"}
-                            fillOpacity={operationalMetrics.peakHour?.hour === h.hour ? 1 : 0.65}
-                          />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </ChartCard>
-
-              <div className="space-y-6">
-                <ContentPanel title={t("opRep.peak.title")} subtitle={t("opRep.peak.subtitle")}>
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                      <Clock size={20} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-black text-content">
-                        {operationalMetrics.peakHour
-                          ? t("opRep.peak.line", { hour: operationalMetrics.peakHour.hour, count: operationalMetrics.peakHour.count })
-                          : t("opRep.peak.none")}
-                      </p>
-                      <p className="mt-0.5 text-xs font-bold leading-relaxed text-content-secondary">
-                        {operationalMetrics.peakHour
-                          ? "يُنصح بتفعيل الحجز المسبق وتوزيع الفريق على هذه الساعة."
-                          : t("opRep.peak.hintNone")}
-                      </p>
-                    </div>
-                  </div>
-                </ContentPanel>
-                <ContentPanel title={t("opRep.growth.title")} subtitle={t("opRep.growth.subtitle")}>
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-success-bg text-success">
-                      <TrendingUp size={20} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-black text-content">
-                        {topServiceByRevenue
-                          ? `${topServiceByRevenue.name} — ${formatCurrency(topServiceByRevenue.revenue)}`
-                          : t("opRep.growth.none")}
-                      </p>
-                      <p className="mt-0.5 text-xs font-bold leading-relaxed text-content-secondary">
-                        {topServiceByRevenue
-                          ? t("opRep.growth.hint", { count: topServiceByRevenue.count })
-                          : t("opRep.growth.hintNone")}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-4 grid grid-cols-2 gap-3">
-                    <div className="rounded-2xl border border-line/60 bg-sunken/60 p-3 text-center">
-                      <p className="text-[9px] font-black text-content-secondary">{t("opRep.growth.avgTicket")}</p>
-                      <p className="mt-1 truncate text-sm font-black tabular-nums text-content">
-                        {formatCurrency(operationalMetrics.avgTicket)}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-line/60 bg-sunken/60 p-3 text-center">
-                      <p className="text-[9px] font-black text-content-secondary">{t("opRep.growth.activeCustomers")}</p>
-                      <p className="mt-1 truncate text-sm font-black tabular-nums text-content">
-                        {formatNumber(operationalMetrics.totalCustomers)}
-                      </p>
-                    </div>
-                  </div>
-                </ContentPanel>
-              </div>
-            </div>
+              />
+            </OpPanel>
           </div>
-        )}
+        </div>
+      )}
 
-        {activeTab === "history" && (
-          <ContentPanel
-            title={t("opRep.history.title")}
-            subtitle={t("opRep.history.subtitle", { count: historyTotal })}
+      {activeTab === "operations" && (
+        <div role="tabpanel" id="oprep-panel-operations" aria-labelledby="oprep-tab-operations" tabIndex={0} className="space-y-5">
+          <OpPanel
+            title={t("opRep.hourly.title")}
+            subtitle={t("opRep.hourly.subtitle")}
+            icon={Clock}
+            unavailable={failures.appointments}
             actions={
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportHistoryCsv}
-                disabled={!historyTotal}
-                className="gap-2 text-[11px] font-black"
-              >
-                <Download size={14} /> {t("opRep.history.exportCsv")}
-              </Button>
+              peakHour ? (
+                <Badge variant="outline" size="sm" className="gap-1.5 tracking-normal text-[10px]">
+                  <span className="h-2 w-2 rounded-full bg-chart-4" />
+                  {t("opRep.hourly.peak", { hour: peakHour })}
+                </Badge>
+              ) : undefined
             }
           >
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
-                <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t("opRep.history.searchPlaceholder")}
-                  aria-label={t("opRep.history.searchAria")}
-                  className="h-11 rounded-xl pe-10 text-xs font-bold"
-                />
-              </div>
-            </div>
+            <DemandByHour data={appointments.byHour} peakHour={peakHour} unavailable={failures.appointments} />
+          </OpPanel>
 
-            {!pagedHistory.length ? (
-              <div className="flex flex-col items-center gap-2 py-14 text-center">
-                <History size={28} className="text-content-secondary" />
-                <p className="text-sm font-black text-content">
-                  {historyTotal === 0 && !searchQuery ? t("opRep.history.emptyTitle") : t("opRep.history.emptyTitleSearch")}
-                </p>
-                <p className="max-w-sm text-xs font-bold text-content-secondary">
-                  {historyTotal === 0 && !searchQuery
-                    ? "جرّب توسيع النطاق الزمني أو اختيار preset مختلف."
-                    : t("opRep.history.emptyHintSearch")}
-                </p>
-              </div>
-            ) : (
-              <>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="text-right">{t("opRep.history.thDate")}</TableHead>
-                      <TableHead className="text-right">{t("opRep.history.thNote")}</TableHead>
-                      <TableHead className="text-right">{t("opRep.history.thCategory")}</TableHead>
-                      <TableHead className="text-center">{t("opRep.history.thType")}</TableHead>
-                      <TableHead className="text-left">{t("opRep.history.thValue")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {pagedHistory.map((t: any, i: number) => {
-                      const isIn = t.direction === "in";
-                      const key = String(t.id ?? `${t.created_at ?? ""}-${t.amount ?? ""}-${i}`);
-                      return (
-                        <TableRow key={key}>
-                          <TableCell className="whitespace-nowrap">
-                            <div className="flex flex-col">
-                              <span className="text-xs font-black tabular-nums text-content">
-                                {formatDate(t.transaction_date || t.created_at)}
-                              </span>
-                              <span className="text-[10px] font-bold tabular-nums text-content-secondary">
-                                {safeTime(t.created_at)}
-                              </span>
-                            </div>
-                          </TableCell>
-                          <TableCell className="max-w-[280px]">
-                            <p className="truncate text-xs font-bold text-content" title={String(t.note || "")}>
-                              {String(t.note || t("opRep.history.noteFallback"))}
-                            </p>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="secondary" className="text-[10px] font-black">
-                              {String(t.category || t("opRep.history.categoryFallback"))}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <span
-                              className={cn(
-                                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-black",
-                                isIn
-                                  ? "bg-success-bg text-success"
-                                  : "bg-danger-bg text-danger",
-                              )}
-                            >
-                              {isIn ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
-                              {isIn ? t("opRep.history.deposit") : t("opRep.history.expense")}
-                            </span>
-                          </TableCell>
-                          <TableCell className="text-left">
-                            <span
-                              className={cn(
-                                "text-xs font-black tabular-nums",
-                                isIn ? "text-success" : "text-danger",
-                              )}
-                            >
-                              {isIn ? "+" : "-"}
-                              {formatCurrency(t.amount)}
-                            </span>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <OpPanel
+              title={t("opRep.revenueTrend.title")}
+              subtitle={t("opRep.revenueTrend.subtitle")}
+              icon={BarChart3}
+              unavailable={failures.invoices}
+            >
+              <CashflowChart
+                current={invoices.timeline.map((day) => ({
+                  date: day.date,
+                  label: day.label,
+                  income: day.revenue,
+                  expenses: 0,
+                  net: day.revenue,
+                }))}
+                previous={previousInvoices.timeline.map((day) => ({
+                  date: day.date,
+                  label: day.label,
+                  income: day.revenue,
+                  expenses: 0,
+                  net: day.revenue,
+                }))}
+                unavailable={failures.invoices}
+                previousUnavailable={previousFailures.invoices}
+                showExpenses={false}
+                incomeLabel={t("opRep.revenueTrend.series")}
+                previousLabel={t("opRep.revenueTrend.previousSeries")}
+                ariaLabel={t("opRep.charts.revenueAria")}
+              />
+            </OpPanel>
 
-                <div className="mt-2 border-t border-line pt-3">
-                  {historyTotal > 0 && (() => {
-                    const paginator = createPaginationState({
-                      page: historyPage,
-                      size: historyPageSize,
-                      total: historyTotal,
-                    });
-                    return (
-                      <Pagination
-                        paginator={paginator}
-                        onPageChange={setHistoryPage}
-                        onSizeChange={(s) => {
-                          setHistoryPageSize(s);
-                          setHistoryPage(1);
-                        }}
-                        sizeOptions={[10, 15, 25, 50]}
-                        locale="ar"
-                      />
-                    );
-                  })()}
-                </div>
-              </>
-            )}
-          </ContentPanel>
-        )}
-      </div>
+            <OpPanel
+              title={t("opRep.revenueTrend.invoiceMix")}
+              subtitle={t("opRep.revenueTrend.invoiceMixHint")}
+              icon={Receipt}
+              unavailable={failures.invoices}
+            >
+              <RankList
+                rows={invoices.paymentMethods.map((method) => ({
+                  name: t(method.labelKey),
+                  value: method.value,
+                  trailing: formatCurrency(method.value),
+                }))}
+                unavailable={failures.invoices}
+                emptyTitle={t("opRep.methods.emptyTitle")}
+              />
+            </OpPanel>
+          </div>
 
-      {loadError && hasData && (
-        <div className="flex items-center gap-3 rounded-2xl border border-warning-line bg-warning px-4 py-3 text-warning print:hidden">
-          <AlertTriangle size={18} className="shrink-0" />
-          <p className="flex-1 text-xs font-bold">
-            {t("opRep.refreshFail")}
-          </p>
-          <Button variant="outline" size="sm" onClick={fetchData} loading={refreshing} className="shrink-0">
-            {t("opRep.retry")}
-          </Button>
+          <OpPanel
+            title={t("opRep.status.title")}
+            subtitle={t("opRep.status.subtitle")}
+            icon={Calendar}
+            unavailable={failures.appointments}
+          >
+            <RankList
+              rows={appointments.byStatus.map((row) => ({
+                name:
+                  appointmentStatusKey(row.status) === "opRep.status.other"
+                    ? `${t("opRep.status.other")} (${row.status})`
+                    : t(appointmentStatusKey(row.status)),
+                value: row.count,
+                trailing: formatNumber(row.count),
+              }))}
+              unavailable={failures.appointments}
+              emptyTitle={t("opRep.hourly.emptyTitle")}
+            />
+          </OpPanel>
         </div>
+      )}
+
+      {activeTab === "ledger" && (
+        <div role="tabpanel" id="oprep-panel-ledger" aria-labelledby="oprep-tab-ledger" tabIndex={0} className="focus:outline-none">
+          <OpPanel
+            title={t("opRep.history.title")}
+            subtitle={t("opRep.history.subtitle", { count: ledgerTotal })}
+            icon={History}
+            unavailable={failures.cash}
+          >
+            <LedgerTable
+              rows={ledgerRows}
+              unavailable={failures.cash}
+              onExport={() => void exportLedgerCsv()}
+              serverTotal={ledgerTotal}
+              page={ledgerPage}
+              pageSize={ledgerPageSize}
+              onPageChange={setLedgerPage}
+              onPageSizeChange={setLedgerPageSize}
+              query={ledgerQuery}
+              onQueryChange={setLedgerQuery}
+              filter={ledgerDirection}
+              onFilterChange={setLedgerDirection}
+              voidedCount={ledgerVoidedCount}
+              voidedValue={ledgerVoidedValue}
+              loading={ledgerLoading}
+            />
+          </OpPanel>
+        </div>
+      )}
+
+      <div id="report-schedules" className="scroll-mt-24">
+        <ReportSchedulesPanel />
+      </div>
+        </>
+      ) : (
+        <Suspense
+          fallback={
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3" aria-busy="true">
+              <SkeletonCard variant="chart" className="lg:col-span-2" height={320} />
+              <SkeletonCard variant="chart" height={320} />
+            </div>
+          }
+        >
+          {view === "employees" ? <EmployeeReportsPage /> : <DailySummaryPage />}
+        </Suspense>
       )}
     </div>
   );

@@ -103,9 +103,8 @@ export const currencyLabelForLanguage = (language?: string): string =>
 /**
  * Salary/commission in the active language.
  *
- * `formatCurrency` always prints the Arabic currency label and two decimals;
- * that is correct for receipts, but in the English roster it produced
- * "7,000.00 ج.م". This keeps the amount and the label on the same language.
+ * `formatCurrency` keeps the Arabic currency label; this helper keeps the
+ * amount and the label on the same language as the roster.
  */
 export const formatEmployeeMoney = (
   value: unknown,
@@ -116,7 +115,7 @@ export const formatEmployeeMoney = (
   const safe = Number.isFinite(num) ? num : 0;
   const formatted = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 0,
   }).format(safe);
   return `${formatted} ${currencyLabelForLanguage(language)}`;
 };

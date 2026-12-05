@@ -17,6 +17,7 @@ def normalize_payment_method(value: str | None) -> str:
         "card": "bank_card",
         "wallet": "vodafone_cash",
         "transfer": "instapay",
+        "mada": "bank_card",
     }
     payment_method = aliases.get(payment_method, payment_method)
     if payment_method not in EGYPT_PAYMENT_METHODS:

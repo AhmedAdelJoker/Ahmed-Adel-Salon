@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { cn } from "@/lib/core/utils";
 
 const SRC = join(__dirname, "..");
 const STYLES_DIR = join(SRC, "styles");
@@ -113,6 +114,22 @@ function isTestFile(rel: string): boolean {
 }
 
 describe("design tokens", () => {
+  it("uses the semantic action color for primary buttons", () => {
+    const button = readFileSync(join(SRC, "components/ui/button.tsx"), "utf-8");
+    expect(button).toContain(
+      "bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary-strong",
+    );
+  });
+
+  it("keeps semantic foreground colors when merging custom type sizes", () => {
+    expect(cn("bg-accent text-primary-foreground text-label-sm font-bold")).toBe(
+      "bg-accent text-primary-foreground text-label-sm font-bold",
+    );
+    expect(cn("text-sm text-primary-foreground text-label-sm")).toBe(
+      "text-primary-foreground text-label-sm",
+    );
+  });
+
   it("ships the v2 token layer as separate stylesheets", () => {
     // Guards the aggregator contract: index.css must stay a thin entry point,
     // and the ramp/semantic/legacy layers must remain individually addressable.

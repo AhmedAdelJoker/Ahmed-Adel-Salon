@@ -17,6 +17,7 @@ from decimal import Decimal
 import pytest
 
 import app.services.runtime_settings_service as runtime_settings_service
+from app.services.financial_policy import get_financial_policy, save_financial_policy
 from app.core.clock import salon_now, utc_now_naive
 from app.core.working_hours import DAY_KEYS, day_key
 from app.models.business_settings import BusinessSettings
@@ -35,12 +36,15 @@ def _isolated_runtime_settings(tmp_path, monkeypatch):
     )
 
 
-def _set_lock_hours(value):
-    runtime_settings_service.update_runtime_settings(
-        "financial_rules",
-        {"autoLockShiftHours": value},
-        {"autoLockShiftHours": 24},
-    )
+def _set_rules(db, **values):
+    policy = get_financial_policy(db)
+    policy.update(values)
+    save_financial_policy(db, policy)
+    db.commit()
+
+
+def _set_lock_hours(db, value):
+    _set_rules(db, autoLockShiftHours=value)
 
 
 def _settings_row(db, *, working_hours=None):
@@ -105,7 +109,7 @@ def _shift(db, user, *, opened_hours_ago):
 def test_lock_hours_zero_hides_old_behaviour_without_working_hours(db_session):
     """No working hours + no lock rule → the pre-existing no-op."""
     _settings_row(db_session, working_hours=None)
-    _set_lock_hours(0)
+    _set_lock_hours(db_session, 0)
     user = make_user(db_session, username="autolock_cashier", role="cashier")
     shift = _shift(db_session, user, opened_hours_ago=5)
 
@@ -118,7 +122,7 @@ def test_lock_hours_zero_hides_old_behaviour_without_working_hours(db_session):
 def test_over_aged_shift_closes_even_without_working_hours(db_session):
     """The whole point: a forgotten shift outlives the net and gets sealed."""
     _settings_row(db_session, working_hours=None)
-    _set_lock_hours(4)
+    _set_lock_hours(db_session, 4)
     user = make_user(db_session, username="autolock_cashier", role="cashier")
     shift = _shift(db_session, user, opened_hours_ago=5)
 
@@ -127,13 +131,14 @@ def test_over_aged_shift_closes_even_without_working_hours(db_session):
     assert closed == 1
     row = db_session.get(PosShift, shift.id)
     assert row.status == "closed"
+    assert row.actual_closing_cash is None
     assert "احترازي" in (row.closing_note or "")
     assert "4 ساعة" in (row.closing_note or "")
 
 
 def test_active_window_keeps_a_young_shift_open(db_session):
     _open_hours(db_session)
-    _set_lock_hours(24)
+    _set_lock_hours(db_session, 24)
     user = make_user(db_session, username="autolock_cashier", role="cashier")
     shift = _shift(db_session, user, opened_hours_ago=1)
 
@@ -146,7 +151,7 @@ def test_active_window_keeps_a_young_shift_open(db_session):
 def test_active_window_closes_a_forgotten_shift(db_session):
     """Even mid-window, a shift past the lock limit is sealed with the note."""
     _open_hours(db_session)
-    _set_lock_hours(24)
+    _set_lock_hours(db_session, 24)
     user = make_user(db_session, username="autolock_cashier", role="cashier")
     shift = _shift(db_session, user, opened_hours_ago=25)
 
@@ -161,7 +166,7 @@ def test_active_window_closes_a_forgotten_shift(db_session):
 def test_outside_window_grace_close_unchanged(db_session):
     """End-of-hours close keeps its wording and grace semantics."""
     _closed_hours(db_session)
-    _set_lock_hours(0)
+    _set_lock_hours(db_session, 0)
     user = make_user(db_session, username="autolock_cashier", role="cashier")
     shift = _shift(db_session, user, opened_hours_ago=3)
 
@@ -170,6 +175,7 @@ def test_outside_window_grace_close_unchanged(db_session):
     assert closed == 1
     row = db_session.get(PosShift, shift.id)
     assert row.status == "closed"
+    assert row.actual_closing_cash is None
     assert "نهاية ساعات العمل" in (row.closing_note or "")
 
 
@@ -177,12 +183,8 @@ def test_master_toggle_disabled_stops_every_auto_close(db_session):
     """enableAutoShiftClose OFF means the scheduler never closes a shift —
     neither at end of hours nor through the over-age net."""
     _closed_hours(db_session)
-    _set_lock_hours(4)
-    runtime_settings_service.update_runtime_settings(
-        "financial_rules",
-        {"enableAutoShiftClose": False},
-        {"enableAutoShiftClose": True, "autoLockShiftHours": 24},
-    )
+    _set_lock_hours(db_session, 4)
+    _set_rules(db_session, enableAutoShiftClose=False)
     user = make_user(db_session, username="autolock_cashier", role="cashier")
     shift = _shift(db_session, user, opened_hours_ago=30)
 
@@ -196,11 +198,7 @@ def test_master_toggle_tolerates_a_hand_edited_string_value(db_session):
     """A runtime file edited by hand may hold "false" as a string — the
     master switch must still read it as off, not truthy."""
     _closed_hours(db_session)
-    runtime_settings_service.update_runtime_settings(
-        "financial_rules",
-        {"enableAutoShiftClose": "false"},
-        {"enableAutoShiftClose": True},
-    )
+    _set_rules(db_session, enableAutoShiftClose="false")
     user = make_user(db_session, username="autolock_cashier", role="cashier")
     shift = _shift(db_session, user, opened_hours_ago=30)
 
@@ -222,7 +220,7 @@ def test_auto_close_stamps_the_utc_wall_not_the_salon_wall(db_session):
     from app.core.clock import utc_to_salon_naive
 
     _settings_row(db_session, working_hours=None)
-    _set_lock_hours(4)
+    _set_lock_hours(db_session, 4)
     user = make_user(db_session, username="autolock_cashier", role="cashier")
     shift = _shift(db_session, user, opened_hours_ago=5)
 

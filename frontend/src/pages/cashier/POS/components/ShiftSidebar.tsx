@@ -878,8 +878,8 @@ const ShiftSidebar = () => {
                         {variance === 0
                           ? t("shift_sidebar.variance_exact")
                           : variance > 0
-                            ? t("shift_sidebar.variance_over", { amount: variance })
-                            : t("shift_sidebar.variance_short", { amount: variance })}
+                            ? t("shift_sidebar.variance_over", { amount: formatCurrency(variance) })
+                            : t("shift_sidebar.variance_short", { amount: formatCurrency(variance) })}
                       </p>
                     </div>
                     <Button

@@ -1,6 +1,30 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 import { currencyLabel, getCurrency } from "@/lib/core/currency";
+
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      "font-size": [
+        "text-display-2xl",
+        "text-display-xl",
+        "text-display-lg",
+        "text-display-md",
+        "text-display-sm",
+        "text-title-lg",
+        "text-title-md",
+        "text-title-sm",
+        "text-body-lg",
+        "text-body-md",
+        "text-body-sm",
+        "text-body-xs",
+        "text-label-lg",
+        "text-label-md",
+        "text-label-sm",
+      ],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
@@ -28,8 +52,8 @@ export function toArray<T>(value: unknown): T[] {
  * We deliberately do NOT use `style: "currency"` because browsers
  * emit weird bidi markers (?) and reorder the symbol in a way that
  * breaks visual alignment in RTL layouts. Instead we format the
- * number with `ar-EG-u-nu-latn` (Latin digits) and append a fixed
- * Arabic currency label. This guarantees:
+ * number with `en-US` (Latin digits) and append the configured
+ * currency label. This guarantees:
  *   - no stray bidi characters inside the value cell
  *   - symbol is always in the SAME position relative to the number
  *   - safe to use inside flex / grid / dir="rtl" containers
@@ -43,24 +67,20 @@ export function toArray<T>(value: unknown): T[] {
  */
 export function formatCurrency(
   value: unknown,
-  _locale = "ar-EG-u-nu-latn",
   currencyCode?: string,
 ): string {
   const num = safeNumber(value, 0);
+  // Display-only rounding; stored amounts and calculations keep full precision.
   const formatted = new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   }).format(Math.abs(num));
   const sign = num < 0 ? "-" : "";
   const label = currencyLabel(currencyCode ?? getCurrency());
   return `${sign}${formatted} ${label}`;
 }
 
-export function formatNumber(
-  value: unknown,
-  _locale = "ar-EG-u-nu-latn",
-): string {
-  void _locale;
+export function formatNumber(value: unknown): string {
   return new Intl.NumberFormat("en-US").format(safeNumber(value, 0));
 }
 

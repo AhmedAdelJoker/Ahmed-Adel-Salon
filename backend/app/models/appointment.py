@@ -10,6 +10,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    CheckConstraint,
     text,
 )
 from sqlalchemy.sql import func
@@ -38,6 +39,32 @@ class Appointment(Base):
         # express "these two intervals overlap", which needs an exclusion
         # constraint with a gist index; the overlap case stays with the
         # scheduler plus the row lock taken before it.
+        # Canonical status vocabulary (migration b9f1d5e6b7c2): the values in
+        # `app.core.booking_enums.AppointmentStatus` plus `no_show`, which
+        # `app.core.booking_status.RELEASED_BOOKING_STATUSES` and the partial
+        # unique index below treat as a stored terminal status. Synonyms such
+        # as `in-service` / `ready_for_pos` / `paid` are backfilled to these
+        # values by the migration and rejected here from then on.
+        CheckConstraint(
+            "status IN ('pending', 'confirmed', 'waiting', 'in_progress', "
+            "'completed', 'ready_for_payment', 'done', 'cancelled', "
+            "'auto_cancelled', 'no_show')",
+            name="ck_appointments_status",
+        ),
+        # Day view / auto-cancel sweep and per-customer history. Created by
+        # migration c4d7e9f1a3b5 on migrated databases; declared here for
+        # `create_all` parity.
+        Index(
+            "ix_appointments_date_status_barber",
+            "appointment_date",
+            "status",
+            "barber_id",
+        ),
+        Index(
+            "ix_appointments_customer_date",
+            "customer_id",
+            "appointment_date",
+        ),
         Index(
             "uq_appointments_barber_slot",
             "barber_id",

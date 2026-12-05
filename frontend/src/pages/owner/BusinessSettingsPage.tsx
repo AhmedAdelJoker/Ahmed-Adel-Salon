@@ -24,10 +24,11 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { PremiumCard, PageHeader } from "@/components/shared/PremiumUI";
 import { Badge } from "@/components/ui/badge";
+import SecondarySwitcher from "@/components/shared/SecondarySwitcher";
 import { AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
 
-export default function BusinessSettingsPage({ hideHeader = false }: { hideHeader?: boolean }) {
+export default function BusinessSettingsPage({ hideHeader = false, businessSettings, onDirtyChange }: { hideHeader?: boolean; businessSettings?: unknown; onDirtyChange?: (dirty: boolean) => void }) {
   const { t, i18n } = useTranslation("owner");
   const [form, setForm] = useState({
     salon_name: "",
@@ -200,6 +201,15 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
 
   const loadSettings = useCallback(
     async (options: { silent?: boolean } = {}) => {
+      if (businessSettings) {
+        syncSettingsState(businessSettings);
+        setLoading(false);
+        return;
+      }
+      if (hideHeader && businessSettings == null) {
+        setLoading(true);
+        return;
+      }
       if (!options.silent) setLoading(true);
       try {
         const data = await businessSettingsService.get();
@@ -210,7 +220,7 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
         if (!options.silent) setLoading(false);
       }
     },
-    [syncSettingsState],
+    [syncSettingsState, businessSettings],
   );
 
   useEffect(() => {
@@ -275,7 +285,7 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
               */}
               <Button
                 variant="outline"
-                onClick={() => window.open(finalPublicSiteUrl, "_blank", "noopener")}
+                onClick={() => window.open(finalPublicSiteUrl, "_blank", "noopener,noreferrer")}
                 className="h-11 rounded-xl px-5 text-[11px] font-black"
               >
                 <ExternalLink size={14} className="ms-2" /> {t("businessSettings.viewSite")}
@@ -285,27 +295,19 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
         />
       )}
 
-      <div className="flex gap-2 p-1.5 bg-sunken rounded-2xl border border-line w-fit">
-        {MAIN_TABS.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveMainTab(tab.id)}
-            className={`flex items-center gap-2 px-6 py-3 rounded-xl text-[10px] font-black transition-all ${
-              activeMainTab === tab.id
-                ? "bg-raised text-accent shadow-sm border border-line"
-                : "text-content-secondary hover:text-content"
-            }`}
-          >
-            <tab.icon size={14} />
-            {t(tab.key)}
-          </button>
-        ))}
-      </div>
+      <SecondarySwitcher
+        tabs={MAIN_TABS.map((tab) => ({ id: tab.id, label: t(tab.key), icon: tab.icon }))}
+        value={activeMainTab}
+        onChange={setActiveMainTab}
+        label={t("businessSettings.title")}
+        className="w-fit"
+      />
 
       <AnimatePresence>
         {activeMainTab === "website" && (
           <motion.div
             key="website"
+            id="website-main-panel-website"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -314,6 +316,7 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
               embedded
               onSaved={() => setPreviewVersion((v) => v + 1)}
               onChangeDraft={setContentDraft}
+              onDirtyChange={onDirtyChange}
             />
           </motion.div>
         )}
@@ -321,6 +324,7 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
         {activeMainTab === "share" && (
           <motion.div
             key="share"
+            id="website-main-panel-share"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -331,8 +335,10 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
               url={finalPublicSiteUrl}
               qrCode={publicSiteQr}
               onCopy={() => {
-                navigator.clipboard.writeText(finalPublicSiteUrl);
-                toast.success(t("businessSettings.copied"));
+                void navigator.clipboard
+                  .writeText(finalPublicSiteUrl)
+                  .then(() => toast.success(t("businessSettings.copied")))
+                  .catch(() => toast.error(t("settings.copyFailed")));
               }}
             />
             <PublicLinkCard
@@ -340,8 +346,10 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
               url={finalPublicBookingUrl}
               qrCode={publicBookingQr}
               onCopy={() => {
-                navigator.clipboard.writeText(finalPublicBookingUrl);
-                toast.success(t("businessSettings.copied"));
+                void navigator.clipboard
+                  .writeText(finalPublicBookingUrl)
+                  .then(() => toast.success(t("businessSettings.copied")))
+                  .catch(() => toast.error(t("settings.copyFailed")));
               }}
             />
 
@@ -352,8 +360,10 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
               <div className="flex flex-col md:flex-row gap-4 items-center">
                 <input
                   type="text"
+                  name="public_site_base_url"
                   value={publicSiteBaseUrl}
                   onChange={(e) => setPublicSiteBaseUrl(e.target.value)}
+                  aria-label={t("businessSettings.domainTitle")}
                   className="flex-1 h-12 rounded-xl bg-sunken border border-line px-4 font-mono text-xs outline-none focus:border-accent"
                   dir="ltr"
                 />
@@ -383,44 +393,33 @@ export default function BusinessSettingsPage({ hideHeader = false }: { hideHeade
         {activeMainTab === "preview" && (
           <motion.div
             key="preview"
+            id="website-main-panel-preview"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             className="space-y-4"
           >
             <div className="flex justify-between items-center bg-raised p-4 rounded-2xl border border-line">
-              <div className="flex gap-2">
-                <Button
-                  variant={previewTarget === "site" ? "primary" : "outline"}
-                  size="sm"
-                  onClick={() => setPreviewTarget("site")}
-                >
-                  {t("businessSettings.site")}
-                </Button>
-                <Button
-                  variant={previewTarget === "booking" ? "primary" : "outline"}
-                  size="sm"
-                  onClick={() => setPreviewTarget("booking")}
-                >
-                  {t("businessSettings.booking")}
-                </Button>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant={previewDevice === "desktop" ? "primary" : "outline"}
-                  size="sm"
-                  onClick={() => setPreviewDevice("desktop")}
-                >
-                  <Monitor size={14} />
-                </Button>
-                <Button
-                  variant={previewDevice === "mobile" ? "primary" : "outline"}
-                  size="sm"
-                  onClick={() => setPreviewDevice("mobile")}
-                >
-                  <Smartphone size={14} />
-                </Button>
-              </div>
+              <SecondarySwitcher
+                tabs={[
+                  { id: "site", label: t("businessSettings.site") },
+                  { id: "booking", label: t("businessSettings.booking") },
+                ]}
+                value={previewTarget}
+                onChange={setPreviewTarget}
+                label={t("businessSettings.tabPreview")}
+                className="border-none bg-transparent p-0"
+              />
+              <SecondarySwitcher
+                tabs={[
+                  { id: "desktop", label: t("businessSettings.desktop"), icon: Monitor },
+                  { id: "mobile", label: t("businessSettings.mobile"), icon: Smartphone },
+                ]}
+                value={previewDevice}
+                onChange={setPreviewDevice}
+                label={t("businessSettings.title")}
+                className="border-none bg-transparent p-0"
+              />
             </div>
             <div className="rounded-[2.5rem] border border-line bg-slate-950 p-4 min-h-[600px] flex justify-center overflow-hidden">
               <iframe
@@ -461,7 +460,7 @@ function PublicLinkCard({ title, url, qrCode, onCopy }: { title: string; url: st
 
       <div className="flex items-center gap-4 bg-sunken p-4 rounded-2xl border border-line">
         <div className="h-24 w-24 bg-white p-1 rounded-xl shrink-0">
-          <img src={qrCode} alt="QR" className="w-full h-full" />
+          <img src={qrCode} alt={t("businessSettings.qrAlt")} className="w-full h-full" />
         </div>
         <div className="space-y-2">
           <p className="text-xs font-bold text-content-secondary leading-relaxed">

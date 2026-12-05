@@ -1,5 +1,11 @@
+from datetime import datetime
 from decimal import Decimal
 
+from app.crud.core_business import create_cash_transaction, get_cash_balance
+from app.models.cash_transaction import CashTransaction
+from app.models.expense import Expense
+from app.models.inventory_log import InventoryLog
+from app.models.month_closure import MonthClosure
 from app.models.product import Product
 from tests.helpers import auth_headers, make_user
 
@@ -163,6 +169,61 @@ def test_update_product_keeps_archive_state_when_flags_are_omitted(
     assert body["name"] == "Renamed"
     assert body["is_archived"] is True
     assert body["is_active"] is False
+
+
+def test_closed_month_rejects_stock_purchase_without_inventory_mutation(
+    client, db_session, monkeypatch
+):
+    headers = _owner_headers(client, db_session)
+    product = _add_product(
+        db_session,
+        name="Closed Month Stock",
+        unit="piece",
+        quantity=Decimal("7"),
+        cost_price=Decimal("50"),
+        sell_price=Decimal("100"),
+        weight=Decimal("2"),
+        is_archived=True,
+        is_active=False,
+    )
+    create_cash_transaction(
+        db_session,
+        direction="in",
+        amount=1000,
+        transaction_type="opening_balance",
+    )
+    db_session.add(
+        MonthClosure(
+            year=2025,
+            month=1,
+            closed_at=datetime(2025, 2, 1),
+        )
+    )
+    db_session.commit()
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.products.salon_now",
+        lambda: datetime(2025, 1, 20, 12),
+    )
+    balance_before = get_cash_balance(db_session, "cash")
+
+    response = client.post(
+        f"/api/v1/products/{product.id}/add-stock",
+        json={"amount": 2, "create_expense": True, "purchase_price": 75},
+        headers=headers,
+    )
+
+    assert response.status_code == 400, response.text
+    assert "معتمد" in response.json()["detail"]
+    db_session.expire_all()
+    product = db_session.query(Product).filter_by(id=product.id).one()
+    assert product.quantity == Decimal("7")
+    assert product.cost_price == Decimal("50")
+    assert product.is_archived is True
+    assert product.is_active is False
+    assert db_session.query(InventoryLog).count() == 0
+    assert db_session.query(Expense).count() == 0
+    assert db_session.query(CashTransaction).count() == 1
+    assert get_cash_balance(db_session, "cash") == balance_before
 
 
 def test_product_export_honours_the_tab(client, db_session):

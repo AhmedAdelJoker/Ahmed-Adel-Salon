@@ -1,17 +1,20 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, or_
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 import logging
+import json
 
 from datetime import datetime, timedelta
+from collections import defaultdict
 from decimal import Decimal
 from typing import List, Optional
 
-from app.db.session import get_db
+from app.db.session import get_consistent_read_db, get_db
 from app.core.config import settings
 from app.api.deps import (
+    require_cashbox_approver,
     require_cashier_manager_owner,
     require_owner_or_manager,
     require_shift_operator,
@@ -19,12 +22,25 @@ from app.api.deps import (
 from app.models.user import User
 from app.models.pos_shift import PosShift
 from app.models.invoice import Invoice
+from app.models.invoice_item import InvoiceItem
+from app.models.employee import Employee
 from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest
 from app.models.discount_approval_request import DiscountApprovalRequest
 from app.models.expense import Expense
 from app.models.cash_transaction import CashTransaction
+from app.models.cash_settlement_audit import CashSettlementAudit
 from app.models.business_settings import BusinessSettings
 from app.schemas.pos_shift import (
+    ApproveSettlementPayload,
+    ApproveSettlementResult,
+    CashSettlementAuditRead,
+    CashSettlementArchiveDay,
+    CashSettlementArchiveRead,
+    CashSettlementDenomination,
+    CashSettlementExpense,
+    CashSettlementInvoice,
+    CashSettlementInvoiceItem,
+    CashSettlementMovement,
     CashSettlementRead,
     CashSettlementShiftRead,
     CashSettlementSummary,
@@ -38,12 +54,15 @@ from app.schemas.pos_shift import (
     SettleShiftResult,
 )
 from app.services.pos_shift_service import (
+    CASH_SETTLED_STATUSES,
     auto_close_expired_shifts,
     is_within_working_hours,
     next_closing_moment,
     shift_window_totals,
+    shift_window_totals_batch,
 )
 from app.services.activity_log_service import log_activity
+from app.services import report_cache
 from app.services.financial_policy import get_financial_policy
 from app.core.clock import (
     coerce_naive,
@@ -52,8 +71,12 @@ from app.core.clock import (
     salon_now,
     salon_timezone,
     utc_now_naive,
+    utc_to_salon_naive,
 )
 from app.core.security import verify_password
+from app.core.roles import is_role_allowed
+from app.core import limiter
+from app.core.rate_limit import client_identifier
 
 logger = logging.getLogger(__name__)
 
@@ -216,6 +239,7 @@ def open_shift(
 
     shift = PosShift(
         user_id=current_user.id,
+        opened_by_user_id=current_user.id,
         opening_cash=payload.opening_cash,
         opening_note=opening_note,
         status="open"
@@ -244,6 +268,7 @@ def open_shift(
             payment_method="cash",
             notes=f"رصيد افتتاحي وردية #{shift.id} - {current_user.full_name or current_user.username}",
             user_id=current_user.id,
+            shift_id=shift.id,
             reference_type="pos_shift",
             reference_id=shift.id,
             reference_no=f"SHIFT-{shift.id}",
@@ -276,6 +301,7 @@ def open_shift(
 def close_shift(
     shift_id: int,
     payload: PosShiftClose,
+    request: Request = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_shift_operator)
 ):
@@ -326,8 +352,15 @@ def close_shift(
     service_count = totals["service_count"]
     product_count = totals["product_count"]
 
-    actual_closing_cash = payload.counted_cash
-    expected_closing_cash = totals["expected_closing_cash"]
+    actual_closing_cash = payload.counted_cash.quantize(Decimal("0.01"))
+    expected_closing_cash = totals["expected_closing_cash"].quantize(Decimal("0.01"))
+    if payload.denominations_json is not None:
+        denom_total = _denominations_total(payload.denominations_json)
+        if denom_total is not None and abs(denom_total - actual_closing_cash) > Decimal("0.01"):
+            raise HTTPException(
+                status_code=400,
+                detail="مجموع الفئات النقدية لا يطابق النقدية المحصودة",
+            )
 
     # Owner-configured cash discrepancy policy (financial_rules.maxCashDiscrepancyWithoutNote):
     # beyond this variance the close must carry an explanatory note, and a
@@ -339,7 +372,8 @@ def close_shift(
             or 0
         )
     )
-    variance = actual_closing_cash - expected_closing_cash
+    variance = expected_closing_cash - actual_closing_cash
+    close_reviewer = None
     if discrepancy_limit > 0 and abs(variance) > discrepancy_limit:
         closing_note = str(payload.closing_note or "").strip()
         if not closing_note:
@@ -350,6 +384,25 @@ def close_shift(
         if str(current_user.role or "").lower() not in managed_roles:
             approver_username = str(payload.approver_username or "").strip()
             approver_password = str(payload.approver_password or "")
+            # Rate-limit the manager-password verification (approver +
+            # client IP, shared bucket with the invoice approver check)
+            # so a cashier cannot brute-force a manager's password to
+            # close a shift with an over-limit cash discrepancy.
+            if approver_username:
+                _client_ip = (
+                    client_identifier(request) if request is not None else "unknown"
+                )
+                _retry_after = limiter.hit(
+                    f"manager-verify:{approver_username.lower()}:{_client_ip}",
+                    max_requests=settings.LOGIN_RATE_LIMIT_MAX_ATTEMPTS,
+                    window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
+                )
+                if _retry_after is not None:
+                    raise HTTPException(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        detail="تم تجاوز عدد محاولات اعتماد المدير المسموح، حاول مرة أخرى بعد قليل",
+                        headers={"Retry-After": str(_retry_after)},
+                    )
             approver = (
                 db.query(User).filter(User.username == approver_username).first()
                 if approver_username
@@ -366,6 +419,7 @@ def close_shift(
                     status_code=403,
                     detail="إغلاق بفارق تجاوز الحد المسموح يتطلب اعتماد مدير بصلاحياته",
                 )
+            close_reviewer = approver
             log_activity(
                 db,
                 user_id=current_user.id,
@@ -378,6 +432,14 @@ def close_shift(
                 ),
                 commit=False,
             )
+
+    if (
+        close_reviewer is None
+        and discrepancy_limit > 0
+        and abs(variance) > discrepancy_limit
+        and str(current_user.role or "").lower() in managed_roles
+    ):
+        close_reviewer = current_user
 
     # Close atomically. Two cashiers on two terminals can both read
     # status == "open" and both compute totals; a conditional UPDATE means the
@@ -396,6 +458,15 @@ def close_shift(
                 PosShift.invoice_count: invoice_count,
                 PosShift.discount_total: discount_total,
                 PosShift.closing_note: payload.closing_note,
+                PosShift.close_reason: "manual",
+                PosShift.closed_by_user_id: current_user.id,
+                PosShift.denominations_json: payload.denominations_json,
+                PosShift.discrepancy_note: payload.discrepancy_note,
+                PosShift.manager_reviewed_by_user_id: close_reviewer.id if close_reviewer else None,
+                PosShift.manager_review_note: (
+                    payload.manager_review_note or payload.closing_note
+                    if close_reviewer else None
+                ),
             },
             synchronize_session=False,
         )
@@ -406,6 +477,16 @@ def close_shift(
             status_code=status.HTTP_409_CONFLICT,
             detail="تم إغلاق الوردية من جهاز آخر — حدّث الصفحة قبل الإغلاق مرة أخرى",
         )
+
+    _record_shift_settlement(
+        db,
+        shift=shift,
+        expected=expected_closing_cash,
+        counted=actual_closing_cash,
+        note=str(payload.closing_note or "").strip() or None,
+        actor=current_user,
+        occurred_at=closing_at,
+    )
 
     db.commit()
     db.refresh(shift)
@@ -502,7 +583,17 @@ def get_daily_summary(
             raise HTTPException(status_code=400, detail="صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD")
     else:
         target_date = salon_now().date()
-        
+
+    # Past days are effectively immutable between edits, and the archive
+    # view asks for up to 90 of them — cache finished days briefly. Today
+    # (live shifts) and future days are never cached.
+    _daily_cache_key = None
+    if target_date < salon_now().date():
+        _daily_cache_key = report_cache.make_key("daily-summary", target_date.isoformat())
+        _cached_summary = report_cache.get(_daily_cache_key)
+        if _cached_summary is not None:
+            return _cached_summary
+
     # The reported day is the salon's calendar day, but every column the window
     # is compared against holds UTC. `salon_day_bounds_utc` expresses the shop's
     # [00:00, 23:59:59] in the storage clock; building it with `combine`
@@ -589,6 +680,36 @@ def get_daily_summary(
         else:
             split_sales += amount
 
+    # One batched pass for every window this day needs — live totals for
+    # open shifts and the per-day slice of midnight-spanning closed ones —
+    # instead of three queries per shift through shift_window_totals.
+    _batch_windows = []
+    _batch_index_by_shift: dict[int, int] = {}
+    for _shift in shifts:
+        _opened = coerce_naive(_shift.opened_at) or start_of_day
+        if _shift.status == "open":
+            _batch_index_by_shift[_shift.id] = len(_batch_windows)
+            _batch_windows.append(
+                {"user_id": _shift.user_id, "start": _opened, "end": end_of_day, "shift_id": _shift.id}
+            )
+        else:
+            _closed_at = coerce_naive(_shift.closed_at)
+            if _opened.date() and _closed_at and _opened.date() != _closed_at.date():
+                _batch_index_by_shift[_shift.id] = len(_batch_windows)
+                _batch_windows.append(
+                    {
+                        "user_id": _shift.user_id,
+                        "start": max(_opened, start_of_day) if _opened else start_of_day,
+                        "end": min(_closed_at, end_of_day) if _closed_at else end_of_day,
+                        "shift_id": _shift.id,
+                    }
+                )
+    _batch_totals = shift_window_totals_batch(db, _batch_windows) if _batch_windows else []
+
+    def _totals_for(shift_id: int):
+        idx = _batch_index_by_shift.get(shift_id)
+        return _batch_totals[idx] if idx is not None else None
+
     shift_items = []
     attributed_sales = Decimal("0")
     open_shift_count = 0
@@ -599,7 +720,7 @@ def get_daily_summary(
             # Live sales for open shifts, attributed via the shift/invoice link
             # (Invoice.shift_id) with a (user, window) fallback for rows that
             # predate the link. Same arithmetic the close will stamp.
-            totals = shift_window_totals(
+            totals = _totals_for(shift.id) or shift_window_totals(
                 db,
                 user_id=shift.user_id,
                 start=opened,
@@ -627,7 +748,7 @@ def get_daily_summary(
         if shift.status != "open" and spans_midnight:
             window_start = max(opened, start_of_day) if opened else start_of_day
             window_end = min(_closed, end_of_day) if _closed else end_of_day
-            per_day = shift_window_totals(
+            per_day = _totals_for(shift.id) or shift_window_totals(
                 db,
                 user_id=shift.user_id,
                 start=window_start,
@@ -742,6 +863,10 @@ def get_daily_summary(
             CashTransaction.is_voided == False,  # noqa: E712
             CashTransaction.transaction_date >= start_of_day,
             CashTransaction.transaction_date <= end_of_day,
+            func.coalesce(
+                func.nullif(func.lower(func.trim(CashTransaction.payment_method)), ""),
+                "cash",
+            ) == "cash",
         )
         .group_by(CashTransaction.direction)
         .all()
@@ -752,7 +877,7 @@ def get_daily_summary(
             cash_out_total += Decimal(str(amount or 0))
     net_cash_flow = cash_in_total - cash_out_total
 
-    return DailySummaryResponse(
+    result = DailySummaryResponse(
         date=target_date,
         shifts=shift_items,
         expenses=expenses,
@@ -790,6 +915,9 @@ def get_daily_summary(
             net_cash_flow=net_cash_flow,
         ),
     )
+    if _daily_cache_key is not None:
+        report_cache.set(_daily_cache_key, result, ttl_seconds=120)
+    return result
 
 @router.get("/daily-summary-archive", response_model=list[DailySummaryResponse])
 def get_daily_summary_archive(
@@ -856,10 +984,188 @@ def get_daily_summary_archive(
     return results
 
 
+def _settlement_audit_read(audit: CashSettlementAudit) -> CashSettlementAuditRead:
+    actor = audit.created_by
+    return CashSettlementAuditRead(
+        action=audit.action,
+        expected_closing_cash=audit.expected_closing_cash,
+        actual_closing_cash=audit.actual_closing_cash,
+        variance=audit.variance,
+        note=audit.note,
+        correction_transaction_id=audit.correction_transaction_id,
+        created_at=audit.created_at,
+        created_by_user_id=audit.created_by_user_id,
+        created_by_name=actor.full_name if actor else None,
+        created_by_username=actor.username if actor else None,
+    )
+
+
+def _can_manage_settlement(user: User) -> bool:
+    return is_role_allowed(user.role, "admin", "owner", "manager")
+
+
+def _person_name(user: User | None) -> str | None:
+    if user is None:
+        return None
+    return user.full_name or user.username
+
+
+def _legacy_shift_id(
+    *,
+    timestamp: datetime | None,
+    creator_id: int | None,
+    shifts: list[PosShift],
+) -> int | None:
+    if timestamp is None or creator_id is None:
+        return None
+    stamp = coerce_naive(timestamp)
+    candidates = [
+        shift.id
+        for shift in shifts
+        if shift.user_id == creator_id
+        and stamp >= (coerce_naive(shift.opened_at) - timedelta(seconds=1))
+        and stamp <= (coerce_naive(shift.closed_at) + timedelta(seconds=1))
+    ]
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _denomination_reads(value: str | None) -> list[CashSettlementDenomination]:
+    if not value:
+        return []
+    try:
+        counts = json.loads(value)
+    except (TypeError, json.JSONDecodeError):
+        return []
+    if not isinstance(counts, dict):
+        return []
+
+    rows: list[CashSettlementDenomination] = []
+    for raw_denomination, count in counts.items():
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            continue
+        try:
+            denomination = Decimal(str(raw_denomination))
+        except Exception:
+            continue
+        if not denomination.is_finite() or denomination <= 0:
+            continue
+        if denomination != denomination.quantize(Decimal("0.01")):
+            continue
+        rows.append(
+            CashSettlementDenomination(
+                denomination=denomination.quantize(Decimal("0.01")),
+                count=count,
+                total=(denomination * count).quantize(Decimal("0.01")),
+            )
+        )
+    return sorted(rows, key=lambda row: row.denomination, reverse=True)
+
+
+def _denominations_total(value: str | None) -> Decimal | None:
+    rows = _denomination_reads(value)
+    if not value or not value.strip():
+        return None
+    if not rows:
+        # Non-empty but unparsable/invalid after normalization should not be treated as zero.
+        return Decimal("0.00")
+    return sum((row.total for row in rows), Decimal("0.00")).quantize(Decimal("0.01"))
+
+
+def _settlement_expense_read(expense: Expense) -> CashSettlementExpense:
+    return CashSettlementExpense(
+        id=expense.id,
+        title=expense.title or expense.description,
+        category=expense.category,
+        amount=Decimal(str(expense.amount or 0)),
+        payment_method=expense.payment_method,
+        status=expense.status,
+        business_date=expense.business_date,
+        created_at=expense.created_at,
+        recipient_name=expense.recipient_name,
+        cash_transaction_id=expense.cash_transaction_id,
+        created_by_name=_person_name(expense.created_by_user),
+    )
+
+
+def _record_shift_settlement(
+    db: Session,
+    *,
+    shift: PosShift,
+    expected: Decimal,
+    counted: Decimal,
+    note: str | None,
+    actor: User,
+    occurred_at: datetime,
+) -> tuple[CashSettlementAudit, Decimal]:
+    """Persist the count, its immutable audit and any cash correction atomically."""
+    from app.crud.core_business import apply_cashbox_delta, generate_cash_transaction_no
+
+    counted = counted.quantize(Decimal("0.01"))
+    expected = expected.quantize(Decimal("0.01"))
+    variance = expected - counted
+    correction_id: int | None = None
+    if abs(variance) > Decimal("0.01"):
+        correction_direction = "in" if variance < 0 else "out"
+        # Phase 0: the correction used to be hand-built here, bypassing
+        # create_cash_transaction entirely — no balance_after (NULL) and
+        # a backdated row, which silently broke the balance chain for
+        # every movement after it. It now goes through the same locked
+        # vault delta as every other movement. No overdraft refusal: a
+        # shortage is recorded reality, the count already happened.
+        balance_after = apply_cashbox_delta(
+            db, "cash", correction_direction, abs(variance)
+        )
+        correction = CashTransaction(
+            transaction_no=generate_cash_transaction_no(),
+            direction=correction_direction,
+            type="settlement_correction",
+            amount=abs(variance),
+            balance_after=balance_after,
+            payment_method="cash",
+            notes=note or f"تسوية وردية #{shift.id}: {'فائض' if variance < 0 else 'عجز'}",
+            user_id=actor.id,
+            created_by_user_id=actor.id,
+            shift_id=shift.id,
+            reference_type="pos_shift",
+            reference_id=shift.id,
+            reference_no=f"SETTLE-{shift.id}",
+            transaction_date=coerce_naive(occurred_at),
+        )
+        db.add(correction)
+        db.flush()
+        correction_id = correction.id
+
+    audit = CashSettlementAudit(
+        shift_id=shift.id,
+        action="settled",
+        expected_closing_cash=expected,
+        actual_closing_cash=counted,
+        variance=variance,
+        note=note,
+        correction_transaction_id=correction_id,
+        created_by_user_id=actor.id,
+    )
+    db.add(audit)
+    db.flush()
+    log_activity(
+        db,
+        user_id=actor.id,
+        action="cash_settlement_recorded",
+        entity_type="pos_shift",
+        entity_id=str(shift.id),
+        description=(
+            f"تسوية وردية #{shift.id}: المتوقع {expected}، "
+            f"المحصود {counted}، الفارق {variance}"
+        ),
+        commit=False,
+    )
+    return audit, variance
+
+
 @router.get("/cash-settlement", response_model=CashSettlementRead)
 def get_cash_settlement(
     date_str: Optional[str] = None,  # YYYY-MM-DD
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_consistent_read_db),
     current_user: User = Depends(require_owner_or_manager),
 ):
     """Drawer reconciliation for one salon day.
@@ -881,7 +1187,12 @@ def get_cash_settlement(
 
     shifts = (
         db.query(PosShift)
-        .options(joinedload(PosShift.user))
+        .options(
+            joinedload(PosShift.user),
+            joinedload(PosShift.opened_by),
+            joinedload(PosShift.closed_by),
+            joinedload(PosShift.manager_reviewed_by),
+        )
         .filter(
             PosShift.closed_at >= start_of_day,
             PosShift.closed_at <= end_of_day,
@@ -889,6 +1200,187 @@ def get_cash_settlement(
         .order_by(PosShift.opened_at)
         .all()
     )
+
+    can_manage = _can_manage_settlement(current_user)
+    if not shifts:
+        return CashSettlementRead(
+            date=target_date,
+            shifts=[],
+            summary=CashSettlementSummary(),
+            can_settle=can_manage,
+            can_approve=can_manage,
+        )
+
+    shift_ids = [shift.id for shift in shifts]
+    audit_rows = (
+        db.query(CashSettlementAudit)
+        .options(joinedload(CashSettlementAudit.created_by))
+        .filter(CashSettlementAudit.shift_id.in_(shift_ids))
+        .order_by(CashSettlementAudit.created_at, CashSettlementAudit.id)
+        .all()
+    )
+    audits_by_shift: dict[int, dict[str, CashSettlementAudit]] = defaultdict(dict)
+    for audit in audit_rows:
+        audits_by_shift[audit.shift_id][audit.action] = audit
+
+    range_start = min(
+        coerce_naive(shift.opened_at) for shift in shifts
+    ) - timedelta(seconds=1)
+    range_end = max(
+        coerce_naive(shift.closed_at) for shift in shifts
+    ) + timedelta(seconds=1)
+
+    invoice_rows = (
+        db.query(Invoice)
+        .options(joinedload(Invoice.created_by_user))
+        .filter(
+            Invoice.is_draft == False,  # noqa: E712
+            Invoice.is_closed == False,  # noqa: E712
+            or_(
+                Invoice.shift_id.in_(shift_ids),
+                and_(
+                    Invoice.shift_id.is_(None),
+                    Invoice.created_at >= range_start,
+                    Invoice.created_at <= range_end,
+                ),
+            ),
+        )
+        .order_by(Invoice.created_at, Invoice.id)
+        .all()
+    )
+    invoice_shift_by_id: dict[int, int] = {}
+    invoices_by_shift: dict[int, list[Invoice]] = defaultdict(list)
+    for invoice in invoice_rows:
+        shift_id = invoice.shift_id or _legacy_shift_id(
+            timestamp=invoice.created_at,
+            creator_id=invoice.created_by_user_id,
+            shifts=shifts,
+        )
+        if shift_id in shift_ids:
+            invoice_shift_by_id[invoice.id] = shift_id
+            invoices_by_shift[shift_id].append(invoice)
+
+    expense_rows = (
+        db.query(Expense)
+        .options(joinedload(Expense.created_by_user))
+        .filter(
+            or_(
+                Expense.shift_id.in_(shift_ids),
+                and_(
+                    Expense.shift_id.is_(None),
+                    Expense.created_at >= range_start,
+                    Expense.created_at <= range_end,
+                ),
+            )
+        )
+        .order_by(Expense.created_at, Expense.id)
+        .all()
+    )
+    expense_shift_by_id: dict[int, int] = {}
+    expenses_by_shift: dict[int, list[Expense]] = defaultdict(list)
+    for expense in expense_rows:
+        shift_id = expense.shift_id or _legacy_shift_id(
+            timestamp=expense.created_at,
+            creator_id=expense.created_by_user_id,
+            shifts=shifts,
+        )
+        if shift_id in shift_ids:
+            expense_shift_by_id[expense.id] = shift_id
+            expenses_by_shift[shift_id].append(expense)
+
+    invoice_ids = list(invoice_shift_by_id)
+    items_by_invoice: dict[int, list[CashSettlementInvoiceItem]] = defaultdict(list)
+    if invoice_ids:
+        item_rows = (
+            db.query(InvoiceItem, Employee.full_name, Employee.display_name)
+            .outerjoin(Employee, Employee.id == InvoiceItem.employee_id)
+            .filter(InvoiceItem.invoice_id.in_(invoice_ids))
+            .order_by(InvoiceItem.invoice_id, InvoiceItem.id)
+            .all()
+        )
+        for item, employee_name, display_name in item_rows:
+            items_by_invoice[item.invoice_id].append(
+                CashSettlementInvoiceItem(
+                    name=item.service_name,
+                    item_type="product" if item.product_id else "service",
+                    quantity=item.quantity or 1,
+                    unit_price=Decimal(str(item.unit_price or 0)),
+                    total_price=Decimal(str(item.total_price or 0)),
+                    employee_name=employee_name or display_name,
+                )
+            )
+
+    movement_rows = (
+        db.query(PosShift.id.label("candidate_shift_id"), CashTransaction)
+        .join(
+            CashTransaction,
+            or_(
+                CashTransaction.shift_id == PosShift.id,
+                and_(
+                    CashTransaction.shift_id.is_(None),
+                    or_(
+                        and_(
+                            CashTransaction.transaction_date >= range_start,
+                            CashTransaction.transaction_date <= range_end,
+                        ),
+                        and_(
+                            CashTransaction.reference_type == "pos_shift",
+                            CashTransaction.reference_id == PosShift.id,
+                        ),
+                    ),
+                ),
+            ),
+        )
+        .options(
+            joinedload(CashTransaction.created_by_user),
+            joinedload(CashTransaction.user),
+        )
+        .filter(
+            PosShift.id.in_(shift_ids),
+            CashTransaction.is_voided == False,  # noqa: E712
+        )
+        .order_by(CashTransaction.transaction_date, CashTransaction.id)
+        .all()
+    )
+    movements_by_id: dict[int, CashTransaction] = {}
+    for _candidate_shift_id, movement in movement_rows:
+        movements_by_id[movement.id] = movement
+
+    movements_by_shift: dict[int, list[CashTransaction]] = defaultdict(list)
+    for movement in movements_by_id.values():
+        shift_id = movement.shift_id
+        if shift_id not in shift_ids and movement.reference_type == "pos_shift":
+            shift_id = movement.reference_id
+        if shift_id not in shift_ids and movement.reference_type == "invoice":
+            shift_id = invoice_shift_by_id.get(movement.reference_id)
+        if shift_id not in shift_ids and movement.reference_type == "expense":
+            shift_id = expense_shift_by_id.get(movement.reference_id)
+        if shift_id not in shift_ids:
+            stamp = coerce_naive(movement.transaction_date)
+            candidates = [
+                shift.id
+                for shift in shifts
+                if stamp is not None
+                and stamp >= (coerce_naive(shift.opened_at) - timedelta(seconds=1))
+                and stamp <= (coerce_naive(shift.closed_at) + timedelta(seconds=1))
+            ]
+            if len(candidates) == 1:
+                shift_id = candidates[0]
+            elif candidates:
+                actor_id = movement.created_by_user_id or movement.user_id
+                actor_matches = [
+                    candidate
+                    for candidate in candidates
+                    if next(
+                        shift.user_id == actor_id
+                        for shift in shifts
+                        if shift.id == candidate
+                    )
+                ]
+                if len(actor_matches) == 1:
+                    shift_id = actor_matches[0]
+        if shift_id in shift_ids:
+            movements_by_shift[shift_id].append(movement)
 
     shift_reads: list[CashSettlementShiftRead] = []
     total_expected = Decimal("0")
@@ -898,20 +1390,99 @@ def get_cash_settlement(
     settled_count = 0
     overage_count = 0
     shortage_count = 0
+    approved_count = 0
+    pending_approval_count = 0
+    legacy_settlement_count = 0
 
     for shift in shifts:
-        opened = coerce_naive(shift.opened_at) or start_of_day
-        closed = coerce_naive(shift.closed_at) or end_of_day
+        movements = sorted(
+            movements_by_shift.get(shift.id, []),
+            key=lambda movement: (
+                coerce_naive(movement.transaction_date) or datetime.min,
+                movement.id,
+            ),
+        )
+        shift_invoices = invoices_by_shift.get(shift.id, [])
+        shift_expenses = expenses_by_shift.get(shift.id, [])
+        settled_expenses = [
+            expense
+            for expense in shift_expenses
+            if expense.status in CASH_SETTLED_STATUSES
+        ]
+        pending_expenses = [
+            expense
+            for expense in shift_expenses
+            if (expense.status or "").strip().lower() in ("pending_audit", "pending")
+        ]
 
-        movements = (
-            db.query(CashTransaction)
-            .filter(
-                CashTransaction.is_voided == False,  # noqa: E712
-                CashTransaction.transaction_date >= opened,
-                CashTransaction.transaction_date <= closed,
+        invoice_reads: list[CashSettlementInvoice] = []
+        cash_sales = Decimal("0")
+        card_sales = Decimal("0")
+        split_sales = Decimal("0")
+        discount_total = Decimal("0")
+        service_count = 0
+        product_count = 0
+        for invoice in shift_invoices:
+            amount = Decimal(str(invoice.total_amount or 0))
+            discount_total += Decimal(str(invoice.discount_amount or 0))
+            method = str(invoice.payment_method or "cash").strip().lower()
+            if method == "cash":
+                cash_sales += amount
+            elif method == "card":
+                card_sales += amount
+            else:
+                split_sales += amount
+            items = items_by_invoice.get(invoice.id, [])
+            service_count += sum(
+                item.quantity
+                for item in items
+                if item.item_type == "service"
             )
-            .order_by(CashTransaction.transaction_date)
-            .all()
+            product_count += sum(
+                item.quantity
+                for item in items
+                if item.item_type == "product"
+            )
+            invoice_reads.append(
+                CashSettlementInvoice(
+                    id=invoice.id,
+                    invoice_no=invoice.invoice_no,
+                    created_at=invoice.created_at,
+                    payment_method=invoice.payment_method,
+                    subtotal_amount=Decimal(str(invoice.subtotal_amount or 0)),
+                    discount_amount=Decimal(str(invoice.discount_amount or 0)),
+                    tax_amount=Decimal(str(invoice.tax_amount or 0)),
+                    total_amount=amount,
+                    service_count=sum(
+                        item.quantity
+                        for item in items
+                        if item.item_type == "service"
+                    ),
+                    product_count=sum(
+                        item.quantity
+                        for item in items
+                        if item.item_type == "product"
+                    ),
+                    cashier_name=_person_name(invoice.created_by_user),
+                    items=items,
+                )
+            )
+
+        total_expenses = sum(
+            (Decimal(str(expense.amount or 0)) for expense in settled_expenses),
+            Decimal("0"),
+        )
+        cash_expenses = sum(
+            (
+                Decimal(str(expense.amount or 0))
+                for expense in settled_expenses
+                if str(expense.payment_method or "cash").strip().lower() == "cash"
+            ),
+            Decimal("0"),
+        )
+        pending_total = sum(
+            (Decimal(str(expense.amount or 0)) for expense in pending_expenses),
+            Decimal("0"),
         )
 
         cash_in = Decimal("0")
@@ -919,12 +1490,16 @@ def get_cash_settlement(
         movement_reads: list[CashSettlementMovement] = []
         for m in movements:
             amount = Decimal(str(m.amount or 0))
-            if m.direction == "in":
+            is_cash = str(m.payment_method or "cash").strip().lower() == "cash"
+            if is_cash and m.direction == "in":
                 cash_in += amount
-            elif m.direction == "out":
+            elif is_cash and m.direction == "out":
                 cash_out += amount
+            actor = m.created_by_user or m.user
             movement_reads.append(
                 CashSettlementMovement(
+                    id=m.id,
+                    transaction_no=m.transaction_no,
                     direction=m.direction,
                     type=m.type,
                     amount=amount,
@@ -934,12 +1509,35 @@ def get_cash_settlement(
                     reference_no=m.reference_no,
                     notes=m.notes,
                     transaction_date=m.transaction_date,
+                    balance_after=(
+                        Decimal(str(m.balance_after))
+                        if m.balance_after is not None
+                        else None
+                    ),
+                    shift_id=m.shift_id,
+                    created_by_user_id=m.created_by_user_id or m.user_id,
+                    created_by_name=_person_name(actor),
+                    created_by_username=actor.username if actor else None,
                 )
             )
 
-        expected = shift.expected_closing_cash or Decimal("0")
-        actual = shift.actual_closing_cash
+        expected = Decimal(str(shift.expected_closing_cash or 0))
+        actual = (
+            Decimal(str(shift.actual_closing_cash))
+            if shift.actual_closing_cash is not None
+            else None
+        )
         variance = (expected - actual) if actual is not None else None
+        shift_audits = audits_by_shift.get(shift.id, {})
+        settlement_audit = shift_audits.get("settled")
+        approval_audit = shift_audits.get("approved")
+        approval_status = (
+            "not_counted"
+            if actual is None
+            else "approved"
+            if approval_audit is not None
+            else "pending"
+        )
 
         if actual is None:
             status_word = "unsettled"
@@ -950,8 +1548,8 @@ def get_cash_settlement(
         else:
             status_word = "settled"
 
-        total_expected += expected
         if actual is not None:
+            total_expected += expected
             total_actual += actual
         total_in += cash_in
         total_out += cash_out
@@ -963,28 +1561,80 @@ def get_cash_settlement(
         elif variance is not None and variance < -Decimal("0.01"):
             overage_count += 1
 
+        if approval_status == "approved":
+            approved_count += 1
+        elif approval_status == "pending":
+            pending_approval_count += 1
+            if settlement_audit is None:
+                legacy_settlement_count += 1
+
         shift_reads.append(
             CashSettlementShiftRead(
                 id=shift.id,
                 status=shift.status,
-                user=DailySummaryUserRead(
-                    full_name=shift.user.full_name if shift.user else None,
-                    username=shift.user.username if shift.user else None,
+                user=(
+                    DailySummaryUserRead(
+                        full_name=shift.user.full_name,
+                        username=shift.user.username,
+                    )
+                    if shift.user
+                    else None
                 ),
                 opened_at=shift.opened_at,
                 closed_at=shift.closed_at,
-                opening_cash=shift.opening_cash or Decimal("0"),
+                opening_cash=Decimal(str(shift.opening_cash or 0)),
                 expected_closing_cash=expected,
                 actual_closing_cash=actual,
                 variance=variance,
-                total_sales=shift.total_sales or Decimal("0"),
-                invoice_count=shift.invoice_count or 0,
-                discount_total=shift.discount_total or Decimal("0"),
+                total_sales=(
+                    cash_sales + card_sales + split_sales
+                    if shift_invoices
+                    else Decimal(str(shift.total_sales or 0))
+                ),
+                invoice_count=(
+                    len(shift_invoices)
+                    if shift_invoices
+                    else shift.invoice_count or 0
+                ),
+                discount_total=(
+                    discount_total
+                    if shift_invoices
+                    else Decimal(str(shift.discount_total or 0))
+                ),
+                opening_note=shift.opening_note,
+                closing_note=shift.closing_note,
+                close_reason=shift.close_reason,
+                discrepancy_note=shift.discrepancy_note,
+                denominations=_denomination_reads(shift.denominations_json),
+                opened_by_user_id=shift.opened_by_user_id,
+                opened_by_name=_person_name(shift.opened_by),
+                closed_by_user_id=shift.closed_by_user_id,
+                closed_by_name=_person_name(shift.closed_by),
+                manager_reviewed_by_user_id=shift.manager_reviewed_by_user_id,
+                manager_reviewed_by_name=_person_name(shift.manager_reviewed_by),
+                manager_review_note=shift.manager_review_note,
+                cash_sales=cash_sales,
+                card_sales=card_sales,
+                split_sales=split_sales,
+                service_count=service_count,
+                product_count=product_count,
+                total_expenses=total_expenses,
+                cash_expenses=cash_expenses,
+                pending_expenses_total=pending_total,
+                pending_expenses_count=len(pending_expenses),
+                invoices=invoice_reads,
+                expenses=[_settlement_expense_read(expense) for expense in settled_expenses],
+                pending_expenses=[
+                    _settlement_expense_read(expense) for expense in pending_expenses
+                ],
                 cash_in_total=cash_in,
                 cash_out_total=cash_out,
                 net_cash_flow=cash_in - cash_out,
                 movements=movement_reads,
                 is_settled=(actual is not None and abs((variance or Decimal("0"))) <= Decimal("0.01")),
+                settlement_audit=_settlement_audit_read(settlement_audit) if settlement_audit else None,
+                approval_audit=_settlement_audit_read(approval_audit) if approval_audit else None,
+                approval_status=approval_status,
             )
         )
 
@@ -999,13 +1649,160 @@ def get_cash_settlement(
         settled_count=settled_count,
         overage_count=overage_count,
         shortage_count=shortage_count,
+        approved_count=approved_count,
+        pending_approval_count=pending_approval_count,
+        legacy_settlement_count=legacy_settlement_count,
     )
 
     return CashSettlementRead(
         date=target_date,
         shifts=shift_reads,
         summary=summary,
+        can_settle=can_manage,
+        can_approve=can_manage,
     )
+
+
+@router.get("/cash-settlement/archive", response_model=CashSettlementArchiveRead)
+def get_cash_settlement_archive(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    db: Session = Depends(get_consistent_read_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    """Per-day drawer-settlement status for an archive strip.
+
+    A light aggregation over closed shifts: counts, expected/actual totals and
+    the worst state of the day. It deliberately does not build the full
+    movement ledger per day (that stays one request when a day is opened).
+    The window is capped at 31 days so the archive cannot fan out.
+    """
+    today = salon_now().date()
+    try:
+        end = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else today
+        start = (
+            datetime.strptime(start_date, "%Y-%m-%d").date()
+            if start_date
+            else end - timedelta(days=30)
+        )
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD",
+        )
+    if start > end:
+        start, end = end, start
+    if (end - start).days + 1 > 31:
+        start = end - timedelta(days=30)
+
+    range_start, _ = salon_day_bounds_utc(start)
+    _, range_end = salon_day_bounds_utc(end)
+    shifts = (
+        db.query(PosShift)
+        .filter(
+            PosShift.closed_at >= range_start,
+            PosShift.closed_at <= range_end,
+        )
+        .all()
+    )
+
+    shift_ids = [shift.id for shift in shifts]
+    approved_ids: set[int] = set()
+    if shift_ids:
+        audits = (
+            db.query(CashSettlementAudit)
+            .filter(
+                CashSettlementAudit.shift_id.in_(shift_ids),
+                CashSettlementAudit.action == "approved",
+            )
+            .all()
+        )
+        approved_ids = {audit.shift_id for audit in audits}
+
+    buckets: dict[date, dict] = defaultdict(
+        lambda: {
+            "shift_count": 0,
+            "counted_count": 0,
+            "approved_count": 0,
+            "pending_approval_count": 0,
+            "shortage_count": 0,
+            "overage_count": 0,
+            "expected_total": Decimal("0"),
+            "actual_total": Decimal("0"),
+        }
+    )
+    for shift in shifts:
+        if shift.closed_at is None:
+            continue
+        local_day = utc_to_salon_naive(shift.closed_at).date()
+        bucket = buckets[local_day]
+        bucket["shift_count"] += 1
+        actual = (
+            Decimal(str(shift.actual_closing_cash))
+            if shift.actual_closing_cash is not None
+            else None
+        )
+        if actual is None:
+            continue
+        expected = Decimal(str(shift.expected_closing_cash or 0))
+        variance = expected - actual
+        bucket["counted_count"] += 1
+        bucket["expected_total"] += expected
+        bucket["actual_total"] += actual
+        if variance > Decimal("0.01"):
+            bucket["shortage_count"] += 1
+        elif variance < -Decimal("0.01"):
+            bucket["overage_count"] += 1
+        if shift.id in approved_ids:
+            bucket["approved_count"] += 1
+        else:
+            bucket["pending_approval_count"] += 1
+
+    days: list[CashSettlementArchiveDay] = []
+    cursor = end
+    while cursor >= start:
+        bucket = buckets.get(cursor)
+        if bucket is None:
+            days.append(CashSettlementArchiveDay(date=cursor))
+            cursor -= timedelta(days=1)
+            continue
+        shift_count = int(bucket["shift_count"])
+        counted_count = int(bucket["counted_count"])
+        approved_count = int(bucket["approved_count"])
+        if shift_count == 0:
+            status_word = "no_shifts"
+        elif counted_count == 0:
+            status_word = "unsettled"
+        elif bucket["shortage_count"]:
+            status_word = "shortage"
+        elif bucket["overage_count"]:
+            status_word = "overage"
+        elif approved_count >= counted_count:
+            status_word = "approved"
+        elif counted_count < shift_count:
+            status_word = "partial"
+        else:
+            status_word = "pending_approval"
+        expected_total = bucket["expected_total"]
+        actual_total = bucket["actual_total"]
+        days.append(
+            CashSettlementArchiveDay(
+                date=cursor,
+                shift_count=shift_count,
+                counted_count=counted_count,
+                approved_count=approved_count,
+                pending_approval_count=int(bucket["pending_approval_count"]),
+                shortage_count=int(bucket["shortage_count"]),
+                overage_count=int(bucket["overage_count"]),
+                expected_total=expected_total,
+                actual_total=actual_total,
+                variance_total=expected_total - actual_total,
+                status=status_word,
+            )
+        )
+        cursor -= timedelta(days=1)
+
+    return CashSettlementArchiveRead(start_date=start, end_date=end, days=days)
 
 
 @router.post("/{shift_id}/settle", response_model=SettleShiftResult)
@@ -1013,7 +1810,7 @@ def settle_shift(
     shift_id: int,
     payload: SettleShiftPayload,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_cashbox_approver),
 ):
     """Close the reconciliation loop for one shift: record the cash the
     cashier actually counted, and book a balancing correction movement when
@@ -1023,43 +1820,57 @@ def settle_shift(
     `settlement_correction` cash_transactions row so the box ledger stays
     reconcilable day over day.
     """
-    shift = db.query(PosShift).filter(PosShift.id == shift_id).first()
+    shift = db.query(PosShift).filter(PosShift.id == shift_id).with_for_update().first()
     if not shift:
         raise HTTPException(status_code=404, detail="الوردية غير موجودة")
     if shift.status != "closed":
         raise HTTPException(status_code=400, detail="لا يمكن تسوية وردية لم تُغلق بعد")
-
-    from app.crud.core_business import generate_cash_transaction_no
-
-    counted = payload.counted_cash
-    expected = shift.expected_closing_cash or Decimal("0")
-    previous_actual = shift.actual_closing_cash
-    shift.actual_closing_cash = counted
-    variance = expected - counted
-
-    correction_id: int | None = None
-    if abs(variance) > Decimal("0.01"):
-        correction = CashTransaction(
-            transaction_no=generate_cash_transaction_no(),
-            direction="in" if variance < 0 else "out",
-            type="settlement_correction",
-            amount=abs(variance),
-            payment_method="cash",
-            notes=(
-                payload.settlement_note
-                or f"تسوية وردية #{shift.id}: {'فائض' if variance < 0 else 'عجز'}"
-            ),
-            user_id=current_user.id,
-            created_by_user_id=current_user.id,
-            reference_type="pos_shift",
-            reference_id=shift.id,
-            reference_no=f"SETTLE-{shift.id}",
+    if shift.actual_closing_cash is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="تم تسجيل النقدية المحصودة لهذه الوردية من قبل",
         )
-        db.add(correction)
-        db.flush()
-        correction_id = correction.id
-
-    db.commit()
+    counted = payload.counted_cash.quantize(Decimal("0.01"))
+    expected = (shift.expected_closing_cash or Decimal("0")).quantize(Decimal("0.01"))
+    settlement_note = str(payload.settlement_note or "").strip() or None
+    if payload.denominations_json is not None:
+        denom_total = _denominations_total(payload.denominations_json)
+        if denom_total is not None and abs(denom_total - counted) > Decimal("0.01"):
+            raise HTTPException(
+                status_code=400,
+                detail="مجموع الفئات النقدية لا يطابق النقدية المحصودة",
+            )
+    shift.actual_closing_cash = counted
+    if payload.denominations_json is not None:
+        shift.denominations_json = payload.denominations_json
+    if payload.discrepancy_note is not None:
+        shift.discrepancy_note = payload.discrepancy_note
+    audit, variance = _record_shift_settlement(
+        db,
+        shift=shift,
+        expected=expected,
+        counted=counted,
+        note=settlement_note,
+        actor=current_user,
+        occurred_at=shift.closed_at or utc_now_naive(),
+    )
+    correction_id = audit.correction_transaction_id
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        persisted = (
+            db.query(PosShift.actual_closing_cash)
+            .filter(PosShift.id == shift.id)
+            .scalar()
+        )
+        if persisted is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="تم تسجيل النقدية المحصولة لهذه الوردية من قبل",
+            )
+        raise
+    db.refresh(audit)
     db.refresh(shift)
 
     return SettleShiftResult(
@@ -1069,6 +1880,86 @@ def settle_shift(
         variance=variance,
         correction_transaction_id=correction_id,
         is_settled=abs(variance) <= Decimal("0.01"),
+        settlement_audit=_settlement_audit_read(audit),
+        approval_status="pending",
+    )
+
+
+@router.post("/{shift_id}/settlement/approve", response_model=ApproveSettlementResult)
+def approve_cash_settlement(
+    shift_id: int,
+    payload: ApproveSettlementPayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashbox_approver),
+):
+    shift = db.query(PosShift).filter(PosShift.id == shift_id).with_for_update().first()
+    if not shift:
+        raise HTTPException(status_code=404, detail="الوردية غير موجودة")
+    if shift.status != "closed":
+        raise HTTPException(status_code=400, detail="لا يمكن اعتماد تسوية وردية لم تُغلق بعد")
+    if shift.actual_closing_cash is None:
+        raise HTTPException(status_code=400, detail="لا يمكن اعتماد تسوية قبل تسجيل النقدية المحصولة")
+
+    existing = (
+        db.query(CashSettlementAudit)
+        .filter(
+            CashSettlementAudit.shift_id == shift.id,
+            CashSettlementAudit.action == "approved",
+        )
+        .with_for_update()
+        .first()
+    )
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="تم اعتماد تسوية هذه الوردية من قبل")
+
+    expected = shift.expected_closing_cash or Decimal("0")
+    actual = shift.actual_closing_cash
+    variance = expected - actual
+    review_note = str(payload.review_note or "").strip() or None
+    if abs(variance) > Decimal("0.01") and not review_note:
+        raise HTTPException(status_code=400, detail="اذكر سبب اعتماد تسوية الوردية بها فارق")
+
+    shift.manager_reviewed_by_user_id = current_user.id
+    shift.manager_review_note = review_note
+    audit = CashSettlementAudit(
+        shift_id=shift.id,
+        action="approved",
+        expected_closing_cash=expected,
+        actual_closing_cash=actual,
+        variance=variance,
+        note=review_note,
+        created_by_user_id=current_user.id,
+    )
+    db.add(audit)
+    db.flush()
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="cash_settlement_approved",
+        entity_type="pos_shift",
+        entity_id=str(shift.id),
+        description=f"اعتماد تسوية وردية #{shift.id}: الفارق {variance}",
+        commit=False,
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        persisted = (
+            db.query(CashSettlementAudit.id)
+            .filter(
+                CashSettlementAudit.shift_id == shift.id,
+                CashSettlementAudit.action == "approved",
+            )
+            .first()
+        )
+        if persisted is not None:
+            raise HTTPException(status_code=409, detail="تم اعتماد تسوية هذه الوردية من قبل")
+        raise
+    db.refresh(audit)
+    return ApproveSettlementResult(
+        shift_id=shift.id,
+        approval_audit=_settlement_audit_read(audit),
     )
 
 

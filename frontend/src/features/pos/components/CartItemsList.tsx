@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { useTranslation } from "react-i18next";
 import {
@@ -47,7 +48,7 @@ const typeMeta: Record<string, { icon: typeof Zap; tone: string }> = {
  * actually used (quantity for retail stock, barber for services and
  * service offers).
  */
-export const CartItemsList = ({
+const CartItemsListInner = ({
   cart,
   barbers,
   removeFromCart,
@@ -247,5 +248,7 @@ export const CartItemsList = ({
     </>
   );
 };
+
+export const CartItemsList = memo(CartItemsListInner);
 
 export default CartItemsList;

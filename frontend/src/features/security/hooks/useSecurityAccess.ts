@@ -65,10 +65,18 @@ export function useSecurityAccess() {
     [t],
   );
 
-  const updateSetting = useCallback((key: string, value: any) => {
-    setSettings((prev) => ({ ...prev, [key]: value }));
-    setDirty(true);
-  }, []);
+  const updateSetting = useCallback(
+    (key: string, value: any) => {
+      const next = { ...settings, [key]: value };
+      setSettings(next);
+      try {
+        setDirty(JSON.stringify(next) !== initialSettingsRef.current);
+      } catch {
+        setDirty(true);
+      }
+    },
+    [settings],
+  );
 
   const exportSecurityReport = useCallback(() => {
     toast.success(t("securityHub.exporting"));
@@ -81,9 +89,15 @@ export function useSecurityAccess() {
         log.entity_type || "",
         log.created_at || "",
       ]);
+      const escapeCsv = (value: unknown) => {
+        const text = String(value ?? "");
+        // Neutralize spreadsheet formula injection (=, +, -, @, tab/CR prefixes).
+        const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+        return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+      };
       const csvContent =
         "data:text/csv;charset=utf-8,\uFEFF" +
-        [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+        [headers.map(escapeCsv).join(","), ...rows.map((e) => e.map(escapeCsv).join(","))].join("\n");
       const encodedUri = encodeURI(csvContent);
       const link = document.createElement("a");
       link.setAttribute("href", encodedUri);
@@ -98,23 +112,32 @@ export function useSecurityAccess() {
 
   const saveSettings = useCallback(async () => {
     setSaving(true);
+    // Server is the source of truth. A local-only copy is kept as a draft cache
+    // so the user's edits survive a reload, but it must NOT be reported as a
+    // successful save: dirty stays set and the user is told to retry.
     try {
       localStorage.setItem(SECURITY_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      // Draft cache is best-effort only; server save below decides the outcome.
+    }
+    try {
       const res = await captureRequest(api.put("/security/settings", settings));
       if (res.ok) {
         toast.success(t("securityHub.saveSuccessServer"));
+        setDirty(false);
+        try {
+          initialSettingsRef.current = JSON.stringify(settings);
+        } catch {
+          initialSettingsRef.current = "";
+        }
       } else {
-        toast.success(t("securityHub.saveSuccessLocal"));
+        setDirty(true);
+        toast.error(t("securityHub.saveError"));
       }
     } catch (_error) {
+      setDirty(true);
       toast.error(t("securityHub.saveError"));
     } finally {
-      setDirty(false);
-      try {
-        initialSettingsRef.current = JSON.stringify(settings);
-      } catch {
-        initialSettingsRef.current = "";
-      }
       setSaving(false);
     }
   }, [settings, t]);

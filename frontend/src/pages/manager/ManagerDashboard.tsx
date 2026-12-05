@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { TableCard } from "@/components/shared/TableCard";
 import React, { useEffect, useState } from "react";
 
 import {
@@ -39,6 +40,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
+import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 
 const ManagerDashboard = () => {
   const navigate = useNavigate();
@@ -87,6 +90,10 @@ const ManagerDashboard = () => {
   }, []);
 
   const barberRows = Array.isArray(barbers) ? barbers : [];
+  const { pageRows, page, setPage, total } = usePagedRows(
+    barberRows,
+    TABLE_PAGE_SIZE,
+  );
 
   if (loading)
     return (
@@ -150,11 +157,12 @@ const ManagerDashboard = () => {
       </div>
 
       <div className="grid grid-cols-1 gap-8 xl:grid-cols-3">
-        <ContentPanel
+        <TableCard
           className="xl:col-span-2"
           title={t("manager.teamPerformanceTitle")}
-          subtitle={t("manager.teamPerformanceSubtitle")}
-          actions={
+          description={t("manager.teamPerformanceSubtitle")}
+          count={barberRows.length}
+          tools={
             <Button
               variant="ghost"
               size="sm"
@@ -165,7 +173,22 @@ const ManagerDashboard = () => {
               <ArrowRight size={14} className="me-2 rotate-180" />
             </Button>
           }
-          noPadding
+          footer={
+            total > TABLE_PAGE_SIZE ? (
+              <div className="border-t border-line px-2 py-1">
+                <Pagination
+                  paginator={createPaginationState({
+                    page,
+                    size: TABLE_PAGE_SIZE,
+                    total,
+                  })}
+                  onPageChange={setPage}
+                  showSizeChanger={false}
+                  locale={i18n.language.startsWith("ar") ? "ar" : "en"}
+                />
+              </div>
+            ) : undefined
+          }
         >
           <div className="overflow-x-auto">
             <Table>
@@ -189,7 +212,7 @@ const ManagerDashboard = () => {
                 </TableRow>
               </TableHeader>
               <TableBody className="divide-y divide-border/40">
-                {barberRows.map((barber) => (
+                {pageRows.map((barber) => (
                   <TableRow
                     key={barber.id}
                     className="group transition-all hover:bg-sunken/30"
@@ -249,7 +272,7 @@ const ManagerDashboard = () => {
               </TableBody>
             </Table>
           </div>
-        </ContentPanel>
+        </TableCard>
 
         <div className="space-y-8">
           <ContentPanel

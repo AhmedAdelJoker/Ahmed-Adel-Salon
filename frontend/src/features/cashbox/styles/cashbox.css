@@ -1,0 +1,164 @@
+/**
+ * Cashbox — shade-card direction.
+ *
+ * Neutral zone ramp, hairline rules, one accent for active state, tabular mono
+ * figures. The "approved sheet" is translucent by function (comparison), never
+ * decorative glass. All values resolve through Royal OS semantic tokens.
+ */
+
+.cb-number {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.cb-money {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.cb-command-hero {
+  background: var(--surface-raised);
+  box-shadow: var(--elevation-3);
+}
+
+.cb-balance-panel {
+  background:
+    radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--accent-500) 13%, transparent), transparent 52%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent-500) 7%, var(--surface-raised)), var(--surface-raised) 68%);
+}
+
+.cb-period-bar {
+  background: color-mix(in srgb, var(--surface-raised) 93%, var(--accent-500));
+}
+
+/* Neutral eleven-step ramp: canvas -> content. Used as zone backgrounds. */
+.cb-ramp {
+  --cb-r0: var(--surface-canvas);
+  --cb-r1: color-mix(in srgb, var(--surface-sunken) 85%, var(--surface-raised));
+  --cb-r2: var(--surface-sunken);
+  --cb-r3: color-mix(in srgb, var(--surface-sunken) 60%, var(--surface-raised));
+  --cb-r4: color-mix(in srgb, var(--line-subtle) 55%, var(--surface-raised));
+  --cb-r5: color-mix(in srgb, var(--line-subtle) 90%, var(--surface-raised));
+  --cb-r6: color-mix(in srgb, var(--line-default) 55%, var(--surface-raised));
+  --cb-r7: color-mix(in srgb, var(--content-tertiary) 12%, var(--surface-raised));
+  --cb-r8: color-mix(in srgb, var(--content-tertiary) 20%, var(--surface-raised));
+  --cb-r9: color-mix(in srgb, var(--content-secondary) 14%, var(--surface-raised));
+  --cb-r10: color-mix(in srgb, var(--content-primary) 8%, var(--surface-raised));
+}
+
+.cb-hairline-b {
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.cb-hairline-t {
+  border-top: 1px solid var(--line-subtle);
+}
+
+/* Stepped shade rail - month blocks. */
+.cb-shade-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cb-shade-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line-subtle);
+  border-inline-end: 3px solid transparent;
+  background: var(--surface-raised);
+  color: var(--content-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: start;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.cb-shade-step:hover {
+  background: var(--surface-hover);
+  color: var(--content-primary);
+}
+
+.cb-shade-step:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.cb-shade-step[aria-current="true"] {
+  background: color-mix(in srgb, var(--accent-500) 10%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--accent-500) 28%, var(--line-subtle));
+  border-inline-end-color: var(--accent-500);
+  color: var(--content-primary);
+}
+
+.cb-shade-step[data-approved="true"] .cb-shade-dot {
+  background: var(--status-success);
+}
+
+.cb-shade-step[data-approved="false"] .cb-shade-dot {
+  background: var(--content-tertiary);
+}
+
+.cb-shade-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+/* Translucent comparison sheet - functional, not decorative. */
+.cb-sheet {
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--accent-500) 20%, var(--line-default));
+  background: color-mix(in srgb, var(--surface-raised) 82%, var(--surface-canvas));
+  box-shadow: var(--elevation-2);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.cb-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent-500) 6%, transparent),
+    transparent 30%
+  );
+}
+
+/* Cross-hatched variance marker. */
+.cb-variance {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 4px,
+    color-mix(in srgb, var(--status-warning) 14%, transparent) 4px,
+    color-mix(in srgb, var(--status-warning) 14%, transparent) 8px
+  );
+}
+
+/* Daily swatch bars */
+.cb-swatch-in {
+  background: color-mix(in srgb, var(--status-success) 72%, var(--surface-raised));
+}
+.cb-swatch-out {
+  background: color-mix(in srgb, var(--status-danger) 68%, var(--surface-raised));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cb-shade-step {
+    transition: none;
+  }
+}

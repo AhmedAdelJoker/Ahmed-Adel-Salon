@@ -10,6 +10,7 @@ from app.models.service_session import ServiceSession
 from app.models.session_product import SessionProduct
 from app.models.inventory_log import InventoryLog
 from app.models.walk_in_queue import WalkInQueue
+from app.core.locking import lock_one
 
 
 def create_session_from_appointment(db: Session, *, appointment: Appointment, created_by_user_id: int | None, notes: str | None = None):
@@ -73,6 +74,9 @@ def create_session_from_appointment(db: Session, *, appointment: Appointment, cr
             product = products_by_id.get(service_product.product_id)
             if not product:
                 raise HTTPException(status_code=404, detail=f"المنتج المرتبط بالخدمة غير موجود: {service_product.product_id}")
+            # Serialise on the product row: the quantity read-modify-write
+            # below lost updates when two sessions raced the same product.
+            product = lock_one(db, Product, product.id) or product
             quantity_used = Decimal(str(service_product.amount_used or 0)) * Decimal(str(appointment_service.quantity or 1))
             current_qty = Decimal(str(product.quantity or 0))
             if current_qty < quantity_used:

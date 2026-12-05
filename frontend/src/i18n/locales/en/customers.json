@@ -167,7 +167,8 @@
     "noHistory": "No tier change history",
     "changedTo": "Changed to",
     "changedBy": "Changed by",
-    "date": "Date"
+    "date": "Date",
+    "showingLatest": "Showing the latest {{count}} of {{total}} changes"
   },
   "status": {
     "PENDING": "Pending",
@@ -252,9 +253,15 @@
     "selected": "{{count}} customers selected",
     "selectAll": "Select all",
     "selectNone": "Select none",
-    "delete": "Delete selected",
-    "deleteSelected": "Delete selected customers",
-    "deleteConfirm": "Are you sure you want to delete {{count}} customers? This cannot be undone."
+    "delete": "Archive selected",
+    "deleteSelected": "Archive selected customers",
+    "deleteConfirm": "Archive {{count}} customers? You can undo right away from the notification, or restore them later from the archive.",
+    "dialogTitle": "Archive selected customers",
+    "archived": "Archived {{count}} customers",
+    "restored": "Customers restored",
+    "undo": "Undo",
+    "archiveFailed": "Could not archive customers. Please retry.",
+    "restoreFailed": "Could not restore customers from the archive."
   },
   "heatmap": {
     "title": "Peak Visit Hours Heatmap",
@@ -269,6 +276,7 @@
     "date": "Date",
     "type": "Type",
     "amount": "Amount",
+    "showingLatest": "Showing the latest {{count}} of {{total}} discounts",
     "discountType": {
       "percentage": "Percentage",
       "fixed": "Fixed amount",
@@ -287,7 +295,7 @@
   },
   "mergeDialog": {
     "title": "Merge duplicate customers",
-    "subtitle": "Customer groups sharing the same phone number — choose which row to keep from each group",
+    "subtitle": "Customer groups sharing the same phone number — choose which record to keep from each group",
     "mergeWith": "Merge rest into selected",
     "refresh": "Refresh",
     "close": "Close",
@@ -337,6 +345,7 @@
   "quickActions": {
     "whatsapp": "Send WhatsApp message",
     "reminder": "Send appointment reminder",
+    "reminderMessage": "Hello {{name}}, this is a reminder about your upcoming appointment at Salon Pro. We look forward to seeing you!",
     "printCard": "Print customer card",
     "transferPOS": "Transfer to POS",
     "bookAppointment": "Book new appointment",

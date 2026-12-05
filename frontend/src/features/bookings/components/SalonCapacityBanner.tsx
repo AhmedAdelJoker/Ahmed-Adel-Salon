@@ -35,16 +35,14 @@ export default function SalonCapacityBanner({
             : t("capacity.manyAboveTen", { count });
 
   return (
-    <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border border-indigo-500/20 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative overflow-hidden">
-      <div className="absolute top-0 left-0 w-64 h-64 bg-indigo-500/10 rounded-full -ml-32 -mt-32 blur-3xl" />
-
-      <div className="flex items-center gap-4 relative z-10">
-        <div className="h-12 w-12 rounded-2xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
-          <TrendingUp size={24} />
+    <div className="p-4 rounded-2xl border border-line bg-raised shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="flex items-center gap-3.5">
+        <div className="h-11 w-11 rounded-xl bg-accent/10 flex items-center justify-center text-accent shrink-0">
+          <TrendingUp size={20} />
         </div>
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <h3 className="text-sm sm:text-base font-black">
+            <h3 className="text-sm sm:text-base font-black text-content">
               {t("capacity.title")}
             </h3>
             <Badge
@@ -60,7 +58,7 @@ export default function SalonCapacityBanner({
                 : t("capacity.normal")}
             </Badge>
           </div>
-          <p className="text-xs text-white/70 font-medium">
+          <p className="text-xs text-content-secondary font-medium">
             {count === 0
               ? t("capacity.zeroCount")
               : t("capacity.bookedToday", { label: countLabel })}
@@ -70,10 +68,10 @@ export default function SalonCapacityBanner({
         </div>
       </div>
 
-      <div className="w-full md:w-72 space-y-2 relative z-10">
-        <div className="flex justify-between items-center text-xs font-bold text-white/80">
+      <div className="w-full md:w-72 space-y-2">
+        <div className="flex justify-between items-center text-xs font-bold text-content-secondary">
           <span>{t("capacity.capacityLabel")}</span>
-          <span className="text-indigo-400"><span dir="ltr">{percentage}%</span></span>
+          <span className="text-accent tabular-nums"><span dir="ltr">{percentage}%</span></span>
         </div>
         <div
           role="progressbar"
@@ -81,7 +79,7 @@ export default function SalonCapacityBanner({
           aria-valuenow={percentage}
           aria-valuemin={0}
           aria-valuemax={100}
-          className="h-2.5 w-full rounded-full bg-white/10 overflow-hidden p-0.5"
+          className="h-2.5 w-full rounded-full bg-sunken border border-line/60 overflow-hidden p-0.5"
         >
           <div
             className={cn(
@@ -90,7 +88,7 @@ export default function SalonCapacityBanner({
                 ? "bg-danger"
                 : percentage > 50
                   ? "bg-warning"
-                  : "bg-indigo-500",
+                  : "bg-accent",
             )}
             style={{ width: `${percentage}%` }}
           />

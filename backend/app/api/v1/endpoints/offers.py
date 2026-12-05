@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session, joinedload
@@ -17,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile
 from sqlalchemy.orm import Session, joinedload
 from app.utils.media import process_image_content, get_upload_path
 from app.core.upload_security import validate_image
-from app.core.clock import salon_now
+from app.core.clock import salon_now, utc_now_naive
 
 router = APIRouter(prefix="/offers", tags=["Offers"])
 
@@ -51,6 +52,7 @@ def _serialize_offer(row: Offer) -> OfferRead:
         end_date=row.end_date,
         is_public=row.is_public,
         is_active=row.is_active,
+        is_archived=bool(row.is_archived),
         created_at=row.created_at,
         services=[
             OfferServiceRead(
@@ -67,7 +69,10 @@ def _serialize_offer(row: Offer) -> OfferRead:
                 product_id=item.product.id,
                 quantity=item.quantity,
                 product_name=item.product.name,
-                product_price=item.product.sell_price,
+                # sell_price is nullable; a required Decimal field receiving
+                # None used to fail response validation (500) for any bundle
+                # containing an unpriced product.
+                product_price=item.product.sell_price if item.product.sell_price is not None else Decimal("0"),
             )
             for item in (row.offer_products or [])
             if item.product
@@ -79,7 +84,13 @@ def _sync_offer_services(db: Session, offer: Offer, service_ids: list[int]) -> N
     db.query(OfferService).filter(OfferService.offer_id == offer.id).delete()
 
     rows: list[OfferService] = []
+    seen: set[int] = set()
     for service_id in service_ids or []:
+        # One line per service per offer (unique index enforces it); a
+        # duplicated id in the payload is one service, not two.
+        if service_id in seen:
+            continue
+        seen.add(service_id)
         service = db.query(Service).filter(Service.id == service_id).first()
         if not service:
             raise HTTPException(status_code=404, detail=f"الخدمة {service_id} غير موجودة")
@@ -93,9 +104,21 @@ def _sync_offer_products(db: Session, offer: Offer, products_data: list[dict]) -
     db.query(OfferProduct).filter(OfferProduct.offer_id == offer.id).delete()
 
     rows: list[OfferProduct] = []
+    seen: set = set()
     for p_data in products_data or []:
         product_id = p_data.get("product_id")
-        quantity = p_data.get("quantity", 1)
+        # One line per product per bundle (unique index enforces it); a
+        # repeated product used to insert twice and then deduct once.
+        if product_id in seen:
+            continue
+        seen.add(product_id)
+        raw_quantity = p_data.get("quantity", 1)
+        try:
+            quantity = Decimal(str(raw_quantity if raw_quantity is not None else 1))
+        except (InvalidOperation, ValueError, TypeError):
+            raise HTTPException(status_code=422, detail="كمية المنتج في العرض غير صحيحة")
+        if quantity <= 0:
+            raise HTTPException(status_code=422, detail="كمية المنتج في العرض يجب أن تكون أكبر من صفر")
         product = db.query(Product).filter(Product.id == product_id).first()
         if not product:
             raise HTTPException(status_code=404, detail=f"المنتج {product_id} غير موجود")
@@ -120,7 +143,11 @@ def _prepare_offer_prices(db: Session, payload: OfferCreate | OfferUpdate) -> tu
             for p_data in payload.products:
                 product = db.query(Product).filter(Product.id == p_data.get("product_id")).first()
                 if product:
-                    calc_price += product.sell_price * p_data.get("quantity", 1)
+                    # sell_price may be NULL (unpriced product): the old
+                    # multiplication raised TypeError -> 500 on bundle save.
+                    calc_price += (product.sell_price or Decimal("0")) * Decimal(
+                        str(p_data.get("quantity", 1) or 1)
+                    )
         original_price = calc_price
 
     discount_percentage = payload.discount_percentage
@@ -142,7 +169,9 @@ def list_offers(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_any_staff),
 ):
-    query = db.query(Offer).order_by(Offer.id.desc())
+    # Archived bundles are off every listing; the row survives for the
+    # invoices that reference it (see delete_offer).
+    query = db.query(Offer).filter(Offer.is_archived.is_(False)).order_by(Offer.id.desc())
     response.headers["X-Total-Count"] = str(query.count())
     rows = (
         query
@@ -169,6 +198,7 @@ def list_active_offers(
     query = (
         db.query(Offer)
         .filter(Offer.is_active == True)
+        .filter(Offer.is_archived.is_(False))
         .filter((Offer.start_date.is_(None)) | (Offer.start_date <= today))
         .filter((Offer.end_date.is_(None)) | (Offer.end_date >= today))
         .order_by(Offer.id.desc())
@@ -315,6 +345,10 @@ def toggle_offer(
     offer = db.query(Offer).filter(Offer.id == offer_id).first()
     if not offer:
         raise HTTPException(status_code=404, detail="العرض غير موجود")
+    if offer.is_archived:
+        raise HTTPException(
+            status_code=409, detail="العرض مؤرشف — أنشئ نسخة جديدة بدلاً من تفعيله"
+        )
     offer.is_active = not bool(offer.is_active)
     db.add(offer)
     db.commit()
@@ -340,6 +374,14 @@ def delete_offer(
     offer = db.query(Offer).filter(Offer.id == offer_id).first()
     if not offer:
         raise HTTPException(status_code=404, detail="العرض غير موجود")
-    db.delete(offer)
+    if offer.is_archived:
+        return None
+    # Archive, don't delete: invoice_items.offer_id references this row, so
+    # a hard delete of a sold bundle failed on the FK (500). The archived
+    # row keeps past invoices intact and disappears from every listing.
+    offer.is_archived = True
+    offer.is_active = False
+    offer.archived_at = utc_now_naive()
+    db.add(offer)
     db.commit()
     return None

@@ -5,8 +5,7 @@
  */
 
 import i18n from "@/i18n";
-import { getIntlLocale } from "@/lib/format/locale";
-import { getCurrency } from "@/lib/core/currency";
+import { formatCurrency } from "@/lib/core/utils";
 
 // ============================================================
 // Types
@@ -45,6 +44,8 @@ interface ReceiptData {
   /** VAT snapshot from the invoice (0 = no tax line printed). */
   taxRate?: number;
   taxAmount?: number;
+  pointsRedeemed?: number;
+  redemptionDiscount?: number;
   total: number;
   shopName: string;
   shopPhone: string;
@@ -274,9 +275,20 @@ function buildReceiptESCPOS(data: ReceiptData, options: ReceiptBuildOptions = {}
       codepage,
     ),
   );
-  if (data.discount > 0) {
+  const redemptionDiscount = Number(data.redemptionDiscount || 0);
+  const pointsRedeemed = Number(data.pointsRedeemed || 0);
+  const displayDiscount = Math.max(0, Number(data.discount || 0) - redemptionDiscount);
+  if (displayDiscount > 0) {
     commands.push(
-      encodeText(`${i18n.t("pos:receipt.discount")}: -${formatCurrencyESC(data.discount)}\n`, codepage),
+      encodeText(`${i18n.t("pos:receipt.discount")}: -${formatCurrencyESC(displayDiscount)}\n`, codepage),
+    );
+  }
+  if (redemptionDiscount > 0) {
+    commands.push(
+      encodeText(
+        `${i18n.t("pos:receipt.points_redeemed", { points: Math.round(pointsRedeemed) })}: -${formatCurrencyESC(redemptionDiscount)}\n`,
+        codepage,
+      ),
     );
   }
   if (Number(data.taxAmount || 0) > 0) {
@@ -326,14 +338,7 @@ function buildReceiptESCPOS(data: ReceiptData, options: ReceiptBuildOptions = {}
 }
 
 function formatCurrencyESC(value: number | string | null | undefined): string {
-  return new Intl.NumberFormat(
-    getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar"),
-    {
-      style: "currency",
-      currency: getCurrency(),
-      maximumFractionDigits: 2,
-    },
-  ).format(typeof value === "number" ? value : (value ? parseFloat(String(value)) : 0));
+  return formatCurrency(value);
 }
 
 // ============================================================
@@ -481,7 +486,9 @@ async function printViaBrowser(receiptData: ReceiptData): Promise<void> {
       barber_name: item.barber,
     })),
     subtotal_amount: receiptData.subtotal,
-    discount_amount: receiptData.discount,
+    discount_amount: Number(receiptData.discount || 0) + Number(receiptData.redemptionDiscount || 0),
+    points_redeemed: receiptData.pointsRedeemed ?? 0,
+    redemption_discount_amount: receiptData.redemptionDiscount ?? 0,
     tax_rate: receiptData.taxRate ?? 0,
     tax_amount: receiptData.taxAmount ?? 0,
     total_amount: receiptData.total,

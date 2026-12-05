@@ -33,11 +33,18 @@ class ExpenseBase(BaseModel):
 
 
 class ExpenseCreate(ExpenseBase):
-    pass
+    # Phase 0: client-generated key so a retried submit replays the
+    # original expense (and its single cash movement) instead of
+    # booking a duplicate.
+    idempotency_key: Optional[str] = Field(None, max_length=100)
 
 
 class ExpenseUpdate(ExpenseBase):
     pass
+
+
+class ExpenseOwnerUpdate(ExpenseUpdate):
+    reason: str = Field(min_length=3, max_length=1000)
 
 
 class ExpenseRead(ExpenseBase):

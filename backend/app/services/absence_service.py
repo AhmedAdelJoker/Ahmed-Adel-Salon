@@ -24,14 +24,14 @@ from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Optional
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.clock import salon_now
+from app.core.clock import salon_day_bounds_utc, salon_now
 from app.core.working_hours import day_key, normalize_working_hours
 from app.models.business_settings import BusinessSettings
 from app.models.employee import Employee
 from app.models.employee_presence_log import EmployeePresenceLog, AttendancePenalty
+from app.models.employee_working_hour import EmployeeWorkingHour
 from app.services.activity_log_service import log_activity
 
 ABSENCE_SOURCE = "absence"
@@ -48,6 +48,31 @@ def _employee_work_days(emp: Employee) -> list[int]:
             pass
     # Monday=0 ... Sunday=6; defaults to working all days except Friday(4).
     return [0, 1, 2, 3, 5, 6]
+
+
+def employee_work_days(db: Session, emp: Employee) -> list[int]:
+    """The weekdays this employee is scheduled to work (Python weekday()).
+
+    The per-employee table is the source: migration 7c1d9e2a4b6f backfilled
+    it from work_days_json and converted the legacy Sunday=0 rows, so every
+    reader (absence, payroll metrics, the late engine) now resolves through
+    the same rows. The JSON column remains only as a fallback for employees
+    the backfill could not reach.
+    """
+    rows = (
+        db.query(EmployeeWorkingHour.day_of_week)
+        .filter(
+            EmployeeWorkingHour.employee_id == emp.id,
+            EmployeeWorkingHour.is_active.is_(True),
+        )
+        .all()
+    )
+    days = sorted(
+        {int(row[0]) for row in rows if row[0] is not None and 0 <= int(row[0]) <= 6}
+    )
+    if days:
+        return days
+    return _employee_work_days(emp)
 
 
 def _hire_date(emp: Employee) -> Optional[date]:
@@ -118,11 +143,18 @@ def ensure_absence_penalties(
                     if exists:
                         skipped_existing += 1
                     else:
+                        # Salon-day window in the column's UTC terms.
+                        # func.date(created_at) buckets by UTC day, so a
+                        # 01:00 Cairo check-in read as *yesterday's* punch:
+                        # the day was then branded absent and penalised
+                        # despite the employee being at work.
+                        day_start, day_end = salon_day_bounds_utc(d)
                         has_log = (
                             db.query(EmployeePresenceLog.id)
                             .filter(
                                 EmployeePresenceLog.employee_id == emp.id,
-                                func.date(EmployeePresenceLog.created_at) == d,
+                                EmployeePresenceLog.created_at >= day_start,
+                                EmployeePresenceLog.created_at < day_end,
                             )
                             .first()
                         )

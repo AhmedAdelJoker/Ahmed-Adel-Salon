@@ -133,10 +133,14 @@ def _reset_singletons():
     """
     from app.core import limiter
     from app.core.account_lockout import reset_instance
+    from app.services import report_cache
 
     limiter.reset_memory()
     limiter.reset_backend_cache()
     reset_instance()
+    # Report payloads are cached by (endpoint, range) in-process; without
+    # this, one test's January would be served to the next test's January.
+    report_cache.clear()
 
 
 def _remove_db_files():
@@ -208,6 +212,30 @@ def db_session():
         db.close()
 
 
+class PosTestClient(TestClient):
+    """TestClient that mimics the real POS client for manual invoice posts.
+
+    POST /invoices/manual requires an Idempotency-Key header (the POS
+    generates one per submit). Injecting a fresh key here keeps the many
+    pre-existing manual-post tests working unchanged while production
+    enforcement stays real. A test that wants to exercise the missing-key
+    rejection passes header `X-Test-Skip-Idempotency: 1` (stripped here).
+    """
+
+    def request(self, method, url, **kwargs):
+        if str(method).upper() == "POST" and str(url).rstrip("/").endswith("/invoices/manual"):
+            headers = dict(kwargs.get("headers") or {})
+            skip = headers.pop("X-Test-Skip-Idempotency", None)
+            if skip is None and not any(
+                k.lower() == "idempotency-key" for k in headers
+            ):
+                import uuid
+
+                headers["Idempotency-Key"] = uuid.uuid4().hex
+            kwargs["headers"] = headers
+        return super().request(method, url, **kwargs)
+
+
 @pytest.fixture
 def client():
-    return TestClient(app, raise_server_exceptions=False)
+    return PosTestClient(app, raise_server_exceptions=False)

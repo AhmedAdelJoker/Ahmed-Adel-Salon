@@ -1,23 +1,24 @@
-from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime
 from decimal import Decimal
-from typing import Optional, List
+from typing import List, Optional
+
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
+
 
 class PayrollBase(BaseModel):
     employee_id: int
     user_id: int | None = None
     employee_name_snapshot: str
     role_snapshot: str | None = None
-    period_month: int
-    period_year: int
-    base_salary: Decimal = Decimal("0.0")
-    commission_amount: Decimal = Decimal("0.0")
-    bonus_amount: Decimal = Decimal("0.0")
-    deduction_amount: Decimal = Decimal("0.0")
-    advance_amount: Decimal = Decimal("0.0")
-    net_salary: Decimal = Decimal("0.0")
+    period_month: int = Field(..., ge=1, le=12)
+    period_year: int = Field(..., ge=2000, le=2100)
+    base_salary: Decimal = Field(default=Decimal("0.0"), ge=0)
+    commission_amount: Decimal = Field(default=Decimal("0.0"), ge=0)
+    bonus_amount: Decimal = Field(default=Decimal("0.0"), ge=0)
+    deduction_amount: Decimal = Field(default=Decimal("0.0"), ge=0)
+    advance_amount: Decimal = Field(default=Decimal("0.0"), ge=0)
+    net_salary: Decimal = Field(default=Decimal("0.0"), ge=0)
     payment_method: str | None = None
     status: str = "draft"
     notes: str | None = None
@@ -25,20 +26,23 @@ class PayrollBase(BaseModel):
     model_config = ConfigDict(
         alias_generator=to_camel,
         populate_by_name=True,
-        from_attributes=True
+        from_attributes=True,
     )
+
 
 class PayrollCreate(PayrollBase):
     pass
 
+
 class PayrollCalculateRequest(BaseModel):
-    month: int
-    year: int
+    month: int = Field(..., ge=1, le=12)
+    year: int = Field(..., ge=2000, le=2100)
 
     model_config = ConfigDict(
         alias_generator=to_camel,
-        populate_by_name=True
+        populate_by_name=True,
     )
+
 
 class PayrollUpdate(BaseModel):
     base_salary: Optional[Decimal] = None
@@ -53,8 +57,30 @@ class PayrollUpdate(BaseModel):
 
     model_config = ConfigDict(
         alias_generator=to_camel,
-        populate_by_name=True
+        populate_by_name=True,
     )
+
+
+class PayrollBulkPayRequest(BaseModel):
+    ids: List[int] = Field(..., min_length=1, max_length=200)
+    payment_method: Optional[str] = None
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
+
+class PayrollBulkPayResult(BaseModel):
+    paid_count: int
+    total_amount: Decimal
+    ids: List[int]
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
 
 class PayrollRead(PayrollBase):
     id: int
@@ -67,8 +93,9 @@ class PayrollRead(PayrollBase):
     model_config = ConfigDict(
         alias_generator=to_camel,
         populate_by_name=True,
-        from_attributes=True
+        from_attributes=True,
     )
+
 
 class PayrollSummary(BaseModel):
     month: int
@@ -82,23 +109,101 @@ class PayrollSummary(BaseModel):
     paid_total: Decimal
     unpaid_total: Decimal
     employees_count: int
+    # Added for the redesign: counts let the hero explain the total instead of
+    # leaving the owner to infer progress from a single percentage.
+    paid_count: int = 0
+    unpaid_count: int = 0
+    cancelled_count: int = 0
+    average_net_salary: Decimal = Decimal("0")
 
     model_config = ConfigDict(
         alias_generator=to_camel,
-        populate_by_name=True
+        populate_by_name=True,
     )
+
 
 class PayrollArchiveResponse(BaseModel):
     items: List[PayrollRead]
     total: int
     skip: int
     limit: int
+    # Aggregates over the WHOLE filtered set (not the current page). The page
+    # previously derived these client-side from its 20 rows and presented a
+    # page subtotal as the archive total. Cancelled rows are excluded from
+    # the money figures: a cancelled payslip never leaves the cashbox.
+    filtered_net_total: Decimal = Decimal("0")
+    filtered_paid_total: Decimal = Decimal("0")
+    filtered_paid_count: int = 0
+    filtered_active_count: int = 0
+    filtered_average_net: Decimal = Decimal("0")
 
     model_config = ConfigDict(
         alias_generator=to_camel,
-        populate_by_name=True
+        populate_by_name=True,
     )
 
 
+class PayrollStatusSlice(BaseModel):
+    status: str
+    count: int
+    amount: Decimal
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
+class PayrollTopEarner(BaseModel):
+    employee_id: int
+    name: str
+    role: Optional[str] = None
+    net_salary: Decimal
+    status: str
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class PayrollPaymentMethodSlice(BaseModel):
+    method: str
+    count: int
+    amount: Decimal
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class PayrollAdvanceAgingBucket(BaseModel):
+    bucket: str
+    count: int
+    amount: Decimal
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class PayrollComposition(BaseModel):
+    base: Decimal
+    commissions: Decimal
+    bonuses: Decimal
+    deductions: Decimal
+    advances: Decimal
+    gross: Decimal
+    net: Decimal
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class PayrollInsights(BaseModel):
+    month: int
+    year: int
+    status_mix: List[PayrollStatusSlice]
+    top_earners: List[PayrollTopEarner]
+    payment_methods: List[PayrollPaymentMethodSlice]
+    advance_aging: List[PayrollAdvanceAgingBucket]
+    composition: PayrollComposition
+    pending_advances: Decimal
+    pending_advances_count: int
+    average_net: Decimal
+    median_net: Decimal
+    headcount: int
+    paid_count: int
+    unpaid_count: int
+    cancelled_count: int
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)

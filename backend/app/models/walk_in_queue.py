@@ -1,6 +1,6 @@
 from datetime import datetime
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text
+from sqlalchemy import Column, CheckConstraint, Index, Integer, String, DateTime, ForeignKey, Text
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 
@@ -9,6 +9,20 @@ from app.db.base_class import Base
 
 class WalkInQueue(Base):
     __tablename__ = "walk_in_queue"
+    __table_args__ = (
+        # Every status the walk-in endpoint writes: waiting (create),
+        # called (call), in_service (start-service), converted (convert),
+        # cancelled (cancel). Enforced since migration b9f1d5e6b7c2.
+        CheckConstraint(
+            "status IN ('waiting', 'called', 'in_service', 'converted', 'cancelled')",
+            name="ck_walk_in_queue_status",
+        ),
+        # `ix_walk_in_status` is created by migration c4d7e9f1a3b5;
+        # `ix_walk_in_status_arrived` serves the board's status-filtered,
+        # arrival-ordered listing (migration d9f1d5e6b7c2).
+        Index("ix_walk_in_status", "status"),
+        Index("ix_walk_in_status_arrived", "status", "arrived_at"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     customer_id = Column(Integer, ForeignKey("customers.customer_id"), nullable=False)
@@ -26,6 +40,12 @@ class WalkInQueue(Base):
     shift_id = Column(Integer, ForeignKey("pos_shifts.id"), nullable=True)
     created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=True,
+    )
 
     customer = relationship("Customer")
     service = relationship("Service")

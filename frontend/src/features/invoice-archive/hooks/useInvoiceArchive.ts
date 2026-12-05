@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import api from "@/services/api";
+import { useAuth } from "@/context/AuthContext";
 import {
   formatCurrency,
   getApiErrorMessage,
@@ -50,6 +51,10 @@ function changeLabel(value: number | null) {
 }
 
 export function useInvoiceArchive() {
+  const { user } = useAuth();
+  const canReopenMonth = ["OWNER", "ADMIN"].includes(
+    String(user?.role ?? "").toUpperCase(),
+  );
   const [months, setMonths] = useState<ArchiveMonth[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -233,11 +238,25 @@ export function useInvoiceArchive() {
   );
 
   const handleReopenMonth = useCallback(
-    async (yearMonth: string) => {
+    async (yearMonth: string, reason: string) => {
+      if (!canReopenMonth) {
+        toast.error("إعادة فتح الشهر متاحة للمالك أو المدير العام فقط");
+        return;
+      }
+      const cleanReason = reason.trim();
+      if (cleanReason.length < 3) {
+        toast.error("اكتب سبب إعادة الفتح (3 أحرف على الأقل)");
+        return;
+      }
+      if (cleanReason.length > 1000) {
+        toast.error("سبب إعادة الفتح يجب ألا يتجاوز 1000 حرف");
+        return;
+      }
       try {
         setReopeningMonth(yearMonth);
         const response = await api.post(
           `/invoices/archive/monthly/${yearMonth}/reopen`,
+          { reason: cleanReason },
         );
         toast.success(response.data?.message || "تم إعادة فتح الشهر");
         setConfirmReopen(null);
@@ -249,7 +268,7 @@ export function useInvoiceArchive() {
         setReopeningMonth(null);
       }
     },
-    [loadArchive, refreshExpandedMonth],
+    [canReopenMonth, loadArchive, refreshExpandedMonth],
   );
 
   const refreshMonthDrafts = useCallback(

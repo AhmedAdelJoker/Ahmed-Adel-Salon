@@ -10,6 +10,9 @@ export const scheduleService = {
         date_filter: params ? "custom" : undefined,
         start_date: params?.startDate,
         end_date: params?.endDate,
+        // Explicit range-sized limit: the backend default (100) silently
+        // truncated a busy week. 1000 covers a salon week with headroom.
+        limit: 1000,
       },
     });
     return Array.isArray(response.data) ? response.data : [];

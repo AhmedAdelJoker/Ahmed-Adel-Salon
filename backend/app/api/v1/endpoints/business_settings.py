@@ -6,10 +6,18 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import JSONResponse
 from pydantic.alias_generators import to_camel
+from sqlalchemy import update as sa_update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.api.deps import require_owner_or_manager, require_any_staff, ensure_working_hours_editor
+from app.api.deps import (
+    require_owner,
+    require_owner_or_manager,
+    require_business_settings_writer,
+    require_any_staff,
+    ensure_working_hours_editor,
+)
 from app.core.config import settings
 from app.core.rate_limit import rate_limit
 from app.models.user import User
@@ -26,6 +34,30 @@ from app.core.upload_security import validate_image, validate_video
 from app.core.clock import utc_now_naive
 
 router = APIRouter(prefix="/business-settings", tags=["Business Settings"])
+
+
+def _last_settings_editor(db: Session) -> dict[str, Any] | None:
+    """Who most recently wrote settings, and when — for 409 conflict banners.
+
+    BusinessSettings has no updated_by column; the activity log is the only
+    durable record of the actor behind a version bump.
+    """
+    log = (
+        db.query(ActivityLog)
+        .filter(ActivityLog.action.in_(("UPDATE_BUSINESS_SETTINGS", "UPDATE_WORKING_HOURS")))
+        .order_by(ActivityLog.created_at.desc())
+        .first()
+    )
+    if not log:
+        return None
+    user = db.query(User).filter(User.id == log.user_id).first() if log.user_id else None
+    name = (
+        getattr(user, "full_name", None)
+        or getattr(user, "username", None)
+        if user
+        else None
+    )
+    return {"name": name, "at": log.created_at.isoformat() if log.created_at else None}
 
 
 # The fields `publish-site` copies into `public_site_snapshot`, and therefore
@@ -138,6 +170,7 @@ def _get_or_create_business_settings(db: Session) -> BusinessSettings:
         return row
 
     row = BusinessSettings(
+        id=1,
         salon_name="SalonPro",
         shop_phone=None,
         shop_whatsapp=None,
@@ -146,7 +179,16 @@ def _get_or_create_business_settings(db: Session) -> BusinessSettings:
         currency="EGP",
     )
     db.add(row)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # A concurrent first request won the race between the SELECT above
+        # and this INSERT (id=1 is the singleton key). Re-read the winner.
+        db.rollback()
+        row = db.query(BusinessSettings).first()
+        if row is None:
+            raise
+        return row
     db.refresh(row)
     return row
 
@@ -274,10 +316,24 @@ def update_business_settings(
     payload: BusinessSettingsUpdate,
     response: Response,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_business_settings_writer),
 ):
     if "working_hours" in payload.model_fields_set:
         ensure_working_hours_editor(current_user)
+
+    # Managers operate the schedule; everything else (identity, tax, loyalty,
+    # landing content, financial references) is owner/admin territory. The
+    # frontend shows managers only the hours tab, so mirror that here instead
+    # of trusting the shorter UI to police a wider API.
+    _role = str(getattr(current_user, "role", "") or "").strip().lower()
+    if _role not in ("owner", "admin"):
+        _control_fields = {"expected_version", "merge", "base_values"}
+        _data_fields = set(payload.model_fields_set) - _control_fields
+        if _data_fields - {"working_hours"}:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="تعديل إعدادات المنشأة متاح للمالك فقط؛ المدير يعدّل ساعات العمل",
+            )
 
     row = _get_or_create_business_settings(db)
 
@@ -291,12 +347,27 @@ def update_business_settings(
     conflicts: list[dict[str, Any]] = []
 
     if expected is not None and int(expected) != current_version and not merge_mode:
-        raise HTTPException(
+        changed = [
+            {
+                "field": field_name,
+                "base": None,
+                "server": getattr(row, field_name, None),
+                "incoming": value,
+            }
+            for field_name, value in incoming.items()
+            if getattr(row, field_name, None) != value
+        ]
+        return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                "تم تعديل الإعدادات من مستخدم آخر بعد أن فتحتها. "
-                "حدّث الصفحة ثم أعد تطبيق تعديلاتك."
-            ),
+            content={
+                "detail": (
+                    "تم تعديل الإعدادات من مستخدم آخر بعد أن فتحتها. "
+                    "راجع الاختلافات قبل المتابعة."
+                ),
+                "conflicts": changed,
+                "version": current_version,
+                "last_editor": _last_settings_editor(db),
+            },
         )
 
     before = {field: getattr(row, field, None) for field in incoming}
@@ -329,43 +400,86 @@ def update_business_settings(
                     "detail": "تعارض في بعض الحقول؛ الحقول المتعارضة لم تتغيّر.",
                     "conflicts": conflicts,
                     "version": current_version,
+                    "last_editor": _last_settings_editor(db),
                 },
             )
         incoming = safe_incoming
         if not incoming:
             return _row_to_response(row, etag=True)
 
-    for field_name, value in incoming.items():
-        if hasattr(row, field_name):
-            setattr(row, field_name, value)
+    writable = {
+        field_name: value
+        for field_name, value in incoming.items()
+        if hasattr(row, field_name)
+    }
+    changed = _changed_fields(before, writable)
+    new_version = current_version + 1
 
-    row.version = current_version + 1
+    # Atomic optimistic lock: the version bump and the field writes land in a
+    # single conditional UPDATE, so two concurrent writers cannot both pass
+    # the read-check above and silently clobber each other (lost update). A
+    # zero rowcount means another transaction won the race after our read.
+    result = db.execute(
+        sa_update(BusinessSettings)
+        .where(
+            BusinessSettings.id == row.id,
+            BusinessSettings.version == current_version,
+        )
+        .values(**writable, version=new_version)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        fresh = _get_or_create_business_settings(db)
+        fresh_version = int(getattr(fresh, "version", 1) or 1)
+        fresh_changed = [
+            {
+                "field": field_name,
+                "base": before.get(field_name),
+                "server": getattr(fresh, field_name, None),
+                "incoming": value,
+            }
+            for field_name, value in writable.items()
+            if getattr(fresh, field_name, None) != value
+        ]
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "detail": (
+                    "تم تعديل الإعدادات من مستخدم آخر بعد أن فتحتها. "
+                    "راجع الاختلافات قبل المتابعة."
+                ),
+                "conflicts": fresh_changed,
+                "version": fresh_version,
+                "last_editor": _last_settings_editor(db),
+            },
+        )
 
-    db.add(row)
-    db.commit()
-    db.refresh(row)
-
-    changed = _changed_fields(before, incoming)
     if changed:
         labels = {
             "UPDATE_BUSINESS_SETTINGS": "تعديل الإعدادات",
             "UPDATE_WORKING_HOURS": "تعديل ساعات العمل",
         }
+        # Same transaction as the settings write: either both land or neither.
         log_activity(
             db,
             user_id=current_user.id,
             action=(
                 "UPDATE_WORKING_HOURS"
-                if "working_hours" in incoming
+                if "working_hours" in writable
                 else "UPDATE_BUSINESS_SETTINGS"
             ),
             entity_type="BusinessSettings",
             entity_id=str(row.id),
             description=(
-                f"{labels['UPDATE_WORKING_HOURS'] if 'working_hours' in incoming else labels['UPDATE_BUSINESS_SETTINGS']}"
-                f": {', '.join(changed)} (الإصدار {row.version})"
+                f"{labels['UPDATE_WORKING_HOURS'] if 'working_hours' in writable else labels['UPDATE_BUSINESS_SETTINGS']}"
+                f": {', '.join(changed)} (الإصدار {new_version})"
             ),
+            commit=False,
         )
+
+    db.commit()
+    db.refresh(row)
 
     return _row_to_response(row, etag=True)
 
@@ -374,7 +488,7 @@ def update_business_settings(
 async def upload_business_logo(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner),
 ):
     """رفع لوجو المحل وتحديث الإعدادات."""
     row = _get_or_create_business_settings(db)
@@ -383,6 +497,19 @@ async def upload_business_logo(
     upload_dir = get_upload_path("business")
     filename = process_image_content(content, file.filename, upload_dir)
     row.logo_url = f"/uploads/business/{filename}"
+    # The logo is a published-snapshot field: bump the version (and audit in
+    # the same transaction) so conflict detection and staleness stay honest
+    # instead of this write being invisible to every other editor.
+    row.version = int(getattr(row, "version", 1) or 1) + 1
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="UPDATE_BUSINESS_SETTINGS",
+        entity_type="BusinessSettings",
+        entity_id=str(row.id),
+        description=f"تعديل الإعدادات: logo_url (الإصدار {row.version})",
+        commit=False,
+    )
     db.add(row)
     db.commit()
     db.refresh(row)
@@ -393,7 +520,7 @@ async def upload_business_logo(
 async def upload_business_media(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner),
 ):
     """رفع صورة للصفحة العامة (غلاف أو معرض)."""
     # Phase 3: validate MIME/size/filename before processing
@@ -416,7 +543,7 @@ MAX_HERO_VIDEO_BYTES = 25 * 1024 * 1024
 async def upload_hero_video(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner),
 ):
     """رفع فيديو قصير لخلفية الـ Hero.
 
@@ -445,7 +572,7 @@ async def upload_hero_video(
 @router.post("/publish-site")
 def publish_site(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner),
 ):
     """نشر تعديلات الموقع العام للجمهور."""
     from datetime import datetime
@@ -457,6 +584,8 @@ def publish_site(
     row.public_site_snapshot = _snapshot_of(row)
     row.public_site_published_version = int(getattr(row, "version", 1) or 1)
 
+    # Same transaction as the snapshot write: a "published" audit row must
+    # never survive a failed commit of the publish itself.
     log_activity(
         db,
         user_id=current_user.id,
@@ -464,6 +593,7 @@ def publish_site(
         entity_type="BusinessSettings",
         entity_id=str(row.id),
         description=f"نشر الموقع العام (الإصدار {row.public_site_published_version})",
+        commit=False,
     )
 
     db.add(row)

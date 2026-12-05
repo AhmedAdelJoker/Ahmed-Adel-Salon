@@ -1,0 +1,5504 @@
+{
+  "base": "http://localhost:5173",
+  "startedAt": "2026-11-27T22:22:40.601Z",
+  "pages": [
+    {
+      "name": "payroll",
+      "route": "/owner/payroll",
+      "desktop": {
+        "loadMs": 5141,
+        "url": "http://localhost:5173/owner/payroll",
+        "title": "إدارة الرواتب | Salon Pro Pro",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "clientWidth": 1440,
+          "scrollWidth": 1430,
+          "scrollHeight": 1000,
+          "horizontalOverflow": false
+        },
+        "main": {
+          "clientWidth": 1334,
+          "scrollWidth": 1334,
+          "clientHeight": 882,
+          "scrollHeight": 3280,
+          "horizontalOverflow": false
+        },
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "counts": {
+          "headings": 10,
+          "h1": 1,
+          "buttons": 46,
+          "links": 0,
+          "inputs": 2,
+          "tabs": 3,
+          "tables": 2,
+          "smallTargets": 41,
+          "unnamedControls": 0
+        },
+        "headings": [
+          {
+            "level": "h1",
+            "text": "مسيرات الرواتب",
+            "fontSize": "30px"
+          },
+          {
+            "level": "h2",
+            "text": "تركيب كتلة الرواتب",
+            "fontSize": "14px"
+          },
+          {
+            "level": "h2",
+            "text": "مؤشرات الرواتب",
+            "fontSize": "14px"
+          },
+          {
+            "level": "h2",
+            "text": "كشف الاستحقاقات",
+            "fontSize": "18px"
+          },
+          {
+            "level": "h3",
+            "text": "كشف نوفمبر 2026",
+            "fontSize": "18px"
+          },
+          {
+            "level": "h2",
+            "text": "ترابط الرواتب بالنظام",
+            "fontSize": "10px"
+          },
+          {
+            "level": "h2",
+            "text": "الكادر الحالي",
+            "fontSize": "14px"
+          },
+          {
+            "level": "h2",
+            "text": "كشف الاستحقاقات2",
+            "fontSize": "18px"
+          },
+          {
+            "level": "h2",
+            "text": "السلف المعلقة0",
+            "fontSize": "16px"
+          },
+          {
+            "level": "h3",
+            "text": "لا توجد سلف معلقة • السجل نظيف ✅",
+            "fontSize": "16px"
+          }
+        ],
+        "smallTargetSamples": [
+          {
+            "tag": "button",
+            "name": "CSV",
+            "width": 79,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "Excel",
+            "width": 87,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "طباعة / PDF",
+            "width": 124,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "الأرشيف",
+            "width": 103,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "كشف الاستحقاقات",
+            "width": 166,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "سلفة",
+            "width": 90,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "الشهر الحالي",
+            "width": 90,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "الشهر السابق",
+            "width": 96,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "الشهر",
+            "width": 136,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "السنة",
+            "width": 88,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "الأعلى راتبًا",
+            "width": 162,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "أعمار السلف",
+            "width": 162,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "طرق الصرف",
+            "width": 162,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "الشهر",
+            "width": 112,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "السنة",
+            "width": 72,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "تكوين الكشف",
+            "width": 110,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "اعتماد",
+            "width": 98,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "صرف",
+            "width": 92,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "إلغاء الكشف",
+            "width": 134,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "التفاصيل",
+            "width": 116,
+            "height": 40
+          }
+        ],
+        "unnamedControlSamples": [],
+        "clippedTextSamples": [
+          {
+            "tag": "header",
+            "className": "relative overflow-hidden rounded-3xl border border-line bg-raised p-4 shadow-soft sm:p-5 lg:p-6 print:hidden",
+            "text": "الموارد الماليةنوفمبر 2026مسيرات الرواتبإدارة التعويضات والعمولات والكشوف الشهرية — احترافية عالميةC",
+            "clientWidth": 1268,
+            "scrollWidth": 1348,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "section",
+            "className": "relative overflow-hidden rounded-3xl border border-line bg-[image:var(--gradient-accent)] text-white shadow-premium prin",
+            "text": "الدفعة الشهريةنوفمبر 20264,115 ج.م2 موظف في الكشف0 سلفة معلقةنسبة الصرف100%مدفوع 4,115 ج.م من 4,115 ",
+            "clientWidth": 1268,
+            "scrollWidth": 1364,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "",
+            "text": "2026",
+            "clientWidth": 22,
+            "scrollWidth": 39,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "div",
+            "className": "relative rounded-premium transition-all duration-300 hover:shadow-premium rounded-2xl border border-line bg-raised shado",
+            "text": "كشف الاستحقاقاتكشف شهري للموظفين، بأسلوب مصري في الاحتساب، مع اعتماد وصرف.كشف 30 يومالشهر لم ينتهِاع",
+            "clientWidth": 1268,
+            "scrollWidth": 1332,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "div",
+            "className": "relative p-5 sm:p-6",
+            "text": "كشف الاستحقاقاتكشف شهري للموظفين، بأسلوب مصري في الاحتساب، مع اعتماد وصرف.كشف 30 يومالشهر لم ينتهِاع",
+            "clientWidth": 1268,
+            "scrollWidth": 1332,
+            "overflowX": "visible"
+          },
+          {
+            "tag": "span",
+            "className": "",
+            "text": "2026",
+            "clientWidth": 6,
+            "scrollWidth": 31,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "mt-0.5 block truncate text-[10px] font-bold text-content-tertiary",
+            "text": "2 موظف نشط • الأساسي من ملف الموظف",
+            "clientWidth": 201,
+            "scrollWidth": 212,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "mt-0.5 block truncate text-[10px] font-bold text-content-tertiary",
+            "text": "الانضباط يحسب الحوافز والخصومات تلقائياً",
+            "clientWidth": 201,
+            "scrollWidth": 208,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "label",
+            "className": "sr-only",
+            "text": "صفحة",
+            "clientWidth": 1,
+            "scrollWidth": 35,
+            "overflowX": "hidden"
+          }
+        ],
+        "duplicateIds": [],
+        "bodyText": "الموارد المالية\nنوفمبر 2026\nمسيرات الرواتب\n\nإدارة التعويضات والعمولات والكشوف الشهرية — احترافية عالمية\n\nCSV\nExcel\nطباعة / PDF\nالأرشيف\nكشف الاستحقاقات\nسلفة\nتحديث الحسابات\nالدفعة الشهرية\nنوفمبر 2026\n\n4,115 ج.م\n\n2 موظف في الكشف\n0 سلفة معلقة\n\nنسبة الصرف\n100%\nمدفوع 4,115 ج.م من 4,115 ج.م\nمكتمل ✅\nالشهر الحالي\nالشهر السابق\nنوفمبر\n2026\n100%\nمدفوع\nتم صرفه\n2\nمتبقي للصرف\n0\nلا توجد بيانات للفترة السابقة\n14,000 ج.م\nالأساسي\n0 ج.م\nالعمولات\n1,300 ج.م\nالمكافآت\n11,185 ج.م\nاستقطاعات + سلف\n0 ج.م\nكشف الاستحقاقات\nتركيب كتلة الرواتب\n\nمن أين يأتي الرقم وما الذي يخصم منه\n\nالإجمالي قبل الخصم 15,300 ج.م\nالأساسي\n91.5%\n14,000 ج.م\nالعمولات\n0.0%\n0 ج.م\nالمكافآت\n8.5%\n1,300 ج.م\nإجمالي الخصومات\n73.1%\n-11,185 ج.م\nخصومات السلف\n0.0%\n-0 ج.م\nالصافي المستحق\n4,115 ج.م\nمتوسط الصافي\n2,058 ج.م\nوسيط الصافي\n2,058 ج.م\nتوزيع الحالات\nتم الصرف\n2\nمؤشرات الرواتب\n2 موظف\nالأعلى راتبًا\nأعمار السلف\nطرق الصرف\n1\nAA\nAhmed adel\nBARBER\n3,267 ج.م\nتم الصرف\n2\nاا\nاحمد عادل ابراهيم\nBARBER\n848 ج.م\nتم الصرف\nكشف الاستحقاقات\n\nكشف شهري للموظفين، بأسلوب مصري في الاحتساب، مع اعتماد وصرف.\n\nكشف 30 يوم\nالشهر لم ينتهِ\nاعتماد بعد الشهر\nنوفمبر\n2026\nتكوين الكشف\n\nكشف شهري مرسمٍ بجودة عالمية — أي موظف يصرف محدد.\n\n0 ج.م • 1 كشف • 0 موظف\n\nكشف نوفمبر 2026\nمسودة\n0 موظف\nكشف شهري للموظفين\nاعتماد\nصرف\nإلغاء الكشف\nالتفاصيل\nالصافي\n0 ج.م\nخصومات السلف\n0 ج.م\nترابط الرواتب بالنظام\nالموارد البشرية\n2\n2 موظف نشط • الأساسي من ملف الموظف\nالحضور\n2 سجل\nالانضباط يحسب الحوافز والخصومات تلقائياً\nالسلف المعلقة\n0\nلا توجد سلف معلقة حالياً\nالخزنة\nمكتمل\nتم صرف 4,115 ج.م بالكامل\nالكادر الحالي\n\n2 موظف • اضغط للفلترة\n\nAhmed adel\nBARBER\nتم الصرف\nالأساسي\n7,000 ج.م\nالصافي\n3,267 ج.م\nاحمد عادل ابراهيم\nBARBER\nتم الصرف\nالأساسي\n7,000 ج.م\nالصافي\n848 ج.م\nكشف الاستحقاقات\n2\n\nمراجعة دقيقة لمكونات الراتب • ترتيب حسب الصافي ↓\n\nكل الحالات\nكل السجلات في هذه الصفحة مدفوعة أو ملغية\n\tالموظف\tالأساسي\tالعمولة\tإضافات\tخصومات\tالصافي\n\tالحالة\tالصرف\tإجراء\n\n\t\n\nAhmed adel\n\nBARBER\n\n\t7,000 ج.م\t0 ج.م\t+0 ج.م\t\n-3,733 ج.م\nخصم 3,733 ج.م · سلفة 0 ج.م\n\t3,267 ج.م\t\nتم الصرف\t\nنقدًا\n19/11/2026\n\t\nمقفل\n\n\n\t\n\nاحمد عادل ابراهيم\n\nBARBER\n\n\t7,000 ج.م\t0 ج.م\t+1,300 ج.م\t\n-7,452 ج.م\nخصم 7,452 ج.م · سلفة 0 ج.م\n\t848 ج.م\t\nتم الصرف\t\nنقدًا\n20/11/2026\n\t\nمقفل\nالسلف المعلقة\n0\n\nلم تخصم بعد من الرواتب • تُخصم تلقائياً عند صرف الراتب\n\nسلفة جديدة\nالموظف\tالمبلغ\tالتاريخ\tعمر السلفة\tالبيان\tحذف\n\nلا توجد سلف معلقة • السجل نظيف ✅\n\nأي سلفة جديدة ستظهر هنا حتى تُخصم من راتب.\n\nصفحة\n10\n20\n25\n30\n/ صفحة\nعرض 1–2 من 2\n1\n\nصفحة 1 • 2 سجل إجمالي",
+        "a11y": {
+          "violationCount": 0,
+          "violations": []
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": [],
+        "apiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 33
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 34
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 52
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 141
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 146
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 146
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 365
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 319
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 320
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 481
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 450
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 451
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/preferences",
+            "status": 200,
+            "durationMs": 510
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 514
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications",
+            "status": 200,
+            "durationMs": 384
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 472
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 474
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 482
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 668
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 670
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 671
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 827
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 692
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 1009
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 539
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 541
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 542
+          },
+          {
+            "method": "GET",
+            "path": "/src/lib/api/caseNormalize.ts",
+            "status": 200,
+            "durationMs": 19
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 381
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 738
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll",
+            "status": 200,
+            "durationMs": 17
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/summary",
+            "status": 200,
+            "durationMs": 153
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/insights",
+            "status": 200,
+            "durationMs": 157
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/summary",
+            "status": 200,
+            "durationMs": 158
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/salary-advances",
+            "status": 200,
+            "durationMs": 339
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll",
+            "status": 200,
+            "durationMs": 342
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/employees",
+            "status": 200,
+            "durationMs": 344
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/discharges",
+            "status": 200,
+            "durationMs": 499
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll",
+            "status": 200,
+            "durationMs": 502
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 492
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/summary",
+            "status": 200,
+            "durationMs": 653
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/insights",
+            "status": 200,
+            "durationMs": 672
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/summary",
+            "status": 200,
+            "durationMs": 674
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll",
+            "status": 200,
+            "durationMs": 838
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/salary-advances",
+            "status": 200,
+            "durationMs": 839
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/employees",
+            "status": 200,
+            "durationMs": 842
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/discharges",
+            "status": 200,
+            "durationMs": 1052
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/discharges",
+            "status": 200,
+            "durationMs": 1302
+          }
+        ]
+      },
+      "mobile": {
+        "url": "http://localhost:5173/owner/payroll",
+        "title": "إدارة الرواتب | Salon Pro Pro",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "document": {
+          "clientWidth": 390,
+          "scrollWidth": 380,
+          "scrollHeight": 844,
+          "horizontalOverflow": false
+        },
+        "main": {
+          "clientWidth": 380,
+          "scrollWidth": 380,
+          "clientHeight": 752,
+          "scrollHeight": 4790,
+          "horizontalOverflow": false
+        },
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "counts": {
+          "headings": 10,
+          "h1": 1,
+          "buttons": 46,
+          "links": 0,
+          "inputs": 2,
+          "tabs": 3,
+          "tables": 2,
+          "smallTargets": 41,
+          "unnamedControls": 0
+        },
+        "headings": [
+          {
+            "level": "h1",
+            "text": "مسيرات الرواتب",
+            "fontSize": "24px"
+          },
+          {
+            "level": "h2",
+            "text": "تركيب كتلة الرواتب",
+            "fontSize": "14px"
+          },
+          {
+            "level": "h2",
+            "text": "مؤشرات الرواتب",
+            "fontSize": "14px"
+          },
+          {
+            "level": "h2",
+            "text": "كشف الاستحقاقات",
+            "fontSize": "18px"
+          },
+          {
+            "level": "h3",
+            "text": "كشف نوفمبر 2026",
+            "fontSize": "18px"
+          },
+          {
+            "level": "h2",
+            "text": "ترابط الرواتب بالنظام",
+            "fontSize": "10px"
+          },
+          {
+            "level": "h2",
+            "text": "الكادر الحالي",
+            "fontSize": "14px"
+          },
+          {
+            "level": "h2",
+            "text": "كشف الاستحقاقات2",
+            "fontSize": "18px"
+          },
+          {
+            "level": "h2",
+            "text": "السلف المعلقة0",
+            "fontSize": "16px"
+          },
+          {
+            "level": "h3",
+            "text": "لا توجد سلف معلقة • السجل نظيف ✅",
+            "fontSize": "16px"
+          }
+        ],
+        "smallTargetSamples": [
+          {
+            "tag": "button",
+            "name": "CSV",
+            "width": 79,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "Excel",
+            "width": 87,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "طباعة / PDF",
+            "width": 124,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "الأرشيف",
+            "width": 103,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "كشف الاستحقاقات",
+            "width": 166,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "سلفة",
+            "width": 90,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "الشهر الحالي",
+            "width": 90,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "الشهر السابق",
+            "width": 96,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "الشهر",
+            "width": 136,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "السنة",
+            "width": 88,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "الأعلى راتبًا",
+            "width": 105,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "أعمار السلف",
+            "width": 105,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "طرق الصرف",
+            "width": 105,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "الشهر",
+            "width": 112,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "السنة",
+            "width": 72,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "تكوين الكشف",
+            "width": 110,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "اعتماد",
+            "width": 98,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "صرف",
+            "width": 92,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "إلغاء الكشف",
+            "width": 134,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "التفاصيل",
+            "width": 116,
+            "height": 40
+          }
+        ],
+        "unnamedControlSamples": [],
+        "clippedTextSamples": [
+          {
+            "tag": "header",
+            "className": "relative overflow-hidden rounded-3xl border border-line bg-raised p-4 shadow-soft sm:p-5 lg:p-6 print:hidden",
+            "text": "الموارد الماليةنوفمبر 2026مسيرات الرواتبإدارة التعويضات والعمولات والكشوف الشهرية — احترافية عالميةC",
+            "clientWidth": 346,
+            "scrollWidth": 426,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "section",
+            "className": "relative overflow-hidden rounded-3xl border border-line bg-[image:var(--gradient-accent)] text-white shadow-premium prin",
+            "text": "الدفعة الشهريةنوفمبر 20264,115 ج.م2 موظف في الكشف0 سلفة معلقةنسبة الصرف100%مدفوع 4,115 ج.م من 4,115 ",
+            "clientWidth": 346,
+            "scrollWidth": 442,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "",
+            "text": "2026",
+            "clientWidth": 22,
+            "scrollWidth": 39,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "div",
+            "className": "relative rounded-premium transition-all duration-300 hover:shadow-premium rounded-2xl border border-line bg-raised shado",
+            "text": "كشف الاستحقاقاتكشف شهري للموظفين، بأسلوب مصري في الاحتساب، مع اعتماد وصرف.كشف 30 يومالشهر لم ينتهِاع",
+            "clientWidth": 346,
+            "scrollWidth": 410,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "div",
+            "className": "relative p-5 sm:p-6",
+            "text": "كشف الاستحقاقاتكشف شهري للموظفين، بأسلوب مصري في الاحتساب، مع اعتماد وصرف.كشف 30 يومالشهر لم ينتهِاع",
+            "clientWidth": 346,
+            "scrollWidth": 410,
+            "overflowX": "visible"
+          },
+          {
+            "tag": "span",
+            "className": "",
+            "text": "2026",
+            "clientWidth": 6,
+            "scrollWidth": 31,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "label",
+            "className": "sr-only",
+            "text": "صفحة",
+            "clientWidth": 1,
+            "scrollWidth": 35,
+            "overflowX": "hidden"
+          }
+        ],
+        "duplicateIds": [],
+        "bodyText": "الموارد المالية\nنوفمبر 2026\nمسيرات الرواتب\n\nإدارة التعويضات والعمولات والكشوف الشهرية — احترافية عالمية\n\nCSV\nExcel\nطباعة / PDF\nالأرشيف\nكشف الاستحقاقات\nسلفة\nتحديث الحسابات\nالدفعة الشهرية\nنوفمبر 2026\n\n4,115 ج.م\n\n2 موظف في الكشف\n0 سلفة معلقة\n\nنسبة الصرف\n100%\nمدفوع 4,115 ج.م من 4,115 ج.م\nمكتمل ✅\nالشهر الحالي\nالشهر السابق\nنوفمبر\n2026\n100%\nمدفوع\nتم صرفه\n2\nمتبقي للصرف\n0\nلا توجد بيانات للفترة السابقة\n14,000 ج.م\nالأساسي\n0 ج.م\nالعمولات\n1,300 ج.م\nالمكافآت\n11,185 ج.م\nاستقطاعات + سلف\n0 ج.م\nكشف الاستحقاقات\nتركيب كتلة الرواتب\n\nمن أين يأتي الرقم وما الذي يخصم منه\n\nالإجمالي قبل الخصم 15,300 ج.م\nالأساسي\n91.5%\n14,000 ج.م\nالعمولات\n0.0%\n0 ج.م\nالمكافآت\n8.5%\n1,300 ج.م\nإجمالي الخصومات\n73.1%\n-11,185 ج.م\nخصومات السلف\n0.0%\n-0 ج.م\nالصافي المستحق\n4,115 ج.م\nمتوسط الصافي\n2,058 ج.م\nوسيط الصافي\n2,058 ج.م\nتوزيع الحالات\nتم الصرف\n2\nمؤشرات الرواتب\n2 موظف\n1\nAA\nAhmed adel\nBARBER\n3,267 ج.م\nتم الصرف\n2\nاا\nاحمد عادل ابراهيم\nBARBER\n848 ج.م\nتم الصرف\nكشف الاستحقاقات\n\nكشف شهري للموظفين، بأسلوب مصري في الاحتساب، مع اعتماد وصرف.\n\nكشف 30 يوم\nالشهر لم ينتهِ\nاعتماد بعد الشهر\nنوفمبر\n2026\nتكوين الكشف\n\nكشف شهري مرسمٍ بجودة عالمية — أي موظف يصرف محدد.\n\n0 ج.م • 1 كشف • 0 موظف\n\nكشف نوفمبر 2026\nمسودة\n0 موظف\nكشف شهري للموظفين\nاعتماد\nصرف\nإلغاء الكشف\nالتفاصيل\nالصافي\n0 ج.م\nخصومات السلف\n0 ج.م\nترابط الرواتب بالنظام\nالموارد البشرية\n2\n2 موظف نشط • الأساسي من ملف الموظف\nالحضور\n2 سجل\nالانضباط يحسب الحوافز والخصومات تلقائياً\nالسلف المعلقة\n0\nلا توجد سلف معلقة حالياً\nالخزنة\nمكتمل\nتم صرف 4,115 ج.م بالكامل\nالكادر الحالي\n\n2 موظف • اضغط للفلترة\n\nAhmed adel\nBARBER\nتم الصرف\nالأساسي\n7,000 ج.م\nالصافي\n3,267 ج.م\nاحمد عادل ابراهيم\nBARBER\nتم الصرف\nالأساسي\n7,000 ج.م\nالصافي\n848 ج.م\nكشف الاستحقاقات\n2\n\nمراجعة دقيقة لمكونات الراتب • ترتيب حسب الصافي ↓\n\nكل الحالات\nكل السجلات في هذه الصفحة مدفوعة أو ملغية\n\tالموظف\tالأساسي\tالعمولة\tإضافات\tخصومات\tالصافي\n\tالحالة\tالصرف\tإجراء\n\n\t\n\nAhmed adel\n\nBARBER\n\n\t7,000 ج.م\t0 ج.م\t+0 ج.م\t\n-3,733 ج.م\nخصم 3,733 ج.م · سلفة 0 ج.م\n\t3,267 ج.م\t\nتم الصرف\t\nنقدًا\n19/11/2026\n\t\nمقفل\n\n\n\t\n\nاحمد عادل ابراهيم\n\nBARBER\n\n\t7,000 ج.م\t0 ج.م\t+1,300 ج.م\t\n-7,452 ج.م\nخصم 7,452 ج.م · سلفة 0 ج.م\n\t848 ج.م\t\nتم الصرف\t\nنقدًا\n20/11/2026\n\t\nمقفل\nالسلف المعلقة\n0\n\nلم تخصم بعد من الرواتب • تُخصم تلقائياً عند صرف الراتب\n\nسلفة جديدة\nالموظف\tالمبلغ\tالتاريخ\tعمر السلفة\tالبيان\tحذف\n\nلا توجد سلف معلقة • السجل نظيف ✅\n\nأي سلفة جديدة ستظهر هنا حتى تُخصم من راتب.\n\nصفحة\n10\n20\n25\n30\n/ صفحة\nعرض 1–2 من 2\n1\n\nصفحة 1 • 2 سجل إجمالي",
+        "a11y": {
+          "violationCount": 1,
+          "violations": [
+            {
+              "id": "scrollable-region-focusable",
+              "impact": "serious",
+              "help": "Scrollable region must have keyboard access",
+              "nodeCount": 1,
+              "samples": [
+                {
+                  "target": [
+                    ".rounded-premium.hover\\:shadow-premium.shadow-soft > .overflow-x-auto.custom-scrollbar"
+                  ],
+                  "summary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+                }
+              ]
+            }
+          ]
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": [],
+        "apiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 30
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 32
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 58
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 152
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 153
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 169
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 341
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 393
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 277
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/preferences",
+            "status": 200,
+            "durationMs": 278
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 301
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 304
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 505
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 533
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications",
+            "status": 200,
+            "durationMs": 424
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 397
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 471
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 479
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 863
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 658
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 666
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 667
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 741
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 437
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 532
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 563
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 587
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 589
+          },
+          {
+            "method": "GET",
+            "path": "/src/lib/api/caseNormalize.ts",
+            "status": 304,
+            "durationMs": 10
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 353
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 106
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll",
+            "status": 200,
+            "durationMs": 186
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/summary",
+            "status": 200,
+            "durationMs": 217
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/summary",
+            "status": 200,
+            "durationMs": 242
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/insights",
+            "status": 200,
+            "durationMs": 241
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/employees",
+            "status": 200,
+            "durationMs": 330
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/salary-advances",
+            "status": 200,
+            "durationMs": 333
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll",
+            "status": 200,
+            "durationMs": 506
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/discharges",
+            "status": 200,
+            "durationMs": 540
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll",
+            "status": 200,
+            "durationMs": 558
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/summary",
+            "status": 200,
+            "durationMs": 569
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/summary",
+            "status": 200,
+            "durationMs": 672
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/insights",
+            "status": 200,
+            "durationMs": 672
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/employees",
+            "status": 200,
+            "durationMs": 835
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/salary-advances",
+            "status": 200,
+            "durationMs": 863
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll",
+            "status": 200,
+            "durationMs": 1091
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/discharges",
+            "status": 200,
+            "durationMs": 1092
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/discharges",
+            "status": 200,
+            "durationMs": 1213
+          }
+        ]
+      }
+    },
+    {
+      "name": "reports",
+      "route": "/owner/reports",
+      "desktop": {
+        "loadMs": 4153,
+        "url": "http://localhost:5173/owner/reports",
+        "title": "التقارير التشغيلية | Salon Pro Pro",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "clientWidth": 1440,
+          "scrollWidth": 1430,
+          "scrollHeight": 1000,
+          "horizontalOverflow": false
+        },
+        "main": {
+          "clientWidth": 1334,
+          "scrollWidth": 1334,
+          "clientHeight": 882,
+          "scrollHeight": 2312,
+          "horizontalOverflow": false
+        },
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "counts": {
+          "headings": 7,
+          "h1": 1,
+          "buttons": 13,
+          "links": 0,
+          "inputs": 2,
+          "tabs": 4,
+          "tables": 2,
+          "smallTargets": 10,
+          "unnamedControls": 0
+        },
+        "headings": [
+          {
+            "level": "h1",
+            "text": "مركز التحكم التنفيذي",
+            "fontSize": "34px"
+          },
+          {
+            "level": "h2",
+            "text": "الخلاصة بثلاثة أرقام",
+            "fontSize": "13px"
+          },
+          {
+            "level": "h2",
+            "text": "خلاصة الأداء التنفيذي",
+            "fontSize": "28px"
+          },
+          {
+            "level": "h3",
+            "text": "التدفق النقدي اليومي",
+            "fontSize": "13px"
+          },
+          {
+            "level": "h3",
+            "text": "هيكلية المصروفات",
+            "fontSize": "13px"
+          },
+          {
+            "level": "h3",
+            "text": "الطلبات والمواعيد",
+            "fontSize": "13px"
+          },
+          {
+            "level": "h3",
+            "text": "توزيع التحصيل",
+            "fontSize": "13px"
+          }
+        ],
+        "smallTargetSamples": [
+          {
+            "tag": "button",
+            "name": "اليوم",
+            "width": 69,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "7 أيام",
+            "width": 70,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "30 يوم",
+            "width": 78,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "90 يوم",
+            "width": 78,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "تحديث تلقائي",
+            "width": 44,
+            "height": 24
+          },
+          {
+            "tag": "input",
+            "name": "من تاريخ",
+            "width": 112,
+            "height": 16
+          },
+          {
+            "tag": "input",
+            "name": "إلى تاريخ",
+            "width": 112,
+            "height": 16
+          },
+          {
+            "tag": "button",
+            "name": "تحديث",
+            "width": 93,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "طباعة / PDF",
+            "width": 102,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "إغلاق الشرح",
+            "width": 28,
+            "height": 28
+          }
+        ],
+        "unnamedControlSamples": [],
+        "clippedTextSamples": [
+          {
+            "tag": "span",
+            "className": "truncate",
+            "text": "صافي التدفق النقدي التشغيلي",
+            "clientWidth": 120,
+            "scrollWidth": 178,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "truncate",
+            "text": "الربح الاستحقاقي التقديري",
+            "clientWidth": 119,
+            "scrollWidth": 150,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "p",
+            "className": "mt-0.5 truncate text-[10px] font-bold text-content-secondary",
+            "text": "إجمالي مواعيد الفترة",
+            "clientWidth": 95,
+            "scrollWidth": 101,
+            "overflowX": "hidden"
+          }
+        ],
+        "duplicateIds": [],
+        "bodyText": "مركز التحكم التنفيذي\nمحدث الآن\n•\n22/11/2026 — 28/11/2026\n•\nمقارنة بـ 15/11/2026 — 21/11/2026\n•\nآخر تحديث: 28 نوفمبر، 12:23 ص\nاليوم\n7 أيام\n30 يوم\n90 يوم\nتحديث تلقائي\nمن تاريخ\nإلى تاريخ\nتحديث\nطباعة / PDF\nتصدير أداء الفريق\nالخلاصة بثلاثة أرقام\n\nكل تبويب يجيب على سؤال محدد: نظرة عامة، أداء، طلبات، أو سجل. النقر على التبويب يشرح لك المقياس فورًا.\n\nالتحصيلات التشغيلية\nمجموع حركات الخزينة الداخلة في الفترة، بعد استبعاد إيداعات المالك والتحويلات الداخلية والحركات الملغاة.\nصافي التدفق النقدي التشغيلي\nالتحصيلات التشغيلية − المصروفات التشغيلية. ليس ربحاً محاسبياً.\nصافي المبيعات\nمجموع فواتير الفترة غير الملغاة بعد الخصم والضريبة. تُوزَّع البنود بنسبتها من الإجمالي لضمان مطابقة إيراد الفريق.\nالربح الاستحقاقي التقديري\nصافي المبيعات − مصروفات الفترة المسجلة. رقم تقديري مختلف عن صافي التدفق النقدي.\nنسبة إتمام المواعيد\nالمواعيد المكتملة ÷ إجمالي المواعيد المحجوزة. عدم الحضور لا يُحتسب إتماماً.\nخلاصة الأداء التنفيذي\n\nخمسة أرقام رئيسية تحكم قرار اليوم\n\nالتحصيلات التشغيلية\n265\nكيف حُسب؟\nصافي التدفق النقدي التشغيلي\n+102.5%\n265\nكيف حُسب؟\nصافي المبيعات\n265\nكيف حُسب؟\nالربح الاستحقاقي التقديري\n+102.5%\n265\nكيف حُسب؟\nنسبة إتمام المواعيد\n0.0%\nكيف حُسب؟\nنظرة عامة\nأداء الفريق\nالطلبات والمواعيد\nسجل الحركات\nالتحصيلات التشغيلية\n265 ج.م\n\nحركات الخزينة التشغيلية داخل الفترة\n\nكيف حُسب؟\nصافي التدفق النقدي التشغيلي\n+102.5%\n265 ج.م\n\nهامش 100.0% من التحصيلات\n\nكيف حُسب؟\nالمصروفات التشغيلية\n-100.0%\n0 ج.م\n\nحركات الخزينة التشغيلية داخل الفترة\n\nكيف حُسب؟\nصافي المبيعات\n265 ج.م\n\nفواتير غير ملغاة بعد الخصم\n\nكيف حُسب؟\nالفواتير المحصّلة\n2\n\nمتوسط 133 ج.م للفاتورة\n\nالعملاء الفريدون\n2\n\nعملاء تعاملوا مع الصالون في الفترة\n\nالخدمات المنفذة\n3\n\nبنود خدمات فقط — المنتجات تُعرض منفصلة\n\nنسبة إتمام المواعيد\n0.0%\n\n0 مكتمل من 0 محجوز\n\nكيف حُسب؟\nالتدفق النقدي اليومي\n\nالدخل مقابل المصروفات، مع الفترة السابقة في الخلفية للمقارنة\n\nالدخل\nالمصروفات\nدخل الفترة السابقة\n22/11\n23/11\n24/11\n25/11\n26/11\n27/11\n28/11\n0\n70\n140\n210\n280\nمنحنى التحصيلات والمصروفات اليومي مع الفترة السابقة\nالتاريخ\tالدخل\tدخل الفترة السابقة\tالمصروفات\n2026-11-22\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-23\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-24\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-25\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-26\t265 ج.م\t0 ج.م\t0 ج.م\n2026-11-27\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-28\t0 ج.م\t0 ج.م\t0 ج.م\nهيكلية المصروفات\n\nبنود التكلفة الحقيقية خلال الفترة — بعد خصم السلف الملغاة\n\nلا توجد مصروفات مصنفة\n\nالطلبات والمواعيد\n\nالإتمام والإلغاء وعدم الحضور من الحجوزات الفعلية في الفترة\n\nالإتمام 0.0%\nمحجوز\n0\n\nإجمالي مواعيد الفترة\n\nتم تنفيذها\n0\n\n0.0% من الحجوزات\n\nملغاة\n0\n\n0.0% من الإجمالي\n\nلم يحضر\n0\n\n0.0% من الحجوزات\n\nتوزيع التحصيل\n\nكيف تحصّلت الأموال خلال الفترة — إيداعات المالك مستبعدة\n\nإجمالي التحصيلات التشغيلية\n265 ج.م\nنقدي\n265 ج.م • 100%\nتوزيع التحصيلات حسب طريقة الدفع\nالتصنيف\tالقيمة\nنقدي\t265 ج.م (100%)",
+        "a11y": {
+          "violationCount": 3,
+          "violations": [
+            {
+              "id": "color-contrast",
+              "impact": "serious",
+              "help": "Elements must meet minimum color contrast ratio thresholds",
+              "nodeCount": 1,
+              "samples": [
+                {
+                  "target": [
+                    ".bg-sunken\\/40.p-1\\.5.gap-1 > .text-white.shadow-accent\\/20.bg-accent"
+                  ],
+                  "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.46 (foreground color: #ffffff, background color: #6366f1, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+                }
+              ]
+            },
+            {
+              "id": "dlitem",
+              "impact": "serious",
+              "help": "<dt> and <dd> elements must be contained by a <dl>",
+              "nodeCount": 10,
+              "samples": [
+                {
+                  "target": [
+                    ".bg-sunken\\/30.px-3.py-2\\.5:nth-child(1) > dt"
+                  ],
+                  "summary": "Fix any of the following:\n  Description list item does not have a <dl> parent element"
+                },
+                {
+                  "target": [
+                    ".bg-sunken\\/30.px-3.py-2\\.5:nth-child(1) > dd"
+                  ],
+                  "summary": "Fix any of the following:\n  Description list item does not have a <dl> parent element"
+                },
+                {
+                  "target": [
+                    ".bg-sunken\\/30.px-3.py-2\\.5:nth-child(2) > dt"
+                  ],
+                  "summary": "Fix any of the following:\n  Description list item does not have a <dl> parent element"
+                },
+                {
+                  "target": [
+                    ".bg-sunken\\/30.px-3.py-2\\.5:nth-child(2) > dd"
+                  ],
+                  "summary": "Fix any of the following:\n  Description list item does not have a <dl> parent element"
+                },
+                {
+                  "target": [
+                    ".bg-sunken\\/30.px-3.py-2\\.5:nth-child(3) > dt"
+                  ],
+                  "summary": "Fix any of the following:\n  Description list item does not have a <dl> parent element"
+                }
+              ]
+            },
+            {
+              "id": "svg-img-alt",
+              "impact": "serious",
+              "help": "<svg> elements with an img role must have alternative text",
+              "nodeCount": 1,
+              "samples": [
+                {
+                  "target": [
+                    ".recharts-sector"
+                  ],
+                  "summary": "Fix any of the following:\n  Element has no child that is a title\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+                }
+              ]
+            }
+          ]
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": [
+          {
+            "url": "http://localhost:5173/api/v1/invoices?from_date=2026-11-22&to_date=2026-11-28&page=1&page_size=200",
+            "method": "GET",
+            "error": "net::ERR_ABORTED"
+          },
+          {
+            "url": "http://localhost:5173/api/v1/cashbox/transactions?from_date=2026-11-15&to_date=2026-11-21&page=1&limit=500",
+            "method": "GET",
+            "error": "net::ERR_ABORTED"
+          },
+          {
+            "url": "http://localhost:5173/api/v1/invoices?from_date=2026-11-15&to_date=2026-11-21&page=1&page_size=200",
+            "method": "GET",
+            "error": "net::ERR_ABORTED"
+          },
+          {
+            "url": "http://localhost:5173/api/v1/appointments?date_filter=custom&start_date=2026-11-22&end_date=2026-11-28&page=1&page_size=500",
+            "method": "GET",
+            "error": "net::ERR_ABORTED"
+          },
+          {
+            "url": "http://localhost:5173/api/v1/employees?limit=2000",
+            "method": "GET",
+            "error": "net::ERR_ABORTED"
+          }
+        ],
+        "apiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 34
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 35
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 144
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 146
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 270
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 287
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 405
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 243
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 490
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/preferences",
+            "status": 200,
+            "durationMs": 298
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 278
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 280
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 396
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications",
+            "status": 200,
+            "durationMs": 388
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 536
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 611
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 407
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 411
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 511
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 664
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 379
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 51
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/transactions",
+            "status": 200,
+            "durationMs": 29
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/transactions",
+            "status": 200,
+            "durationMs": 43
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/transactions",
+            "status": 200,
+            "durationMs": 213
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 228
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 247
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/appointments",
+            "status": 200,
+            "durationMs": 330
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/employees",
+            "status": 200,
+            "durationMs": 338
+          }
+        ]
+      },
+      "mobile": {
+        "url": "http://localhost:5173/owner/reports",
+        "title": "التقارير التشغيلية | Salon Pro Pro",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "document": {
+          "clientWidth": 390,
+          "scrollWidth": 380,
+          "scrollHeight": 844,
+          "horizontalOverflow": false
+        },
+        "main": {
+          "clientWidth": 380,
+          "scrollWidth": 380,
+          "clientHeight": 739,
+          "scrollHeight": 3873,
+          "horizontalOverflow": false
+        },
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "counts": {
+          "headings": 7,
+          "h1": 1,
+          "buttons": 13,
+          "links": 0,
+          "inputs": 2,
+          "tabs": 4,
+          "tables": 2,
+          "smallTargets": 10,
+          "unnamedControls": 0
+        },
+        "headings": [
+          {
+            "level": "h1",
+            "text": "مركز التحكم التنفيذي",
+            "fontSize": "24px"
+          },
+          {
+            "level": "h2",
+            "text": "الخلاصة بثلاثة أرقام",
+            "fontSize": "13px"
+          },
+          {
+            "level": "h2",
+            "text": "خلاصة الأداء التنفيذي",
+            "fontSize": "24px"
+          },
+          {
+            "level": "h3",
+            "text": "التدفق النقدي اليومي",
+            "fontSize": "13px"
+          },
+          {
+            "level": "h3",
+            "text": "هيكلية المصروفات",
+            "fontSize": "13px"
+          },
+          {
+            "level": "h3",
+            "text": "الطلبات والمواعيد",
+            "fontSize": "13px"
+          },
+          {
+            "level": "h3",
+            "text": "توزيع التحصيل",
+            "fontSize": "13px"
+          }
+        ],
+        "smallTargetSamples": [
+          {
+            "tag": "button",
+            "name": "اليوم",
+            "width": 69,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "7 أيام",
+            "width": 70,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "30 يوم",
+            "width": 78,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "90 يوم",
+            "width": 78,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "تحديث تلقائي",
+            "width": 44,
+            "height": 24
+          },
+          {
+            "tag": "input",
+            "name": "من تاريخ",
+            "width": 51,
+            "height": 16
+          },
+          {
+            "tag": "input",
+            "name": "إلى تاريخ",
+            "width": 50,
+            "height": 16
+          },
+          {
+            "tag": "button",
+            "name": "تحديث",
+            "width": 93,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "طباعة / PDF",
+            "width": 102,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "إغلاق الشرح",
+            "width": 20,
+            "height": 28
+          }
+        ],
+        "unnamedControlSamples": [],
+        "clippedTextSamples": [
+          {
+            "tag": "label",
+            "className": "flex items-center gap-2 px-3 text-[11px] font-black text-content-secondary",
+            "text": "تحديث تلقائي",
+            "clientWidth": 92,
+            "scrollWidth": 101,
+            "overflowX": "visible"
+          },
+          {
+            "tag": "span",
+            "className": "truncate",
+            "text": "التحصيلات التشغيلية",
+            "clientWidth": 100,
+            "scrollWidth": 123,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "truncate",
+            "text": "صافي التدفق النقدي التشغيلي",
+            "clientWidth": 53,
+            "scrollWidth": 178,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "truncate",
+            "text": "الربح الاستحقاقي التقديري",
+            "clientWidth": 52,
+            "scrollWidth": 150,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "truncate",
+            "text": "نسبة إتمام المواعيد",
+            "clientWidth": 100,
+            "scrollWidth": 115,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "p",
+            "className": "mt-0.5 truncate text-[10px] font-bold text-content-secondary",
+            "text": "حركات الخزينة التشغيلية داخل الفترة",
+            "clientWidth": 134,
+            "scrollWidth": 176,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "truncate",
+            "text": "صافي التدفق النقدي التشغيلي",
+            "clientWidth": 69,
+            "scrollWidth": 161,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "p",
+            "className": "mt-0.5 truncate text-[10px] font-bold text-content-secondary",
+            "text": "هامش 100.0% من التحصيلات",
+            "clientWidth": 134,
+            "scrollWidth": 149,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "truncate",
+            "text": "المصروفات التشغيلية",
+            "clientWidth": 69,
+            "scrollWidth": 115,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "p",
+            "className": "mt-0.5 truncate text-[10px] font-bold text-content-secondary",
+            "text": "حركات الخزينة التشغيلية داخل الفترة",
+            "clientWidth": 134,
+            "scrollWidth": 176,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "p",
+            "className": "mt-0.5 truncate text-[10px] font-bold text-content-secondary",
+            "text": "عملاء تعاملوا مع الصالون في الفترة",
+            "clientWidth": 134,
+            "scrollWidth": 177,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "p",
+            "className": "mt-0.5 truncate text-[10px] font-bold text-content-secondary",
+            "text": "بنود خدمات فقط — المنتجات تُعرض منفصلة",
+            "clientWidth": 134,
+            "scrollWidth": 218,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "section",
+            "className": "group relative overflow-hidden rounded-3xl border border-line bg-raised shadow-soft transition-all hover:shadow-premium ",
+            "text": "التدفق النقدي اليوميالدخل مقابل المصروفات، مع الفترة السابقة في الخلفية للمقارنةالدخلالمصروفاتدخل ال",
+            "clientWidth": 346,
+            "scrollWidth": 475,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "p",
+            "className": "mt-0.5 truncate text-[10.5px] font-bold text-content-secondary",
+            "text": "الدخل مقابل المصروفات، مع الفترة السابقة في الخلفية للمقارنة",
+            "clientWidth": 280,
+            "scrollWidth": 329,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "p",
+            "className": "mt-0.5 truncate text-[10.5px] font-bold text-content-secondary",
+            "text": "بنود التكلفة الحقيقية خلال الفترة — بعد خصم السلف الملغاة",
+            "clientWidth": 280,
+            "scrollWidth": 309,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "p",
+            "className": "mt-0.5 truncate text-[10.5px] font-bold text-content-secondary",
+            "text": "الإتمام والإلغاء وعدم الحضور من الحجوزات الفعلية في الفترة",
+            "clientWidth": 280,
+            "scrollWidth": 309,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "p",
+            "className": "mt-0.5 truncate text-[10.5px] font-bold text-content-secondary",
+            "text": "كيف تحصّلت الأموال خلال الفترة — إيداعات المالك مستبعدة",
+            "clientWidth": 280,
+            "scrollWidth": 303,
+            "overflowX": "hidden"
+          }
+        ],
+        "duplicateIds": [],
+        "bodyText": "مركز التحكم التنفيذي\nمحدث الآن\n•\n22/11/2026 — 28/11/2026\n•\nمقارنة بـ 15/11/2026 — 21/11/2026\n•\nآخر تحديث: 28 نوفمبر، 12:23 ص\nاليوم\n7 أيام\n30 يوم\n90 يوم\nتحديث تلقائي\nمن تاريخ\nإلى تاريخ\nتحديث\nطباعة / PDF\nتصدير أداء الفريق\nالخلاصة بثلاثة أرقام\n\nكل تبويب يجيب على سؤال محدد: نظرة عامة، أداء، طلبات، أو سجل. النقر على التبويب يشرح لك المقياس فورًا.\n\nالتحصيلات التشغيلية\nمجموع حركات الخزينة الداخلة في الفترة، بعد استبعاد إيداعات المالك والتحويلات الداخلية والحركات الملغاة.\nصافي التدفق النقدي التشغيلي\nالتحصيلات التشغيلية − المصروفات التشغيلية. ليس ربحاً محاسبياً.\nصافي المبيعات\nمجموع فواتير الفترة غير الملغاة بعد الخصم والضريبة. تُوزَّع البنود بنسبتها من الإجمالي لضمان مطابقة إيراد الفريق.\nالربح الاستحقاقي التقديري\nصافي المبيعات − مصروفات الفترة المسجلة. رقم تقديري مختلف عن صافي التدفق النقدي.\nنسبة إتمام المواعيد\nالمواعيد المكتملة ÷ إجمالي المواعيد المحجوزة. عدم الحضور لا يُحتسب إتماماً.\nخلاصة الأداء التنفيذي\n\nخمسة أرقام رئيسية تحكم قرار اليوم\n\nالتحصيلات التشغيلية\n265\nكيف حُسب؟\nصافي التدفق النقدي التشغيلي\n+102.5%\n265\nكيف حُسب؟\nصافي المبيعات\n265\nكيف حُسب؟\nالربح الاستحقاقي التقديري\n+102.5%\n265\nكيف حُسب؟\nنسبة إتمام المواعيد\n0.0%\nكيف حُسب؟\nنظرة عامة\nأداء الفريق\nالطلبات والمواعيد\nسجل الحركات\nالتحصيلات التشغيلية\n265 ج.م\n\nحركات الخزينة التشغيلية داخل الفترة\n\nكيف حُسب؟\nصافي التدفق النقدي التشغيلي\n+102.5%\n265 ج.م\n\nهامش 100.0% من التحصيلات\n\nكيف حُسب؟\nالمصروفات التشغيلية\n-100.0%\n0 ج.م\n\nحركات الخزينة التشغيلية داخل الفترة\n\nكيف حُسب؟\nصافي المبيعات\n265 ج.م\n\nفواتير غير ملغاة بعد الخصم\n\nكيف حُسب؟\nالفواتير المحصّلة\n2\n\nمتوسط 133 ج.م للفاتورة\n\nالعملاء الفريدون\n2\n\nعملاء تعاملوا مع الصالون في الفترة\n\nالخدمات المنفذة\n3\n\nبنود خدمات فقط — المنتجات تُعرض منفصلة\n\nنسبة إتمام المواعيد\n0.0%\n\n0 مكتمل من 0 محجوز\n\nكيف حُسب؟\nالتدفق النقدي اليومي\n\nالدخل مقابل المصروفات، مع الفترة السابقة في الخلفية للمقارنة\n\nالدخل\nالمصروفات\nدخل الفترة السابقة\n22/11\n24/11\n26/11\n28/11\n0\n70\n140\n210\n280\nمنحنى التحصيلات والمصروفات اليومي مع الفترة السابقة\nالتاريخ\tالدخل\tدخل الفترة السابقة\tالمصروفات\n2026-11-22\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-23\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-24\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-25\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-26\t265 ج.م\t0 ج.م\t0 ج.م\n2026-11-27\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-28\t0 ج.م\t0 ج.م\t0 ج.م\nهيكلية المصروفات\n\nبنود التكلفة الحقيقية خلال الفترة — بعد خصم السلف الملغاة\n\nلا توجد مصروفات مصنفة\n\nالطلبات والمواعيد\n\nالإتمام والإلغاء وعدم الحضور من الحجوزات الفعلية في الفترة\n\nالإتمام 0.0%\nمحجوز\n0\n\nإجمالي مواعيد الفترة\n\nتم تنفيذها\n0\n\n0.0% من الحجوزات\n\nملغاة\n0\n\n0.0% من الإجمالي\n\nلم يحضر\n0\n\n0.0% من الحجوزات\n\nتوزيع التحصيل\n\nكيف تحصّلت الأموال خلال الفترة — إيداعات المالك مستبعدة\n\nإجمالي التحصيلات التشغيلية\n265 ج.م\nنقدي\n265 ج.م • 100%\nتوزيع التحصيلات حسب طريقة الدفع\nالتصنيف\tالقيمة\nنقدي\t265 ج.م (100%)",
+        "a11y": {
+          "violationCount": 3,
+          "violations": [
+            {
+              "id": "color-contrast",
+              "impact": "serious",
+              "help": "Elements must meet minimum color contrast ratio thresholds",
+              "nodeCount": 1,
+              "samples": [
+                {
+                  "target": [
+                    ".bg-sunken\\/40.p-1\\.5.gap-1 > .text-white.shadow-accent\\/20.bg-accent"
+                  ],
+                  "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.46 (foreground color: #ffffff, background color: #6366f1, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+                }
+              ]
+            },
+            {
+              "id": "dlitem",
+              "impact": "serious",
+              "help": "<dt> and <dd> elements must be contained by a <dl>",
+              "nodeCount": 10,
+              "samples": [
+                {
+                  "target": [
+                    ".bg-sunken\\/30.px-3.py-2\\.5:nth-child(1) > dt"
+                  ],
+                  "summary": "Fix any of the following:\n  Description list item does not have a <dl> parent element"
+                },
+                {
+                  "target": [
+                    ".bg-sunken\\/30.px-3.py-2\\.5:nth-child(1) > dd"
+                  ],
+                  "summary": "Fix any of the following:\n  Description list item does not have a <dl> parent element"
+                },
+                {
+                  "target": [
+                    ".bg-sunken\\/30.px-3.py-2\\.5:nth-child(2) > dt"
+                  ],
+                  "summary": "Fix any of the following:\n  Description list item does not have a <dl> parent element"
+                },
+                {
+                  "target": [
+                    ".bg-sunken\\/30.px-3.py-2\\.5:nth-child(2) > dd"
+                  ],
+                  "summary": "Fix any of the following:\n  Description list item does not have a <dl> parent element"
+                },
+                {
+                  "target": [
+                    ".bg-sunken\\/30.px-3.py-2\\.5:nth-child(3) > dt"
+                  ],
+                  "summary": "Fix any of the following:\n  Description list item does not have a <dl> parent element"
+                }
+              ]
+            },
+            {
+              "id": "svg-img-alt",
+              "impact": "serious",
+              "help": "<svg> elements with an img role must have alternative text",
+              "nodeCount": 1,
+              "samples": [
+                {
+                  "target": [
+                    ".recharts-sector"
+                  ],
+                  "summary": "Fix any of the following:\n  Element has no child that is a title\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+                }
+              ]
+            }
+          ]
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": [
+          {
+            "url": "http://localhost:5173/api/v1/cashbox/transactions?from_date=2026-11-22&to_date=2026-11-28&page=1&limit=500",
+            "method": "GET",
+            "error": "net::ERR_ABORTED"
+          },
+          {
+            "url": "http://localhost:5173/api/v1/invoices?from_date=2026-11-22&to_date=2026-11-28&page=1&page_size=200",
+            "method": "GET",
+            "error": "net::ERR_ABORTED"
+          },
+          {
+            "url": "http://localhost:5173/api/v1/cashbox/transactions?from_date=2026-11-15&to_date=2026-11-21&page=1&limit=500",
+            "method": "GET",
+            "error": "net::ERR_ABORTED"
+          },
+          {
+            "url": "http://localhost:5173/api/v1/invoices?from_date=2026-11-15&to_date=2026-11-21&page=1&page_size=200",
+            "method": "GET",
+            "error": "net::ERR_ABORTED"
+          },
+          {
+            "url": "http://localhost:5173/api/v1/appointments?date_filter=custom&start_date=2026-11-22&end_date=2026-11-28&page=1&page_size=500",
+            "method": "GET",
+            "error": "net::ERR_ABORTED"
+          },
+          {
+            "url": "http://localhost:5173/api/v1/employees?limit=2000",
+            "method": "GET",
+            "error": "net::ERR_ABORTED"
+          }
+        ],
+        "apiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 45
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 70
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 76
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 197
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 197
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 198
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 393
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 458
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 332
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/preferences",
+            "status": 200,
+            "durationMs": 426
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 407
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 409
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 522
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 542
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications",
+            "status": 200,
+            "durationMs": 508
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 592
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 595
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 602
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 881
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 605
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 710
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 835
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 561
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 844
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 474
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 477
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 549
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 715
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 376
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/transactions",
+            "status": 200,
+            "durationMs": 85
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 103
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/transactions",
+            "status": 200,
+            "durationMs": 153
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 331
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/appointments",
+            "status": 200,
+            "durationMs": 350
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/employees",
+            "status": 200,
+            "durationMs": 358
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 460
+          }
+        ]
+      }
+    },
+    {
+      "name": "employee-reports",
+      "route": "/owner/employee-reports",
+      "desktop": {
+        "loadMs": 5473,
+        "url": "http://localhost:5173/owner/employee-reports",
+        "title": "تقارير الموظفين | Salon Pro Pro",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "clientWidth": 1440,
+          "scrollWidth": 1430,
+          "scrollHeight": 1000,
+          "horizontalOverflow": false
+        },
+        "main": {
+          "clientWidth": 1334,
+          "scrollWidth": 1334,
+          "clientHeight": 882,
+          "scrollHeight": 1744,
+          "horizontalOverflow": false
+        },
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "counts": {
+          "headings": 4,
+          "h1": 0,
+          "buttons": 18,
+          "links": 0,
+          "inputs": 3,
+          "tabs": 0,
+          "tables": 1,
+          "smallTargets": 11,
+          "unnamedControls": 2
+        },
+        "headings": [
+          {
+            "level": "h2",
+            "text": "نطاق التقرير والبحث",
+            "fontSize": "10px"
+          },
+          {
+            "level": "h2",
+            "text": "مقارنة المبيعات",
+            "fontSize": "14px"
+          },
+          {
+            "level": "h2",
+            "text": "منصة الأوائل",
+            "fontSize": "14px"
+          },
+          {
+            "level": "h2",
+            "text": "تفاصيل الموظفين والعمولات",
+            "fontSize": "16px"
+          }
+        ],
+        "smallTargetSamples": [
+          {
+            "tag": "button",
+            "name": "اليوم",
+            "width": 89,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "name": "آخر 7 أيام",
+            "width": 89,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "name": "هذا الشهر",
+            "width": 89,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "name": "الموظف",
+            "width": 79,
+            "height": 18
+          },
+          {
+            "tag": "button",
+            "name": "المبيعات",
+            "width": 81,
+            "height": 18
+          },
+          {
+            "tag": "button",
+            "name": "العمولة",
+            "width": 76,
+            "height": 18
+          },
+          {
+            "tag": "button",
+            "name": "الخدمات",
+            "width": 78,
+            "height": 18
+          },
+          {
+            "tag": "button",
+            "name": "الفواتير",
+            "width": 72,
+            "height": 18
+          },
+          {
+            "tag": "button",
+            "name": "متوسط الفاتورة",
+            "width": 119,
+            "height": 18
+          },
+          {
+            "tag": "button",
+            "name": "عرض تفاصيل الموظف: احمد عادل ابراهيم",
+            "width": 157,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "عرض تفاصيل الموظف: Ahmed adel",
+            "width": 157,
+            "height": 36
+          }
+        ],
+        "unnamedControlSamples": [
+          {
+            "tag": "input",
+            "html": "<input type=\"date\" class=\"flex min-w-0 w-full border px-4 py-2 text-[14px] text-content transition-all duration-300 placeholder:text-content-secondary/30 focus-visible:border-accent/40 focus-visible:bg-bg-card focus-visi"
+          },
+          {
+            "tag": "input",
+            "html": "<input type=\"date\" class=\"flex min-w-0 w-full border px-4 py-2 text-[14px] text-content transition-all duration-300 placeholder:text-content-secondary/30 focus-visible:border-accent/40 focus-visible:bg-bg-card focus-visi"
+          }
+        ],
+        "clippedTextSamples": [
+          {
+            "tag": "section",
+            "className": "relative overflow-hidden rounded-3xl border border-white/15 bg-gradient-to-br from-accent-800 via-accent-900 to-accent-9",
+            "text": "التقارير التشغيلية2 عدد الموظفيننظرة شاملة على مبيعات وأرباح وأداء كل موظف — من الفواتير الحقيقية وب",
+            "clientWidth": 1220,
+            "scrollWidth": 1318,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "block truncate text-sm font-black tracking-tight text-content sm:text-base",
+            "text": "احمد عادل ابراهيم",
+            "clientWidth": 61,
+            "scrollWidth": 148,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "block truncate text-sm font-black tracking-tight text-content sm:text-base",
+            "text": "Ahmed adel",
+            "clientWidth": 61,
+            "scrollWidth": 98,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "عرض تفاصيل الموظف",
+            "clientWidth": 1,
+            "scrollWidth": 131,
+            "overflowX": "hidden"
+          }
+        ],
+        "duplicateIds": [],
+        "bodyText": "التقارير التشغيلية\n2 عدد الموظفين\n\nنظرة شاملة على مبيعات وأرباح وأداء كل موظف — من الفواتير الحقيقية وبالعمولات المطبقة في نظام الرواتب\n\nمن 01/11/2026 إلى 28/11/2026 • 2 موظف\n\nتصدير CSV\nطباعة التقرير\nإجمالي مبيعات الفترة\n465 ج.م\n+57%\nمقارنة بالفترة السابقة\nأفضل موظف\nاحمد عادل ابراهيم\n265 ج.م\nمتوسط مبيعات الموظف\n233 ج.م\nعدد الموظفين: 2\nعدد الفواتير\n3\nنطاق التقرير والبحث\nالفترة\nاليوم\nآخر 7 أيام\nهذا الشهر\nمن تاريخ\nإلى تاريخ\nبحث موظف / خدمة\nعدد الموظفين\n2\nعدد الخدمات\n4\nإجمالي العمولات\n206 ج.م\nمتوسط الفاتورة\n155 ج.م\nمقارنة المبيعات\nالأعلى 8\n0\n70\n140\n265\nاحمد عادلابر…\nAhmed adel\n·\nاللون الأقوى = الأعلى 3\nمرّر للتفاصيل\nمنصة الأوائل\nأفضل 3\nالأول\nا\nاحمد عادل ابراهيم\n\nالعمولة\n6 ج.م\n·\nالخدمات\n3\n\n265 ج.م\n\nالمبيعات\n\n1\nالثاني\nA\nAhmed adel\n\nالعمولة\n200 ج.م\n·\nالخدمات\n1\n\n200 ج.م\n\nالمبيعات\n\n2\nتفاصيل الموظفين والعمولات\n2\nالموظف\n\tالمبيعات\n\tالعمولة\n\tالخدمات\n\tالفواتير\n\tمتوسط الفاتورة\n\tأكثر خدمة\t\nعرض تفاصيل الموظف\n\n\nا\nاحمد عادل ابراهيم\n#1\nbarber\n\t265 ج.م\n57%\n\t6 ج.م\nالنسبة 2%\n\t3\t2\t133 ج.م\tشعر وذقن\t\nعرض تفاصيل الموظف\n\n\nA\nAhmed adel\n#2\nbarber\n\t200 ج.م\n43%\n\t200 ج.م\nالنسبة 100%\n\t1\t1\t200 ج.م\tحلاقة شعر\t\nعرض تفاصيل الموظف\n\n\nالإجمالي\n2\n\t465 ج.م\t206 ج.م\t4\t3\t155 ج.م\t\t\n\nروابط سريعة:\n\nالموارد البشرية\nبيانات الموظف والعمولة\nالفواتير\nمصدر المبيعات والخدمات\nالرواتب\nالمستحقات والمكافآت\nالحضور\nالانضباط وتأثيره على الحافز",
+        "a11y": {
+          "violationCount": 1,
+          "violations": [
+            {
+              "id": "color-contrast",
+              "impact": "serious",
+              "help": "Elements must meet minimum color contrast ratio thresholds",
+              "nodeCount": 1,
+              "samples": [
+                {
+                  "target": [
+                    ".text-on-accent"
+                  ],
+                  "summary": "Fix any of the following:\n  Element has insufficient color contrast of 3.96 (foreground color: #18181b, background color: #6366f1, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+                }
+              ]
+            }
+          ]
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": [],
+        "apiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 69
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 74
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 306
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 311
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 319
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 320
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 567
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 582
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 365
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/preferences",
+            "status": 200,
+            "durationMs": 383
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 360
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 379
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 462
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 468
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 609
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 335
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 355
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications",
+            "status": 200,
+            "durationMs": 323
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 554
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 558
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 575
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 691
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 702
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 516
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 902
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 909
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 928
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 407
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 417
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 441
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 337
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 703
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 636
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 370
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 406
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 424
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 413
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/employee-performance",
+            "status": 200,
+            "durationMs": 271
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 583
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/employee-performance",
+            "status": 200,
+            "durationMs": 516
+          }
+        ]
+      },
+      "mobile": {
+        "url": "http://localhost:5173/owner/employee-reports",
+        "title": "تقارير الموظفين | Salon Pro Pro",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "document": {
+          "clientWidth": 390,
+          "scrollWidth": 380,
+          "scrollHeight": 844,
+          "horizontalOverflow": false
+        },
+        "main": {
+          "clientWidth": 380,
+          "scrollWidth": 380,
+          "clientHeight": 752,
+          "scrollHeight": 3184,
+          "horizontalOverflow": false
+        },
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "counts": {
+          "headings": 4,
+          "h1": 0,
+          "buttons": 12,
+          "links": 0,
+          "inputs": 3,
+          "tabs": 0,
+          "tables": 1,
+          "smallTargets": 3,
+          "unnamedControls": 2
+        },
+        "headings": [
+          {
+            "level": "h2",
+            "text": "نطاق التقرير والبحث",
+            "fontSize": "10px"
+          },
+          {
+            "level": "h2",
+            "text": "مقارنة المبيعات",
+            "fontSize": "14px"
+          },
+          {
+            "level": "h2",
+            "text": "منصة الأوائل",
+            "fontSize": "14px"
+          },
+          {
+            "level": "h2",
+            "text": "تفاصيل الموظفين والعمولات",
+            "fontSize": "14px"
+          }
+        ],
+        "smallTargetSamples": [
+          {
+            "tag": "button",
+            "name": "اليوم",
+            "width": 91,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "name": "آخر 7 أيام",
+            "width": 91,
+            "height": 34
+          },
+          {
+            "tag": "button",
+            "name": "هذا الشهر",
+            "width": 91,
+            "height": 34
+          }
+        ],
+        "unnamedControlSamples": [
+          {
+            "tag": "input",
+            "html": "<input type=\"date\" class=\"flex min-w-0 w-full border px-4 py-2 text-[14px] text-content transition-all duration-300 placeholder:text-content-secondary/30 focus-visible:border-accent/40 focus-visible:bg-bg-card focus-visi"
+          },
+          {
+            "tag": "input",
+            "html": "<input type=\"date\" class=\"flex min-w-0 w-full border px-4 py-2 text-[14px] text-content transition-all duration-300 placeholder:text-content-secondary/30 focus-visible:border-accent/40 focus-visible:bg-bg-card focus-visi"
+          }
+        ],
+        "clippedTextSamples": [
+          {
+            "tag": "section",
+            "className": "relative overflow-hidden rounded-3xl border border-white/15 bg-gradient-to-br from-accent-800 via-accent-900 to-accent-9",
+            "text": "التقارير التشغيلية2 عدد الموظفيننظرة شاملة على مبيعات وأرباح وأداء كل موظف — من الفواتير الحقيقية وب",
+            "clientWidth": 322,
+            "scrollWidth": 352,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "truncate",
+            "text": "إجمالي مبيعات الفترة",
+            "clientWidth": 94,
+            "scrollWidth": 103,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "whitespace-nowrap",
+            "text": "+57%",
+            "clientWidth": 16,
+            "scrollWidth": 26,
+            "overflowX": "visible"
+          },
+          {
+            "tag": "span",
+            "className": "truncate text-sm font-black tracking-tight text-white sm:text-base",
+            "text": "احمد عادل ابراهيم",
+            "clientWidth": 112,
+            "scrollWidth": 130,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "truncate",
+            "text": "متوسط مبيعات الموظف",
+            "clientWidth": 94,
+            "scrollWidth": 120,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "div",
+            "className": "mt-0.5 truncate font-black tabular-nums text-content sm:text-lg",
+            "text": "206 ج.م",
+            "clientWidth": 54,
+            "scrollWidth": 62,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "div",
+            "className": "mt-0.5 truncate font-black tabular-nums text-content sm:text-lg",
+            "text": "155 ج.م",
+            "clientWidth": 54,
+            "scrollWidth": 62,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "block truncate text-sm font-black tracking-tight text-content sm:text-base",
+            "text": "احمد عادل ابراهيم",
+            "clientWidth": 78,
+            "scrollWidth": 130,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "block truncate text-sm font-black tracking-tight text-content sm:text-base",
+            "text": "Ahmed adel",
+            "clientWidth": 78,
+            "scrollWidth": 85,
+            "overflowX": "hidden"
+          }
+        ],
+        "duplicateIds": [],
+        "bodyText": "التقارير التشغيلية\n2 عدد الموظفين\n\nنظرة شاملة على مبيعات وأرباح وأداء كل موظف — من الفواتير الحقيقية وبالعمولات المطبقة في نظام الرواتب\n\nمن 01/11/2026 إلى 28/11/2026 • 2 موظف\n\nتصدير CSV\nطباعة التقرير\nإجمالي مبيعات الفترة\n465 ج.م\n+57%\nمقارنة بالفترة السابقة\nأفضل موظف\nاحمد عادل ابراهيم\n265 ج.م\nمتوسط مبيعات الموظف\n233 ج.م\nعدد الموظفين: 2\nعدد الفواتير\n3\nنطاق التقرير والبحث\nالفترة\nاليوم\nآخر 7 أيام\nهذا الشهر\nمن تاريخ\nإلى تاريخ\nبحث موظف / خدمة\nعدد الموظفين\n2\nعدد الخدمات\n4\nإجمالي العمولات\n206 ج.م\nمتوسط الفاتورة\n155 ج.م\nمقارنة المبيعات\nالأعلى 8\n0\n70\n140\n265\nاحمد عادلابر…\nAhmed adel\n·\nاللون الأقوى = الأعلى 3\nمرّر للتفاصيل\nمنصة الأوائل\nأفضل 3\nا\nالأول\nاحمد عادل ابراهيم\n\nالعمولة\n6 ج.م\n·\nالخدمات\n3\n\n265 ج.م\n\nالمبيعات\n\nA\nالثاني\nAhmed adel\n\nالعمولة\n200 ج.م\n·\nالخدمات\n1\n\n200 ج.م\n\nالمبيعات\n\nتفاصيل الموظفين والعمولات\n2\nا\nاحمد عادل ابراهيم\nbarber\n#1\nالمبيعات\n265 ج.م\nالعمولة\n6 ج.م\n2% النسبة\nالخدمات\n3\nالفواتير\n2\nمتوسط الفاتورة\n133 ج.م\nعرض تفاصيل الموظف\nA\nAhmed adel\nbarber\n#2\nالمبيعات\n200 ج.م\nالعمولة\n200 ج.م\n100% النسبة\nالخدمات\n1\nالفواتير\n1\nمتوسط الفاتورة\n200 ج.م\nعرض تفاصيل الموظف\n\nروابط سريعة:\n\nالموارد البشرية\nبيانات الموظف والعمولة\nالفواتير\nمصدر المبيعات والخدمات\nالرواتب\nالمستحقات والمكافآت\nالحضور\nالانضباط وتأثيره على الحافز",
+        "a11y": {
+          "violationCount": 0,
+          "violations": []
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": [],
+        "apiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 40
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 95
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 106
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 273
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 291
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 294
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 435
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 452
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 273
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/preferences",
+            "status": 200,
+            "durationMs": 335
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 305
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 315
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 468
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 480
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 435
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications",
+            "status": 200,
+            "durationMs": 494
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 507
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 515
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 664
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 863
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 723
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 829
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 834
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 525
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 1018
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 1023
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 1079
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 736
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 745
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 747
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 879
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 559
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 335
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 561
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 568
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 584
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 395
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/employee-performance",
+            "status": 200,
+            "durationMs": 361
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/employee-performance",
+            "status": 200,
+            "durationMs": 438
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 485
+          }
+        ]
+      }
+    },
+    {
+      "name": "payroll-archive",
+      "route": "/owner/payroll/archive",
+      "desktop": {
+        "loadMs": 4979,
+        "url": "http://localhost:5173/owner/payroll/archive",
+        "title": "أرشيف الرواتب | Salon Pro Pro",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "clientWidth": 1440,
+          "scrollWidth": 1430,
+          "scrollHeight": 1000,
+          "horizontalOverflow": false
+        },
+        "main": {
+          "clientWidth": 1334,
+          "scrollWidth": 1334,
+          "clientHeight": 882,
+          "scrollHeight": 1373,
+          "horizontalOverflow": false
+        },
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "counts": {
+          "headings": 3,
+          "h1": 1,
+          "buttons": 27,
+          "links": 1,
+          "inputs": 2,
+          "tabs": 0,
+          "tables": 1,
+          "smallTargets": 30,
+          "unnamedControls": 0
+        },
+        "headings": [
+          {
+            "level": "h1",
+            "text": "أرشيف الرواتب",
+            "fontSize": "30px"
+          },
+          {
+            "level": "h2",
+            "text": "فلاتر البحث المتقدم",
+            "fontSize": "14px"
+          },
+          {
+            "level": "h2",
+            "text": "الموظف",
+            "fontSize": "16px"
+          }
+        ],
+        "smallTargetSamples": [
+          {
+            "tag": "button",
+            "name": "Excel",
+            "width": 87,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "طباعة / PDF",
+            "width": 124,
+            "height": 40
+          },
+          {
+            "tag": "a",
+            "name": "العودة للرواتب",
+            "width": 138,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "العودة للرواتب",
+            "width": 138,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "مدفوع2",
+            "width": 82,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "name": "2026",
+            "width": 46,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "name": "الكل",
+            "width": 43,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "name": "إعادة ضبط",
+            "width": 121,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "2026",
+            "width": 236,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "الكل",
+            "width": 236,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "كل الشهور",
+            "width": 236,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "الكل",
+            "width": 236,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "20 / صفحة",
+            "width": 236,
+            "height": 40
+          },
+          {
+            "tag": "input",
+            "name": "",
+            "width": 1228,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "الموظف",
+            "width": 45,
+            "height": 15
+          },
+          {
+            "tag": "button",
+            "name": "الفترة",
+            "width": 46,
+            "height": 15
+          },
+          {
+            "tag": "button",
+            "name": "الصافي",
+            "width": 39,
+            "height": 15
+          },
+          {
+            "tag": "button",
+            "name": "الحالة",
+            "width": 30,
+            "height": 15
+          },
+          {
+            "tag": "button",
+            "name": "تفاصيل",
+            "width": 108,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "PDF",
+            "width": 57,
+            "height": 40
+          }
+        ],
+        "unnamedControlSamples": [],
+        "clippedTextSamples": [
+          {
+            "tag": "header",
+            "className": "relative overflow-hidden rounded-3xl border border-line bg-raised p-4 shadow-soft sm:p-5 lg:p-6 print:hidden",
+            "text": "الأرشيف المالي2 سجلأرشيف الرواتبالسجل التاريخي لمدفوعات الموظفين — بحث زمني شامل مع تصديرExcelطباعة ",
+            "clientWidth": 1268,
+            "scrollWidth": 1364,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "label",
+            "className": "sr-only",
+            "text": "صفحة",
+            "clientWidth": 1,
+            "scrollWidth": 35,
+            "overflowX": "hidden"
+          }
+        ],
+        "duplicateIds": [],
+        "bodyText": "الأرشيف المالي\n2 سجل\nأرشيف الرواتب\n\nالسجل التاريخي لمدفوعات الموظفين — بحث زمني شامل مع تصدير\n\nExcel\nطباعة / PDF\nالعودة للرواتب\nإجمالي المبالغ (النتائج الحالية)\n4,115 ج.م\n2 سجل في الصفحة • 2 إجمالي الأرشيف\nالمدفوع في النتائج\n2 سجل\nمن 2 في الصفحة · 4,115 ج.م\nمتوسط الراتب\n2,058 ج.م\nللصفحة الحالية\n2 سجل\n2\nنطاق زمني + حالة + بحث بالاسم — كل تغيير يحدّث النتائج تلقائياً\nالحالة\nمدفوع\n2\nفلاتر البحث المتقدم\n\nنطاق زمني + حالة + بحث بالاسم — كل تغيير يحدّث النتائج تلقائياً\n\n2026\nالكل\nإعادة ضبط\nمن سنة\n2026\nإلى سنة\nالكل\nالشهر\nكل الشهور\nالحالة\nالكل\nحجم الصفحة\n20 / صفحة\nبحث بالاسم\nالنتائج تحدّث تلقائياً •\n2 سجل إجمالي • صفحة 1 من 1\nالموظف\n2\nالموظف\tالفترة\n\tالصافي\tالطريقة\tتاريخ الصرف\tالحالة\tالإجراءات\n\nا\nاحمد عادل ابراهيم\nBARBER\n\t\nنوفمبر 2026\n\t848 ج.م\tنقدي\t20‏/11‏/2026\t\nمدفوع\t\nتفاصيل\nPDF\n\n\nA\nAhmed adel\nBARBER\n\t\nنوفمبر 2026\n\t3,267 ج.م\tنقدي\t19‏/11‏/2026\t\nمدفوع\t\nتفاصيل\nPDF\nعرض 1–2 من 2\n1\nصفحة\n10\n20\n25\n30\n/ صفحة\nصفحة 1 من 1\n2 سجل",
+        "a11y": {
+          "violationCount": 1,
+          "violations": [
+            {
+              "id": "color-contrast",
+              "impact": "serious",
+              "help": "Elements must meet minimum color contrast ratio thresholds",
+              "nodeCount": 1,
+              "samples": [
+                {
+                  "target": [
+                    ".h-7.focus-visible\\:ring-accent-500\\/60.px-2\\.5:nth-child(1)"
+                  ],
+                  "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.4 (foreground color: #71717a, background color: #f4f4f7, font size: 7.5pt (10px), font weight: bold). Expected contrast ratio of 4.5:1"
+                }
+              ]
+            }
+          ]
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": [],
+        "apiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 35
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 36
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 111
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 288
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 299
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 311
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 398
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 534
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 325
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/preferences",
+            "status": 200,
+            "durationMs": 353
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 321
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 322
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 406
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 458
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 550
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 323
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 373
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 391
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications",
+            "status": 200,
+            "durationMs": 449
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 602
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 613
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 698
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 746
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 539
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 770
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 868
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 896
+          },
+          {
+            "method": "GET",
+            "path": "/src/lib/api/caseNormalize.ts",
+            "status": 200,
+            "durationMs": 450
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 656
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 773
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 773
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 862
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 560
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 356
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 497
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 509
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/archive",
+            "status": 200,
+            "durationMs": 342
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 609
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 332
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/archive",
+            "status": 200,
+            "durationMs": 659
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 404
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/archive",
+            "status": 200,
+            "durationMs": 844
+          }
+        ]
+      },
+      "mobile": {
+        "url": "http://localhost:5173/owner/payroll/archive",
+        "title": "أرشيف الرواتب | Salon Pro Pro",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "document": {
+          "clientWidth": 390,
+          "scrollWidth": 380,
+          "scrollHeight": 844,
+          "horizontalOverflow": false
+        },
+        "main": {
+          "clientWidth": 380,
+          "scrollWidth": 380,
+          "clientHeight": 752,
+          "scrollHeight": 2436,
+          "horizontalOverflow": false
+        },
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "counts": {
+          "headings": 3,
+          "h1": 1,
+          "buttons": 23,
+          "links": 1,
+          "inputs": 2,
+          "tabs": 0,
+          "tables": 1,
+          "smallTargets": 22,
+          "unnamedControls": 0
+        },
+        "headings": [
+          {
+            "level": "h1",
+            "text": "أرشيف الرواتب",
+            "fontSize": "24px"
+          },
+          {
+            "level": "h2",
+            "text": "فلاتر البحث المتقدم",
+            "fontSize": "14px"
+          },
+          {
+            "level": "h2",
+            "text": "الموظف",
+            "fontSize": "14px"
+          }
+        ],
+        "smallTargetSamples": [
+          {
+            "tag": "button",
+            "name": "Excel",
+            "width": 87,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "طباعة / PDF",
+            "width": 124,
+            "height": 40
+          },
+          {
+            "tag": "a",
+            "name": "العودة للرواتب",
+            "width": 138,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "العودة للرواتب",
+            "width": 138,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "مدفوع2",
+            "width": 82,
+            "height": 26
+          },
+          {
+            "tag": "button",
+            "name": "2026",
+            "width": 46,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "name": "الكل",
+            "width": 43,
+            "height": 28
+          },
+          {
+            "tag": "button",
+            "name": "إعادة ضبط",
+            "width": 121,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "2026",
+            "width": 314,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "الكل",
+            "width": 314,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "كل الشهور",
+            "width": 314,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "الكل",
+            "width": 314,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "20 / صفحة",
+            "width": 314,
+            "height": 40
+          },
+          {
+            "tag": "input",
+            "name": "",
+            "width": 314,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "حذف من الأرشيف فقط — يبقى المصروف",
+            "width": 36,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "حذف من الأرشيف فقط — يبقى المصروف",
+            "width": 36,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "الأولى",
+            "width": 32,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "السابق",
+            "width": 32,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "صفحة 1",
+            "width": 32,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "التالي",
+            "width": 32,
+            "height": 32
+          }
+        ],
+        "unnamedControlSamples": [],
+        "clippedTextSamples": [
+          {
+            "tag": "header",
+            "className": "relative overflow-hidden rounded-3xl border border-line bg-raised p-4 shadow-soft sm:p-5 lg:p-6 print:hidden",
+            "text": "الأرشيف المالي2 سجلأرشيف الرواتبالسجل التاريخي لمدفوعات الموظفين — بحث زمني شامل مع تصديرExcelطباعة ",
+            "clientWidth": 346,
+            "scrollWidth": 442,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "label",
+            "className": "sr-only",
+            "text": "صفحة",
+            "clientWidth": 1,
+            "scrollWidth": 35,
+            "overflowX": "hidden"
+          }
+        ],
+        "duplicateIds": [],
+        "bodyText": "الأرشيف المالي\n2 سجل\nأرشيف الرواتب\n\nالسجل التاريخي لمدفوعات الموظفين — بحث زمني شامل مع تصدير\n\nExcel\nطباعة / PDF\nالعودة للرواتب\nإجمالي المبالغ (النتائج الحالية)\n4,115 ج.م\n2 سجل في الصفحة • 2 إجمالي الأرشيف\nالمدفوع في النتائج\n2 سجل\nمن 2 في الصفحة · 4,115 ج.م\nمتوسط الراتب\n2,058 ج.م\nللصفحة الحالية\n2 سجل\n2\nنطاق زمني + حالة + بحث بالاسم — كل تغيير يحدّث النتائج تلقائياً\nالحالة\nمدفوع\n2\nفلاتر البحث المتقدم\n\nنطاق زمني + حالة + بحث بالاسم — كل تغيير يحدّث النتائج تلقائياً\n\n2026\nالكل\nإعادة ضبط\nمن سنة\n2026\nإلى سنة\nالكل\nالشهر\nكل الشهور\nالحالة\nالكل\nحجم الصفحة\n20 / صفحة\nبحث بالاسم\nالنتائج تحدّث تلقائياً •\n2 سجل إجمالي • صفحة 1 من 1\nالموظف\n2\nا\nاحمد عادل ابراهيم\nBARBER · نوفمبر 2026\nمدفوع\nالصافي\n848 ج.م\nالطريقة\nنقدي\nتفاصيل\nPDF\nA\nAhmed adel\nBARBER · نوفمبر 2026\nمدفوع\nالصافي\n3,267 ج.م\nالطريقة\nنقدي\nتفاصيل\nPDF\nعرض 1–2 من 2\n1\nصفحة\n10\n20\n25\n30\n/ صفحة\nصفحة 1 من 1\n2 سجل",
+        "a11y": {
+          "violationCount": 0,
+          "violations": []
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": [],
+        "apiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 45
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 44
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 89
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 286
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 286
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 286
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 438
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 528
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 391
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/preferences",
+            "status": 200,
+            "durationMs": 391
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 341
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 347
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 517
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 533
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications",
+            "status": 200,
+            "durationMs": 454
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 478
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 498
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 532
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 906
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 623
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 655
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 735
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 747
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 518
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 1082
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 1084
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 1151
+          },
+          {
+            "method": "GET",
+            "path": "/src/lib/api/caseNormalize.ts",
+            "status": 200,
+            "durationMs": 433
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 689
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 729
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 743
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 1034
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 672
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 422
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 425
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 469
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/archive",
+            "status": 200,
+            "durationMs": 343
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 707
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 321
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/archive",
+            "status": 200,
+            "durationMs": 661
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 347
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/payroll/archive",
+            "status": 200,
+            "durationMs": 851
+          }
+        ]
+      }
+    },
+    {
+      "name": "daily-summary",
+      "route": "/owner/daily-summary",
+      "desktop": {
+        "loadMs": 4357,
+        "url": "http://localhost:5173/owner/daily-summary?date=2026-11-28",
+        "title": "الملخص التشغيلي اليومي | Salon Pro Pro",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "clientWidth": 1440,
+          "scrollWidth": 1430,
+          "scrollHeight": 1000,
+          "horizontalOverflow": false
+        },
+        "main": {
+          "clientWidth": 1334,
+          "scrollWidth": 1334,
+          "clientHeight": 882,
+          "scrollHeight": 1433,
+          "horizontalOverflow": false
+        },
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "counts": {
+          "headings": 6,
+          "h1": 0,
+          "buttons": 14,
+          "links": 0,
+          "inputs": 1,
+          "tabs": 0,
+          "tables": 0,
+          "smallTargets": 3,
+          "unnamedControls": 1
+        },
+        "headings": [
+          {
+            "level": "h2",
+            "text": "السبت، 28 نوفمبر 2026",
+            "fontSize": "20px"
+          },
+          {
+            "level": "h2",
+            "text": "اليوم قيد العمل",
+            "fontSize": "24px"
+          },
+          {
+            "level": "h3",
+            "text": "سجل ورديات الموظفين",
+            "fontSize": "16px"
+          },
+          {
+            "level": "h3",
+            "text": "المصروفات النثرية",
+            "fontSize": "16px"
+          },
+          {
+            "level": "h3",
+            "text": "لا توجد مصروفات",
+            "fontSize": "16px"
+          },
+          {
+            "level": "h3",
+            "text": "ترابط الملخص بالنظام",
+            "fontSize": "16px"
+          }
+        ],
+        "smallTargetSamples": [
+          {
+            "tag": "button",
+            "name": "الملخص",
+            "width": 79,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "تفاصيل الورديات",
+            "width": 128,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "الأرشيف",
+            "width": 76,
+            "height": 36
+          }
+        ],
+        "unnamedControlSamples": [
+          {
+            "tag": "input",
+            "html": "<input id=\":r2v:\" type=\"date\" class=\"h-11 w-[9.5rem] rounded-xl bg-raised pe-2 ps-8 text-start text-xs font-bold tabular-nums text-content outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-accent\" va"
+          }
+        ],
+        "clippedTextSamples": [
+          {
+            "tag": "div",
+            "className": "erp-page-container pb-16 lg:pb-10 print:gap-3",
+            "text": "الملخص التشغيلي لليوم — 28/11/2026نوفمبر28اليومالسبت، 28 نوفمبر 20262026-11-28اختر التاريخاليومالملخ",
+            "clientWidth": 1270,
+            "scrollWidth": 1302,
+            "overflowX": "visible"
+          },
+          {
+            "tag": "h2",
+            "className": "truncate font-display text-lg font-bold leading-tight tracking-tight text-content sm:text-xl",
+            "text": "السبت، 28 نوفمبر 2026",
+            "clientWidth": 212,
+            "scrollWidth": 226,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "label",
+            "className": "sr-only",
+            "text": "اختر التاريخ",
+            "clientWidth": 1,
+            "scrollWidth": 67,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "h4",
+            "className": "truncate text-sm font-bold leading-tight text-content",
+            "text": "owner touches admin",
+            "clientWidth": 127,
+            "scrollWidth": 153,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "من إيراد اليوم",
+            "clientWidth": 1,
+            "scrollWidth": 74,
+            "overflowX": "hidden"
+          }
+        ],
+        "duplicateIds": [],
+        "bodyText": "نوفمبر\n28\n\nاليوم\n\nالسبت، 28 نوفمبر 2026\n\n2026-11-28\n\nاختر التاريخ\nاليوم\nالملخص\nتفاصيل الورديات\nالأرشيف\nتصدير CSV\nطباعة\nاليوم قيد العمل\n\n0 فاتورة • 1 وردية\n\nوردية ما زالت مفتوحة\n\nإجمالي الإيرادات\n\n0 ج.م\n\n0 الفواتير • متوسط الفاتورة: 0 ج.م\n\nصافي الربح\n\n0 ج.م\n\nالمصروفات من الإيرادات\n—\nإجمالي الإيرادات\n0 ج.م\n0 الفواتير\nالنقدية مقابل غير النقدية\n0 ج.م\nغير نقدية: 0 ج.م\nإجمالي المصروفات\n0 ج.م\n0 بند مصروفي\nالخصومات والاستردادات\n0 ج.م\nالورديات المنفذة\n1\n1 نشطة • 0 مغلقة\nعدد الموظفين\n1\nمفتوح\nوردية مفتوحة: 1\nآخر تحديث: 27‏/11‏/2026، 10:23:39 م\nالعملة: ج.م\nالتوقيت: Africa/Cairo\nسجل ورديات الموظفين\n1 وردية\no\nowner touches admin\n23:43\nالمبيعات\n0 ج.م\nالفواتير\n0\nنشط الآن\nالنقدية عند الافتتاح 0 ج.م\n0%\nمن إيراد اليوم\nالمصروفات النثرية\n0 مصروف\nلا توجد مصروفات\n\nلا توجد مصروفات مسجلة لهذا اليوم. استخدم شريط التاريخ أعلاه للانتقال إلى يوم آخر.\n\nاليوم\n\nإجمالي الصرف\n\n0 ج.م\n\nصافي ربح اليوم\n\n0 ج.م\n\nترابط الملخص بالنظام\n\nكل رقم هنا مصدره وحدة تشغيلية — راجع المصدر من هنا\n\nتكامل لحظي\nالورديات\nفتح وإغلاق ورديات نقاط البيع\nالفواتير\nمصدر إيرادات اليوم\nالمصروفات\nمراجعة واعتماد مصروفات اليوم\nالتقارير المالية\nتحليل أعمق للإيرادات والمصروفات",
+        "a11y": {
+          "violationCount": 0,
+          "violations": []
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": [],
+        "apiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 27
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 38
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 108
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 139
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 303
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 304
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 370
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 354
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 356
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 488
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 410
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 412
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 406
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/preferences",
+            "status": 200,
+            "durationMs": 494
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 409
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 428
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications",
+            "status": 200,
+            "durationMs": 342
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 344
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 527
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 636
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 749
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 758
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 622
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 889
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 861
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 955
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 967
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 340
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 377
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 383
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 545
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 345
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 346
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 660
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 366
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 374
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 353
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 309
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/pos-shifts/daily-summary",
+            "status": 200,
+            "durationMs": 137
+          }
+        ]
+      },
+      "mobile": {
+        "url": "http://localhost:5173/owner/daily-summary?date=2026-11-28",
+        "title": "الملخص التشغيلي اليومي | Salon Pro Pro",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "document": {
+          "clientWidth": 390,
+          "scrollWidth": 380,
+          "scrollHeight": 844,
+          "horizontalOverflow": false
+        },
+        "main": {
+          "clientWidth": 380,
+          "scrollWidth": 380,
+          "clientHeight": 708,
+          "scrollHeight": 2956,
+          "horizontalOverflow": false
+        },
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "counts": {
+          "headings": 6,
+          "h1": 0,
+          "buttons": 14,
+          "links": 0,
+          "inputs": 1,
+          "tabs": 0,
+          "tables": 0,
+          "smallTargets": 3,
+          "unnamedControls": 1
+        },
+        "headings": [
+          {
+            "level": "h2",
+            "text": "السبت، 28 نوفمبر 2026",
+            "fontSize": "18px"
+          },
+          {
+            "level": "h2",
+            "text": "اليوم قيد العمل",
+            "fontSize": "20px"
+          },
+          {
+            "level": "h3",
+            "text": "سجل ورديات الموظفين",
+            "fontSize": "16px"
+          },
+          {
+            "level": "h3",
+            "text": "المصروفات النثرية",
+            "fontSize": "16px"
+          },
+          {
+            "level": "h3",
+            "text": "لا توجد مصروفات",
+            "fontSize": "16px"
+          },
+          {
+            "level": "h3",
+            "text": "ترابط الملخص بالنظام",
+            "fontSize": "16px"
+          }
+        ],
+        "smallTargetSamples": [
+          {
+            "tag": "button",
+            "name": "الملخص",
+            "width": 79,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "تفاصيل الورديات",
+            "width": 128,
+            "height": 36
+          },
+          {
+            "tag": "button",
+            "name": "الأرشيف",
+            "width": 76,
+            "height": 36
+          }
+        ],
+        "unnamedControlSamples": [
+          {
+            "tag": "input",
+            "html": "<input id=\":r2v:\" type=\"date\" class=\"h-11 w-[9.5rem] rounded-xl bg-raised pe-2 ps-8 text-start text-xs font-bold tabular-nums text-content outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-accent\" va"
+          }
+        ],
+        "clippedTextSamples": [
+          {
+            "tag": "div",
+            "className": "erp-page-container pb-16 lg:pb-10 print:gap-3",
+            "text": "الملخص التشغيلي لليوم — 28/11/2026نوفمبر28اليومالسبت، 28 نوفمبر 20262026-11-28اختر التاريخاليومالملخ",
+            "clientWidth": 348,
+            "scrollWidth": 364,
+            "overflowX": "visible"
+          },
+          {
+            "tag": "label",
+            "className": "sr-only",
+            "text": "اختر التاريخ",
+            "clientWidth": 1,
+            "scrollWidth": 67,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "من إيراد اليوم",
+            "clientWidth": 1,
+            "scrollWidth": 74,
+            "overflowX": "hidden"
+          }
+        ],
+        "duplicateIds": [],
+        "bodyText": "نوفمبر\n28\n\nاليوم\n\nالسبت، 28 نوفمبر 2026\n\n2026-11-28\n\nاختر التاريخ\nاليوم\nالملخص\nتفاصيل الورديات\nالأرشيف\nتصدير CSV\nطباعة\nاليوم قيد العمل\n\n0 فاتورة • 1 وردية\n\nوردية ما زالت مفتوحة\n\nإجمالي الإيرادات\n\n0 ج.م\n\n0 الفواتير • متوسط الفاتورة: 0 ج.م\n\nصافي الربح\n\n0 ج.م\n\nالمصروفات من الإيرادات\n—\nإجمالي الإيرادات\n0 ج.م\n0 الفواتير\nالنقدية مقابل غير النقدية\n0 ج.م\nغير نقدية: 0 ج.م\nإجمالي المصروفات\n0 ج.م\n0 بند مصروفي\nالخصومات والاستردادات\n0 ج.م\nالورديات المنفذة\n1\n1 نشطة • 0 مغلقة\nعدد الموظفين\n1\nمفتوح\nوردية مفتوحة: 1\nآخر تحديث: 27‏/11‏/2026، 10:23:44 م\nالعملة: ج.م\nالتوقيت: Africa/Cairo\nسجل ورديات الموظفين\n1 وردية\no\nowner touches admin\n23:43\nالمبيعات\n0 ج.م\nالفواتير\n0\nنشط الآن\nالنقدية عند الافتتاح 0 ج.م\n0%\nمن إيراد اليوم\nالمصروفات النثرية\n0 مصروف\nلا توجد مصروفات\n\nلا توجد مصروفات مسجلة لهذا اليوم. استخدم شريط التاريخ أعلاه للانتقال إلى يوم آخر.\n\nاليوم\n\nإجمالي الصرف\n\n0 ج.م\n\nصافي ربح اليوم\n\n0 ج.م\n\nترابط الملخص بالنظام\n\nكل رقم هنا مصدره وحدة تشغيلية — راجع المصدر من هنا\n\nالورديات\nفتح وإغلاق ورديات نقاط البيع\nالفواتير\nمصدر إيرادات اليوم\nالمصروفات\nمراجعة واعتماد مصروفات اليوم\nالتقارير المالية\nتحليل أعمق للإيرادات والمصروفات",
+        "a11y": {
+          "violationCount": 0,
+          "violations": []
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": [],
+        "apiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 24
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 25
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 202
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 354
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 359
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 370
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 406
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 534
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 205
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/preferences",
+            "status": 200,
+            "durationMs": 276
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 288
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 292
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 320
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 472
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 411
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 495
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications",
+            "status": 200,
+            "durationMs": 531
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 547
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 683
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 631
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 645
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 728
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 475
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 790
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 883
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 1047
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 1052
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 610
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 672
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 672
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 675
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 332
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 531
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 425
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 507
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 509
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/pos-shifts/daily-summary",
+            "status": 200,
+            "durationMs": 190
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 503
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 488
+          }
+        ]
+      }
+    },
+    {
+      "name": "financial-rules",
+      "route": "/owner/financial-rules",
+      "desktop": {
+        "loadMs": 3990,
+        "url": "http://localhost:5173/owner/financial-rules",
+        "title": "القواعد المالية | Salon Pro Pro",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "document": {
+          "clientWidth": 1440,
+          "scrollWidth": 1430,
+          "scrollHeight": 1000,
+          "horizontalOverflow": false
+        },
+        "main": {
+          "clientWidth": 1334,
+          "scrollWidth": 1334,
+          "clientHeight": 882,
+          "scrollHeight": 1106,
+          "horizontalOverflow": false
+        },
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "counts": {
+          "headings": 3,
+          "h1": 1,
+          "buttons": 7,
+          "links": 0,
+          "inputs": 0,
+          "tabs": 4,
+          "tables": 0,
+          "smallTargets": 7,
+          "unnamedControls": 0
+        },
+        "headings": [
+          {
+            "level": "h1",
+            "text": "القواعد المالية",
+            "fontSize": "24px"
+          },
+          {
+            "level": "h3",
+            "text": "حالة الحماية الرقابية",
+            "fontSize": "18px"
+          },
+          {
+            "level": "h3",
+            "text": "ملخص الحركة المباشرة",
+            "fontSize": "18px"
+          }
+        ],
+        "smallTargetSamples": [
+          {
+            "tag": "button",
+            "name": "مزامنة",
+            "width": 97,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "تصدير السجل",
+            "width": 135,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "لا توجد تعديلات للحفظ",
+            "width": 149,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "نظرة عامة والملخص",
+            "width": 166,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "قواعد الفواتير والضرائب",
+            "width": 180,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "المدفوعات والورديات",
+            "width": 167,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "سجل الرقابة المالية",
+            "width": 159,
+            "height": 32
+          }
+        ],
+        "unnamedControlSamples": [],
+        "clippedTextSamples": [
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          }
+        ],
+        "duplicateIds": [],
+        "bodyText": "القواعد المالية\n\nالتحكم في الضرائب، سياسات الخصم، طرق الدفع، ومعايير فتح وإغلاق الورديات.\n\nمزامنة\nتصدير السجل\nتوثيق القواعد\nنظرة عامة والملخص\nقواعد الفواتير والضرائب\nالمدفوعات والورديات\nسجل الرقابة المالية\nإيرادات اليوم\n0 ج.م\nفواتير اليوم\nمصروفات اليوم\n0 ج.م\nمصروفات اليوم\nصافي اليوم\n0 ج.م\nالإيراد − المنصرف\nإجمالي الخصومات\n0 ج.م\nمن فواتير اليوم\nحالة الحماية الرقابية\n\nمدى صرامة القواعد المطبقة بالنظام\n\nموثق ومفعل\nالضرائب مفعّلة (VAT)\nمفعّل\nتنبيهات الخصم المشبوه\nمفعّل\nسبب الخصم إلزامي\nمفعّل\nموافقة المدير للخصومات\nمفعّل\nالبيع مرتبط بالوردية\nمفعّل\nقفل فواتير الوردية المغلقة\nمفعّل\nاعتماد المصروفات\nمفعّل\nمنع المخزون السالب\nمفعّل\nملخص الحركة المباشرة\nالإيراد المسجل\n0 ج.م\nالمنصرف\n0 ج.م\nالصافي الحالي\n0 ج.م\nالورديات المفتوحة (درج النقود)\n1",
+        "a11y": {
+          "violationCount": 1,
+          "violations": [
+            {
+              "id": "color-contrast",
+              "impact": "serious",
+              "help": "Elements must meet minimum color contrast ratio thresholds",
+              "nodeCount": 1,
+              "samples": [
+                {
+                  "target": [
+                    ".w-fit"
+                  ],
+                  "summary": "Fix any of the following:\n  Element has insufficient color contrast of 3.57 (foreground color: #059669, background color: #ecfdf5, font size: 7.5pt (10px), font weight: bold). Expected contrast ratio of 4.5:1"
+                }
+              ]
+            }
+          ]
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": [],
+        "apiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 24
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 26
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 76
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 76
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 205
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 218
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 364
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 409
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 266
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/preferences",
+            "status": 200,
+            "durationMs": 292
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 296
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 299
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 469
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 506
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications",
+            "status": 200,
+            "durationMs": 386
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 603
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 451
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 452
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 607
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 632
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 332
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 88
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 73
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/financial-rules",
+            "status": 200,
+            "durationMs": 79
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/expenses",
+            "status": 200,
+            "durationMs": 226
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/pos-shifts",
+            "status": 200,
+            "durationMs": 260
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 324
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/activity-logs",
+            "status": 200,
+            "durationMs": 326
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/financial-rules",
+            "status": 200,
+            "durationMs": 403
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/expenses",
+            "status": 200,
+            "durationMs": 556
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/pos-shifts",
+            "status": 200,
+            "durationMs": 585
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/activity-logs",
+            "status": 200,
+            "durationMs": 644
+          }
+        ]
+      },
+      "mobile": {
+        "url": "http://localhost:5173/owner/financial-rules",
+        "title": "القواعد المالية | Salon Pro Pro",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "document": {
+          "clientWidth": 390,
+          "scrollWidth": 380,
+          "scrollHeight": 844,
+          "horizontalOverflow": false
+        },
+        "main": {
+          "clientWidth": 380,
+          "scrollWidth": 380,
+          "clientHeight": 752,
+          "scrollHeight": 2037,
+          "horizontalOverflow": false
+        },
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "counts": {
+          "headings": 3,
+          "h1": 1,
+          "buttons": 7,
+          "links": 0,
+          "inputs": 0,
+          "tabs": 4,
+          "tables": 0,
+          "smallTargets": 7,
+          "unnamedControls": 0
+        },
+        "headings": [
+          {
+            "level": "h1",
+            "text": "القواعد المالية",
+            "fontSize": "24px"
+          },
+          {
+            "level": "h3",
+            "text": "حالة الحماية الرقابية",
+            "fontSize": "18px"
+          },
+          {
+            "level": "h3",
+            "text": "ملخص الحركة المباشرة",
+            "fontSize": "18px"
+          }
+        ],
+        "smallTargetSamples": [
+          {
+            "tag": "button",
+            "name": "مزامنة",
+            "width": 97,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "تصدير السجل",
+            "width": 135,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "لا توجد تعديلات للحفظ",
+            "width": 149,
+            "height": 40
+          },
+          {
+            "tag": "button",
+            "name": "نظرة عامة والملخص",
+            "width": 166,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "قواعد الفواتير والضرائب",
+            "width": 180,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "المدفوعات والورديات",
+            "width": 167,
+            "height": 32
+          },
+          {
+            "tag": "button",
+            "name": "سجل الرقابة المالية",
+            "width": 159,
+            "height": 32
+          }
+        ],
+        "unnamedControlSamples": [],
+        "clippedTextSamples": [
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          },
+          {
+            "tag": "span",
+            "className": "sr-only",
+            "text": "مفعّل",
+            "clientWidth": 1,
+            "scrollWidth": 43,
+            "overflowX": "hidden"
+          }
+        ],
+        "duplicateIds": [],
+        "bodyText": "القواعد المالية\n\nالتحكم في الضرائب، سياسات الخصم، طرق الدفع، ومعايير فتح وإغلاق الورديات.\n\nمزامنة\nتصدير السجل\nتوثيق القواعد\nنظرة عامة والملخص\nقواعد الفواتير والضرائب\nالمدفوعات والورديات\nسجل الرقابة المالية\nإيرادات اليوم\n0 ج.م\nفواتير اليوم\nمصروفات اليوم\n0 ج.م\nمصروفات اليوم\nصافي اليوم\n0 ج.م\nالإيراد − المنصرف\nإجمالي الخصومات\n0 ج.م\nمن فواتير اليوم\nحالة الحماية الرقابية\n\nمدى صرامة القواعد المطبقة بالنظام\n\nموثق ومفعل\nالضرائب مفعّلة (VAT)\nمفعّل\nتنبيهات الخصم المشبوه\nمفعّل\nسبب الخصم إلزامي\nمفعّل\nموافقة المدير للخصومات\nمفعّل\nالبيع مرتبط بالوردية\nمفعّل\nقفل فواتير الوردية المغلقة\nمفعّل\nاعتماد المصروفات\nمفعّل\nمنع المخزون السالب\nمفعّل\nملخص الحركة المباشرة\nالإيراد المسجل\n0 ج.م\nالمنصرف\n0 ج.م\nالصافي الحالي\n0 ج.م\nالورديات المفتوحة (درج النقود)\n1",
+        "a11y": {
+          "violationCount": 0,
+          "violations": []
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "failedRequests": [],
+        "apiCalls": [
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 22
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 66
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 162
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/business-settings",
+            "status": 200,
+            "durationMs": 259
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/services",
+            "status": 200,
+            "durationMs": 282
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 282
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/auth/me",
+            "status": 200,
+            "durationMs": 390
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 249
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/barbers",
+            "status": 200,
+            "durationMs": 512
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/preferences",
+            "status": 200,
+            "durationMs": 282
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 287
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 290
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 427
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/notifications",
+            "status": 200,
+            "durationMs": 497
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 567
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/owner/alerts",
+            "status": 200,
+            "durationMs": 633
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/sessions",
+            "status": 200,
+            "durationMs": 398
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/customers",
+            "status": 200,
+            "durationMs": 401
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 530
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/reports/overview",
+            "status": 200,
+            "durationMs": 671
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 327
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/cashbox/summary",
+            "status": 200,
+            "durationMs": 47
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 54
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/financial-rules",
+            "status": 200,
+            "durationMs": 54
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/expenses",
+            "status": 200,
+            "durationMs": 356
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/pos-shifts",
+            "status": 200,
+            "durationMs": 362
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/activity-logs",
+            "status": 200,
+            "durationMs": 367
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/invoices",
+            "status": 200,
+            "durationMs": 407
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/financial-rules",
+            "status": 200,
+            "durationMs": 408
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/expenses",
+            "status": 200,
+            "durationMs": 719
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/pos-shifts",
+            "status": 200,
+            "durationMs": 723
+          },
+          {
+            "method": "GET",
+            "path": "/api/v1/activity-logs",
+            "status": 200,
+            "durationMs": 730
+          }
+        ]
+      }
+    }
+  ],
+  "completedAt": "2026-11-27T22:23:57.281Z"
+}

@@ -255,7 +255,9 @@ const Settings = () => {
   // namespace; every other user-facing string comes from `owner` via t().
   const { t, i18n } = useTranslation("pos");
   const { t: ot } = useTranslation("owner");
-  const isRtl = (i18n.resolvedLanguage || i18n.language || "ar").startsWith("ar") || document.documentElement.dir === "rtl";
+  const isArabic = (i18n.resolvedLanguage || i18n.language || "ar").startsWith("ar");
+  const isRtl = isArabic || document.documentElement.dir === "rtl";
+  const listSeparator = isArabic ? "، " : ", ";
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -305,6 +307,7 @@ const Settings = () => {
   const [shopConflictServer, setShopConflictServer] = useState<Record<string, string> | null>(null);
   const [shopConflictVersion, setShopConflictVersion] = useState<number | undefined>(undefined);
   const [conflictDismissedMessage, setConflictDismissedMessage] = useState<string | null>(null);
+  const [conflictMeta, setConflictMeta] = useState<string | null>(null);
   const [shopConflictFields, setShopConflictFields] = useState<Array<{ field: string; base: unknown; server: unknown; incoming: unknown }>>([]);
   const [useServerOpen, setUseServerOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
@@ -438,13 +441,18 @@ const Settings = () => {
       "shop_phone",
       "shop_whatsapp",
       "address",
+      "address_country",
+      "address_city",
+      "address_area",
+      "address_street",
+      "address_building",
+      "address_details",
       "google_maps_url",
       "receipt_footer",
       "currency",
       "tax_rate",
       "logo_url",
       "logoUrl",
-      "google_maps_url",
       "googleMapsUrl",
     ];
     return (
@@ -501,12 +509,13 @@ const Settings = () => {
     (tab: string) => {
       // Confirming the unsaved dialog discards pending edits, not merely hides the warning.
       setShopSettings((prev) => (shopInitial ? { ...prev, ...shopInitial } : prev));
+      setPrintSettings({ ...printSettingsInitial });
       setHoursDirty(false);
       setExtraDirty({});
       setSearchParams({ tab });
       setPendingTab(null);
     },
-    [setSearchParams, shopInitial],
+    [setSearchParams, shopInitial, printSettingsInitial],
   );
 
   const requestTab = useCallback(
@@ -735,17 +744,19 @@ const Settings = () => {
       setShopFieldErrors({});
       setShopSaveState("saved");
       setConflictDismissedMessage(null);
+      setConflictMeta(null);
       setAuditRefreshKey((key) => key + 1);
 
       toast.success(ot("settings.saved"));
     } catch (err: unknown) {
       if (isConflict(err)) {
-        const data = (err as { response?: { data?: { detail?: unknown; conflicts?: unknown } } })?.response?.data;
+        const data = (err as { response?: { data?: { detail?: unknown; conflicts?: unknown; last_editor?: { name?: string | null; at?: string | null } | null } } })?.response?.data;
         const conflicts = Array.isArray(data?.conflicts)
           ? (data.conflicts as Array<{ field: string; base: unknown; server: unknown; incoming: unknown }>)
           : [];
         const [line] = toErrorLines(err, ot("settings.conflictFallback"));
         setShopConflict(line?.message ?? ot("settings.conflictFallback"));
+        setConflictMeta(formatConflictMeta(data?.last_editor));
         setShopConflictFields(conflicts);
         // Preserve the user's local draft. Never overwrite it with server state on conflict.
         setShopSaveState("error");
@@ -785,6 +796,17 @@ const Settings = () => {
       taxrate: "tax_rate",
     };
     return map[compact] ?? null;
+  };
+
+  const formatConflictMeta = (editor: { name?: string | null; at?: string | null } | null | undefined): string | null => {
+    if (!editor) return null;
+    const when = editor.at
+      ? new Date(editor.at).toLocaleString(isArabic ? "ar-EG" : "en-GB", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })
+      : "—";
+    return ot("settings.conflictEditedBy", { name: editor.name || "—", when });
   };
 
   const conflictFieldLabel = (field: string): string => {
@@ -891,6 +913,7 @@ const Settings = () => {
 
   const keepConflictDraft = () => {
     setConflictDismissedMessage(shopConflict);
+    setConflictMeta(null);
     setShopConflict(null);
     setShopConflictServer(null);
     setShopConflictVersion(undefined);
@@ -910,6 +933,7 @@ const Settings = () => {
     setShopConflictVersion(undefined);
     setShopConflictFields([]);
     setConflictDismissedMessage(null);
+    setConflictMeta(null);
     setShopSaveErrors([]);
     setShopFieldErrors({});
     setShopSaveState("saved");
@@ -996,7 +1020,7 @@ const Settings = () => {
             <p className="text-label-sm text-info-content/80">{ot("settings.publishHint")}</p>
             {shopStaleFields.length > 0 && (
               <p className="text-label-sm text-info-content/80">
-                {ot("settings.staleFieldsLabel")}: {shopStaleFields.join("، ")}
+                {ot("settings.staleFieldsLabel")}: {shopStaleFields.join(listSeparator)}
               </p>
             )}
           </div>
@@ -1141,6 +1165,7 @@ const Settings = () => {
                     {shopConflict && (
                       <ConflictBanner
                         message={shopConflict}
+                        meta={conflictMeta ?? undefined}
                         mineLabel={ot("settings.conflictColumnMine")}
                         serverLabel={ot("settings.conflictColumnServer")}
                         fieldLabel={ot("settings.conflictFieldColumn")}

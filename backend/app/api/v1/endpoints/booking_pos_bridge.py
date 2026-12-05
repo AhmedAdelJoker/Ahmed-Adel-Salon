@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -14,9 +15,33 @@ from app.models.appointment_service import AppointmentService
 from app.models.invoice import Invoice
 from app.models.invoice_payment import InvoicePayment
 from app.models.user import User
+from app.services.websocket import manager
+
+logger = logging.getLogger("app.booking_pos_bridge")
 
 router = APIRouter()
 STATUS_READY = ["ready_for_payment", "ready_for_pos"]
+
+
+def _publish_status_changed(appointment: Appointment, old_status: str | None) -> None:
+    """Sync publish; the write is committed, so a realtime failure is
+    logged rather than failing a completed POS step."""
+    try:
+        manager.publish(
+            {
+                "event": "appointment_status_changed",
+                "appointment_id": appointment.id,
+                "status": appointment.status,
+                "old_status": old_status,
+                "barber_id": appointment.barber_id,
+            }
+        )
+    except Exception:  # noqa: BLE001 - a failed broadcast must not fail the write
+        logger.warning(
+            "appointment %s status broadcast could not be published",
+            getattr(appointment, "id", None),
+            exc_info=True,
+        )
 
 
 class MarkPaidPayload(BaseModel):
@@ -95,10 +120,12 @@ def start_service(
     current_user: User = Depends(require_cashier_manager_owner),
 ) -> Dict[str, Any]:
     appointment = _get_booking(db, booking_id, current_user)
-    if appointment.status not in {"pending", "confirmed", "waiting", "in_service"}:
+    if appointment.status not in {"pending", "confirmed", "waiting", "in_progress"}:
         raise HTTPException(status_code=409, detail="الحجز لا يمكن بدء خدمته في الحالة الحالية")
-    appointment.status = "in-service"
+    old_status = appointment.status
+    appointment.status = "in_progress"
     db.commit()
+    _publish_status_changed(appointment, old_status)
     return {"status": "success"}
 
 
@@ -109,7 +136,7 @@ def complete_service(
     current_user: User = Depends(require_cashier_manager_owner),
 ) -> Dict[str, Any]:
     appointment = _get_booking(db, booking_id, current_user)
-    if appointment.status not in {"in-service", "in_service"}:
+    if appointment.status not in {"in_progress"}:
         raise HTTPException(status_code=409, detail="يجب بدء الخدمة قبل إكمالها")
     has_active_service = (
         db.query(AppointmentService.id)
@@ -127,8 +154,10 @@ def complete_service(
             status_code=409,
             detail="لا يمكن إكمال جلسة بدون خدمات — أضف الخدمات أو أعدها للاستقبال",
         )
+    old_status = appointment.status
     appointment.status = "ready_for_payment"
     db.commit()
+    _publish_status_changed(appointment, old_status)
     return {"status": "success"}
 
 
@@ -156,6 +185,10 @@ def mark_paid(
     if not paid_amount or sum((row.amount for row in paid_amount), 0) < invoice.total_amount:
         raise HTTPException(status_code=409, detail="الفاتورة غير مسجلة كمدفوعة")
 
-    appointment.status = "completed"
+    old_status = appointment.status
+    # Align with the appointment invoice path (issue-invoice sets `done`);
+    # boards count both spellings as finished, but one is enough.
+    appointment.status = "done"
     db.commit()
+    _publish_status_changed(appointment, old_status)
     return {"status": "success", "invoice_id": invoice.id}

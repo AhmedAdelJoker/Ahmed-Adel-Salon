@@ -65,9 +65,10 @@ const resolves = (href: string): boolean => {
 const LINK_PATTERNS = [
   /\bnavigate\(\s*["'`]([^"'`]+)["'`]/g,
   /\bonNavigate\(\s*["'`]([^"'`]+)["'`]/g,
-  /\bto:\s*["'`]([^"'`]+)["'`]/g,
+  /\bto:\s*["'`](\/[^"'`]+)["'`]/g,
   /\bhref:\s*["'`]([^"'`]+)["'`]/g,
-  /\bto=\{\s*["'`]([^"'`]+)["'`]/g,
+  /\bto=\{\s*["'`](\/[^"'`]+)["'`]/g,
+  /\bto\s*=\s*["'`](\/[^"'`]+)["'`]/g,
 ];
 
 const external = /^(https?:|mailto:|tel:|#|\/\/)/;
@@ -151,14 +152,13 @@ describe("internal links resolve to declared routes", () => {
   });
 
   it("has no page that neither the nav nor a link can reach", () => {
-    // A page with no `nav` block and no literal link is invisible: not in the
-    // sidebar, not in search, not from anywhere. Only `redirectTo` entries are
-    // legitimately link-free.
+    // Embedded settings tabs and nav entries are reachable without literal links.
     const navigable = new Set<string>();
-    for (const m of registry.matchAll(
-      /path:\s*"([^"]+)",[\s\S]{0,700}?nav:\s*\{/g,
-    )) {
-      navigable.add(m[1]);
+    const entryBody = /path:\s*"([^"]+)",(?:(?!\bpath:\s*")[\s\S]){0,700}?/;
+    for (const source of ["nav:\\s*\\{", "embeddedIn:\\s*\"[^\"]+\""]) {
+      for (const m of registry.matchAll(new RegExp(entryBody.source + source, "g"))) {
+        navigable.add(m[1]);
+      }
     }
 
     const targets = new Set(

@@ -107,6 +107,19 @@ export interface CashSettlementMovement {
   transaction_date?: string | null;
 }
 
+export interface CashSettlementAudit {
+  action: "settled" | "approved";
+  expected_closing_cash: number | string;
+  actual_closing_cash: number | string;
+  variance: number | string;
+  note?: string | null;
+  correction_transaction_id?: number | null;
+  created_at: string;
+  created_by_user_id?: number | null;
+  created_by_name?: string | null;
+  created_by_username?: string | null;
+}
+
 export interface CashSettlementShiftRead {
   id: number;
   status: string;
@@ -123,8 +136,12 @@ export interface CashSettlementShiftRead {
   cash_in_total: number | string | null;
   cash_out_total: number | string | null;
   net_cash_flow: number | string | null;
+  denominations?: Array<{ denomination: number | string; count: number; total: number | string }>;
   movements: CashSettlementMovement[];
   is_settled: boolean;
+  settlement_audit?: CashSettlementAudit | null;
+  approval_audit?: CashSettlementAudit | null;
+  approval_status: "not_counted" | "pending" | "approved";
 }
 
 export interface CashSettlementSummary {
@@ -138,10 +155,61 @@ export interface CashSettlementSummary {
   settled_count: number;
   overage_count: number;
   shortage_count: number;
+  approved_count: number;
+  pending_approval_count: number;
+  legacy_settlement_count: number;
 }
 
 export interface CashSettlementRead {
   date: string;
   shifts: CashSettlementShiftRead[];
   summary: CashSettlementSummary;
+  can_settle: boolean;
+  can_approve: boolean;
+}
+
+export type CashSettlementArchiveStatus =
+  | "no_shifts"
+  | "unsettled"
+  | "partial"
+  | "shortage"
+  | "overage"
+  | "pending_approval"
+  | "approved";
+
+export interface CashSettlementArchiveDay {
+  date: string;
+  shift_count: number;
+  counted_count: number;
+  approved_count: number;
+  pending_approval_count: number;
+  shortage_count: number;
+  overage_count: number;
+  expected_total: number | string;
+  actual_total: number | string;
+  variance_total: number | string;
+  status: CashSettlementArchiveStatus;
+}
+
+export interface CashSettlementArchiveRead {
+  start_date: string;
+  end_date: string;
+  days: CashSettlementArchiveDay[];
+}
+
+export interface SettleShiftResult {
+  shift_id: number;
+  expected_closing_cash: number | string;
+  actual_closing_cash: number | string;
+  variance: number | string;
+  correction_transaction_id: number | null;
+  is_settled: boolean;
+  settlement_audit: CashSettlementAudit;
+  approval_status: "pending" | "approved";
+}
+
+export interface ApproveSettlementResult {
+  shift_id: number;
+  approval_status: "approved";
+  approval_audit: CashSettlementAudit;
 }

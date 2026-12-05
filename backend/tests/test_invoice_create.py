@@ -102,6 +102,7 @@ def test_create_invoice_with_discount(client, db_session):
             "customer_id": customer.customer_id,
             "payment_method": "card",
             "discount_amount": "30",
+            "discount_reason": "عميل دائم",
             "items": [_item(service.id, barber.id)],
         },
         headers=auth_headers(client),
@@ -509,6 +510,7 @@ def test_manual_invoice_rejects_excess_discount(client, db_session):
             "customer_id": customer.customer_id,
             "payment_method": "cash",
             "discount_amount": "250",
+            "discount_reason": "اختبار الحد الأقصى",
             "items": [_item(service.id, barber.id)],
         },
         headers=auth_headers(client),
@@ -538,3 +540,30 @@ def test_split_invoice_rejects_mismatched_total(client, db_session):
     )
 
     assert resp.status_code == 400
+
+
+def test_manual_invoice_requires_idempotency_key(client, db_session):
+    """No Idempotency-Key -> 400 before any sale is written.
+
+    The POS always sends one key per submit; without it a retry after a
+    network drop could double-charge. The conftest client injects a key
+    automatically (simulating the POS), so this test opts out explicitly.
+    """
+    make_user(db_session)
+    customer = _seed_customer(db_session, phone="01001113333")
+    service = _seed_service(db_session)
+    barber = _seed_barber(db_session)
+
+    headers = {**auth_headers(client), "X-Test-Skip-Idempotency": "1"}
+    resp = client.post(
+        "/api/v1/invoices/manual",
+        json={
+            "customer_id": customer.customer_id,
+            "payment_method": "cash",
+            "items": [_item(service.id, barber.id)],
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 400, resp.text
+    assert "Idempotency" in resp.json()["detail"]
+    assert db_session.query(Invoice).count() == 0

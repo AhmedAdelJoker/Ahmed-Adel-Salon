@@ -1,28 +1,47 @@
+import calendar
+import json
+import re
 from pathlib import Path
 from uuid import uuid4
 from datetime import date, datetime, timedelta
-from typing import Optional
+from decimal import Decimal
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status, Query, Request, Response
-from sqlalchemy import func
+from fastapi.responses import FileResponse
+from sqlalchemy import and_, func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.db.session import get_db
 from app.api.deps import require_cashier_manager_owner, require_owner_or_admin, require_owner_or_manager
+from app.models.activity_log import ActivityLog
 from app.models.user import User
 from app.models.expense import Expense
+from app.models.expense_edit_request import ExpenseEditRequest
 from app.models.pos_shift import PosShift
-from app.models.month_closure import MonthClosure
 from app.models.cash_transaction import CashTransaction
-from app.schemas.expense import ExpenseCreate, ExpenseRead, ExpenseSummary, ExpenseArchiveResponse
+from app.schemas.expense import ExpenseCreate, ExpenseOwnerUpdate, ExpenseRead, ExpenseSummary, ExpenseArchiveResponse
 from app.utils.expense_labels import expense_label_ar
 from app.utils.media import process_image_content, get_upload_path
-from app.core.upload_security import validate_image_or_pdf
-from app.core.audit import audit_log
+from app.core.upload_security import assert_safe_destination, validate_image_or_pdf
+from app.core.audit import audit_log, audit_log_atomic
+from app.services.expense_governance import (
+    OPEN_EDIT_STATUSES,
+    SELF_APPROVAL_LIMIT,
+    apply_expense_values,
+    ensure_month_open,
+    month_is_approved,
+    normalize_expense_values,
+    parse_expense_date,
+    requires_second_approver,
+    snapshot_expense,
+)
 from app.services.financial_summary import (
     EXPENSE_MOVED,
     as_day,
     expense_scope,
+    money_bounds,
 )
 from app.crud.core_business import create_cash_transaction, find_existing_cash_transaction
 from app.services.financial_policy import get_financial_policy
@@ -30,7 +49,6 @@ from app.core.clock import (
     salon_month_start_utc as _salon_month_start_utc,
     salon_now,
     salon_year_start_utc as _salon_year_start_utc,
-    utc_now_naive,
     utc_to_salon_naive,
 )
 
@@ -57,14 +75,7 @@ def _is_owner_or_admin(user) -> bool:
 
 def _month_is_approved(db: Session, day: datetime | date | None) -> bool:
     """Approved months are immutable: no create / edit / delete of expenses."""
-    if day is None:
-        return False
-    return (
-        db.query(MonthClosure)
-        .filter(MonthClosure.year == day.year, MonthClosure.month == day.month)
-        .first()
-        is not None
-    )
+    return month_is_approved(db, day)
 
 
 def _serialize_expense(exp, *, reveal_private: bool) -> ExpenseRead:
@@ -94,6 +105,7 @@ def list_expenses(
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
+    created_by: Optional[int] = Query(None, ge=1),
     limit: int = Query(100, ge=1, le=200),
     skip: int = Query(0, ge=0),
     page: Optional[int] = Query(None, ge=1),
@@ -119,6 +131,9 @@ def list_expenses(
 
     if status and status != "all":
         query = query.filter(Expense.status == status)
+
+    if created_by is not None:
+        query = query.filter(Expense.created_by_user_id == created_by)
 
     # Date filters: YYYY-MM-DD means a salon-local day. The filter lives in
     # `financial_summary.expense_scope` so the ledger, the summary, the trend
@@ -165,6 +180,36 @@ def list_expenses(
     return [_serialize_expense(e, reveal_private=reveal_private) for e in items]
 
 
+@router.get("/creators")
+def list_expense_creators(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    rows = (
+        db.query(
+            User.id,
+            User.full_name,
+            User.username,
+            User.role,
+            func.count(Expense.id).label("expense_count"),
+        )
+        .join(Expense, Expense.created_by_user_id == User.id)
+        .group_by(User.id, User.full_name, User.username, User.role)
+        .order_by(User.full_name.asc(), User.username.asc())
+        .all()
+    )
+    return [
+        {
+            "id": row.id,
+            "name": row.full_name or row.username,
+            "username": row.username,
+            "role": row.role,
+            "expense_count": int(row.expense_count),
+        }
+        for row in rows
+    ]
+
+
 @router.get("/archive", response_model=ExpenseArchiveResponse)
 def get_expenses_archive(
     start_date: Optional[str] = Query(None),
@@ -172,18 +217,20 @@ def get_expenses_archive(
     category: Optional[str] = Query(None),
     payment_method: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
+    created_by: Optional[int] = Query(None, ge=1),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
+    sort_by: str = Query("date"),
+    sort_dir: str = Query("desc"),
     response: Response = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
     query = db.query(Expense).options(joinedload(Expense.created_by_user))
 
-    # The archive is the money ledger, not the journal of decisions —
-    # rejected rows never moved money, so they stay out of counts and sums.
-    # (They remain visible in the main tab under the status filter.)
-    query = query.filter(Expense.status != "rejected")
+    # The archive is settled money, not the journal of decisions. Pending and
+    # rejected rows have not moved the cash box and belong only in the ledger.
+    query = query.filter(Expense.status == EXPENSE_MOVED)
 
     # Same window as the main ledger, so an expense can never be in the
     # archive's total and missing from the ledger's table.
@@ -192,13 +239,16 @@ def get_expenses_archive(
         as_day(start_date),
         as_day(end_date),
         status=None,
-    ).filter(Expense.status != "rejected")
+    )
 
     if category and category != "all":
         query = query.filter(Expense.category == category)
 
     if payment_method and payment_method != "all":
         query = query.filter(Expense.payment_method == payment_method)
+
+    if created_by is not None:
+        query = query.filter(Expense.created_by_user_id == created_by)
 
     if search:
         search_term = f"%{search}%"
@@ -209,8 +259,14 @@ def get_expenses_archive(
     total = query.count()
     total_amount = query.with_entities(func.sum(Expense.amount)).scalar() or 0
 
+    sort_columns = {"date": Expense.expense_date, "amount": Expense.amount}
+    sort_column = sort_columns.get(sort_by)
+    if sort_column is None or sort_dir not in {"asc", "desc"}:
+        raise HTTPException(status_code=400, detail="فرز غير مدعوم")
+    direction = sort_column.desc() if sort_dir == "desc" else sort_column.asc()
+    id_direction = Expense.id.desc() if sort_dir == "desc" else Expense.id.asc()
     items = (
-        query.order_by(Expense.expense_date.desc())
+        query.order_by(direction, id_direction)
         .offset((page - 1) * limit)
         .limit(limit)
         .all()
@@ -227,6 +283,64 @@ def get_expenses_archive(
         "items": [_serialize_expense(e, reveal_private=reveal_private) for e in items],
         "total": total,
         "total_amount": float(total_amount),
+    }
+
+
+@router.get("/archive/months")
+def get_expenses_archive_months(
+    year: int = Query(..., ge=2000, le=2100),
+    created_by: Optional[int] = Query(None, ge=1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """Phase 1: the archive month grid in ONE call.
+
+    The grid used to fire twelve `/archive?limit=1` requests (one per
+    month, plus a thirteenth for the previous-year comparison) to learn
+    each month's count and total. Approved money for a single year is
+    bounded salon data, so bucket it server-side — same scope as the
+    archive itself (`expense_scope`, approved only, salon business
+    day) — and return all twelve buckets plus the previous year total.
+    """
+    def _year_buckets(target_year: int) -> tuple[list[dict], Decimal]:
+        start = date(target_year, 1, 1)
+        end = date(target_year, 12, 31)
+        query = db.query(Expense.amount, Expense.business_date, Expense.expense_date).filter(
+            Expense.status == EXPENSE_MOVED
+        )
+        query = expense_scope(query, start, end, status=None)
+        if created_by is not None:
+            query = query.filter(Expense.created_by_user_id == created_by)
+        buckets: dict[int, dict] = {
+            month: {"month": month, "count": 0, "total": Decimal("0")}
+            for month in range(1, 13)
+        }
+        for amount, business_date, expense_date in query.yield_per(1000):
+            day = business_date or (utc_to_salon_naive(expense_date).date() if expense_date else None)
+            if day is None or day.year != target_year:
+                continue
+            bucket = buckets[day.month]
+            bucket["count"] += 1
+            bucket["total"] += Decimal(str(amount or 0))
+        months = [
+            {
+                "month": month,
+                "key": f"{target_year}-{month:02d}",
+                "count": buckets[month]["count"],
+                "total": float(buckets[month]["total"]),
+            }
+            for month in range(1, 13)
+        ]
+        return months, sum((Decimal(str(m["total"])) for m in months), Decimal("0"))
+
+    months, year_total = _year_buckets(year)
+    _, prev_year_total = _year_buckets(year - 1)
+    return {
+        "year": year,
+        "months": months,
+        "total_count": sum(m["count"] for m in months),
+        "total_amount": float(year_total),
+        "prev_year_total": float(prev_year_total),
     }
 
 
@@ -329,6 +443,7 @@ def get_expenses_summary(
     status: Optional[str] = Query(None),
     q: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
+    created_by: Optional[int] = Query(None, ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
@@ -364,6 +479,9 @@ def get_expenses_summary(
 
     if payment_method and payment_method != "all":
         base_query = base_query.filter(Expense.payment_method == payment_method)
+
+    if created_by is not None:
+        base_query = base_query.filter(Expense.created_by_user_id == created_by)
 
     # `status` narrows the scope itself: every figure below then describes
     # the rows of that status. Without it the default stays "approved only"
@@ -484,57 +602,411 @@ def get_expenses_summary(
     }
 
 
+def _requested_month(value: Optional[str]) -> date:
+    today = salon_now().date()
+    if not value:
+        return today.replace(day=1)
+    try:
+        parsed = datetime.strptime(value, "%Y-%m").date()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="صيغة الشهر يجب أن تكون YYYY-MM")
+    if (parsed.year, parsed.month) > (today.year, today.month):
+        raise HTTPException(status_code=400, detail="لا يمكن عرض شهر مستقبلي")
+    return parsed
+
+
+def _shift_month(day: date, offset: int) -> date:
+    index = day.year * 12 + day.month - 1 + offset
+    year, month_index = divmod(index, 12)
+    return date(year, month_index + 1, 1)
+
+
 @router.get("/trend", response_model=dict)
 def get_expenses_trend(
-    months: int = Query(12, ge=3, le=24),
+    months: int = Query(12, ge=3, le=36),
+    end_month: Optional[str] = Query(None),
+    created_by: Optional[int] = Query(None, ge=1),
+    category: Optional[str] = Query(None),
+    payment_method: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
-    """Monthly approved-spend series for the trend chart.
-
-    Dialect-agnostic on purpose: one ranged SUM per month bucket instead of
-    strftime/to_char. The buckets are zero-filled so the chart axis is stable.
-    """
-    _today = salon_now().date()
-    buckets: list[tuple[int, int]] = []
-    for offset in range(months - 1, -1, -1):
-        month = _today.month - offset
-        year = _today.year
-        while month <= 0:
-            month += 12
-            year -= 1
-        buckets.append((year, month))
+    """Monthly approved-spend series for the selected historical window."""
+    last_month = _requested_month(end_month)
+    buckets = [_shift_month(last_month, offset) for offset in range(months - 1, -1, -1)]
+    base_query = db.query(Expense).filter(Expense.status == EXPENSE_MOVED)
+    if created_by is not None:
+        base_query = base_query.filter(Expense.created_by_user_id == created_by)
+    if category and category != "all":
+        base_query = base_query.filter(Expense.category == category)
+    if payment_method and payment_method != "all":
+        base_query = base_query.filter(Expense.payment_method == payment_method)
+    term = q or search
+    if term:
+        like = f"%{term}%"
+        base_query = base_query.filter(
+            Expense.title.ilike(like)
+            | Expense.description.ilike(like)
+            | Expense.category.ilike(like)
+        )
 
     series = []
-    for year, month in buckets:
-        # The bucket is the shop's calendar month, filtered through the shared
-        # `expense_scope` so the trend chart can never disaggregate the money
-        # the monthly total counts, and so it reads `business_date` (a pure
-        # DATE column) instead of sliding the cut by the UTC offset.
-        first_day = date(year, month, 1)
-        last_day = date(year, 12, 31) if month == 12 else date(year, month + 1, 1) - timedelta(days=1)
-        bucket = expense_scope(
-            db.query(Expense),
-            first_day,
-            last_day,
-            status=EXPENSE_MOVED,
+    for month_start in buckets:
+        last_day = date(
+            month_start.year,
+            month_start.month,
+            calendar.monthrange(month_start.year, month_start.month)[1],
         )
+        bucket = expense_scope(base_query, month_start, last_day, status=None)
         total = bucket.with_entities(func.sum(Expense.amount)).scalar() or 0
         count = bucket.count()
         series.append({
-            "month": f"{year}-{month:02d}",
+            "month": month_start.strftime("%Y-%m"),
             "total": float(total),
             "count": int(count),
         })
     return {"months": series}
 
 
-@router.post("", response_model=ExpenseRead, status_code=status.HTTP_201_CREATED)
-def create_expense(
-    payload: ExpenseCreate,
+@router.get("/analytics", response_model=dict)
+def get_monthly_expense_analytics(
+    month: Optional[str] = Query(None),
+    created_by: Optional[int] = Query(None, ge=1),
+    category: Optional[str] = Query(None),
+    payment_method: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
+    """Approved monthly spend with equal-duration MoM, QoQ and YoY baselines."""
+    month_start = _requested_month(month)
+    today = salon_now().date()
+    month_end = date(
+        month_start.year,
+        month_start.month,
+        calendar.monthrange(month_start.year, month_start.month)[1],
+    )
+    as_of = min(month_end, today)
+    elapsed_days = (as_of - month_start).days + 1
+    base_query = db.query(Expense).filter(Expense.status == EXPENSE_MOVED)
+    if created_by is not None:
+        base_query = base_query.filter(Expense.created_by_user_id == created_by)
+    if category and category != "all":
+        base_query = base_query.filter(Expense.category == category)
+    if payment_method and payment_method != "all":
+        base_query = base_query.filter(Expense.payment_method == payment_method)
+    term = q or search
+    if term:
+        like = f"%{term}%"
+        base_query = base_query.filter(
+            Expense.title.ilike(like)
+            | Expense.description.ilike(like)
+            | Expense.category.ilike(like)
+        )
+
+    def stats(start: date, end: date) -> dict[str, Any]:
+        scoped = expense_scope(base_query, start, end, status=None)
+        amount = scoped.with_entities(func.sum(Expense.amount)).scalar() or 0
+        return {
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "amount": float(amount),
+            "count": int(scoped.count()),
+        }
+
+    current = stats(month_start, as_of)
+    current.update({
+        "key": month_start.strftime("%Y-%m"),
+        "complete": as_of == month_end,
+        "days": elapsed_days,
+    })
+    quarter_start = date(month_start.year, ((month_start.month - 1) // 3) * 3 + 1, 1)
+    year_start = date(month_start.year, 1, 1)
+    periods = {
+        "mom": (month_start, _shift_month(month_start, -1), elapsed_days),
+        "qoq": (quarter_start, _shift_month(quarter_start, -3), (as_of - quarter_start).days + 1),
+        "yoy": (year_start, _shift_month(year_start, -12), (as_of - year_start).days + 1),
+    }
+    comparisons = {}
+    for name, (current_start, previous_start, comparable_days) in periods.items():
+        current_period = stats(current_start, current_start + timedelta(days=comparable_days - 1))
+        current_period["key"] = current_start.strftime("%Y-%m")
+        previous = stats(previous_start, previous_start + timedelta(days=comparable_days - 1))
+        change_amount = current_period["amount"] - previous["amount"]
+        change_percent = (
+            round(change_amount / previous["amount"] * 100, 1)
+            if previous["amount"]
+            else None
+        )
+        comparisons[name] = {
+            **previous,
+            "key": previous_start.strftime("%Y-%m"),
+            "current_period": current_period,
+            "change_amount": change_amount,
+            "change_percent": change_percent,
+            "comparable_days": comparable_days,
+        }
+    return {
+        "month": current["key"],
+        "as_of": as_of.isoformat(),
+        "days_elapsed": elapsed_days,
+        "complete": current["complete"],
+        "current": current,
+        "comparisons": comparisons,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Period analytics: one month at a time, with quarter and year views.
+#
+# Each view is self-contained: the current period (clipped to today), the
+# previous period compared over the same number of elapsed days, and the same
+# period one year earlier. The year view also carries every month with its own
+# figure and the matching month of the previous year, so "month by month" never
+# leaks into the monthly view.
+# ---------------------------------------------------------------------------
+
+def _period_end(kind: str, start: date) -> date:
+    if kind == "month":
+        return date(start.year, start.month, calendar.monthrange(start.year, start.month)[1])
+    if kind == "quarter":
+        end_month = start.month + 2
+        return date(start.year, end_month, calendar.monthrange(start.year, end_month)[1])
+    return date(start.year, 12, 31)
+
+
+def _period_key(kind: str, start: date) -> str:
+    if kind == "month":
+        return start.strftime("%Y-%m")
+    if kind == "quarter":
+        return f"{start.year}-Q{(start.month - 1) // 3 + 1}"
+    return str(start.year)
+
+
+def _period_start(kind: str, anchor: date) -> date:
+    if kind == "month":
+        return anchor.replace(day=1)
+    if kind == "quarter":
+        return date(anchor.year, ((anchor.month - 1) // 3) * 3 + 1, 1)
+    return date(anchor.year, 1, 1)
+
+
+def _shift_period(kind: str, start: date, offset: int) -> date:
+    if kind == "month":
+        return _shift_month(start, offset)
+    if kind == "quarter":
+        return _shift_month(start, offset * 3)
+    return date(start.year + offset, 1, 1)
+
+
+def _analytics_base_query(
+    db: Session,
+    *,
+    created_by: int | None,
+    category: str | None,
+    payment_method: str | None,
+    q: str | None,
+    search: str | None,
+):
+    query = db.query(Expense).filter(Expense.status == EXPENSE_MOVED)
+    if created_by is not None:
+        query = query.filter(Expense.created_by_user_id == created_by)
+    if category and category != "all":
+        query = query.filter(Expense.category == category)
+    if payment_method and payment_method != "all":
+        query = query.filter(Expense.payment_method == payment_method)
+    term = q or search
+    if term:
+        like = f"%{term}%"
+        query = query.filter(
+            Expense.title.ilike(like)
+            | Expense.description.ilike(like)
+            | Expense.category.ilike(like)
+        )
+    return query
+
+
+@router.get("/analytics/period", response_model=dict)
+def get_period_expense_analytics(
+    month: Optional[str] = Query(None),
+    created_by: Optional[int] = Query(None, ge=1),
+    category: Optional[str] = Query(None),
+    payment_method: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    month_start = _requested_month(month)
+    today = salon_now().date()
+    base_query = _analytics_base_query(
+        db,
+        created_by=created_by,
+        category=category,
+        payment_method=payment_method,
+        q=q,
+        search=search,
+    )
+
+    def stats(start: date, end: date, *, cap: date | None = None) -> dict[str, Any]:
+        limit = min(end, cap) if cap is not None else end
+        if limit < start:
+            return {
+                "start": start.isoformat(),
+                "end": start.isoformat(),
+                "amount": 0.0,
+                "count": 0,
+            }
+        scoped = expense_scope(base_query, start, limit, status=None)
+        amount, count = scoped.with_entities(
+            func.sum(Expense.amount), func.count(Expense.id)
+        ).one()
+        return {
+            "start": start.isoformat(),
+            "end": limit.isoformat(),
+            "amount": float(amount or 0),
+            "count": int(count or 0),
+        }
+
+    def comparison(kind: str, current_start: date, current_end: date, offset: int) -> dict[str, Any]:
+        current_as_of = min(current_end, today)
+        days = (current_as_of - current_start).days + 1 if current_as_of >= current_start else 0
+        current = stats(current_start, current_as_of)
+        previous_start = _shift_period(kind, current_start, offset)
+        previous_end = _period_end(kind, previous_start)
+        if days:
+            previous_as_of = min(previous_end, previous_start + timedelta(days=days - 1))
+            previous = stats(previous_start, previous_as_of)
+        else:
+            previous = {
+                "start": previous_start.isoformat(),
+                "end": previous_start.isoformat(),
+                "amount": 0.0,
+                "count": 0,
+            }
+        change_amount = current["amount"] - previous["amount"]
+        change_percent = (
+            round(change_amount / previous["amount"] * 100, 1)
+            if previous["amount"]
+            else None
+        )
+        return {
+            **previous,
+            "key": _period_key(kind, previous_start),
+            "current_period": {**current, "key": _period_key(kind, current_start)},
+            "change_amount": change_amount,
+            "change_percent": change_percent,
+            "comparable_days": days,
+        }
+
+    def build_view(kind: str, anchor: date) -> dict[str, Any]:
+        start = _period_start(kind, anchor)
+        end = _period_end(kind, start)
+        as_of = min(end, today)
+        days = (as_of - start).days + 1 if as_of >= start else 0
+        offset_year_ago = -12 if kind == "month" else -4 if kind == "quarter" else -1
+        return {
+            "kind": kind,
+            "key": _period_key(kind, start),
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "as_of": as_of.isoformat(),
+            "complete": as_of >= end,
+            "days": days,
+            "current": {**stats(start, as_of), "key": _period_key(kind, start)},
+            "previous": comparison(kind, start, end, -1),
+            "year_ago": comparison(kind, start, end, offset_year_ago),
+        }
+
+    def month_rows(year: int) -> list[dict[str, Any]]:
+        rows = []
+        for index in range(12):
+            start = date(year, index + 1, 1)
+            end = _period_end("month", start)
+            future = start > today
+            if future:
+                rows.append(
+                    {
+                        "key": start.strftime("%Y-%m"),
+                        "start": start.isoformat(),
+                        "end": end.isoformat(),
+                        "amount": 0.0,
+                        "count": 0,
+                        "previous_year_amount": None,
+                        "previous_year_count": None,
+                        "change_percent": None,
+                        "future": True,
+                        "complete": False,
+                    }
+                )
+                continue
+            as_of = min(end, today)
+            days = (as_of - start).days + 1
+            current = stats(start, as_of)
+            previous_start = date(year - 1, index + 1, 1)
+            previous_end = _period_end("month", previous_start)
+            previous_as_of = min(previous_end, previous_start + timedelta(days=days - 1))
+            previous = stats(previous_start, previous_as_of)
+            change_percent = (
+                round((current["amount"] - previous["amount"]) / previous["amount"] * 100, 1)
+                if previous["amount"]
+                else None
+            )
+            rows.append(
+                {
+                    "key": start.strftime("%Y-%m"),
+                    "start": start.isoformat(),
+                    "end": as_of.isoformat(),
+                    "amount": current["amount"],
+                    "count": current["count"],
+                    "previous_year_amount": previous["amount"],
+                    "previous_year_count": previous["count"],
+                    "change_percent": change_percent,
+                    "future": False,
+                    "complete": as_of >= end,
+                }
+            )
+        return rows
+
+    year_view = build_view("year", month_start)
+    year_view["months"] = month_rows(month_start.year)
+    return {
+        "month": month_start.strftime("%Y-%m"),
+        "as_of": today.isoformat(),
+        "month_view": build_view("month", month_start),
+        "quarter_view": build_view("quarter", month_start),
+        "year_view": year_view,
+    }
+
+
+@router.post("", response_model=ExpenseRead, status_code=status.HTTP_201_CREATED)
+def create_expense(
+    payload: ExpenseCreate,
+    request: Request = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    # Phase 0 idempotency: a retried submit returns the original expense
+    # (201 replay) — its creator, amount and single cash movement are
+    # already booked; booking again would double the money out.
+    idempotency_key = getattr(payload, "idempotency_key", None)
+    if idempotency_key:
+        existing = (
+            db.query(Expense)
+            .options(joinedload(Expense.created_by_user))
+            .filter(
+                Expense.created_by_user_id == current_user.id,
+                Expense.idempotency_key == idempotency_key,
+            )
+            .order_by(Expense.id.desc())
+            .first()
+        )
+        if existing is not None:
+            return _serialize_expense(existing, reveal_private=_is_owner_or_admin(current_user))
+
     # recipient_name إجباري للإيجار/المشتريات
     requiring = {"إيجار", "مشتريات"}
     if payload.category in requiring and not (payload.recipient_name and str(payload.recipient_name).strip()):
@@ -546,12 +1018,15 @@ def create_expense(
     # the write instant, so a negative-offset timezone can't slip a row into
     # the previous day.
     business_date = (payload.expense_date or salon_now()).date()
-    if _month_is_approved(db, expense_date):
-        raise HTTPException(status_code=400, detail="الشهر معتمد ولا يمكن إضافة مصروفات إليه")
+    ensure_month_open(db, business_date, "إضافة مصروفات إليه")
     approval_enabled = bool(get_financial_policy(db).get("enableExpenseApproval", True))
+    # Phase 0 Maker-Checker: at/above SELF_APPROVAL_LIMIT an expense
+    # never auto-approves — even when an owner/admin created it. It
+    # waits in pending_audit for a different approver (see approve).
+    needs_second_approver = approval_enabled and requires_second_approver(payload.amount)
     status_val = (
         "approved"
-        if role in {"owner", "admin"} or not approval_enabled
+        if (role in {"owner", "admin"} or not approval_enabled) and not needs_second_approver
         else "pending_audit"
     )
     expense = Expense(
@@ -566,9 +1041,10 @@ def create_expense(
         invoice_image_url=getattr(payload, "invoice_image_url", None),
         reference_type=getattr(payload, "reference_type", None),
         reference_id=getattr(payload, "reference_id", None),
-        internal_notes=getattr(payload, "internal_notes", None),
+        internal_notes=getattr(payload, "internal_notes", None) if role in {"owner", "admin"} else None,
         status=status_val,
         created_by_user_id=current_user.id,
+        idempotency_key=idempotency_key,
     )
     db.add(expense)
     db.flush()
@@ -602,7 +1078,44 @@ def create_expense(
             db.rollback()
             raise HTTPException(status_code=400, detail=str(e))
 
-    db.commit()
+    # Phase 0: the creation audit rides the same transaction as the
+    # expense + its cash movement (previously creation wrote no audit
+    # row at all). audit_log_atomic flushes, never commits.
+    audit_log_atomic(
+        db, request, current_user,
+        action="expense_created",
+        entity_type="expense",
+        entity_id=expense.id,
+        description={
+            "title": expense.title,
+            "category": expense.category,
+            "amount": float(expense.amount or 0),
+            "payment_method": expense.payment_method,
+            "status": status_val,
+            "cash_transaction_id": expense.cash_transaction_id,
+            "idempotency_key": idempotency_key,
+        },
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if idempotency_key:
+            # Lost a same-key race at commit: the winner's expense (and
+            # its single cash movement) is the answer for this intent.
+            winner = (
+                db.query(Expense)
+                .options(joinedload(Expense.created_by_user))
+                .filter(
+                    Expense.created_by_user_id == current_user.id,
+                    Expense.idempotency_key == idempotency_key,
+                )
+                .order_by(Expense.id.desc())
+                .first()
+            )
+            if winner is not None:
+                return _serialize_expense(winner, reveal_private=_is_owner_or_admin(current_user))
+        raise
     expense = db.query(Expense).options(joinedload(Expense.created_by_user)).filter(Expense.id == expense.id).first()
     return _serialize_expense(expense, reveal_private=_is_owner_or_admin(current_user))
 
@@ -631,10 +1144,36 @@ def approve_expense(
     # would move money *after* the statement was closed, and the month's
     # figures would no longer describe it. The edit-request path already
     # refuses this; the direct approval must refuse it too.
-    if _month_is_approved(db, expense.expense_date or expense.created_at):
+    if _month_is_approved(db, expense.business_date or expense.expense_date or expense.created_at):
         raise HTTPException(status_code=400, detail="الشهر معتمد ولا يمكن اعتماد مصروفات فيه")
+    # Phase 0 Maker-Checker: at/above SELF_APPROVAL_LIMIT the creator
+    # cannot also be the approver — a different owner/admin must check
+    # it. Below the limit the existing single-approver flow is unchanged.
+    if (
+        was_pending
+        and expense.created_by_user_id == current_user.id
+        and requires_second_approver(expense.amount)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                f"المصروف بقيمة {Decimal(str(expense.amount or 0)):.2f} ج.م "
+                f"(حد الاعتماد الذاتي {SELF_APPROVAL_LIMIT:.2f} ج.م) يتطلب اعتماد مستخدم آخر"
+            ),
+        )
     previous_status = expense.status
-    expense.status = "approved"
+    if was_pending:
+        # Claim the decision before touching cash. A concurrent approve/reject
+        # wins the single pending -> approved transition; the loser cannot
+        # create a movement or overwrite the winner's status.
+        claimed = (
+            db.query(Expense)
+            .filter(Expense.id == expense_id, Expense.status == "pending_audit")
+            .update({Expense.status: "approved"}, synchronize_session=False)
+        )
+        if claimed != 1:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="تمت مراجعة المصروف مسبقًا")
 
     # Snapshot before the commit: approving an expense is the operation that
     # actually moves money (it writes a `direction="out"` CashTransaction), so
@@ -681,15 +1220,17 @@ def approve_expense(
                 raise HTTPException(status_code=400, detail=str(e))
             snapshot["cash_movement_created"] = True
 
-    db.commit()
-    db.refresh(expense)
-    audit_log(
+    # Phase 0: the audit rides the approval transaction itself — it
+    # previously committed first and audited after with a helper that
+    # swallows its own failures, so money could move with no trail.
+    audit_log_atomic(
         db, request, current_user,
         action="approve_expense",
         entity_type="expense",
         entity_id=expense_id,
         description=snapshot,
     )
+    db.commit()
     db.refresh(expense)
     return _serialize_expense(expense, reveal_private=_is_owner_or_admin(current_user))
 
@@ -714,6 +1255,11 @@ def reject_expense(
             status_code=409,
             detail="يمكن رفض المصروف المعلّق فقط — المعتمد لا يمكن رفضه دون معالجة الخزينة",
         )
+    ensure_month_open(
+        db,
+        expense.business_date or expense.expense_date or expense.created_at,
+        "رفض مصروفاته",
+    )
 
     # Rejecting blocks a payout, so it is the mirror of approve: both move the
     # expense across the audit boundary and both need a trail.
@@ -723,16 +1269,28 @@ def reject_expense(
         "amount": float(expense.amount or 0),
         "previous_status": expense.status,
     }
-    expense.status = "rejected"
-    db.commit()
-    db.refresh(expense)
-    audit_log(
+    claimed = (
+        db.query(Expense)
+        .filter(Expense.id == expense_id, Expense.status == "pending_audit")
+        .update({Expense.status: "rejected"}, synchronize_session=False)
+    )
+    if claimed != 1:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="يمكن رفض المصروف المعلّق فقط — المعتمد لا يمكن رفضه دون معالجة الخزينة",
+        )
+    # Phase 0: same atomic audit as approve — the trail commits with
+    # the decision, never after it on a best-effort basis.
+    audit_log_atomic(
         db, request, current_user,
         action="reject_expense",
         entity_type="expense",
         entity_id=expense_id,
         description=snapshot,
     )
+    db.commit()
+    db.refresh(expense)
     return _serialize_expense(expense, reveal_private=_is_owner_or_admin(current_user))
 
 
@@ -753,128 +1311,235 @@ async def upload_invoice_image(
     return {"url": f"/uploads/expenses/{safe_name}"}
 
 
+@router.get("/receipts/{filename}")
+def download_expense_receipt(
+    filename: str,
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    if not re.fullmatch(r"[A-Za-z0-9_-]+\.(?:pdf|png|jpe?g|webp|gif)", filename, re.IGNORECASE):
+        raise HTTPException(status_code=404, detail="ملف الفاتورة غير موجود")
+
+    upload_root = get_upload_path("expenses").resolve()
+    target = (upload_root / filename).resolve(strict=False)
+    assert_safe_destination(upload_root, target)
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="ملف الفاتورة غير موجود")
+
+    media_types = {
+        ".pdf": "application/pdf",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".gif": "image/gif",
+    }
+    return FileResponse(
+        target,
+        media_type=media_types[target.suffix.lower()],
+        filename=filename,
+        content_disposition_type="inline",
+    )
+
+
+@router.get("/{expense_id}/history")
+def get_expense_history(
+    expense_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """Everything that happened to one expense, in one read.
+
+    The ledger row only carries the final state. This endpoint returns the
+    approval requests (with their reviewer chain) plus the audit events
+    (direct owner edits, approvals, rejections) so the details panel can show
+    a complete, reviewable timeline. Owner-only fields are stripped for every
+    other role at the serialization boundary.
+    """
+    expense = db.query(Expense).filter(Expense.id == expense_id).first()
+    if expense is None:
+        raise HTTPException(status_code=404, detail="المصروف غير موجود")
+    reveal_private = _is_owner_or_admin(current_user)
+
+    requests = (
+        db.query(ExpenseEditRequest)
+        .options(
+            joinedload(ExpenseEditRequest.requested_by),
+            joinedload(ExpenseEditRequest.manager_reviewed_by),
+            joinedload(ExpenseEditRequest.approved_by),
+        )
+        .filter(ExpenseEditRequest.expense_id == expense_id)
+        .order_by(ExpenseEditRequest.id.desc())
+        .all()
+    )
+    request_ids = [row.id for row in requests]
+
+    conditions = [
+        and_(ActivityLog.entity_type == "expense", ActivityLog.entity_id == expense_id)
+    ]
+    if request_ids:
+        conditions.append(
+            and_(
+                ActivityLog.entity_type == "expense_edit_request",
+                ActivityLog.entity_id.in_(request_ids),
+            )
+        )
+    logs = (
+        db.query(ActivityLog)
+        .options(joinedload(ActivityLog.user))
+        .filter(or_(*conditions))
+        .order_by(ActivityLog.id.desc())
+        .limit(200)
+        .all()
+    )
+
+    def person_name(person) -> str | None:
+        if person is None:
+            return None
+        return person.full_name or person.username
+
+    request_rows = []
+    for row in requests:
+        old_values = dict(row.old_values or {})
+        requested_values = dict(row.requested_values or {})
+        if not reveal_private:
+            old_values.pop("internal_notes", None)
+            requested_values.pop("internal_notes", None)
+        request_rows.append(
+            {
+                "id": row.id,
+                "status": row.status,
+                "reason": row.reason,
+                "notes": row.notes,
+                "old_values": old_values,
+                "requested_values": requested_values,
+                "requested_by_name": person_name(row.requested_by),
+                "requested_by_role": row.requested_by_role_snapshot
+                or (row.requested_by.role if row.requested_by else None),
+                "created_at": row.created_at,
+                "manager_reviewed_by_name": person_name(row.manager_reviewed_by),
+                "manager_reviewed_at": row.manager_reviewed_at,
+                "manager_decision_note": row.manager_decision_note,
+                "approved_by_name": person_name(row.approved_by),
+                "reviewed_at": row.reviewed_at,
+                "decision_note": row.decision_note,
+            }
+        )
+
+    events = []
+    for row in logs:
+        details = _parse_audit_description(row.description)
+        if not reveal_private:
+            details = _strip_private_fields(details)
+        actor = row.user
+        events.append(
+            {
+                "id": f"log-{row.id}",
+                "action": row.action,
+                "entity_type": row.entity_type,
+                "entity_id": row.entity_id,
+                "actor_name": person_name(actor),
+                "actor_role": actor.role if actor is not None else None,
+                "at": row.created_at,
+                "details": details,
+            }
+        )
+
+    return {
+        "expense_id": expense_id,
+        "month_locked": _month_is_approved(
+            db, expense.business_date or expense.expense_date or expense.created_at
+        ),
+        "requests": request_rows,
+        "events": events,
+    }
+
+
+def _parse_audit_description(description: str | None) -> Any:
+    """Audit rows hold JSON plus an `[ip=… | ua=…]` suffix; recover the JSON."""
+    if not description:
+        return None
+    raw = str(description)
+    marker = raw.rfind(" [")
+    if marker != -1 and raw.rstrip().endswith("]"):
+        raw = raw[:marker]
+    try:
+        return json.loads(raw)
+    except (TypeError, ValueError):
+        return raw
+
+
+def _strip_private_fields(value: Any) -> Any:
+    """Drop owner-only fields from nested before/after snapshots."""
+    if isinstance(value, dict):
+        return {
+            key: _strip_private_fields(item)
+            for key, item in value.items()
+            if key != "internal_notes"
+        }
+    if isinstance(value, list):
+        return [_strip_private_fields(item) for item in value]
+    return value
+
+
 @router.put("/{expense_id}", response_model=ExpenseRead)
 def update_expense(
     expense_id: int,
-    payload: ExpenseCreate,
+    payload: ExpenseOwnerUpdate,
     request: Request = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_or_admin),
 ):
-    dialect = getattr(getattr(db, "bind", None), "dialect", None)
-    dialect_name = getattr(dialect, "name", "")
-
+    """Owner/admin edits apply directly with a mandatory before/after audit."""
     query = db.query(Expense).filter(Expense.id == expense_id)
-    if dialect_name and dialect_name != "sqlite":
+    if getattr(getattr(db, "bind", None), "dialect", None) and db.bind.dialect.name != "sqlite":
         query = query.with_for_update()
     expense = query.first()
-    if not expense:
+    if expense is None:
         raise HTTPException(status_code=404, detail="المصروف غير موجود")
 
-    # خلاص الشهر المعتمد لا يمكن تعديل أي مصروف فيه — التعديل يمر عبر طلب تعديل معتمد.
-    if _month_is_approved(db, expense.expense_date or expense.created_at):
-        raise HTTPException(status_code=400, detail="الشهر معتمد ولا يمكن تعديل مصروفاته")
-
-    if str(current_user.role or "").strip().lower() not in ("owner", "admin"):
-        raise HTTPException(status_code=403, detail="التعديل متاح للمالك فقط")
-
-    # recipient_name إجباري للإيجار/المشتريات عند التعديل
-    requiring = {"إيجار", "مشتريات"}
-    if payload.category in requiring and not (payload.recipient_name and str(payload.recipient_name).strip()):
-        raise HTTPException(status_code=400, detail="اسم المستفيد/المورد مطلوب لفئة الإيجار والمشتريات")
-
-    was_approved = expense.status == "approved"
-    amount_changed = payload.amount is not None and float(payload.amount) != float(expense.amount or 0)
-    payment_changed = bool(payload.payment_method) and str(payload.payment_method).strip().lower() != str(expense.payment_method or "").strip().lower()
-
-    # An approved expense already moved money. Editing the amount or payment
-    # method here would leave the cash box permanently stale, so the linked
-    # movement is voided and rewritten with the new figures. The old row is
-    # kept (voided) for the audit trail — never deleted.
-    cash_swap_needed = was_approved and (amount_changed or payment_changed)
-    if cash_swap_needed:
-        existing = find_existing_cash_transaction(
-            db,
-            reference_type="expense",
-            reference_id=expense.id,
-            transaction_type="expense_payment",
+    source_day = expense.business_date or expense.expense_date or expense.created_at
+    ensure_month_open(db, source_day, "تعديل مصروفاته")
+    pending = (
+        db.query(ExpenseEditRequest)
+        .filter(
+            ExpenseEditRequest.expense_id == expense.id,
+            ExpenseEditRequest.status.in_(OPEN_EDIT_STATUSES),
         )
-        if existing:
-            existing.is_voided = True
-            existing.void_reason = "expense_edited"
-            existing.voided_at = utc_now_naive()
-            existing.voided_by = current_user.id
-            db.add(existing)
-            # Testing sessions run with autoflush=False; force the void to be
-            # visible so the cash-box duplicate guard (find_existing_cash_-
-            # transaction filters is_voided == 0) sees the old row as spent.
-            db.flush()
-
-    before = {
-        "title": expense.title,
-        "category": expense.category,
-        "amount": float(expense.amount or 0),
-        "payment_method": expense.payment_method,
-        "expense_date": str(expense.expense_date) if expense.expense_date else None,
-        "status": expense.status,
-    }
-
-    expense.title = payload.title or expense.title
-    expense.amount = payload.amount
-    expense.category = payload.category
-    expense.description = payload.description if payload.description is not None else expense.description
-    expense.recipient_name = payload.recipient_name
-    expense.payment_method = payload.payment_method or expense.payment_method
-    expense.invoice_image_url = getattr(payload, "invoice_image_url", None) or expense.invoice_image_url
-    expense.reference_type = getattr(payload, "reference_type", None)
-    expense.reference_id = getattr(payload, "reference_id", None)
-    expense.internal_notes = getattr(payload, "internal_notes", None)
-    if payload.expense_date:
-        expense.expense_date = payload.expense_date
-    # NOTE: client-supplied `status` is ignored — the lifecycle moves through
-    # /approve and /reject only.
-
-    after = {
-        "title": expense.title,
-        "category": expense.category,
-        "amount": float(expense.amount or 0),
-        "payment_method": expense.payment_method,
-        "expense_date": str(expense.expense_date) if expense.expense_date else None,
-        "status": expense.status,
-    }
-
-    if cash_swap_needed:
-        pm = str(expense.payment_method or "cash").strip().lower()
-        try:
-            create_cash_transaction(
-                db,
-                direction="out",
-                amount=float(expense.amount),
-                transaction_type="expense_payment",
-                payment_method=pm or "cash",
-                notes=f"مصروف (معدّل): {expense.title} - {expense.category}",
-                user_id=current_user.id,
-                reference_type="expense",
-                reference_id=expense.id,
-                reference_no=f"EXP-{expense.id}",
-                commit=False,
-            )
-        except ValueError as e:
-            db.rollback()
-            raise HTTPException(status_code=400, detail=str(e))
-
-    audit_log(
-        db, request, current_user,
-        action="update_expense",
-        entity_type="expense",
-        entity_id=expense_id,
-        description={"before": before, "after": after, "cash_swap": cash_swap_needed},
+        .first()
     )
+    if pending is not None:
+        raise HTTPException(status_code=409, detail="يوجد طلب تعديل قيد المراجعة لهذا المصروف")
 
+    values = normalize_expense_values(
+        payload.model_dump(exclude={"reason"}, exclude_unset=True),
+        expense,
+        allow_private=True,
+    )
+    destination_day = (
+        parse_expense_date(values["expense_date"])
+        if "expense_date" in values
+        else source_day
+    )
+    ensure_month_open(db, destination_day, "نقل مصروف إليه")
+    description = apply_expense_values(
+        db,
+        expense,
+        values,
+        actor=current_user,
+        notes_prefix="مصروف (تعديل مباشر من المالك)",
+    )
+    audit_log_atomic(
+        db,
+        request,
+        current_user,
+        action="expense_owner_updated",
+        entity_type="expense",
+        entity_id=expense.id,
+        description={"reason": payload.reason.strip(), **description},
+    )
     db.commit()
     db.refresh(expense)
-    expense = db.query(Expense).options(joinedload(Expense.created_by_user)).filter(Expense.id == expense_id).first()
-    return _serialize_expense(expense, reveal_private=_is_owner_or_admin(current_user))
+    return _serialize_expense(expense, reveal_private=True)
 
 
 @router.delete("/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)

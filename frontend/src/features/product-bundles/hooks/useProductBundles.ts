@@ -1,21 +1,87 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
+import { useTranslation } from "react-i18next";
 import api from "@/services/api";
+import { formatCurrency } from "@/lib/core/utils";
 
 function getErrMsg(err: unknown, fallback: string) {
   const ax = err as { response?: { data?: { detail?: string; message?: string; error?: string } }; message?: string };
   return ax?.response?.data?.detail || ax?.response?.data?.message || ax?.response?.data?.error || ax?.message || fallback;
 }
 
+export interface BundleProductLine {
+  product_id: number | string;
+  name: string;
+  quantity: number;
+  price: number | string;
+}
+
+export interface BundleFormData {
+  name: string;
+  name_ar: string;
+  description_ar: string;
+  offer_price: string;
+  image_url: string | null;
+  is_active: boolean;
+  is_public: boolean;
+  products: BundleProductLine[];
+  serviceIds: (number | string)[];
+  startDate: string;
+  endDate: string;
+}
+
+export interface OfferProductRow {
+  id: number;
+  product_id: number;
+  product_name?: string;
+  product_price?: number | string;
+  quantity?: number | string;
+}
+
+export interface OfferRow {
+  id: number;
+  name?: string;
+  name_ar?: string;
+  description_ar?: string;
+  offer_price?: number | string;
+  original_price?: number | string;
+  discount_percentage?: number | string;
+  image_url?: string | null;
+  is_active?: boolean;
+  is_public?: boolean;
+  start_date?: string | null;
+  end_date?: string | null;
+  services?: Array<{ id: number | string }>;
+  offer_products?: OfferProductRow[];
+}
+
+export interface CatalogProduct {
+  id: number;
+  name: string;
+  sell_price?: number | string;
+  cost_price?: number | string;
+  quantity?: number | string;
+  min_quantity_alert?: number | string;
+  [key: string]: unknown;
+}
+
+export interface CatalogService {
+  id: number | string;
+  name?: string;
+  name_ar?: string;
+  duration_minutes?: number;
+}
+
 export function useProductBundles() {
-  const [offers, setOffers] = useState<any[]>([]);
-  const [products, setProducts] = useState<any[]>([]);
-  const [services, setServices] = useState<any[]>([]);
+  const { t } = useTranslation("owner");
+  const [offers, setOffers] = useState<OfferRow[]>([]);
+  const [products, setProducts] = useState<CatalogProduct[]>([]);
+  const [services, setServices] = useState<CatalogService[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [editingId, setEditingId] = useState<any>(null);
+  const [editingId, setEditingId] = useState<number | string | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
 
   /**
@@ -26,7 +92,7 @@ export function useProductBundles() {
    * `offers` row, so an offer made in one place silently lost the other's
    * fields. This is now the one page, so it carries all of them.
    */
-  const emptyForm = () => ({
+  const emptyForm = (): BundleFormData => ({
     name: "",
     name_ar: "",
     description_ar: "",
@@ -35,30 +101,34 @@ export function useProductBundles() {
     is_active: true,
     is_public: true,
     products: [],
-    serviceIds: [] as (number | string)[],
+    serviceIds: [],
     startDate: "",
     endDate: "",
   });
 
-  const [formData, setFormData] = useState<any>(emptyForm());
+  const [formData, setFormData] = useState<BundleFormData>(emptyForm());
 
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
+      // All three lists default to limit=100 on the server; without an
+      // explicit ceiling the picker silently stopped at the first hundred
+      // products (and the stat cards averaged only the first hundred offers).
+      const listParams = { params: { limit: 1000 } };
       const [offersRes, productsRes, servicesRes] = await Promise.all([
-        api.get("/offers"),
-        api.get("/products"),
-        api.get("/services"),
+        api.get("/offers", listParams),
+        api.get("/products", listParams),
+        api.get("/services", listParams),
       ]);
       setOffers(offersRes.data || []);
       setProducts(productsRes.data?.items || productsRes.data || []);
       setServices(servicesRes.data?.items || servicesRes.data || []);
     } catch (err) {
-      toast.error(getErrMsg(err, "فشل تحميل البيانات"));
+      toast.error(getErrMsg(err, t("productBundles.toastLoadFailed")));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchData();
@@ -70,7 +140,7 @@ export function useProductBundles() {
     setIsModalOpen(true);
   };
 
-  const openEdit = (offer: any) => {
+  const openEdit = (offer: OfferRow) => {
     setEditingId(offer.id);
     setFormData({
       ...emptyForm(),
@@ -85,21 +155,23 @@ export function useProductBundles() {
       endDate: offer.end_date ? String(offer.end_date).slice(0, 10) : "",
       // `services` arrives as the serialized read shape; `service_ids` is the
       // write shape. Read whichever the API returned.
-      serviceIds: (offer.services || []).map((s: any) => s.id),
-      products: (offer.offer_products || []).map((op: any) => ({
+      serviceIds: (offer.services || []).map((s) => s.id),
+      products: (offer.offer_products || []).map((op) => ({
         product_id: op.product_id,
-        name: op.product_name,
-        quantity: op.quantity,
-        price: op.product_price,
+        name: op.product_name || "",
+        quantity: Number(op.quantity ?? 1),
+        price: op.product_price ?? 0,
       })),
     });
     setIsModalOpen(true);
   };
 
-  const openDuplicate = (offer: any) => {
+  const openDuplicate = (offer: OfferRow) => {
     setEditingId(null);
     const baseName = String(offer.name_ar || offer.name || "").trim();
-    const dupName = baseName ? `${baseName} - نسخة` : "نسخة حزمة";
+    const dupName = baseName
+      ? `${baseName} - ${t("productBundles.copySuffix")}`
+      : t("productBundles.copyFallback");
     setFormData({
       ...emptyForm(),
       name: dupName,
@@ -111,21 +183,21 @@ export function useProductBundles() {
       is_public: false,
       startDate: offer.start_date ? String(offer.start_date).slice(0, 10) : "",
       endDate: offer.end_date ? String(offer.end_date).slice(0, 10) : "",
-      serviceIds: (offer.services || []).map((s: any) => s.id),
-      products: (offer.offer_products || []).map((op: any) => ({
+      serviceIds: (offer.services || []).map((s) => s.id),
+      products: (offer.offer_products || []).map((op) => ({
         product_id: op.product_id,
-        name: op.product_name,
-        quantity: op.quantity,
-        price: op.product_price,
+        name: op.product_name || "",
+        quantity: Number(op.quantity ?? 1),
+        price: op.product_price ?? 0,
       })),
     });
     setIsModalOpen(true);
-    toast.success("تم تجهيز نسخة للمراجعة — احفظها عند الجاهزية");
+    toast.success(t("productBundles.toastDuplicateReady"));
   };
 
   /** Include or drop a service from the offer. */
   const handleToggleService = (serviceId: number | string) => {
-    setFormData((prev: any) => ({
+    setFormData((prev) => ({
       ...prev,
       serviceIds: prev.serviceIds.includes(serviceId)
         ? prev.serviceIds.filter((id: number | string) => id !== serviceId)
@@ -143,10 +215,10 @@ export function useProductBundles() {
       const res = await api.post("/offers/upload-image", fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      setFormData((prev: any) => ({ ...prev, image_url: res.data.url }));
-      toast.success("تم رفع الصورة بنجاح");
+      setFormData((prev) => ({ ...prev, image_url: res.data.url }));
+      toast.success(t("productBundles.toastImageUploaded"));
     } catch (err) {
-      toast.error(getErrMsg(err, "فشل رفع الصورة"));
+      toast.error(getErrMsg(err, t("productBundles.toastImageUploadFailed")));
     } finally {
       setUploading(false);
       // reset input to allow re-upload of same file
@@ -154,10 +226,10 @@ export function useProductBundles() {
     }
   };
 
-  const handleAddProductToBundle = (product: any) => {
-    if (formData.products.find((p: any) => p.product_id === product.id))
-      return toast.error("هذا المنتج مضاف بالفعل");
-    setFormData((prev: any) => ({
+  const handleAddProductToBundle = (product: CatalogProduct) => {
+    if (formData.products.find((p) => p.product_id === product.id))
+      return toast.error(t("productBundles.toastProductAlreadyAdded"));
+    setFormData((prev) => ({
       ...prev,
       products: [
         ...prev.products,
@@ -165,48 +237,48 @@ export function useProductBundles() {
           product_id: product.id,
           name: product.name,
           quantity: 1,
-          price: product.sell_price,
+          price: product.sell_price ?? 0,
         },
       ],
     }));
   };
 
-  const handleRemoveProduct = (id: any) => {
-    setFormData((prev: any) => ({
+  const handleRemoveProduct = (id: number | string) => {
+    setFormData((prev) => ({
       ...prev,
-      products: prev.products.filter((p: any) => p.product_id !== id),
+      products: prev.products.filter((p) => p.product_id !== id),
     }));
   };
 
   const totalPrice = useMemo(() => {
     return formData.products.reduce(
-      (sum: number, p: any) => sum + Number(p.price || 0) * Number(p.quantity || 1),
+      (sum: number, p: BundleProductLine) => sum + Number(p.price || 0) * Number(p.quantity || 1),
       0,
     );
   }, [formData.products]);
 
   const handleSave = async () => {
-    if (!String(formData.name_ar || "").trim()) return toast.error("اسم العرض مطلوب");
-    if (formData.offer_price === "" || formData.offer_price == null) return toast.error("سعر العرض مطلوب");
+    if (!String(formData.name_ar || "").trim()) return toast.error(t("productBundles.toastNameRequired"));
+    if (formData.offer_price === "" || formData.offer_price == null) return toast.error(t("productBundles.toastPriceRequired"));
 
     // An offer is a discount on *something*. Products and services are the two
     // things it can cover, so it needs at least one of them — a bundle with
     // neither has nothing to discount.
     if (formData.products.length === 0 && formData.serviceIds.length === 0) {
-      return toast.error("أضف منتجاً أو خدمة واحدة على الأقل داخل العرض");
+      return toast.error(t("productBundles.toastContentRequired"));
     }
 
     // The date window only means anything when both ends are set.
     if (formData.startDate && formData.endDate && formData.endDate < formData.startDate) {
-      return toast.error("تاريخ نهاية العرض يجب أن يكون بعد تاريخ البداية");
+      return toast.error(t("productBundles.toastInvalidDateRange"));
     }
 
     const offerPriceNum = Number(formData.offer_price);
-    if (Number.isNaN(offerPriceNum) || offerPriceNum <= 0) return toast.error("سعر العرض غير صالح");
+    if (Number.isNaN(offerPriceNum) || offerPriceNum <= 0) return toast.error(t("productBundles.toastInvalidPrice"));
     // The discount only makes sense against products, which is what
     // `totalPrice` sums. An offer of services only has no product total to
     // compare against, so that check is skipped.
-    if (formData.products.length > 0 && totalPrice > 0 && offerPriceNum > totalPrice) return toast.error(`سعر العرض لا يمكن أن يتجاوز إجمالي المنتجات (${totalPrice.toFixed(2)})`);
+    if (formData.products.length > 0 && totalPrice > 0 && offerPriceNum > totalPrice) return toast.error(t("productBundles.toastPriceExceedsTotal", { total: formatCurrency(totalPrice) }));
 
     try {
       setSaving(true);
@@ -224,28 +296,28 @@ export function useProductBundles() {
 
       if (editingId) {
         await api.put(`/offers/${editingId}`, payload);
-        toast.success("تم تحديث الحزمة بنجاح");
+        toast.success(t("productBundles.toastUpdated"));
       } else {
         await api.post("/offers", payload);
-        toast.success("تم إنشاء الحزمة بنجاح");
+        toast.success(t("productBundles.toastCreated"));
       }
 
       setIsModalOpen(false);
       fetchData();
     } catch (err) {
-      toast.error(getErrMsg(err, "فشل حفظ العرض"));
+      toast.error(getErrMsg(err, t("productBundles.toastSaveFailed")));
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDeleteOffer = async (id: any) => {
+  const handleDeleteOffer = async (id: number | string) => {
     try {
       await api.delete(`/offers/${id}`);
-      toast.success("تم الحذف بنجاح");
+      toast.success(t("productBundles.toastDeleted"));
       fetchData();
     } catch (err) {
-      toast.error(getErrMsg(err, "فشل الحذف"));
+      toast.error(getErrMsg(err, t("productBundles.toastDeleteFailed")));
       throw err;
     }
   };
@@ -256,9 +328,9 @@ export function useProductBundles() {
       await api.patch(`/offers/${id}/toggle-active`);
       // optimistic locally else refetch
       setOffers((prev) => prev.map((o) => (o.id === id ? { ...o, is_active: !o.is_active } : o)));
-      toast.success("تم تحديث حالة العرض");
+      toast.success(t("productBundles.toastStatusUpdated"));
     } catch (err) {
-      toast.error(getErrMsg(err, "فشل تحديث الحالة"));
+      toast.error(getErrMsg(err, t("productBundles.toastStatusUpdateFailed")));
     } finally {
       setTogglingId(null);
     }
@@ -266,7 +338,7 @@ export function useProductBundles() {
 
   const availableProducts = useMemo(() => {
     return products.filter(
-      (p: any) => !formData.products.find((x: any) => x.product_id === p.id),
+      (p) => !formData.products.find((x) => x.product_id === p.id),
     );
   }, [products, formData.products]);
 

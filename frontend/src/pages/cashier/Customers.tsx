@@ -1,10 +1,18 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import InlineNotice from "@/components/shared/InlineNotice";
 
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
@@ -43,7 +51,14 @@ function CustomersInner() {
   const isOwner = user?.role === "owner" || user?.role === "admin";
   const isManagerOrOwner =
     isOwner || user?.role === "manager" || user?.role === "accountant";
+  // Archiving money-adjacent records is a write: accountant/barber are
+  // read-only here (the bulk-archive endpoint enforces the same gate).
+  const canWrite = ["cashier", "manager", "owner", "admin"].includes(
+    user?.role ?? "",
+  );
   const [isMergeOpen, setIsMergeOpen] = useState(false);
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number | string>>(new Set());
   const {
     searchTerm,
@@ -81,7 +96,22 @@ function CustomersInner() {
     openEditCustomer,
     handleCustomerFormSubmit,
     handleDelete,
+    bulkArchiveCustomers,
   } = useCustomerDialogs(refreshAll, removeCustomer);
+
+  const location = useLocation();
+  const consumedCreateHandoff = useRef(false);
+  useEffect(() => {
+    if (consumedCreateHandoff.current) return;
+    if ((location.state as any)?.openCreate) {
+      consumedCreateHandoff.current = true;
+      openCreateCustomer();
+      navigate(location.pathname + location.search, {
+        replace: true,
+        state: null,
+      });
+    }
+  }, [location.state, location.pathname, location.search, openCreateCustomer, navigate]);
 
   const isFiltering = searchTerm.trim() !== "" || activeFilter !== "الكل";
 
@@ -103,10 +133,17 @@ function CustomersInner() {
   const isAllSelected = customers.length > 0 && selectedIds.size === customers.length;
   const isSomeSelected = selectedIds.size > 0;
 
-  const handleBulkDelete = () => {
-    if (!window.confirm(t("bulk.deleteConfirm", { count: selectedIds.size }))) return;
-    selectedIds.forEach((id) => removeCustomer(id));
-    setSelectedIds(new Set());
+  const handleBulkDelete = () => setBulkConfirmOpen(true);
+
+  const confirmBulkArchive = async () => {
+    setBulkBusy(true);
+    try {
+      const archived = await bulkArchiveCustomers([...selectedIds]);
+      if (archived.length > 0) setSelectedIds(new Set());
+    } finally {
+      setBulkBusy(false);
+      setBulkConfirmOpen(false);
+    }
   };
 
   const emptyTitle =
@@ -138,8 +175,8 @@ function CustomersInner() {
         onImported={refreshAll}
       />
 
-        {isSomeSelected && (
-          <div className="p-4 bg-sunken border border-line/40 rounded-xl flex items-center justify-between">
+        {canWrite && isSomeSelected && (
+          <div className="sticky bottom-4 z-30 p-4 bg-sunken border border-line/40 rounded-xl flex items-center justify-between shadow-lg">
             <span className="font-bold text-content">
               {t("bulk.selected", { count: selectedIds.size })}
             </span>
@@ -280,6 +317,34 @@ function CustomersInner() {
         onOpenChange={setIsMergeOpen}
         onMerged={refreshAll}
       />
+
+      <Dialog open={bulkConfirmOpen} onOpenChange={(open) => !open && !bulkBusy && setBulkConfirmOpen(false)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("bulk.dialogTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("bulk.deleteConfirm", { count: selectedIds.size })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="secondary"
+              disabled={bulkBusy}
+              onClick={() => setBulkConfirmOpen(false)}
+            >
+              {t("delete.cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              disabled={bulkBusy}
+              onClick={confirmBulkArchive}
+              aria-label={t("bulk.deleteSelected")}
+            >
+              {t("bulk.delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </PageShell>
   );
 }

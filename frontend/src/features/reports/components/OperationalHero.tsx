@@ -50,7 +50,7 @@ export function OperationalHero({
   const { t } = useTranslation("owner");
 
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-accent/25 bg-gradient-to-l from-accent-strong via-accent to-accent-strong p-5 text-primary-foreground shadow-premium sm:p-6 lg:p-7 print:break-inside-avoid">
+    <section className="relative overflow-hidden rounded-3xl border border-accent-800 bg-gradient-to-bl from-accent-700 via-accent-700 to-accent-900 p-5 text-primary-foreground shadow-premium sm:p-6 lg:p-7 print:break-inside-avoid">
       {/* Ambient glows */}
       <div aria-hidden="true" className="pointer-events-none absolute -top-32 start-[-10%] h-96 w-96 rounded-full bg-white/10 blur-3xl" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 end-[-8%] h-[26rem] w-[26rem] rounded-full bg-black/15 blur-3xl" />
@@ -58,7 +58,8 @@ export function OperationalHero({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-[0.07]"
         style={{
-          backgroundImage: "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.4) 1px, transparent 0)",
+          backgroundImage:
+            "radial-gradient(circle at 1px 1px, color-mix(in srgb, currentColor 50%, transparent) 1px, transparent 0)",
           backgroundSize: "24px 24px",
         }}
       />

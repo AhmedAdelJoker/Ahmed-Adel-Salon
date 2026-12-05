@@ -51,9 +51,9 @@ export default function ServiceFormModal({
   return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
-          className="sm:max-w-[620px] bg-raised border-line"
+          className="!fixed !inset-y-0 !end-0 !left-auto !top-0 !m-0 !h-full !max-h-none !w-[min(94vw,560px)] !max-w-none !translate-x-0 !translate-y-0 !rounded-none !rounded-s-3xl overflow-y-auto border-line bg-raised p-6 shadow-2xl data-[state=closed]:!animate-none data-[state=open]:!animate-none"
         >
-          <DialogHeader className="text-right">
+          <DialogHeader className="text-start">
             <DialogTitle className="text-xl font-black text-content">
               {editing
                 ? "تعديل بيانات الخدمة"

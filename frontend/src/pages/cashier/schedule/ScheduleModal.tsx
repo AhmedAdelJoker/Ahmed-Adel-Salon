@@ -97,9 +97,10 @@ const ScheduleModal = memo(function ScheduleModal({
 
   const handleTransferPOS = () => {
     onClose?.();
+    // Unified handoff contract (lib/navigation/handoffs.ts): POS reads `bookingId`.
     navigate("/pos", {
       state: {
-        appointmentId: appointment.id,
+        bookingId: appointment.id,
         customerId: appointment.customer_id,
         barberId: appointment.barber_id || appointment.employee_id,
         services: appointment.services,
@@ -110,8 +111,8 @@ const ScheduleModal = memo(function ScheduleModal({
 
   const handleEdit = () => {
     onClose?.();
-    navigate("/bookings", {
-      state: { appointmentId: appointment.id },
+    navigate("/appointments", {
+      state: { editAppointmentId: appointment.id },
     });
     onEdit?.();
   };

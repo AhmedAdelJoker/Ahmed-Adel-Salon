@@ -7,7 +7,10 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    UniqueConstraint,
+    CheckConstraint,
 )
+from sqlalchemy import text as sa_text
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 
@@ -26,6 +29,41 @@ class Expense(Base):
         Index("ix_expenses_payment_method", "payment_method"),
         Index("ix_expenses_status", "status"),
         Index("ix_expenses_business_date", "business_date"),
+        # Reports filter approved rows by business day; this ordering serves
+        # both predicates from one index.
+        Index("ix_expenses_status_business_date", "status", "business_date"),
+        # Phase 0: a retried create must return the original expense (and
+        # its single cash movement), never book a duplicate. NULL keys
+        # stay exempt — both engines treat NULLs as distinct here.
+        UniqueConstraint(
+            "created_by_user_id",
+            "idempotency_key",
+            name="uq_expenses_creator_idempotency_key",
+        ),
+        # Phase 1: composites behind expense_scope + the summary/archive
+        # GROUP BYs, so the approved-money reads stop scanning the table.
+        Index("ix_expenses_status_business_category", "status", "business_date", "category"),
+        Index("ix_expenses_status_business_payment", "status", "business_date", "payment_method"),
+        Index("ix_expenses_status_business_creator", "status", "business_date", "created_by_user_id"),
+        Index("ix_expenses_business_date_id", "business_date", "id"),
+        # Phase 1 integrity (same reasoning as cash_transactions).
+        CheckConstraint("amount > 0", name="ck_expenses_amount_positive"),
+        CheckConstraint(
+            "status IN ('pending_audit', 'approved', 'rejected', 'recorded', 'cancelled')",
+            name="ck_expenses_status_vocabulary",
+        ),
+        CheckConstraint(
+            "lower(payment_method) IN ('cash', 'card', 'wallet', 'bank_transfer')",
+            name="ck_expenses_payment_method",
+        ),
+        # One expense owns at most one live cash movement pointer.
+        Index(
+            "uq_expenses_cash_transaction_id",
+            "cash_transaction_id",
+            unique=True,
+            sqlite_where=sa_text("cash_transaction_id IS NOT NULL"),
+            postgresql_where=sa_text("cash_transaction_id IS NOT NULL"),
+        ),
     )
 
     id = Column(Integer, primary_key=True, index=True)
@@ -44,6 +82,7 @@ class Expense(Base):
     reference_id = Column(Integer, nullable=True)
     internal_notes = Column(String(500), nullable=True)
     created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    idempotency_key = Column(String(100), nullable=True)
 
     # P1-4: link the expense to its cash-drawer shift + the cash_transactions
     # row that actually moved the money, so the day report can say which

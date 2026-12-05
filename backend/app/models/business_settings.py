@@ -1,6 +1,6 @@
 from datetime import datetime
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import Column, Integer, String, Text, DateTime, Numeric, Boolean, JSON
+from sqlalchemy import CheckConstraint, Column, Integer, String, Text, DateTime, Numeric, Boolean, JSON
 from sqlalchemy.sql import func
 
 from app.db.base_class import Base
@@ -8,6 +8,13 @@ from app.db.base_class import Base
 
 class BusinessSettings(Base):
     __tablename__ = "business_settings"
+
+    # Singleton enforced by the database, not by convention: every reader
+    # does `.first()`, so a stray second row would make settings behavior
+    # depend on storage order. All creation sites pin id=1 explicitly.
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_business_settings_singleton"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     salon_name = Column(String(255), nullable=False, default="SalonPro")

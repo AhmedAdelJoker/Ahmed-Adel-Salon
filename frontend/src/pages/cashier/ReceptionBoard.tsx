@@ -109,7 +109,7 @@ export default function ReceptionBoard() {
 
   const refresh = useCallback(() => {
     setApiError(null);
-    queryClient.invalidateQueries();
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.appointments });
   }, [queryClient]);
 
   useEffect(() => {
@@ -203,7 +203,7 @@ export default function ReceptionBoard() {
   }, [fastClientData.serviceIds, services]);
 
   const handleEdit = (appt) => {
-    navigate("/bookings", { state: { editAppointment: appt } });
+    navigate("/appointments?view=list", { state: { editAppointmentId: appt.id } });
   };
 
   const handleUpdateStatus = async (apptId, newStatus) => {
@@ -233,10 +233,10 @@ export default function ReceptionBoard() {
         appointmentId: apptId,
         employeeId: barberId,
       });
-      toast.success("تم تغيير الخبير بنجاح");
+      toast.success(t("board.reassigned_success"));
       setAssigningAppt(null);
     } catch (_error) {
-      toast.error("فشل تغيير الخبير");
+      toast.error(t("board.reassigned_failed"));
     }
   };
 
@@ -247,10 +247,10 @@ export default function ReceptionBoard() {
         id: cancelAppt.id,
         status: "cancelled",
       });
-      toast.success("تم إلغاء الحجز بنجاح");
+      toast.success(t("board.cancelled_success"));
       setCancelAppt(null);
     } catch (_error) {
-      toast.error("فشل إلغاء الحجز");
+      toast.error(t("board.cancelled_failed"));
     }
   };
 

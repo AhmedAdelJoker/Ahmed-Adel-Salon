@@ -18,7 +18,7 @@
     },
     "density": {
       "title": "كثافة الواجهة",
-      "description": "اضبط المسافات وحجم الصفوف والعناصر بما يناسب شاشتك."
+      "description": "اضبط المسافات وحجم العناصر بما يناسب شاشتك."
     },
     "motion": {
       "title": "الحركة",
@@ -38,7 +38,7 @@
 
   "densityOptions": {
     "compact": "مضغوط",
-    "compactHint": "صفوف أكثر في الشاشة",
+    "compactHint": "عناصر أكثر في الشاشة",
     "comfortable": "متوازن",
     "comfortableHint": "الافتراضي",
     "spacious": "واسع",

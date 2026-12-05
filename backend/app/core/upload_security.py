@@ -104,6 +104,14 @@ def _sniff_mime(content: bytes) -> str | None:
         return "image/webp"
     if head[:5] == b"%PDF-":
         return "application/pdf"
+    # Video containers: WebM starts with the EBML header (1A 45 DF A3); MP4
+    # carries an `ftyp` box brand at offset 4. Sniffing these closes the hole
+    # where an HTML/executable payload renamed `.mp4` was stored and served
+    # from the public static mount on extension alone.
+    if head[:4] == b"\x1a\x45\xdf\xa3":
+        return "video/webm"
+    if len(head) >= 8 and head[4:8] == b"ftyp":
+        return "video/mp4"
     # xlsx / docx / zip-based formats all start with PK\x03\x04
     if head[:4] == b"PK\x03\x04":
         return "application/zip"
@@ -135,6 +143,8 @@ _EXT_TO_MIMES: dict[str, set[str]] = {
     ".pdf": {"application/pdf"},
     ".xlsx": {"application/zip", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
     ".csv": {"text/csv", "text/plain"},
+    ".mp4": {"video/mp4"},
+    ".webm": {"video/webm"},
 }
 
 
@@ -142,37 +152,54 @@ async def validate_upload(
     upload: UploadFile,
     *,
     max_size: int | None = None,
+    allowed_extensions: set[str] | None = None,
 ) -> bytes:
     """Validate an UploadFile and return its bytes.
 
-    Raises HTTPException(400) on any violation.
+    Raises HTTPException(400) on any violation. The allowlist is passed as a
+    parameter (never by mutating global settings mid-request), and the body
+    is accumulated in bounded chunks so an oversized upload is rejected
+    while streaming instead of after being fully buffered in memory.
     """
     # 1. Filename sanity
     safe_name = sanitize_filename(upload.filename or "")
 
     # 2. Extension check
+    allowed = (
+        {f".{ext.strip().lower().lstrip('.')}" for ext in allowed_extensions}
+        if allowed_extensions is not None
+        else _allowed_extensions()
+    )
     ext = Path(safe_name).suffix.lower()
-    if ext not in _allowed_extensions():
+    if ext not in allowed:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"نوع الملف {ext or '(لا يوجد امتداد)'} غير مسموح. "
-                   f"الأنواع المسموحة: {', '.join(sorted(_allowed_extensions()))}",
+                   f"الأنواع المسموحة: {', '.join(sorted(allowed))}",
         )
 
-    # 3. Read + size limit
+    # 3. Bounded read + size limit (abort as soon as the cap is exceeded).
     limit = max_size if max_size is not None else settings.MAX_UPLOAD_SIZE_BYTES
-    content = await upload.read()
-    if len(content) == 0:
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await upload.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            mb_limit = limit // (1024 * 1024)
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"حجم الملف يتجاوز الحد المسموح ({mb_limit} ميجابايت)",
+            )
+        chunks.append(chunk)
+    if total == 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="الملف فارغ",
         )
-    if len(content) > limit:
-        mb_limit = limit // (1024 * 1024)
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"حجم الملف يتجاوز الحد المسموح ({mb_limit} ميجابايت)",
-        )
+    content = b"".join(chunks)
 
     # 4. MIME sniff — does the actual content match the extension?
     sniffed = _sniff_mime(content)
@@ -207,29 +234,9 @@ _VIDEO_EXTS = {".mp4", ".webm"}
 _IMAGE_OR_PDF_EXTS = _IMAGE_EXTS | _PDF_EXTS
 
 
-def _only(exts: set[str]):
-    """Return a context manager that temporarily restricts the allowed list."""
-    import contextlib
-
-    @contextlib.contextmanager
-    def _ctx():
-        original = settings.ALLOWED_UPLOAD_EXTENSIONS
-        # We mutate the field via the underlying value, not via .set (pydantic)
-        object.__setattr__(
-            settings, "ALLOWED_UPLOAD_EXTENSIONS", ",".join(e.lstrip(".") for e in exts)
-        )
-        try:
-            yield
-        finally:
-            object.__setattr__(settings, "ALLOWED_UPLOAD_EXTENSIONS", original)
-
-    return _ctx()
-
-
 async def validate_image(upload: UploadFile, *, max_size: int | None = None) -> bytes:
     """Validate an image upload (jpg, jpeg, png, webp, gif)."""
-    with _only(_IMAGE_EXTS):
-        return await validate_upload(upload, max_size=max_size)
+    return await validate_upload(upload, max_size=max_size, allowed_extensions=_IMAGE_EXTS)
 
 
 async def validate_video(upload: UploadFile, *, max_size: int | None = None) -> bytes:
@@ -239,30 +246,26 @@ async def validate_video(upload: UploadFile, *, max_size: int | None = None) -> 
     small for a short clip, and silently inheriting it would reject every video
     a salon owner could realistically record on a phone.
     """
-    with _only(_VIDEO_EXTS):
-        return await validate_upload(upload, max_size=max_size)
+    return await validate_upload(upload, max_size=max_size, allowed_extensions=_VIDEO_EXTS)
 
 
 async def validate_pdf(upload: UploadFile, *, max_size: int | None = None) -> bytes:
     """Validate a PDF upload."""
-    with _only(_PDF_EXTS):
-        return await validate_upload(upload, max_size=max_size)
+    return await validate_upload(upload, max_size=max_size, allowed_extensions=_PDF_EXTS)
 
 
 async def validate_image_or_pdf(
     upload: UploadFile, *, max_size: int | None = None
 ) -> bytes:
     """Validate an image or PDF (used for invoices, documents)."""
-    with _only(_IMAGE_OR_PDF_EXTS):
-        return await validate_upload(upload, max_size=max_size)
+    return await validate_upload(upload, max_size=max_size, allowed_extensions=_IMAGE_OR_PDF_EXTS)
 
 
 async def validate_data_sheet(
     upload: UploadFile, *, max_size: int | None = None
 ) -> bytes:
     """Validate an Excel/CSV data import."""
-    with _only(_DATA_EXTS):
-        return await validate_upload(upload, max_size=max_size)
+    return await validate_upload(upload, max_size=max_size, allowed_extensions=_DATA_EXTS)
 
 
 def get_upload_root() -> Path:

@@ -17,7 +17,7 @@ import {
 import { CurrencyText, DateText } from "@/components/shared/DisplayComponents";
 import { categoryColor, categoryIcon, categoryLabel, paymentMethodLabel } from "@/features/expenses";
 import type { ExpenseRecord } from "@/types/expenses";
-import { cn, formatCurrency } from "@/lib/core/utils";
+import { cn, formatCurrency, formatNumber } from "@/lib/core/utils";
 
 interface ExpenseLedgerProps {
   rows: ExpenseRecord[];
@@ -88,22 +88,22 @@ export function ExpenseLedger({
     const isPending = exp.status === "pending_audit";
     const expId = exp.id as number | string;
     return (
-      <div className="flex items-center justify-end gap-1.5">
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
         <div className="flex items-center gap-0.5 rounded-xl border border-line bg-sunken/70 p-0.5">
-          <Button variant="ghost" size="icon" className="h-7 w-7 rounded-lg text-content-tertiary transition-colors hover:bg-raised hover:text-content focus-visible:ring-2 focus-visible:ring-accent/40" onClick={() => onView(exp)} title={t("expenses.viewDetails")} aria-label={t("expenses.viewDetails")}>
-            <Eye size={13} aria-hidden="true" />
+          <Button variant="ghost" size="icon" className="h-11 w-11 rounded-lg text-content-tertiary transition-colors hover:bg-raised hover:text-content focus-visible:ring-2 focus-visible:ring-accent/40" onClick={() => onView(exp)} title={t("expenses.viewDetails")} aria-label={t("expenses.viewDetails")}>
+            <Eye size={15} aria-hidden="true" />
           </Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7 rounded-lg text-content-tertiary transition-colors hover:bg-raised hover:text-content focus-visible:ring-2 focus-visible:ring-accent/40" onClick={() => onEdit(exp)} title={t("expenses.edit")} aria-label={t("expenses.edit")}>
-            <Pencil size={12} aria-hidden="true" />
+          <Button variant="ghost" size="icon" className="h-11 w-11 rounded-lg text-content-tertiary transition-colors hover:bg-raised hover:text-content focus-visible:ring-2 focus-visible:ring-accent/40" onClick={() => onEdit(exp)} title={t("expenses.edit")} aria-label={t("expenses.edit")}>
+            <Pencil size={14} aria-hidden="true" />
           </Button>
         </div>
         {isPending && isOwner && exp.id != null && (
           <>
-            <Button size="sm" className="h-8 rounded-xl border border-success-line bg-success px-3 text-[11px] font-black text-white shadow-soft transition-colors hover:bg-success/90 focus-visible:ring-2 focus-visible:ring-success/40" onClick={() => onApprove(expId)}>
-              <CheckCircle2 size={12} className="me-1" aria-hidden="true" /> {t("expenses.approve")}
+            <Button size="sm" className="h-11 rounded-xl border border-success-line bg-success-soft px-3 text-[11px] font-black text-success-content shadow-soft transition-colors hover:bg-success/15 focus-visible:ring-2 focus-visible:ring-success/40" onClick={() => onApprove(expId)}>
+              <CheckCircle2 size={13} className="me-1" aria-hidden="true" /> {t("expenses.approve")}
             </Button>
-            <Button size="sm" variant="outline" className="h-8 rounded-xl border-danger-line bg-danger-soft px-3 text-[11px] font-black text-danger transition-colors hover:bg-danger-soft/70 focus-visible:ring-2 focus-visible:ring-danger/40" onClick={() => onReject(expId)}>
-              <XCircle size={12} className="me-1" aria-hidden="true" /> {t("expenses.reject")}
+            <Button size="sm" variant="outline" className="h-11 rounded-xl border-danger-line bg-danger-soft px-3 text-[11px] font-black text-danger transition-colors hover:bg-danger/10 focus-visible:ring-2 focus-visible:ring-danger/40" onClick={() => onReject(expId)}>
+              <XCircle size={13} className="me-1" aria-hidden="true" /> {t("expenses.reject")}
             </Button>
           </>
         )}
@@ -112,7 +112,8 @@ export function ExpenseLedger({
           // the affordance is a locked state — not a button that opens a
           // dialog the server can only refuse.
           <span
-            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-line bg-sunken/60 text-content-tertiary"
+            role="img"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-sunken/60 text-content-tertiary"
             title={t("expenses.deleteProtected")}
             aria-label={t("expenses.deleteProtected")}
             aria-disabled="true"
@@ -188,7 +189,7 @@ export function ExpenseLedger({
             </div>
           </div>
           <Badge variant="outline" className="rounded-full border-accent/30 bg-accent/5 text-[10px] font-black text-content-accent">
-            {t("expenses.viewDetails")} · {t("expenses.edit")}
+            {formatNumber(rows.length)} {t("expenses.recordsSuffix")}
           </Badge>
         </div>
       </div>
@@ -208,7 +209,7 @@ export function ExpenseLedger({
               <TableHead className="w-32">{t("expenses.paymentShort")}</TableHead>
               <TableHead className="w-32">{t("expenses.statusShort")}</TableHead>
               <TableHead className="w-36 text-end">{t("expenses.amountLabel")}</TableHead>
-              <TableHead className="w-48 text-end">{t("expenses.colActions")}</TableHead>
+              <TableHead className="w-72 text-end">{t("expenses.colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

@@ -1,8 +1,9 @@
 import {
   Activity,
-  Clock,
+  CalendarClock,
   CreditCard,
   LayoutGrid,
+  LayoutList,
   Plus,
   Users,
 } from "lucide-react";
@@ -14,11 +15,15 @@ export default function BookingsHeaderActions({
   setViewMode,
   onNavigate,
   onCreate,
+  surfaceView = "list",
+  onSurfaceViewChange,
 }: {
   viewMode: string;
   setViewMode: (v: string) => void;
   onNavigate: (path: string) => void;
   onCreate: () => void;
+  surfaceView?: string;
+  onSurfaceViewChange?: (v: string) => void;
 }) {
   const { t } = useTranslation("bookings");
   return (
@@ -43,31 +48,54 @@ export default function BookingsHeaderActions({
         <span className="whitespace-nowrap">{t("header.pos")}</span>
       </Button>
 
-      <Button
-        variant={(viewMode === "board" ? "default" : "outline") as any}
-        onClick={() => setViewMode(viewMode === "grid" ? "board" : "grid")}
-        className="h-10 sm:h-11 px-3 sm:px-4 text-xs font-black shadow-sm flex items-center gap-2 shrink-0"
-      >
-        {viewMode === "grid" ? (
-          <LayoutGrid size={16} />
-        ) : (
-          <Activity size={16} />
-        )}
-        <span className="whitespace-nowrap">
-          {viewMode === "grid"
-            ? t("header.viewBoard")
-            : t("header.viewGrid")}
-        </span>
-      </Button>
+      {surfaceView === "list" && (
+        <Button
+          variant={(viewMode === "board" ? "default" : "outline") as any}
+          onClick={() => setViewMode(viewMode === "grid" ? "board" : "grid")}
+          aria-pressed={viewMode === "board"}
+          className="h-10 sm:h-11 px-3 sm:px-4 text-xs font-black shadow-sm flex items-center gap-2 shrink-0"
+        >
+          {viewMode === "grid" ? (
+            <LayoutGrid size={16} />
+          ) : (
+            <Activity size={16} />
+          )}
+          <span className="whitespace-nowrap">
+            {viewMode === "grid"
+              ? t("header.viewBoard")
+              : t("header.viewGrid")}
+          </span>
+        </Button>
+      )}
 
-      <Button
-        variant="outline"
-        onClick={() => onNavigate("/schedule")}
-        className="h-10 sm:h-11 px-3 sm:px-4 text-xs font-black shadow-sm flex items-center gap-2 shrink-0"
-      >
-        <Clock size={16} />
-        <span className="whitespace-nowrap">{t("header.timeline")}</span>
-      </Button>
+      {/* Unified appointments surfaces: list/board ⇄ timeline (one page,
+          ?view= synced — the old /schedule route redirects here). */}
+      {onSurfaceViewChange && (
+        <div
+          role="group"
+          aria-label={t("views.groupLabel")}
+          className="flex items-center gap-1 rounded-xl border border-line bg-sunken/50 p-1 shrink-0"
+        >
+          <Button
+            variant={surfaceView === "list" ? "primary" : "ghost"}
+            onClick={() => onSurfaceViewChange("list")}
+            aria-pressed={surfaceView === "list"}
+            className="h-8 px-3 text-xs font-black flex items-center gap-1.5"
+          >
+            <LayoutList size={15} />
+            <span className="whitespace-nowrap">{t("views.list")}</span>
+          </Button>
+          <Button
+            variant={surfaceView === "timeline" ? "primary" : "ghost"}
+            onClick={() => onSurfaceViewChange("timeline")}
+            aria-pressed={surfaceView === "timeline"}
+            className="h-8 px-3 text-xs font-black flex items-center gap-1.5"
+          >
+            <CalendarClock size={15} />
+            <span className="whitespace-nowrap">{t("views.timeline")}</span>
+          </Button>
+        </div>
+      )}
 
       <Button
         onClick={onCreate}

@@ -43,6 +43,8 @@ backend/dist/
 backend/build/
 frontend/dist/
 frontend/dist-electron/
+# The isolated E2E preview build (see backend/scripts/seed_reports_data.py).
+frontend/dist-reports-e2e/
 release/
 frontend/release/
 *.private.pem

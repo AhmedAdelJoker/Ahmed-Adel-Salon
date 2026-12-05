@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   LayoutDashboard,
   RefreshCw,
+  Sparkles,
   Wallet,
   Zap,
   type LucideIcon,
@@ -174,6 +175,15 @@ export default function ReportsDashboard() {
     [stats],
   );
 
+  const isEmptyHome =
+    !loading &&
+    !loadError &&
+    !opsError &&
+    weeklyData.length === 0 &&
+    serviceDistribution.length === 0 &&
+    Number(stats?.todayRevenue ?? 0) === 0 &&
+    Number(stats?.todayAppointments ?? 0) === 0;
+
   if (loading && weeklyData.length === 0 && serviceDistribution.length === 0) {
     return (
       <div className="erp-page space-y-4 pb-8" dir={dir} aria-busy="true" aria-live="polite">
@@ -283,6 +293,34 @@ export default function ReportsDashboard() {
             {t("reports.retry")}
           </Button>
         </div>
+      )}
+
+      {isEmptyHome && (
+        <PremiumCard className="p-6 sm:p-8 border border-dashed border-accent/20 bg-accent/5" hoverable={false} animate={false}>
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent/10 text-accent">
+                <Sparkles size={24} />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-black text-content">
+                  {t("reports.emptyHomeTitle", { defaultValue: "Your salon is ready to get started" })}
+                </h3>
+                <p className="text-sm font-medium text-content-secondary max-w-2xl">
+                  {t("reports.emptyHomeDesc", { defaultValue: "No activity recorded yet. Start by creating a booking, opening POS, or adding customers to see your dashboard come alive." })}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" className="rounded-xl" onClick={() => navigate("/bookings")}>
+                {t("reports.emptyHomeBookings", { defaultValue: "Create booking" })}
+              </Button>
+              <Button size="sm" variant="outline" className="rounded-xl" onClick={() => navigate("/pos")}>
+                {t("reports.emptyHomePos", { defaultValue: "Open POS" })}
+              </Button>
+            </div>
+          </div>
+        </PremiumCard>
       )}
 
       {/* 3. Today against the days before it. */}

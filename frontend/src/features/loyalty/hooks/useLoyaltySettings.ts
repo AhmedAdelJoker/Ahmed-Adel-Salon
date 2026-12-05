@@ -1,21 +1,29 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
+import { useTranslation } from "react-i18next";
 
 import { businessSettingsService } from "@/services/businessSettingsService";
 import { getApiErrorMessage } from "@/lib/core/utils";
 import type { LoyaltySettings } from "@/types/loyalty";
 import {
   DEFAULT_LOYALTY_SETTINGS,
+  LOYALTY_LIMITS,
   normalizeLoyaltySettings,
   toLoyaltyPayload,
   validateLoyaltySettings,
 } from "@/features/loyalty/utils/loyaltyHelpers";
 
-export type LoyaltyTierField = "name" | "min_visits" | "discount_percent";
+export type LoyaltyTierField = "name" | "min_visits" | "discount_percent" | "color";
 export type LoyaltyRuleField = "points_per_egp" | "redemption_rate" | "points_expiry_months";
 
+function cloneSettings(value: LoyaltySettings): LoyaltySettings {
+  return JSON.parse(JSON.stringify(value)) as LoyaltySettings;
+}
+
 export function useLoyaltySettings() {
+  const { t } = useTranslation("owner");
   const [settings, setSettings] = useState<LoyaltySettings>(DEFAULT_LOYALTY_SETTINGS);
+  const [initial, setInitial] = useState<LoyaltySettings>(DEFAULT_LOYALTY_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -24,21 +32,25 @@ export function useLoyaltySettings() {
       setLoading(true);
       const data = (await businessSettingsService.get()) as Record<string, unknown> | null;
       const raw = data?.loyalty_settings ?? data?.loyaltySettings;
-      if (raw) setSettings(normalizeLoyaltySettings(raw));
+      const normalized = raw ? normalizeLoyaltySettings(raw) : DEFAULT_LOYALTY_SETTINGS;
+      const snapshot = cloneSettings(normalized);
+      setSettings(snapshot);
+      setInitial(cloneSettings(snapshot));
     } catch (err) {
-      toast.error(getApiErrorMessage(err, "فشل تحميل إعدادات الولاء"));
+      toast.error(getApiErrorMessage(err, t("loyalty.loadFailed")));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchSettings();
   }, [fetchSettings]);
 
-  /** يتحقق أولاً؛ أي إعداد غير منطقي يمنع الحفظ برسالة عربية واضحة */
+  const dirty = useMemo(() => JSON.stringify(settings) !== JSON.stringify(initial), [settings, initial]);
+
   const save = useCallback(async () => {
-    const error = validateLoyaltySettings(settings);
+    const error = validateLoyaltySettings(settings, t);
     if (error) {
       toast.error(error);
       return false;
@@ -46,15 +58,16 @@ export function useLoyaltySettings() {
     try {
       setSaving(true);
       await businessSettingsService.update(toLoyaltyPayload(settings));
-      toast.success("تم حفظ إعدادات نظام الولاء");
+      setInitial(cloneSettings(settings));
+      toast.success(t("loyalty.saved"));
       return true;
     } catch (err) {
-      toast.error(getApiErrorMessage(err, "فشل حفظ الإعدادات"));
+      toast.error(getApiErrorMessage(err, t("loyalty.saveFailed")));
       return false;
     } finally {
       setSaving(false);
     }
-  }, [settings]);
+  }, [settings, t]);
 
   const setEnabled = useCallback((enabled: boolean) => {
     setSettings((s) => ({ ...s, enabled }));
@@ -73,25 +86,41 @@ export function useLoyaltySettings() {
 
   const addTier = useCallback(() => {
     setSettings((s) => {
+      if (s.tiers.length >= LOYALTY_LIMITS.tiersMax) {
+        toast.error(t("loyalty.maxTiersReached"));
+        return s;
+      }
       const lastVisits = s.tiers.length ? Number(s.tiers[s.tiers.length - 1].min_visits) || 0 : 0;
+      const palette = ["bg-indigo-500", "bg-emerald-500", "bg-rose-500", "bg-sky-500", "bg-violet-500", "bg-orange-600"];
+      const color = palette[s.tiers.length % palette.length];
       return {
         ...s,
         tiers: [
           ...s.tiers,
-          { name: "مستوى جديد", min_visits: lastVisits + 10, discount_percent: 15, color: "bg-blue-500" },
+          {
+            name: t("loyalty.addTier"),
+            min_visits: lastVisits + 10,
+            discount_percent: Math.min(15, LOYALTY_LIMITS.discountMax),
+            color,
+          },
         ],
       };
     });
-  }, []);
+  }, [t]);
 
   const removeTier = useCallback((index: number) => {
     setSettings((s) => ({ ...s, tiers: s.tiers.filter((_, i) => i !== index) }));
+  }, []);
+
+  const resetDefaults = useCallback(() => {
+    setSettings(cloneSettings(DEFAULT_LOYALTY_SETTINGS));
   }, []);
 
   return {
     settings,
     loading,
     saving,
+    dirty,
     setEnabled,
     setRule,
     updateTier,
@@ -99,5 +128,6 @@ export function useLoyaltySettings() {
     removeTier,
     save,
     reload: fetchSettings,
+    resetDefaults,
   };
 }

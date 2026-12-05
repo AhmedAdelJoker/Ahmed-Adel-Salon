@@ -18,7 +18,7 @@
     },
     "density": {
       "title": "Interface density",
-      "description": "Tune the spacing and row size to suit your screen."
+      "description": "Tune the spacing and element size to suit your screen."
     },
     "motion": {
       "title": "Motion",
@@ -38,7 +38,7 @@
 
   "densityOptions": {
     "compact": "Compact",
-    "compactHint": "More rows per screen",
+    "compactHint": "More items per screen",
     "comfortable": "Comfortable",
     "comfortableHint": "The default",
     "spacious": "Spacious",

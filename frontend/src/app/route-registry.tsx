@@ -9,6 +9,7 @@ import {
   CalendarDays,
   Clock,
   FileBarChart2,
+  FileText,
   Globe,
   History,
   LayoutDashboard,
@@ -182,11 +183,7 @@ const OwnerDashboard = lazy(() => import("@/pages/owner/ReportsDashboard"));
 const HRManagement = lazy(() => import("@/pages/manager/HRManagement"));
 const EmployeeArchive = lazy(() => import("@/pages/manager/EmployeeArchive"));
 const FinancialReports = lazy(() => import("@/pages/owner/FinancialReports"));
-const EmployeeReports = lazy(() => import("@/pages/owner/EmployeeReports"));
 const FinancialRules = lazy(() => import("@/pages/owner/FinancialRules"));
-const DailySummaryReport = lazy(
-  () => import("@/pages/owner/DailySummaryReport"),
-);
 const CashboxSettlement = lazy(
   () => import("@/pages/owner/CashboxSettlement"),
 );
@@ -220,6 +217,9 @@ const ManagerDashboard = lazy(
 const AttendanceManagement = lazy(
   () => import("@/pages/manager/AttendanceManagement"),
 );
+const EmployeeProfile = lazy(
+  () => import("@/pages/manager/EmployeeProfile"),
+);
 // Cashier / front desk
 const POS = lazy(() => import("@/pages/cashier/POS/index"));
 const Bookings = lazy(() => import("@/pages/cashier/Bookings"));
@@ -233,7 +233,9 @@ const Invoices = lazy(() => import("@/pages/cashier/Invoices"));
 const InvoiceArchive = lazy(() => import("@/pages/cashier/InvoiceArchive"));
 const SuppliesArchive = lazy(() => import("@/pages/cashier/SuppliesArchive"));
 const ProductBundles = lazy(() => import("@/pages/cashier/ProductBundles"));
-const Schedule = lazy(() => import("@/pages/cashier/Schedule"));
+// NOTE: the former /schedule page is now the `?view=timeline` perspective of
+// the unified /appointments surface (Bookings host) — imported by that host,
+// not routed separately. See the /appointments entry below.
 const ReceptionBoard = lazy(() => import("@/pages/cashier/ReceptionBoard"));
 
 // Barber
@@ -248,6 +250,7 @@ const BarberAvailability = lazy(
 );
 const BarberProfile = lazy(() => import("@/pages/barber/BarberProfile"));
 const BarberBookings = lazy(() => import("@/pages/barber/BarberBookings"));
+const BarberRequests = lazy(() => import("@/pages/barber/BarberRequests"));
 
 // Accountant
 const AccountantDashboard = lazy(
@@ -366,46 +369,47 @@ export const APP_ROUTES: readonly AppRoute[] = [
       icon: LayoutGrid,
       group: "operations",
       order: 6,
-      roles: ["CASHIER", "MANAGER", "OWNER", "ADMIN"],
+      roles: ["CASHIER", "MANAGER", "OWNER", "ADMIN", "BARBER"],
       searchCategory: "تشغيل",
     },
   },
   {
-    path: "/bookings",
+    // Unified appointments surface: ?view=list (cards/board) and
+    // ?view=timeline (day/week boards) in ONE page. /bookings and /schedule
+    // below are redirects so old links/bookmarks keep working.
+    path: "/appointments",
     component: Bookings,
     roles: ROLES.OPERATIONS,
-    title: "الحجوزات",
-    subtitle: "إدارة الحجوزات والمواعيد.",
+    title: "المواعيد",
+    subtitle: "إدارة الحجوزات والمواعيد في منظور واحد.",
     nav: {
-      label: "الحجوزات",
+      label: "المواعيد",
       icon: Calendar,
       group: "operations",
       order: 7,
       quick: true,
-      roles: ["CASHIER", "MANAGER", "OWNER", "ADMIN"],
+      roles: ["CASHIER", "MANAGER", "OWNER", "ADMIN", "BARBER"],
       mobile: true,
       mobileOrder: 3,
       searchCategory: "تشغيل",
     },
   },
   {
+    path: "/bookings",
+    redirectTo: "/appointments?view=list",
+    roles: ROLES.OPERATIONS,
+    title: "الحجوزات",
+  },
+  {
     path: "/schedule",
-    component: Schedule,
+    redirectTo: "/appointments?view=timeline",
     roles: ROLES.OPERATIONS,
     title: "مخطط المواعيد",
-    nav: {
-      label: "مخطط المواعيد",
-      icon: LayoutGrid,
-      group: "operations",
-      order: 8,
-      roles: ["CASHIER", "MANAGER", "OWNER", "ADMIN"],
-      searchCategory: "تشغيل",
-    },
   },
   {
     path: "/customers",
     component: Customers,
-    roles: ROLES.FRONT_DESK,
+    roles: ROLES.FRONT_DESK_ACC,
     title: "العملاء",
     subtitle: "إدارة بيانات العملاء وسجل الزيارات.",
     nav: {
@@ -413,7 +417,7 @@ export const APP_ROUTES: readonly AppRoute[] = [
       icon: Users,
       group: "operations",
       order: 9,
-      roles: ["CASHIER", "MANAGER", "OWNER", "ADMIN"],
+      roles: ["CASHIER", "MANAGER", "OWNER", "ADMIN", "ACCOUNTANT"],
       mobile: true,
       mobileOrder: 4,
       searchCategory: "العملاء",
@@ -422,7 +426,7 @@ export const APP_ROUTES: readonly AppRoute[] = [
   {
     path: "/invoices",
     component: Invoices,
-    roles: ROLES.FRONT_DESK,
+    roles: ROLES.FRONT_DESK_ACC,
     title: "الفواتير",
     subtitle: "الفواتير وتفاصيلها وإعادة الطباعة.",
     nav: {
@@ -430,7 +434,7 @@ export const APP_ROUTES: readonly AppRoute[] = [
       icon: Receipt,
       group: "operations",
       order: 10,
-      roles: ["CASHIER", "MANAGER", "OWNER", "ADMIN"],
+      roles: ["CASHIER", "MANAGER", "OWNER", "ADMIN", "ACCOUNTANT"],
       searchCategory: "المالية",
     },
   },
@@ -546,6 +550,18 @@ export const APP_ROUTES: readonly AppRoute[] = [
       order: 7,
     },
   },
+  {
+    path: "/barber/requests",
+    component: BarberRequests,
+    roles: ROLES.BARBER_ONLY,
+    title: "طلباتي",
+    nav: {
+      label: "طلباتي",
+      icon: FileText,
+      group: "barber",
+      order: 8,
+    },
+  },
 
   /* ------------------------------ management ------------------------------ */
   {
@@ -659,17 +675,13 @@ export const APP_ROUTES: readonly AppRoute[] = [
     },
   },
   {
+    // Unified into the reports hub (Phase 1): /owner/reports?view=employees.
+    // The route stays as a redirect so bookmarks and stored per-user
+    // permissions keep resolving to the same numbers page.
     path: "/owner/employee-reports",
-    component: EmployeeReports,
+    redirectTo: "/owner/reports?view=employees",
     roles: ROLES.FINANCE,
     title: "تقارير الموظفين",
-    nav: {
-      label: "تقارير الموظفين",
-      icon: Users,
-      group: "finance",
-      order: 5,
-      roles: ["OWNER", "ADMIN", "ACCOUNTANT"],
-    },
   },
   {
     path: "/owner/financial",
@@ -687,18 +699,12 @@ export const APP_ROUTES: readonly AppRoute[] = [
     },
   },
   {
+    // Unified into the reports hub (Phase 1): /owner/reports?view=daily.
     path: "/owner/daily-summary",
-    component: DailySummaryReport,
+    redirectTo: "/owner/reports?view=daily",
     roles: ROLES.FINANCE,
     title: "الملخص التشغيلي اليومي",
     subtitle: "الملخص التشغيلي الشامل لكافة الورديات والمصروفات.",
-    nav: {
-      label: "الملخص اليومي",
-      icon: Activity,
-      group: "finance",
-      order: 7,
-      roles: ["OWNER", "ADMIN", "ACCOUNTANT"],
-    },
   },
   {
     path: "/owner/cashbox-settlement",
@@ -921,6 +927,13 @@ export const APP_ROUTES: readonly AppRoute[] = [
     title: "أرشيف المصروفات",
   },
   {
+    path: "/manager/hr/:id",
+    component: EmployeeProfile,
+    roles: [...ROLES.OWNER, "MANAGER"],
+    title: "ملف الموظف",
+    permissionCategory: "إدارة",
+  },
+  {
     path: "/manager/hr/archive",
     component: EmployeeArchive,
     roles: [...ROLES.OWNER, "MANAGER"],
@@ -968,12 +981,6 @@ export const APP_ROUTES: readonly AppRoute[] = [
     redirectTo: "/accountant",
     roles: ["OWNER", "ADMIN", "ACCOUNTANT"],
     title: "المركز المالي",
-  },
-  {
-    path: "/appointments",
-    redirectTo: "/bookings",
-    roles: ROLES.OPERATIONS,
-    title: "الحجوزات",
   },
   {
     path: "/invoice-archive",

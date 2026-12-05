@@ -98,9 +98,11 @@ export interface POSContextValue {
   /** Which kind of sale the till is preparing. */
   saleMode: SaleMode;
   /** Reset the sale and start the product-only manual sale. */
-  startSaleMode: (mode: "products") => void;
+  startSaleMode: (mode: "products", options?: { silent?: boolean }) => void;
   /** Start a walk-in (no appointment) service sale. */
   startQuickSale: () => void;
+  /** Load an existing customer's record into the till (from customer file). */
+  loadCustomerById: (customerId: ID) => void;
   /** Reset cart/customer state and load a reception session. */
   loadSession: (
     appointment: POSRecord,
@@ -136,9 +138,23 @@ export interface POSContextValue {
   selectedCustomer: POSRecord | null;
   discount: number;
   setDiscount: Dispatch<SetStateAction<number>>;
+  /** Required by the owner's `requireDiscountReason` rule when discount > 0. */
+  discountReason: string;
+  setDiscountReason: Dispatch<SetStateAction<string>>;
+  /** Manager credentials for the `requireManagerApprovalAboveLimit` rule. */
+  approverUsername: string;
+  setApproverUsername: Dispatch<SetStateAction<string>>;
+  approverPassword: string;
+  setApproverPassword: Dispatch<SetStateAction<string>>;
   /** The discount a cashier may apply without a manager's approval. */
   discountAllowance: DiscountAllowance;
   loyaltyDiscount: number;
+  pointsToRedeem: number;
+  setPointsToRedeem: Dispatch<SetStateAction<number>>;
+  redemptionDiscount: number;
+  availableLoyaltyPoints: number;
+  maxRedeemablePoints: number;
+  redemptionRate: number;
   paymentMethod: string;
   setPaymentMethod: Dispatch<SetStateAction<string>>;
   activeAppointmentId: ID | null;

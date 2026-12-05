@@ -13,6 +13,7 @@ import { formatCurrency, formatDateTime, cn } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
 import CustomerMiniStat from "@/features/customers/components/CustomerMiniStat";
 import { customerName, getInitials, secondPhone } from "@/features/customers/utils/customer";
+import { TABLE_MAX_ROWS } from "@/lib/ui/tablePagination";
 
 export default function CustomerDetailsDialog({
   open,
@@ -107,6 +108,12 @@ export default function CustomerDetailsDialog({
       invoiceNo: inv.invoice_no || `#${inv.id}`,
     }))
     .sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  // Dialog tables are capped at the screen policy: the full history belongs to
+  // the customer's activity page, not to a 100-row scroll inside a modal.
+  const visibleTierChanges = tierChangeHistory.slice(0, TABLE_MAX_ROWS);
+  const visibleDiscounts = appliedDiscounts.slice(0, TABLE_MAX_ROWS);
+
   return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-2xl">
@@ -235,7 +242,7 @@ export default function CustomerDetailsDialog({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/30">
-                      {tierChangeHistory.map((change) => (
+                      {visibleTierChanges.map((change) => (
                         <tr key={change.date}>
                           <td className="px-3 py-2 text-xs font-bold text-content-secondary">
                             {new Date(change.date).toLocaleString(dateLocale, {
@@ -261,6 +268,14 @@ export default function CustomerDetailsDialog({
                       ))}
                     </tbody>
                   </table>
+                )}
+                {tierChangeHistory.length > TABLE_MAX_ROWS && (
+                  <p className="mt-2 text-[10px] font-bold text-content-secondary">
+                    {t("tierHistory.showingLatest", {
+                      count: TABLE_MAX_ROWS,
+                      total: tierChangeHistory.length,
+                    })}
+                  </p>
                 )}
               </div>
             </div>
@@ -294,7 +309,7 @@ export default function CustomerDetailsDialog({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/30">
-                  {appliedDiscounts.map((d: any) => (
+                  {visibleDiscounts.map((d: any) => (
                     <tr key={d.invoiceNo}>
                       <td className="px-3 py-2 text-xs font-bold text-content-secondary">
                         {d.invoiceNo}
@@ -316,6 +331,14 @@ export default function CustomerDetailsDialog({
                   ))}
                 </tbody>
               </table>
+            )}
+            {appliedDiscounts.length > TABLE_MAX_ROWS && (
+              <p className="mt-2 text-[10px] font-bold text-content-secondary">
+                {t("coupons.showingLatest", {
+                  count: TABLE_MAX_ROWS,
+                  total: appliedDiscounts.length,
+                })}
+              </p>
             )}
           </div>
           <DialogFooter>

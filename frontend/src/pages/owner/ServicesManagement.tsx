@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { SkeletonCard } from "@/components/shared/PremiumUI";
 import InlineNotice from "@/components/shared/InlineNotice";
@@ -17,8 +18,9 @@ import {
   OfferFormModal,
 } from "@/features/catalog";
 
-const ServicesManagement = ({ hideHeader = false }: { hideHeader?: boolean }) => {
+const ServicesManagement = ({ hideHeader = false, onDirtyChange }: { hideHeader?: boolean; onDirtyChange?: (dirty: boolean) => void }) => {
   const navigate = useNavigate();
+  const { t } = useTranslation("owner");
   const [activeTab, setActiveTab] = useState("services");
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -79,7 +81,31 @@ const ServicesManagement = ({ hideHeader = false }: { hideHeader?: boolean }) =>
     startOfferEdit,
     toggleOfferService,
     confirmDelete,
+    duplicateService,
+    bulkToggle,
   } = useCatalogForms(activeTab, refreshAllData);
+
+  const serviceBaselineRef = useRef(JSON.stringify(formData));
+  const categoryBaselineRef = useRef(JSON.stringify(catForm));
+  const offerBaselineRef = useRef(JSON.stringify(offerForm));
+  useEffect(() => {
+    if (!isModalOpen) serviceBaselineRef.current = JSON.stringify(formData);
+  }, [formData, isModalOpen]);
+  useEffect(() => {
+    if (!isCatModalOpen) categoryBaselineRef.current = JSON.stringify(catForm);
+  }, [catForm, isCatModalOpen]);
+  useEffect(() => {
+    if (!isOfferModalOpen) offerBaselineRef.current = JSON.stringify(offerForm);
+  }, [offerForm, isOfferModalOpen]);
+
+  const formsDirty =
+    JSON.stringify(formData) !== serviceBaselineRef.current ||
+    JSON.stringify(catForm) !== categoryBaselineRef.current ||
+    JSON.stringify(offerForm) !== offerBaselineRef.current;
+  useEffect(() => {
+    onDirtyChange?.(formsDirty || Boolean(isModalOpen || isCatModalOpen || isOfferModalOpen || deleteTarget));
+  }, [formsDirty, isModalOpen, isCatModalOpen, isOfferModalOpen, deleteTarget, onDirtyChange]);
+
   const isInitialLoading = servicesLoading && categoriesLoading && offersLoading;
   const isTabLoading =
     (activeTab === "services" && servicesLoading) ||
@@ -104,14 +130,14 @@ const ServicesManagement = ({ hideHeader = false }: { hideHeader?: boolean }) =>
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title={
+        title={t(
           deleteTarget?.type === "service"
-            ? "حذف الخدمة؟"
+            ? "catalog.confirm.title"
             : deleteTarget?.type === "category"
-              ? "حذف التصنيف؟"
-              : "حذف العرض؟"
-        }
-        description="هل أنت متأكد من الحذف؟ لا يمكن التراجع عن هذا الإجراء."
+              ? "catalog.confirm.category"
+              : "catalog.confirm.offer",
+        )}
+        description={t("catalog.confirm.description")}
         onConfirm={confirmDelete}
         loading={isActionLoading}
       />
@@ -129,8 +155,10 @@ const ServicesManagement = ({ hideHeader = false }: { hideHeader?: boolean }) =>
 
       {/* Categories and offers used to fail silently, so an empty tab looked
           identical to "nothing configured yet". */}
-      {loadError && !hideHeader && (
-        <InlineNotice tone="warning">{loadError}</InlineNotice>
+      {loadError && (
+        <InlineNotice tone="warning">
+          {loadError || t("catalog.errors.load")}
+        </InlineNotice>
       )}
 
       {isTabLoading ? (
@@ -139,22 +167,29 @@ const ServicesManagement = ({ hideHeader = false }: { hideHeader?: boolean }) =>
         <>
           {/* ====== TAB: SERVICES ====== */}
           {activeTab === "services" && (
-            <ServicesPanel
-              summary={serviceSummary}
-              rows={filteredServiceRows}
-              onEdit={startEdit}
-              onDelete={(id) => setDeleteTarget({ id, type: "service" })}
-              pricing={pricing}
-            />
+            <div id="catalog-panel-services" role="tabpanel" aria-labelledby="catalog-tab-services">
+              <ServicesPanel
+                summary={serviceSummary}
+                rows={filteredServiceRows}
+                onEdit={startEdit}
+                onDelete={(id) => setDeleteTarget({ id, type: "service" })}
+                onDuplicate={duplicateService}
+                onBulkToggle={bulkToggle}
+                isBulkLoading={isActionLoading}
+                pricing={pricing}
+              />
+            </div>
           )}
 
       {/* ====== TAB: CATEGORIES ====== */}
         {activeTab === "categories" && (
-          <CategoriesPanel
-            rows={filteredCategoryRows}
-            onEdit={startCatEdit}
-            onDelete={(id) => setDeleteTarget({ id, type: "category" })}
-          />
+          <div id="catalog-panel-categories" role="tabpanel" aria-labelledby="catalog-tab-categories">
+            <CategoriesPanel
+              rows={filteredCategoryRows}
+              onEdit={startCatEdit}
+              onDelete={(id) => setDeleteTarget({ id, type: "category" })}
+            />
+          </div>
         )}
 
         {/* ====== TAB: OFFERS ====== */}

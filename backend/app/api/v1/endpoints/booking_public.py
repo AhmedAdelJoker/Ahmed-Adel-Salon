@@ -224,6 +224,7 @@ def get_booking_catalog(
             db.query(Offer)
             .filter(Offer.is_active == True)
             .filter(Offer.is_public == True)
+            .filter(Offer.is_archived.is_(False))
             .filter(
                 or_(
                     Offer.start_date.is_(None),

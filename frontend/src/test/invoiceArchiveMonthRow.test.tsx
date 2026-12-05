@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MonthArchiveRow } from "@/features/invoice-archive";
+import {
+  CloseReopenDialogs,
+  MonthArchiveRow,
+} from "@/features/invoice-archive";
 import type { ArchiveMonth, MonthInvoice } from "@/features/invoice-archive";
 
 /**
@@ -25,6 +28,8 @@ function month(overrides: Partial<ArchiveMonth> = {}): ArchiveMonth {
     paid_count: 4,
     is_locked: false,
     locked_at: null,
+    reopen_deadline: null,
+    reopen_allowed: false,
     status: "open",
     change_percent: null,
     ...overrides,
@@ -75,6 +80,7 @@ function renderRow(props: Partial<Parameters<typeof MonthArchiveRow>[0]> = {}) {
     closingMonth: null,
     reopeningMonth: null,
     canManage: true,
+    canReopen: true,
     onToggleExpand: vi.fn(),
     onLoadMore: vi.fn(),
     onConfirmClose: vi.fn(),
@@ -94,12 +100,55 @@ describe("MonthArchiveRow month lock", () => {
         is_locked: true,
         status: "locked",
         locked_at: "2026-10-21T22:00:00",
+        reopen_deadline: "2099-12-01T00:00:00Z",
+        reopen_allowed: true,
       }),
     });
 
     expect(screen.getAllByText("مقفل").length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: /إعادة فتح الشهر/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /إعادة فتح الشهر/ }),
+    ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^قفل الشهر$/ })).toBeNull();
+  });
+
+  it("disables reopening after the deadline and exposes the expired state", () => {
+    renderRow({
+      month: month({
+        is_locked: true,
+        status: "locked",
+        locked_at: "2026-01-01T00:00:00",
+        reopen_deadline: "2026-01-31T00:00:00Z",
+        reopen_allowed: false,
+      }),
+    });
+
+    const reopen = screen.getByRole("button", {
+      name: /إعادة فتح الشهر/,
+    }) as HTMLButtonElement;
+    expect(reopen.disabled).toBe(true);
+    expect(screen.getByRole("status").textContent).toContain(
+      "انتهت مهلة إعادة الفتح",
+    );
+  });
+
+  it("hides reopening from managers while keeping archive management", () => {
+    renderRow({
+      month: month({
+        is_locked: true,
+        status: "locked",
+        reopen_deadline: "2099-12-01T00:00:00Z",
+        reopen_allowed: true,
+      }),
+      canReopen: false,
+    });
+
+    expect(
+      screen.queryByRole("button", { name: /إعادة فتح الشهر/ }),
+    ).toBeNull();
+    expect(
+      screen.getByText(/إعادة فتح الشهر متاحة للمالك أو المدير العام فقط/),
+    ).toBeTruthy();
   });
 
   it("marks a month with a voided invoice as partial, not locked", () => {
@@ -177,5 +226,75 @@ describe("MonthArchiveRow drafts", () => {
     expect(screen.queryByRole("button", { name: /إتمام/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /حذف/ })).toBeNull();
     expect(screen.getByText(/الإتاحة للمدير أو المالك/)).toBeTruthy();
+  });
+});
+
+describe("CloseReopenDialogs reopen contract", () => {
+  function renderReopenDialog(
+    overrides: Partial<ArchiveMonth> = {},
+    reopeningMonth: string | null = null,
+  ) {
+    const onConfirmReopen = vi.fn();
+    render(
+      <CloseReopenDialogs
+        confirmClose={null}
+        confirmReopen={month({
+          is_locked: true,
+          status: "locked",
+          locked_at: "2026-10-21T22:00:00Z",
+          reopen_deadline: "2099-12-01T00:00:00Z",
+          reopen_allowed: true,
+          ...overrides,
+        })}
+        closingMonth={null}
+        reopeningMonth={reopeningMonth}
+        onCancelClose={vi.fn()}
+        onCancelReopen={vi.fn()}
+        onConfirmClose={vi.fn()}
+        onConfirmReopen={onConfirmReopen}
+      />,
+    );
+    return { onConfirmReopen };
+  }
+
+  it("requires a three-character reason and submits the trimmed body", () => {
+    const { onConfirmReopen } = renderReopenDialog();
+    const reason = screen.getByLabelText(/سبب إعادة الفتح/);
+    const confirm = screen.getByRole("button", {
+      name: /تأكيد إعادة الفتح/,
+    }) as HTMLButtonElement;
+
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(reason, { target: { value: "ab" } });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(reason, { target: { value: "  سبب واضح  " } });
+    expect(confirm.disabled).toBe(false);
+    fireEvent.click(confirm);
+
+    expect(onConfirmReopen).toHaveBeenCalledWith("2026-08", "سبب واضح");
+  });
+
+  it("disables an expired reopen and explains the correction policy", () => {
+    renderReopenDialog({
+      reopen_deadline: "2026-01-31T00:00:00Z",
+      reopen_allowed: false,
+    });
+
+    expect(
+      (screen.getByLabelText(/سبب إعادة الفتح/) as HTMLTextAreaElement)
+        .disabled,
+    ).toBe(true);
+    expect(
+      (
+        screen.getByRole("button", {
+          name: /تأكيد إعادة الفتح/,
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(screen.getByRole("status").textContent).toContain(
+      "التصحيح يكون بقيد لاحق موثق",
+    );
+    expect(screen.getByText(/30 يومًا بالضبط/)).toBeTruthy();
+    expect(screen.getByText(/للمالك أو المدير العام فقط/)).toBeTruthy();
   });
 });

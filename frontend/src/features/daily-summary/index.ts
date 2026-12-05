@@ -6,12 +6,19 @@
  * export nobody imports is code the next reader has to keep reasoning about.
  */
 export type {
+  ApproveSettlementResult,
+  CashSettlementAudit,
+  CashSettlementMovement,
+  CashSettlementRead,
+  CashSettlementShiftRead,
+  CashSettlementSummary,
   DailySummaryData,
   DailySummaryExpense,
   DailySummaryExpenseCreator,
   DailySummaryShift,
   DailySummaryTotals,
   DailySummaryUser,
+  SettleShiftResult,
 } from "./types";
 export { DAILY_SUMMARY_LINKS } from "./constants";
 export {
@@ -38,3 +45,31 @@ export { ArchiveView } from "./ArchiveView";
 export { ExpenseRow } from "./ExpenseRow";
 export { SummarySkeleton } from "./SummarySkeleton";
 export { printDailySummary } from "./print";
+export {
+  buildCashSettlementCsv,
+  buildSettlementSearchIndex,
+  countSettlementApprovals,
+  countSettlementStatuses,
+  filterSettlementShifts,
+  getSettlementApprovalStatus,
+  getSettlementStatus,
+  isShiftCounted,
+  projectedSettlementVariance,
+  settlementApprovalLabel,
+  settlementApprovalRequiresNote,
+  settlementApprovalTone,
+  settlementProgress,
+  settlementStatusLabel,
+  settlementStatusTone,
+  sortSettlementShifts,
+} from "./settlement";
+export type {
+  SettlementApprovalStatus,
+  SettlementSort,
+  SettlementStatus,
+  SettlementStatusFilter,
+} from "./settlement";
+export {
+  buildCashSettlementPrintHtml,
+  printCashSettlement,
+} from "./settlementPrint";

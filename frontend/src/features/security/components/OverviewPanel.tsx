@@ -1,4 +1,4 @@
-import { Activity, CheckCircle2, Clock, Download, FileLock2, KeyRound, Lock, ShieldAlert } from "lucide-react";
+import { Activity, CheckCircle2, Clock, Download, KeyRound, Lock, ShieldAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -66,8 +66,9 @@ export default function OverviewPanel({ settings, logs, sessions }: OverviewPane
             note={t("securityHub.overview.minutes", { count: settings.sessionTimeoutMinutes })}
           />
           <StatusRow icon={Lock} title={t("securityHub.overview.requireShift")} enabled={settings.requireShiftForSales} />
-          <StatusRow icon={FileLock2} title={t("securityHub.overview.lockClosed")} enabled={settings.lockClosedShiftEdits} />
-          <StatusRow icon={Activity} title={t("securityHub.overview.activityLogs")} enabled={settings.enableActivityLogs} />
+          {/* Audit logging is always on server-side (not a toggle); the row
+              reflects that guarantee rather than a stored preference. */}
+          <StatusRow icon={Activity} title={t("securityHub.overview.activityLogs")} enabled={true} />
           <StatusRow icon={Download} title={t("securityHub.overview.restrictExports")} enabled={settings.restrictExportsToManagers} />
         </div>
       </Card>

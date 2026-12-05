@@ -67,6 +67,9 @@ export function usePOSLogic(): POSContextValue {
   const [businessSettings, setBusinessSettings] =
     useState<POSRecord | null>(null);
   const [showApprovalModal, setShowApprovalModal] = useState(false);
+  const [discountReason, setDiscountReason] = useState("");
+  const [approverUsername, setApproverUsername] = useState("");
+  const [approverPassword, setApproverPassword] = useState("");
 
   // Search & Filtering State
   const [itemSearchQuery, setItemSearchQuery] = useState("");
@@ -106,6 +109,7 @@ export function usePOSLogic(): POSContextValue {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedBarberId, setSelectedBarberId] = useState("");
   const [discount, setDiscount] = useState(0);
+  const [pointsToRedeem, setPointsToRedeem] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState("CASH");
   const [activeAppointmentId, setActiveAppointmentId] =
     useState<ID | null>(null);
@@ -384,6 +388,16 @@ export function usePOSLogic(): POSContextValue {
     [t],
   );
 
+  /** Public wrapper: hydrate an existing customer by id into the till. */
+  const loadCustomerById = useCallback(
+    (customerId: ID) => {
+      if (!customerId) return;
+      sessionCustomerRequest.current += 1;
+      void hydrateSessionCustomer(customerId, sessionCustomerRequest.current);
+    },
+    [hydrateSessionCustomer],
+  );
+
   // Actions
   const addToCart = useCallback(
     (item: POSRecord, type: string, quantity: number = 1) => {
@@ -608,6 +622,10 @@ export function usePOSLogic(): POSContextValue {
     (options?: { silent?: boolean }) => {
       setCart([]);
       setDiscount(0);
+      setPointsToRedeem(0);
+      setDiscountReason("");
+      setApproverUsername("");
+      setApproverPassword("");
       setSelectedBarberId("");
       setSelectedCustomerId("walk_in");
       setSelectedCustomer(null);
@@ -629,9 +647,13 @@ export function usePOSLogic(): POSContextValue {
   );
 
   const startSaleMode = useCallback(
-    (mode: "products") => {
+    (mode: "products", options?: { silent?: boolean }) => {
       setCart([]);
       setDiscount(0);
+      setPointsToRedeem(0);
+      setDiscountReason("");
+      setApproverUsername("");
+      setApproverPassword("");
       setSelectedBarberId("");
       setSelectedCustomerId("walk_in");
       setSelectedCustomer(null);
@@ -647,7 +669,7 @@ export function usePOSLogic(): POSContextValue {
       setActiveCategory("all");
       setSaleMode(mode);
       sessionCustomerRequest.current += 1;
-      toast.success(t("products_sale.started"));
+      if (!options?.silent) toast.success(t("products_sale.started"));
     },
     [t],
   );
@@ -917,17 +939,71 @@ export function usePOSLogic(): POSContextValue {
     return (subtotal * Number(tier.discount_percent)) / 100;
   }, [businessSettings, selectedCustomer, subtotal]);
 
+  const availableLoyaltyPoints = useMemo(() => {
+    const raw = Number(selectedCustomer?.loyalty_points ?? selectedCustomer?.loyaltyPoints ?? 0);
+    return Number.isFinite(raw) && raw > 0 ? raw : 0;
+  }, [selectedCustomer]);
+
+  const redemptionRate = useMemo(() => {
+    if (!businessSettings?.loyalty_settings?.enabled) return 0;
+    const raw = Number(
+      businessSettings?.loyalty_settings?.redemption_rate ??
+        businessSettings?.loyalty_settings?.redemptionRate ??
+        0,
+    );
+    return Number.isFinite(raw) && raw > 0 ? raw : 0;
+  }, [businessSettings]);
+
+  const redemptionDiscount = useMemo(() => {
+    if (!businessSettings?.loyalty_settings?.enabled) return 0;
+    if (!selectedCustomer) return 0;
+    const requested = Math.max(0, Number(pointsToRedeem || 0));
+    if (requested <= 0 || redemptionRate <= 0) return 0;
+    const maxByAmount = Math.max(0, subtotal - Number(discount || 0) - loyaltyDiscount);
+    const maxByPoints = availableLoyaltyPoints * redemptionRate;
+    const value = Math.min(requested * redemptionRate, maxByAmount, maxByPoints);
+    return value > 0 ? Number(value.toFixed(2)) : 0;
+  }, [
+    businessSettings,
+    selectedCustomer,
+    pointsToRedeem,
+    redemptionRate,
+    subtotal,
+    discount,
+    loyaltyDiscount,
+    availableLoyaltyPoints,
+  ]);
+
+  const maxRedeemablePoints = useMemo(() => {
+    if (!businessSettings?.loyalty_settings?.enabled) return 0;
+    if (!selectedCustomer || redemptionRate <= 0) return 0;
+    const maxByAmount = Math.max(0, subtotal - Number(discount || 0) - loyaltyDiscount);
+    const byAmount = maxByAmount / redemptionRate;
+    return Math.max(0, Math.min(availableLoyaltyPoints, Number(byAmount.toFixed(2))));
+  }, [businessSettings, selectedCustomer, redemptionRate, subtotal, discount, loyaltyDiscount, availableLoyaltyPoints]);
+
   const taxAmount = useMemo(() => {
-    const base = Math.max(0, subtotal - Number(discount || 0) - loyaltyDiscount);
+    const base = Math.max(0, subtotal - Number(discount || 0) - loyaltyDiscount - redemptionDiscount);
     const rate = taxRate > 1 ? taxRate / 100 : taxRate;
     return base * rate;
-  }, [subtotal, discount, loyaltyDiscount, taxRate]);
+  }, [subtotal, discount, loyaltyDiscount, redemptionDiscount, taxRate]);
 
   const finalTotal = useMemo(
     () =>
-      Math.max(0, subtotal - Number(discount || 0) - loyaltyDiscount + taxAmount),
-    [subtotal, discount, loyaltyDiscount, taxAmount],
+      Math.max(0, subtotal - Number(discount || 0) - loyaltyDiscount - redemptionDiscount + taxAmount),
+    [subtotal, discount, loyaltyDiscount, redemptionDiscount, taxAmount],
   );
+
+  useEffect(() => {
+    setPointsToRedeem(0);
+  }, [selectedCustomerId]);
+
+  useEffect(() => {
+    setPointsToRedeem((prev) => {
+      const max = Math.max(0, Number(maxRedeemablePoints || 0));
+      return prev > max ? max : prev;
+    });
+  }, [maxRedeemablePoints]);
 
   // The discount a cashier may apply without a manager's approval, read from
   // the owner's setting rather than a constant baked into the till.
@@ -1019,6 +1095,7 @@ export function usePOSLogic(): POSContextValue {
     saleMode,
     startSaleMode,
     startQuickSale,
+    loadCustomerById,
     loadSession,
     customerName,
     setCustomerName,
@@ -1044,7 +1121,19 @@ export function usePOSLogic(): POSContextValue {
     selectedCustomer,
     discount,
     setDiscount,
+    discountReason,
+    setDiscountReason,
+    approverUsername,
+    setApproverUsername,
+    approverPassword,
+    setApproverPassword,
     loyaltyDiscount,
+    pointsToRedeem,
+    setPointsToRedeem,
+    redemptionDiscount,
+    availableLoyaltyPoints,
+    maxRedeemablePoints,
+    redemptionRate,
     paymentMethod,
     setPaymentMethod,
     activeAppointmentId,

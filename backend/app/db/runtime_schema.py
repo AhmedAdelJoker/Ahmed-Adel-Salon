@@ -265,6 +265,36 @@ def ensure_runtime_schema() -> None:
             "internal_notes",
             "ALTER TABLE expenses ADD COLUMN internal_notes VARCHAR(500)",
         )
+        _ensure_column(
+            connection,
+            "expense_edit_requests",
+            "requested_by_role_snapshot",
+            "ALTER TABLE expense_edit_requests ADD COLUMN requested_by_role_snapshot VARCHAR(30)",
+        )
+        _ensure_column(
+            connection,
+            "expense_edit_requests",
+            "manager_reviewed_by_user_id",
+            "ALTER TABLE expense_edit_requests ADD COLUMN manager_reviewed_by_user_id INTEGER REFERENCES users(id)",
+        )
+        _ensure_column(
+            connection,
+            "expense_edit_requests",
+            "manager_reviewed_at",
+            "ALTER TABLE expense_edit_requests ADD COLUMN manager_reviewed_at DATETIME",
+        )
+        _ensure_column(
+            connection,
+            "expense_edit_requests",
+            "manager_decision_note",
+            "ALTER TABLE expense_edit_requests ADD COLUMN manager_decision_note TEXT",
+        )
+        connection.execute(
+            text(
+                "UPDATE expense_edit_requests SET status = 'pending_manager' "
+                "WHERE status = 'pending'"
+            )
+        )
 
         _ensure_column(
             connection,
@@ -344,6 +374,16 @@ def ensure_runtime_schema() -> None:
         _ensure_index(connection, "ix_invoice_items_invoice_id", "CREATE INDEX ix_invoice_items_invoice_id ON invoice_items (invoice_id)")
         _ensure_index(connection, "ix_cash_transactions_date", "CREATE INDEX ix_cash_transactions_date ON cash_transactions (transaction_date)")
 
+        # Activity log list filters (mirror of ActivityLog.__table_args__):
+        # without these a create_all-built database has no index at all on
+        # the fastest-growing table in the system.
+        _ensure_index(connection, "ix_activity_logs_created", "CREATE INDEX ix_activity_logs_created ON activity_logs (created_at)")
+        _ensure_index(connection, "ix_activity_logs_user_created", "CREATE INDEX ix_activity_logs_user_created ON activity_logs (user_id, created_at)")
+        _ensure_index(connection, "ix_activity_logs_created_action", "CREATE INDEX ix_activity_logs_created_action ON activity_logs (created_at, action)")
+        _ensure_index(connection, "ix_activity_logs_action_created", "CREATE INDEX ix_activity_logs_action_created ON activity_logs (action, created_at)")
+        _ensure_index(connection, "ix_activity_logs_entity_created", "CREATE INDEX ix_activity_logs_entity_created ON activity_logs (entity_type, created_at)")
+        _ensure_index(connection, "ix_activity_logs_entity_id_created", "CREATE INDEX ix_activity_logs_entity_id_created ON activity_logs (entity_type, entity_id, created_at)")
+
         # ── POS attribution + tax (Phase 1) ────────────────────────────────
         #
         # New columns on an existing SQLite database. `create_all` covers a
@@ -356,9 +396,194 @@ def ensure_runtime_schema() -> None:
         )
         _ensure_column(
             connection,
+            "expenses",
+            "shift_id",
+            "ALTER TABLE expenses ADD COLUMN shift_id INTEGER REFERENCES pos_shifts(id)",
+        )
+        _ensure_column(
+            connection,
             "invoices",
             "shift_id",
             "ALTER TABLE invoices ADD COLUMN shift_id INTEGER REFERENCES pos_shifts(id)",
+        )
+        _ensure_column(
+            connection,
+            "pos_shifts",
+            "close_reason",
+            "ALTER TABLE pos_shifts ADD COLUMN close_reason VARCHAR(40)",
+        )
+        _ensure_column(
+            connection,
+            "pos_shifts",
+            "denominations_json",
+            "ALTER TABLE pos_shifts ADD COLUMN denominations_json TEXT",
+        )
+        _ensure_column(
+            connection,
+            "pos_shifts",
+            "discrepancy_note",
+            "ALTER TABLE pos_shifts ADD COLUMN discrepancy_note TEXT",
+        )
+        _ensure_column(
+            connection,
+            "pos_shifts",
+            "opened_by_user_id",
+            "ALTER TABLE pos_shifts ADD COLUMN opened_by_user_id INTEGER REFERENCES users(id)",
+        )
+        _ensure_column(
+            connection,
+            "pos_shifts",
+            "closed_by_user_id",
+            "ALTER TABLE pos_shifts ADD COLUMN closed_by_user_id INTEGER REFERENCES users(id)",
+        )
+        _ensure_column(
+            connection,
+            "pos_shifts",
+            "manager_reviewed_by_user_id",
+            "ALTER TABLE pos_shifts ADD COLUMN manager_reviewed_by_user_id INTEGER REFERENCES users(id)",
+        )
+        _ensure_column(
+            connection,
+            "pos_shifts",
+            "manager_review_note",
+            "ALTER TABLE pos_shifts ADD COLUMN manager_review_note TEXT",
+        )
+        _ensure_column(
+            connection,
+            "cash_transactions",
+            "shift_id",
+            "ALTER TABLE cash_transactions ADD COLUMN shift_id INTEGER REFERENCES pos_shifts(id)",
+        )
+        # Phase 0 money-safety: client-generated idempotency keys on the
+        # two create paths that move money (manual cash movement +
+        # expense). The columns are new, so every existing row is NULL
+        # and the unique indexes below cannot collide with history.
+        # cashbox_accounts itself arrives via create_all above.
+        _ensure_column(
+            connection,
+            "cash_transactions",
+            "idempotency_key",
+            "ALTER TABLE cash_transactions ADD COLUMN idempotency_key VARCHAR(100)",
+        )
+        _ensure_column(
+            connection,
+            "expenses",
+            "idempotency_key",
+            "ALTER TABLE expenses ADD COLUMN idempotency_key VARCHAR(100)",
+        )
+        _ensure_index(
+            connection,
+            "uq_cash_transactions_creator_idempotency_key",
+            "CREATE UNIQUE INDEX uq_cash_transactions_creator_idempotency_key "
+            "ON cash_transactions (created_by_user_id, idempotency_key)",
+        )
+        _ensure_index(
+            connection,
+            "uq_expenses_creator_idempotency_key",
+            "CREATE UNIQUE INDEX uq_expenses_creator_idempotency_key "
+            "ON expenses (created_by_user_id, idempotency_key)",
+        )
+        # Phase 1: recipient_name column (was encoded in notes text) and
+        # the composite indexes behind the vault/archive aggregates.
+        # CHECK constraints live in the models/migration — SQLite cannot
+        # add them to an existing table without a rebuild, and the
+        # Alembic path owns that on migrated databases.
+        _ensure_column(
+            connection,
+            "cash_transactions",
+            "recipient_name",
+            "ALTER TABLE cash_transactions ADD COLUMN recipient_name VARCHAR(255)",
+        )
+        _ensure_index(
+            connection,
+            "ix_cash_transactions_vault_range",
+            "CREATE INDEX ix_cash_transactions_vault_range "
+            "ON cash_transactions (is_voided, direction, payment_method, transaction_date)",
+        )
+        _ensure_index(
+            connection,
+            "ix_cash_transactions_range_direction",
+            "CREATE INDEX ix_cash_transactions_range_direction "
+            "ON cash_transactions (is_voided, transaction_date, direction)",
+        )
+        _ensure_index(
+            connection,
+            "ix_expenses_status_business_category",
+            "CREATE INDEX ix_expenses_status_business_category "
+            "ON expenses (status, business_date, category)",
+        )
+        _ensure_index(
+            connection,
+            "ix_expenses_status_business_payment",
+            "CREATE INDEX ix_expenses_status_business_payment "
+            "ON expenses (status, business_date, payment_method)",
+        )
+        _ensure_index(
+            connection,
+            "ix_expenses_status_business_creator",
+            "CREATE INDEX ix_expenses_status_business_creator "
+            "ON expenses (status, business_date, created_by_user_id)",
+        )
+        _ensure_index(
+            connection,
+            "ix_expenses_business_date_id",
+            "CREATE INDEX ix_expenses_business_date_id "
+            "ON expenses (business_date, id)",
+        )
+        _ensure_index(
+            connection,
+            "uq_expenses_cash_transaction_id",
+            "CREATE UNIQUE INDEX uq_expenses_cash_transaction_id "
+            "ON expenses (cash_transaction_id) WHERE cash_transaction_id IS NOT NULL",
+        )
+        connection.execute(
+            text(
+                "UPDATE pos_shifts SET opened_by_user_id = user_id "
+                "WHERE opened_by_user_id IS NULL AND user_id IS NOT NULL"
+            )
+        )
+        connection.execute(
+            text(
+                """
+                UPDATE cash_transactions
+                SET shift_id = reference_id
+                WHERE shift_id IS NULL
+                  AND reference_type = 'pos_shift'
+                  AND is_voided = FALSE
+                  AND EXISTS (
+                      SELECT 1 FROM pos_shifts
+                      WHERE pos_shifts.id = cash_transactions.reference_id
+                  )
+                """
+            )
+        )
+        connection.execute(
+            text(
+                """
+                UPDATE cash_transactions
+                SET shift_id = (
+                    SELECT invoices.shift_id FROM invoices
+                    WHERE invoices.id = cash_transactions.reference_id
+                )
+                WHERE shift_id IS NULL
+                  AND reference_type = 'invoice'
+                  AND is_voided = FALSE
+                """
+            )
+        )
+        connection.execute(
+            text(
+                """
+                UPDATE cash_transactions
+                SET shift_id = (
+                    SELECT expenses.shift_id FROM expenses
+                    WHERE expenses.id = cash_transactions.reference_id
+                )
+                WHERE shift_id IS NULL
+                  AND reference_type = 'expense'
+                  AND is_voided = FALSE
+                """
+            )
         )
         _ensure_column(
             connection,
@@ -408,8 +633,18 @@ def ensure_runtime_schema() -> None:
         )
         _ensure_index(
             connection,
+            "ix_expenses_shift_id",
+            "CREATE INDEX ix_expenses_shift_id ON expenses (shift_id)",
+        )
+        _ensure_index(
+            connection,
             "ix_invoices_shift_id",
             "CREATE INDEX ix_invoices_shift_id ON invoices (shift_id)",
+        )
+        _ensure_index(
+            connection,
+            "ix_cash_transactions_shift_id",
+            "CREATE INDEX ix_cash_transactions_shift_id ON cash_transactions (shift_id)",
         )
         _ensure_index(
             connection,

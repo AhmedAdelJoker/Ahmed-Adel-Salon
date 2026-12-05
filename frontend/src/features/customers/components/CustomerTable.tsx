@@ -18,6 +18,7 @@ import {
   getTierInfo,
 } from "@/features/customers/utils/customer";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { TableCard } from "@/components/shared/TableCard";
 import { useTranslation } from "react-i18next";
 
 const SORT_ACCESSORS: Record<string, (c: any) => number | string> = {
@@ -119,7 +120,8 @@ export default function CustomerTable({
   );
 
   return (
-          <div className="scroll-x">
+    <TableCard title={t("table.title", { defaultValue: t("page.title") })} count={rows.length}>
+      <div className="scroll-x">
             <table className="min-w-[52rem] w-full text-end">
               <thead>
                 <tr className="border-b border-line bg-sunken">
@@ -296,5 +298,6 @@ onClick={onClearFilter}
               </tbody>
             </table>
           </div>
+    </TableCard>
   );
 }

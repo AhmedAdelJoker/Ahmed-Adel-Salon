@@ -17,6 +17,8 @@ import RescheduleBookingDialog from "@/features/bookings/components/RescheduleBo
 
 export default function BookingsBoardContent({
   isLoading,
+  isError = false,
+  onRetry,
   viewMode,
   filteredBookings,
   employees,
@@ -50,7 +52,25 @@ export default function BookingsBoardContent({
   return (
     <div className="p-4 sm:p-6">
       <AnimatePresence>
-        {isLoading ? (
+        {isError ? (
+          <EmptyState
+            variant="section"
+            icon={Calendar}
+            title={t("board.loadFailedTitle")}
+            message={t("board.loadFailedMessage")}
+            action={
+              onRetry ? (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-4 text-xs font-black text-primary-foreground transition-colors hover:bg-accent-strong"
+                >
+                  {t("board.loadFailedRetry")}
+                </button>
+              ) : undefined
+            }
+          />
+        ) : isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4 sm:gap-6">
             {Array.from({ length: 8 }).map((_, i) => (
               <div
