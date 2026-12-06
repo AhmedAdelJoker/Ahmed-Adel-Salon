@@ -1,12 +1,28 @@
 /** Reception AppointmentCard (moved from ReceptionBoard page, no logic changes). */
 import { motion } from "framer-motion";
-import { ArrowUpRight, CheckCircle2, ChevronLeft, Clock, Edit3, GripVertical, Phone, Play, RefreshCw, Timer, Trash2, UserCheck, Zap } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, ChevronLeft, Clock, Edit3, GripVertical, Move, Phone, Play, RefreshCw, Timer, Trash2, UserCheck, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
 import { cn, formatTime12h } from "@/lib/core/utils";
 import { getWaitMinutes } from "@/features/reception/utils/wait";
 import { useTranslation } from "react-i18next";
+
+// Column keys + the status each column's drop target writes (mirrors the
+// board's COLUMNS targetStatus values, kept local so the card does not
+// depend on the Arabic-hardcoded column titles).
+const MOVE_TARGETS = [
+  { key: "waiting", status: "waiting" },
+  { key: "in_service", status: "in_progress" },
+  { key: "review", status: "completed" },
+  { key: "cashier", status: "ready_for_payment" },
+] as const;
 
 export default function AppointmentCard({
   appt,
@@ -236,13 +252,38 @@ export default function AppointmentCard({
           </div>
         )}
 
-        <Button
-          variant="ghost"
-          onClick={onReassign}
-          className="w-full h-10 text-[11px] font-black text-content-secondary hover:text-accent hover:bg-white/5 rounded-xl border border-dashed border-line/40 hover:border-accent/40 transition-all"
-        >
-          <RefreshCw size={13} className="ms-2" /> {t("card.action_reassign")}
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="ghost"
+            onClick={onReassign}
+            className="flex-1 h-10 text-[11px] font-black text-content-secondary hover:text-accent hover:bg-white/5 rounded-xl border border-dashed border-line/40 hover:border-accent/40 transition-all"
+          >
+            <RefreshCw size={13} className="ms-2" /> {t("card.action_reassign")}
+          </Button>
+          {/* Keyboard/no-drag path to any column: drag-and-drop is mouse-only,
+              so every card also offers the same move as a plain menu. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                aria-label={t("card.move_to")}
+                className="h-10 px-3 text-[11px] font-black text-content-secondary hover:text-accent hover:bg-white/5 rounded-xl border border-dashed border-line/40 hover:border-accent/40 transition-all"
+              >
+                <Move size={13} className="me-1" /> {t("card.move_to")}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {MOVE_TARGETS.filter((target) => target.key !== col?.key).map((target) => (
+                <DropdownMenuItem
+                  key={target.key}
+                  onSelect={() => onUpdateStatus?.(appt.id, target.status)}
+                >
+                  {t(`columns.${target.key}.title`)}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
     </motion.div>
   );

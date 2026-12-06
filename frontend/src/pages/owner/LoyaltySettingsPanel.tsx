@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -19,6 +19,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ContentPanel, PageHeader, PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import type { LoyaltyImpactPreview } from "@/features/loyalty/hooks/useLoyaltySettings";
 import { PreviewCard, TierRow, LoyaltyLedgerCard, LOYALTY_LIMITS, useLoyaltySettings } from "@/features/loyalty";
 import { cn } from "@/lib/core/utils";
 
@@ -74,8 +76,23 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
     addTier,
     removeTier,
     save,
+    previewImpact,
     resetDefaults,
   } = useLoyaltySettings();
+
+  const [impact, setImpact] = useState<LoyaltyImpactPreview | null>(null);
+
+  // Show the balance impact before committing rate changes: existing
+  // points are revalued immediately, and a shortened expiry can void
+  // balances on the next sweep. No holders -> save directly.
+  const handleSaveClick = async () => {
+    const preview = await previewImpact();
+    if (preview && preview.customersWithPoints > 0) {
+      setImpact(preview);
+      return;
+    }
+    void save();
+  };
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -146,7 +163,7 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
       <Button variant="outline" className="h-10 rounded-xl font-bold" onClick={resetDefaults} type="button">
         <RotateCcw size={15} /> {t("loyalty.resetDefaults")}
       </Button>
-      <Button className="h-10 rounded-xl font-black" loading={saving} onClick={save} type="button">
+      <Button className="h-10 rounded-xl font-black" loading={saving} onClick={() => void handleSaveClick()} type="button">
         <Save size={15} /> {t("loyalty.saveChanges")}
       </Button>
     </div>
@@ -278,7 +295,7 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
                 <p className={hintCls}>{t("loyalty.expiryHint")}</p>
               </div>
 
-              <Button className="h-12 w-full rounded-xl font-black" loading={saving} onClick={save} type="button">
+              <Button className="h-12 w-full rounded-xl font-black" loading={saving} onClick={() => void handleSaveClick()} type="button">
                 <Save size={16} /> {t("loyalty.saveChanges")}
               </Button>
             </div>
@@ -320,6 +337,28 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
       </ContentPanel>
 
       <LoyaltyLedgerCard />
+
+      <ConfirmDialog
+        open={Boolean(impact)}
+        onOpenChange={(open) => !open && setImpact(null)}
+        title={t("loyalty.impactTitle")}
+        description={t("loyalty.impactDesc")}
+        confirmText={t("loyalty.saveChanges")}
+        cancelText={t("loyalty.impactCancel")}
+        loading={saving}
+        onConfirm={async () => {
+          const ok = await save();
+          if (ok) setImpact(null);
+        }}
+      >
+        {impact && (
+          <ul className="mt-3 space-y-1.5 text-sm font-bold text-content-secondary">
+            <li>{t("loyalty.impactCustomers", { count: impact.customersWithPoints })}</li>
+            <li>{t("loyalty.impactNewValue", { value: impact.newValueEgp })}</li>
+            <li>{t("loyalty.impactExpiring", { count: impact.pointsExpiringCustomers })}</li>
+          </ul>
+        )}
+      </ConfirmDialog>
     </div>
   );
 }

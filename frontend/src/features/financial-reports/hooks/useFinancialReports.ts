@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 
 import api from "@/services/api";
-import { adaptApiResponse, adaptList, adaptObject } from "@/services/apiAdapter";
+import { adaptApiResponse, adaptObject } from "@/services/apiAdapter";
 
 import { expenseCatLabelFor, paymentLabel } from "@/features/financial-reports/utils";
 import {
@@ -18,7 +19,7 @@ import { businessSettingsService } from "@/services/businessSettingsService";
 import { useAuth } from "@/context/AuthContext";
 import { getIntlLocale } from "@/lib/format/locale";
 import { salonDayKey } from "@/lib/format/salonTime";
-import { formatCurrency } from "@/lib/core/utils";
+import { formatCurrency, getApiErrorMessage } from "@/lib/core/utils";
 import { CHART_COLORS } from "@/lib/core/chart";
 
 type PresetId = "today" | "week" | "month" | "quarter";
@@ -205,20 +206,6 @@ function toFinancials(summary: SummaryPayload): FinancialsState {
   };
 }
 
-export interface ReportSchedule {
-  id: number;
-  name: string;
-  frequency: string;
-  channel: string;
-  target_phone?: string | null;
-  is_active: boolean;
-  last_run_at?: string | null;
-  next_run_at?: string | null;
-  last_status?: string;
-  last_summary?: string | null;
-  last_pdf_url?: string | null;
-}
-
 /* -------------------------------------------------------------------------- */
 /* hook                                                                       */
 /* -------------------------------------------------------------------------- */
@@ -227,10 +214,30 @@ export function useFinancialReports() {
   const { t, i18n } = useTranslation("owner");
   const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
 
-  const initial = useMemo(() => presetRange("month"), []);
+  // Phase 1 URL state: ?from=&to=&preset= so a report link survives a
+  // refresh and can be shared/pasted into a ticket. A valid preset wins
+  // over raw dates; raw dates alone leave the preset highlight as-is
+  // (the same quirk the custom date inputs already had).
+  const [searchParams] = useSearchParams();
+  const initial = useMemo(() => {
+    const validPreset = (["today", "week", "month", "quarter"] as const).find(
+      (id) => searchParams.get("preset") === id,
+    );
+    if (validPreset) return { ...presetRange(validPreset), preset: validPreset as PresetId };
+    const from = searchParams.get("from") ?? "";
+    const to = searchParams.get("to") ?? "";
+    const dayOk = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+    if (dayOk(from) && dayOk(to)) return { from, to, preset: "month" as PresetId };
+    return { ...presetRange("month"), preset: "month" as PresetId };
+    // Initial mount only — later param writes are this hook's own echo.
+  }, []);
   const [fromDate, setFromDate] = useState(initial.from);
   const [toDate, setToDate] = useState(initial.to);
-  const [preset, setPreset] = useState<PresetId>("month");
+  const [preset, setPreset] = useState<PresetId>(initial.preset);
+
+  // NOTE: no sync effect here — the page owns the single writer for
+  // these params (it also writes `tab`); two setSearchParams writers
+  // in the same commit race and the second overwrites the first.
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -251,13 +258,6 @@ export function useFinancialReports() {
   const [savedTargetValue, setSavedTargetValue] = useState("500000");
   const [savingTarget, setSavingTarget] = useState(false);
 
-  const [schedules, setSchedules] = useState<ReportSchedule[]>([]);
-  const [schedLoading, setSchedLoading] = useState(false);
-  const [schedBusyId, setSchedBusyId] = useState<number | string | null>(null);
-  const [schedFreq, setSchedFreq] = useState("daily");
-  const [schedChannel, setSchedChannel] = useState("notification");
-  const [schedPhone, setSchedPhone] = useState("");
-
   const [selectedDay, setSelectedDay] = useState<TrendPoint | null>(null);
   const [selectedExpenseCategory, setSelectedExpenseCategory] = useState<ExpenseSlice | null>(null);
   const [selectedPayment, setSelectedPayment] = useState<{ name: string; value: number } | null>(null);
@@ -268,6 +268,12 @@ export function useFinancialReports() {
     invoices: [],
     expenses: [],
   });
+  // Phase 2: the panel must tell loading/error apart from "no rows" —
+  // previously both rendered as an empty result.
+  const [drillLoading, setDrillLoading] = useState(false);
+  const [drillError, setDrillError] = useState<string | null>(null);
+  const [drillReloadKey, setDrillReloadKey] = useState(0);
+  const retryDrill = useCallback(() => setDrillReloadKey((value) => value + 1), []);
 
   const { user, currentUser } = useAuth();
   const activeRole = String((currentUser || user)?.role || "").toLowerCase();
@@ -346,10 +352,14 @@ export function useFinancialReports() {
   useEffect(() => {
     if (!drillKey) {
       setDrillRows({ invoices: [], expenses: [] });
+      setDrillLoading(false);
+      setDrillError(null);
       return;
     }
     let cancelled = false;
     const load = async () => {
+      setDrillLoading(true);
+      setDrillError(null);
       try {
         const end = selectedDay?.isBucket && selectedDay.rangeEnd
           ? selectedDay.rangeEnd
@@ -399,15 +409,20 @@ export function useFinancialReports() {
         } while (expenseSkip < expenseTotal);
 
         if (!cancelled) setDrillRows({ invoices: invoiceRows, expenses: expenseRows });
-      } catch {
-        if (!cancelled) setDrillRows({ invoices: [], expenses: [] });
+      } catch (err) {
+        if (!cancelled) {
+          setDrillRows({ invoices: [], expenses: [] });
+          setDrillError(getApiErrorMessage(err, t("finFeat.drill.drillError")));
+        }
+      } finally {
+        if (!cancelled) setDrillLoading(false);
       }
     };
     void load();
     return () => {
       cancelled = true;
     };
-  }, [drillKey, selectedDay, selectedPayment, fromDate, toDate]);
+  }, [drillKey, selectedDay, selectedPayment, fromDate, toDate, drillReloadKey, t]);
 
   /* -------------------------- six-month forecast ------------------------ */
   const fetchSixMonths = useCallback(async () => {
@@ -462,81 +477,6 @@ export function useFinancialReports() {
       if (requestId === monthlyRequestIdRef.current) setMonthlyLoading(false);
     }
   }, [monthlyLoading, locale, t]);
-
-  /* -------------------------- schedules --------------------------------- */
-  const fetchSchedules = useCallback(async () => {
-    setSchedLoading(true);
-    try {
-      setSchedules(adaptList<ReportSchedule>(await api.get("/report-schedules")));
-    } catch {
-      toast.error(t("finFeat.toast.schedLoadFailed"));
-    } finally {
-      setSchedLoading(false);
-    }
-  }, [t]);
-
-  useEffect(() => {
-    if (hasLoaded) void fetchSchedules();
-  }, [hasLoaded, fetchSchedules]);
-
-  const handleCreateSchedule = async () => {
-    if (schedBusyId) return;
-    setSchedBusyId("new");
-    try {
-      await api.post("/report-schedules", {
-        frequency: schedFreq,
-        channel: schedChannel,
-        target_phone: schedPhone.trim() || null,
-      });
-      setSchedPhone("");
-      toast.success(t("finFeat.toast.schedCreated"));
-      await fetchSchedules();
-    } catch {
-      toast.error(t("finFeat.toast.schedCreateFailed"));
-    } finally {
-      setSchedBusyId(null);
-    }
-  };
-
-  const handleToggleSchedule = async (s: ReportSchedule) => {
-    setSchedBusyId(s.id);
-    try {
-      await api.put(`/report-schedules/${s.id}`, { is_active: !s.is_active });
-      await fetchSchedules();
-    } catch {
-      toast.error(t("finFeat.toast.schedUpdateFailed"));
-    } finally {
-      setSchedBusyId(null);
-    }
-  };
-
-  const handleDeleteSchedule = async (s: ReportSchedule) => {
-    setSchedBusyId(s.id);
-    try {
-      await api.delete(`/report-schedules/${s.id}`);
-      toast.success(t("finFeat.toast.schedDeleted"));
-      await fetchSchedules();
-    } catch {
-      toast.error(t("finFeat.toast.schedDeleteFailed"));
-    } finally {
-      setSchedBusyId(null);
-    }
-  };
-
-  const handleRunScheduleNow = async (s: ReportSchedule) => {
-    setSchedBusyId(s.id);
-    try {
-      const res = await api.post(`/report-schedules/${s.id}/run-now`);
-      const status = res?.data?.status;
-      if (status === "ok") toast.success(t("finFeat.toast.schedRunSent"));
-      else toast.error(res?.data?.errors?.join("؛ ") || t("finFeat.toast.reportSendFailed"));
-      await fetchSchedules();
-    } catch {
-      toast.error(t("finFeat.toast.schedRunFailed"));
-    } finally {
-      setSchedBusyId(null);
-    }
-  };
 
   /* -------------------------- target ------------------------------------ */
   const monthStart = useMemo(() => {
@@ -743,13 +683,9 @@ export function useFinancialReports() {
     financials.invoiceCount > 0 ||
     financials.expenseCount > 0;
 
-  const handleExportAll = useCallback(async () => {
-    if (!hasData) return;
-    const { REPORT_EXPORTS } = await import("@/features/financial-reports/constants");
-    for (const item of REPORT_EXPORTS) {
-      await handleExport(item.endpoint, item.file, item.type);
-    }
-  }, [hasData, handleExport]);
+  // NOTE: no handleExportAll here — the page owns the one
+  // implementation (it also checks hasData); a second copy in the
+  // hook was dead weight that could drift from the page's.
 
   const paymentsWithPct = useMemo(() => {
     const total = financials.payments.reduce((sum, p) => sum + p.value, 0) || 1;
@@ -902,15 +838,6 @@ export function useFinancialReports() {
     targetDraft,
     setTargetDraft,
     savingTarget,
-    schedules,
-    schedLoading,
-    schedBusyId,
-    schedFreq,
-    setSchedFreq,
-    schedChannel,
-    setSchedChannel,
-    schedPhone,
-    setSchedPhone,
     canEditTarget,
     hasData,
     paymentsWithPct,
@@ -934,19 +861,17 @@ export function useFinancialReports() {
     anomalyDates,
     paymentInvoices,
     categoryMovements,
+    drillLoading,
+    drillError,
+    retryDrill,
     forecast,
     aiInsights,
     fetchFinancials,
     fetchSixMonths,
     applyPreset,
-    handleCreateSchedule,
-    handleToggleSchedule,
-    handleDeleteSchedule,
-    handleRunScheduleNow,
     handleSaveTarget,
     handleCancelTarget,
     handleExport,
-    handleExportAll,
     handleExportDay,
     handleExportCategory,
     handleExportPayment,

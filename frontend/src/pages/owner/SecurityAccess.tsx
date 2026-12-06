@@ -63,6 +63,7 @@ export default function SecurityAccess({
     exportSecurityReport,
     saveSettings,
     loadSecurityData,
+    revokeSession,
     logs,
     sessions,
     suggestions,
@@ -295,7 +296,7 @@ export default function SecurityAccess({
       </Card>
 
       {activeTab === "overview" ? (
-        <OverviewPanel settings={settings} logs={logs} sessions={sessions} />
+        <OverviewPanel settings={settings} logs={logs} sessions={sessions} onRevokeSession={revokeSession} />
       ) : null}
 
       {activeTab === "users" ? (

@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -24,6 +25,9 @@ interface ExpenseLedgerProps {
   isOwner: boolean;
   /** Raw category value -> the canonical Arabic label the API reported. */
   categoryLabels?: Record<string, string>;
+  selectedIds?: string[];
+  onToggleSelect?: (id: number | string, checked: boolean) => void;
+  onTogglePageSelection?: (checked: boolean, ids: Array<number | string>) => void;
   onView: (exp: ExpenseRecord) => void;
   onEdit: (exp: ExpenseRecord) => void;
   onApprove: (id: number | string) => void;
@@ -62,6 +66,9 @@ export function ExpenseLedger({
   rows,
   isOwner,
   categoryLabels,
+  selectedIds = [],
+  onToggleSelect,
+  onTogglePageSelection,
   onView,
   onEdit,
   onApprove,
@@ -72,6 +79,36 @@ export function ExpenseLedger({
     s === "approved" ? t("expenses.statusApproved") : s === "pending_audit" ? t("expenses.statusPending") : s === "rejected" ? t("expenses.statusRejected") : (s ?? "—");
   /** The canonical label the API reported for a raw category value. */
   const labelArOf = (raw?: string) => categoryLabels?.[raw ?? ""];
+
+  const selectionEnabled = isOwner && Boolean(onToggleSelect);
+  const selectedSet = useMemo(() => new Set(selectedIds.map(String)), [selectedIds]);
+  const pendingIds = useMemo(
+    () =>
+      rows
+        .filter((row) => row.status === "pending_audit" && row.id != null)
+        .map((row) => row.id as number | string),
+    [rows],
+  );
+  const allPendingSelected =
+    pendingIds.length > 0 && pendingIds.every((id) => selectedSet.has(String(id)));
+
+  const selectionCheckbox = (exp: ExpenseRecord) => {
+    if (!selectionEnabled || exp.id == null) return null;
+    const isPending = exp.status === "pending_audit";
+    return (
+      <label
+        className="inline-flex min-h-11 items-center justify-center"
+        title={isPending ? t("expenses.bulkSelectRow") : t("expenses.bulkOnlyPending")}
+      >
+        <Checkbox
+          checked={selectedSet.has(String(exp.id))}
+          disabled={!isPending}
+          onCheckedChange={(checked) => onToggleSelect?.(exp.id as number | string, checked)}
+          aria-label={`${t("expenses.bulkSelectRow")}: ${exp.title || String(exp.id)}`}
+        />
+      </label>
+    );
+  };
 
   // What the current filter is worth — shown in the footer strip.
   const { approvedSum, pendingSum, netSum } = useMemo(() => {
@@ -204,6 +241,18 @@ export function ExpenseLedger({
         <Table>
           <TableHeader>
             <TableRow className="border-b border-line bg-sunken/60 text-[10px] font-black uppercase tracking-[0.18em] text-content-tertiary hover:bg-transparent">
+              {selectionEnabled && (
+                <TableHead className="w-12">
+                  <label className="inline-flex min-h-11 items-center justify-center" title={t("expenses.bulkSelectPage")}>
+                    <Checkbox
+                      checked={allPendingSelected}
+                      disabled={pendingIds.length === 0}
+                      onCheckedChange={(checked) => onTogglePageSelection?.(checked, pendingIds)}
+                      aria-label={t("expenses.bulkSelectPage")}
+                    />
+                  </label>
+                </TableHead>
+              )}
               <TableHead className="w-40">{t("expenses.fieldExpenseDate")}</TableHead>
               <TableHead>{t("expenses.colExpense")}</TableHead>
               <TableHead className="w-32">{t("expenses.paymentShort")}</TableHead>
@@ -226,9 +275,11 @@ export function ExpenseLedger({
                     "group border-b border-line transition-colors focus-within:bg-accent-soft/40 hover:bg-accent-soft/40",
                     idx % 2 === 1 && "bg-sunken/40",
                     isPending && "bg-warning-soft/60",
+                    exp.id != null && selectedSet.has(String(exp.id)) && "bg-accent-soft/70",
                     isRejected && "opacity-60",
                   )}
                 >
+                  {selectionEnabled && <TableCell className="w-12">{selectionCheckbox(exp)}</TableCell>}
                   <TableCell className="relative whitespace-nowrap text-[11px] font-bold tabular-nums text-content-secondary">
                     {isPending && <PendingRail />}
                     <DateText value={exp.expense_date} />
@@ -281,10 +332,11 @@ export function ExpenseLedger({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18, delay: i * 0.02 }}
-                className={cn("relative rounded-2xl border border-line bg-raised p-4 shadow-elev1 transition-shadow hover:shadow-elev2", isPending && "border-warning-line bg-warning-soft/60", isRejected && "opacity-70")}
+                className={cn("relative rounded-2xl border border-line bg-raised p-4 shadow-elev1 transition-shadow hover:shadow-elev2", isPending && "border-warning-line bg-warning-soft/60", exp.id != null && selectedSet.has(String(exp.id)) && "border-accent/50 bg-accent-soft/40", isRejected && "opacity-70")}
               >
                 {isPending && <PendingRail />}
                 <div className="flex items-start gap-3">
+                  {selectionEnabled && selectionCheckbox(exp)}
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: `color-mix(in srgb, ${catColor} 12%, transparent)`, color: catColor }}>
                     <CatIcon size={17} aria-hidden="true" />
                   </div>

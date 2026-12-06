@@ -1,4 +1,4 @@
-import { FileDown, FileText, Printer, Receipt, X } from "lucide-react";
+import { AlertTriangle, FileDown, FileText, Printer, Receipt, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn, formatCurrency } from "@/lib/core/utils";
@@ -25,6 +25,9 @@ export interface DrilldownPanelProps {
   onExportCategory: () => void;
   onExportPayment: () => void;
   onPrint: () => void;
+  drillLoading?: boolean;
+  drillError?: string | null;
+  onRetryDrill?: () => void;
 }
 
 function StatMini({ label, value, tone, sub }: { label: string; value: string; tone: "emerald" | "rose" | "slate"; sub?: string }) {
@@ -56,6 +59,9 @@ export function DrilldownPanel({
   onExportCategory,
   onExportPayment,
   onPrint,
+  drillLoading = false,
+  drillError = null,
+  onRetryDrill,
 }: DrilldownPanelProps) {
   const { t } = useTranslation("owner");
   if (!selectedDay && !selectedExpenseCategory && !selectedPayment) return null;
@@ -87,6 +93,25 @@ export function DrilldownPanel({
       </header>
 
       <div className="p-4 sm:p-6">
+        {drillLoading ? (
+          <div role="status" aria-live="polite" aria-busy="true" className="space-y-2">
+            <p className="text-label-sm font-bold text-content-secondary">{t("finFeat.drill.loading")}</p>
+            {Array.from({ length: 3 }).map((_, index) => (
+              <div key={index} className="h-11 animate-pulse rounded-xl bg-sunken" />
+            ))}
+          </div>
+        ) : null}
+        {drillError ? (
+          <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-danger-line bg-danger-bg px-4 py-3 text-danger">
+            <AlertTriangle size={16} aria-hidden className="shrink-0" />
+            <p className="min-w-0 flex-1 text-sm font-bold">{drillError}</p>
+            {onRetryDrill ? (
+              <Button onClick={onRetryDrill} variant="outline" size="sm" className="h-10 gap-2 rounded-xl text-xs font-black">
+                <RefreshCw size={13} aria-hidden /> {t("finFeat.drill.drillRetry")}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         {selectedDay ? (
           <div className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -104,7 +129,7 @@ export function DrilldownPanel({
               </Button>
             </div>
 
-            {dayInvoices.length > 0 && (
+            {!drillLoading && dayInvoices.length > 0 && (
               <div>
                 <h4 className="mb-2 text-sm font-bold text-content flex items-center gap-2">
                   <FileText size={14} className="text-success" aria-hidden />
@@ -127,7 +152,7 @@ export function DrilldownPanel({
               </div>
             )}
 
-            {dayExpenses.length > 0 && (
+            {!drillLoading && dayExpenses.length > 0 && (
               <div>
                 <h4 className="mb-2 text-sm font-bold text-content flex items-center gap-2">
                   <Receipt size={14} className="text-danger" aria-hidden />
@@ -147,7 +172,7 @@ export function DrilldownPanel({
               </div>
             )}
 
-            {dayInvoices.length === 0 && dayExpenses.length === 0 && (
+            {!drillLoading && !drillError && dayInvoices.length === 0 && dayExpenses.length === 0 && (
               <p className="text-center text-sm font-medium text-content-secondary py-6">{t("finFeat.drill.emptyDay")}</p>
             )}
           </div>
@@ -166,7 +191,7 @@ export function DrilldownPanel({
                 <div className="h-full rounded-full bg-danger" style={{ width: `${financials.expenses > 0 ? Math.min(100, (selectedExpenseCategory.value / financials.expenses) * 100) : 0}%` }} />
               </div>
             </div>
-            {categoryMovements.length > 0 && (
+            {!drillLoading && categoryMovements.length > 0 && (
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h4 className="text-sm font-bold text-content flex items-center gap-2">
@@ -215,7 +240,7 @@ export function DrilldownPanel({
                 <FileDown size={14} /> {t("finFeat.drill.exportCsv")}
               </Button>
             </div>
-            {paymentInvoices.length > 0 ? (
+            {!drillLoading && paymentInvoices.length > 0 ? (
               <div className="max-h-[260px] space-y-1.5 overflow-y-auto rounded-xl border border-line/60 bg-sunken/30 p-2">
                 {paymentInvoices.map((inv, idx) => (
                   <div key={inv.id ?? idx} className="flex items-center justify-between gap-3 rounded-lg bg-raised px-3 py-2.5 text-label-sm border border-line/40">
@@ -227,9 +252,9 @@ export function DrilldownPanel({
                   </div>
                 ))}
               </div>
-            ) : (
+            ) : !drillLoading && !drillError ? (
               <p className="text-center text-sm font-medium text-content-secondary py-6">{t("finFeat.drill.emptyPayment")}</p>
-            )}
+            ) : null}
           </div>
         ) : null}
       </div>

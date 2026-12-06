@@ -37,6 +37,7 @@ import {
   CashboxMonthlyReport,
   useCashboxMonthly,
   CashboxHero,
+  NeedsAttention,
   CashboxInsights,
   FullWidthFilterBar,
   CashboxSkeleton,
@@ -160,6 +161,8 @@ export default function Cashbox() {
   const [cashType, setCashType] = useState<"in" | "out">("in");
   const [cashAmount, setCashAmount] = useState("");
   const [cashReason, setCashReason] = useState("");
+  // Phase 2 inline field errors for the deposit/withdraw modal.
+  const [cashErrors, setCashErrors] = useState<{ amount?: string; reason?: string }>({});
   const [cashMethod, setCashMethod] = useState("cash");
   const [cashRecipient, setCashRecipient] = useState("");
   const [cashRef, setCashRef] = useState("");
@@ -173,6 +176,22 @@ export default function Cashbox() {
   const [voidBusy, setVoidBusy] = useState(false);
   const [pendingExport, setPendingExport] = useState<{ rows: Transaction[]; total: number } | null>(null);
 
+  // Phase 1: the period filter joins the URL state (tab/scope/month
+  // were already synced) so a shared/refreshed link restores the view.
+  useEffect(() => {
+    const periodParam = searchParams.get("period");
+    if (periodParam && PERIOD_OPTIONS.some((option) => option.value === periodParam)) {
+      setPeriod(periodParam as VaultPeriod);
+    }
+    const fromParam = searchParams.get("from");
+    const toParam = searchParams.get("to");
+    const dayOk = (value: string | null) =>
+      Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)));
+    if (dayOk(fromParam)) setStartDate(fromParam as string);
+    if (dayOk(toParam)) setEndDate(toParam as string);
+    // Mount only — afterwards the sync effect below owns the params.
+  }, []);
+
   useEffect(() => {
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
@@ -180,9 +199,14 @@ export default function Cashbox() {
       next.set("scope", ledgerScope);
       next.set("year", String(ledgerMonth.year));
       next.set("month", String(ledgerMonth.month));
+      next.set("period", period);
+      if (period === "custom") {
+        if (startDate) next.set("from", startDate);
+        if (endDate) next.set("to", endDate);
+      }
       return next;
     }, { replace: true });
-  }, [activeTab, ledgerScope, ledgerMonth.year, ledgerMonth.month, setSearchParams]);
+  }, [activeTab, ledgerScope, ledgerMonth.year, ledgerMonth.month, period, startDate, endDate, setSearchParams]);
 
   // The current scope always mirrors the salon's current year. If the month is
   // driven elsewhere (monthly report arrows, a restored URL), follow it into
@@ -260,6 +284,7 @@ export default function Cashbox() {
     // Fresh modal = fresh intent; a failed submit keeps its key for
     // retry inside the open modal (handled in useCashbox).
     rotateCashCreateKey();
+    setCashErrors({});
     setCashType(type);
     setShowCashModal(true);
   };
@@ -286,8 +311,17 @@ export default function Cashbox() {
 
   const handleCreateCash = async () => {
     if (!canOperate) return;
-    if (!cashAmount || Number(cashAmount) <= 0) return toast.error(t("cashbox.amountDue"));
-    if (!cashReason.trim() || cashReason.trim().length < 3) return toast.error(t("cashbox.reasonRequired"));
+    const errors: { amount?: string; reason?: string } = {};
+    if (!cashAmount || !Number.isFinite(Number(cashAmount)) || Number(cashAmount) <= 0) {
+      errors.amount = t("cashbox.amountDue");
+    }
+    if (!cashReason.trim() || cashReason.trim().length < 3) {
+      errors.reason = t("cashbox.reasonRequired");
+    }
+    if (Object.keys(errors).length > 0) {
+      setCashErrors(errors);
+      return;
+    }
     try {
       setIsSubmitting(true);
       const ok = await createTransaction({
@@ -300,6 +334,7 @@ export default function Cashbox() {
       });
       if (ok) {
         setShowCashModal(false);
+        setCashErrors({});
         setCashAmount("");
         setCashReason("");
         setCashMethod("cash");
@@ -474,7 +509,10 @@ export default function Cashbox() {
               </Button>
             </div>
           ) : (
-            <CashboxHero summary={summary} drawer={drawer} loading={statsLoading || refreshing} />
+            <>
+              <NeedsAttention />
+              <CashboxHero summary={summary} drawer={drawer} loading={statsLoading || refreshing} />
+            </>
           )}
 
           {!error && (
@@ -821,9 +859,12 @@ export default function Cashbox() {
             <div>
               <Label htmlFor="cashbox-amount" className="mb-1 block text-xs font-black text-content-secondary">{t("cashbox.amount")}</Label>
               <div className="relative">
-                <Input id="cashbox-amount" type="number" min="0" step="0.01" value={cashAmount} onChange={(event) => setCashAmount(event.target.value)} placeholder="0.00" className="h-12 rounded-xl ps-12 pe-4 text-center font-mono text-xl font-bold tabular-nums" autoFocus />
+                <Input id="cashbox-amount" type="number" inputMode="decimal" min="0" step="0.01" value={cashAmount} onChange={(event) => { setCashAmount(event.target.value); setCashErrors((previous) => ({ ...previous, amount: undefined })); }} placeholder="0.00" className="h-12 rounded-xl ps-12 pe-4 text-center font-mono text-xl font-bold tabular-nums" autoFocus aria-invalid={Boolean(cashErrors.amount)} aria-describedby={cashErrors.amount ? "cashbox-amount-error" : undefined} />
                 <span aria-hidden className="absolute start-4 top-1/2 -translate-y-1/2 text-xs font-bold text-content-tertiary">{currencyLabel()}</span>
               </div>
+              {cashErrors.amount ? (
+                <p id="cashbox-amount-error" role="alert" className="mt-1 text-[11px] font-bold text-danger">{cashErrors.amount}</p>
+              ) : null}
             </div>
             <div>
               <Label htmlFor="cashbox-method" className="mb-1 block text-xs font-black text-content-secondary">{t("cashbox.paymentMethodLabel")}</Label>
@@ -847,12 +888,15 @@ export default function Cashbox() {
             </div>
             <div>
               <Label htmlFor="cashbox-reason" className="mb-1 block text-xs font-black text-content-secondary">{t("cashbox.reasonLabel")}</Label>
-              <textarea id="cashbox-reason" value={cashReason} onChange={(event) => setCashReason(event.target.value)} placeholder={t("cashbox.reasonPlaceholder")} className="h-20 w-full resize-none rounded-xl border border-line bg-sunken/60 p-3 text-sm text-content outline-none placeholder:text-content-tertiary focus-visible:ring-2 focus-visible:ring-accent/30" maxLength={300} />
+              <textarea id="cashbox-reason" value={cashReason} onChange={(event) => { setCashReason(event.target.value); setCashErrors((previous) => ({ ...previous, reason: undefined })); }} placeholder={t("cashbox.reasonPlaceholder")} className="h-20 w-full resize-none rounded-xl border border-line bg-sunken/60 p-3 text-sm text-content outline-none placeholder:text-content-tertiary focus-visible:ring-2 focus-visible:ring-accent/30" maxLength={300} aria-invalid={Boolean(cashErrors.reason)} aria-describedby={cashErrors.reason ? "cashbox-reason-error" : undefined} />
+              {cashErrors.reason ? (
+                <p id="cashbox-reason-error" role="alert" className="mt-1 text-[11px] font-bold text-danger">{cashErrors.reason}</p>
+              ) : null}
             </div>
           </div>
           <DialogFooter className="flex gap-2 p-4 pt-0">
             <Button variant="outline" onClick={() => setShowCashModal(false)} className="h-11 flex-1 rounded-xl text-xs">{t("cashbox.cancel")}</Button>
-            <Button variant={cashType === "in" ? "success" : "danger"} onClick={() => void handleCreateCash()} disabled={!cashAmount || Number(cashAmount) <= 0 || !cashReason.trim() || isSubmitting} className={cn("h-11 flex-1 rounded-xl text-[12px] text-content-inverse", cashType === "in" ? "bg-success-content" : "bg-danger-content")}>
+            <Button variant={cashType === "in" ? "success" : "danger"} onClick={() => void handleCreateCash()} disabled={!cashAmount || Number(cashAmount) <= 0 || cashReason.trim().length < 3 || isSubmitting} className={cn("h-11 flex-1 rounded-xl text-[12px] text-content-inverse", cashType === "in" ? "bg-success-content" : "bg-danger-content")}>
               {isSubmitting ? t("cashbox.submitting") : t("cashbox.confirm")}
             </Button>
           </DialogFooter>

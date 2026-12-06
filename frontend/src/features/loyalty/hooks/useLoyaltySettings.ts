@@ -13,6 +13,18 @@ import {
   validateLoyaltySettings,
 } from "@/features/loyalty/utils/loyaltyHelpers";
 
+export interface LoyaltyImpactPreview {
+  customersWithPoints: number;
+  totalPoints: string;
+  currentRedemptionRate: string;
+  newRedemptionRate: string;
+  currentValueEgp: string;
+  newValueEgp: string;
+  valueDeltaEgp: string;
+  pointsExpiringCustomers: number;
+  [key: string]: unknown;
+}
+
 export type LoyaltyTierField = "name" | "min_visits" | "discount_percent" | "color";
 export type LoyaltyRuleField = "points_per_egp" | "redemption_rate" | "points_expiry_months";
 
@@ -68,6 +80,19 @@ export function useLoyaltySettings() {
       setSaving(false);
     }
   }, [settings, t]);
+
+  const previewImpact = useCallback(async (): Promise<LoyaltyImpactPreview | null> => {
+    try {
+      const data = (await businessSettingsService.previewLoyalty({
+        points_per_egp: settings.points_per_egp,
+        redemption_rate: settings.redemption_rate,
+        points_expiry_months: settings.points_expiry_months,
+      })) as LoyaltyImpactPreview | null;
+      return data;
+    } catch {
+      return null;
+    }
+  }, [settings.points_per_egp, settings.redemption_rate, settings.points_expiry_months]);
 
   const setEnabled = useCallback((enabled: boolean) => {
     setSettings((s) => ({ ...s, enabled }));
@@ -127,6 +152,7 @@ export function useLoyaltySettings() {
     addTier,
     removeTier,
     save,
+    previewImpact,
     reload: fetchSettings,
     resetDefaults,
   };

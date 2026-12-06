@@ -29,8 +29,10 @@ import {
   ExternalLink,
   Percent,
   Target,
+  Search,
 } from "lucide-react";
 import api, { staticURL } from "@/services/api";
+import { setCachedBusinessSettings } from "@/services/businessSettingsService";
 import { adaptObject } from "@/services/apiAdapter";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
@@ -240,6 +242,16 @@ type SettingsAuditEntry = {
   version: number | null;
 };
 
+type SettingsRevisionEntry = {
+  id: number;
+  version: number;
+  actorName?: string | null;
+  created_at?: string | null;
+  fields: string[];
+};
+
+const SHOP_DRAFT_STORAGE_KEY = "salonpro:shop-draft:v1";
+
 const SETTINGS_TABS = [
   { id: "shop", key: "settings.tabShop", icon: Store },
   { id: "hours", key: "settings.tabHours", icon: Clock },
@@ -266,10 +278,46 @@ const Settings = () => {
     return ["OWNER", "ADMIN"].includes(role);
   }, [user?.role]);
 
+  const [settingsSearch, setSettingsSearch] = useState("");
+  const [settingsSearchOpen, setSettingsSearchOpen] = useState(false);
+
   const visibleTabs = useMemo(
     () => (isOwnerLike ? SETTINGS_TABS : SETTINGS_TABS.filter((t) => t.id === "hours")),
     [isOwnerLike],
   );
+
+  // Settings search destinations: every visible tab plus the shop form's
+  // key fields (focusable by id via focusShopField below). Labels reuse the
+  // existing translation keys, so search speaks the active language.
+  const searchDestinations = useMemo(() => {
+    const tabs = visibleTabs.map((tab) => ({
+      id: `tab-${tab.id}`,
+      label: ot(tab.key),
+      tab: tab.id,
+      fieldId: null as string | null,
+    }));
+    if (!isOwnerLike) return tabs;
+    const shopFields: Array<{ id: string; label: string; tab: string; fieldId: string | null }> = [
+      { id: "shop-name", label: ot("settings.tradeName"), tab: "shop", fieldId: "settings-salon-name" },
+      { id: "shop-legal", label: ot("settings.legalName"), tab: "shop", fieldId: "settings-legal-name" },
+      { id: "shop-taxid", label: ot("settings.taxId"), tab: "shop", fieldId: "settings-tax-id" },
+      { id: "shop-email", label: ot("settings.businessEmail"), tab: "shop", fieldId: "settings-business-email" },
+      { id: "shop-phone", label: ot("settings.contactLabel"), tab: "shop", fieldId: "settings-shop-phone" },
+      { id: "shop-whatsapp", label: ot("settings.whatsappLabel"), tab: "shop", fieldId: "settings-shop-whatsapp" },
+      { id: "shop-currency", label: ot("settings.currencyLabel"), tab: "shop", fieldId: "settings-currency" },
+      { id: "shop-taxrate", label: t("pos:settings_tax.label"), tab: "shop", fieldId: "settings-tax-rate" },
+      { id: "shop-address", label: ot("settings.addressLabel"), tab: "shop", fieldId: "settings-address" },
+    ];
+    return [...tabs, ...shopFields];
+    // ot/t identities change with the active language.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOwnerLike, visibleTabs, i18n.language]);
+
+  const filteredDestinations = useMemo(() => {
+    const q = settingsSearch.trim().toLowerCase();
+    if (!q) return [];
+    return searchDestinations.filter((d) => d.label.toLowerCase().includes(q));
+  }, [searchDestinations, settingsSearch]);
 
   const requestedTab = searchParams.get("tab");
   const isLegacyAccountTab = requestedTab === "profile" || requestedTab === "preferences";
@@ -312,6 +360,13 @@ const Settings = () => {
   const [useServerOpen, setUseServerOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [auditEntries, setAuditEntries] = useState<SettingsAuditEntry[]>([]);
+  const [revisions, setRevisions] = useState<SettingsRevisionEntry[]>([]);
+  const [draftAvailable, setDraftAvailable] = useState<{
+    shop: Record<string, string>;
+    print: PrintSettings;
+  } | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<SettingsRevisionEntry | null>(null);
+  const [restoring, setRestoring] = useState(false);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState<string | null>(null);
   const [auditRefreshKey, setAuditRefreshKey] = useState(0);
@@ -370,6 +425,7 @@ const Settings = () => {
           headers: { "Content-Type": "multipart/form-data" },
         });
         const updated = adaptObject(res, {}) || {};
+        setCachedBusinessSettings(updated);
         const normalized = normalizeShopSettings(updated, {}) as Record<string, string>;
         const nextLogo = normalized.logo_url || normalized.logoUrl || "";
         // Only merge logo fields; never overwrite unsaved shop edits.
@@ -399,6 +455,7 @@ const Settings = () => {
       const res = await api.get("/business-settings");
       const settingsData = (adaptObject(res, {}) || {}) as Record<string, unknown>;
       if (settingsData && Object.keys(settingsData).length) {
+        setCachedBusinessSettings(settingsData);
         const normalized = normalizeShopSettings(settingsData, {});
         setSharedSettings(settingsData);
         setShopSettings((prev) => ({ ...prev, ...normalized }));
@@ -414,6 +471,34 @@ const Settings = () => {
         setShopConflictServer(null);
         setShopSaveState("idle");
         setSettingsReady(true);
+        // Draft recovery: a previous session may have been closed with
+        // unsaved shop edits. Offer them back instead of auto-applying —
+        // server state stays canonical until the user chooses.
+        try {
+          const rawDraft = window.localStorage.getItem(SHOP_DRAFT_STORAGE_KEY);
+          if (rawDraft) {
+            const parsed = JSON.parse(rawDraft) as {
+              shop?: Record<string, string>;
+              print?: PrintSettings;
+            };
+            const draftShop = parsed.shop ?? {};
+            const differs =
+              Object.keys(normalized).some(
+                (key) => String(draftShop[key] ?? "") !== String((normalized as Record<string, string>)[key] ?? ""),
+              ) ||
+              (parsed.print ? JSON.stringify(parsed.print) !== JSON.stringify(loadedPrint) : false);
+            if (differs) {
+              setDraftAvailable({
+                shop: { ...(normalized as Record<string, string>), ...draftShop },
+                print: parsed.print ?? loadedPrint,
+              });
+            } else {
+              window.localStorage.removeItem(SHOP_DRAFT_STORAGE_KEY);
+            }
+          }
+        } catch {
+          // Corrupt draft: ignore it (the write effect will overwrite).
+        }
       } else {
         setLoadError(ot("settings.loadShopFailed"));
       }
@@ -460,6 +545,34 @@ const Settings = () => {
       JSON.stringify(printSettings) !== JSON.stringify(printSettingsInitial)
     );
   }, [shopSettings, shopInitial, printSettings, printSettingsInitial]);
+
+  // Autosave the shop draft locally while dirty (debounced), and clear it
+  // once the form is clean again — unless a restoration offer is pending,
+  // which owns the decision. The draft never leaves this browser.
+  useEffect(() => {
+    if (!settingsReady) return;
+    if (!shopIsDirty) {
+      if (!draftAvailable) {
+        try {
+          window.localStorage.removeItem(SHOP_DRAFT_STORAGE_KEY);
+        } catch {
+          /* storage unavailable */
+        }
+      }
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          SHOP_DRAFT_STORAGE_KEY,
+          JSON.stringify({ shop: shopSettings, print: printSettings, savedAt: Date.now() }),
+        );
+      } catch {
+        /* storage unavailable (quota/private mode) — draft is best-effort */
+      }
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [shopIsDirty, shopSettings, printSettings, settingsReady, draftAvailable]);
 
   const shopCompletenessChecks = useMemo(() => [
     {
@@ -588,10 +701,52 @@ const Settings = () => {
       .finally(() => {
         if (!cancelled) setAuditLoading(false);
       });
+    api
+      .get("/business-settings/revisions", { params: { limit: 8 } })
+      .then((res) => {
+        if (cancelled) return;
+        const data = (res?.data ?? res) as { items?: SettingsRevisionEntry[] };
+        setRevisions(Array.isArray(data?.items) ? data.items : []);
+      })
+      .catch(() => {
+        if (!cancelled) setRevisions([]);
+      });
     return () => {
       cancelled = true;
     };
   }, [activeTab, isOwnerLike, auditRefreshKey, ot]);
+
+  const revisionByVersion = useMemo(() => {
+    const map = new Map<number, SettingsRevisionEntry>();
+    for (const rev of revisions) map.set(rev.version, rev);
+    return map;
+  }, [revisions]);
+
+  const handleRestoreRevision = async () => {
+    if (!restoreTarget) return;
+    setRestoring(true);
+    try {
+      const res = await api.post(`/business-settings/revisions/${restoreTarget.id}/restore`, {
+        ...(settingsVersion ? { expectedVersion: settingsVersion } : {}),
+      });
+      setCachedBusinessSettings(adaptObject(res, {}));
+      try {
+        window.localStorage.removeItem(SHOP_DRAFT_STORAGE_KEY);
+      } catch {
+        /* storage unavailable */
+      }
+      setDraftAvailable(null);
+      setRestoreTarget(null);
+      toast.success(ot("settings.revisionRestored"));
+      // Reload canonical state (restore replaces form values by design).
+      setAuditRefreshKey((key) => key + 1);
+      await fetchData();
+    } catch {
+      toast.error(ot("settings.revisionRestoreFailed"));
+    } finally {
+      setRestoring(false);
+    }
+  };
 
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     const keys = ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"];
@@ -731,6 +886,7 @@ const Settings = () => {
 
       const res = await api.put("/business-settings", payload);
       const updated = (adaptObject(res, {}) || {}) as Record<string, unknown>;
+      setCachedBusinessSettings(updated);
       const normalized = normalizeShopSettings(updated, shopSettings) as Record<string, string>;
       setShopSettings((prev) => ({ ...prev, ...normalized }));
       setShopInitial({ ...normalized });
@@ -746,6 +902,12 @@ const Settings = () => {
       setConflictDismissedMessage(null);
       setConflictMeta(null);
       setAuditRefreshKey((key) => key + 1);
+      try {
+        window.localStorage.removeItem(SHOP_DRAFT_STORAGE_KEY);
+      } catch {
+        /* storage unavailable */
+      }
+      setDraftAvailable(null);
 
       toast.success(ot("settings.saved"));
     } catch (err: unknown) {
@@ -865,6 +1027,33 @@ const Settings = () => {
     target?.focus();
   };
 
+  const goToSettingsDestination = (dest: { tab: string; fieldId: string | null }) => {
+    setSettingsSearchOpen(false);
+    setSettingsSearch("");
+    if (dest.tab !== activeTab) requestTab(dest.tab);
+    if (dest.fieldId) {
+      const fieldId = dest.fieldId;
+      // The shop form mounts after its fetch/skeleton; retry once mounted.
+      window.setTimeout(() => focusShopField(fieldId), 450);
+      window.setTimeout(() => focusShopField(fieldId), 1100);
+    }
+  };
+
+  // Keep the active tab visible in the horizontal strip on narrow screens:
+  // arriving via a deep link (?tab=loyalty) used to land with the selected
+  // pill scrolled out of view.
+  useEffect(() => {
+    const strip = tabListRef.current;
+    const selected = strip?.querySelector<HTMLElement>(`#settings-tab-${activeTab}`);
+    if (!strip || !selected) return;
+    const left = Math.max(0, selected.offsetLeft - strip.clientWidth / 2 + selected.clientWidth / 2);
+    if (typeof strip.scrollTo === "function") {
+      strip.scrollTo({ left, behavior: reducedMotion ? "auto" : "smooth" });
+    } else {
+      strip.scrollLeft = left;
+    }
+  }, [activeTab, reducedMotion]);
+
   const getFieldDescribedBy = (field: ShopField, hintId?: string): string | undefined => {
     const errorId = field === "google_maps_url" ? "settings-maps-url-error" : `settings-${field.replace(/_/g, "-")}-error`;
     const ids = [hintId, getShopFieldError(field) ? errorId : null].filter(Boolean);
@@ -946,6 +1135,7 @@ const Settings = () => {
         ...(settingsVersion ? { expectedVersion: settingsVersion } : {}),
       });
       const updated = (adaptObject(res, {}) || {}) as Record<string, unknown>;
+      setCachedBusinessSettings(updated);
       setPublicSiteStale(Boolean(updated.publicSiteStale));
       setShopStaleFields(Array.isArray((updated as Record<string, unknown>).staleFields) ? ((updated as Record<string, unknown>).staleFields as string[]) : []);
       setSettingsVersion(Number(updated.version) || settingsVersion);
@@ -967,7 +1157,7 @@ const Settings = () => {
         logoUrl: "",
         ...(settingsVersion ? { expectedVersion: settingsVersion } : {}),
       });
-      adaptObject(res, {});
+      setCachedBusinessSettings(adaptObject(res, {}));
       // Only clear logo; preserve all unsaved shop edits and other initial fields.
       setShopSettings((prev) => ({ ...prev, logo_url: "", logoUrl: "" }));
       setShopInitial((prev) => (prev ? { ...prev, logo_url: "", logoUrl: "" } : prev));
@@ -1039,12 +1229,63 @@ const Settings = () => {
       <div className="flex flex-col lg:flex-row gap-10">
         {/* Advanced Settings Navigation Sidebar */}
         <aside className="w-full lg:w-[320px] shrink-0">
+          <div className="relative mb-3">
+            <Search size={15} className="absolute start-3.5 top-1/2 -translate-y-1/2 text-content-secondary" aria-hidden="true" />
+            <Input
+              value={settingsSearch}
+              onChange={(e) => {
+                setSettingsSearch(e.target.value);
+                setSettingsSearchOpen(true);
+              }}
+              onFocus={() => setSettingsSearchOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setSettingsSearchOpen(false);
+                if (e.key === "Enter" && filteredDestinations[0]) {
+                  e.preventDefault();
+                  goToSettingsDestination(filteredDestinations[0]);
+                }
+              }}
+              placeholder={ot("settings.searchPlaceholder")}
+              aria-label={ot("settings.searchPlaceholder")}
+              className="h-11 ps-10 rounded-xl bg-raised border-line/60 font-medium"
+            />
+            {settingsSearchOpen && settingsSearch.trim() && (
+              <div
+                role="listbox"
+                className="absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-2xl border border-line bg-raised p-1.5 shadow-premium"
+              >
+                {filteredDestinations.length === 0 ? (
+                  <p className="px-3 py-2 text-label-sm font-semibold text-content-secondary">
+                    {ot("settings.searchNoResults")}
+                  </p>
+                ) : (
+                  filteredDestinations.map((dest) => (
+                    <button
+                      key={dest.id}
+                      type="button"
+                      role="option"
+                      aria-selected="false"
+                      onClick={() => goToSettingsDestination(dest)}
+                      className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-start text-label-sm font-semibold text-content transition-colors hover:bg-sunken"
+                    >
+                      <span className="min-w-0 truncate">{dest.label}</span>
+                      <span className="shrink-0 text-[10px] font-bold text-content-secondary">
+                        {ot("settings.searchIn", {
+                          tab: ot(SETTINGS_TABS.find((tab) => tab.id === dest.tab)?.key ?? "settings.tabShop"),
+                        })}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
           <div
             ref={tabListRef}
             role="tablist"
             aria-label={ot("settings.tabsAria")}
             aria-orientation="vertical"
-            className="sticky top-24 space-y-2 flex lg:flex-col overflow-x-auto pb-4 lg:pb-0 no-scrollbar snap-x snap-mandatory bg-raised/40 lg:bg-transparent p-2 rounded-2xl border border-line/40 lg:border-none lg:p-0"
+            className="sticky top-24 space-y-2 flex lg:flex-col overflow-x-auto pb-4 lg:pb-0 no-scrollbar snap-x snap-mandatory bg-raised/40 lg:bg-transparent p-2 rounded-2xl border border-line/40 lg:border-none lg:p-0 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)] lg:[mask-image:none]"
           >
             {visibleTabs.map((tab) => {
               const Icon = tab.icon;
@@ -1061,17 +1302,17 @@ const Settings = () => {
                   onKeyDown={handleTabKeyDown}
                   onClick={() => requestTab(tab.id)}
                   className={cn(
-                    "relative flex items-center justify-between min-w-[180px] lg:min-w-full px-5 py-4 rounded-2xl transition-colors duration-base group snap-start",
+                    "relative flex items-center justify-between min-w-[205px] lg:min-w-full px-5 py-4 rounded-2xl transition-colors duration-base group snap-start",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                     isActive
                       ? "bg-accent text-on-accent shadow-premium z-10"
                       : "bg-raised text-content-secondary hover:bg-sunken hover:text-accent border border-line/40 lg:border-transparent",
                   )}
                 >
-                  <div className="flex items-center gap-4">
+                  <div className="flex min-w-0 items-center gap-4">
                     <div
                       className={cn(
-                        "flex h-9 w-9 items-center justify-center rounded-xl transition-colors",
+                        "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors",
                         isActive
                           ? "bg-white/20"
                           : "bg-sunken group-hover:bg-accent/10",
@@ -1079,14 +1320,14 @@ const Settings = () => {
                     >
                       <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
                     </div>
-                    <span className="text-label-sm font-semibold whitespace-nowrap">
+                    <span className="whitespace-nowrap text-label-sm font-semibold">
                       {ot(tab.key)}
                     </span>
                   </div>
 
                   <div
                     className={cn(
-                      "h-6 w-6 rounded-lg flex items-center justify-center transition-colors",
+                      "h-6 w-6 shrink-0 rounded-lg flex items-center justify-center transition-colors",
                       isActive
                         ? cn("bg-white/20", isRtl && "rotate-180")
                         : "opacity-0",
@@ -1141,6 +1382,47 @@ const Settings = () => {
 
               {activeTab === "shop" && !initialLoading && !loadError && (
                 <div className="space-y-6">
+                  {draftAvailable && (
+                    <div
+                      role="status"
+                      className="flex flex-col gap-3 rounded-2xl border border-warning-line bg-warning-bg px-4 py-3 sm:flex-row sm:items-center"
+                    >
+                      <p className="flex-1 text-label-sm font-semibold text-warning">
+                        {ot("settings.draftFound")}
+                      </p>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          onClick={() => {
+                            setShopSettings((prev) => ({ ...prev, ...draftAvailable.shop }));
+                            setPrintSettings(draftAvailable.print);
+                            setDraftAvailable(null);
+                          }}
+                          className="h-9 rounded-xl px-4 text-label-sm font-semibold"
+                        >
+                          {ot("settings.draftRestore")}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            try {
+                              window.localStorage.removeItem(SHOP_DRAFT_STORAGE_KEY);
+                            } catch {
+                              /* storage unavailable */
+                            }
+                            setDraftAvailable(null);
+                          }}
+                          className="h-9 rounded-xl px-4 text-label-sm font-semibold"
+                        >
+                          {ot("settings.draftDiscard")}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                   <form
                     ref={shopFormRef}
                     onSubmit={handleShopSubmit}
@@ -1881,15 +2163,29 @@ const Settings = () => {
                                 </span>
                               </div>
                             </div>
-                            {entry.fields.length > 0 && (
-                              <div className="flex flex-wrap gap-1.5 sm:max-w-[45%] sm:justify-end">
-                                {entry.fields.map((field, index) => (
-                                  <span key={`${entry.id}-${index}`} className="rounded-full border border-line bg-raised px-2.5 py-1 text-label-sm font-medium text-content-secondary">
-                                    {field}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
+                            <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+                              {entry.fields.length > 0 && entry.fields.map((field, index) => (
+                                <span key={`${entry.id}-${index}`} className="rounded-full border border-line bg-raised px-2.5 py-1 text-label-sm font-medium text-content-secondary">
+                                  {field}
+                                </span>
+                              ))}
+                              {entry.version != null &&
+                                entry.version !== settingsVersion &&
+                                revisionByVersion.has(entry.version) && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                      const rev = revisionByVersion.get(entry.version as number);
+                                      if (rev) setRestoreTarget(rev);
+                                    }}
+                                    className="h-8 rounded-lg px-3 text-label-sm font-semibold"
+                                  >
+                                    {ot("settings.revisionRestore")}
+                                  </Button>
+                                )}
+                            </div>
                           </li>
                         ))}
                       </ol>
@@ -2042,6 +2338,17 @@ const Settings = () => {
         cancelText={ot("settings.goBack")}
         variant="danger"
         onConfirm={() => pendingTab && commitTab(pendingTab)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(restoreTarget)}
+        onOpenChange={(open) => !open && !restoring && setRestoreTarget(null)}
+        title={ot("settings.revisionRestoreTitle")}
+        description={ot("settings.revisionRestoreDesc", { version: restoreTarget?.version ?? "—" })}
+        confirmText={ot("settings.revisionRestore")}
+        cancelText={ot("settings.goBack")}
+        loading={restoring}
+        onConfirm={() => void handleRestoreRevision()}
       />
     </div>
   );

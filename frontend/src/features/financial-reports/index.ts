@@ -1,4 +1,4 @@
-export { useFinancialReports, formatSignedPct, type ReportSchedule } from "./hooks/useFinancialReports";
+export { useFinancialReports, formatSignedPct } from "./hooks/useFinancialReports";
 export { CHART_COLORS, PAYMENT_LABELS, PRESETS, REPORT_EXPORTS, type PresetId, type ReportExport } from "./constants";
 export { shortLabel, paymentLabel, dayKeyOf, compactTick } from "./utils";
 export { FinanceTooltip, type TooltipEntry } from "./components/FinancialChartBits";

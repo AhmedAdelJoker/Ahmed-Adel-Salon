@@ -43,6 +43,7 @@ import type {
   ExpenseYearMonthRow,
 } from "@/types/expenses";
 import { parseDayKey, salonDayKey } from "@/lib/format/salonTime";
+import { ExpenseBudgetsPanel } from "./ExpenseBudgetsPanel";
 
 const LINK_TINTS: Record<string, { tile: string; chip: string; rail: string }> = {
   inventory: { tile: "bg-success-soft text-success border-success/25", chip: "bg-success-soft text-success border-success/30", rail: "bg-success" },
@@ -65,6 +66,8 @@ export interface ExpensesAnalyticsProps {
   onAnalyticsMonthChange: (month: string) => void;
   onSystemLinkClick: (href: string) => void;
   onStatusInspect: (status: string) => void;
+  canManageBudgets?: boolean;
+  budgetCategoryOptions?: Array<{ value: string; labelAr?: string }>;
 }
 
 export function ExpensesAnalytics({
@@ -79,6 +82,8 @@ export function ExpensesAnalytics({
   onAnalyticsMonthChange,
   onSystemLinkClick,
   onStatusInspect,
+  canManageBudgets = false,
+  budgetCategoryOptions,
 }: ExpensesAnalyticsProps) {
   const { t, i18n } = useTranslation("owner");
   const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
@@ -382,6 +387,12 @@ export function ExpensesAnalytics({
           )}
         </TabsContent>
       </Tabs>
+
+      <ExpenseBudgetsPanel
+        month={analyticsMonth}
+        canManage={canManageBudgets}
+        categoryOptions={budgetCategoryOptions}
+      />
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {statusRows.map((row) => (

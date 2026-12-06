@@ -1,13 +1,12 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/services/api";
 import { useSocket } from "@/context/SocketContext";
 import { PageShell } from "@/components/shared/PageShell";
 import { useTranslation } from "react-i18next";
 import {
-  useAppointments,
   useEmployees,
   useServices,
   useServiceCategories,
@@ -69,8 +68,39 @@ export default function ReceptionBoard() {
   // ---- Error state for API failures ----
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const { data: appointments = [], isFetching: appointmentsFetching, error: appointmentsError } =
-    useAppointments({ dateFilter: "today" });
+  // Day board comes from the aggregate endpoint (server-grouped columns +
+  // counts + walk-in queue in one request) instead of a flat list capped at
+  // the appointments endpoint limit. The query key nests under
+  // QUERY_KEYS.appointments so the existing socket/mutation invalidations
+  // (prefix matching) keep this board live.
+  const {
+    data: boardData,
+    isFetching: appointmentsFetching,
+    error: appointmentsError,
+  } = useQuery({
+    queryKey: [...QUERY_KEYS.appointments, "reception-board", "today"],
+    queryFn: async () => {
+      const res = await api.get("/reception/board");
+      return res.data;
+    },
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
+  const appointments = useMemo(
+    () =>
+      boardData?.appointments ??
+      (boardData?.columns
+        ? [
+            ...boardData.columns.waiting,
+            ...boardData.columns.in_service,
+            ...boardData.columns.review,
+            ...boardData.columns.cashier,
+            ...boardData.columns.done,
+          ]
+        : []),
+    [boardData],
+  );
+  const walkInQueue: any[] = boardData?.queue ?? [];
   const { data: barbers = [] } = useEmployees();
   const { data: services = [] } = useServices();
   const { data: categories = [] } = useServiceCategories();
@@ -360,6 +390,34 @@ export default function ReceptionBoard() {
       />
 
       <ReceptionKpis kpis={kpis} />
+
+      {walkInQueue.length > 0 && (
+        <section
+          aria-label={t("board.walkin_title", { count: walkInQueue.length })}
+          className="rounded-2xl border border-line/60 bg-raised p-3 shadow-sm"
+        >
+          <h3 className="mb-2 text-xs font-black text-content">
+            {t("board.walkin_title", { count: walkInQueue.length })}
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            {walkInQueue.map((entry: any) => (
+              <span
+                key={entry.id}
+                className="inline-flex items-center gap-2 rounded-xl border border-line/50 bg-sunken px-2.5 py-1.5 text-[11px] font-bold text-content-secondary"
+              >
+                <span className="font-black tabular-nums text-content" dir="ltr">
+                  {entry.ticket_no}
+                </span>
+                <span className="text-content">{entry.customer_name || "—"}</span>
+                {entry.service_name && <span>· {entry.service_name}</span>}
+                <span className="text-accent">
+                  {t(`board.queue_${entry.status}`, { defaultValue: entry.status })}
+                </span>
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
 
       <ReceptionToolbar
         searchTerm={searchTerm}

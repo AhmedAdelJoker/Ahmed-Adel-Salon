@@ -310,6 +310,21 @@ export function useSecurityAccess() {
     [loadSecurityData, t],
   );
 
+  const revokeSession = useCallback(
+    async (sid: string) => {
+      try {
+        await api.delete(`/auth/sessions/${sid}`);
+        setSessions((prev) => prev.filter((s) => s.id !== sid));
+        toast.success(t("securityHub.sessions.revoked"));
+        return true;
+      } catch (_err) {
+        toast.error(t("securityHub.sessions.revokeFailed"));
+        return false;
+      }
+    },
+    [t],
+  );
+
   const loading =
     usersLoading && logsLoading && sessionsLoading && settingsLoading && suggestionsLoading;
 
@@ -341,6 +356,7 @@ export function useSecurityAccess() {
     metrics,
     filteredUsers,
     loadSecurityData,
+    revokeSession,
     loading,
     getUserName,
     getRole,

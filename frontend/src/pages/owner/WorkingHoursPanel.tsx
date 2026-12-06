@@ -142,7 +142,9 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
       setConflict(null);
       const settings = await businessSettingsService.get();
       const normalized = normalizeWorkingHours(
-        (settings?.working_hours || settings?.workingHours || {}) as Record<string, unknown>,
+        ((settings as Record<string, unknown> | undefined)?.working_hours ||
+          (settings as Record<string, unknown> | undefined)?.workingHours ||
+          {}) as Record<string, unknown>,
       );
       setHours(normalized);
       setInitialHours(cloneWorkingHours(normalized));
@@ -178,10 +180,10 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
   const stats = useMemo(() => summarizeWorkingHours(hours), [hours]);
   const todayStatus = useMemo(() => {
     const cfg = hours[todayKey];
-    if (!cfg?.is_open) return { title: t("workingHours.closed"), hint: t("workingHours.todayClosedHint"), open: false };
+    if (!cfg?.is_open) return { title: t("workingHours.closed"), hint: t("workingHours.todayClosedHint"), open: false, range: null as string | null };
     const range = formatRange(cfg);
     const duration = fmtDur(windowMinutes(cfg));
-    return { title: range ?? t("workingHours.open"), hint: `${duration}${crossesMidnight(cfg) ? ` • ${t("workingHours.endsNextDay")}` : ""}`, open: true };
+    return { title: range ?? t("workingHours.open"), range, hint: `${duration}${crossesMidnight(cfg) ? ` • ${t("workingHours.endsNextDay")}` : ""}`, open: true };
   }, [hours, todayKey, t]);
 
   const errors = useMemo(() => {
@@ -282,7 +284,9 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
     try {
       const settings = await businessSettingsService.get();
       const normalized = normalizeWorkingHours(
-        (settings?.working_hours || settings?.workingHours || {}) as Record<string, unknown>,
+        ((settings as Record<string, unknown> | undefined)?.working_hours ||
+          (settings as Record<string, unknown> | undefined)?.workingHours ||
+          {}) as Record<string, unknown>,
       );
       // Inspection only: keep the stale expectedVersion so a plain save re-conflicts.
       setConflictServerHours(normalized);
@@ -430,7 +434,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         />
         <StatCard
           label={`${t("workingHours.todayLabel")} • ${dayName(todayKey)}`}
-          value={todayStatus.title}
+          value={todayStatus.range ? <span dir="ltr">{todayStatus.range}</span> : todayStatus.title}
           icon={CalendarRange}
           variant={todayStatus.open ? "success" : "warning"}
           hint={todayStatus.hint}
@@ -438,7 +442,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
       </div>
 
       {overnightCount > 0 && (
-        <div className="flex items-start gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-[11px] font-black text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950/30 dark:text-indigo-200">
+        <div className="flex items-start gap-3 rounded-2xl border border-accent/20 bg-accent/10 px-4 py-3 text-[11px] font-black text-accent">
           <Moon size={16} className="mt-0.5 shrink-0" />
           <span>
             {overnightCount === 1 ? t("workingHours.oneDay") : t("workingHours.daysOvernight", { count: overnightCount })} {t("workingHours.overnightNote", { days: stats.overnightDays.map((d) => dayName(d)).join((i18n.resolvedLanguage || i18n.language || "ar").startsWith("en") ? ", " : "\u060C ") })}
@@ -630,7 +634,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                           "relative w-full rounded-xl flex items-center justify-center text-[9px] font-black transition-all",
                           cfg.is_open
                             ? overnight
-                              ? "bg-indigo-500 text-white shadow-sm"
+                              ? "bg-warning text-white shadow-sm"
                               : "bg-accent text-white shadow-sm"
                             : "bg-border text-content-secondary border border-dashed",
                           err && cfg.is_open && "bg-danger",
@@ -639,7 +643,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                         title={cfg.is_open ? range ?? "" : t("workingHours.closed")}
                       >
                         {cfg.is_open ? (
-                          <span className="hidden sm:inline tabular-nums">
+                          <span className="hidden sm:inline tabular-nums" dir="ltr">
                             {overnight ? `${cfg.open_time}–${cfg.close_time} +1` : `${cfg.open_time}–${cfg.close_time}`}
                           </span>
                         ) : (
@@ -803,15 +807,19 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                             </span>
                           )}
                           {overnight && (
-                            <span className="inline-flex items-center gap-1 h-5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 text-[9px] font-black">
+                            <span className="inline-flex items-center gap-1 h-5 rounded-full bg-warning-bg text-warning border border-warning-line px-2 text-[9px] font-black">
                               <Moon size={9} /> {t("workingHours.afterMidnight")}
                             </span>
                           )}
                         </div>
                         <div className="text-[10px] font-bold text-content-secondary mt-1 tabular-nums">
-                          {cfg.is_open
-                            ? `${range} — ${dur}`
-                            : t("workingHours.weeklyOff")}
+                          {cfg.is_open ? (
+                            <>
+                              <span dir="ltr">{range}</span> — {dur}
+                            </>
+                          ) : (
+                            t("workingHours.weeklyOff")
+                          )}
                         </div>
                       </div>
                     </div>
@@ -852,7 +860,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                             >
                               {t("workingHours.closeLabel")}
                               {overnight && (
-                                <span className="text-indigo-500 font-black">{t("workingHours.nextDay")}</span>
+                                <span className="text-accent font-black">{t("workingHours.nextDay")}</span>
                               )}
                             </label>
                             <Input
@@ -1070,7 +1078,7 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
                   "absolute top-0 flex h-full items-center justify-center overflow-hidden border-x border-white/40 text-[8px] font-black transition-all",
                   block.kind === "open"
                     ? block.overnight
-                      ? "bg-indigo-500/90 text-white"
+                      ? "bg-warning/90 text-white"
                       : "bg-accent/90 text-white"
                     : "bg-border/50",
                 )}

@@ -101,12 +101,10 @@ const POSHeader = ({
             <Store size={18} aria-hidden="true" />
           </span>
           <div className="min-w-0">
+            {/* The app shell renders the single page <h1> with the route
+                title; repeating "نقطة البيع" here showed it twice. */}
             <p className="truncate text-[9px] font-black text-content-secondary">
               {brandName}
-            </p>
-            {/* The app shell renders the single page <h1>; this is a panel title. */}
-            <p className="truncate text-base font-black leading-tight tracking-tight text-content sm:text-lg">
-              {t("header.title")}
             </p>
           </div>
         </div>

@@ -69,6 +69,16 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
           <Badge variant="outline" className="gap-1.5">
             <span className="h-2 w-2 rounded-full bg-chart-7" /> {t("finFeat.cashflow.expenses")}
           </Badge>
+          {showPrev && hasPrevious ? (
+            <>
+              <Badge variant="outline" className="gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-chart-3 opacity-50" /> {t("finFeat.cashflow.prevRevenue")}
+              </Badge>
+              <Badge variant="outline" className="gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-chart-7 opacity-50" /> {t("finFeat.cashflow.prevExpenses")}
+              </Badge>
+            </>
+          ) : null}
         </div>
       }
       actions={
@@ -123,7 +133,8 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
                     type="monotone"
                     dataKey="previousRevenue"
                     name={t("finFeat.cashflow.prevRevenue")}
-                    stroke="var(--chart-6)"
+                    stroke="var(--chart-3)"
+                    strokeOpacity={0.45}
                     strokeWidth={1.5}
                     strokeDasharray="6 4"
                     dot={false}
@@ -132,7 +143,8 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
                     type="monotone"
                     dataKey="previousExpenses"
                     name={t("finFeat.cashflow.prevExpenses")}
-                    stroke="var(--chart-6)"
+                    stroke="var(--chart-7)"
+                    strokeOpacity={0.45}
                     strokeWidth={1.5}
                     strokeDasharray="6 4"
                     dot={false}

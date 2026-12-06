@@ -19,6 +19,7 @@ import { hasRoleAccess } from "@/lib/access/roles";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import { adaptObject } from "@/services/apiAdapter";
 import { loadErrorMessage } from "@/lib/core/asyncError";
@@ -125,6 +126,22 @@ const SmartAlerts = () => {
   // gone on refresh, so it looked like acknowledging an alert and recorded
   // nothing. A pending request or a stock level is not dismissible -- it is
   // resolved by doing the thing, so it gets a link and no dismiss button.
+  // Snooze is an explicit deferral of a derived alert: it hides the row for
+  // a day server-side (per owner), unlike the old local-only dismiss that
+  // vanished on refresh and recorded nothing.
+  const snoozeAlert = async (alert: OwnerAlert) => {
+    setBusyKey(alert.key);
+    try {
+      await api.post("/owner/alerts/ack", { key: alert.key, snoozeMinutes: 1440 });
+      setAlerts((current) => current.filter((a) => a.key !== alert.key));
+      toast.success(t("smartAlerts.snoozed"));
+    } catch (error) {
+      setLoadError(loadErrorMessage(error, t("smartAlerts.snoozeFailed")));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const dismissNotification = async (alert: OwnerAlert) => {
     const id = alert.key.replace("notification-", "");
     setBusyKey(alert.key);
@@ -269,6 +286,15 @@ const SmartAlerts = () => {
                 </div>
 
                 <div className="flex w-full items-center gap-3 border-t border-line/50 pt-6 lg:w-auto lg:border-t-0 lg:pt-0">
+                  <Button
+                    variant="ghost"
+                    disabled={busyKey === alert.key}
+                    onClick={() => snoozeAlert(alert)}
+                    className="h-11 flex-1 rounded-xl px-4 text-[10px] font-black text-content-secondary hover:bg-sunken lg:flex-none"
+                  >
+                    <Clock className="me-1.5" size={14} />
+                    {busyKey === alert.key ? "…" : t("smartAlerts.snoozeDay")}
+                  </Button>
                   {canDismiss && (
                     <Button
                       variant="ghost"

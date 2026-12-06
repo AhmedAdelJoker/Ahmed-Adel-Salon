@@ -25,7 +25,8 @@ import {
 } from "@/components/ui/select";
 import { useTranslation } from "react-i18next";
 import { formatCurrency, cn } from "@/lib/core/utils";
-import type { ExpenseCreatorOption } from "@/types/expenses";
+import type { ExpenseCreatorOption, ExpenseSavedViewPayload } from "@/types/expenses";
+import { ExpenseSavedViewsMenu } from "./ExpenseSavedViewsMenu";
 import {
   CATEGORIES,
   PAYMENT_METHODS,
@@ -69,6 +70,8 @@ interface ExpensesToolbarProps {
   dataAvailable: boolean;
   /** The categories the database holds (raw value + canonical label). */
   categoryOptions: Array<{ value: string; labelAr?: string }>;
+  savedViewPayload: ExpenseSavedViewPayload;
+  onApplySavedView: (payload: ExpenseSavedViewPayload) => void;
 }
 
 /**
@@ -110,6 +113,8 @@ export function ExpensesToolbar({
   expenseRowsCount,
   dataAvailable,
   categoryOptions,
+  savedViewPayload,
+  onApplySavedView,
 }: ExpensesToolbarProps) {
   const { t } = useTranslation("owner");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -215,7 +220,7 @@ export function ExpensesToolbar({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Select value={sort} onValueChange={(v) => { setSort(v as ExpenseSort); setCurrentPage(1); }}>
               <SelectTrigger className="h-11 min-w-0 flex-1 rounded-xl border-line bg-sunken font-bold text-content sm:w-[170px] sm:flex-none" aria-label={t("expenses.sortLabel")}>
                 <ArrowDownWideNarrow size={13} className="me-1 shrink-0 text-content-tertiary" aria-hidden="true" />
@@ -227,6 +232,8 @@ export function ExpensesToolbar({
                 <SelectItem value="title">{t("expenses.sortTitleAz")}</SelectItem>
               </SelectContent>
             </Select>
+
+            <ExpenseSavedViewsMenu current={savedViewPayload} onApply={onApplySavedView} />
 
             <Button
               type="button"

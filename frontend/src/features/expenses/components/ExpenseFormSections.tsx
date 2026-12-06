@@ -21,9 +21,17 @@ import {
 import type { ExpenseFormData } from "@/types/expenses";
 import { currencyLabel } from "@/lib/core/currency";
 
+export interface ExpenseFormErrors {
+  title?: string;
+  amount?: string;
+  category?: string;
+  recipient_name?: string;
+}
+
 interface ExpenseFormSectionsProps {
   formData: ExpenseFormData;
   setFormData: React.Dispatch<React.SetStateAction<ExpenseFormData>>;
+  errors?: ExpenseFormErrors;
   isEditing: boolean;
   canEdit: boolean;
   canEditPrivateNotes: boolean;
@@ -35,6 +43,7 @@ interface ExpenseFormSectionsProps {
 export function ExpenseFormSections({
   formData,
   setFormData,
+  errors,
   isEditing,
   canEdit,
   canEditPrivateNotes,
@@ -75,9 +84,16 @@ export function ExpenseFormSections({
               setFormData({ ...formData, title: e.target.value })
             }
             disabled={readOnlyForVisitor}
-            className="h-11 rounded-xl bg-sunken border-line font-bold"
+            className={cn("h-11 rounded-xl bg-sunken border-line font-bold", errors?.title && "border-danger/60 focus:border-danger")}
             placeholder={t("expenses.fieldTitlePlaceholder")}
+            aria-invalid={Boolean(errors?.title)}
+            aria-describedby={errors?.title ? "expense-title-error" : undefined}
           />
+          {errors?.title ? (
+            <p id="expense-title-error" role="alert" className="text-[10px] font-bold text-danger">
+              {errors.title}
+            </p>
+          ) : null}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
@@ -125,13 +141,20 @@ export function ExpenseFormSections({
                   setFormData({ ...formData, amount: e.target.value })
                 }
                 disabled={readOnlyForVisitor}
-                className="h-11 rounded-xl bg-sunken border-line font-black pe-4 ps-12"
+                className={cn("h-11 rounded-xl bg-sunken border-line font-black pe-4 ps-12", errors?.amount && "border-danger/60 focus:border-danger")}
                 placeholder="0.00"
+                aria-invalid={Boolean(errors?.amount)}
+                aria-describedby={errors?.amount ? "expense-amount-error" : undefined}
               />
               <span className="absolute start-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-content-secondary">
                 {currencyLabel()}
               </span>
             </div>
+            {errors?.amount ? (
+              <p id="expense-amount-error" role="alert" className="text-[10px] font-bold text-danger">
+                {errors.amount}
+              </p>
+            ) : null}
           </div>
         </div>
         <div className="space-y-1.5">
@@ -160,13 +183,18 @@ export function ExpenseFormSections({
                 ? t("expenses.recipientPlaceholderRequired")
                 : t("expenses.recipientPlaceholderOptional")
             }
-            aria-invalid={receiptRequired && !formData.recipient_name?.trim()}
+            aria-invalid={Boolean(errors?.recipient_name) || (receiptRequired && !formData.recipient_name?.trim())}
+            aria-describedby={
+              errors?.recipient_name || (receiptRequired && !formData.recipient_name?.trim())
+                ? "expense-recipient-error"
+                : undefined
+            }
           />
-          {receiptRequired && !formData.recipient_name?.trim() && (
-            <p className="text-[10px] font-bold text-danger">
-              {t("expenses.recipientRequiredHint")}
+          {errors?.recipient_name || (receiptRequired && !formData.recipient_name?.trim()) ? (
+            <p id="expense-recipient-error" role="alert" className="text-[10px] font-bold text-danger">
+              {errors?.recipient_name ?? t("expenses.recipientRequiredHint")}
             </p>
-          )}
+          ) : null}
         </div>
       </div>
 

@@ -137,6 +137,7 @@
   },
   "toasts": {
     "loadFailed": "Failed to load customer data",
+    "retry": "Retry",
     "statsFailed": "Customer statistics",
     "saveSuccess": "Customer added successfully",
     "updateSuccess": "Customer details updated",

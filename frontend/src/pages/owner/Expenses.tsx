@@ -10,7 +10,11 @@ import {
   FileText,
   AlertTriangle,
   BarChart3,
+  CheckCircle2,
   ClipboardCheck,
+  Repeat,
+  X,
+  XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,7 +34,7 @@ import {
 } from "@/components/shared/Pagination";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslation } from "react-i18next";
-import { formatNumber } from "@/lib/core/utils";
+import { formatCurrency, formatNumber } from "@/lib/core/utils";
 import {
   useExpensesData,
   ExpensesPageHeader,
@@ -42,6 +46,8 @@ import {
   ExpenseDetailsPanel,
   ExpenseApprovalsPanel,
   ExpenseExportDialog,
+  ExpenseBudgetsPanel,
+  RecurringExpensesPanel,
   type ExpenseExportFormat,
 } from "@/features/expenses";
 
@@ -107,6 +113,14 @@ const ExpensesPage = () => {
     creators,
     dateRangeInvalid,
     clearAllFilters,
+    applySavedView,
+    savedViewPayload,
+    selectedExpenseIds,
+    setSelectedExpenseIds,
+    toggleExpenseSelection,
+    clearExpenseSelection,
+    bulkBusy,
+    bulkDecideExpenses,
     sort,
     setSort,
     quickRange,
@@ -128,6 +142,7 @@ const ExpensesPage = () => {
     fetchExportColumns,
     editReason,
     setEditReason,
+    formErrors,
     editRequests,
     lockedMonths,
     reviewBusy,
@@ -141,6 +156,7 @@ const ExpensesPage = () => {
   } = useExpensesData(isOwner);
 
   const [rejectId, setRejectId] = useState<number | string | null>(null);
+  const [bulkConfirm, setBulkConfirm] = useState<"approve" | "reject" | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("ledger");
@@ -153,6 +169,30 @@ const ExpensesPage = () => {
       })),
     [categoryCatalog],
   );
+
+  const selectedPendingRows = useMemo(
+    () =>
+      expenseRows.filter(
+        (row) =>
+          row.status === "pending_audit" &&
+          row.id != null &&
+          selectedExpenseIds.includes(String(row.id)),
+      ),
+    [expenseRows, selectedExpenseIds],
+  );
+  const selectedPendingIds = selectedPendingRows.map((row) => row.id as number | string);
+  const selectedPendingTotal = selectedPendingRows.reduce(
+    (sum, row) => sum + Number(row.amount || 0),
+    0,
+  );
+
+  const handleTogglePageSelection = (checked: boolean, ids: Array<number | string>) => {
+    const keys = ids.map(String);
+    setSelectedExpenseIds((previous) => {
+      if (checked) return Array.from(new Set([...previous, ...keys]));
+      return previous.filter((id) => !keys.includes(id));
+    });
+  };
 
   const handleExport = async (format: ExpenseExportFormat, columns: string[]) => {
     setExporting(true);
@@ -242,6 +282,14 @@ const ExpensesPage = () => {
           >
             <BarChart3 size={15} /> {t("expenses.analyticsTab")}
           </TabsTrigger>
+          {canReviewEdits && (
+            <TabsTrigger
+              value="recurring"
+              className="min-h-11 gap-2 text-xs font-bold"
+            >
+              <Repeat size={15} /> {t("expenses.recurringTab")}
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="ledger" className="mt-4">
@@ -280,7 +328,51 @@ const ExpensesPage = () => {
               expenseRowsCount={expenseRows.length}
               dataAvailable={!loading && !loadError}
               categoryOptions={categoryOptions}
+              savedViewPayload={savedViewPayload}
+              onApplySavedView={applySavedView}
             />
+
+            {isOwner && selectedPendingIds.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-accent-soft/40 px-4 py-3 shadow-soft">
+                <p className="text-xs font-black text-content">
+                  {t("expenses.bulkSelectedCount", { count: selectedPendingIds.length })}
+                  <span className="ms-2 font-bold tabular-nums text-danger" dir="ltr">
+                    {formatCurrency(selectedPendingTotal)}
+                  </span>
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    onClick={() => setBulkConfirm("approve")}
+                    disabled={bulkBusy}
+                    className="h-11 rounded-xl px-4 text-[11px] font-black shadow-accent"
+                  >
+                    <CheckCircle2 size={14} className="me-1.5" aria-hidden="true" />
+                    {t("expenses.bulkApprove")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setBulkConfirm("reject")}
+                    disabled={bulkBusy}
+                    className="h-11 rounded-xl border-danger-line px-4 text-[11px] font-black text-danger hover:bg-danger-soft/50"
+                  >
+                    <XCircle size={14} className="me-1.5" aria-hidden="true" />
+                    {t("expenses.bulkReject")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={clearExpenseSelection}
+                    disabled={bulkBusy}
+                    className="h-11 rounded-xl px-3 text-[11px] font-black text-content-secondary hover:text-content"
+                  >
+                    <X size={13} className="me-1" aria-hidden="true" />
+                    {t("expenses.bulkClearSelection")}
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {loading ? (
               // The ledger keeps its shape while it loads — swapping the table for
@@ -383,6 +475,9 @@ const ExpensesPage = () => {
                 rows={expenseRows}
                 isOwner={isOwner}
                 categoryLabels={categoryCatalog}
+                selectedIds={selectedExpenseIds}
+                onToggleSelect={toggleExpenseSelection}
+                onTogglePageSelection={handleTogglePageSelection}
                 onView={handleView}
                 onEdit={handleEdit}
                 onApprove={(id) => handleApprove(id)}
@@ -451,8 +546,19 @@ const ExpensesPage = () => {
             onAnalyticsMonthChange={setAnalyticsMonth}
             onSystemLinkClick={(href) => navigate(href)}
             onStatusInspect={handleInspectStatus}
+            canManageBudgets={isOwner}
+            budgetCategoryOptions={categoryOptions}
           />
+          <div className="mt-5">
+            <ExpenseBudgetsPanel month={analyticsMonth} canManage={isOwner} />
+          </div>
         </TabsContent>
+
+        {canReviewEdits && (
+          <TabsContent value="recurring" className="mt-4">
+            <RecurringExpensesPanel canManage={canReviewEdits} />
+          </TabsContent>
+        )}
       </Tabs>
 
       <ExpenseExportDialog
@@ -511,6 +617,7 @@ const ExpensesPage = () => {
             <ExpenseFormSections
               formData={formData}
               setFormData={setFormData}
+              errors={formErrors}
               isEditing={isEditing}
               canEdit={canEditExpense}
               canEditPrivateNotes={isOwner}
@@ -538,8 +645,15 @@ const ExpensesPage = () => {
                   onChange={(e) => setEditReason(e.target.value)}
                   placeholder={t("expenses.editReasonPlaceholder")}
                   rows={3}
-                  className="w-full resize-none rounded-xl border border-line bg-raised px-3 py-2 text-sm font-bold text-content outline-none focus:border-accent"
+                  aria-invalid={Boolean(formErrors?.editReason)}
+                  aria-describedby={formErrors?.editReason ? "expense-edit-reason-error" : undefined}
+                  className="w-full resize-none rounded-xl border border-line bg-raised px-3 py-2 text-sm font-bold text-content outline-none focus:border-accent data-[invalid]:border-danger/60"
                 />
+                {formErrors?.editReason ? (
+                  <p id="expense-edit-reason-error" role="alert" className="text-[10px] font-bold text-danger">
+                    {formErrors.editReason}
+                  </p>
+                ) : null}
                 <p className="text-[10px] font-bold leading-relaxed text-content-tertiary">
                   {isOwner ? t("expenses.ownerDirectEditNote") : t("expenses.editRequestNote")}
                 </p>
@@ -578,6 +692,26 @@ const ExpensesPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={bulkConfirm != null}
+        onOpenChange={(open) => {
+          if (!open && !bulkBusy) setBulkConfirm(null);
+        }}
+        title={bulkConfirm === "approve" ? t("expenses.bulkApproveTitle") : t("expenses.bulkRejectTitle")}
+        description={t(
+          bulkConfirm === "approve" ? "expenses.bulkApproveDesc" : "expenses.bulkRejectDesc",
+          { count: selectedPendingIds.length },
+        )}
+        onConfirm={async () => {
+          if (bulkConfirm) await bulkDecideExpenses(bulkConfirm, selectedPendingIds);
+          setBulkConfirm(null);
+        }}
+        confirmText={bulkConfirm === "approve" ? t("expenses.bulkApprove") : t("expenses.bulkReject")}
+        cancelText={t("expenses.cancel")}
+        variant={bulkConfirm === "reject" ? "danger" : "primary"}
+        loading={bulkBusy}
+      />
 
       <ConfirmDialog
         open={!!rejectId}

@@ -6,9 +6,9 @@ export * from "@/features/cashbox/hooks/useCashboxMonthly";
 // Re-exported so consumers use the feature's public API instead of
 // reaching into its internals. See eslint.config.js -> featureBoundary.
 export { CashboxCharts } from "@/features/cashbox/components/CashboxCharts";
-export { CashboxTable } from "@/features/cashbox/components/CashboxTable";
 export { CashboxJournal } from "@/features/cashbox/components/CashboxJournal";
 export { CashboxHero } from "@/features/cashbox/components/CashboxHero";
+export { NeedsAttention } from "@/features/cashbox/components/NeedsAttention";
 export { FullWidthFilterBar } from "@/features/cashbox/components/FullWidthFilterBar";
 export { CashboxInsights } from "@/features/cashbox/components/CashboxInsights";
 export { CashboxMonthlyReport } from "@/features/cashbox/components/CashboxMonthlyReport";

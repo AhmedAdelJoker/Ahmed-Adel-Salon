@@ -77,6 +77,8 @@ function CustomersInner() {
     removeCustomer,
     handleExport,
     statsError,
+    listError,
+    fetchCustomers,
   } = useCustomersList();
   const {
     selectedCustomer,
@@ -203,6 +205,21 @@ function CustomersInner() {
         )}
         {statsError && !loading && (
           <InlineNotice tone="warning">{statsError}</InlineNotice>
+        )}
+        {listError && !loading && (
+          <InlineNotice tone="error">
+            <span className="flex flex-wrap items-center justify-between gap-2">
+              <span>{listError}</span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 shrink-0"
+                onClick={() => void fetchCustomers()}
+              >
+                {t("toasts.retry")}
+              </Button>
+            </span>
+          </InlineNotice>
         )}
 
       <CustomerKpis stats={stats} />

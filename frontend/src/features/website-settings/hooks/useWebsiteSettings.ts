@@ -3,6 +3,10 @@ import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import api from "@/services/api";
 import { adaptObject } from "@/services/apiAdapter";
+import {
+  businessSettingsService,
+  getCachedBusinessSettings,
+} from "@/services/businessSettingsService";
 import type { BusinessSettings, SettingsState } from "@/types/website";
 import {
   buildLandingSiteContent,
@@ -111,7 +115,9 @@ export function useWebsiteSettings({ onSaved, onChangeDraft }: UseWebsiteSetting
   const fetchData = async () => {
     try {
       setLoading(true);
-      const settingsRes = await api.get("/business-settings");
+      // Shared cache: the settings shell already fetched this row for the
+      // shop/website tabs — reuse it instead of a second GET.
+      const settingsRes = getCachedBusinessSettings() ?? (await businessSettingsService.get());
       const settingsData = adaptObject(settingsRes, {}) as BusinessSettings;
 
       const content = buildLandingSiteContent(settingsData);
@@ -208,7 +214,7 @@ export function useWebsiteSettings({ onSaved, onChangeDraft }: UseWebsiteSetting
   const handleSaveSettings = async () => {
     setSaving(true);
     try {
-      await api.put("/business-settings", settings);
+      await businessSettingsService.update(settings);
       toast.success(t("website.saveSuccess"));
       onSaved?.();
     } catch (err: unknown) {

@@ -1,4 +1,5 @@
 import i18n from "@/i18n";
+import { canonicalStatusKey } from "@/features/appointments/status";
 
 export const statusMap = {
   WAITING: {
@@ -85,10 +86,10 @@ export const statusMap = {
 };
 
 export function normalizeStatus(status) {
-  const value = String(status || "").toUpperCase();
+  // Alias fold first (shared vocabulary), then the timeline bucketing.
+  const value = canonicalStatusKey(status);
   const map = {
     PENDING: "WAITING",
-    SCHEDULED: "WAITING",
     WAITING: "WAITING",
     CONFIRMED: "CONFIRMED",
     IN_PROGRESS: "IN_PROGRESS",
@@ -97,7 +98,6 @@ export function normalizeStatus(status) {
     DONE: "DONE",
     CANCELLED: "CANCELLED",
     NO_SHOW: "NO_SHOW",
-    NOSHOW: "NO_SHOW",
     LATE: "LATE",
   };
   return map[value] || "WAITING";

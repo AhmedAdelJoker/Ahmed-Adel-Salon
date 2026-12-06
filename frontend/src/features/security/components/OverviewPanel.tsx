@@ -1,6 +1,7 @@
 import { Activity, CheckCircle2, Clock, Download, KeyRound, Lock, ShieldAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { riskKeywords, formatDate } from "@/features/security/utils";
 import StatusRow from "./StatusRow";
@@ -33,9 +34,10 @@ export interface OverviewPanelProps {
   settings: SecuritySettings;
   logs: SecurityLog[];
   sessions: SecuritySession[];
+  onRevokeSession?: (sid: string) => void | Promise<unknown>;
 }
 
-export default function OverviewPanel({ settings, logs, sessions }: OverviewPanelProps) {
+export default function OverviewPanel({ settings, logs, sessions, onRevokeSession }: OverviewPanelProps) {
   const { t } = useTranslation("owner");
   const lastSensitive = logs.find((log) =>
     riskKeywords.test(`${String(log?.action ?? "")} ${String(log?.description ?? "")}`),
@@ -107,6 +109,45 @@ export default function OverviewPanel({ settings, logs, sessions }: OverviewPane
           <p className="text-2xl font-black text-content">
             {sessions.length || "---"}
           </p>
+          {sessions.length > 0 && (
+            <ul className="mt-3 space-y-2">
+              {sessions.map((session) => {
+                const sid = String(session.id ?? "");
+                const isCurrent = session.is_current === true;
+                return (
+                  <li
+                    key={sid}
+                    className="flex items-center justify-between gap-3 rounded-xl bg-raised border border-line px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-black text-content" title={String(session.device_label ?? "")}>
+                        {String(session.device_label ?? sid)}
+                        {isCurrent && (
+                          <Badge variant="primary" className="ms-2 rounded-full px-2 py-0 text-[9px]">
+                            {t("securityHub.sessions.current")}
+                          </Badge>
+                        )}
+                      </p>
+                      <p className="truncate text-[10px] font-bold text-content-secondary" dir="ltr">
+                        {String(session.ip_address ?? "")} • {formatDate((session.created_at as string | null | undefined) ?? null)}
+                      </p>
+                    </div>
+                    {!isCurrent && onRevokeSession && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void onRevokeSession(sid)}
+                        className="shrink-0 text-danger hover:text-danger"
+                        aria-label={`${t("securityHub.sessions.revoke")} ${sid}`}
+                      >
+                        {t("securityHub.sessions.revoke")}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       </Card>
     </div>

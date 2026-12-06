@@ -1,6 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Activity,
   AlertTriangle,
@@ -91,6 +91,9 @@ export default function FinancialReports() {
     anomalyDates,
     paymentInvoices,
     categoryMovements,
+    drillLoading,
+    drillError,
+    retryDrill,
     forecast,
     aiInsights,
     fetchFinancials,
@@ -104,7 +107,30 @@ export default function FinancialReports() {
     handleExportPayment,
   } = useFinancialReports();
 
-  const [activeTab, setActiveTab] = useState("overview");
+  // Phase 1 URL state for the tab (the period lives in the hook's query).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = searchParams.get("tab");
+    return tab && ["overview", "cashflow", "expenses", "forecast", "reports"].includes(tab)
+      ? tab
+      : "overview";
+  });
+
+  // Single writer for the report URL: tab + period together, so the
+  // two never overwrite each other within the same commit.
+  useEffect(() => {
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set("tab", activeTab);
+        next.set("from", fromDate);
+        next.set("to", toDate);
+        next.set("preset", preset);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [activeTab, fromDate, toDate, preset, setSearchParams]);
   const [showPrev, setShowPrev] = useState(false);
 
   const drillOpen = Boolean(selectedDay || selectedExpenseCategory || selectedPayment);
@@ -450,6 +476,9 @@ export default function FinancialReports() {
             onExportCategory={handleExportCategory}
             onExportPayment={handleExportPayment}
             onPrint={handlePrint}
+            drillLoading={drillLoading}
+            drillError={drillError}
+            onRetryDrill={retryDrill}
           />
         </DialogContent>
       </Dialog>

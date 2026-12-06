@@ -42,6 +42,9 @@ vi.mock("@/services/businessSettingsService", () => ({
     get: vi.fn(),
     update: vi.fn(),
   },
+  setCachedBusinessSettings: vi.fn(),
+  getCachedBusinessSettings: vi.fn(() => null),
+  invalidateBusinessSettingsCache: vi.fn(),
 }));
 
 vi.mock("react-hot-toast", () => ({

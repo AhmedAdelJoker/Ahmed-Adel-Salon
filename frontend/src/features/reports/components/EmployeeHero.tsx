@@ -36,6 +36,8 @@ interface EmployeeHeroProps {
   rangeLabel?: string;
   avgPerEmployee?: number;
   topPerformer?: TopPerformerSummary | null;
+  /** Slim raised band for the unified reports hub (no gradient, no KPI grid). */
+  compact?: boolean;
 }
 
 /** One inset KPI cell inside the hero's glass panel. Kept local — the hero
@@ -92,6 +94,7 @@ export function EmployeeHero({
   rangeLabel,
   avgPerEmployee,
   topPerformer,
+  compact = false,
 }: EmployeeHeroProps) {
   const { t } = useTranslation("owner");
   const reducedMotion = useReducedMotion();
@@ -101,6 +104,75 @@ export function EmployeeHero({
     previousSales && previousSales > 0
       ? Math.round(((totalSales - previousSales) / previousSales) * 100)
       : null;
+
+  if (compact) {
+    return (
+      <section
+        aria-label={t("empReports.employeeReportsTitle")}
+        className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-raised p-3 shadow-soft print:break-inside-avoid"
+      >
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2 text-[13px] font-black text-content">
+            <Wallet size={15} className="shrink-0 text-accent" aria-hidden="true" />
+            <span className="tabular-nums" dir="ltr">
+              {formatCurrency(totalSales)}
+            </span>
+            {delta !== null && (
+              <span
+                dir="ltr"
+                className="inline-flex items-center gap-1 rounded-full bg-sunken px-2 py-0.5 text-[9px] font-black tabular-nums text-content-secondary"
+              >
+                {delta >= 0 ? <TrendingUp size={11} aria-hidden="true" className="text-success" /> : <TrendingDown size={11} aria-hidden="true" className="text-danger" />}
+                {delta > 0 ? "+" : ""}
+                {delta}%
+              </span>
+            )}
+            <span className="text-[11px] font-bold text-content-tertiary">
+              {formatNumber(employeesCount)} {t("empReports.employeesCount")}
+            </span>
+          </p>
+          {rangeLabel && (
+            <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-bold text-content-secondary">
+              <CalendarDays size={12} aria-hidden="true" className="shrink-0" />
+              <span className="truncate tabular-nums">{rangeLabel}</span>
+            </p>
+          )}
+        </div>
+        <div className="flex items-center gap-2 print:hidden">
+          <Button
+            onClick={onExport}
+            disabled={!hasRows || exporting}
+            variant="outline"
+            className="h-9 gap-1.5 rounded-xl border-line px-3 text-[11px] font-black"
+          >
+            {exporting ? (
+              <RefreshCw size={14} aria-hidden="true" className="animate-spin" />
+            ) : (
+              <Download size={14} aria-hidden="true" />
+            )}
+            {t("empReports.exportCsv")}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={onPrint}
+            className="h-9 gap-1.5 rounded-xl border-line px-3 text-[11px] font-black"
+            title={t("reportsHub.printReport")}
+          >
+            <Printer size={14} aria-hidden="true" /> {t("reportsHub.printReport")}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onRefresh}
+            aria-label={t("empReports.refresh")}
+            className="h-9 w-9 rounded-xl border border-line"
+          >
+            <RefreshCw size={15} aria-hidden="true" className={isFetching ? "animate-spin" : undefined} />
+          </Button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section

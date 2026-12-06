@@ -14,8 +14,6 @@ import { needsTwoFactorEnrollment } from "@/lib/auth/twoFactorEnrollment";
 import { customerService } from "@/services/customerService";
 import { serviceService } from "@/services/serviceService";
 import { barberService } from "@/services/barberService";
-import { sessionService } from "@/services/sessionService";
-import { invoiceService } from "@/services/invoiceService";
 import { reportService } from "@/services/reportService";
 import { businessSettingsService } from "@/services/businessSettingsService";
 import { posShiftService } from "@/services/posShiftService";
@@ -167,19 +165,15 @@ export function SalonProvider({ children }: { children: ReactNode }) {
       if (barbersRes.status === "fulfilled")
         setBarbers(toArray(barbersRes.value));
       setLoading(false);
-      // Cash-desk reads, then the reports overview. A barber is outside every
-      // one of them, so `Promise.allSettled` would otherwise resolve five
-      // rejections and spend a round-trip each to learn that. The two lists
-      // are collected rather than destructured because which one ran depends
-      // on the role, and their positions must not shift when they do.
+      // The reports overview is the only secondary read left in loadAll.
+      // The front-desk lists (customers/sessions/invoices) used to be
+      // prefetched here for every cash-desk login, but no consumer reads
+      // them from this context — each page fetches its own rows through
+      // React Query. Prefetching them only fed the 40+-request shell storm
+      // measured in the frontdesk audit. A barber is outside the reports
+      // read, so `Promise.allSettled` would otherwise spend a round-trip
+      // on a guaranteed rejection.
       const jobs: { key: string; run: () => Promise<unknown> }[] = [];
-      if (can(currentUser, CASH_DESK_ROLES)) {
-        jobs.push(
-          { key: "customers", run: () => customerService.list?.() },
-          { key: "sessions", run: () => sessionService.list?.() },
-          { key: "invoices", run: () => invoiceService.list?.() },
-        );
-      }
       if (can(currentUser, REPORTS_ROLES)) {
         jobs.push({ key: "reports", run: () => reportService.overview?.() });
       }
@@ -191,15 +185,6 @@ export function SalonProvider({ children }: { children: ReactNode }) {
           if (outcome?.status !== "fulfilled") return;
           const value = outcome.value;
           switch (job.key) {
-            case "customers":
-              setCustomers(toArray(value));
-              break;
-            case "sessions":
-              setSessions(toArray(value));
-              break;
-            case "invoices":
-              setInvoices(toArray(value));
-              break;
             case "reports":
               setReportOverview((value as SalonRecord | null) || null);
               break;

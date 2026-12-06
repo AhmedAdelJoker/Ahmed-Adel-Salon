@@ -296,7 +296,9 @@ export function useInvoiceArchive() {
       }
       try {
         setBusyDraftId(id);
-        const response = await api.post(`/invoices/drafts/${id}/finalize`);
+        const response = await api.post(`/invoices/drafts/${id}/finalize`, {}, {
+          headers: { "Idempotency-Key": crypto.randomUUID() },
+        });
         toast.success(
           response.data?.invoice_no
             ? `تم إتمام المسودة وتحويلها إلى فاتورة ${response.data.invoice_no}`

@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 
 import i18n from "@/i18n";
@@ -206,8 +207,14 @@ describe("daily summary CSV precision", () => {
 });
 
 describe("monthly target precision", () => {
+  // Phase 1: the hook owns URL state (useSearchParams), so it renders
+  // inside a router exactly like the page does.
+  const withRouter = ({ children }: { children: ReactNode }) => (
+    <MemoryRouter>{children}</MemoryRouter>
+  );
+
   it("retains the exact loaded string and restores it on cancel", async () => {
-    const { result } = renderHook(() => useFinancialReports());
+    const { result } = renderHook(() => useFinancialReports(), { wrapper: withRouter });
     await waitFor(() => expect(result.current.targetDraft).toBe("123456.7800"));
     expect(result.current.monthlyTarget).toBe(123456.78);
 
@@ -220,7 +227,7 @@ describe("monthly target precision", () => {
   });
 
   it("persists a decimal edit unchanged and retains the returned source string", async () => {
-    const { result } = renderHook(() => useFinancialReports());
+    const { result } = renderHook(() => useFinancialReports(), { wrapper: withRouter });
     await waitFor(() => expect(result.current.targetDraft).toBe("123456.7800"));
 
     act(() => result.current.setEditingTarget(true));

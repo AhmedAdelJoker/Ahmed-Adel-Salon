@@ -27,11 +27,11 @@ export default function BookingsStatsGrid({
   return (
     <StatStrip
       items={[
-        { label: t("stats.total"), value: stats.total, icon: Activity, tone: "default", onClick: go("الكل") },
-        { label: t("stats.online"), value: stats.online, icon: Globe, tone: "info", onClick: go("أونلاين") },
-        { label: t("stats.waiting"), value: stats.waiting, icon: Clock, tone: "warning", onClick: go("بانتظار الخدمة") },
-        { label: t("stats.reception"), value: stats.reception, icon: Sparkles, tone: "success", onClick: go("عند الاستقبال") },
-        { label: t("stats.cancelled"), value: stats.cancelled, icon: X, tone: "danger", onClick: go("الملغاة") },
+        { label: t("stats.total"), value: stats.total, icon: Activity, tone: "default", onClick: go("all") },
+        { label: t("stats.online"), value: stats.online, icon: Globe, tone: "info", onClick: go("online") },
+        { label: t("stats.waiting"), value: stats.waiting, icon: Clock, tone: "warning", onClick: go("waiting") },
+        { label: t("stats.reception"), value: stats.reception, icon: Sparkles, tone: "success", onClick: go("at_reception") },
+        { label: t("stats.cancelled"), value: stats.cancelled, icon: X, tone: "danger", onClick: go("cancelled") },
       ]}
     />
   );

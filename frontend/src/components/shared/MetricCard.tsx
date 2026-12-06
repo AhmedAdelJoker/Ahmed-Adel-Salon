@@ -68,6 +68,8 @@ export interface MetricCardProps {
   size?: "sm" | "md" | "lg";
   loading?: boolean;
   className?: string;
+  /** When set, the card is a keyboard-focusable drill-down target. */
+  onClick?: () => void;
 }
 
 function MetricSparkline({ values }: { values: number[] }) {
@@ -105,6 +107,7 @@ export function MetricCard({
   size = "md",
   loading = false,
   className,
+  onClick,
 }: MetricCardProps) {
   if (loading) {
     return (
@@ -130,8 +133,28 @@ export function MetricCard({
 
   return (
     <div
+      {...(onClick
+        ? {
+            role: "button",
+            tabIndex: 0,
+            onClick: (event: React.MouseEvent) => {
+              // The definition <details> inside stays a plain disclosure.
+              if ((event.target as HTMLElement).closest("details")) return;
+              onClick();
+            },
+            onKeyDown: (event: React.KeyboardEvent) => {
+              if ((event.target as HTMLElement).closest("details")) return;
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onClick();
+              }
+            },
+          }
+        : {})}
       className={cn(
         "group min-w-0 overflow-hidden rounded-2xl border border-line bg-raised p-4 shadow-soft transition-colors hover:border-line-strong print:break-inside-avoid",
+        onClick &&
+          "cursor-pointer hover:border-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
         className,
       )}
     >

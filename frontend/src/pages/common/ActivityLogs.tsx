@@ -36,84 +36,81 @@ import {
 import { TableCard } from "@/components/shared/TableCard";
 import { PageHeader, PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
 import { formatDateTime, formatNumber } from "@/lib/core/utils";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 
 const PAGE_SIZE = 15;
-const EXPORT_PAGE_SIZE = 200;
-const EXPORT_MAX_PAGES = 10;
 
 const ACTION_OPTIONS = [
-  { value: "all", label: "كل الإجراءات" },
-  { value: "create", label: "إنشاء" },
-  { value: "update", label: "تعديل" },
-  { value: "delete", label: "حذف" },
-  { value: "login", label: "دخول" },
-  { value: "logout", label: "خروج" },
-  { value: "cancel", label: "إلغاء" },
-  { value: "refund", label: "استرداد" },
-  { value: "discount", label: "خصم" },
-  { value: "permission", label: "صلاحيات" },
-  { value: "UPDATE_BUSINESS_SETTINGS", label: "تعديل إعدادات المنشأة" },
-  { value: "UPDATE_WORKING_HOURS", label: "تعديل ساعات العمل" },
-  { value: "PUBLISH_PUBLIC_SITE", label: "نشر الموقع العام" },
+  { value: "all", label: "activityLogs.actionAll" },
+  { value: "create", label: "activityLogs.actCreate" },
+  { value: "update", label: "activityLogs.actUpdate" },
+  { value: "delete", label: "activityLogs.actDelete" },
+  { value: "login", label: "activityLogs.actLogin" },
+  { value: "logout", label: "activityLogs.actLogout" },
+  { value: "cancel", label: "activityLogs.actCancel" },
+  { value: "refund", label: "activityLogs.actRefund" },
+  { value: "discount", label: "activityLogs.actDiscount" },
+  { value: "permission", label: "activityLogs.actPermission" },
+  { value: "UPDATE_BUSINESS_SETTINGS", label: "activityLogs.actSettings" },
+  { value: "UPDATE_WORKING_HOURS", label: "activityLogs.actHours" },
+  { value: "PUBLISH_PUBLIC_SITE", label: "activityLogs.actPublish" },
 ] as const;
 
 const ENTITY_OPTIONS = [
-  { value: "all", label: "كل الكيانات" },
-  { value: "user", label: "مستخدم" },
-  { value: "employee", label: "موظف" },
-  { value: "customer", label: "عميل" },
-  { value: "product", label: "منتج" },
-  { value: "service", label: "خدمة" },
-  { value: "invoice", label: "فاتورة" },
-  { value: "expense", label: "مصروف" },
-  { value: "appointment", label: "موعد" },
-  { value: "BusinessSettings", label: "إعدادات المنشأة" },
+  { value: "all", label: "activityLogs.entityAll" },
+  { value: "user", label: "activityLogs.entUser" },
+  { value: "employee", label: "activityLogs.entEmployee" },
+  { value: "customer", label: "activityLogs.entCustomer" },
+  { value: "product", label: "activityLogs.entProduct" },
+  { value: "service", label: "activityLogs.entService" },
+  { value: "invoice", label: "activityLogs.entInvoice" },
+  { value: "expense", label: "activityLogs.entExpense" },
+  { value: "appointment", label: "activityLogs.entAppointment" },
+  { value: "BusinessSettings", label: "activityLogs.entSettings" },
 ] as const;
 
 const ACTION_LABEL: Record<string, string> = {
-  create: "إنشاء",
-  update: "تعديل",
-  delete: "حذف",
-  login: "دخول",
-  logout: "خروج",
-  cancel: "إلغاء",
-  refund: "استرداد",
-  discount: "خصم",
-  permission: "صلاحيات",
-  update_business_settings: "تعديل إعدادات المنشأة",
-  update_working_hours: "تعديل ساعات العمل",
-  publish_public_site: "نشر الموقع العام",
+  create: "activityLogs.actCreate",
+  update: "activityLogs.actUpdate",
+  delete: "activityLogs.actDelete",
+  login: "activityLogs.actLogin",
+  logout: "activityLogs.actLogout",
+  cancel: "activityLogs.actCancel",
+  refund: "activityLogs.actRefund",
+  discount: "activityLogs.actDiscount",
+  permission: "activityLogs.actPermission",
+  update_business_settings: "activityLogs.actSettings",
+  update_working_hours: "activityLogs.actHours",
+  publish_public_site: "activityLogs.actPublish",
 };
 
 const ENTITY_LABEL: Record<string, string> = {
-  user: "مستخدم",
-  employee: "موظف",
-  customer: "عميل",
-  product: "منتج",
-  service: "خدمة",
-  invoice: "فاتورة",
-  expense: "مصروف",
-  appointment: "موعد",
-  businesssettings: "إعدادات المنشأة",
+  user: "activityLogs.entUser",
+  employee: "activityLogs.entEmployee",
+  customer: "activityLogs.entCustomer",
+  product: "activityLogs.entProduct",
+  service: "activityLogs.entService",
+  invoice: "activityLogs.entInvoice",
+  expense: "activityLogs.entExpense",
+  appointment: "activityLogs.entAppointment",
+  businesssettings: "activityLogs.entSettings",
 };
 
-function formatAction(value: unknown) {
-  if (!value) return "غير محدد";
+function formatAction(value: unknown, t: TFunction) {
+  if (!value) return t("activityLogs.unspecified");
   const k = String(value).trim().toLowerCase();
-  return ACTION_LABEL[k] || String(value).replace(/_/g, " ");
+  return ACTION_LABEL[k] ? t(ACTION_LABEL[k]) : String(value).replace(/_/g, " ");
 }
 
-function formatEntity(value: unknown) {
-  if (!value) return "عام";
+function formatEntity(value: unknown, t: TFunction) {
+  if (!value) return t("activityLogs.generalEntity");
   const k = String(value).trim().toLowerCase();
-  return ENTITY_LABEL[k] || String(value).replace(/_/g, " ");
-}
-
-function csvEscape(v: unknown) {
-  return `"${String(v ?? "").replace(/"/g, '""')}"`;
+  return ENTITY_LABEL[k] ? t(ENTITY_LABEL[k]) : String(value).replace(/_/g, " ");
 }
 
 export default function ActivityLogs() {
+  const { t, i18n } = useTranslation("common");
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [actionFilter, setActionFilter] = useState("all");
@@ -130,11 +127,11 @@ export default function ActivityLogs() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm.trim());
       setPage(1);
     }, 400);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [searchTerm]);
 
   const buildParams = useCallback(
@@ -166,8 +163,8 @@ export default function ActivityLogs() {
         setTotalCount(response.total || 0);
       } catch (error) {
         console.error("Activity logs load error:", error);
-        setLoadError("تعذر تحميل سجل النشاط. تحقق من الاتصال ثم أعد المحاولة.");
-        toast.error("تعذر تحميل سجل النشاط");
+        setLoadError(t("activityLogs.loadError"));
+        toast.error(t("activityLogs.loadErrorTitle"));
         setLogs([]);
         setTotalCount(0);
       } finally {
@@ -175,7 +172,7 @@ export default function ActivityLogs() {
         setRefreshing(false);
       }
     },
-    [buildParams],
+    [buildParams, t],
   );
 
   useEffect(() => {
@@ -203,65 +200,52 @@ export default function ActivityLogs() {
     if (exporting) return;
     setExporting(true);
     try {
-      const baseParams = {
-        ...(debouncedSearch ? { search: debouncedSearch } : {}),
-        ...(actionFilter !== "all" ? { action: actionFilter } : {}),
-        ...(entityFilter !== "all" ? { entity_type: entityFilter } : {}),
-        ...(fromDate ? { start_date: fromDate } : {}),
-        ...(toDate ? { end_date: toDate } : {}),
-      };
-      const first = await api.get("/activity-logs", {
-        params: { ...baseParams, page: 1, page_size: EXPORT_PAGE_SIZE },
+      // Single server-side export (was up to 10 sequential page fetches
+      // assembled client-side). The server caps at 2000 rows and reports
+      // truncation via X-Export-Truncated so a partial file is never
+      // presented as complete.
+      const res = await api.get("/activity-logs/export", {
+        params: {
+          locale: i18n.language?.startsWith("en") ? "en" : "ar",
+          ...(debouncedSearch ? { search: debouncedSearch } : {}),
+          ...(actionFilter !== "all" ? { action: actionFilter } : {}),
+          ...(entityFilter !== "all" ? { entity_type: entityFilter } : {}),
+          ...(fromDate ? { start_date: fromDate } : {}),
+          ...(toDate ? { end_date: toDate } : {}),
+        },
+        responseType: "blob",
       });
-      const payload = first.data as { items?: unknown[]; total?: number };
-      const total = Number(payload?.total ?? 0);
-      const all: any[] = Array.isArray(payload?.items) ? [...payload.items] : [];
-      if (total === 0 || all.length === 0) {
-        toast.error("لا توجد بيانات للتصدير في النطاق الحالي");
+      const total = Number(res.headers?.["x-export-total"] ?? 0);
+      if (!total) {
+        toast.error(t("activityLogs.exportNoData"));
         return;
       }
-      const pages = Math.min(Math.ceil(total / EXPORT_PAGE_SIZE), EXPORT_MAX_PAGES);
-      for (let p = 2; p <= pages; p += 1) {
-        const res = await api.get("/activity-logs", {
-          params: { ...baseParams, page: p, page_size: EXPORT_PAGE_SIZE },
-        });
-        const d = res.data as { items?: unknown[] };
-        const items = Array.isArray(d?.items) ? d.items : [];
-        all.push(...(items as any[]));
-        if (items.length < EXPORT_PAGE_SIZE) break;
-      }
-      const headers = ["المستخدم", "الإجراء", "الكيان", "الوصف", "التوقيت"];
-      const rows = all.map((r: any) => [
-        r.user_name || "مستخدم النظام",
-        formatAction(r.action),
-        formatEntity(r.entity_type),
-        (r.description || "").replace(/\n/g, " "),
-        r.created_at ? formatDateTime(r.created_at) : "",
-      ]);
-      const csv = ["\uFEFF" + headers.map(csvEscape).join(","), ...rows.map((r) => r.map(csvEscape).join(","))].join("\n");
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(res.data as Blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = `activity_logs_${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      if (total > all.length) {
-        toast.success(`تم تصدير ${formatNumber(all.length)} من ${formatNumber(total)} (الحد ${formatNumber(EXPORT_PAGE_SIZE * EXPORT_MAX_PAGES)})`);
+      if (res.headers?.["x-export-truncated"] === "true") {
+        toast.success(t("activityLogs.exportPartial", {
+          exported: formatNumber(2000),
+          total: formatNumber(total),
+          limit: formatNumber(2000),
+        }));
       } else {
-        toast.success(`تم تصدير ${formatNumber(all.length)} سجل بنجاح`);
+        toast.success(t("activityLogs.exportSuccess", { n: formatNumber(total) }));
       }
     } catch {
-      toast.error("فشل التصدير — تحقق من الاتصال ثم أعد المحاولة");
+      toast.error(t("activityLogs.exportFailed"));
     } finally {
       setExporting(false);
     }
-  }, [exporting, debouncedSearch, actionFilter, entityFilter, fromDate, toDate]);
+  }, [exporting, debouncedSearch, actionFilter, entityFilter, fromDate, toDate, t, i18n.language]);
 
   if (loading && logs.length === 0 && !loadError) {
     return (
       <div className="erp-page-container space-y-6 pb-16">
-        <PageHeader title="سجل الرقابة" subtitle="مراجعة العمليات الحساسة والتغييرات المسجلة." badge="سجل النشاط" icon={ClipboardList} />
+        <PageHeader title={t("activityLogs.title")} subtitle={t("activityLogs.subtitleShort")} badge={t("activityLogs.badge")} icon={ClipboardList} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SkeletonCard variant="stats" />
           <SkeletonCard variant="stats" />
@@ -274,9 +258,9 @@ export default function ActivityLogs() {
   return (
     <div className="erp-page-container space-y-6 pb-16">
       <PageHeader
-        title="سجل الرقابة"
-        subtitle="مراجعة العمليات الحساسة والتغييرات المالية والإدارية المسجلة داخل النظام."
-        badge="سجل النشاط"
+        title={t("activityLogs.title")}
+        subtitle={t("activityLogs.subtitle")}
+        badge={t("activityLogs.badge")}
         icon={ClipboardList}
         actions={
           <div className="flex flex-wrap items-center gap-2 print:hidden">
@@ -285,16 +269,16 @@ export default function ActivityLogs() {
               onClick={handleExport}
               loading={exporting}
               disabled={exporting || (totalCount === 0 && logs.length === 0)}
-              title={`تصدير كامل النطاق المفلتر (${formatNumber(totalCount)} سجل)`}
+              title={t("activityLogs.exportTitle", { count: totalCount, n: formatNumber(totalCount) })}
               className="h-11 rounded-xl px-4 text-xs font-black"
             >
-              <Download size={15} className="ms-1.5" /> تصدير CSV
+              <Download size={15} className="ms-1.5" /> {t("activityLogs.exportCsv")}
             </Button>
             <Button variant="outline" onClick={handlePrint} className="h-11 rounded-xl px-4 text-xs font-black">
-              <Printer size={15} className="ms-1.5" /> طباعة / PDF
+              <Printer size={15} className="ms-1.5" /> {t("activityLogs.printPdf")}
             </Button>
             <Button onClick={() => fetchLogs({ background: true })} loading={refreshing} disabled={loading} className="h-11 rounded-xl px-5 text-xs font-black">
-              <RefreshCw size={15} className="ms-1.5" /> تحديث
+              <RefreshCw size={15} className="ms-1.5" /> {t("activityLogs.refresh")}
             </Button>
           </div>
         }
@@ -305,9 +289,9 @@ export default function ActivityLogs() {
         <PremiumCard className="p-5" hoverable={false} animate={false}>
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[10px] font-black tracking-widest text-content-secondary uppercase">إجمالي السجلات في النطاق</div>
+              <div className="text-[10px] font-black tracking-widest text-content-secondary uppercase">{t("activityLogs.totalInRange")}</div>
               <div className="text-2xl font-black tabular-nums text-content mt-1">{formatNumber(totalCount)}</div>
-              <div className="text-[11px] font-bold text-content-secondary mt-1">يعكس الفلاتر الحالية</div>
+              <div className="text-[11px] font-bold text-content-secondary mt-1">{t("activityLogs.reflectsFilters")}</div>
             </div>
             <div className="h-11 w-11 rounded-2xl bg-accent/10 border border-accent/10 flex items-center justify-center text-accent shrink-0">
               <ClipboardList size={20} />
@@ -317,10 +301,10 @@ export default function ActivityLogs() {
         <PremiumCard className="p-5" hoverable={false} animate={false}>
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[10px] font-black tracking-widest text-content-secondary uppercase">نتائج الصفحة الحالية</div>
+              <div className="text-[10px] font-black tracking-widest text-content-secondary uppercase">{t("activityLogs.currentPage")}</div>
               <div className="text-2xl font-black tabular-nums text-content mt-1">{formatNumber(logs.length)}</div>
               <div className="text-[11px] font-bold text-content-secondary mt-1">
-                صفحة {formatNumber(page)} من {formatNumber(totalPages)}
+                {t("activityLogs.pageOf", { page: formatNumber(page), total: formatNumber(totalPages) })}
               </div>
             </div>
             <div className="h-11 w-11 rounded-2xl bg-sunken border border-line flex items-center justify-center text-content-secondary shrink-0">
@@ -334,32 +318,32 @@ export default function ActivityLogs() {
       <PremiumCard className="p-4 sm:p-5 print:hidden" hoverable={false} animate={false}>
         <div className="flex items-center gap-2 mb-3">
           <ShieldCheck size={14} className="text-accent" />
-          <span className="text-[11px] font-black tracking-widest text-content-secondary uppercase">فلاتر السجل</span>
+          <span className="text-[11px] font-black tracking-widest text-content-secondary uppercase">{t("activityLogs.filtersTitle")}</span>
           {hasActiveFilters && (
             <Button variant="ghost" size="sm" onClick={handleReset} className="me-auto h-8 gap-1 rounded-xl text-xs font-black">
-              <RotateCcw size={12} /> إعادة ضبط
+              <RotateCcw size={12} /> {t("activityLogs.reset")}
             </Button>
           )}
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]">
           <div className="space-y-1.5">
             <label htmlFor="activity-search" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
-              بحث
+              {t("activityLogs.search")}
             </label>
             <div className="relative">
-              <Search size={14} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-content-secondary" />
+              <Search size={14} className="absolute start-3.5 top-1/2 -translate-y-1/2 text-content-secondary" />
               <Input
                 id="activity-search"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="ابحث بالإجراء، الكيان، أو الوصف..."
-                aria-label="بحث في سجل النشاط"
-                className="h-11 pe-10 rounded-xl bg-sunken border-line font-bold"
+                placeholder={t("activityLogs.searchPlaceholder")}
+                aria-label={t("activityLogs.searchAria")}
+                className="h-11 ps-10 rounded-xl bg-sunken border-line font-bold"
               />
             </div>
           </div>
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black tracking-widest text-content-secondary uppercase">الإجراء</label>
+            <label htmlFor="activity-action-filter" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">{t("activityLogs.action")}</label>
             <Select
               value={actionFilter}
               onValueChange={(v) => {
@@ -367,20 +351,20 @@ export default function ActivityLogs() {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-11 rounded-xl bg-sunken border-line font-bold">
+              <SelectTrigger id="activity-action-filter" className="h-11 rounded-xl bg-sunken border-line font-bold">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {ACTION_OPTIONS.map((o) => (
                   <SelectItem key={o.value} value={o.value}>
-                    {o.label}
+                    {t(o.label)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
-            <label className="text-[10px] font-black tracking-widest text-content-secondary uppercase">الكيان</label>
+            <label htmlFor="activity-entity-filter" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">{t("activityLogs.entity")}</label>
             <Select
               value={entityFilter}
               onValueChange={(v) => {
@@ -388,13 +372,13 @@ export default function ActivityLogs() {
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-11 rounded-xl bg-sunken border-line font-bold">
+              <SelectTrigger id="activity-entity-filter" className="h-11 rounded-xl bg-sunken border-line font-bold">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {ENTITY_OPTIONS.map((o) => (
                   <SelectItem key={o.value} value={o.value}>
-                    {o.label}
+                    {t(o.label)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -402,7 +386,7 @@ export default function ActivityLogs() {
           </div>
           <div className="space-y-1.5">
             <label htmlFor="activity-from" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
-              من تاريخ
+              {t("activityLogs.fromDate")}
             </label>
             <Input
               id="activity-from"
@@ -413,13 +397,13 @@ export default function ActivityLogs() {
                 setFromDate(e.target.value);
                 setPage(1);
               }}
-              aria-label="من تاريخ"
+              aria-label={t("activityLogs.fromDate")}
               className="h-11 rounded-xl bg-sunken border-line font-bold"
             />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="activity-to" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
-              إلى تاريخ
+              {t("activityLogs.toDate")}
             </label>
             <Input
               id="activity-to"
@@ -430,17 +414,17 @@ export default function ActivityLogs() {
                 setToDate(e.target.value);
                 setPage(1);
               }}
-              aria-label="إلى تاريخ"
+              aria-label={t("activityLogs.toDate")}
               className="h-11 rounded-xl bg-sunken border-line font-bold"
             />
           </div>
         </div>
         <div className="mt-3 flex items-center gap-2 text-[11px] font-bold text-content-secondary">
           <span className="tabular-nums">
-            {formatNumber(totalCount)} سجل في النطاق
+            {t("activityLogs.recordsInRange", { count: totalCount, n: formatNumber(totalCount) })}
           </span>
           {hasActiveFilters && <span className="h-1 w-1 rounded-full bg-border" />}
-          {hasActiveFilters && <span>فلاتر نشطة</span>}
+          {hasActiveFilters && <span>{t("activityLogs.activeFilters")}</span>}
         </div>
       </PremiumCard>
 
@@ -451,17 +435,17 @@ export default function ActivityLogs() {
               <AlertTriangle size={22} />
             </div>
             <div>
-              <p className="text-sm font-black text-content">تعذر تحميل سجل النشاط</p>
+              <p className="text-sm font-black text-content">{t("activityLogs.loadErrorTitle")}</p>
               <p className="text-xs font-bold text-content-secondary mt-1 max-w-md">{loadError}</p>
             </div>
             <Button onClick={() => fetchLogs()} loading={loading} className="h-11 rounded-xl px-6 text-xs font-black">
-              <RefreshCw size={14} className="ms-1.5" /> إعادة المحاولة
+              <RefreshCw size={14} className="ms-1.5" /> {t("activityLogs.retry")}
             </Button>
           </div>
         </PremiumCard>
       ) : (
         <TableCard
-          title="سجل النشاطات"
+          title={t("activityLogs.tableTitle")}
           count={logs.length}
           footer={
             totalPages > 1 ? (
@@ -474,10 +458,10 @@ export default function ActivityLogs() {
                   })}
                   onPageChange={(p) => setPage(p)}
                   showSizeChanger={false}
-                  locale="ar"
+                  locale={i18n.language?.startsWith("en") ? "en" : "ar"}
                 />
                 <div className="px-3 pb-2 text-center text-[10px] font-bold text-content-secondary">
-                  عرض {formatNumber(logs.length)} من أصل {formatNumber(totalCount)} سجل • صفحة {formatNumber(page)} / {formatNumber(totalPages)}
+                  {t("activityLogs.showing", { shown: formatNumber(logs.length), total: formatNumber(totalCount), page: formatNumber(page), totalPages: formatNumber(totalPages) })}
                 </div>
               </div>
             ) : undefined
@@ -488,18 +472,18 @@ export default function ActivityLogs() {
             <Table>
               <TableHeader className="bg-sunken/30">
                 <TableRow className="hover:bg-transparent border-line/40 h-12">
-                  <TableHead className="font-black text-content-secondary px-5 text-right text-[10px] tracking-widest whitespace-nowrap">
-                    المستخدم
+                  <TableHead className="font-black text-content-secondary px-5 text-start text-[10px] tracking-widest whitespace-nowrap">
+                    {t("activityLogs.colUser")}
                   </TableHead>
-                  <TableHead className="font-black text-content-secondary text-right text-[10px] tracking-widest whitespace-nowrap">
-                    الإجراء
+                  <TableHead className="font-black text-content-secondary text-start text-[10px] tracking-widest whitespace-nowrap">
+                    {t("activityLogs.action")}
                   </TableHead>
-                  <TableHead className="font-black text-content-secondary text-right text-[10px] tracking-widest whitespace-nowrap">
-                    الكيان
+                  <TableHead className="font-black text-content-secondary text-start text-[10px] tracking-widest whitespace-nowrap">
+                    {t("activityLogs.entity")}
                   </TableHead>
-                  <TableHead className="font-black text-content-secondary text-right text-[10px] tracking-widest">الوصف</TableHead>
-                  <TableHead className="font-black text-content-secondary text-right text-[10px] tracking-widest whitespace-nowrap">
-                    التوقيت
+                  <TableHead className="font-black text-content-secondary text-start text-[10px] tracking-widest">{t("activityLogs.colDescription")}</TableHead>
+                  <TableHead className="font-black text-content-secondary text-start text-[10px] tracking-widest whitespace-nowrap">
+                    {t("activityLogs.colTime")}
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -507,23 +491,23 @@ export default function ActivityLogs() {
                 {logs.map((log: any) => (
                   <TableRow key={log.id} className="border-line/40 hover:bg-sunken/30">
                     <TableCell className="px-5 py-4 max-w-[180px]">
-                      <span className="font-bold text-content text-sm truncate block" title={String(log.user_name || "مستخدم النظام")}>
-                        {log.user_name || "مستخدم النظام"}
+                      <span className="font-bold text-content text-sm truncate block" title={String(log.user_name || t("activityLogs.systemUser"))}>
+                        {log.user_name || t("activityLogs.systemUser")}
                       </span>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <Badge variant="outline" className="rounded-full border-line bg-sunken px-2.5 py-1 text-[11px] font-black">
-                        {formatAction(log.action)}
+                        {formatAction(log.action, t)}
                       </Badge>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <span className="inline-flex rounded-full bg-sunken border border-line px-2.5 py-1 text-[11px] font-bold text-content-secondary">
-                        {formatEntity(log.entity_type)}
+                        {formatEntity(log.entity_type, t)}
                       </span>
                     </TableCell>
                     <TableCell className="max-w-[420px]">
-                      <span className="block truncate text-sm font-bold text-content" title={String(log.description || "لا يوجد وصف إضافي")}>
-                        {log.description || "لا يوجد وصف إضافي"}
+                      <span className="block truncate text-sm font-bold text-content" title={String(log.description || t("activityLogs.noDescription"))}>
+                        {log.description || t("activityLogs.noDescription")}
                       </span>
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-xs font-bold tabular-nums text-content-secondary" title={log.created_at ? formatDateTime(log.created_at) : ""}>
@@ -536,11 +520,11 @@ export default function ActivityLogs() {
                     <TableCell colSpan={5}>
                       <EmptyState variant="table"
                         icon={ClipboardList}
-                        title="لا توجد سجلات"
+                        title={t("activityLogs.emptyTitle")}
                         message={
                           hasActiveFilters
-                            ? "لم يتم العثور على عمليات مطابقة للفلاتر الحالية — جرب توسيع الفترة أو مسح البحث."
-                            : "لم يتم العثور على عمليات مطابقة للفلاتر الحالية."
+                            ? t("activityLogs.emptyFiltered")
+                            : t("activityLogs.emptyPlain")
                         }
                       />
                     </TableCell>
@@ -555,11 +539,11 @@ export default function ActivityLogs() {
             {logs.length === 0 ? (
               <EmptyState variant="table"
                 icon={ClipboardList}
-                title="لا توجد سجلات"
+                title={t("activityLogs.emptyTitle")}
                 message={
                   hasActiveFilters
-                    ? "لم يتم العثور على عمليات مطابقة للفلاتر الحالية — جرب توسيع الفترة أو مسح البحث."
-                    : "لم يتم العثور على عمليات مطابقة للفلاتر الحالية."
+                    ? t("activityLogs.emptyFiltered")
+                    : t("activityLogs.emptyPlain")
                 }
               />
             ) : (
@@ -567,24 +551,24 @@ export default function ActivityLogs() {
                 <div key={log.id} className="rounded-2xl border border-line bg-raised p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-sm font-black text-content truncate" title={String(log.user_name || "مستخدم النظام")}>
-                        {log.user_name || "مستخدم النظام"}
+                      <div className="text-sm font-black text-content truncate" title={String(log.user_name || t("activityLogs.systemUser"))}>
+                        {log.user_name || t("activityLogs.systemUser")}
                       </div>
                       <div className="text-[11px] font-bold text-content-secondary tabular-nums mt-0.5">
                         {log.created_at ? formatDateTime(log.created_at) : "—"}
                       </div>
                     </div>
                     <Badge variant="outline" className="shrink-0 rounded-full text-[11px] font-black">
-                      {formatAction(log.action)}
+                      {formatAction(log.action, t)}
                     </Badge>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="inline-flex rounded-full bg-sunken border px-2.5 py-1 text-[11px] font-bold text-content-secondary">
-                      {formatEntity(log.entity_type)}
+                      {formatEntity(log.entity_type, t)}
                     </span>
                   </div>
                   <p className="text-sm font-bold leading-relaxed text-content line-clamp-3" title={String(log.description || "")}>
-                    {log.description || "لا يوجد وصف إضافي"}
+                    {log.description || t("activityLogs.noDescription")}
                   </p>
                 </div>
               ))

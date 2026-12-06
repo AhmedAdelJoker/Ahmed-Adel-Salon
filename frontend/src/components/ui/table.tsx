@@ -56,9 +56,12 @@ function TableRow({ className, ...props }: React.HTMLAttributes<HTMLTableRowElem
   );
 }
 
-function TableHead({ className, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
+function TableHead({ className, scope, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th
+      // Phase 2 a11y: header cells are column headers by default —
+      // callers rarely remembered `scope`, screen readers did notice.
+      scope={scope ?? "col"}
       className={cn(
         "h-11 px-3 text-start align-middle text-[11px] font-black uppercase tracking-normal text-content-tertiary sm:px-4 [&:has([role=checkbox])]:pe-0",
         className,

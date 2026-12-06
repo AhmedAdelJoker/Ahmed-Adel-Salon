@@ -193,15 +193,11 @@ const ExpensesArchive = lazy(() => import("@/pages/owner/ExpensesArchive"));
 const Payroll = lazy(() => import("@/pages/owner/Payroll"));
 const PayrollArchive = lazy(() => import("@/pages/owner/PayrollArchive"));
 const OwnerSettings = lazy(() => import("@/pages/owner/Settings"));
-const SecurityAccess = lazy(() => import("@/pages/owner/SecurityAccess"));
 const Cashbox = lazy(() => import("@/pages/owner/Cashbox"));
 const ServicesManagement = lazy(
   () => import("@/pages/owner/ServicesManagement"),
 );
 const ApprovalsPage = lazy(() => import("@/pages/owner/ApprovalsPage"));
-const BusinessSettingsPage = lazy(
-  () => import("@/pages/owner/BusinessSettingsPage"),
-);
 const OperationalReports = lazy(
   () => import("@/pages/owner/OperationalReports"),
 );
@@ -751,20 +747,14 @@ export const APP_ROUTES: readonly AppRoute[] = [
     },
   },
   {
+    // One address per surface: this page was the website tab rendered
+    // standalone, under the same sidebar label ("بيانات المنشأة") as the shop
+    // tab — two destinations, one label. The editor now lives only in
+    // /owner/settings?tab=website; old bookmarks/permissions redirect there.
     path: "/owner/business-settings",
-    component: BusinessSettingsPage,
+    redirectTo: "/owner/settings?tab=website",
     roles: ROLES.OWNER,
     title: "إعدادات النشاط",
-    subtitle: "بيانات الصالون والفاتورة والحجز العام.",
-    embeddedIn: "/owner/settings",
-    nav: {
-      label: "بيانات المنشأة",
-      icon: Store,
-      group: "system",
-      order: 2,
-      roles: ["OWNER", "ADMIN"],
-      searchCategory: "النظام",
-    },
   },
   {
     path: "/owner/services",
@@ -786,19 +776,15 @@ export const APP_ROUTES: readonly AppRoute[] = [
     // Only reachable from the "نظام الولاء" tab in /owner/settings.
   },
   {
+    // Same consolidation: the Security & Access Center is the security tab of
+    // /owner/settings. As a standalone route it also admitted cashier/
+    // accountant roles at the guard while its own nav hid it from them — an
+    // inconsistent surface. Redirect keeps old links working; the tab's own
+    // role gating (owner-like) is now the single policy.
     path: "/owner/security-access",
-    component: SecurityAccess,
-    roles: [...ROLES.MANAGEMENT, "CASHIER", "ACCOUNTANT"],
+    redirectTo: "/owner/settings?tab=security",
+    roles: ROLES.OWNER,
     title: "مركز الأمان والصلاحيات",
-    embeddedIn: "/owner/settings",
-    nav: {
-      label: "مركز الأمان والصلاحيات",
-      icon: ShieldCheck,
-      group: "system",
-      order: 6,
-      quick: true,
-      roles: ["OWNER", "ADMIN"],
-    },
   },
   {
     path: "/owner/permissions",

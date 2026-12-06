@@ -1,22 +1,22 @@
 import { formatTime12h, getApiErrorMessage } from "@/lib/core/utils";
 import { toast } from "react-hot-toast";
+import { canonicalStatusKey } from "@/features/appointments/status";
 
 export const TODAY = new Date().toISOString().slice(0, 10);
 
 export const normalizeStatus = (status) => {
-  const value = String(status || "").toUpperCase();
+  // Alias fold first (shared vocabulary), then this board's bucketing:
+  // waiting/in-service/completed/ready all read as one "on the board" state.
+  const value = canonicalStatusKey(status);
   const map = {
     PENDING: "PENDING",
-    SCHEDULED: "PENDING",
     WAITING: "ACTIVE_BOARD",
     CONFIRMED: "CONFIRMED",
     IN_PROGRESS: "ACTIVE_BOARD",
     COMPLETED: "ACTIVE_BOARD",
     READY_FOR_PAYMENT: "ACTIVE_BOARD",
-    READY_FOR_POS: "ACTIVE_BOARD",
     DONE: "DONE",
     CANCELLED: "CANCELLED",
-    AUTO_CANCELLED: "CANCELLED",
   };
   return map[value] || value;
 };
@@ -141,14 +141,16 @@ export const DATE_FILTERS = [
   { id: "custom", label: "تاريخ مخصص" },
 ];
 
-// Unified tab categories — the single source of truth for the tab bar + stats
+// Unified tab categories — the single source of truth for the tab bar + stats.
+// IDs are stable English keys (labels resolve via i18n in the toolbar);
+// they were Arabic display strings, which broke the tabs under English.
 export const TAB_CATEGORIES = [
-  { id: "الكل", label: "الكل" },
-  { id: "بانتظار الخدمة", label: "بانتظار الخدمة" },
-  { id: "عند الاستقبال", label: "عند الاستقبال" },
-  { id: "أونلاين", label: "أونلاين" },
-  { id: "الأرشيف", label: "الأرشيف" },
-  { id: "الملغاة", label: "الملغاة" },
+  { id: "all", label: "الكل" },
+  { id: "waiting", label: "بانتظار الخدمة" },
+  { id: "at_reception", label: "عند الاستقبال" },
+  { id: "online", label: "أونلاين" },
+  { id: "archive", label: "الأرشيف" },
+  { id: "cancelled", label: "الملغاة" },
 ];
 
 export const isOpenBooking = (b) => !["done", "cancelled"].includes(rawStatus(b));
@@ -156,23 +158,24 @@ export const isOpenBooking = (b) => !["done", "cancelled"].includes(rawStatus(b)
 export const matchesTab = (b, activeTab) => {
   const raw = rawStatus(b);
   switch (activeTab) {
-    case "الكل":
+    case "all":
       return isOpenBooking(b);
-    case "بانتظار الخدمة":
+    case "waiting":
       return ["pending", "confirmed", "waiting"].includes(raw);
-    case "عند الاستقبال":
+    case "at_reception":
       return [
         "in_progress",
+        "in-service",
         "ready_for_payment",
         "ready_for_pos",
         "completed",
       ].includes(raw);
-    case "أونلاين":
+    case "online":
       return isOpenBooking(b) && b.booking_source === "online";
-    case "الأرشيف":
-      return raw === "done" || raw === "cancelled";
-    case "الملغاة":
-      return raw === "cancelled";
+    case "archive":
+      return raw === "done" || raw === "cancelled" || raw === "auto_cancelled";
+    case "cancelled":
+      return raw === "cancelled" || raw === "auto_cancelled";
     default:
       return true;
   }

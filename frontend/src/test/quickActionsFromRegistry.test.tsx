@@ -81,9 +81,12 @@ describe("quick actions come from the route registry", () => {
       "/manager/hr",
       "/owner/reports",
       "/inventory",
-      "/bookings",
+      // Bookings unified into /appointments (parallel front-desk work);
+      // /bookings is now a redirect alias without a nav entry.
+      "/appointments",
       "/owner/settings",
-      "/owner/security-access",
+      // Security & Access consolidated into /owner/settings?tab=security
+      // (Dec 2026); the quick entry is the settings route itself.
       "/activity-logs",
     ]) {
       expect(paths.has(path), `${path} is no longer a quick action`).toBe(true);

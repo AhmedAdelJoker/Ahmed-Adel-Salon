@@ -274,13 +274,13 @@ export default function Header({
                       </span>
                     )}
                   </div>
-                  <div className="absolute -bottom-1 -left-1 h-3.5 w-3.5 rounded-full border-2 border-bg-raised bg-success" />
+                  <div className="absolute -bottom-1 -end-1 h-3.5 w-3.5 rounded-full border-2 border-bg-raised bg-success" />
                 </div>
-                <div className="hidden min-w-0 max-w-36 flex-col items-start text-right sm:flex lg:max-w-44">
-                  <span className="max-w-full text-[13px] font-black text-content leading-tight group-hover:text-accent transition-colors">
+                <div className="hidden min-w-0 max-w-36 flex-col items-start text-start sm:flex lg:max-w-44">
+                  <span className="max-w-full truncate text-[13px] font-black text-content leading-tight group-hover:text-accent transition-colors" title={displayName}>
                     {displayName}
                   </span>
-                  <span className="max-w-full text-[10px] font-bold text-accent/60 uppercase tracking-normal mt-0.5">
+                  <span className="max-w-full truncate text-[10px] font-bold text-accent/60 uppercase tracking-normal mt-0.5">
                     {roleLabel}
                   </span>
                 </div>

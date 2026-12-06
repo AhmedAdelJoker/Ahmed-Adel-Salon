@@ -5,9 +5,7 @@ import {
   AlertTriangle,
   Archive,
   ArrowRight,
-  ArrowUpRight,
   CalendarDays,
-  Clock3,
   CreditCard,
   Eye,
   FileSpreadsheet,
@@ -27,6 +25,7 @@ import {
 import {
   ArchiveMonthGrid,
   CATEGORIES,
+  ExpenseDetailsPanel,
   expenseService,
 } from "@/features/expenses";
 import api from "@/services/api";
@@ -42,8 +41,6 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogTitle,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { TableCard } from "@/components/shared/TableCard";
@@ -60,7 +57,7 @@ import { useTranslation } from "react-i18next";
 import { getIntlLocale } from "@/lib/format/locale";
 import { parseDayKey, salonDayKey } from "@/lib/format/salonTime";
 import { expenseCatLabelFor } from "@/features/financial-reports/utils";
-import type { ExpenseCreatorOption } from "@/types/expenses";
+import type { ExpenseCreatorOption, ExpenseRecord } from "@/types/expenses";
 
 const CATEGORY_VALUES = ["all", ...CATEGORIES] as const;
 const PAYMENT_METHOD_VALUES = [
@@ -521,25 +518,6 @@ export default function ExpensesArchive() {
     size: filters.limit,
     total,
   });
-  const detailCreator = detailItem
-    ? getArchiveCreator(detailItem, creators)
-    : null;
-  const creatorName =
-    archiveCreatorName(detailCreator) ||
-    String(detailItem?.recipient_name || "") ||
-    t("expensesArch.unknownPerson");
-  const referenceType = String(detailItem?.reference_type || "").toLowerCase();
-  const referenceHref =
-    referenceType === "payroll"
-      ? "/owner/payroll"
-      : referenceType === "invoice"
-        ? "/invoices"
-        : referenceType === "product"
-          ? "/inventory"
-          : referenceType === "booking"
-            ? "/bookings"
-            : "";
-
   return (
     <div className="erp-page-container space-y-6 pb-10">
       <PageHeader
@@ -1354,198 +1332,14 @@ export default function ExpensesArchive() {
       </Tabs>
 
       <Dialog open={openDetail} onOpenChange={setOpenDetail}>
-        <DialogContent className="max-h-[90vh] max-w-lg overflow-hidden rounded-2xl border-line bg-raised p-0 shadow-elev4">
-          <div className="bg-gradient-to-br from-accent-strong via-accent to-accent-strong p-5 text-primary-foreground sm:p-6">
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10">
-                <Package size={19} aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <DialogTitle className="truncate text-lg font-black text-white">
-                  {t("expensesArch.detailTitle")}
-                </DialogTitle>
-                <DialogDescription className="text-xs font-bold text-white/80">
-                  {t("expensesArch.detailSubtitle")}
-                </DialogDescription>
-              </div>
-              <Badge className="ms-auto shrink-0 rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white">
-                {detailItem ? statusLabel(detailItem.status) : ""}
-              </Badge>
-            </div>
-          </div>
-          {detailItem ? (
-            <div className="max-h-[65vh] space-y-4 overflow-y-auto p-5 sm:p-6">
-              <div className="flex items-center gap-3 rounded-2xl border border-line bg-sunken/50 p-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-xs font-black text-primary-foreground">
-                  {creatorName.slice(0, 1) || "?"}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-black text-content">
-                    {creatorName}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <Badge className="h-5 rounded-full border-0 bg-sunken px-2 text-[9px] font-black text-content-secondary">
-                      {String(
-                        detailCreator?.role ||
-                          t("expensesArch.employeeFallback"),
-                      )}
-                    </Badge>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-content-secondary">
-                      <Clock3 size={10} aria-hidden="true" />
-                      {formatDayKey(salonDayKey(detailItem.created_at), locale)}
-                    </span>
-                  </div>
-                </div>
-                <span className="hidden text-[10px] font-black text-content-tertiary sm:inline">
-                  {t("expensesArch.detailCreator")}
-                </span>
-              </div>
-
-              <div className="space-y-2 rounded-2xl border border-line bg-sunken/30 p-4">
-                <p className="text-sm font-black text-content">
-                  {String(
-                    detailItem.title ||
-                      detailItem.name ||
-                      t("expensesArch.expenseFallback"),
-                  )}
-                </p>
-                <p className="whitespace-pre-wrap text-xs font-bold leading-relaxed text-content-secondary">
-                  {String(
-                    detailItem.description ||
-                      t("expensesArch.detailDescription"),
-                  )}
-                </p>
-                {detailItem.recipient_name ? (
-                  <p className="pt-1 text-xs font-black text-content">
-                    {t("expensesArch.detailRecipientLabel")}{" "}
-                    <span className="font-bold text-content-secondary">
-                      {String(detailItem.recipient_name)}
-                    </span>
-                  </p>
-                ) : null}
-              </div>
-
-              <dl className="grid grid-cols-2 gap-3">
-                {[
-                  [
-                    t("expensesArch.detailDate"),
-                    formatDayKey(expenseDateKey(detailItem), locale),
-                  ],
-                  [
-                    t("expensesArch.detailAmount"),
-                    formatCurrency(detailItem.amount),
-                  ],
-                  [
-                    t("expensesArch.detailCategory"),
-                    detailItem.category
-                      ? categoryLabel(detailItem.category)
-                      : "—",
-                  ],
-                  [
-                    t("expensesArch.detailPayment"),
-                    methodLabel(detailItem.payment_method),
-                  ],
-                ].map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="min-w-0 rounded-2xl border border-line bg-sunken/30 p-4"
-                  >
-                    <dt className="text-[9px] font-black uppercase text-content-secondary">
-                      {label}
-                    </dt>
-                    <dd className="mt-1 break-words text-sm font-black text-content">
-                      {value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-
-              {detailItem.reference_type || detailItem.reference_id ? (
-                <div className="space-y-3 rounded-2xl border border-line-accent bg-accent-soft p-4">
-                  <p className="inline-flex items-center gap-2 text-[10px] font-black text-content-accent">
-                    <ArrowUpRight size={12} aria-hidden="true" />{" "}
-                    {t("expensesArch.detailLinked")}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge className="rounded-full bg-accent px-2 text-[10px] font-black text-primary-foreground">
-                      {String(detailItem.reference_type)}
-                    </Badge>
-                    <span className="text-sm font-black text-content" dir="ltr">
-                      #{String(detailItem.reference_id)}
-                    </span>
-                    {referenceHref && (
-                      <Button
-                        asChild
-                        variant="ghost"
-                        size="sm"
-                        className="me-auto min-h-11 rounded-xl px-2 text-xs font-black text-content-accent"
-                      >
-                        <Link to={referenceHref}>
-                          {t("expensesArch.detailOpenReference")}
-                        </Link>
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-sunken/30 p-3">
-                <Wallet
-                  size={14}
-                  className="text-content-secondary"
-                  aria-hidden="true"
-                />
-                <span className="text-xs font-bold text-content-secondary">
-                  {t("expensesArch.detailLinkedTx")}
-                </span>
-                <span className="text-xs font-black text-content" dir="ltr">
-                  EXP-{String(detailItem.id)}
-                </span>
-                <Button
-                  asChild
-                  variant="ghost"
-                  size="sm"
-                  className="me-auto min-h-11 rounded-xl px-2 text-xs font-black text-content-accent"
-                >
-                  <Link to="/owner/cashbox">
-                    {t("expensesArch.detailViewInCashbox")}
-                  </Link>
-                </Button>
-              </div>
-
-              {detailItem.internal_notes &&
-              String(detailItem.internal_notes).trim() ? (
-                <div className="rounded-2xl border border-warning-line bg-warning-soft p-4">
-                  <p className="inline-flex items-center gap-1.5 text-[10px] font-black text-warning-content">
-                    <ShieldCheck size={12} aria-hidden="true" />{" "}
-                    {t("expensesArch.detailInternalNotes")}
-                  </p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm font-bold leading-relaxed text-warning-content">
-                    {String(detailItem.internal_notes)}
-                  </p>
-                </div>
-              ) : null}
-
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setOpenDetail(false)}
-                  className="h-11 flex-1 rounded-xl font-black"
-                >
-                  {t("expensesArch.detailClose")}
-                </Button>
-                <Button asChild className="h-11 flex-1 rounded-xl font-black">
-                  <Link to="/expenses">
-                    {t("expensesArch.detailGoToExpenses")}
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="p-10 text-center font-bold text-content-secondary">
-              {t("expensesArch.loading")}
-            </div>
-          )}
+        <DialogContent className="max-w-lg overflow-hidden rounded-[2rem] border-line bg-raised p-0 shadow-elev4">
+          <ExpenseDetailsPanel
+            viewItem={detailItem as ExpenseRecord | null}
+            canEdit={false}
+            onClose={() => setOpenDetail(false)}
+            onEdit={() => {}}
+            onNavigate={(href) => navigate(href)}
+          />
         </DialogContent>
       </Dialog>
     </div>

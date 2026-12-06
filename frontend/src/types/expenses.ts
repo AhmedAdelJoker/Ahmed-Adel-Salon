@@ -260,3 +260,90 @@ export interface ExpenseExportColumn {
   key: string;
   label: string;
 }
+
+/** Ledger filter snapshot stored by the per-user saved-views API. */
+export interface ExpenseSavedViewPayload {
+  q: string;
+  category: string;
+  payment_method: string;
+  status: string;
+  created_by: string;
+  date_from: string;
+  date_to: string;
+  range: string;
+  sort: string;
+  analytics_month: string;
+}
+
+export interface ExpenseSavedView {
+  id: number;
+  name: string;
+  payload: ExpenseSavedViewPayload;
+}
+
+export interface ExpenseBulkDecisionSkipped {
+  id: number;
+  detail: string;
+}
+
+export interface ExpenseBulkDecisionResult {
+  action: "approve" | "reject";
+  decided_ids: number[];
+  decided_count: number;
+  skipped: ExpenseBulkDecisionSkipped[];
+  total_requested: number;
+}
+
+/** Phase 3: budget-vs-actual for one category in one month. */
+export interface ExpenseBudgetCategoryRow {
+  category: string;
+  label_ar?: string | null;
+  budget: number | null;
+  actual: number;
+  remaining: number | null;
+  pct: number | null;
+  status: "ok" | "warn" | "over" | "unbudgeted";
+}
+
+export interface ExpenseBudgetsSummary {
+  month: string;
+  categories: ExpenseBudgetCategoryRow[];
+  total_budget: number;
+  total_actual: number;
+}
+
+/** Phase 3: a recurring expense template as the API returns it. */
+export interface ExpenseRecurringTemplate {
+  id: number;
+  title: string;
+  amount: number;
+  category: string;
+  description?: string | null;
+  recipient_name?: string | null;
+  payment_method: string;
+  frequency: "weekly" | "monthly";
+  day_of_month?: number | null;
+  weekday?: number | null;
+  start_date: string;
+  end_date?: string | null;
+  is_active: boolean;
+  last_generated_date?: string | null;
+  next_due_date?: string | null;
+  created_by_user_id?: number | null;
+}
+
+/** Phase 3: one entry of the needs-attention board. */
+export interface NeedsAttentionItem {
+  key: string;
+  count: number;
+  total: number | null;
+  oldest_days: number | null;
+  href: string;
+  severity: "warning" | "danger";
+  oldest_month?: string | null;
+}
+
+export interface NeedsAttentionResponse {
+  generated_at: string;
+  items: NeedsAttentionItem[];
+}

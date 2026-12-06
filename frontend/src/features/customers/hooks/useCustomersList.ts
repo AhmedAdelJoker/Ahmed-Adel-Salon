@@ -97,6 +97,7 @@ export function useCustomersList() {
   const [totalCount, setTotalCount] = useState(0);
   const [stats, setStats] = useState<CustomerStats>(EMPTY_CUSTOMER_STATS);
   const [statsError, setStatsError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
 
   async function handleExport(type = "excel") {
     const filename = `customers_${new Date().toISOString().split("T")[0]}`;
@@ -157,6 +158,7 @@ export function useCustomersList() {
   const fetchCustomers = useCallback(async () => {
     try {
       setLoading(true);
+      setListError(null);
       const offset = (currentPage - 1) * CUSTOMERS_PAGE_SIZE;
       const response = await api.get("/customers", {
         params: {
@@ -171,7 +173,9 @@ export function useCustomersList() {
       setTotalCount(readTotal(response, items.length));
     } catch (error) {
       console.error("Customers fetch error:", error);
-      toast.error(t("toasts.loadFailed"));
+      // Persistent error (mirrors statsError): swallowing the failure into
+      // an empty list made a dead API look like "no customers".
+      setListError(loadErrorMessage(error, t("toasts.loadFailed")));
       setCustomers([]);
     } finally {
       setLoading(false);
@@ -209,6 +213,7 @@ export function useCustomersList() {
     totalPages,
     stats,
     statsError,
+    listError,
     fetchCustomers,
     fetchStats,
     refreshAll,

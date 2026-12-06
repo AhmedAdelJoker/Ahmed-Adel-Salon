@@ -5,6 +5,7 @@ import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import exportService from "@/services/exportService";
 import type {
+  ExpenseBulkDecisionResult,
   ExpenseCreatorOption,
   ExpenseEditRequest,
   ExpenseExportColumn,
@@ -12,6 +13,7 @@ import type {
   LockedExpenseMonth,
   ExpensePeriodAnalytics,
   ExpenseRecord,
+  ExpenseSavedViewPayload,
   ExpenseSummary,
 } from "@/types/expenses";
 import {
@@ -124,18 +126,34 @@ export function useExpensesData(isOwner: boolean) {
   const [createdByFilter, setCreatedByFilter] = useState(Number.isInteger(initialCreator) && initialCreator > 0 ? String(initialCreator) : "all");
   const [sort, setSort] = useState<ExpenseSort>(["-expense_date", "-amount", "title"].includes(initialSort || "") ? initialSort as ExpenseSort : "-expense_date");
   const [quickRange, setQuickRange] = useState<ExpenseQuickRange>(initialQuickRange);
-  const [formData, setFormData] = useState<ExpenseFormData>({
+  const [formData, setFormDataInternal] = useState<ExpenseFormData>({
     title: "", description: "", amount: "", category: "أخرى",
     payment_method: "cash", expense_date: salonToday(),
     status: "recorded", invoice_image_url: "",
     recipient_name: "", reference_type: "", reference_id: "", internal_notes: "",
   });
+  // Phase 2 inline field errors (were toast-only): set on a failed
+  // submit, cleared as soon as the user edits the form again.
+  const [formErrors, setFormErrors] = useState<Partial<Record<"title" | "amount" | "category" | "recipient_name" | "editReason", string>>>({});
+  const setFormData = useCallback<typeof setFormDataInternal>((value) => {
+    setFormDataInternal(value);
+    setFormErrors({});
+  }, []);
   // Reason recorded on an edit request — mandatory before an edit is submitted.
   const [editReason, setEditReason] = useState("");
+  const setEditReasonWithClear = useCallback((value: string) => {
+    setEditReason(value);
+    setFormErrors((previous) => (previous.editReason ? { ...previous, editReason: undefined } : previous));
+  }, []);
   // Approval-gated edit requests + months whose expenses are immutable.
   const [editRequests, setEditRequests] = useState<ExpenseEditRequest[]>([]);
   const [lockedMonths, setLockedMonths] = useState<LockedExpenseMonth[]>([]);
   const [reviewBusy, setReviewBusy] = useState<number | string | null>(null);
+  // Bulk review selects pending rows from the current page only. A refetch
+  // (filter, page, or a completed decision) clears it so stale ids from a
+  // different filtered set can never be decided by accident.
+  const [selectedExpenseIds, setSelectedExpenseIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => { setDebouncedSearch(searchTerm); setCurrentPage(1); }, 400);
@@ -218,11 +236,42 @@ export function useExpensesData(isOwner: boolean) {
     setStatusFilter("all");
     setCreatedByFilter("all");
     setSearchTerm("");
+    setDebouncedSearch("");
+    setSelectedExpenseIds([]);
     setDateFrom(monthStartOf(salonToday()));
     setDateTo(salonToday());
     setQuickRange("thisMonth");
     setCurrentPage(1);
   }, []);
+
+  const applySavedView = useCallback((payload: ExpenseSavedViewPayload) => {
+    const query = payload.q || "";
+    setSearchTerm(query);
+    setDebouncedSearch(query);
+    setCategoryFilter(payload.category || "all");
+    setPaymentFilter(payload.payment_method || "all");
+    setStatusFilter(payload.status || "all");
+    setCreatedByFilter(payload.created_by || "all");
+    if (payload.analytics_month) setAnalyticsMonth(payload.analytics_month);
+    setSort(
+      ["-expense_date", "-amount", "title"].includes(payload.sort || "")
+        ? (payload.sort as ExpenseSort)
+        : "-expense_date",
+    );
+    const range = ["all", "thisMonth", "lastMonth", "thisYear", "custom"].includes(payload.range || "")
+      ? (payload.range as ExpenseQuickRange)
+      : "custom";
+    if (range !== "custom") {
+      // Presets are relative to today at apply time, never frozen dates.
+      onQuickRange(range);
+    } else {
+      setDateFrom(payload.date_from || "");
+      setDateTo(payload.date_to || "");
+      setQuickRange("custom");
+    }
+    setSelectedExpenseIds([]);
+    setCurrentPage(1);
+  }, [onQuickRange, setAnalyticsMonth]);
 
   /** Learns the categories the API knows about (raw value -> canonical label). */
   const mergeCategories = useCallback((slices: unknown) => {
@@ -264,6 +313,7 @@ export function useExpensesData(isOwner: boolean) {
       setLoading(false);
       setLoadError(true);
       setExpenses([]);
+      setSelectedExpenseIds([]);
       setSummary(null);
       setTotalCount(0);
       return;
@@ -296,6 +346,7 @@ export function useExpensesData(isOwner: boolean) {
       const data = listRes.data;
       const items: ExpenseRecord[] = Array.isArray(data) ? data : data.items || data.data || [];
       setExpenses(items);
+      setSelectedExpenseIds([]);
 
       // Phase 2: prefer X-Total-Count header (set by /expenses endpoint)
       const headers = (listRes as { headers?: Record<string, unknown> }).headers ?? {};
@@ -322,6 +373,7 @@ export function useExpensesData(isOwner: boolean) {
     } catch (_err) {
       if (requestId !== fetchRequestIdRef.current) return;
       setExpenses([]);
+      setSelectedExpenseIds([]);
       setTotalCount(0);
       setSummary(null);
       toast.error(t("expenses.loadFailed"));
@@ -416,11 +468,25 @@ export function useExpensesData(isOwner: boolean) {
   useEffect(() => { void fetchEditRequests(); void fetchLockedMonths(); }, [fetchEditRequests, fetchLockedMonths]);
 
   const handleSubmit = useCallback(async () => {
-    if (!formData.title?.trim() || !formData.amount || !formData.category) { toast.error(t("expenses.completeBasicData")); return; }
+    // Phase 2 inline field errors: collect all field problems at once
+    // and render them under their fields (focus stays usable) instead
+    // of one toast per rule. Server errors still toast below.
+    const errors: typeof formErrors = {};
+    if (!formData.title?.trim()) errors.title = t("expenses.titleRequired");
     const parsedAmount = Number(formData.amount);
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) { toast.error(t("expenses.invalidAmount")); return; }
-    if (["إيجار", "مشتريات"].includes(formData.category) && !formData.recipient_name?.trim()) { toast.error(t("expenses.recipientRequired")); return; }
-    if (isEditing && editReason.trim().length < 3) { toast.error(t("expenses.editReasonRequired")); return; }
+    if (!formData.amount || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      errors.amount = t("expenses.invalidAmount");
+    }
+    if (["إيجار", "مشتريات"].includes(formData.category) && !formData.recipient_name?.trim()) {
+      errors.recipient_name = t("expenses.recipientRequired");
+    }
+    if (isEditing && editReason.trim().length < 3) {
+      errors.editReason = t("expenses.editReasonRequired");
+    }
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
+    }
     try {
       setIsSubmitting(true);
       const payload: Record<string, unknown> = {
@@ -503,6 +569,54 @@ export function useExpensesData(isOwner: boolean) {
       const apiErr = _err as { response?: { data?: { detail?: unknown } } };
       const msg = apiErr?.response?.data?.detail;
       toast.error(typeof msg === "string" ? msg : t("expenses.rejectFailed"));
+    }
+  }, [fetchData, t]);
+
+  const toggleExpenseSelection = useCallback((id: number | string, checked: boolean) => {
+    const key = String(id);
+    setSelectedExpenseIds((previous) => {
+      if (checked) return previous.includes(key) ? previous : [...previous, key];
+      return previous.filter((item) => item !== key);
+    });
+  }, []);
+
+  const clearExpenseSelection = useCallback(() => setSelectedExpenseIds([]), []);
+
+  const bulkDecideExpenses = useCallback(async (
+    action: "approve" | "reject",
+    ids: Array<number | string>,
+  ): Promise<ExpenseBulkDecisionResult | null> => {
+    const numericIds = Array.from(
+      new Set(ids.map((id) => Number(id)).filter((id) => Number.isFinite(id))),
+    );
+    if (numericIds.length === 0) return null;
+    setBulkBusy(true);
+    try {
+      const res = await api.post("/expenses/bulk-decision", { action, ids: numericIds });
+      const result = (res.data || null) as ExpenseBulkDecisionResult | null;
+      const decided = Number(result?.decided_count ?? result?.decided_ids?.length ?? 0);
+      const skipped = Number(result?.skipped?.length ?? 0);
+      if (skipped === 0) {
+        toast.success(
+          t(action === "approve" ? "expenses.bulkApproveSuccess" : "expenses.bulkRejectSuccess", {
+            count: decided,
+          }),
+        );
+      } else {
+        toast(t("expenses.bulkPartial", { decided, skipped }), { icon: "⚠️" });
+      }
+      await fetchData();
+      return result;
+    } catch (err) {
+      toast.error(
+        getApiErrorMessage(
+          err,
+          t(action === "approve" ? "expenses.bulkApproveFailed" : "expenses.bulkRejectFailed"),
+        ),
+      );
+      return null;
+    } finally {
+      setBulkBusy(false);
     }
   }, [fetchData, t]);
 
@@ -621,16 +735,29 @@ export function useExpensesData(isOwner: boolean) {
   const todayKey = salonToday();
   const datesAreDefault = dateFrom === monthStartOf(todayKey) && dateTo === todayKey;
   const hasActiveFilters = categoryFilter !== "all" || paymentFilter !== "all" || statusFilter !== "all" || createdByFilter !== "all" || !!debouncedSearch || !datesAreDefault;
+  const savedViewPayload: ExpenseSavedViewPayload = {
+    q: searchTerm,
+    category: categoryFilter,
+    payment_method: paymentFilter,
+    status: statusFilter,
+    created_by: createdByFilter,
+    date_from: dateFrom,
+    date_to: dateTo,
+    range: quickRange,
+    sort,
+    analytics_month: analyticsMonth,
+  };
 
   return {
     expenses, summary, loading, loadError, currentPage, setCurrentPage, totalCount, totalPages, expenseRows, categoryData, paymentData, pageTotal, filteredTotal, pendingTotal, pendingCount, hasActiveFilters,
     categoryCatalog, creators, createdByFilter, setCreatedByFilter, dateRangeInvalid,
     periodAnalytics, analyticsLoading, analyticsMonth, setAnalyticsMonth,
     isModalOpen, setIsModalOpen, isEditing, isSubmitting, uploading, viewItem, isViewOpen, setIsViewOpen,
-    searchTerm, setSearchTerm, categoryFilter, setCategoryFilter, dateFrom, setDateFrom, dateTo, setDateTo, paymentFilter, setPaymentFilter, statusFilter, setStatusFilter, sort, setSort, quickRange, onQuickRange, clearAllFilters,
-    formData, setFormData, invoiceInputRef, fetchData, handleSubmit, handleEdit, handleView, handleApprove, handleReject, handleInvoiceUpload, resetForm, exportToCSV, printStatement,
+    searchTerm, setSearchTerm, categoryFilter, setCategoryFilter, dateFrom, setDateFrom, dateTo, setDateTo, paymentFilter, setPaymentFilter, statusFilter, setStatusFilter, sort, setSort, quickRange, onQuickRange, clearAllFilters, applySavedView, savedViewPayload,
+    selectedExpenseIds, setSelectedExpenseIds, toggleExpenseSelection, clearExpenseSelection, bulkBusy, bulkDecideExpenses,
+    formData, setFormData, formErrors, invoiceInputRef, fetchData, handleSubmit, handleEdit, handleView, handleApprove, handleReject, handleInvoiceUpload, resetForm, exportToCSV, printStatement,
     exportColumns, fetchExportColumns,
-    editReason, setEditReason,
+    editReason, setEditReason: setEditReasonWithClear,
     editRequests, lockedMonths, reviewBusy,
     fetchEditRequests, fetchLockedMonths, decideEditRequest, approveMonth, reopenMonth,
   };

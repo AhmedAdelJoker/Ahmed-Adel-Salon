@@ -12,14 +12,14 @@ import { cn } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
 import { DATE_FILTERS, TAB_CATEGORIES, TODAY } from "@/features/bookings";
 
-/** Tab IDs are Arabic domain tokens (persisted state); labels resolve via i18n. */
+/** Tab IDs are stable English keys; labels resolve via i18n. */
 const TAB_LABEL_KEYS: Record<string, string> = {
-  "الكل": "tabs.all",
-  "بانتظار الخدمة": "tabs.waiting",
-  "عند الاستقبال": "tabs.atReception",
-  "أونلاين": "tabs.online",
-  "الأرشيف": "tabs.archive",
-  "الملغاة": "tabs.cancelled",
+  all: "tabs.all",
+  waiting: "tabs.waiting",
+  at_reception: "tabs.atReception",
+  online: "tabs.online",
+  archive: "tabs.archive",
+  cancelled: "tabs.cancelled",
 };
 
 export default function BookingsToolbar({

@@ -29,7 +29,7 @@ export function useBookingsBoard() {
   const [dateFilter, setDateFilter] = useState("today");
   const [startDate, setStartDate] = useState(TODAY);
   const [endDate, setEndDate] = useState(TODAY);
-  const [activeTab, setActiveTab] = useState("الكل");
+  const [activeTab, setActiveTab] = useState("all");
   const [searchParams] = useSearchParams();
   const [quickFilter, setQuickFilter] = useState(
     () => searchParams.get("quickFilter") ?? "all",

@@ -21,6 +21,8 @@ export { ExpensesPageHeader } from "./components/ExpensesPageHeader";
 export { ExpenseLedger } from "./components/ExpensesLedger";
 export { ExpenseApprovalsPanel } from "./components/ExpenseApprovalsPanel";
 export { ExpenseExportDialog } from "./components/ExpenseExportDialog";
+export { ExpenseBudgetsPanel } from "./components/ExpenseBudgetsPanel";
+export { ExpenseSavedViewsMenu } from "./components/ExpenseSavedViewsMenu";
 export type { ExpenseExportFormat } from "./components/ExpenseExportDialog";
 export {
   formatExpenseDay,
@@ -28,3 +30,4 @@ export {
   printExpenseVoucher,
 } from "./print";
 export { ArchiveMonthGrid } from "./components/ArchiveMonthGrid";
+export { RecurringExpensesPanel } from "./components/RecurringExpensesPanel";
