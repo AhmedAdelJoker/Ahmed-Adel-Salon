@@ -255,6 +255,181 @@ def test_rolled_back_money_write_keeps_cache(db_session):
 
 
 # ---------------------------------------------------------------------------
+# Payroll statutory engine (owner-configured) + second-approver maker-checker.
+# ---------------------------------------------------------------------------
+
+def test_statutory_defaults_are_egyptian_2026_values():
+    from app.services.financial_policy import sanitize_financial_rules
+
+    defaults = sanitize_financial_rules({})
+    # Law 7/2024 brackets (PwC Egypt individual, reviewed Aug 2026).
+    assert [b["rate"] for b in defaults["incomeTaxBrackets"]] == [
+        0,
+        10,
+        15,
+        20,
+        22.5,
+        25,
+        27.5,
+    ]
+    assert defaults["incomeTaxBrackets"][0]["upTo"] == 40000
+    assert defaults["incomeTaxBrackets"][-1]["upTo"] is None
+    assert defaults["incomeTaxAnnualExemption"] == 20000
+    assert defaults["socialInsuranceEmployeeRate"] == 11
+    assert defaults["socialInsuranceMonthlyCap"] == 16700
+    assert defaults["socialInsuranceMonthlyMin"] == 2700
+    # Engine stays OFF until the owner enables it after accountant review.
+    assert defaults["payrollTaxEnabled"] is False
+
+
+def test_payroll_tax_engine_applies_configured_brackets(db_session):
+    from app.services.financial_policy import save_financial_policy
+    from app.services.payroll_service import calculate_expected_net_salary
+
+    employee = _seed_employee(db_session, "Taxed Barber")
+    employee.base_salary = Decimal("20000")
+    db_session.commit()
+
+    # Disabled by default: no statutory deduction is invented.
+    calc = calculate_expected_net_salary(db_session, employee.id, 11, 2026)
+    assert calc["social_insurance_amount"] == Decimal("0.00")
+    assert calc["income_tax_amount"] == Decimal("0.00")
+    assert calc["net_salary"] == Decimal("20000.00")
+
+    save_financial_policy(
+        db_session,
+        {
+            "payrollTaxEnabled": True,
+            "socialInsuranceEmployeeRate": 10,
+            "socialInsuranceMonthlyCap": 0,
+            "socialInsuranceMonthlyMin": 0,
+            "incomeTaxAnnualExemption": 0,
+            "incomeTaxBrackets": [
+                {"upTo": 120000, "rate": 0},
+                {"upTo": None, "rate": 10},
+            ],
+        },
+    )
+    db_session.commit()
+
+    calc = calculate_expected_net_salary(db_session, employee.id, 11, 2026)
+    # Social: 10% of 20,000 = 2,000. Annual taxable (20,000-2,000)*12 =
+    # 216,000 → tax 0% on first 120k + 10% on 96k = 9,600/yr = 800/mo.
+    assert calc["social_insurance_amount"] == Decimal("2000.00")
+    assert calc["income_tax_amount"] == Decimal("800.00")
+    assert calc["net_salary"] == Decimal("17200.00")
+
+
+def test_second_approver_required_for_sensitive_rule_changes(client, db_session):
+    make_user(db_session, username="maker-owner", role="owner")
+    make_user(db_session, username="checker-owner", role="owner")
+    maker = auth_headers(client, username="maker-owner")
+
+    version = client.get("/api/v1/financial-rules", headers=maker).json()["version"]
+    enabled = client.put(
+        "/api/v1/financial-rules",
+        json={"requireSecondApproverForSensitiveRules": True, "expectedVersion": version},
+        headers=maker,
+    )
+    assert enabled.status_code == 200, enabled.text
+    version = enabled.json()["version"]
+
+    blocked = client.put(
+        "/api/v1/financial-rules",
+        json={"taxRate": 14, "expectedVersion": version},
+        headers=maker,
+    )
+    assert blocked.status_code == 403, blocked.text
+    assert blocked.json()["detail"] == "SECOND_APPROVER_REQUIRED"
+
+    wrong_password = client.put(
+        "/api/v1/financial-rules",
+        json={
+            "taxRate": 14,
+            "expectedVersion": version,
+            "approverUsername": "checker-owner",
+            "approverPassword": "wrong-password",
+        },
+        headers=maker,
+    )
+    assert wrong_password.status_code == 403, wrong_password.text
+
+    self_approved = client.put(
+        "/api/v1/financial-rules",
+        json={
+            "taxRate": 14,
+            "expectedVersion": version,
+            "approverUsername": "maker-owner",
+            "approverPassword": "Cashier123",
+        },
+        headers=maker,
+    )
+    assert self_approved.status_code == 403, self_approved.text
+
+    approved = client.put(
+        "/api/v1/financial-rules",
+        json={
+            "taxRate": 14,
+            "expectedVersion": version,
+            "approverUsername": "checker-owner",
+            "approverPassword": "Cashier123",
+        },
+        headers=maker,
+    )
+    assert approved.status_code == 200, approved.text
+    assert float(approved.json()["taxRate"]) == 14.0
+
+
+# ---------------------------------------------------------------------------
+# Employee self-service payslips: /payroll/mine + own-PDF access only.
+# ---------------------------------------------------------------------------
+
+def test_my_payslips_and_own_pdf_only(client, db_session):
+    from app.models.payroll_record import PayrollRecord
+
+    barber_user = make_user(db_session, username="self-barber", role="barber")
+    headers = auth_headers(client, username="self-barber")
+    mine = _seed_employee(db_session, "Self Barber")
+    mine.user_id = barber_user.id
+    other = _seed_employee(db_session, "Other Barber")
+    db_session.commit()
+
+    def _paid(employee, month, net):
+        record = PayrollRecord(
+            employee_id=employee.id,
+            employee_name_snapshot=employee.full_name,
+            period_month=month,
+            period_year=2026,
+            base_salary=Decimal(net),
+            net_salary=Decimal(net),
+            payment_method="cash",
+            status="paid",
+        )
+        db_session.add(record)
+        db_session.commit()
+        db_session.refresh(record)
+        return record
+
+    own = _paid(mine, 11, "1500")
+    _paid(mine, 10, "1400")
+    theirs = _paid(other, 11, "9999")
+
+    listed = client.get("/api/v1/payroll/mine", headers=headers)
+    assert listed.status_code == 200, listed.text
+    ids = [row["id"] for row in listed.json()]
+    assert ids == [own.id, ids[1]]  # newest period first
+    assert theirs.id not in ids
+    assert len(ids) == 2
+
+    own_pdf = client.get(f"/api/v1/exports/payroll/{own.id}/pdf", headers=headers)
+    assert own_pdf.status_code == 200, own_pdf.text
+    assert own_pdf.content.startswith(b"%PDF")
+
+    others_pdf = client.get(f"/api/v1/exports/payroll/{theirs.id}/pdf", headers=headers)
+    assert others_pdf.status_code == 403, others_pdf.text
+
+
+# ---------------------------------------------------------------------------
 # Legacy activity rows: a text entity_id must not 500 the audit listing.
 # ---------------------------------------------------------------------------
 
@@ -499,6 +674,178 @@ def test_data_quality_counts_known_issues(client, db_session):
     assert checks["stale_drafts"] >= 1
     assert checks["stale_open_shifts"] == 1
     assert resp.json()["total_issues"] >= 3
+
+
+# ---------------------------------------------------------------------------
+# Demand heatmap + retention cohorts (read-only analytics).
+# ---------------------------------------------------------------------------
+
+def test_demand_heatmap_buckets_by_salon_weekday_hour(client, db_session):
+    headers = _owner_headers(client, db_session)
+    customer = _seed_customer(db_session, phone="01009990041")
+    # Wed 2026-11-11 15:00 UTC = 17:00 Cairo (UTC+2 in November).
+    _rollup_invoice(db_session, customer.customer_id, "INV-HEAT-1", 100, day=11)
+    # Move the seeded invoice to 15:00 UTC for an unambiguous local hour.
+    invoice = db_session.query(Invoice).filter(Invoice.invoice_no == "INV-HEAT-1").first()
+    invoice.created_at = datetime(2026, 11, 11, 15)
+    db_session.commit()
+
+    resp = client.get(
+        "/api/v1/reports/demand-heatmap?from_date=2026-11-09&to_date=2026-11-15",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    matrix = resp.json()["invoices"]
+    assert len(matrix) == 7 and len(matrix[0]) == 24
+    assert matrix[2][17] == 1  # Wednesday (Mon=0), 17:00 salon time
+    assert sum(sum(row) for row in matrix) == 1
+
+
+def test_customer_cohorts_retention(client, db_session):
+    headers = _owner_headers(client, db_session)
+    cust_a = _seed_customer(db_session, phone="01009990051")
+    cust_b = _seed_customer(db_session, phone="01009990052")
+    for customer_id, no, month in (
+        (cust_a.customer_id, "INV-COH-A1", 9),
+        (cust_a.customer_id, "INV-COH-A2", 11),
+        (cust_b.customer_id, "INV-COH-B1", 9),
+    ):
+        invoice = Invoice(
+            invoice_no=no,
+            customer_id=customer_id,
+            payment_method="cash",
+            subtotal_amount=Decimal("100"),
+            total_amount=Decimal("100"),
+            created_at=datetime(2026, month, 15, 12),
+        )
+        db_session.add(invoice)
+    db_session.commit()
+
+    resp = client.get("/api/v1/reports/customer-cohorts", headers=headers)
+    assert resp.status_code == 200, resp.text
+    cohorts = {c["cohort"]: c for c in resp.json()["cohorts"]}
+    sept = cohorts["2026-09"]
+    assert sept["size"] == 2
+    assert sept["retention"][0] == 100.0
+    assert sept["retention"][2] == 50.0  # only A returned in November
+
+
+# ---------------------------------------------------------------------------
+# WhatsApp payslip delivery.
+# ---------------------------------------------------------------------------
+
+def test_send_payslip_whatsapp(client, db_session, monkeypatch):
+    from app.models.payroll_record import PayrollRecord
+
+    headers = _owner_headers(client, db_session)
+    employee = _seed_employee(db_session, "Whats Worker")
+    employee.phone_primary = "01012345678"
+    db_session.commit()
+    record = PayrollRecord(
+        employee_id=employee.id,
+        employee_name_snapshot=employee.full_name,
+        period_month=11,
+        period_year=2026,
+        base_salary=Decimal("1500"),
+        net_salary=Decimal("1500"),
+        payment_method="cash",
+        status="paid",
+    )
+    db_session.add(record)
+    db_session.commit()
+    db_session.refresh(record)
+
+    sent = {}
+
+    def _fake_upload(db, *, to_phone, pdf_path, filename, caption=None, **kwargs):
+        sent.update(to_phone=to_phone, filename=filename, caption=caption)
+        return {"status": "sent"}
+
+    monkeypatch.setattr(
+        "app.services.meta_whatsapp_service.upload_and_send_pdf", _fake_upload
+    )
+
+    resp = client.post(f"/api/v1/payroll/{record.id}/send-whatsapp", headers=headers)
+    assert resp.status_code == 200, resp.text
+    assert sent["to_phone"] == "01012345678"
+    assert sent["filename"].endswith(".pdf")
+
+
+def test_send_payslip_whatsapp_requires_phone(client, db_session):
+    from app.models.payroll_record import PayrollRecord
+
+    headers = _owner_headers(client, db_session)
+    employee = _seed_employee(db_session, "No Phone Worker")
+    employee.phone_primary = ""
+    db_session.commit()
+    record = PayrollRecord(
+        employee_id=employee.id,
+        employee_name_snapshot=employee.full_name,
+        period_month=11,
+        period_year=2026,
+        base_salary=Decimal("900"),
+        net_salary=Decimal("900"),
+        status="paid",
+    )
+    db_session.add(record)
+    db_session.commit()
+    db_session.refresh(record)
+
+    resp = client.post(f"/api/v1/payroll/{record.id}/send-whatsapp", headers=headers)
+    assert resp.status_code == 400, resp.text
+
+
+# ---------------------------------------------------------------------------
+# Service charge on manual invoices.
+# ---------------------------------------------------------------------------
+
+def test_service_charge_applied_and_taxable_flag(client, db_session):
+    from app.services.financial_policy import save_financial_policy
+    from tests.test_dashboard import _seed_customer as _seed_cust
+    from tests.test_invoice_create import _item, _seed_barber, _seed_service
+
+    make_user(db_session, username="charge-owner", role="owner")
+    headers = auth_headers(client, username="charge-owner")
+    customer = _seed_cust(db_session, phone="01009990061")
+    service = _seed_service(db_session)
+    barber = _seed_barber(db_session)
+
+    def _create(no):
+        return client.post(
+            "/api/v1/invoices/manual",
+            json={
+                "customer_id": customer.customer_id,
+                "payment_method": "cash",
+                "items": [_item(service.id, barber.id)],
+            },
+            headers=headers,
+        )
+
+    def _put_policy(payload):
+        version = client.get("/api/v1/financial-rules", headers=headers).json()["version"]
+        saved = client.put(
+            "/api/v1/financial-rules",
+            json={**payload, "expectedVersion": version},
+            headers=headers,
+        )
+        assert saved.status_code == 200, saved.text
+
+    # 10% charge, not itself VAT-taxed, VAT 0% → 200 + 20.
+    _put_policy({"serviceChargeRate": 10, "serviceChargeTaxable": False, "taxRate": 0})
+    resp = _create("INV-CHG-1")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert float(body["service_charge_amount"]) == 20.0
+    assert float(body["total_amount"]) == 220.0
+
+    # Taxable charge: VAT 10% applies to (200 + 20) → 22; total 242.
+    _put_policy({"serviceChargeRate": 10, "serviceChargeTaxable": True, "taxRate": 10})
+    resp = _create("INV-CHG-2")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert float(body["service_charge_amount"]) == 20.0
+    assert float(body["tax_amount"]) == 22.0
+    assert float(body["total_amount"]) == 242.0
 
 
 # ---------------------------------------------------------------------------

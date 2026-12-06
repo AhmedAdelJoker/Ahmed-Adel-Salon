@@ -107,6 +107,7 @@ export function CashflowChart({
   expensesLabel,
   previousLabel,
   ariaLabel,
+  onDayClick,
 }: {
   current: CashDay[];
   previous: CashDay[];
@@ -117,6 +118,8 @@ export function CashflowChart({
   expensesLabel?: string;
   previousLabel?: string;
   ariaLabel?: string;
+  /** Clicking a day drills into that single day. */
+  onDayClick?: (date: string) => void;
 }) {
   const { t } = useTranslation("owner");
   const incomeName = incomeLabel ?? t("opRep.cashflow.income");
@@ -148,9 +151,29 @@ export function CashflowChart({
 
   return (
     <div>
-      <div role="img" aria-label={description} className="h-[360px] w-full" dir="ltr">
+      <div
+        role="img"
+        aria-label={description}
+        className={`h-[360px] w-full ${onDayClick ? "cursor-pointer" : ""}`}
+        dir="ltr"
+      >
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 8, right: 8, left: 12, bottom: 0 }}>
+          <AreaChart
+            data={data}
+            margin={{ top: 8, right: 8, left: 12, bottom: 0 }}
+            onClick={
+              onDayClick
+                ? (_state, event) => {
+                    const payload = (
+                      event as unknown as {
+                        activePayload?: Array<{ payload?: { date?: string } }>;
+                      }
+                    )?.activePayload?.[0]?.payload;
+                    if (payload?.date) onDayClick(payload.date);
+                  }
+                : undefined
+            }
+          >
             <defs>
               <linearGradient id="opIncomeFill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="var(--chart-3)" stopOpacity={0.3} />
@@ -251,6 +274,7 @@ export function MixDonut({
   unavailable,
   otherLabel,
   ariaLabel,
+  onSliceClick,
 }: {
   items: NamedAmount[];
   total: number;
@@ -259,6 +283,8 @@ export function MixDonut({
   unavailable?: boolean;
   otherLabel?: string;
   ariaLabel?: string;
+  /** Clicking a slice drills into its ledger. */
+  onSliceClick?: (item: NamedAmount) => void;
 }) {
   const { t } = useTranslation("owner");
 
@@ -300,6 +326,15 @@ export function MixDonut({
                 dataKey="value"
                 nameKey="label"
                 strokeWidth={0}
+                cursor={onSliceClick ? "pointer" : undefined}
+                onClick={
+                  onSliceClick
+                    ? (_data, index) => {
+                        const item = chartItems[index];
+                        if (item) onSliceClick(item);
+                      }
+                    : undefined
+                }
               >
                 {chartItems.map((item, index) => (
                   <Cell key={item.key} fill={CHART_COLORS[index % CHART_COLORS.length]} />

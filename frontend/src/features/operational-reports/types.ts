@@ -33,6 +33,8 @@ export interface OpSummaryMetric {
   definition: string;
   series?: number[];
   hint?: string;
+  /** Drill-down target tab when the tile is clicked. */
+  tab?: OpTabId;
 }
 
 /** A cashbox movement, normalised for the ledger. */

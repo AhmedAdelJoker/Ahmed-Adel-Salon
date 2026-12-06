@@ -9,10 +9,12 @@ export function OpSummaryBar({
   title,
   subtitle,
   metrics,
+  onMetricClick,
 }: {
   title: string;
   subtitle?: string;
   metrics: OpSummaryMetric[];
+  onMetricClick?: (metric: OpSummaryMetric) => void;
 }) {
   return (
     <section className="relative overflow-hidden rounded-3xl border border-white/20 bg-raised/90 shadow-premium backdrop-blur-sm" aria-labelledby="oprep-summary-title">
@@ -36,6 +38,7 @@ export function OpSummaryBar({
             accent={metric.accent}
             series={metric.series}
             size="lg"
+            onClick={metric.tab && onMetricClick ? () => onMetricClick(metric) : undefined}
           />
         ))}
       </div>

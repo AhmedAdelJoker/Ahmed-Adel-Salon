@@ -267,6 +267,58 @@ def scheduled_expiry_reminders():
             db.close()
 
 
+def scheduled_daily_rollup_refresh():
+    """Refresh yesterday's and today's ledger rollups.
+
+    Past days are immutable once stored (and recomputed on demand when
+    missing), so the hourly pass only needs to finalize yesterday after
+    close and keep today's snapshot warm for the rollup endpoint.
+    """
+    with job_lock("daily_rollup_refresh", ttl_seconds=600) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from datetime import timedelta
+
+            from app.core.clock import salon_now
+            from app.services.daily_rollup import refresh_daily_rollup
+
+            today = salon_now().date()
+            for day in (today - timedelta(days=1), today):
+                refresh_daily_rollup(db, day)
+            logger.info("[Scheduler] Daily rollups refreshed through %s", today)
+        except Exception:
+            logger.exception("[Scheduler] Daily rollup refresh failed")
+        finally:
+            db.close()
+
+
+def scheduled_recurring_expenses():
+    """Materialise due recurring-expense templates (Phase 3).
+
+    Generation is idempotent per due date (reference link + last
+    generated date), so overlapping runs — scheduler, manual trigger,
+    a second worker — converge on one expense per occurrence.
+    """
+    with job_lock("recurring_expenses", ttl_seconds=600) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from app.services.expense_recurring import generate_due_expenses
+
+            created = generate_due_expenses(db)
+            db.commit()
+            if created:
+                logger.info("[Scheduler] Generated %d recurring expense(s).", len(created))
+        except Exception:
+            db.rollback()
+            logger.exception("[Scheduler] Recurring expense generation failed")
+        finally:
+            db.close()
+
+
 def _register_jobs() -> None:
     """Declares the schedule. Split from `start_scheduler` so the job table can
     be inspected in tests without starting a thread pool."""
@@ -318,6 +370,26 @@ def _register_jobs() -> None:
         coalesce=True,
         misfire_grace_time=600,
         id="expiry_reminders",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        scheduled_recurring_expenses,
+        "interval",
+        hours=24,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+        id="recurring_expenses",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        scheduled_daily_rollup_refresh,
+        "interval",
+        hours=1,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+        id="daily_rollup_refresh",
         replace_existing=True,
     )
     # Send WhatsApp appointment reminders every 15 minutes.

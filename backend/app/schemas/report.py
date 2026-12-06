@@ -1,17 +1,27 @@
-from pydantic import BaseModel, Field
+from decimal import Decimal
+
+from pydantic import BaseModel, Field, field_serializer
 from typing import Optional
+
+
+class _DecimalAsFloatModel(BaseModel):
+    """Money is Decimal inside; JSON carries plain numbers (never strings)."""
+
+    @field_serializer("*", when_used="json")
+    def _serialize_decimal(self, value):
+        return float(value) if isinstance(value, Decimal) else value
 from datetime import date
 
 
-class EmployeePerformanceItem(BaseModel):
+class EmployeePerformanceItem(_DecimalAsFloatModel):
     employee_id: int
     employee_name: str
     job_title: Optional[str] = None
-    sales: float = Field(ge=0, description="إجمالي المبيعات")
-    commission: float = Field(ge=0, description="إجمالي العمولة")
+    sales: Decimal = Field(ge=0, description="إجمالي المبيعات")
+    commission: Decimal = Field(ge=0, description="إجمالي العمولة")
     service_count: int = Field(ge=0, description="عدد الخدمات")
     invoice_count: int = Field(ge=0, description="عدد الفواتير")
-    avg_ticket: float = Field(ge=0, description="متوسط الفاتورة")
+    avg_ticket: Decimal = Field(ge=0, description="متوسط الفاتورة")
     top_service_name: Optional[str] = None
     commission_rate: Optional[float] = None
 
@@ -24,38 +34,38 @@ class EmployeePerformanceResponse(BaseModel):
     summary: "EmployeePerformanceSummary"
 
 
-class EmployeePerformanceSummary(BaseModel):
-    total_sales: float = Field(ge=0)
-    total_commission: float = Field(ge=0)
+class EmployeePerformanceSummary(_DecimalAsFloatModel):
+    total_sales: Decimal = Field(ge=0)
+    total_commission: Decimal = Field(ge=0)
     total_services: int = Field(ge=0)
     total_invoices: int = Field(ge=0)
     employee_count: int = Field(ge=0)
-    avg_sales_per_employee: float = Field(ge=0)
+    avg_sales_per_employee: Decimal = Field(ge=0)
 
 
-class TopBarberRead(BaseModel):
+class TopBarberRead(_DecimalAsFloatModel):
     barber_id: int | None = None
     barber_name: str
     sessions_count: int = 0
-    total_revenue: float = 0
+    total_revenue: Decimal = Decimal("0")
 
 
-class TopServiceRead(BaseModel):
+class TopServiceRead(_DecimalAsFloatModel):
     service_id: int | None = None
     service_name: str
     sessions_count: int = 0
-    total_revenue: float = 0
+    total_revenue: Decimal = Decimal("0")
 
 
-class PaymentMethodBreakdownRead(BaseModel):
+class PaymentMethodBreakdownRead(_DecimalAsFloatModel):
     payment_method: str
-    total_amount: float = 0
+    total_amount: Decimal = Decimal("0")
 
 
-class ReportOverviewRead(BaseModel):
-    total_revenue: float = 0
+class ReportOverviewRead(_DecimalAsFloatModel):
+    total_revenue: Decimal = Decimal("0")
     total_invoices: int = 0
-    average_invoice: float = 0
+    average_invoice: Decimal = Decimal("0")
     done_sessions: int = 0
 
     top_barbers: list[TopBarberRead] = []

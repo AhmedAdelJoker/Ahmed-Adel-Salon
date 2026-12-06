@@ -223,7 +223,12 @@ class PosTestClient(TestClient):
     """
 
     def request(self, method, url, **kwargs):
-        if str(method).upper() == "POST" and str(url).rstrip("/").endswith("/invoices/manual"):
+        url_text = str(url).rstrip("/")
+        is_idempotent_post = str(method).upper() == "POST" and (
+            url_text.endswith("/invoices/manual")
+            or ("/invoices/drafts/" in url_text and url_text.endswith("/finalize"))
+        )
+        if is_idempotent_post:
             headers = dict(kwargs.get("headers") or {})
             skip = headers.pop("X-Test-Skip-Idempotency", None)
             if skip is None and not any(

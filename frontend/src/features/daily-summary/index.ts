@@ -44,7 +44,7 @@ export { ShiftDetailTable } from "./ShiftDetailTable";
 export { ArchiveView } from "./ArchiveView";
 export { ExpenseRow } from "./ExpenseRow";
 export { SummarySkeleton } from "./SummarySkeleton";
-export { printDailySummary } from "./print";
+export { printDailySummary, printDailyArchive } from "./print";
 export {
   buildCashSettlementCsv,
   buildSettlementSearchIndex,

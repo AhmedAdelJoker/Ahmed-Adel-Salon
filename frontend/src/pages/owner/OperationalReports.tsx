@@ -1,6 +1,7 @@
-import { lazy, Suspense, useCallback, useMemo } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
+  AlertTriangle,
   BarChart3,
   Calendar,
   Clock,
@@ -19,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 
 import exportService from "@/services/exportService";
+import api from "@/services/api";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +55,154 @@ import {
   type OpTabId,
   type ReportsViewPayload,
 } from "@/features/operational-reports";
+
+type DataQualityCheck = { key: string; count: number; severity: string };
+type DataQuality = { checks: DataQualityCheck[]; total_issues: number };
+
+/**
+ * Data-hygiene strip: renders only when the server reports issues, and
+ * fails silently (a broken diagnostics call must never break the report
+ * itself). Counts come from GET /reports/data-quality.
+ */
+function DataQualityStrip() {
+  const { t } = useTranslation("owner");
+  const [data, setData] = useState<DataQuality | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .get("/reports/data-quality")
+      .then((res) => {
+        if (alive) setData(res.data as DataQuality);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (!data || !data.total_issues) return null;
+  const active = data.checks.filter((check) => check.count > 0);
+  if (!active.length) return null;
+
+  return (
+    <section
+      aria-label={t("opRep.dq.title")}
+      className="rounded-2xl border border-warning-line bg-warning-bg px-4 py-3"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <AlertTriangle size={15} className="text-warning-content" aria-hidden="true" />
+        <h2 className="text-sm font-bold text-warning-content">{t("opRep.dq.title")}</h2>
+        <Badge variant="outline" size="sm" className="border-warning-line bg-raised text-[10px] tabular-nums text-warning-content">
+          {t("opRep.dq.total", { count: data.total_issues })}
+        </Badge>
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-1.5">
+        {active.map((check) => (
+          <li
+            key={check.key}
+            className="inline-flex items-center gap-1.5 rounded-full border border-warning-line bg-raised px-2.5 py-1 text-[11px] font-semibold text-content-secondary"
+          >
+            {t(`opRep.dq.${check.key}`)}
+            <bdi dir="ltr" className="font-black tabular-nums text-content">
+              {check.count}
+            </bdi>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Demand heatmap (weekday × hour) from /reports/demand-heatmap.
+ * Fails silently inside its own panel chrome: a diagnostics widget must
+ * never blank the operations tab.
+ */
+function DemandHeatmapPanel({ from, to, locale }: { from: string; to: string; locale: string }) {
+  const { t } = useTranslation("owner");
+  const [matrix, setMatrix] = useState<number[][] | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .get("/reports/demand-heatmap", { params: { from_date: from, to_date: to } })
+      .then((res) => {
+        if (alive) setMatrix((res.data?.invoices ?? null) as number[][] | null);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [from, to]);
+
+  const max = useMemo(
+    () => (matrix ? Math.max(1, ...matrix.flat()) : 1),
+    [matrix],
+  );
+  const weekdayLabels = useMemo(() => {
+    const formatter = new Intl.DateTimeFormat(locale.startsWith("en") ? "en-GB" : "ar-EG", {
+      weekday: "short",
+    });
+    // 2024-01-01 was a Monday — offsets 0..6 walk Mon..Sun.
+    return Array.from({ length: 7 }, (_, i) =>
+      formatter.format(new Date(2024, 0, 1 + i)),
+    );
+  }, [locale]);
+
+  if (!matrix) return null;
+
+  return (
+    <OpPanel title={t("opRep.heatmap.title")} subtitle={t("opRep.heatmap.hint")} icon={Clock}>
+      <div dir="ltr" className="overflow-x-auto">
+        <div
+          className="grid min-w-[620px] items-center gap-1"
+          style={{ gridTemplateColumns: "3.25rem repeat(24, minmax(0, 1fr))" }}
+          role="img"
+          aria-label={t("opRep.heatmap.title")}
+        >
+          <span aria-hidden="true" />
+          {Array.from({ length: 24 }, (_, hour) => (
+            <span
+              key={hour}
+              className="text-center text-[9px] font-bold tabular-nums text-content-tertiary"
+            >
+              {hour % 3 === 0 ? hour : ""}
+            </span>
+          ))}
+          {matrix.map((row, weekday) => (
+            <Fragment key={weekday}>
+              <span className="truncate text-[10px] font-bold text-content-secondary">
+                {weekdayLabels[weekday]}
+              </span>
+              {row.map((value, hour) => (
+                <span
+                  key={`${weekday}-${hour}`}
+                  title={`${weekdayLabels[weekday]} ${hour}:00 — ${value}`}
+                  className="h-6 rounded-[4px] bg-accent"
+                  style={{ opacity: 0.05 + 0.95 * (value / max) }}
+                />
+              ))}
+            </Fragment>
+          ))}
+        </div>
+      </div>
+      <table className="sr-only">
+        <caption>{t("opRep.heatmap.title")}</caption>
+        <tbody>
+          {matrix.map((row, weekday) => (
+            <tr key={weekday}>
+              <th scope="row">{weekdayLabels[weekday]}</th>
+              {row.map((value, hour) => (
+                <td key={hour}>{value}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </OpPanel>
+  );
+}
 
 /**
  * `/owner/reports` — the modern operational cockpit.
@@ -167,7 +317,6 @@ export default function OperationalReports() {
 
   const locale = i18n.resolvedLanguage || i18n.language || "ar";
   const numberLocale = locale.startsWith("ar") ? "ar-EG-u-nu-latn" : locale;
-  const anyFailure = failures.cash || failures.invoices || failures.appointments;
 
   const lastUpdatedLabel = useMemo(
     () =>
@@ -229,6 +378,7 @@ export default function OperationalReports() {
         accent: "success",
         definition: t("opRep.definitions.cashIn"),
         series: lastDays(cash.timeline, (day) => day.income),
+        tab: "ledger",
       },
       {
         icon: TrendingUp,
@@ -238,6 +388,7 @@ export default function OperationalReports() {
         accent: "accent",
         definition: t("opRep.definitions.cashNet"),
         series: lastDays(cash.timeline, (day) => day.net),
+        tab: "ledger",
       },
       {
         icon: BarChart3,
@@ -247,6 +398,7 @@ export default function OperationalReports() {
         accent: "accent",
         definition: t("opRep.definitions.netSales"),
         series: lastDays(invoices.timeline, (day) => day.revenue),
+        tab: "performance",
       },
       {
         icon: TrendingUp,
@@ -264,6 +416,7 @@ export default function OperationalReports() {
         percent: true,
         accent: "success",
         definition: t("opRep.definitions.completion"),
+        tab: "operations",
       },
     ],
     [
@@ -276,6 +429,14 @@ export default function OperationalReports() {
       accrualSeries,
       t,
     ],
+  );
+
+  const handleDayDrill = useCallback(
+    (date: string) => {
+      setTo(date);
+      setFrom(date);
+    },
+    [setFrom, setTo],
   );
 
   const handlePrint = () => {
@@ -364,7 +525,7 @@ export default function OperationalReports() {
             aria-pressed={view === item.id}
             onClick={() => setView(item.id)}
             className={cn(
-              "flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-black transition-all sm:flex-none",
+              "flex h-11 items-center justify-center gap-2 rounded-2xl px-3 text-[11px] font-black transition-all sm:flex-none sm:px-4 sm:text-sm",
               view === item.id
                 ? "bg-accent text-white shadow-md shadow-accent/20"
                 : "text-content-secondary hover:bg-sunken/70 hover:text-content active:scale-[0.98]",
@@ -384,6 +545,8 @@ export default function OperationalReports() {
 
       {view === "overview" ? (
         <>
+      {/* Print always runs: failed sections render as em dashes on paper
+          (per-section degradation), never a confident zero. */}
       <OpHeader
         rangeLabel={rangeLabel}
         compareLabel={compareLabel}
@@ -397,8 +560,7 @@ export default function OperationalReports() {
         setAutoRefresh={setAutoRefresh}
         refresh={refresh}
         onPrint={handlePrint}
-        canPrint={!anyFailure}
-        disabledHint={t("opRep.sources.printDisabled")}
+        canPrint
         failures={failures}
       >
         <Button
@@ -483,7 +645,16 @@ export default function OperationalReports() {
       )}
 
       <OpOnboarding metrics={metrics} />
-      <OpSummaryBar title={t("opRep.summary.title")} subtitle={t("opRep.summary.subtitle")} metrics={metrics} />
+      <OpSummaryBar
+        title={t("opRep.summary.title")}
+        subtitle={t("opRep.summary.subtitle")}
+        metrics={metrics}
+        onMetricClick={(metric) => {
+          if (metric.tab) setActiveTab(metric.tab);
+        }}
+      />
+
+      <DataQualityStrip />
 
       <div
         className="sticky top-2 z-10 flex flex-wrap items-center gap-1 rounded-2xl border border-line bg-raised/95 p-1.5 shadow-soft print:sticky-none print:bg-raised print:shadow-soft"
@@ -519,6 +690,7 @@ export default function OperationalReports() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <OpKpiCell
               label={t("opRep.stats.income")}
+              onClick={() => setActiveTab("ledger")}
               value={failures.cash ? null : cash.income}
               delta={deltas.income}
               icon={Wallet}
@@ -529,6 +701,7 @@ export default function OperationalReports() {
             />
             <OpKpiCell
               label={t("opRep.stats.netProfit")}
+              onClick={() => setActiveTab("ledger")}
               value={failures.cash ? null : cash.net}
               delta={deltas.net}
               icon={TrendingUp}
@@ -539,6 +712,7 @@ export default function OperationalReports() {
             />
             <OpKpiCell
               label={t("opRep.stats.expenses")}
+              onClick={() => setActiveTab("ledger")}
               value={failures.cash ? null : cash.expenses}
               delta={deltas.expenses}
               icon={Receipt}
@@ -550,6 +724,7 @@ export default function OperationalReports() {
             />
             <OpKpiCell
               label={t("opRep.stats.revenue")}
+              onClick={() => setActiveTab("performance")}
               value={failures.invoices ? null : invoices.revenue}
               delta={deltas.revenue}
               icon={BarChart3}
@@ -559,6 +734,7 @@ export default function OperationalReports() {
             />
             <OpKpiCell
               label={t("opRep.stats.invoices")}
+              onClick={() => setActiveTab("performance")}
               value={failures.invoices ? null : invoices.count}
               delta={deltas.count}
               icon={Receipt}
@@ -566,6 +742,7 @@ export default function OperationalReports() {
             />
             <OpKpiCell
               label={t("opRep.stats.customers")}
+              onClick={() => setActiveTab("performance")}
               value={failures.invoices ? null : invoices.customers}
               delta={deltas.customers}
               icon={Users}
@@ -573,6 +750,7 @@ export default function OperationalReports() {
             />
             <OpKpiCell
               label={t("opRep.stats.services")}
+              onClick={() => setActiveTab("performance")}
               value={failures.invoices ? null : invoices.services}
               delta={deltas.services}
               icon={Scissors}
@@ -580,6 +758,7 @@ export default function OperationalReports() {
             />
             <OpKpiCell
               label={t("opRep.stats.completion")}
+              onClick={() => setActiveTab("operations")}
               value={failures.appointments ? null : appointments.completionPct}
               icon={Clock}
               percent
@@ -622,6 +801,7 @@ export default function OperationalReports() {
                 previous={previousCash.timeline}
                 unavailable={failures.cash}
                 previousUnavailable={previousFailures.cash}
+                onDayClick={handleDayDrill}
               />
             </OpPanel>
 
@@ -632,6 +812,7 @@ export default function OperationalReports() {
               unavailable={failures.cash}
             >
               <MixDonut
+                onSliceClick={() => setActiveTab("ledger")}
                 items={cash.categories.filter((category) => category.value > 0)}
                 total={cash.expenses}
                 centerLabel={t("opRep.expenseChart.total")}
@@ -699,6 +880,7 @@ export default function OperationalReports() {
               unavailable={failures.cash}
             >
               <MixDonut
+                onSliceClick={() => setActiveTab("ledger")}
                 items={cash.methods}
                 total={failures.cash ? 0 : cash.income}
                 centerLabel={t("opRep.methods.total")}
@@ -771,7 +953,12 @@ export default function OperationalReports() {
             icon={Users}
             unavailable={failures.invoices}
           >
-            <StaffPerformanceTable rows={invoices.staffRanking} unavailable={failures.invoices} onExport={exportPerformanceCsv} />
+            <StaffPerformanceTable
+              rows={invoices.staffRanking}
+              unavailable={failures.invoices}
+              onExport={exportPerformanceCsv}
+              onRowClick={() => setView("employees")}
+            />
             <OpTruncationNotice rows={invoices.fetched} total={invoices.total} />
           </OpPanel>
 
@@ -824,6 +1011,8 @@ export default function OperationalReports() {
             <DemandByHour data={appointments.byHour} peakHour={peakHour} unavailable={failures.appointments} />
           </OpPanel>
 
+          <DemandHeatmapPanel from={range.from} to={range.to} locale={locale} />
+
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <OpPanel
               title={t("opRep.revenueTrend.title")}
@@ -849,6 +1038,7 @@ export default function OperationalReports() {
                 unavailable={failures.invoices}
                 previousUnavailable={previousFailures.invoices}
                 showExpenses={false}
+                onDayClick={handleDayDrill}
                 incomeLabel={t("opRep.revenueTrend.series")}
                 previousLabel={t("opRep.revenueTrend.previousSeries")}
                 ariaLabel={t("opRep.charts.revenueAria")}
@@ -937,7 +1127,7 @@ export default function OperationalReports() {
             </div>
           }
         >
-          {view === "employees" ? <EmployeeReportsPage /> : <DailySummaryPage />}
+          {view === "employees" ? <EmployeeReportsPage embedded /> : <DailySummaryPage />}
         </Suspense>
       )}
     </div>

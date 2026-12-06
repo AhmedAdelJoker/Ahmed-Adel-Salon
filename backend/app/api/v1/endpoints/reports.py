@@ -1,13 +1,21 @@
+from datetime import date, timedelta
+from decimal import Decimal
+
 from fastapi import APIRouter, Query, Depends, HTTPException, Request, Response
-from sqlalchemy import and_, case, func, or_
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import get_db, require_roles
-from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive
+from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive, utc_to_salon_naive
 from app.models.business_settings import BusinessSettings
+from app.models.cash_settlement_audit import CashSettlementAudit
+from app.models.cash_transaction import CashTransaction
 from app.models.customer import Customer
 from app.models.employee import Employee
 from app.models.expense import Expense
+from app.models.expense_edit_request import ExpenseEditRequest
+from app.models.month_closure import MonthClosure
+from app.services.expense_governance import OPEN_EDIT_STATUSES, SELF_APPROVAL_LIMIT
 from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
 from app.models.loyalty_ledger import LoyaltyLedgerEntry
@@ -96,6 +104,141 @@ def financial_summary(
         row["label_ar"] = expense_label_ar(row["name"])
     report_cache.set(cache_key, summary, ttl_seconds=60)
     return _respond_cached(request, response, summary)
+
+
+@router.get("/needs-attention")
+def needs_attention(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
+):
+    """Phase 3 "needs action" board: one aggregate over everything that
+    is waiting on a human decision or a missing step, each item with a
+    count, money total where it applies, age of the oldest item, and a
+    deep link to the screen that resolves it. Items with nothing
+    pending are omitted, so an empty list means a clean desk."""
+    today = salon_now().date()
+    items: list[dict] = []
+
+    def _days_since(moment) -> int | None:
+        if moment is None:
+            return None
+        return max(0, (today - utc_to_salon_naive(moment).date()).days)
+
+    def _add(key, count, href, total=None, oldest_days=None, severity="warning", meta=None):
+        if count and int(count) > 0:
+            items.append(
+                {
+                    "key": key,
+                    "count": int(count),
+                    "total": float(total) if total is not None else None,
+                    "oldest_days": oldest_days,
+                    "href": href,
+                    "severity": severity,
+                    **(meta or {}),
+                }
+            )
+
+    # Pending expenses (money waiting for an approver).
+    count, total, oldest = (
+        db.query(
+            func.count(Expense.id),
+            func.coalesce(func.sum(Expense.amount), 0),
+            func.min(Expense.created_at),
+        )
+        .filter(Expense.status == "pending_audit")
+        .one()
+    )
+    _add("pending_expenses", count, "/expenses?status=pending_audit", total, _days_since(oldest))
+
+    # ...of those, the ones at/above the Maker-Checker limit.
+    count, total, oldest = (
+        db.query(
+            func.count(Expense.id),
+            func.coalesce(func.sum(Expense.amount), 0),
+            func.min(Expense.created_at),
+        )
+        .filter(Expense.status == "pending_audit", Expense.amount >= SELF_APPROVAL_LIMIT)
+        .one()
+    )
+    _add("large_pending_expenses", count, "/expenses?status=pending_audit", total, _days_since(oldest), severity="danger")
+
+    # Edit requests still in the manager/owner review chain.
+    count, oldest = (
+        db.query(func.count(ExpenseEditRequest.id), func.min(ExpenseEditRequest.created_at))
+        .filter(ExpenseEditRequest.status.in_(OPEN_EDIT_STATUSES))
+        .one()
+    )
+    _add("edit_requests_pending", count, "/expenses?tab=approvals", oldest_days=_days_since(oldest))
+
+    # Closed shifts whose cash was never counted.
+    count, oldest = (
+        db.query(func.count(PosShift.id), func.min(PosShift.closed_at))
+        .filter(PosShift.status == "closed", PosShift.actual_closing_cash.is_(None))
+        .one()
+    )
+    _add(
+        "unsettled_shifts",
+        count,
+        "/owner/cashbox-settlement",
+        oldest_days=_days_since(oldest),
+        severity="danger" if (_days_since(oldest) or 0) >= 2 else "warning",
+    )
+
+    approved_shift_ids = select(CashSettlementAudit.shift_id).where(
+        CashSettlementAudit.action == "approved"
+    )
+    # Counted but never approved.
+    count, oldest = (
+        db.query(func.count(PosShift.id), func.min(PosShift.closed_at))
+        .filter(
+            PosShift.actual_closing_cash.is_not(None),
+            PosShift.id.notin_(approved_shift_ids),
+        )
+        .one()
+    )
+    _add("unapproved_settlements", count, "/owner/cashbox-settlement", oldest_days=_days_since(oldest))
+
+    # Shortages (counted below expected) still awaiting approval.
+    shortage_q = db.query(
+        func.count(PosShift.id),
+        func.coalesce(func.sum(PosShift.expected_closing_cash - PosShift.actual_closing_cash), 0),
+        func.min(PosShift.closed_at),
+    ).filter(
+        PosShift.actual_closing_cash.is_not(None),
+        PosShift.expected_closing_cash.is_not(None),
+        (PosShift.expected_closing_cash - PosShift.actual_closing_cash) > Decimal("0.01"),
+        PosShift.id.notin_(approved_shift_ids),
+    )
+    count, total, oldest = shortage_q.one()
+    _add("shortage_shifts", count, "/owner/cashbox-settlement", total, _days_since(oldest), severity="danger")
+
+    # Ended months with ledger activity but no signed-off closure.
+    first_tx = db.query(func.min(CashTransaction.transaction_date)).scalar()
+    if first_tx is not None:
+        first_day = utc_to_salon_naive(first_tx).date().replace(day=1)
+        closures = {
+            (int(y), int(m))
+            for y, m in db.query(MonthClosure.year, MonthClosure.month).all()
+        }
+        missing: list[str] = []
+        cursor = first_day
+        while (cursor.year, cursor.month) < (today.year, today.month):
+            if (cursor.year, cursor.month) not in closures:
+                missing.append(f"{cursor.year:04d}-{cursor.month:02d}")
+            cursor = date(
+                cursor.year + (1 if cursor.month == 12 else 0),
+                1 if cursor.month == 12 else cursor.month + 1,
+                1,
+            )
+        _add(
+            "unclosed_months",
+            len(missing),
+            "/owner/cashbox?tab=monthly",
+            meta={"oldest_month": missing[0] if missing else None},
+        )
+
+    items.sort(key=lambda item: 0 if item["severity"] == "danger" else 1)
+    return {"generated_at": salon_now().isoformat(), "items": items}
 
 
 @router.get("/daily-rollup")
@@ -210,6 +353,144 @@ def data_quality(
         {"key": "unpaid_past_payroll", "count": int(unpaid_past_payroll), "severity": "danger"},
     ]
     return {"checks": checks, "total_issues": sum(c["count"] for c in checks)}
+
+
+@router.get("/demand-heatmap")
+def demand_heatmap(
+    from_date: str | None = Query(None, description="بداية النطاق YYYY-MM-DD (يوم المحل)"),
+    to_date: str | None = Query(None, description="نهاية النطاق YYYY-MM-DD (يوم المحل)"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
+):
+    """Demand concentration by salon weekday × hour.
+
+    Counts real invoices (and booked appointments) per (weekday, hour) in
+    salon-local time over the range — the staffing view: which hours of
+    which days actually carry demand. Rows are [Mon..Sun], each row holds
+    24 hourly counts.
+    """
+    from app.core.clock import utc_to_salon_naive
+    from app.models.appointment import Appointment
+    from app.services.daily_rollup import resolve_rollup_range
+
+    del current_user
+    try:
+        from_day, to_day = resolve_rollup_range(from_date, to_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    start_utc, _ = salon_day_bounds_utc(from_day)
+    _, end_utc = salon_day_bounds_utc(to_day)
+
+    def _matrix(rows) -> list[list[int]]:
+        matrix = [[0] * 24 for _ in range(7)]
+        for (created_at,) in rows:
+            if created_at is None:
+                continue
+            local = utc_to_salon_naive(created_at)
+            matrix[local.weekday()][local.hour] += 1
+        return matrix
+
+    invoice_rows = (
+        db.query(Invoice.created_at)
+        .filter(
+            Invoice.is_draft.is_(False),
+            Invoice.is_closed.is_(False),
+            Invoice.created_at >= start_utc,
+            Invoice.created_at <= end_utc,
+        )
+        .all()
+    )
+    appointment_rows = (
+        db.query(Appointment.created_at)
+        .filter(
+            Appointment.created_at >= start_utc,
+            Appointment.created_at <= end_utc,
+        )
+        .all()
+    )
+    return {
+        "from_date": from_day.isoformat(),
+        "to_date": to_day.isoformat(),
+        "invoices": _matrix(invoice_rows),
+        "appointments": _matrix(appointment_rows),
+    }
+
+
+@router.get("/customer-cohorts")
+def customer_cohorts(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
+):
+    """Monthly retention cohorts by salon month of first real invoice.
+
+    Each cohort is the set of customers whose first non-draft/non-void
+    invoice falls in that month; `retention[m]` is the share of the cohort
+    with at least one invoice m months later (0 = the cohort month itself,
+    always 100%). Last 12 cohorts, oldest first.
+    """
+    from app.core.clock import utc_to_salon_naive
+
+    del current_user
+    pairs = (
+        db.query(Invoice.customer_id, Invoice.created_at)
+        .filter(
+            Invoice.is_draft.is_(False),
+            Invoice.is_closed.is_(False),
+            Invoice.customer_id.isnot(None),
+        )
+        .all()
+    )
+    if not pairs:
+        return {"cohorts": []}
+
+    def _month_key(moment) -> tuple[int, int]:
+        local = utc_to_salon_naive(moment)
+        return (local.year, local.month)
+
+    first_month: dict[int, tuple[int, int]] = {}
+    active_months: dict[int, set[tuple[int, int]]] = {}
+    for customer_id, created_at in pairs:
+        if created_at is None:
+            continue
+        key = _month_key(created_at)
+        active_months.setdefault(customer_id, set()).add(key)
+        if customer_id not in first_month or key < first_month[customer_id]:
+            first_month[customer_id] = key
+
+    def _offset(a: tuple[int, int], b: tuple[int, int]) -> int:
+        return (b[0] - a[0]) * 12 + (b[1] - a[1])
+
+    cohorts: dict[tuple[int, int], dict[int, int]] = {}
+    sizes: dict[tuple[int, int], int] = {}
+    for customer_id, cohort in first_month.items():
+        sizes[cohort] = sizes.get(cohort, 0) + 1
+        for month in active_months.get(customer_id, ()):
+            offset = _offset(cohort, month)
+            if 0 <= offset <= 11:
+                cohorts.setdefault(cohort, {})
+                cohorts[cohort][offset] = cohorts[cohort].get(offset, 0) + 1
+
+    ordered = sorted(sizes)[-12:]
+    return {
+        "cohorts": [
+            {
+                "cohort": f"{year:04d}-{month:02d}",
+                "size": sizes[(year, month)],
+                "retention": [
+                    round(
+                        100.0
+                        * cohorts.get((year, month), {}).get(offset, 0)
+                        / sizes[(year, month)],
+                        1,
+                    )
+                    if sizes[(year, month)]
+                    else 0.0
+                    for offset in range(12)
+                ],
+            }
+            for year, month in ordered
+        ]
+    }
 
 
 @router.get("/operational")

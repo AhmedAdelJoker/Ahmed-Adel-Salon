@@ -93,6 +93,7 @@ export function OpKpiCell({
   accent = "muted",
   series,
   size = "md",
+  onClick,
 }: {
   label: string;
   value: number | null | undefined;
@@ -106,6 +107,8 @@ export function OpKpiCell({
   accent?: "muted" | "accent" | "success" | "danger" | "warning";
   series?: number[];
   size?: "sm" | "md" | "lg";
+  /** When set, the tile is a keyboard-focusable drill-down target. */
+  onClick?: () => void;
 }) {
   const { t } = useTranslation("owner");
   const unknown = value === null || value === undefined;
@@ -144,6 +147,7 @@ export function OpKpiCell({
       hint={hint}
       delta={deltaPill}
       size={size}
+      onClick={onClick}
       sparkline={series}
       footer={
         definition ? (

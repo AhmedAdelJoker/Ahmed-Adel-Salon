@@ -72,10 +72,13 @@ export function StaffPerformanceTable({
   rows,
   unavailable,
   onExport,
+  onRowClick,
 }: {
   rows: StaffRank[];
   unavailable?: boolean;
   onExport?: () => void;
+  /** Row drill-down (e.g. open the unified employee-performance view). */
+  onRowClick?: (row: StaffRank) => void;
 }) {
   const { t, i18n } = useTranslation("owner");
   const [query, setQuery] = useState("");
@@ -189,7 +192,22 @@ export function StaffPerformanceTable({
             </TableHeader>
             <TableBody>
               {pageRows.map((staff, index) => (
-                <TableRow key={staff.id ?? staff.name} className="border-line transition-colors hover:bg-sunken/40">
+                <TableRow
+                  key={staff.id ?? staff.name}
+                  className={`border-line transition-colors hover:bg-sunken/40 ${onRowClick ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50" : ""}`}
+                  {...(onRowClick
+                    ? {
+                        tabIndex: 0,
+                        onClick: () => onRowClick(staff),
+                        onKeyDown: (event: React.KeyboardEvent) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            onRowClick(staff);
+                          }
+                        },
+                      }
+                    : {})}
+                >
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <span

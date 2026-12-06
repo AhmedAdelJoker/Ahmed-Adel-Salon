@@ -4,6 +4,9 @@ import {
   Activity,
   AlertTriangle,
   ArrowUpRight,
+  CheckCircle2,
+  ClipboardCheck,
+  XCircle,
   Banknote,
   Building2,
   Clock,
@@ -24,7 +27,7 @@ import { PageShell } from "@/components/shared/PageShell";
 import { ReportShell } from "@/components/shared/ReportShell";
 import { PremiumCard } from "@/components/shared/PremiumUI";
 import { cn, formatCurrency, formatNumber } from "@/lib/core/utils";
-import { useDailySummary } from "@/hooks/useApi";
+import { useDailySummary, useDailySummaryArchive } from "@/hooks/useApi";
 import { useTranslation } from "react-i18next";
 import { getIntlLocale } from "@/lib/format/locale";
 import { longDayLabel, shiftDayKey } from "@/lib/format/salonTime";
@@ -48,6 +51,7 @@ import {
   expenseStatusLabels,
   getDailySummaryLabels,
   printDailySummary,
+  printDailyArchive,
   todayKey,
   type DailySummaryCsvLabels,
   type DailySummaryData,
@@ -169,6 +173,56 @@ const DailySummaryReport = () => {
   const headcount = calcHeadcount(shifts);
   const discountsRefunds = calcDiscountsRefunds(report);
 
+  // Day-close checklist: derived only from the loaded report, so the owner
+  // sees exactly what still blocks closing the day (open shifts, pending
+  // expenses, unattributed sales, cash variances) before printing/signing.
+  const cashVarianceCount = shifts.filter(
+    (shift) =>
+      shift.cash_difference != null &&
+      Math.abs(Number(shift.cash_difference)) >= 0.005,
+  ).length;
+  const closeChecklist = report
+    ? [
+        {
+          done: openCount === 0,
+          label: t("daily.checklist.shiftsClosed"),
+          detail:
+            openCount > 0
+              ? t("daily.checklist.shiftsClosedDetail", { count: openCount })
+              : "",
+        },
+        {
+          done: pendingCount === 0,
+          label: t("daily.checklist.noPendingExpenses"),
+          detail:
+            pendingCount > 0
+              ? t("daily.checklist.noPendingExpensesDetail", {
+                  count: pendingCount,
+                  total: formatCurrency(pendingTotal),
+                })
+              : "",
+        },
+        {
+          done: Math.abs(Number(summary?.unattributed_sales || 0)) < 0.005,
+          label: t("daily.checklist.attributed"),
+          detail:
+            Math.abs(Number(summary?.unattributed_sales || 0)) >= 0.005
+              ? formatCurrency(Number(summary?.unattributed_sales || 0))
+              : "",
+        },
+        {
+          done: cashVarianceCount === 0,
+          label: t("daily.checklist.noCashVariance"),
+          detail:
+            cashVarianceCount > 0
+              ? t("daily.checklist.noCashVarianceDetail", { count: cashVarianceCount })
+              : "",
+        },
+      ]
+    : [];
+  const closeReady =
+    closeChecklist.length > 0 && closeChecklist.every((item) => item.done);
+
   // Yesterday comparison (same salon day yesterday, fetched only in daily view).
   const prevDate = shiftDayKey(date, -1);
   const { data: prevData } = useDailySummary(prevDate, { enabled: viewMode === "daily" });
@@ -179,7 +233,33 @@ const DailySummaryReport = () => {
   const prevExpenses = Number(prevReport?.summary?.total_expenses || 0);
   const prevInvoices = Number(prevReport?.summary?.invoice_count || 0);
 
+  // Archive print source: same query key ArchiveView uses, so printing the
+  // archive tab reuses its fetched rows instead of the single selected day.
+  const archiveEnd = todayKey();
+  const { data: archiveData } = useDailySummaryArchive(
+    shiftDayKey(archiveEnd, -29),
+    archiveEnd,
+    30,
+    { enabled: viewMode === "archive" },
+  );
+
   const handlePrint = useCallback(() => {
+    if (viewMode === "archive") {
+      const rows = Array.isArray(archiveData) ? archiveData : [];
+      if (!rows.length) {
+        toast.error(t("daily.exportError"));
+        return;
+      }
+      try {
+        printDailyArchive(t, rows, {
+          locale: isAr ? "ar" : "en",
+          direction: isAr ? "rtl" : "ltr",
+        });
+      } catch {
+        toast.error(t("daily.printFailed"));
+      }
+      return;
+    }
     if (!report) {
       toast.error(t("daily.exportError"));
       return;
@@ -194,7 +274,7 @@ const DailySummaryReport = () => {
     } catch {
       toast.error(t("daily.printFailed"));
     }
-  }, [report, t, isAr]);
+  }, [archiveData, isAr, report, t, viewMode]);
 
   const handleExport = useCallback(() => {
     if (!report || (!shifts.length && !expenses.length))
@@ -463,6 +543,50 @@ const DailySummaryReport = () => {
             tint="neutral"
           />
         </section>
+
+        {/* Day-close checklist */}
+        {report ? (
+          <section
+            aria-label={t("daily.checklist.title")}
+            className="rounded-2xl border border-line bg-raised p-4 shadow-soft print:break-inside-avoid"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-bold text-content">
+                <ClipboardCheck size={16} className="text-accent" aria-hidden="true" />
+                {t("daily.checklist.title")}
+              </h2>
+              <Badge
+                variant={closeReady ? "success" : "outline"}
+                className="rounded-pill px-2.5 py-1 text-label-sm font-bold"
+              >
+                {closeReady
+                  ? t("daily.checklist.ready")
+                  : t("daily.checklist.remaining", {
+                      count: closeChecklist.filter((item) => !item.done).length,
+                    })}
+              </Badge>
+            </div>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {closeChecklist.map((item) => (
+                <li key={item.label} className="flex items-start gap-2 text-sm">
+                  {item.done ? (
+                    <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-success-content" aria-hidden="true" />
+                  ) : (
+                    <XCircle size={16} className="mt-0.5 shrink-0 text-warning-content" aria-hidden="true" />
+                  )}
+                  <span className="min-w-0">
+                    <span className="font-semibold text-content">{item.label}</span>{" "}
+                    {item.detail ? (
+                      <span className="text-label-sm font-semibold tabular-nums text-content-tertiary">
+                        {item.detail}
+                      </span>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         {/* Source / meta strip — honesty about where the numbers come from */}
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-inset/60 px-4 py-2.5 text-label-sm font-semibold text-content-tertiary">

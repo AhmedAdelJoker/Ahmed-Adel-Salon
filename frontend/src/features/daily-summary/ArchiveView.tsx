@@ -1,9 +1,12 @@
 import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChevronRight, Inbox } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency, formatNumber } from "@/lib/core/utils";
 import { longDayLabel } from "@/lib/format/salonTime";
+import api from "@/services/api";
 import { useDailySummaryArchive } from "@/hooks/useApi";
 import { ShiftDetailTable } from "./ShiftDetailTable";
 import { calcDaySales, calcNetProfit, todayKey } from "./utils";
@@ -43,6 +46,7 @@ function dayStateLabel(s: DailySummaryTotals["day_state"], labels: DailySummaryL
  * re-derived client-side. RTL-safe, accessible `<details>`.
  */
 export function ArchiveView({ labels, shiftNameFallback, days = 30 }: ArchiveViewProps) {
+  const { t } = useTranslation("owner");
   const endDate = todayKey();
   const startDate = useMemo(() => addDays(endDate, -(days - 1)), [endDate, days]);
 
@@ -51,6 +55,30 @@ export function ArchiveView({ labels, shiftNameFallback, days = 30 }: ArchiveVie
     endDate,
     days,
   );
+
+  // Range totals from the stored daily rollups (the archive rows above are
+  // the detailed per-day view; the rollup is the cheap, always-consistent
+  // aggregate for the whole window).
+  const { data: rollupTotals } = useQuery({
+    queryKey: ["daily-rollup-totals", startDate, endDate],
+    queryFn: async () => {
+      const res = await api.get("/reports/daily-rollup", {
+        params: { from_date: startDate, to_date: endDate },
+      });
+      const daysRows: Array<{
+        total_sales: number;
+        expenses_total: number;
+        invoice_count: number;
+      }> = res.data?.days ?? [];
+      return {
+        sales: daysRows.reduce((sum, d) => sum + Number(d.total_sales || 0), 0),
+        expenses: daysRows.reduce((sum, d) => sum + Number(d.expenses_total || 0), 0),
+        invoices: daysRows.reduce((sum, d) => sum + Number(d.invoice_count || 0), 0),
+      };
+    },
+    enabled: Array.isArray(data) && data.length > 0,
+    staleTime: 60_000,
+  });
 
   const rows: DailySummaryData[] = Array.isArray(data) ? data : [];
 
@@ -87,6 +115,14 @@ export function ArchiveView({ labels, shiftNameFallback, days = 30 }: ArchiveVie
           {rows.length}
         </Badge>
       </div>
+
+      {rollupTotals && (
+        <div className="grid grid-cols-1 gap-3 border-b border-line px-5 py-4 sm:grid-cols-3 sm:px-6">
+          <MiniStat label={t("daily.statRevenue")} value={formatCurrency(rollupTotals.sales)} />
+          <MiniStat label={t("daily.statExpenses")} value={formatCurrency(rollupTotals.expenses)} />
+          <MiniStat label={t("daily.statInvoices")} value={formatNumber(rollupTotals.invoices)} />
+        </div>
+      )}
 
       {chartData.length > 1 && (
         <div className="border-b border-line px-5 py-4 sm:px-6">

@@ -231,7 +231,7 @@ function TableSkeleton({ rows = 6 }: { rows?: number }) {
   );
 }
 
-export default function EmployeeReports() {
+export default function EmployeeReports({ embedded = false }: { embedded?: boolean } = {}) {
   const { t, i18n } = useTranslation("owner");
   const resolvedLang = i18n.resolvedLanguage || i18n.language || "ar";
   const lang: "ar" | "en" = resolvedLang.startsWith("en") ? "en" : "ar";
@@ -464,7 +464,8 @@ export default function EmployeeReports() {
    */
   const handlePrint = useCallback(() => {
     void printEmployeeDocument({
-      rows: rawRows,
+      // The sheet follows the screen: same filtered+sorted set the CSV exports.
+      rows: sortedRows,
       fromDate,
       toDate,
       locale: lang,
@@ -488,10 +489,10 @@ export default function EmployeeReports() {
     }).catch(() => {
       toast.error(t("empReports.printFailed"));
     });
-  }, [rawRows, fromDate, toDate, lang, rtl, t]);
+  }, [sortedRows, fromDate, toDate, lang, rtl, t]);
 
   return (
-    <PageShell contained>
+    <PageShell contained={!embedded}>
       {/* Hero — command band: identity + headline KPIs + actions */}
       <EmployeeHero
         totalSales={totalSales}
@@ -507,6 +508,7 @@ export default function EmployeeReports() {
         rangeLabel={rangeLabel}
         avgPerEmployee={Number(avgPerEmployee) || 0}
         topPerformer={topPerformer}
+        compact={embedded}
       />
 
       {/* Error State */}
