@@ -63,6 +63,23 @@ import {
 import { useTranslation } from "react-i18next";
 import { getIntlLocale } from "@/lib/format/locale";
 
+type BlockerLike = { state: string; reset?: () => void; proceed?: () => void };
+
+/**
+ * `useBlocker` throws outside a data router — and this app still mounts a
+ * plain BrowserRouter, so calling it crashed the whole page behind the
+ * route ErrorBoundary. Degrade gracefully: no in-app navigation block
+ * (the beforeunload guard below still covers tab close/refresh) until
+ * the app migrates to createBrowserRouter.
+ */
+function useBlockerSafely(enabled: boolean): BlockerLike {
+  try {
+    return useBlocker(enabled) as BlockerLike;
+  } catch {
+    return { state: "unblocked" };
+  }
+}
+
 const TABS = [
   { id: "overview", label: "finRules.tabs.overview", icon: TrendingUp },
   { id: "rules", label: "finRules.tabs.rules", icon: Receipt },
@@ -103,7 +120,7 @@ export default function FinancialRules({ hideChrome = false }: { hideChrome?: bo
   // Unsaved-changes guard: in-app navigation asks first (ConfirmDialog
   // below), closing/refreshing the tab warns via beforeunload. The badge
   // alone used to be the only signal — a misclick lost the whole edit.
-  const blocker = useBlocker(isDirty);
+  const blocker = useBlockerSafely(isDirty);
   useEffect(() => {
     if (!isDirty) return;
     const handler = (event: BeforeUnloadEvent) => {
