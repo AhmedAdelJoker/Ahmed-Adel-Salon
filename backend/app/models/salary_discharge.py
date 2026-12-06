@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import List, Optional
 
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, Numeric, String, UniqueConstraint
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, Numeric, String, UniqueConstraint, CheckConstraint
 from sqlalchemy.orm import Session, relationship
 from sqlalchemy.sql import func
 
@@ -22,6 +22,12 @@ class SalaryDischarge(Base):
     __tablename__ = "salary_discharges"
     __table_args__ = (
         UniqueConstraint("month", "year"),
+        CheckConstraint("month BETWEEN 1 AND 12", name="ck_salary_discharges_month"),
+        CheckConstraint("year BETWEEN 2000 AND 2100", name="ck_salary_discharges_year"),
+        CheckConstraint(
+            "status IN ('draft', 'approved', 'paid', 'cancelled')",
+            name="ck_salary_discharges_status",
+        ),
     )
 
     id = Column(Integer, primary_key=True, index=True)

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 
@@ -19,10 +20,35 @@ import type {
 import type { EmployeeRecord } from "@/types/employee";
 import { PRINT_PAGE_SIZE, prevPeriodOf, toNumber } from "./payrollMath";
 
+interface PayrollBundle {
+  periodApplied: Period;
+  rows: PayrollRecord[];
+  total: number;
+  summary: PayrollSummary;
+  prevSummary: PayrollSummary | null;
+  insights: PayrollInsights | null;
+  advances: AdvanceRecord[];
+  employees: EmployeeRecord[];
+}
+
+const EMPTY_PAYROLLS: PayrollRecord[] = [];
+const EMPTY_ADVANCES: AdvanceRecord[] = [];
+const EMPTY_EMPLOYEES: EmployeeRecord[] = [];
+const EMPTY_PERIOD_ROWS: PayrollRecord[] = [];
+
+/**
+ * Payroll screen data on React Query (Phase 5 migration).
+ *
+ * The hand-rolled fetch kept a request-token race guard, manual loading
+ * flags and a period-sync gate. Query keys now own the staleness (a key
+ * change fetches the new period while placeholder data keeps the screen
+ * stable), invalidation replaces the refetch-after-mutation dance, and
+ * `periodSynced` derives from the applied bundle + error state. The
+ * public return contract is unchanged from the manual version.
+ */
 export function usePayrollData({
   period,
   employeeIdFilter,
-  setDataPeriod,
   page,
   size,
   debouncedSearch,
@@ -32,7 +58,6 @@ export function usePayrollData({
 }: {
   period: Period;
   employeeIdFilter: string | null;
-  setDataPeriod: React.Dispatch<React.SetStateAction<Period | null>>;
   page: number;
   size: number;
   debouncedSearch: string;
@@ -41,125 +66,16 @@ export function usePayrollData({
   setTotalCount: React.Dispatch<React.SetStateAction<number>>;
 }) {
   const { t, i18n } = useTranslation("owner");
-  const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
-  const [payrolls, setPayrolls] = useState<PayrollRecord[]>([]);
-  /**
-   * Every payslip of the period, not just the current page.
-   *
-   * The staff snapshot used to look the employee up in the paginated rows, so
-   * everyone outside the first page was shown a 0.00 net although their
-   * payslip exists. This list is the period-wide source for that lookup.
-   */
-  const [periodRows, setPeriodRows] = useState<PayrollRecord[]>([]);
+  const queryClient = useQueryClient();
   /** Bumped after every mutation so the period-wide list is re-read too. */
   const [periodRowsToken, setPeriodRowsToken] = useState(0);
-  const [advances, setAdvances] = useState<AdvanceRecord[]>([]);
-  const [summary, setSummary] = useState<PayrollSummary | null>(null);
-  const [prevSummary, setPrevSummary] = useState<PayrollSummary | null>(null);
-  const [insights, setInsights] = useState<PayrollInsights | null>(null);
-  const [insightsLoading, setInsightsLoading] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  /** Counts the requests so a late answer cannot overwrite a newer one. */
-  const requestToken = useRef(0);
-
-  const fetchData = useCallback(
-    async (isRefresh = false) => {
-      // Every request takes a number. An answer that arrives after a newer
-      // request was sent is stale: applying it would put the previous period's
-      // figures back on the screen.
-      const token = ++requestToken.current;
-      try {
-        if (isRefresh) setRefreshing(true);
-        else setLoading(true);
-        setError(null);
-        setInsightsLoading(true);
-        // A refresh means a mutation happened: the period-wide list has to be
-        // read again, otherwise the staff snapshot keeps the pre-mutation nets.
-        if (isRefresh) setPeriodRowsToken((token) => token + 1);
-
-        const baseParams = {
-          month: period.month,
-          year: period.year,
-          employee_id: employeeIdFilter || undefined,
-        };
-        const listParams = {
-          ...baseParams,
-          page,
-          page_size: size,
-          q: debouncedSearch || undefined,
-          status: statusFilter === "all" ? undefined : statusFilter,
-          sort: sortParam,
-        };
-        const prev = prevPeriodOf(period);
-
-        const [listRes, summaryRes, prevSummaryRes, insightsRes, advancesRes, employeesRes] =
-          await Promise.all([
-            payrollService.list(listParams),
-            payrollService.summary(baseParams),
-            payrollService
-              .summary({ ...prev, employee_id: employeeIdFilter || undefined })
-              .catch(() => null),
-            payrollService.insights(baseParams).catch(() => null),
-            salaryAdvanceService.list({
-              is_deducted: false,
-              employee_id: employeeIdFilter || undefined,
-            }),
-            api.get("/employees"),
-          ]);
-
-        if (token !== requestToken.current) return;
-
-        const rows = adaptList<PayrollRecord>(listRes);
-        setPayrolls(rows);
-        // `normalizeListResponse` already promoted X-Total-Count into `total`;
-        // reading headers from the normalized object would always fall back to
-        // the current page length.
-        setTotalCount(Number(listRes.total) || rows.length);
-        setSummary(
-          adaptObject<PayrollSummary>(summaryRes, {
-            total_payroll: 0,
-            total_employees: 0,
-          }) as PayrollSummary,
-        );
-        setPrevSummary(
-          prevSummaryRes
-            ? (adaptObject<PayrollSummary>(prevSummaryRes, null) as PayrollSummary | null)
-            : null,
-        );
-        setInsights(
-          insightsRes
-            ? (adaptObject<PayrollInsights>(insightsRes, null) as PayrollInsights | null)
-            : null,
-        );
-        const pendingAdvances = adaptList<AdvanceRecord>(advancesRes)
-          .slice()
-          .sort(
-            (a, b) =>
-              new Date(String(a.advance_date || 0)).getTime() -
-              new Date(String(b.advance_date || 0)).getTime(),
-          );
-        setAdvances(pendingAdvances);
-        setEmployees(adaptList<EmployeeRecord>(employeesRes));
-      } catch (err) {
-        if (token !== requestToken.current) return;
-        const message = getApiErrorMessage(err) || t("payroll.loadFailed");
-        setError(message);
-        toast.error(message);
-      } finally {
-        if (token === requestToken.current) {
-          setLoading(false);
-          setRefreshing(false);
-          setInsightsLoading(false);
-          // The screen now belongs to the period that was asked for, even when
-          // the answer failed: the error banner is what the owner has to read.
-          setDataPeriod({ month: period.month, year: period.year });
-        }
-      }
-    },
-    [
+  const query = useQuery({
+    // i18n.language belongs to the key (as it belonged to the old fetch
+    // deps): adapting payloads is language-aware, and `t` identity churn
+    // must not refetch on every translation load.
+    queryKey: [
+      "payroll",
       period.month,
       period.year,
       employeeIdFilter,
@@ -169,15 +85,86 @@ export function usePayrollData({
       statusFilter,
       sortParam,
       i18n.language,
-      // `t` is intentionally not a dependency: react-i18next can hand back a
-      // new function identity while keys stream in, which would re-run the
-      // fetch on every translation load. `i18n.language` is the actual input.
     ],
-  );
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<PayrollBundle> => {
+      const baseParams = {
+        month: period.month,
+        year: period.year,
+        employee_id: employeeIdFilter || undefined,
+      };
+      const listParams = {
+        ...baseParams,
+        page,
+        page_size: size,
+        q: debouncedSearch || undefined,
+        status: statusFilter === "all" ? undefined : statusFilter,
+        sort: sortParam,
+      };
+      const prev = prevPeriodOf(period);
 
+      const [listRes, summaryRes, prevSummaryRes, insightsRes, advancesRes, employeesRes] =
+        await Promise.all([
+          payrollService.list(listParams),
+          payrollService.summary(baseParams),
+          payrollService
+            .summary({ ...prev, employee_id: employeeIdFilter || undefined })
+            .catch(() => null),
+          payrollService.insights(baseParams).catch(() => null),
+          salaryAdvanceService.list({
+            is_deducted: false,
+            employee_id: employeeIdFilter || undefined,
+          }),
+          api.get("/employees"),
+        ]);
+
+      const rows = adaptList<PayrollRecord>(listRes);
+      const pendingAdvances = adaptList<AdvanceRecord>(advancesRes)
+        .slice()
+        .sort(
+          (a, b) =>
+            new Date(String(a.advance_date || 0)).getTime() -
+            new Date(String(b.advance_date || 0)).getTime(),
+        );
+      return {
+        periodApplied: { month: period.month, year: period.year },
+        rows,
+        // `normalizeListResponse` already promoted X-Total-Count into `total`;
+        // reading headers from the normalized object would always fall back to
+        // the current page length.
+        total: Number(listRes.total) || rows.length,
+        summary: adaptObject<PayrollSummary>(summaryRes, {
+          total_payroll: 0,
+          total_employees: 0,
+        }) as PayrollSummary,
+        prevSummary: prevSummaryRes
+          ? (adaptObject<PayrollSummary>(prevSummaryRes, null) as PayrollSummary | null)
+          : null,
+        insights: insightsRes
+          ? (adaptObject<PayrollInsights>(insightsRes, null) as PayrollInsights | null)
+          : null,
+        advances: pendingAdvances,
+        employees: adaptList<EmployeeRecord>(employeesRes),
+      };
+    },
+  });
+
+  const bundle = query.data;
+
+  // Pagination total lives with the filters state; keep it in sync.
   useEffect(() => {
-    void fetchData(false);
-  }, [fetchData]);
+    if (bundle) setTotalCount(bundle.total);
+  }, [bundle, setTotalCount]);
+
+  const errorMessage = query.error
+    ? getApiErrorMessage(query.error) || t("payroll.loadFailed")
+    : null;
+  const { errorUpdatedAt } = query;
+  useEffect(() => {
+    if (errorUpdatedAt > 0 && query.error) {
+      toast.error(getApiErrorMessage(query.error) || t("payroll.loadFailed"));
+    }
+  }, [errorUpdatedAt]);
 
   /**
    * The whole period in one request.
@@ -186,10 +173,10 @@ export function usePayrollData({
    * has to know every employee's net for the period, not only the rows the
    * current filter happens to leave on the page.
    */
-  useEffect(() => {
-    let cancelled = false;
-
-    void (async () => {
+  const periodRowsQuery = useQuery({
+    queryKey: ["payroll-period-rows", period.month, period.year, periodRowsToken],
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<PayrollRecord[]> => {
       try {
         const response = await payrollService.list({
           month: period.month,
@@ -197,16 +184,42 @@ export function usePayrollData({
           page: 1,
           page_size: PRINT_PAGE_SIZE,
         });
-        if (!cancelled) setPeriodRows(adaptList<PayrollRecord>(response));
+        return adaptList<PayrollRecord>(response);
       } catch {
-        if (!cancelled) setPeriodRows([]);
+        return [];
       }
-    })();
+    },
+  });
+  const periodRows = periodRowsQuery.data ?? EMPTY_PERIOD_ROWS;
 
-    return () => {
-      cancelled = true;
-    };
-  }, [period.month, period.year, periodRowsToken]);
+  const employees = bundle?.employees ?? EMPTY_EMPLOYEES;
+  const payrolls = bundle?.rows ?? EMPTY_PAYROLLS;
+  const advances = bundle?.advances ?? EMPTY_ADVANCES;
+  const summary = bundle?.summary ?? null;
+  const prevSummary = bundle?.prevSummary ?? null;
+  const insights = bundle?.insights ?? null;
+
+  const fetchData = useCallback(
+    async (_isRefresh = false) => {
+      // A refresh means a mutation happened: the period-wide list has to be
+      // read again, otherwise the staff snapshot keeps pre-mutation nets.
+      setPeriodRowsToken((token) => token + 1);
+      await queryClient.invalidateQueries({ queryKey: ["payroll"] });
+    },
+    [queryClient],
+  );
+
+  /**
+   * True when the figures on screen belong to the selected period.
+   *
+   * With placeholder data the applied bundle still carries the previous
+   * period until the new key resolves; on error the screen belongs to the
+   * error banner, so it counts as synced (no permanent skeleton).
+   */
+  const periodSynced =
+    query.isError ||
+    (bundle?.periodApplied.month === period.month &&
+      bundle?.periodApplied.year === period.year);
 
   /** Employee → their payslip for the period (the snapshot's source of truth). */
   const recordsByEmployee = useMemo(() => {
@@ -261,6 +274,7 @@ export function usePayrollData({
     () => advances.reduce((sum, advance) => sum + toNumber(advance.amount), 0),
     [advances],
   );
+
   return {
     employees,
     payrolls,
@@ -269,11 +283,12 @@ export function usePayrollData({
     summary,
     prevSummary,
     insights,
-    insightsLoading,
-    loading,
-    refreshing,
-    error,
+    insightsLoading: query.isFetching,
+    loading: query.isLoading,
+    refreshing: query.isFetching && bundle !== undefined,
+    error: errorMessage,
     fetchData,
+    periodSynced,
     rawRows,
     recordsByEmployee,
     advancesByEmployee,

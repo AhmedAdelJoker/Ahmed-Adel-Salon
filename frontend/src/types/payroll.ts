@@ -127,6 +127,8 @@ export interface ExpectedNetData {
   attendance_bonus?: number;
   discipline_bonus?: number;
   fixed_deductions?: number;
+  social_insurance_amount?: number;
+  income_tax_amount?: number;
   auto_deduction?: number;
   late_penalties?: number;
   absence_penalties?: number;

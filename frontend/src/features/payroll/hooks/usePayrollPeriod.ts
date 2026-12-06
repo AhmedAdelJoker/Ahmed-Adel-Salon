@@ -29,22 +29,9 @@ export function usePayrollPeriod() {
         year: new Date().getFullYear(),
       },
   );
-  /**
-   * The period the figures on screen belong to.
-   *
-   * The picker and the data are one thing: while the selected period and this
-   * one differ, the screen shows a loading state instead of the previous
-   * period's figures under the new period's name.
-   */
-  const [dataPeriod, setDataPeriod] = useState<Period | null>(null);
-
-  /**
-   * True when the figures on screen belong to the selected period.
-   *
-   * While it is false the screen shows a loading state: the previous period's
-   * numbers under the new period's name are worse than no numbers at all.
-   */
-  const periodSynced = dataPeriod?.month === period.month && dataPeriod?.year === period.year;
+  // `periodSynced` now derives in usePayrollData from the applied query
+  // bundle (React Query placeholder data carries the previous period until
+  // the new key resolves) — the picker and the data are still one thing.
 
   const applyPreset = (preset: "current" | "prev") => {
     const now = new Date();
@@ -75,8 +62,6 @@ export function usePayrollPeriod() {
     employeeNameFilter,
     period,
     setPeriod,
-    setDataPeriod,
-    periodSynced,
     applyPreset,
     isCurrentPreset,
     periodLabel,

@@ -138,6 +138,7 @@ export default function Payroll() {
     toggleSelect,
     toggleSelectAll,
     handlePrint,
+    handleSendPayslipWhatsapp,
     pendingAdvancesTotal,
     systemLinks,
     applyPreset,
@@ -491,6 +492,7 @@ export default function Payroll() {
         handleAudit={handleAudit}
         auditingId={auditingId}
         fetchExpectedNet={fetchExpectedNet}
+        onSendWhatsApp={handleSendPayslipWhatsapp}
         onRecalculate={handleCalculate}
         period={period}
         totalCount={totalCount}

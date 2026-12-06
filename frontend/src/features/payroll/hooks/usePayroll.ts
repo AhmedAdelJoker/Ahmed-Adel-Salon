@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Clock, TrendingDown, Users, Wallet } from "lucide-react";
 
-import { formatCurrency } from "@/lib/core/utils";
-import { deriveYearOptions, toNumber } from "./payrollMath";
+import { deriveYearOptions } from "./payrollMath";
 import { usePayrollPeriod } from "./usePayrollPeriod";
 import { usePayrollFilters } from "./usePayrollFilters";
 import { usePayrollData } from "./usePayrollData";
@@ -12,6 +10,7 @@ import { usePayrollSelection } from "./usePayrollSelection";
 import { usePayrollAdvances } from "./usePayrollAdvances";
 import { usePayrollMutations } from "./usePayrollMutations";
 import { usePayrollPrint } from "./usePayrollPrint";
+import { usePayrollSystemLinks } from "./usePayrollSystemLinks";
 
 export { PAGE_SIZES, PRINT_PAGE_SIZE, toNumber, formatSignedPct, pctLabel, deriveYearOptions, calculateNetSalary, readBulkPayOutcome } from "./payrollMath";
 export type { NetSalaryParts } from "./payrollMath";
@@ -33,8 +32,6 @@ export function usePayroll() {
     employeeNameFilter,
     period,
     setPeriod,
-    setDataPeriod,
-    periodSynced,
     applyPreset,
     isCurrentPreset,
     periodLabel,
@@ -79,6 +76,7 @@ export function usePayroll() {
     refreshing,
     error,
     fetchData,
+    periodSynced,
     rawRows,
     recordsByEmployee,
     advancesByEmployee,
@@ -88,7 +86,6 @@ export function usePayroll() {
   } = usePayrollData({
     period,
     employeeIdFilter,
-    setDataPeriod,
     page,
     size,
     debouncedSearch,
@@ -162,6 +159,7 @@ export function usePayroll() {
     handleCancel,
     handleAudit,
     fetchExpectedNet,
+    handleSendPayslipWhatsapp,
     openEditModal,
     closeEditModal,
     handleSaveEdit,
@@ -217,52 +215,11 @@ export function usePayroll() {
     return deriveYearOptions(period, dataYears);
   }, [period, periodRows, payrolls]);
 
-  const systemLinks = useMemo(() => {
-    const advanceCount = advances.length;
-    const unpaid = toNumber(summary?.unpaid_total);
-    const paid = toNumber(summary?.paid_total);
-    return [
-      {
-        label: t("payroll.sysHR"),
-        icon: Users,
-        desc: t("payroll.sysHRDesc", { count: employees.length }),
-        color: "bg-accent",
-        href: "/manager/hr",
-        badge: `${employees.length}`,
-      },
-      {
-        label: t("payroll.sysAttendance"),
-        icon: Clock,
-        desc: t("payroll.sysAttendanceDesc"),
-        color: "bg-success",
-        href: "/attendance",
-        badge: t("payroll.recordsBadge", {
-          count: toNumber(summary?.employees_count) || employees.length,
-        }),
-      },
-      {
-        label: t("payroll.sysAdvances"),
-        icon: TrendingDown,
-        desc: advanceCount
-          ? t("payroll.sysAdvancesPending", { count: advanceCount })
-          : t("payroll.sysAdvancesNone"),
-        color: "bg-danger",
-        href: "/owner/payroll#advances",
-        badge: `${advanceCount}`,
-      },
-      {
-        label: t("payroll.sysCashbox"),
-        icon: Wallet,
-        desc:
-          unpaid > 0
-            ? t("payroll.sysCashboxUnpaid", { amount: formatCurrency(unpaid) })
-            : t("payroll.sysCashboxPaid", { amount: formatCurrency(paid) }),
-        color: "bg-warning",
-        href: "/owner/cashbox",
-        badge: unpaid > 0 ? t("payroll.remainingBadge") : t("payroll.completeBadge"),
-      },
-    ];
-  }, [employees.length, advances, summary, t]);
+  const systemLinks = usePayrollSystemLinks({
+    employeesCount: employees.length,
+    advances,
+    summary,
+  });
 
   return {
     navigate,
@@ -361,6 +318,7 @@ export function usePayroll() {
     toggleSelect,
     toggleSelectAll,
     handlePrint,
+    handleSendPayslipWhatsapp,
     pendingAdvancesTotal,
     systemLinks,
     applyPreset,

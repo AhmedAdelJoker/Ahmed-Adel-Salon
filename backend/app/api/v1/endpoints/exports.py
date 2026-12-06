@@ -1546,6 +1546,7 @@ def export_expenses_csv(
 
 @router.get("/expenses/columns")
 def list_expense_export_columns(
+    db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager),
 ):
     """The export registry, so the UI offers exactly what the API accepts."""
@@ -2826,7 +2827,7 @@ def export_invoice_pdf(
 
 
 def _build_payslip_pdf(record: PayrollRecord) -> BytesIO:
-    font_name = _ensure_pdf_font()
+    font_name = ensure_pdf_font()
     output = BytesIO()
     page_width, page_height = A4
     pdf = canvas.Canvas(output, pagesize=A4)
@@ -2911,11 +2912,24 @@ def _build_payslip_pdf(record: PayrollRecord) -> BytesIO:
 def export_payroll_pdf(
     payroll_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_any_staff),
 ):
     record = db.query(PayrollRecord).filter(PayrollRecord.id == payroll_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="سجل الراتب غير موجود")
+    # Finance roles download any payslip; everyone else only their own
+    # (employee self-service: the linked Employee row must be the record's).
+    if str(current_user.role or "").lower() not in ("owner", "admin", "manager", "accountant"):
+        own = (
+            db.query(Employee.id)
+            .filter(
+                Employee.user_id == current_user.id,
+                Employee.id == record.employee_id,
+            )
+            .first()
+        )
+        if own is None:
+            raise HTTPException(status_code=403, detail="لا يمكنك تحميل كشف راتب غيرك")
     
     pdf_buffer = _build_payslip_pdf(record)
     

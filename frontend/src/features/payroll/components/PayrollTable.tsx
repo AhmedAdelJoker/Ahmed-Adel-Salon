@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   List as ListIcon,
   Lock,
+  MessageCircle,
   MoreVertical,
   Pencil,
   RefreshCw,
@@ -69,6 +70,7 @@ type PayrollTableProps = {
   handleAudit: (id: number | string) => Promise<void>;
   auditingId: number | string | null;
   fetchExpectedNet: (empId: number | string) => Promise<void>;
+  onSendWhatsApp?: (id: string | number) => void;
   onRecalculate: () => void;
   period: Period;
   totalCount: number;
@@ -104,6 +106,7 @@ export default function PayrollTable({
   handleAudit,
   auditingId,
   fetchExpectedNet,
+  onSendWhatsApp,
   onRecalculate,
   period,
   totalCount,
@@ -483,6 +486,14 @@ export default function PayrollTable({
                               >
                                 <FileSpreadsheet size={12} className="me-2" aria-hidden /> {t("payroll.payslipPdf")}
                               </DropdownMenuItem>
+                              {row.status === "paid" && onSendWhatsApp ? (
+                                <DropdownMenuItem
+                                  onClick={() => onSendWhatsApp(row.id as string | number)}
+                                  className="text-xs font-bold"
+                                >
+                                  <MessageCircle size={12} className="me-2" aria-hidden /> {t("payroll.sendWhatsapp")}
+                                </DropdownMenuItem>
+                              ) : null}
                               <DropdownMenuItem
                                 onClick={() => fetchExpectedNet(row.employee_id as string | number)}
                                 className="text-xs font-bold"

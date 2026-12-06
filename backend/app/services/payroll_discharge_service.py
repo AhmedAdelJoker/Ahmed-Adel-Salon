@@ -206,7 +206,12 @@ def build_discharge(
             _money(calc.get("earned_base_salary") or calc.get("base_salary") or 0),
             _money(calc.get("commission_amount", 0)),
             _money(calc.get("attendance_bonus", 0) + calc.get("discipline_bonus", 0)),
-            _money(calc.get("fixed_deductions", 0) + calc.get("auto_deduction", 0)),
+            _money(
+                calc.get("fixed_deductions", 0)
+                + calc.get("auto_deduction", 0)
+                + calc.get("social_insurance_amount", 0)
+                + calc.get("income_tax_amount", 0)
+            ),
             _money(calc.get("advance_amount", 0)),
             days_worked=days_worked,
             days_in_month=month_days,

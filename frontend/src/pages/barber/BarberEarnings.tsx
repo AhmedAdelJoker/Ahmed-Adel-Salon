@@ -18,6 +18,7 @@ import {
   Download,
   RefreshCw,
   PieChart as PieIcon,
+  FileText,
   CalendarDays,
   ShieldCheck,
 } from "lucide-react";
@@ -89,6 +90,8 @@ const BarberEarnings = () => {
   const [selectedPeriod, setSelectedPeriod] = useState("month");
    
   const [chartData, setChartData] = useState<any[]>([]);
+  const [payslips, setPayslips] = useState<any[]>([]);
+  const [payslipsLoading, setPayslipsLoading] = useState(false);
 
   const fetchEarnings = useCallback(async () => {
     try {
@@ -113,6 +116,25 @@ const BarberEarnings = () => {
   useEffect(() => {
     fetchEarnings();
   }, [fetchEarnings]);
+
+  // Own payslips (self-service): fetched lazily when the tab opens.
+  useEffect(() => {
+    if (activeTab !== "payslips") return;
+    let alive = true;
+    setPayslipsLoading(true);
+    api
+      .get("/payroll/mine", { params: { limit: 100 } })
+      .then((res) => {
+        if (alive) setPayslips(res.data || []);
+      })
+      .catch((err) => console.error("Payslips fetch error:", err))
+      .finally(() => {
+        if (alive) setPayslipsLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [activeTab]);
 
   return (
     <div>
@@ -237,7 +259,7 @@ const BarberEarnings = () => {
           onValueChange={setActiveTab}
           className="space-y-4"
         >
-          <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-raised border border-line p-1 max-w-md">
+          <TabsList className="grid w-full grid-cols-4 rounded-2xl bg-raised border border-line p-1 max-w-lg">
             <TabsTrigger
               value="overview"
               className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
@@ -255,6 +277,12 @@ const BarberEarnings = () => {
               className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
               <PieIcon size={14} className="ms-1.5" /> الرسوم البيانية
+            </TabsTrigger>
+            <TabsTrigger
+              value="payslips"
+              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
+            >
+              <FileText size={14} className="ms-1.5" /> كشوف المرتبات
             </TabsTrigger>
           </TabsList>
 
@@ -529,12 +557,98 @@ const BarberEarnings = () => {
               </div>
             </div>
             </TabsContent>
+
+          {/* Payslips Tab — own payroll history (self-service) */}
+          <TabsContent value="payslips" className="space-y-4">
+            <TableCard
+              title="كشوف مرتباتي"
+              description="سجل رواتبك الشهرية كما حُسبت وصُرفت"
+              count={payslips.length}
+              loading={payslipsLoading}
+              empty={!payslipsLoading && payslips.length === 0}
+              emptyTitle="لا توجد كشوف مرتبات بعد"
+              emptyDescription="ستظهر هنا كشوف رواتبك فور حسابها من الإدارة."
+            >
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>الفترة</TableHead>
+                    <TableHead>الصافي</TableHead>
+                    <TableHead>طريقة الصرف</TableHead>
+                    <TableHead>تاريخ الصرف</TableHead>
+                    <TableHead>الحالة</TableHead>
+                    <TableHead>الكشف</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {payslips.map((row: any) => (
+                    <TableRow key={row.id}>
+                      <TableCell className="tabular-nums">
+                        {row.period_month}/{row.period_year}
+                      </TableCell>
+                      <TableCell>
+                        <Money value={Number(row.net_salary) || 0} />
+                      </TableCell>
+                      <TableCell>{row.payment_method || "—"}</TableCell>
+                      <TableCell className="tabular-nums">
+                        {row.payment_date
+                          ? new Date(row.payment_date).toLocaleDateString(locale)
+                          : "—"}
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge
+                          tone={
+                            row.status === "paid"
+                              ? "success"
+                              : row.status === "audited"
+                                ? "info"
+                                : row.status === "calculated"
+                                  ? "warning"
+                                  : row.status === "cancelled"
+                                    ? "danger"
+                                    : "neutral"
+                          }
+                        >
+                          {row.status === "paid"
+                            ? "مدفوع"
+                            : row.status === "audited"
+                              ? "مدقق"
+                              : row.status === "calculated"
+                                ? "محسوب"
+                                : row.status === "cancelled"
+                                  ? "ملغي"
+                                  : "مسودة"}
+                        </StatusBadge>
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 rounded-lg"
+                          onClick={() =>
+                            exportService.downloadPdf(
+                              `/exports/payroll/${row.id}/pdf`,
+                              `payslip_${row.period_year}_${row.period_month}`,
+                            )
+                          }
+                        >
+                          <Download size={13} className="ms-1.5" />
+                          PDF
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableCard>
+          </TabsContent>
           </Tabs>
       </PageShell>
     </div>
   );
 };
 import api from "@/services/api";
+import exportService from "@/services/exportService";
 import { Badge } from "@/components/ui/badge";
 import { useAppLocale } from "@/hooks/useAppLocale";
 

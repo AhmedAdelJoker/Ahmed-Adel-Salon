@@ -49,6 +49,8 @@ type ExpectedData = {
   attendance_bonus?: number;
   discipline_bonus?: number;
   auto_deduction?: number;
+  social_insurance_amount?: number;
+  income_tax_amount?: number;
   net_salary?: number;
 } | null;
 
@@ -570,6 +572,22 @@ export default function PayrollModals({
                     -{formatCurrency(expectedData.auto_deduction ?? 0)}
                   </span>
                 </div>
+                {(expectedData.social_insurance_amount ?? 0) > 0 && (
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-danger-line bg-danger-bg p-3">
+                    <span className="text-sm font-bold text-danger-content">{t("payroll.socialInsurance")}</span>
+                    <span className="font-black tabular-nums text-danger-content" dir="ltr">
+                      -{formatCurrency(expectedData.social_insurance_amount ?? 0)}
+                    </span>
+                  </div>
+                )}
+                {(expectedData.income_tax_amount ?? 0) > 0 && (
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-danger-line bg-danger-bg p-3">
+                    <span className="text-sm font-bold text-danger-content">{t("payroll.incomeTax")}</span>
+                    <span className="font-black tabular-nums text-danger-content" dir="ltr">
+                      -{formatCurrency(expectedData.income_tax_amount ?? 0)}
+                    </span>
+                  </div>
+                )}
               </div>
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-content p-4 text-canvas">
                 <span className="text-xs font-bold text-canvas/60">{t("payroll.expectedNet")}</span>

@@ -12,6 +12,7 @@ from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
 from app.models.salary_advance import SalaryAdvance
 from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES
+from app.services.financial_policy import get_financial_policy
 
 def calculate_attendance_metrics(
     db: Session, 
@@ -85,6 +86,56 @@ def calculate_attendance_metrics(
         "missed_days": expected_days - actual_days,
         "attendance_percent": round(attendance_percent, 2)
     }
+
+def _payroll_statutory_deductions(db: Session, monthly_gross: Decimal) -> tuple[Decimal, Decimal]:
+    """(social insurance, income tax) monthly amounts from the OWNER's rules.
+
+    Off unless `payrollTaxEnabled` is set — the engine never invents a
+    jurisdiction's brackets. When enabled: social insurance applies the
+    employee rate to the gross (capped monthly wage base when configured);
+    income tax annualizes (gross − social), applies the configured annual
+    brackets progressively, and divides back by 12. Any failure reading the
+    policy yields zero rather than a guessed deduction.
+    """
+    zero = Decimal("0.00")
+    if monthly_gross <= 0:
+        return zero, zero
+    try:
+        policy = get_financial_policy(db)
+    except Exception:
+        return zero, zero
+    if not policy.get("payrollTaxEnabled"):
+        return zero, zero
+
+    rate = Decimal(str(policy.get("socialInsuranceEmployeeRate") or 0))
+    cap = Decimal(str(policy.get("socialInsuranceMonthlyCap") or 0))
+    floor_base = Decimal(str(policy.get("socialInsuranceMonthlyMin") or 0))
+    social_base = min(monthly_gross, cap) if cap > 0 else monthly_gross
+    if floor_base > 0:
+        social_base = max(social_base, floor_base)
+    social = (social_base * rate / Decimal("100")).quantize(Decimal("0.01"))
+
+    # Annual personal exemption (EGP 20,000 statutory default) comes off the
+    # annualized taxable income before the brackets apply.
+    exemption = Decimal(str(policy.get("incomeTaxAnnualExemption") or 0))
+    annual_taxable = max(Decimal("0"), (monthly_gross - social) * 12 - exemption)
+    annual_tax = Decimal("0")
+    previous_ceiling = Decimal("0")
+    for bracket in policy.get("incomeTaxBrackets") or []:
+        if annual_taxable <= previous_ceiling:
+            break
+        bracket_rate = Decimal(str(bracket.get("rate") or 0)) / Decimal("100")
+        up_to = bracket.get("upTo")
+        ceiling = Decimal(str(up_to)) if up_to is not None else None
+        top = annual_taxable if ceiling is None else min(annual_taxable, ceiling)
+        if top > previous_ceiling:
+            annual_tax += (top - previous_ceiling) * bracket_rate
+        if ceiling is None:
+            break
+        previous_ceiling = ceiling
+    income_tax = (annual_tax / Decimal("12")).quantize(Decimal("0.01"))
+    return social, income_tax
+
 
 def calculate_expected_net_salary(
     db: Session,
@@ -245,9 +296,18 @@ def calculate_expected_net_salary(
     # NOT forgiven — it stays pending for a later payslip. Capping the
     # snapshot here is what lets settlement allocate exactly this amount
     # without erasing debt the employee never repaid.
+    # Statutory deductions (social insurance + income tax) come off the
+    # gross BEFORE advances are capped, so an advance can never be
+    # "recovered" out of money the law already took.
+    monthly_gross = earned_base + commission_amount + bonus + discipline_bonus
+    social_insurance_amount, income_tax_amount = _payroll_statutory_deductions(
+        db, monthly_gross
+    )
     gross_before_advance = (
-        earned_base + commission_amount + bonus + discipline_bonus
+        monthly_gross
         - (fixed_deductions + auto_deduction)
+        - social_insurance_amount
+        - income_tax_amount
     )
     recoverable = gross_before_advance if gross_before_advance > 0 else Decimal("0.00")
     advance_amount = min(pending_advance_remaining, recoverable).quantize(Decimal("0.01"))
@@ -268,6 +328,8 @@ def calculate_expected_net_salary(
         "late_penalties": late_penalties,
         "absence_penalties": absence_count,
         "advance_amount": advance_amount,
+        "social_insurance_amount": social_insurance_amount,
+        "income_tax_amount": income_tax_amount,
         "pending_advance_remaining": pending_advance_remaining,
         "net_salary": max(Decimal("0.00"), net_salary),
         "metrics": metrics

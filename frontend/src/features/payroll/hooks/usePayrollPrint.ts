@@ -75,6 +75,7 @@ export function usePayrollPrint({
       commission: t("payroll.commissionHeader"),
       extras: t("payroll.extrasHeader"),
       deductions: t("payroll.deductionsHeader"),
+      advances: t("payroll.advancesTitle"),
       net: t("payroll.netLabel"),
       status: t("payroll.statusHeader"),
       total: t("payroll.printDoc.total"),

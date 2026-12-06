@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 
 import payrollService from "@/services/payrollService";
+import api from "@/services/api";
 import { adaptObject } from "@/services/apiAdapter";
 import { formatCurrency, getApiErrorMessage } from "@/lib/core/utils";
 import type {
@@ -258,6 +259,15 @@ export function usePayrollMutations({
     }
   };
 
+  const handleSendPayslipWhatsapp = async (id: string | number) => {
+    try {
+      await api.post(`/payroll/${id}/send-whatsapp`);
+      toast.success(t("payroll.sentWhatsapp"));
+    } catch (err) {
+      toast.error(getApiErrorMessage(err) || t("payroll.sendWhatsappFailed"));
+    }
+  };
+
   const editedNetSalary = calculateNetSalary(editData);
   return {
     isPayModalOpen,
@@ -292,6 +302,7 @@ export function usePayrollMutations({
     handleCancel,
     handleAudit,
     fetchExpectedNet,
+    handleSendPayslipWhatsapp,
     openEditModal,
     closeEditModal,
     handleSaveEdit,

@@ -213,6 +213,44 @@ def list_all_payrolls(
     )
 
 
+@router.get("/mine", response_model=List[PayrollRead])
+def list_my_payrolls(
+    response: Response = None,
+    db: Session = Depends(get_db),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    current_user: User = Depends(require_any_staff),
+):
+    """The signed-in employee's own payslips, newest period first.
+
+    Self-service read: resolves the caller to their Employee row via
+    `user_id` and returns only that employee's records. Staff without a
+    linked employee record simply have no payslips to show.
+    """
+    employee = (
+        db.query(Employee).filter(Employee.user_id == current_user.id).first()
+    )
+    if employee is None:
+        if response is not None:
+            response.headers["X-Total-Count"] = "0"
+        return []
+
+    query = db.query(PayrollRecord).filter(PayrollRecord.employee_id == employee.id)
+    total = query.count()
+    if response is not None:
+        response.headers["X-Total-Count"] = str(total)
+    return (
+        query.order_by(
+            PayrollRecord.period_year.desc(),
+            PayrollRecord.period_month.desc(),
+            PayrollRecord.created_at.desc(),
+        )
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+
 @router.get("/expected-net")
 def get_expected_net(
     employee_id: Optional[int] = None,
@@ -277,7 +315,12 @@ def calculate_payroll(
         commission_amount = calc["commission_amount"]
         advance_amount = calc["advance_amount"]
         bonus = calc["attendance_bonus"] + calc["discipline_bonus"]
-        deductions = calc["fixed_deductions"] + calc["auto_deduction"]
+        deductions = (
+            calc["fixed_deductions"]
+            + calc["auto_deduction"]
+            + calc.get("social_insurance_amount", Decimal("0"))
+            + calc.get("income_tax_amount", Decimal("0"))
+        )
         net_salary = calc["net_salary"]
 
         if existing:  # draft or cancelled can be reused
@@ -1009,6 +1052,75 @@ def pay_payroll(
         raise HTTPException(status_code=500, detail="حدث خطأ أثناء صرف الراتب، حاول مجددًا")
 
     return record
+
+
+@router.post("/{payroll_id}/send-whatsapp")
+def send_payslip_whatsapp(
+    payroll_id: int,
+    request: Request = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    """Send the payslip PDF to the employee's WhatsApp (Meta Cloud API)."""
+    import tempfile
+    from pathlib import Path
+
+    record = db.query(PayrollRecord).filter(PayrollRecord.id == payroll_id).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Payroll record not found")
+    if record.status != "paid":
+        raise HTTPException(status_code=400, detail="لا يمكن إرسال كشف راتب غير مصروف")
+
+    employee = (
+        db.query(Employee).filter(Employee.id == record.employee_id).first()
+    )
+    phone = (employee.phone_primary if employee else None) or ""
+    if not str(phone).strip():
+        raise HTTPException(status_code=400, detail="لا يوجد رقم جوال مسجل لهذا الموظف")
+
+    from app.api.v1.endpoints.exports import _build_payslip_pdf
+    from app.services.meta_whatsapp_service import upload_and_send_pdf
+
+    buffer = _build_payslip_pdf(record)
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            delete=False, suffix=".pdf", prefix=f"payslip_{record.id}_"
+        ) as tmp:
+            tmp.write(buffer.getvalue())
+            tmp_path = tmp.name
+        filename = Path(tmp_path).name
+        caption = (
+            f"كشف راتب {record.employee_name_snapshot} "
+            f"— {record.period_month}/{record.period_year}"
+        )
+        upload_and_send_pdf(
+            db,
+            to_phone=phone,
+            pdf_path=tmp_path,
+            filename=filename,
+            caption=caption,
+            created_by_user_id=current_user.id,
+        )
+    except RuntimeError:
+        db.rollback()
+        logger.exception("WhatsApp payslip send failed for record %s", payroll_id)
+        raise HTTPException(status_code=502, detail="تعذّر إرسال كشف الراتب عبر واتساب")
+    finally:
+        if tmp_path:
+            Path(tmp_path).unlink(missing_ok=True)
+
+    db.commit()
+    audit_log(
+        db,
+        request,
+        current_user,
+        action="send_payslip_whatsapp",
+        entity_type="payroll_record",
+        entity_id=payroll_id,
+        description={"phone_last4": str(phone)[-4:]},
+    )
+    return {"message": "تم إرسال كشف الراتب عبر واتساب", "payroll_id": payroll_id}
 
 
 @router.post("/pay-bulk", response_model=PayrollBulkPayResult)

@@ -14,6 +14,7 @@ export interface PayrollPrintLabels {
   commission: string;
   extras: string;
   deductions: string;
+  advances: string;
   net: string;
   status: string;
   total: string;
@@ -47,7 +48,7 @@ export function buildPayrollPrintBody(rows: PayrollRecord[], labels: PayrollPrin
       acc.base += toNumber(row.base_salary);
       acc.commission += toNumber(row.commission_amount);
       acc.bonus += toNumber(row.bonus_amount);
-      acc.deductions += toNumber(row.deduction_amount) + toNumber(row.advance_amount);
+      acc.deductions += toNumber(row.deduction_amount);
       acc.advances += toNumber(row.advance_amount);
       acc.net += toNumber(row.net_salary);
       if (row.status === "paid") acc.paid += toNumber(row.net_salary);
@@ -58,7 +59,6 @@ export function buildPayrollPrintBody(rows: PayrollRecord[], labels: PayrollPrin
 
   const bodyRows = rows
     .map((row) => {
-      const deductions = toNumber(row.deduction_amount) + toNumber(row.advance_amount);
       const status = String(row.status || "draft");
       return [
         "<tr>",
@@ -66,7 +66,8 @@ export function buildPayrollPrintBody(rows: PayrollRecord[], labels: PayrollPrin
         `<td class="num" dir="ltr">${escapeHtml(printMoney(row.base_salary))}</td>`,
         `<td class="num" dir="ltr">${escapeHtml(printMoney(row.commission_amount))}</td>`,
         `<td class="num" dir="ltr">${escapeHtml(printMoney(row.bonus_amount))}</td>`,
-        `<td class="num" dir="ltr">${escapeHtml(printMoney(deductions))}</td>`,
+        `<td class="num" dir="ltr">${escapeHtml(printMoney(row.deduction_amount))}</td>`,
+        `<td class="num" dir="ltr">${escapeHtml(printMoney(row.advance_amount))}</td>`,
         `<td class="num" dir="ltr"><strong>${escapeHtml(printMoney(row.net_salary))}</strong></td>`,
         `<td>${escapeHtml(labels.statusLabels[status] || status)}</td>`,
         "</tr>",
@@ -84,6 +85,7 @@ ${stat(labels.total, printMoney(totals.net))}
 ${stat(labels.paid, printMoney(totals.paid))}
 ${stat(labels.remaining, printMoney(totals.net - totals.paid))}
 ${stat(labels.deductions, printMoney(totals.deductions))}
+${stat(labels.advances, printMoney(totals.advances))}
 ${stat(labels.records, printQty(rows.length))}
 </div>
 <table><thead><tr>
@@ -92,6 +94,7 @@ ${stat(labels.records, printQty(rows.length))}
 <th class="num">${escapeHtml(labels.commission)}</th>
 <th class="num">${escapeHtml(labels.extras)}</th>
 <th class="num">${escapeHtml(labels.deductions)}</th>
+<th class="num">${escapeHtml(labels.advances)}</th>
 <th class="num">${escapeHtml(labels.net)}</th>
 <th>${escapeHtml(labels.status)}</th>
 </tr></thead><tbody>${bodyRows}</tbody>
@@ -101,6 +104,7 @@ ${stat(labels.records, printQty(rows.length))}
 <td class="num" dir="ltr">${escapeHtml(printMoney(totals.commission))}</td>
 <td class="num" dir="ltr">${escapeHtml(printMoney(totals.bonus))}</td>
 <td class="num" dir="ltr">${escapeHtml(printMoney(totals.deductions))}</td>
+<td class="num" dir="ltr">${escapeHtml(printMoney(totals.advances))}</td>
 <td class="num" dir="ltr">${escapeHtml(printMoney(totals.net))}</td>
 <td></td>
 </tr></tfoot></table>`;
