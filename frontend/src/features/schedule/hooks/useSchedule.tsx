@@ -14,9 +14,13 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { toast } from "react-hot-toast";
-import { useQueryClient } from "@tanstack/react-query";
 import { scheduleService } from "@/features/bookings";
-import { useAppointments, QUERY_KEYS } from "@/hooks/useAppointments";
+import { useAppointmentsBoardData } from "@/features/appointments/useAppointmentsBoard";
+import { filterAppointmentsBySearchAndBarber } from "@/features/appointments/filtering";
+import {
+  findSameStartConflictIds,
+  hasSlotConflict,
+} from "@/features/appointments/conflicts";
 import { businessSettingsService } from "@/services/businessSettingsService";
 import { useSocket } from "@/context/SocketContext";
 import { useDebounce, shiftDate } from "@/pages/cashier/schedule/Toolbar";
@@ -63,20 +67,19 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
     weekEnd.setDate(weekEnd.getDate() + 6);
     return formatDateInput(weekEnd);
   }, [selectedDate]);
-  const appointmentsQuery = useAppointments({
+  const {
+    query: appointmentsQuery,
+    appointments,
+    invalidateAppointments,
+  } = useAppointmentsBoardData({
     dateFilter: "custom",
     startDate: selectedDate,
     endDate: weekEndStr,
   });
-  const appointments = useMemo<any[]>(
-    () => appointmentsQuery.data ?? [],
-    [appointmentsQuery.data],
-  );
   const loading = refLoading || appointmentsQuery.isLoading;
   const loadError =
     refLoadError ??
     (appointmentsQuery.isError ? i18n.t("schedule:toasts.loadFailed") : null);
-  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [viewMode, setViewMode] = useState("day");
@@ -132,9 +135,7 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
         setSettings(settingsData);
         setRefLoadError(null);
         if (includeAppointments) {
-          await queryClient.invalidateQueries({
-            queryKey: QUERY_KEYS.appointments,
-          });
+          await invalidateAppointments();
         }
       } catch (err) {
         console.error("Load schedule data error:", err);
@@ -144,7 +145,7 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
         setRefLoading(false);
       }
     },
-    [queryClient],
+    [invalidateAppointments],
   );
 
   useEffect(() => {
@@ -232,31 +233,14 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
   const debouncedSearch = useDebounce(deferredSearch, 200);
 
   const filteredAppointments = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase();
-    return appointments.filter((item) => {
+    const searched = filterAppointmentsBySearchAndBarber(appointments, {
+      query: debouncedSearch,
+      barberId: barberFilter,
+      extended: true,
+    });
+    return searched.filter((item) => {
       const status = normalizeStatus(item.status);
-      const matchesStatus = statusFilter === "all" || status === statusFilter;
-      const matchesBarber =
-        barberFilter === "all" ||
-        Number(item.barber_id || item.employee_id) === Number(barberFilter);
-      const matchesSearch =
-        !q ||
-        [
-          item.customer_name,
-          item.barber_name,
-          item.employee_name,
-          item.customer_phone,
-          item.service_name,
-          item.notes,
-          ...(Array.isArray(item.services)
-            ? item.services.map((s) => s.service_name || s.name || "")
-            : []),
-        ].some((v) =>
-          String(v || "")
-            .toLowerCase()
-            .includes(q),
-        );
-      return matchesStatus && matchesBarber && matchesSearch;
+      return statusFilter === "all" || status === statusFilter;
     });
   }, [appointments, barberFilter, debouncedSearch, statusFilter]);
 
@@ -269,25 +253,10 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
     [filteredAppointments, selectedDate],
   );
 
-  const conflictIds = useMemo(() => {
-    const seen: Record<string, any> = {};
-    const ids = new Set();
-    for (const appt of appointments) {
-      const status = normalizeStatus(appt.status);
-      if (["CANCELLED", "DONE", "NO_SHOW"].includes(status)) continue;
-      const barberId = Number(appt.barber_id || appt.employee_id);
-      const time = appt.appointment_time || appt.appointmentTime;
-      const date = appt.appointment_date || appt.appointmentDate;
-      const key = `${date}|${barberId}|${time}`;
-      if (seen[key]) {
-        ids.add(String(seen[key].id));
-        ids.add(String(appt.id));
-      } else {
-        seen[key] = appt;
-      }
-    }
-    return ids;
-  }, [appointments]);
+  const conflictIds = useMemo(
+    () => findSameStartConflictIds(appointments),
+    [appointments],
+  );
 
   const barbersWithAppointments = useMemo(() => {
     const filteredBarbers =
@@ -375,21 +344,14 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
     if (targetStart === null) return;
     const targetDur =
       getAppointmentDuration(appt) ?? SLOT_MINUTES;
-    const targetEnd = targetStart + targetDur;
 
-    const conflict = appointments.some((a) => {
-      if (String(a.id) === String(id)) return false;
-      if (Number(a.barber_id || a.employee_id) !== targetBarber) return false;
-      if ((a.appointment_date || a.appointmentDate) !== targetDate) return false;
-      if (
-        ["CANCELLED", "DONE", "NO_SHOW"].includes(normalizeStatus(a.status))
-      )
-        return false;
-      const aStart = timeToMinutes(a.appointment_time || a.appointmentTime);
-      const aDur = getAppointmentDuration(a) ?? SLOT_MINUTES;
-      const aEnd = aStart + aDur;
-      if (targetStart === null || aStart === null) return false;
-      return aStart < targetEnd && targetStart < aEnd;
+    const conflict = hasSlotConflict(appointments, {
+      excludeId: id,
+      barberId: targetBarber,
+      date: targetDate,
+      startMinutes: targetStart,
+      durationMinutes: targetDur,
+      fallbackDurationMinutes: SLOT_MINUTES,
     });
 
     if (conflict) {

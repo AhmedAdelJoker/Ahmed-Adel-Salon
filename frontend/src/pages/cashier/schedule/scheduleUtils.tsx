@@ -1,5 +1,9 @@
 import i18n from "@/i18n";
-import { canonicalStatusKey } from "@/features/appointments/status";
+import { toTimelineStatusKey } from "@/features/appointments/status";
+import {
+  getAppointmentDurationMinutes,
+  timeStringToMinutes,
+} from "@/features/appointments/conflicts";
 
 export const statusMap = {
   WAITING: {
@@ -86,21 +90,7 @@ export const statusMap = {
 };
 
 export function normalizeStatus(status) {
-  // Alias fold first (shared vocabulary), then the timeline bucketing.
-  const value = canonicalStatusKey(status);
-  const map = {
-    PENDING: "WAITING",
-    WAITING: "WAITING",
-    CONFIRMED: "CONFIRMED",
-    IN_PROGRESS: "IN_PROGRESS",
-    COMPLETED: "AT_RECEPTION",
-    READY_FOR_PAYMENT: "AT_CASHIER",
-    DONE: "DONE",
-    CANCELLED: "CANCELLED",
-    NO_SHOW: "NO_SHOW",
-    LATE: "LATE",
-  };
-  return map[value] || "WAITING";
+  return toTimelineStatusKey(status);
 }
 
 export function getStatusConfig(status) {
@@ -119,22 +109,7 @@ export const ROW_GAP = 12;
 export const ROW_BLOCK = ROW_HEIGHT + ROW_GAP;
 
 export function timeToMinutes(timeStr) {
-  if (!timeStr) return null;
-  const parts = String(timeStr).split(":");
-  const h = parseInt(parts[0], 10);
-  const m = parseInt(parts[1], 10);
-  if (isNaN(h) || isNaN(m)) return null;
-  const lower = String(timeStr);
-  let hours = h;
-  if ((lower.includes("م") && hours < 12) || lower.toLowerCase().includes("pm"))
-    hours += 12;
-  if (
-    ((lower.includes("ص") && hours === 12) ||
-      (lower.toLowerCase().includes("am") && hours === 12)) &&
-    hours === 12
-  )
-    hours = 0;
-  return hours * 60 + m;
+  return timeStringToMinutes(timeStr);
 }
 
 export function minutesToTime24(totalMinutes) {
@@ -170,23 +145,7 @@ export function buildSlots(startHour, endHour) {
 }
 
 export function getAppointmentDuration(appointment) {
-  if (typeof appointment.duration_minutes === "number")
-    return appointment.duration_minutes;
-  if (typeof appointment.duration_min === "number")
-    return appointment.duration_min;
-  if (Array.isArray(appointment.services)) {
-    const total = appointment.services.reduce(
-      (sum, s) =>
-        sum + (Number(s.duration_minutes || s.duration_min || s.duration) || 0),
-      0,
-    );
-    if (total > 0) return total;
-  }
-  if (appointment.total_duration) {
-    const n = parseInt(appointment.total_duration);
-    if (!isNaN(n)) return n;
-  }
-  return null;
+  return getAppointmentDurationMinutes(appointment);
 }
 
 export function isPastTime(appointment, now) {

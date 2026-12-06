@@ -33,3 +33,50 @@ export function canonicalStatusKey(status: unknown): string {
     .toUpperCase();
   return STATUS_ALIASES[value] ?? value;
 }
+
+/**
+ * Bookings-board projection: the board groups every in-flight state
+ * (waiting → in-service → completed → ready-to-pay) into one ACTIVE_BOARD
+ * badge; only pending/confirmed/done/cancelled stay distinct. Unknown
+ * values pass through uppercased (legacy rows stay visible as-is).
+ */
+export function toBoardStatusKey(status: unknown): string {
+  const value = canonicalStatusKey(status);
+  switch (value) {
+    case "WAITING":
+    case "IN_PROGRESS":
+    case "COMPLETED":
+    case "READY_FOR_PAYMENT":
+      return "ACTIVE_BOARD";
+    default:
+      return value;
+  }
+}
+
+/**
+ * Schedule-timeline projection: each lifecycle phase is its own timeline
+ * state (AT_RECEPTION = service finished, AT_CASHIER = ready to pay).
+ * Unknown values fall back to WAITING, matching the timeline's historical
+ * default for unrecognized statuses.
+ */
+export function toTimelineStatusKey(status: unknown): string {
+  const value = canonicalStatusKey(status);
+  switch (value) {
+    case "PENDING":
+    case "WAITING":
+      return "WAITING";
+    case "CONFIRMED":
+    case "IN_PROGRESS":
+    case "DONE":
+    case "CANCELLED":
+    case "NO_SHOW":
+    case "LATE":
+      return value;
+    case "COMPLETED":
+      return "AT_RECEPTION";
+    case "READY_FOR_PAYMENT":
+      return "AT_CASHIER";
+    default:
+      return "WAITING";
+  }
+}

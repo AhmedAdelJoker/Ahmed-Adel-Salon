@@ -1,25 +1,10 @@
 import { formatTime12h, getApiErrorMessage } from "@/lib/core/utils";
 import { toast } from "react-hot-toast";
-import { canonicalStatusKey } from "@/features/appointments/status";
+import { toBoardStatusKey } from "@/features/appointments/status";
 
 export const TODAY = new Date().toISOString().slice(0, 10);
 
-export const normalizeStatus = (status) => {
-  // Alias fold first (shared vocabulary), then this board's bucketing:
-  // waiting/in-service/completed/ready all read as one "on the board" state.
-  const value = canonicalStatusKey(status);
-  const map = {
-    PENDING: "PENDING",
-    WAITING: "ACTIVE_BOARD",
-    CONFIRMED: "CONFIRMED",
-    IN_PROGRESS: "ACTIVE_BOARD",
-    COMPLETED: "ACTIVE_BOARD",
-    READY_FOR_PAYMENT: "ACTIVE_BOARD",
-    DONE: "DONE",
-    CANCELLED: "CANCELLED",
-  };
-  return map[value] || value;
-};
+export const normalizeStatus = (status) => toBoardStatusKey(status);
 
 export const rawStatus = (b) => String(b?.status || "").toLowerCase();
 

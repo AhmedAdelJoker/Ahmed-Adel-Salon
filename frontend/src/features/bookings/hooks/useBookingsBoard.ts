@@ -1,14 +1,16 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import api from "@/services/api";
 import {
-  QUERY_KEYS,
-  useAppointments,
   useEmployees,
   useServices,
   useServiceCategories,
 } from "@/hooks/useAppointments";
+import { useAppointmentsBoardData } from "@/features/appointments/useAppointmentsBoard";
+import {
+  appointmentBarberId,
+  appointmentMatchesSearch,
+} from "@/features/appointments/filtering";
 import {
   TODAY,
   TAB_CATEGORIES,
@@ -39,19 +41,17 @@ export function useBookingsBoard() {
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(new Date());
 
-  const queryClient = useQueryClient();
-
-  // React Query data sources
+  // React Query data sources (appointments via the shared board core)
    
-  const appointmentsQuery = useAppointments({ dateFilter, startDate, endDate } as any);
+  const {
+    query: appointmentsQuery,
+    appointments: bookings,
+    invalidateAppointments,
+  } = useAppointmentsBoardData({ dateFilter, startDate, endDate } as any);
   const employeesQuery = useEmployees();
   const servicesQuery = useServices();
   const categoriesQuery = useServiceCategories();
 
-  const bookings: BookingRecord[] = useMemo(
-    () => appointmentsQuery.data || [],
-    [appointmentsQuery.data],
-  );
   const employees: BookingRecord[] = useMemo(
     () => employeesQuery.data || [],
     [employeesQuery.data],
@@ -64,10 +64,6 @@ export function useBookingsBoard() {
     () => categoriesQuery.data || [],
     [categoriesQuery.data],
   );
-
-  const invalidateAppointments = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.appointments });
-  }, [queryClient]);
 
   const refreshBookings = useCallback(async () => {
     if (dateFilter === "today") {
@@ -193,16 +189,13 @@ export function useBookingsBoard() {
         matchesQuick = rawStatus(b) === "cancelled";
       }
 
-      const matchesSearch =
-        !searchTerm ||
-        getBookingCustomerName(b)
-          .toLowerCase()
-          .includes(searchTerm.toLowerCase()) ||
-        (b.customer_phone || "").includes(searchTerm);
+      const matchesSearch = appointmentMatchesSearch(b, searchTerm, {
+        customerName: getBookingCustomerName(b),
+      });
 
       const matchesEmployee =
         selectedEmployeeId === "all" ||
-        String(b.barber_id) === String(selectedEmployeeId);
+        appointmentBarberId(b) === Number(selectedEmployeeId);
 
       return (
         matchesDate &&
