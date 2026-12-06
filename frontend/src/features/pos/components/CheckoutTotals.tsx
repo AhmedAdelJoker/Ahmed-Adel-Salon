@@ -57,6 +57,8 @@ export interface CheckoutTotalsProps {
   redemptionRate?: number;
   taxRate: number;
   taxAmount: number;
+  /** Service charge line (owner rule); omitted/0 hides the row. */
+  serviceCharge?: number;
   finalTotal: number;
   paymentMethod: string;
   setPaymentMethod: Dispatch<SetStateAction<string>>;
@@ -95,6 +97,7 @@ const CheckoutTotalsInner = ({
   redemptionRate = 0,
   taxRate,
   taxAmount,
+  serviceCharge = 0,
   finalTotal,
   paymentMethod,
   setPaymentMethod,
@@ -277,6 +280,15 @@ const CheckoutTotalsInner = ({
             </span>
             <span className="text-xs font-black tabular-nums">
               +{formatCurrency(taxAmount)}
+            </span>
+          </div>
+        )}
+
+        {serviceCharge > 0 && (
+          <div className="flex items-center justify-between text-content-secondary">
+            <span className="text-[10px] font-black">{t("totals.service_charge")}</span>
+            <span className="text-xs font-black tabular-nums">
+              +{formatCurrency(serviceCharge)}
             </span>
           </div>
         )}

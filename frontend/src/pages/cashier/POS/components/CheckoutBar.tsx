@@ -54,6 +54,7 @@ const CheckoutBar = () => {
     setCompletedBarberName,
     subtotal,
     finalTotal,
+    serviceCharge,
     discountAllowance,
     loyaltyDiscount,
     pointsToRedeem,
@@ -403,6 +404,7 @@ const CheckoutBar = () => {
           redemptionRate={redemptionRate}
           taxRate={taxRate}
           taxAmount={taxAmount}
+          serviceCharge={serviceCharge}
           finalTotal={finalTotal}
           paymentMethod={paymentMethod}
           setPaymentMethod={setPaymentMethod}

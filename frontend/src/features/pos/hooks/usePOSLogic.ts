@@ -982,16 +982,56 @@ export function usePOSLogic(): POSContextValue {
     return Math.max(0, Math.min(availableLoyaltyPoints, Number(byAmount.toFixed(2))));
   }, [businessSettings, selectedCustomer, redemptionRate, subtotal, discount, loyaltyDiscount, availableLoyaltyPoints]);
 
+  // Service charge (owner financial rule, mirrored to business_settings so
+  // the till can price it): % of the post-discount amount, shown as its own
+  // line and included in the total the server will charge.
+  const serviceChargeRate = useMemo(() => {
+    const raw = Number(
+      businessSettings?.service_charge_rate ??
+        businessSettings?.serviceChargeRate ??
+        0,
+    );
+    return Number.isFinite(raw) && raw > 0 ? raw : 0;
+  }, [businessSettings]);
+
+  const serviceChargeTaxable = useMemo(
+    () =>
+      Boolean(
+        businessSettings?.service_charge_taxable ??
+          businessSettings?.serviceChargeTaxable ??
+          false,
+      ),
+    [businessSettings],
+  );
+
+  const taxableBase = Math.max(
+    0,
+    subtotal - Number(discount || 0) - loyaltyDiscount - redemptionDiscount,
+  );
+
+  const serviceCharge = useMemo(() => {
+    const rate = serviceChargeRate > 1 ? serviceChargeRate / 100 : serviceChargeRate;
+    return taxableBase * rate;
+  }, [taxableBase, serviceChargeRate]);
+
   const taxAmount = useMemo(() => {
-    const base = Math.max(0, subtotal - Number(discount || 0) - loyaltyDiscount - redemptionDiscount);
+    const base = taxableBase + (serviceChargeTaxable ? serviceCharge : 0);
     const rate = taxRate > 1 ? taxRate / 100 : taxRate;
     return base * rate;
-  }, [subtotal, discount, loyaltyDiscount, redemptionDiscount, taxRate]);
+  }, [taxableBase, serviceCharge, serviceChargeTaxable, taxRate]);
 
   const finalTotal = useMemo(
     () =>
-      Math.max(0, subtotal - Number(discount || 0) - loyaltyDiscount - redemptionDiscount + taxAmount),
-    [subtotal, discount, loyaltyDiscount, redemptionDiscount, taxAmount],
+      Math.max(
+        0,
+        subtotal -
+          Number(discount || 0) -
+          loyaltyDiscount -
+          redemptionDiscount +
+          taxAmount +
+          serviceCharge,
+      ),
+    [subtotal, discount, loyaltyDiscount, redemptionDiscount, taxAmount, serviceCharge],
   );
 
   useEffect(() => {
@@ -1147,6 +1187,8 @@ export function usePOSLogic(): POSContextValue {
     finalTotal,
     taxRate,
     taxAmount,
+    serviceCharge,
+    serviceChargeRate,
     discountAllowance,
     // Actions
     fetchReadyAppointments,

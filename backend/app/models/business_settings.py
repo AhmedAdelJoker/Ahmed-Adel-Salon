@@ -50,6 +50,11 @@ class BusinessSettings(Base):
     allow_bank_card = Column(Boolean, nullable=False, default=True)
     # VAT percentage applied to invoices, e.g. 5 (means 5%). 0 disables tax.
     tax_rate = Column(Numeric(5, 2), nullable=False, default=0, server_default="0")
+    # Service charge mirror (financial_rules.serviceChargeRate/Taxable),
+    # synced on every rules save so the POS — whose cashiers cannot read
+    # the owner-only rules endpoint — can price the charge line itself.
+    service_charge_rate = Column(Numeric(5, 2), nullable=False, default=0, server_default="0")
+    service_charge_taxable = Column(Boolean, nullable=False, default=False, server_default="0")
     working_hours = Column(JSON, nullable=True)
     # Attendance policy. These two used to be hardcoded in barber_presence.py
     # (15 minutes / 0.5 EGP) while the UI's settings dialog exposed an editable

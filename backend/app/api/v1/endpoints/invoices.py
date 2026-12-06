@@ -23,7 +23,7 @@ from app.models.invoice import Invoice
 from app.models.invoice_counter import InvoiceCounter
 from app.models.invoice_item import InvoiceItem
 from app.models.month_closure import MonthClosure
-from app.models.customer import Customer
+from app.models.customer import Customer, normalize_phone as normalize_customer_phone
 from app.models.employee import Employee
 from app.models.service import Service
 from app.models.product import Product
@@ -33,6 +33,7 @@ from app.models.pos_shift import PosShift
 from app.models.appointment import Appointment
 from app.schemas.invoice import DraftFinalizePayload, InvoiceItemManualCreate, InvoiceRead, InvoiceManualCreate
 from app.services.activity_service import log_activity
+from app.services.invoice_number_service import generate_invoice_no
 from app.services.meta_whatsapp_service import upload_and_send_pdf
 from app.services.pdf_service import generate_invoice_pdf
 from app.services.inventory_service import deduct_stock_for_invoice
@@ -72,78 +73,9 @@ router = APIRouter(prefix="/invoices", tags=["Invoices"])
 
 
 def _generate_invoice_no(db: Session) -> str:
-    # Salon wall-clock, not the server's: the rest of the ledger (shift windows,
-    # daily summary, the invoice's own `created_at`) is evaluated in the salon's
-    # timezone, so a server on UTC numbered invoices under a different business
-    # day than the one the report they belong to opens with.
-    counter_date = salon_now().date()
-    today_prefix = f"INV-{counter_date:%Y%m%d}"
-    existing_numbers = db.query(Invoice.invoice_no).filter(
-        Invoice.invoice_no.like(f"{today_prefix}-%")
-    ).all()
-    last_existing = 0
-    for (invoice_no,) in existing_numbers:
-        try:
-            last_existing = max(last_existing, int(str(invoice_no).rsplit("-", 1)[1]))
-        except (TypeError, ValueError):
-            continue
-
-    dialect_name = db.get_bind().dialect.name
-    if dialect_name == "sqlite":
-        statement = sqlite_insert(InvoiceCounter).values(
-            counter_date=counter_date,
-            last_number=last_existing + 1,
-        )
-        statement = statement.on_conflict_do_update(
-            index_elements=["counter_date"],
-            set_={
-                "last_number": func.max(
-                    InvoiceCounter.__table__.c.last_number,
-                    last_existing,
-                )
-                + 1
-            },
-        )
-        db.execute(statement)
-    elif dialect_name == "postgresql":
-        statement = postgresql_insert(InvoiceCounter).values(
-            counter_date=counter_date,
-            last_number=last_existing + 1,
-        )
-        statement = statement.on_conflict_do_update(
-            index_elements=["counter_date"],
-            set_={
-                "last_number": func.greatest(
-                    InvoiceCounter.__table__.c.last_number,
-                    last_existing,
-                )
-                + 1
-            },
-        )
-        db.execute(statement)
-    else:
-        counter = (
-            db.query(InvoiceCounter)
-            .filter(InvoiceCounter.counter_date == counter_date)
-            .with_for_update()
-            .first()
-        )
-        if counter is None:
-            counter = InvoiceCounter(
-                counter_date=counter_date,
-                last_number=last_existing,
-            )
-            db.add(counter)
-        counter.last_number = max(counter.last_number, last_existing) + 1
-        db.add(counter)
-
-    db.flush()
-    counter = (
-        db.query(InvoiceCounter)
-        .filter(InvoiceCounter.counter_date == counter_date)
-        .first()
-    )
-    return f"{today_prefix}-{counter.last_number:04d}"
+    # Delegates to the shared counter service — appointments.py draws from
+    # the same implementation so the two issuing paths cannot collide.
+    return generate_invoice_no(db)
 
 
 def _normalize_money(value: Decimal | int | float | str) -> Decimal:
@@ -477,7 +409,7 @@ def create_manual_invoice(
     # reuses it across offline-queue replays). Without it, a retry after a
     # network drop would double-charge the customer — the exact failure the
     # header exists to prevent.
-    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    idempotency_key: str = Header(..., alias="Idempotency-Key"),
 ):
     # End-of-day guard: when official hours are over, close the operator's
     # stale shift before accepting a sale. The scheduler only ticks every 15
@@ -584,16 +516,23 @@ def create_manual_invoice(
     # anything, so a returning customer keeps their history and loyalty tier.
     # Normalised to digits first: customers are stored as digits, and the till
     # accepts spaced/dashed input, so comparing the raw string would miss the
-    # very record the cashier just looked up and create a duplicate.
+    # very record the cashier just looked up and create a duplicate. Matching
+    # also goes through `phone_norm` (the model's +20-folding normalization):
+    # a customer stored as `0155…` must resolve when the till sends
+    # `+20155…`, and vice versa — digits-only equality alone misses both.
     phone = normalize_phone(payload.customer_phone)
+    folded_phone = normalize_customer_phone(payload.customer_phone)
     if customer is None and phone:
         customer = (
             db.query(Customer)
             .filter(
                 Customer.is_deleted.is_(False),
                 or_(
+                    Customer.phone_norm == folded_phone,
                     Customer.phone == phone,
+                    Customer.phone == folded_phone,
                     Customer.second_phone == phone,
+                    Customer.second_phone == folded_phone,
                 ),
             )
             .first()
@@ -771,8 +710,20 @@ def create_manual_invoice(
     # rate is snapshotted on the invoice so a later settings change does not
     # rewrite what this sale owed.
     tax_rate = effective_tax_rate(policy, business_settings)
-    tax_amount = (taxable_amount * tax_rate / Decimal("100")).quantize(Decimal("0.01"))
-    final_amount = (taxable_amount + tax_amount).quantize(Decimal("0.01"))
+    # Service charge (owner rule, % of the post-discount amount). It joins
+    # the VAT base only when the owner marked it taxable; either way it is
+    # snapshotted on the invoice so later rule changes never rewrite sales.
+    service_charge_rate = Decimal(str(policy.get("serviceChargeRate", 0) or 0))
+    service_charge_amount = (
+        taxable_amount * service_charge_rate / Decimal("100")
+    ).quantize(Decimal("0.01"))
+    tax_base = (
+        taxable_amount + service_charge_amount
+        if policy.get("serviceChargeTaxable")
+        else taxable_amount
+    )
+    tax_amount = (tax_base * tax_rate / Decimal("100")).quantize(Decimal("0.01"))
+    final_amount = (taxable_amount + tax_amount + service_charge_amount).quantize(Decimal("0.01"))
 
     # A cashier may not finalise a sale above the owner's approval limit without
     # a manager signing it with their own credentials. The POS recognises this
@@ -872,6 +823,7 @@ def create_manual_invoice(
         redemption_discount_amount=redemption_discount,
         tax_rate=tax_rate,
         tax_amount=tax_amount,
+        service_charge_amount=service_charge_amount,
         total_amount=final_amount,
         created_by_user_id=current_user.id,
         shift_id=shift.id if shift else None,
@@ -1066,6 +1018,7 @@ def _serialize_invoice(invoice: Invoice, customer: Customer | None, barber: Empl
         "redemption_discount_amount": float(getattr(invoice, "redemption_discount_amount", 0) or 0),
         "tax_rate": float(invoice.tax_rate or 0),
         "tax_amount": float(invoice.tax_amount or 0),
+        "service_charge_amount": float(getattr(invoice, "service_charge_amount", 0) or 0),
         "total_amount": float(invoice.total_amount or 0),
         "shift_id": invoice.shift_id,
         "approver_user_id": getattr(invoice, "approver_user_id", None),
@@ -1514,7 +1467,10 @@ def list_invoices(
             end = salon_month_start_utc(nxt)
             query = query.filter(Invoice.created_at >= start, Invoice.created_at < end)
         except ValueError:
-            pass
+            raise HTTPException(
+                status_code=422,
+                detail="صيغة الشهر غير صالحة — استخدم YYYY-MM",
+            )
     elif not from_date and not to_date and not q and not payment_method and not status and not customer_id:
         today = salon_now().date()
         start = salon_month_start_utc(today)
@@ -1834,14 +1790,18 @@ def finalize_draft(
     request: Request = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner_write),
-    # Optional, mirroring /manual: when supplied it is stored on the
-    # finalized invoice and a retry with the same key returns that
-    # invoice instead of finalizing again. Without a key, a second
-    # finalize is a 409 (see below) rather than a double-write.
-    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    # REQUIRED, mirroring /manual: one key per finalize attempt; a retry
+    # with the same key returns the finalized invoice instead of writing
+    # payments/loyalty twice. The row lock below covers the no-retry race.
+    idempotency_key: str = Header(..., alias="Idempotency-Key"),
 ):
     """تحويل المسودة إلى فاتورة نهائية"""
     idempotency_key = _validate_idempotency_key(idempotency_key)
+    if not idempotency_key:
+        raise HTTPException(
+            status_code=400,
+            detail="مفتاح Idempotency مطلوب لإتمام الفاتورة — أعد إرسال الطلب بمفتاح فريد",
+        )
     finalize_hash = hashlib.sha256(f"draft-finalize:{draft_id}".encode("utf-8")).hexdigest()
 
     # Row-lock the draft so two concurrent finalizes serialize (real
@@ -1939,6 +1899,18 @@ def finalize_draft(
             raise HTTPException(status_code=403, detail="MANAGER_APPROVAL_REQUIRED")
         approver_user_id = approver.id
     _set_invoice_approver(draft, approver_user_id)
+
+    # Service charge at finalization (owner rule % of the draft total,
+    # snapshotted like direct sales; drafts carry no VAT layer to extend).
+    _charge_rate = Decimal(str(_policy.get("serviceChargeRate", 0) or 0))
+    _service_charge = (
+        Decimal(str(draft.total_amount or 0)) * _charge_rate / Decimal("100")
+    ).quantize(Decimal("0.01"))
+    if _service_charge:
+        draft.service_charge_amount = _service_charge
+        draft.total_amount = (
+            Decimal(str(draft.total_amount or 0)) + _service_charge
+        ).quantize(Decimal("0.01"))
 
     draft.is_draft = False
     draft.draft_saved_at = None

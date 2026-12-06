@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import {
   AlertTriangle,
   BadgePercent,
@@ -12,6 +12,7 @@ import {
   FileLock2,
   Lock,
   Percent,
+  Plus,
   Receipt,
   RefreshCw,
   Save,
@@ -50,6 +51,8 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useBlocker } from "react-router-dom";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 
 import {
   useFinancialRules,
@@ -82,6 +85,10 @@ export default function FinancialRules({ hideChrome = false }: { hideChrome?: bo
     setSearchTerm,
     changeReason,
     setChangeReason,
+    approverUsername,
+    setApproverUsername,
+    approverPassword,
+    setApproverPassword,
     syncStatus,
     metrics,
     filteredAuditRows,
@@ -92,6 +99,19 @@ export default function FinancialRules({ hideChrome = false }: { hideChrome?: bo
     exportRules,
     loadData,
   } = useFinancialRules();
+
+  // Unsaved-changes guard: in-app navigation asks first (ConfirmDialog
+  // below), closing/refreshing the tab warns via beforeunload. The badge
+  // alone used to be the only signal — a misclick lost the whole edit.
+  const blocker = useBlocker(isDirty);
+  useEffect(() => {
+    if (!isDirty) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [isDirty]);
 
   if (loading) {
     return (
@@ -144,6 +164,28 @@ export default function FinancialRules({ hideChrome = false }: { hideChrome?: bo
             maxLength={500}
             className="h-10 w-full rounded-xl sm:w-56"
           />
+          {Boolean(rules.requireSecondApproverForSensitiveRules) && (
+            <>
+              <Input
+                value={approverUsername}
+                onChange={(event) => setApproverUsername(event.target.value)}
+                placeholder={t("finRules.approverUsernamePlaceholder")}
+                aria-label={t("finRules.approverUsernameLabel")}
+                autoComplete="off"
+                maxLength={100}
+                className="h-10 w-full rounded-xl sm:w-44"
+              />
+              <Input
+                type="password"
+                value={approverPassword}
+                onChange={(event) => setApproverPassword(event.target.value)}
+                placeholder={t("finRules.approverPasswordPlaceholder")}
+                aria-label={t("finRules.approverPasswordLabel")}
+                autoComplete="current-password"
+                className="h-10 w-full rounded-xl sm:w-44"
+              />
+            </>
+          )}
           <Button onClick={discardChanges} disabled={saving} variant="ghost" size="sm" className="h-10 gap-2 font-bold text-content-secondary">
             <Undo2 size={15} aria-hidden="true" />
             {t("finRules.undo")}
@@ -199,6 +241,18 @@ export default function FinancialRules({ hideChrome = false }: { hideChrome?: bo
           <AuditPanel rows={filteredAuditRows} searchTerm={searchTerm} setSearchTerm={setSearchTerm} t={t} locale={locale} />
         </TabsContent>
       </Tabs>
+
+      <ConfirmDialog
+        open={blocker.state === "blocked"}
+        onOpenChange={(open) => {
+          if (!open) blocker.reset?.();
+        }}
+        title={t("finRules.unsavedLeaveTitle")}
+        description={t("finRules.unsavedLeaveDesc")}
+        onConfirm={async () => {
+          blocker.proceed?.();
+        }}
+      />
     </>
   );
 
@@ -360,6 +414,9 @@ function RulesPanel({
     { key: "enableExpenseApproval", title: t("finRules.check.expenseApproval"), description: t("finRules.rulesPanel.expenseDesc"), icon: FileCheck2 },
     { key: "enableProductCostTracking", title: t("finRules.rulesPanel.costTitle"), description: t("finRules.rulesPanel.costDesc"), icon: Calculator },
     { key: "allowNegativeInventory", title: t("finRules.rulesPanel.negativeTitle"), description: t("finRules.rulesPanel.negativeDesc"), icon: AlertTriangle },
+    { key: "payrollTaxEnabled", title: t("finRules.rulesPanel.payrollTaxTitle"), description: t("finRules.rulesPanel.payrollTaxDesc"), icon: Calculator },
+    { key: "requireSecondApproverForSensitiveRules", title: t("finRules.rulesPanel.secondApproverTitle"), description: t("finRules.rulesPanel.secondApproverDesc"), icon: ShieldAlert },
+    { key: "serviceChargeTaxable", title: t("finRules.rulesPanel.serviceChargeTaxableTitle"), description: t("finRules.rulesPanel.serviceChargeTaxableDesc"), icon: Percent },
   ];
 
   return (
@@ -393,6 +450,101 @@ function RulesPanel({
           <NumberField label={t("finRules.field.taxRate")} value={rules.taxRate} onChange={(v) => updateRule("taxRate", v)} icon={Percent} max={100} hint={t("finRules.field.taxRateHint")} />
           <NumberField label={t("finRules.field.cashierLimit")} value={rules.cashierDiscountLimit} onChange={(v) => updateRule("cashierDiscountLimit", v)} icon={BadgePercent} max={100} hint={t("finRules.field.cashierLimitHint")} />
           <NumberField label={t("finRules.field.maxInvoice")} value={rules.maxInvoiceWithoutApproval} onChange={(v) => updateRule("maxInvoiceWithoutApproval", v)} icon={Banknote} hint={t("finRules.field.maxInvoiceHint")} />
+          <NumberField label={t("finRules.field.socialRate")} value={rules.socialInsuranceEmployeeRate} onChange={(v) => updateRule("socialInsuranceEmployeeRate", v)} icon={Percent} max={100} hint={t("finRules.field.socialRateHint")} />
+          <NumberField label={t("finRules.field.socialCap")} value={rules.socialInsuranceMonthlyCap} onChange={(v) => updateRule("socialInsuranceMonthlyCap", v)} icon={Banknote} hint={t("finRules.field.socialCapHint")} />
+          <NumberField label={t("finRules.field.socialMin")} value={rules.socialInsuranceMonthlyMin} onChange={(v) => updateRule("socialInsuranceMonthlyMin", v)} icon={Banknote} hint={t("finRules.field.socialMinHint")} />
+          <NumberField label={t("finRules.field.taxExemption")} value={rules.incomeTaxAnnualExemption} onChange={(v) => updateRule("incomeTaxAnnualExemption", v)} icon={Percent} hint={t("finRules.field.taxExemptionHint")} />
+          <NumberField label={t("finRules.field.serviceChargeRate")} value={rules.serviceChargeRate} onChange={(v) => updateRule("serviceChargeRate", v)} icon={Percent} max={100} hint={t("finRules.field.serviceChargeRateHint")} />
+        </div>
+      </ContentPanel>
+
+      <ContentPanel
+        title={
+          <span className="flex items-center gap-2">
+            <Calculator size={16} className="text-accent" aria-hidden="true" />
+            {t("finRules.brackets.title")}
+          </span>
+        }
+        subtitle={t("finRules.brackets.hint")}
+        className="lg:col-span-3"
+      >
+        <div className="space-y-3">
+          {(Array.isArray(rules.incomeTaxBrackets) ? rules.incomeTaxBrackets : []).map(
+            (bracket: { upTo: number | null; rate: number }, index: number) => (
+              <div key={index} className="flex flex-wrap items-end gap-3">
+                <label className="min-w-44 flex-1">
+                  <span className="mb-1 block text-[11px] font-bold text-content-secondary">
+                    {t("finRules.brackets.upTo")}
+                  </span>
+                  <Input
+                    type="number"
+                    min={1}
+                    dir="ltr"
+                    value={bracket.upTo ?? ""}
+                    placeholder={t("finRules.brackets.openEnded")}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      const next = [...rules.incomeTaxBrackets];
+                      next[index] = {
+                        ...bracket,
+                        upTo: raw === "" ? null : Number(raw) || null,
+                      };
+                      updateRule("incomeTaxBrackets", next);
+                    }}
+                    className="h-10 rounded-xl tabular-nums"
+                  />
+                </label>
+                <label className="min-w-28 flex-1">
+                  <span className="mb-1 block text-[11px] font-bold text-content-secondary">
+                    {t("finRules.brackets.rate")}
+                  </span>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    dir="ltr"
+                    value={bracket.rate}
+                    onChange={(event) => {
+                      const next = [...rules.incomeTaxBrackets];
+                      next[index] = { ...bracket, rate: Number(event.target.value) || 0 };
+                      updateRule("incomeTaxBrackets", next);
+                    }}
+                    className="h-10 rounded-xl tabular-nums"
+                  />
+                </label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("finRules.brackets.remove")}
+                  onClick={() =>
+                    updateRule(
+                      "incomeTaxBrackets",
+                      rules.incomeTaxBrackets.filter((_: unknown, i: number) => i !== index),
+                    )
+                  }
+                  className="h-10 w-10 rounded-xl text-content-tertiary hover:bg-danger-bg hover:text-danger-content"
+                >
+                  <XCircle size={16} aria-hidden="true" />
+                </Button>
+              </div>
+            ),
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              updateRule("incomeTaxBrackets", [
+                ...(Array.isArray(rules.incomeTaxBrackets) ? rules.incomeTaxBrackets : []),
+                { upTo: null, rate: 0 },
+              ])
+            }
+            className="h-10 gap-2 rounded-xl font-bold"
+          >
+            <Plus size={15} aria-hidden="true" />
+            {t("finRules.brackets.add")}
+          </Button>
         </div>
       </ContentPanel>
     </div>

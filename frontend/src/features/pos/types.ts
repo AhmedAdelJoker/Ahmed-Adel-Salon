@@ -169,6 +169,8 @@ export interface POSContextValue {
   finalTotal: number;
   taxRate: number;
   taxAmount: number;
+  serviceCharge: number;
+  serviceChargeRate: number;
   fetchReadyAppointments: () => Promise<void>;
   fetchShift: () => Promise<void>;
   fetchData: () => Promise<void>;

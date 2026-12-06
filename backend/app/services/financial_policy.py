@@ -41,6 +41,34 @@ DEFAULT_FINANCIAL_RULES: dict[str, Any] = {
         "instapay": True,
         "mada": False,
     },
+    # Payroll statutory deductions — Egyptian defaults per Law 91/2005 as
+    # amended by Law 7/2024 (PwC Worldwide Tax Summaries, Egypt individual,
+    # reviewed Aug 2026) and NOSI caps for 2026 (employee 11%, insurable
+    # wage min 2,700 / max 16,700 EGP monthly). The SWITCH stays off until
+    # the owner enables it after accountant review: with it off, payslips
+    # deduct exactly what they deducted before. The accountant can retune
+    # every number here from the financial-rules page.
+    "payrollTaxEnabled": False,
+    "socialInsuranceEmployeeRate": 11,
+    "socialInsuranceMonthlyCap": 16700,
+    "socialInsuranceMonthlyMin": 2700,
+    "incomeTaxAnnualExemption": 20000,
+    "incomeTaxBrackets": [
+        {"upTo": 40000, "rate": 0},
+        {"upTo": 55000, "rate": 10},
+        {"upTo": 70000, "rate": 15},
+        {"upTo": 200000, "rate": 20},
+        {"upTo": 400000, "rate": 22.5},
+        {"upTo": 1200000, "rate": 25},
+        {"upTo": None, "rate": 27.5},
+    ],
+    # Maker–checker for sensitive rule changes (VAT rate, payment rails).
+    "requireSecondApproverForSensitiveRules": False,
+    # Optional service charge added to invoices (0 = disabled). Applied to
+    # the post-discount taxable amount; itself VAT-taxed only when the
+    # taxable flag is on. Mirrored to business_settings for the POS.
+    "serviceChargeRate": 0,
+    "serviceChargeTaxable": False,
 }
 
 # Mada is its own owner-controlled channel. It settles through the bank-card
@@ -90,7 +118,46 @@ _BOOLEAN_RULE_KEYS = (
     "enableExpenseApproval",
     "enableSuspiciousDiscountAlerts",
     "enableAutoShiftClose",
+    "payrollTaxEnabled",
+    "requireSecondApproverForSensitiveRules",
+    "serviceChargeTaxable",
 )
+
+
+def _sanitize_brackets(raw: Any) -> list[dict[str, Any]]:
+    """Normalise owner-entered annual income-tax brackets.
+
+    Keeps only well-formed rows (rate 0..100, positive threshold when
+    present), sorts ascending with the open-ended bracket last, and caps
+    the list so a pasted blob cannot bloat the settings document.
+    """
+    if not isinstance(raw, list):
+        return []
+    cleaned: list[dict[str, Any]] = []
+    for entry in raw[:20]:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            rate = float(entry.get("rate", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if not (0 <= rate <= 100):
+            continue
+        up_to_raw = entry.get("upTo")
+        if up_to_raw is None or up_to_raw == "":
+            up_to = None
+        else:
+            try:
+                up_to = float(up_to_raw)
+            except (TypeError, ValueError):
+                continue
+            if up_to <= 0:
+                continue
+        cleaned.append({"upTo": up_to, "rate": rate})
+    cleaned.sort(
+        key=lambda b: (b["upTo"] is None, b["upTo"] if b["upTo"] is not None else 0)
+    )
+    return cleaned
 
 
 def sanitize_financial_rules(data: dict | None) -> dict[str, Any]:
@@ -127,6 +194,18 @@ def sanitize_financial_rules(data: dict | None) -> dict[str, Any]:
     bound("autoLockShiftHours", 24)
     bound("shiftAutoCloseGracePeriod", 30)
     bound("shiftCloseWarningMinutes", 15)
+    bound("serviceChargeRate", 0, 100)
+    bound("socialInsuranceEmployeeRate", 0, 100)
+    bound("socialInsuranceMonthlyCap", 0)
+    bound("socialInsuranceMonthlyMin", 0)
+    bound("incomeTaxAnnualExemption", 0)
+    cleaned_brackets = _sanitize_brackets(merged.get("incomeTaxBrackets"))
+    # An empty/missing bracket list means "not configured yet", not "tax
+    # free forever": fall back to the statutory defaults. Owners disable
+    # the engine with payrollTaxEnabled instead of clearing brackets.
+    merged["incomeTaxBrackets"] = cleaned_brackets or [
+        dict(bracket) for bracket in DEFAULT_FINANCIAL_RULES["incomeTaxBrackets"]
+    ]
 
     default_method = str(
         merged.get("defaultPaymentMethod", "cash") or "cash"

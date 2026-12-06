@@ -31,6 +31,15 @@ class EnabledPaymentMethodsPayload(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
+class IncomeTaxBracketPayload(BaseModel):
+    up_to: float | None = Field(default=None, gt=0)
+    rate: float = Field(default=0, ge=0, le=100)
+
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, extra="forbid"
+    )
+
+
 class FinancialRulesPayload(BaseModel):
     tax_rate: float = Field(default=0, ge=0, le=100)
     cashier_discount_limit: float = Field(default=50, ge=0, le=100)
@@ -50,6 +59,19 @@ class FinancialRulesPayload(BaseModel):
     shift_close_warning_minutes: float = Field(default=15, ge=0)
     default_payment_method: str = "cash"
     enabled_payment_methods: EnabledPaymentMethodsPayload = EnabledPaymentMethodsPayload()
+    payroll_tax_enabled: bool = False
+    social_insurance_employee_rate: float = Field(default=11, ge=0, le=100)
+    social_insurance_monthly_cap: float = Field(default=16700, ge=0)
+    social_insurance_monthly_min: float = Field(default=2700, ge=0)
+    income_tax_annual_exemption: float = Field(default=20000, ge=0)
+    income_tax_brackets: list[IncomeTaxBracketPayload] = Field(default_factory=list)
+    require_second_approver_for_sensitive_rules: bool = False
+    service_charge_rate: float = Field(default=0, ge=0, le=100)
+    service_charge_taxable: bool = False
+    # Second-approver credentials for sensitive changes (maker–checker).
+    # Never stored, never echoed back.
+    approver_username: str | None = Field(default=None, max_length=100)
+    approver_password: str | None = Field(default=None, max_length=200)
     version: int = Field(default=1, ge=1)
     expected_version: int | None = Field(default=None, ge=1)
     # Optional change reason, stored on the version-history row (never in
@@ -77,6 +99,8 @@ def _sync_policy_to_engine(db: Session, rules: dict) -> None:
         return
 
     settings.tax_rate = Decimal(str(rules.get("taxRate", 0) or 0))
+    settings.service_charge_rate = Decimal(str(rules.get("serviceChargeRate", 0) or 0))
+    settings.service_charge_taxable = bool(rules.get("serviceChargeTaxable", False))
     settings.cashier_discount_limit_type = "percent"
     settings.cashier_discount_limit_value = Decimal(
         str(rules.get("cashierDiscountLimit", 50) or 0)
@@ -100,7 +124,7 @@ def _sync_policy_to_engine(db: Session, rules: dict) -> None:
     db.add(settings)
 
 
-@router.get("", response_model=FinancialRulesPayload, response_model_exclude={"expected_version"})
+@router.get("", response_model=FinancialRulesPayload, response_model_exclude={"expected_version", "approver_username", "approver_password"})
 def read_financial_rules(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner),
@@ -112,7 +136,7 @@ def read_financial_rules(
     return policy
 
 
-@router.put("", response_model=FinancialRulesPayload, response_model_exclude={"expected_version"})
+@router.put("", response_model=FinancialRulesPayload, response_model_exclude={"expected_version", "approver_username", "approver_password"})
 def update_financial_rules(
     payload: FinancialRulesPayload,
     db: Session = Depends(get_db),
@@ -134,7 +158,7 @@ def update_financial_rules(
     # payment-method switches merge the same way.
     incoming = payload.model_dump(
         by_alias=True,
-        exclude={"version", "expected_version", "reason"},
+        exclude={"version", "expected_version", "reason", "approver_username", "approver_password"},
         exclude_unset=True,
     )
     merged = dict(previous)
@@ -143,6 +167,39 @@ def update_financial_rules(
             merged[key] = {**(previous.get(key) or {}), **value}
         else:
             merged[key] = value
+
+    # Maker–checker for sensitive rails: when the owner has switched it on,
+    # changing the VAT rate or the enabled payment channels needs a SECOND
+    # active owner/admin to co-sign with their own password. The flag itself
+    # can be switched by the owner alone (bootstrap), and non-sensitive
+    # edits never need a co-signer.
+    sensitive_changed = (
+        Decimal(str(merged.get("taxRate", 0) or 0))
+        != Decimal(str(previous.get("taxRate", 0) or 0))
+        or (merged.get("enabledPaymentMethods") or {})
+        != (previous.get("enabledPaymentMethods") or {})
+    )
+    if merged.get("requireSecondApproverForSensitiveRules") and sensitive_changed:
+        from app.core.security import verify_password
+
+        approver = None
+        if payload.approver_username and payload.approver_password:
+            approver = (
+                db.query(User)
+                .filter(
+                    User.username == str(payload.approver_username).strip(),
+                    User.role.in_(["owner", "admin"]),
+                    User.is_active.is_(True),
+                )
+                .first()
+            )
+        if (
+            approver is None
+            or approver.id == current_user.id
+            or not verify_password(payload.approver_password or "", approver.hashed_password)
+        ):
+            raise HTTPException(status_code=403, detail="SECOND_APPROVER_REQUIRED")
+
     updated = save_financial_policy(db, merged)
     _sync_policy_to_engine(db, updated)
     db.flush()
@@ -271,7 +328,7 @@ def preview_financial_rules(
     if payload.policy is not None:
         incoming = payload.policy.model_dump(
             by_alias=True,
-            exclude={"version", "expected_version", "reason"},
+            exclude={"version", "expected_version", "reason", "approver_username", "approver_password"},
             exclude_unset=True,
         )
         for key, value in incoming.items():

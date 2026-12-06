@@ -137,6 +137,7 @@ class InvoiceRead(BaseModel):
     # must not rewrite a year-old invoice's figures.
     tax_rate: Decimal = Decimal("0.00")
     tax_amount: Decimal = Decimal("0.00")
+    service_charge_amount: Decimal = Decimal("0.00")
     total_amount: Decimal
     shift_id: Optional[int] = None
     # Manager who approved this sale when approval above the configured

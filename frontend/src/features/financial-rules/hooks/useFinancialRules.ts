@@ -3,6 +3,7 @@ import { toast } from "react-hot-toast";
 
 import api from "@/services/api";
 import { formatCurrency as formatCurrencyShared } from "@/lib/core/utils";
+import { salonDayKey } from "@/lib/format/salonTime";
 import { useTranslation } from "react-i18next";
 
 const DEFAULT_FINANCIAL_RULES = {
@@ -25,6 +26,25 @@ const DEFAULT_FINANCIAL_RULES = {
   shiftCloseWarningMinutes: 15,
   enableAutoShiftClose: true,
   defaultPaymentMethod: "cash",
+  payrollTaxEnabled: false,
+  // Egyptian statutory defaults (Law 7/2024 brackets; NOSI 2026 caps).
+  // The engine switch stays off until the owner enables it.
+  socialInsuranceEmployeeRate: 11,
+  socialInsuranceMonthlyCap: 16700,
+  socialInsuranceMonthlyMin: 2700,
+  incomeTaxAnnualExemption: 20000,
+  incomeTaxBrackets: [
+    { upTo: 40000, rate: 0 },
+    { upTo: 55000, rate: 10 },
+    { upTo: 70000, rate: 15 },
+    { upTo: 200000, rate: 20 },
+    { upTo: 400000, rate: 22.5 },
+    { upTo: 1200000, rate: 25 },
+    { upTo: null, rate: 27.5 },
+  ] as Array<{ upTo: number | null; rate: number }>,
+  requireSecondApproverForSensitiveRules: false,
+  serviceChargeRate: 0,
+  serviceChargeTaxable: false,
   enabledPaymentMethods: {
     cash: true,
     card: true,
@@ -83,7 +103,9 @@ export function formatDate(value: string | null | undefined, locale = "ar") {
 }
 
 function todayKey() {
-  return new Date().toISOString().slice(0, 10);
+  // The salon day, not the UTC day: `toISOString()` is a day behind for the
+  // hours around midnight in Cairo, which shifted "today's" live figures.
+  return salonDayKey(new Date());
 }
 
 function toBool(value: unknown, fallback: boolean): boolean {
@@ -107,6 +129,9 @@ const BOOLEAN_RULE_KEYS = [
   "enableExpenseApproval",
   "enableSuspiciousDiscountAlerts",
   "enableAutoShiftClose",
+  "payrollTaxEnabled",
+  "requireSecondApproverForSensitiveRules",
+  "serviceChargeTaxable",
 ] as const;
 
 function sanitizeFinancialRules(input = {}) {
@@ -176,6 +201,50 @@ function sanitizeFinancialRules(input = {}) {
           DEFAULT_FINANCIAL_RULES.shiftCloseWarningMinutes,
       ) || 0,
     ),
+    socialInsuranceEmployeeRate: Math.min(
+      100,
+      Math.max(
+        0,
+        Number(
+          merged.socialInsuranceEmployeeRate ??
+            DEFAULT_FINANCIAL_RULES.socialInsuranceEmployeeRate,
+        ) || 0,
+      ),
+    ),
+    socialInsuranceMonthlyCap: Math.max(
+      0,
+      Number(
+        merged.socialInsuranceMonthlyCap ??
+          DEFAULT_FINANCIAL_RULES.socialInsuranceMonthlyCap,
+      ) || 0,
+    ),
+    serviceChargeRate: Math.min(
+      100,
+      Math.max(
+        0,
+        Number(
+          merged.serviceChargeRate ?? DEFAULT_FINANCIAL_RULES.serviceChargeRate,
+        ) || 0,
+      ),
+    ),
+    incomeTaxBrackets:
+      Array.isArray(merged.incomeTaxBrackets) && merged.incomeTaxBrackets.length
+        ? merged.incomeTaxBrackets
+        : DEFAULT_FINANCIAL_RULES.incomeTaxBrackets,
+    socialInsuranceMonthlyMin: Math.max(
+      0,
+      Number(
+        merged.socialInsuranceMonthlyMin ??
+          DEFAULT_FINANCIAL_RULES.socialInsuranceMonthlyMin,
+      ) || 0,
+    ),
+    incomeTaxAnnualExemption: Math.max(
+      0,
+      Number(
+        merged.incomeTaxAnnualExemption ??
+          DEFAULT_FINANCIAL_RULES.incomeTaxAnnualExemption,
+      ) || 0,
+    ),
     enabledPaymentMethods: Object.fromEntries(
       Object.entries({
         ...DEFAULT_FINANCIAL_RULES.enabledPaymentMethods,
@@ -241,6 +310,8 @@ export default function useFinancialRules() {
   const [auditRows, setAuditRows] = useState<AnyRecord[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [changeReason, setChangeReason] = useState("");
+  const [approverUsername, setApproverUsername] = useState("");
+  const [approverPassword, setApproverPassword] = useState("");
   const [syncStatus, setSyncStatus] = useState(DEFAULT_FINANCIAL_SYNC_STATUS);
 
   async function loadData({ background = false } = {}) {
@@ -417,8 +488,16 @@ export default function useFinancialRules() {
         ...sanitizedRules,
         expectedVersion: rulesVersion,
         ...(changeReason.trim() ? { reason: changeReason.trim() } : {}),
+        ...(approverUsername.trim()
+          ? {
+              approverUsername: approverUsername.trim(),
+              approverPassword,
+            }
+          : {}),
       });
       setChangeReason("");
+      setApproverUsername("");
+      setApproverPassword("");
       setRulesVersion(Number(savedResponse?.data?.version) || rulesVersion + 1);
       // No secondary /business-settings write here: the financial-rules
       // endpoint already fans the grace period (and tax/discount/payment
@@ -514,6 +593,10 @@ export default function useFinancialRules() {
     setSearchTerm,
     changeReason,
     setChangeReason,
+    approverUsername,
+    setApproverUsername,
+    approverPassword,
+    setApproverPassword,
     syncStatus,
     metrics,
     filteredAuditRows,

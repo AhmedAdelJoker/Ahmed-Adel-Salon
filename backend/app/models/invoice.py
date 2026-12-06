@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 
@@ -35,6 +35,16 @@ class Invoice(Base):
             "created_by_user_id",
             "idempotency_key",
             name="uq_invoices_creator_idempotency_key",
+        ),
+        # Money columns are never negative: discounts/VAT/points are stored as
+        # positive amounts and subtracted, so a negative here is always a bug
+        # (migration c8d9e0f1a2b3 adds the same constraint to migrated DBs).
+        CheckConstraint(
+            "subtotal_amount >= 0 AND discount_amount >= 0 "
+            "AND total_amount >= 0 AND tax_amount >= 0 "
+            "AND points_redeemed >= 0 AND redemption_discount_amount >= 0 "
+            "AND service_charge_amount >= 0",
+            name="ck_invoices_amounts_nonnegative",
         ),
     )
 
@@ -82,6 +92,11 @@ class Invoice(Base):
     # keeps a year-old invoice reconciling after the owner changes the rate.
     tax_rate = Column(Numeric(5, 2), nullable=False, default=0, server_default="0")
     tax_amount = Column(Numeric(10, 2), nullable=False, default=0, server_default="0")
+    # Service charge snapshotted at sale time (financial rule, % of the
+    # post-discount amount). 0 when the rule is disabled.
+    service_charge_amount = Column(
+        Numeric(10, 2), nullable=False, default=0, server_default="0"
+    )
     total_amount = Column(Numeric(10, 2), nullable=False, default=0)
 
     created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)

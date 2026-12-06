@@ -36,10 +36,16 @@ from app.models.invoice_counter import InvoiceCounter  # noqa
 from app.models.walk_in_counter import WalkInCounter  # noqa
 from app.models.business_settings import BusinessSettings  # noqa
 from app.models.runtime_setting import RuntimeSetting  # noqa
+from app.models.user_session import UserSession  # noqa
+from app.models.settings_revision import SettingsRevision  # noqa
+from app.models.alert_acknowledgement import AlertAcknowledgement  # noqa
 from app.models.financial_rule_version import FinancialRuleVersion  # noqa
 from app.models.daily_rollup import DailyRollup  # noqa
 from app.models.expense import Expense  # noqa
+from app.models.expense_budget import ExpenseBudget  # noqa
+from app.models.expense_recurring_template import ExpenseRecurringTemplate  # noqa
 from app.models.expense_edit_request import ExpenseEditRequest  # noqa
+from app.models.saved_view import SavedView  # noqa
 from app.models.payroll_record import PayrollRecord  # noqa
 from app.models.salary_advance import SalaryAdvance  # noqa
 # Same reason as `invoice_counter` and `discount_approval_request` above, and
