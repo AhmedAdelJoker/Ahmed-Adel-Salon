@@ -36,6 +36,10 @@ const router = readFileSync(join(SRC, "app", "router.tsx"), "utf8");
 const declared = new Set<string>();
 for (const m of registry.matchAll(/path:\s*"([^"]+)"/g)) declared.add(m[1]);
 for (const m of router.matchAll(/<Route\s+[^>]*?path="([^"]+)"/g)) declared.add(m[1]);
+// The router also declares object-style routes ({ path: "/", element: ... }).
+for (const m of router.matchAll(/path:\s*"([^"]+)"/g)) declared.add(m[1]);
+// The data-router tree declares routes as objects (`path: "/"`), not JSX.
+for (const m of router.matchAll(/path:\s*"([^"]+)"/g)) declared.add(m[1]);
 
 const dynamicPatterns = [...declared].filter((p) => p.includes(":"));
 

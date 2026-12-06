@@ -63,9 +63,31 @@ const BarberDashboard = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Badge className="h-10 px-4 rounded-xl bg-success-soft text-success border-none font-black text-[10px] gap-2">
-              <div className="h-2 w-2 rounded-full bg-success animate-pulse" />
-              الوردية نشطة
+            <Badge
+              className={
+                stats.isCheckedIn
+                  ? "h-10 px-4 rounded-xl bg-success-soft text-success border-none font-black text-[11px] gap-2"
+                  : stats.presenceStatus === "break"
+                    ? "h-10 px-4 rounded-xl bg-warning-soft text-warning border-none font-black text-[11px] gap-2"
+                    : "h-10 px-4 rounded-xl bg-sunken text-content-secondary border-none font-black text-[11px] gap-2"
+              }
+            >
+              <div
+                className={
+                  stats.isCheckedIn
+                    ? "h-2 w-2 rounded-full bg-success animate-pulse"
+                    : stats.presenceStatus === "break"
+                      ? "h-2 w-2 rounded-full bg-warning"
+                      : "h-2 w-2 rounded-full bg-content-secondary"
+                }
+              />
+              {stats.isCheckedIn
+                ? "حاضر الآن"
+                : stats.presenceStatus === "break"
+                  ? "في استراحة"
+                  : stats.presenceStatus === "out"
+                    ? "انتهت الوردية"
+                    : "لم يُسجّل حضور اليوم"}
             </Badge>
             <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" onClick={fetchDashboardData}>
               <RefreshCw size={16} />

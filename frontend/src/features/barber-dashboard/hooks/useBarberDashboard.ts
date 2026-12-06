@@ -37,6 +37,9 @@ interface BarberStatsResponse {
   total_customers?: number;
   services_today?: number;
   received_advances?: number;
+  /** Latest punch today: in / break / break_end / out, or null if none. */
+  presence_status?: string | null;
+  is_checked_in?: boolean;
   [key: string]: unknown;
 }
 
@@ -65,6 +68,8 @@ export const useBarberDashboard = () => {
     servicesToday: 0,
     pendingCommission: 0,
     receivedAdvances: 0,
+    presenceStatus: null as string | null,
+    isCheckedIn: false,
   });
 
   const [projectedSalary, setProjectedSalary] = useState<ProjectedSalary | null>(null);
@@ -135,6 +140,8 @@ export const useBarberDashboard = () => {
          */
         pendingCommission: weeklySummary?.pending ?? 0,
         receivedAdvances: statsData.received_advances ?? 0,
+        presenceStatus: statsData.presence_status ?? null,
+        isCheckedIn: statsData.is_checked_in ?? false,
       });
 
       const queueData = adaptObject<BarberQueueResponse>(queueRes, {}) ?? {};

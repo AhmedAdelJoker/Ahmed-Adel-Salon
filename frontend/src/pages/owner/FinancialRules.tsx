@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect } from "react";
 import {
   AlertTriangle,
   BadgePercent,
@@ -51,7 +51,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { useNavigate } from "react-router-dom";
+import { useBlocker } from "react-router-dom";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 
 import {
@@ -63,79 +63,6 @@ import {
 import { useTranslation } from "react-i18next";
 import { getIntlLocale } from "@/lib/format/locale";
 
-/**
- * Unsaved-changes navigation guard that works under plain BrowserRouter.
- *
- * `useBlocker` requires a data router and throws otherwise (this app still
- * mounts BrowserRouter), so the guard is manual: internal link clicks are
- * intercepted in capture phase, and browser back/forward is trapped with
- * history.go(1) while the confirm dialog is up. Programmatic navigate()
- * from the command palette bypasses this — the beforeunload guard in the
- * component still covers tab close/refresh.
- */
-function useUnsavedNavigationGuard(enabled: boolean) {
-  const navigate = useNavigate();
-  const [pendingPath, setPendingPath] = useState<string | null>(null);
-  const bypassRef = useRef(false);
-
-  useEffect(() => {
-    if (!enabled) return;
-    const onClick = (event: MouseEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.button !== 0 ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        event.altKey
-      ) {
-        return;
-      }
-      const anchor = (event.target as HTMLElement).closest("a");
-      if (!anchor || (anchor.target && anchor.target !== "_self")) return;
-      const href = anchor.getAttribute("href");
-      if (!href || !href.startsWith("/")) return;
-      const url = new URL(href, window.location.origin);
-      if (url.origin !== window.location.origin) return;
-      const targetPath = url.pathname + url.search + url.hash;
-      if (targetPath === window.location.pathname + window.location.search + window.location.hash) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      setPendingPath(targetPath);
-    };
-    const onPopState = () => {
-      if (bypassRef.current) {
-        bypassRef.current = false;
-        return;
-      }
-      const attempted = window.location.pathname + window.location.search;
-      bypassRef.current = true;
-      window.history.go(1);
-      setPendingPath(attempted);
-    };
-    document.addEventListener("click", onClick, true);
-    window.addEventListener("popstate", onPopState);
-    return () => {
-      document.removeEventListener("click", onClick, true);
-      window.removeEventListener("popstate", onPopState);
-    };
-  }, [enabled]);
-
-  const proceed = useCallback(() => {
-    const target = pendingPath;
-    setPendingPath(null);
-    if (target) {
-      bypassRef.current = true;
-      navigate(target);
-    }
-  }, [navigate, pendingPath]);
-
-  const reset = useCallback(() => setPendingPath(null), []);
-
-  return { pendingPath, proceed, reset };
-}
 
 const TABS = [
   { id: "overview", label: "finRules.tabs.overview", icon: TrendingUp },
@@ -177,7 +104,7 @@ export default function FinancialRules({ hideChrome = false }: { hideChrome?: bo
   // Unsaved-changes guard: in-app navigation asks first (ConfirmDialog
   // below), closing/refreshing the tab warns via beforeunload. The badge
   // alone used to be the only signal — a misclick lost the whole edit.
-  const unsavedGuard = useUnsavedNavigationGuard(isDirty);
+  const blocker = useBlocker(isDirty);
   useEffect(() => {
     if (!isDirty) return;
     const handler = (event: BeforeUnloadEvent) => {
@@ -317,14 +244,14 @@ export default function FinancialRules({ hideChrome = false }: { hideChrome?: bo
       </Tabs>
 
       <ConfirmDialog
-        open={unsavedGuard.pendingPath !== null}
+        open={blocker.state === "blocked"}
         onOpenChange={(open) => {
-          if (!open) unsavedGuard.reset();
+          if (!open) blocker.reset?.();
         }}
         title={t("finRules.unsavedLeaveTitle")}
         description={t("finRules.unsavedLeaveDesc")}
         onConfirm={async () => {
-          unsavedGuard.proceed();
+          blocker.proceed?.();
         }}
       />
     </>

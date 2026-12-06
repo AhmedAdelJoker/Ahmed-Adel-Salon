@@ -35,7 +35,11 @@ def _owner(client, db_session, username="ops_owner"):
 
 
 def _invoice(db_session, *, number, total, created_at, barber_id=None):
-    customer = Customer(first_name="C", last_name=number, phone=f"0100{number}")
+    # Digits-only unique phone: `phone_norm` strips non-digits, so embedding the
+    # raw invoice number ("0100D-TODAY") collapsed distinct customers onto the
+    # same normalized number and tripped its unique index.
+    phone_code = sum(ord(ch) for ch in number) % 100000
+    customer = Customer(first_name="C", last_name=number, phone=f"010{phone_code:08d}")
     db_session.add(customer)
     db_session.flush()
     row = Invoice(

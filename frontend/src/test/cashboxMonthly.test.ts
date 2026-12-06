@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCashboxCsv,
+  cashSettlementHrefForTransaction,
   formatMonthLabel,
   getPaymentLabel,
   monthDateRange,
@@ -75,6 +76,22 @@ describe("cashbox month helpers", () => {
       start: "2026-11-01",
       end: "2026-11-30",
     });
+  });
+
+  it("builds the same-day drawer settlement shortcut in salon time", () => {
+    expect(cashSettlementHrefForTransaction(row)).toBe(
+      "/owner/cashbox-settlement?date=2026-10-05&view=day&archiveMonth=2026-10",
+    );
+    // 22:30 UTC is already the next salon day in Africa/Cairo (UTC+2).
+    expect(
+      cashSettlementHrefForTransaction({
+        transaction_date: "2026-10-05T22:30:00Z",
+        created_at: "2026-10-05T22:30:00Z",
+      }),
+    ).toBe("/owner/cashbox-settlement?date=2026-10-06&view=day&archiveMonth=2026-10");
+    expect(
+      cashSettlementHrefForTransaction({ transaction_date: "not-a-date", created_at: "also-bad" }),
+    ).toBeUndefined();
   });
 });
 

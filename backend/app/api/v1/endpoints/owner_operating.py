@@ -16,15 +16,11 @@ different facts.
 
 Deduplication decisions worth stating, because they affect every number here:
 
-  - Drafts are excluded. `is_draft` invoices are not money. This is the same
-    filter the rest of the dashboard uses, deliberately: a second revenue rule
-    here would make this panel disagree with the one above it.
-  - There is no refund flag on `Invoice` in this schema, so refunds are not
-    filtered out separately. If they are modelled elsewhere -- as an adjustment
-    request, or as a negative line -- that is not visible here, and inventing a
-    `status` column to filter on would have silently matched nothing. Worth
-    confirming how a refund is actually recorded before treating any of these
-    totals as net.
+  - Drafts and voids are excluded. `is_draft` invoices are not money, and
+    `is_closed` is the void flag (set when an approved adjustment voids the
+    invoice) -- the same revenue vocabulary `financial_summary.invoice_scope`
+    owns. This endpoint previously filtered drafts only, so a voided invoice
+    counted here while every financial report excluded it.
   - Revenue is attributed to `invoices.created_at`, the day the invoice was
     raised. Cash-basis reporting would use a payment timestamp; that is a
     different and equally defensible number, but mixing the two within one panel
@@ -68,10 +64,10 @@ DEFAULT_SERIES_DAYS = 14
 # How long an open shift is tolerated before it is called out as overdue.
 SHIFT_OVERDUE_HOURS = 12
 
-# Drafts are not money. This matches the filter the rest of the dashboard
-# applies, so the cockpit and the KPIs above it cannot disagree about what
-# counts as revenue.
-REVENUE_FILTERS = (Invoice.is_draft.is_(False),)
+# Drafts are not money, and neither are voids (`is_closed` is the void flag).
+# This matches `financial_summary.invoice_scope`, so the cockpit and the KPIs
+# above it cannot disagree about what counts as revenue.
+REVENUE_FILTERS = (Invoice.is_draft.is_(False), Invoice.is_closed.is_(False))
 
 
 def _num(value: Any) -> float:

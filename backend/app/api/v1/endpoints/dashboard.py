@@ -23,7 +23,10 @@ from app.models.employee import Employee
 from app.models.expense import Expense
 from app.models.pos_shift import PosShift
 from app.models.employee_presence_log import EmployeePresenceLog
+from app.models.discount_approval_request import DiscountApprovalRequest
+from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest
 from app.core.clock import salon_day_bounds_utc, salon_now
+from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
@@ -36,11 +39,18 @@ def _sum_invoice_total(invoices):
 
 
 def _invoices_revenue_count(db: Session, extra_filters=None):
-    """SQL-side revenue + count (drafts excluded). Scales to 1M+ rows."""
+    """SQL-side revenue + count (drafts and voids excluded).
+
+    Revenue vocabulary is the one `financial_summary.invoice_scope` owns:
+    `is_draft` false AND `is_closed` false (`is_closed` is the void flag set
+    when an adjustment voids an invoice, not a "paid" flag). The dashboard
+    summaries previously filtered drafts only, so a voided invoice still
+    counted as today's sales here while every financial report excluded it.
+    """
     q = db.query(
         sql_func.coalesce(sql_func.sum(Invoice.total_amount), 0),
         sql_func.count(Invoice.id),
-    ).filter(Invoice.is_draft == False)
+    ).filter(Invoice.is_draft == False, Invoice.is_closed == False)
     if extra_filters is not None:
         for f in extra_filters:
             q = q.filter(f)
@@ -82,11 +92,77 @@ def manager_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager),
 ):
+    """Today's operating picture for the manager dashboard.
+
+    The dashboard reads snake_case today-scoped fields (`active_barbers`,
+    `today_appointments`, `open_shifts`, `operational_efficiency`,
+    `pending_discounts`). This endpoint used to return only all-time camelCase
+    totals, so every card rendered its zero fallback (and efficiency a
+    hard-coded "95%"). The legacy all-time keys are kept for any other
+    consumer; the today fields are the contract the page actually uses.
+
+    `operational_efficiency` is the share of today's appointments that were
+    already due (scheduled time reached, not cancelled) and are completed /
+    ready for payment. `null` when nothing was due yet -- "not measurable"
+    must not render as 0% or a made-up percentage.
+    """
+    today = salon_now().date()
+    now_time = salon_now().time()
+
     appointments_count = db.query(Appointment).count()
     active_sessions_count = db.query(ServiceSession).filter(ServiceSession.status != "completed").count()
     products_count = db.query(Product).count()
-    # Drafts are not sales: exclude from revenue aggregates (SQL-side)
+    # Drafts and voids are not sales: exclude from revenue aggregates (SQL-side)
     total_revenue, _ = _invoices_revenue_count(db)
+
+    active_barbers = (
+        db.query(Employee)
+        .filter(
+            Employee.job_title.in_(list(SERVICE_PROVIDER_JOB_TITLES)),
+            Employee.is_active == True,
+        )
+        .count()
+    )
+
+    today_appointments_q = db.query(Appointment).filter(Appointment.appointment_date == today)
+    today_appointments = today_appointments_q.count()
+
+    completed_today = (
+        today_appointments_q.filter(
+            Appointment.status.in_(["completed", "ready_for_payment", "done"])
+        ).count()
+    )
+    due_today = (
+        today_appointments_q.filter(
+            Appointment.appointment_time <= now_time,
+            Appointment.status.notin_(["cancelled", "auto_cancelled", "no_show"]),
+        ).count()
+    )
+    operational_efficiency: float | None = None
+    if due_today > 0:
+        operational_efficiency = round(min(completed_today, due_today) / due_today * 100, 1)
+
+    open_shifts = (
+        db.query(PosShift)
+        .filter(PosShift.status.in_(["open", "opened"]))
+        .count()
+    )
+
+    pending_discounts = (
+        db.query(DiscountApprovalRequest)
+        .filter(DiscountApprovalRequest.status == "pending")
+        .count()
+    )
+    pending_adjustments = (
+        db.query(InvoiceAdjustmentRequest)
+        .filter(InvoiceAdjustmentRequest.status == "pending")
+        .count()
+    )
+
+    today_start, today_end = salon_day_bounds_utc(today)
+    today_revenue, today_invoices_count = _invoices_revenue_count(
+        db, [Invoice.created_at >= today_start, Invoice.created_at <= today_end]
+    )
 
     notifications_count = (
         db.query(Notification)
@@ -95,6 +171,18 @@ def manager_summary(
     )
 
     return {
+        # Today-scoped contract consumed by the manager dashboard.
+        "active_barbers": int(active_barbers or 0),
+        "today_appointments": int(today_appointments or 0),
+        "completed_today": int(completed_today or 0),
+        "open_shifts": int(open_shifts or 0),
+        "operational_efficiency": operational_efficiency,
+        "pending_discounts": int(pending_discounts or 0),
+        "pending_adjustments": int(pending_adjustments or 0),
+        "pending_approvals": int((pending_discounts or 0) + (pending_adjustments or 0)),
+        "today_revenue": float(today_revenue or 0),
+        "today_invoices_count": int(today_invoices_count or 0),
+        # Legacy all-time keys, kept so existing consumers do not break.
         "appointmentsCount": appointments_count,
         "activeSessionsCount": active_sessions_count,
         "productsCount": products_count,

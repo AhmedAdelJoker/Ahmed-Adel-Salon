@@ -199,7 +199,8 @@ def _build_employee_day_schedule(
 
         hours_dict = normalize_working_hours(salon_hours) if salon_hours else dict(DEFAULT_FALLBACK_HOURS)
         day_name = day_key(booking_date)
-        day_config = hours_dict.get(day_name)
+        # Per-date holiday override wins over the weekday pattern.
+        day_config = (hours_dict.get("holidays") or {}).get(booking_date.isoformat()) or hours_dict.get(day_name)
 
         if not day_config or not day_config.get("is_open"):
             if strict_schedule:

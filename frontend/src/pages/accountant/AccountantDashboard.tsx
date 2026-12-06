@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
+  AlertTriangle,
   Banknote,
   Clock,
   Receipt,
@@ -82,22 +83,26 @@ export default function AccountantDashboard() {
     netProfit: 0,
     avgInvoice: 0,
     unconfirmedRevenue: 0,
-    monthlyGrowth: 0,
+    monthlyGrowth: null as number | null,
+    collectionEfficiency: null as number | null,
   });
-   
+
   const [weeklyData, setWeeklyData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await api.get("/owner/dashboard-stats");
-       
+
       const data: any = adaptObject(res.data);
       setStats(data.stats || {});
       setWeeklyData(data.weekly_data || []);
     } catch (err) {
       console.error(err);
+      setLoadError("تعذر تحميل البيانات المالية. تحقق من الاتصال بالخادم ثم أعد المحاولة.");
       toast.error("تعذر تحميل البيانات المالية");
     } finally {
       setLoading(false);
@@ -112,6 +117,15 @@ export default function AccountantDashboard() {
     () => (Array.isArray(weeklyData) ? weeklyData : []),
     [weeklyData],
   );
+
+  // Computed from the payload, never typed into the page: collection
+  // efficiency is the paid share of the period's invoiced revenue (null when
+  // there is no revenue to collect against), and the expense share is this
+  // period's approved expenses over its revenue.
+  const collectionEfficiency =
+    typeof stats.collectionEfficiency === "number" ? stats.collectionEfficiency : null;
+  const expenseShare =
+    stats.todayRevenue > 0 ? (stats.todayExpenses / stats.todayRevenue) * 100 : null;
 
   if (loading && stats.todayRevenue === 0) {
     return (
@@ -152,6 +166,19 @@ export default function AccountantDashboard() {
         }
       />
 
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-danger"
+        >
+          <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
+          <p className="min-w-[200px] flex-1 text-xs font-bold">{loadError}</p>
+          <Button variant="outline" size="sm" onClick={() => void loadData()} className="shrink-0">
+            إعادة المحاولة
+          </Button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {KPI_CONFIG.map((kpi, idx) => (
           <StatCard
@@ -159,7 +186,9 @@ export default function AccountantDashboard() {
             label={kpi.label}
             value={
               kpi.key === "monthlyGrowth"
-                ? `${stats[kpi.key as keyof typeof stats] || 0}%`
+                ? stats.monthlyGrowth == null
+                  ? "—"
+                  : `${stats.monthlyGrowth}%`
                 : formatCurrency(stats[kpi.key as keyof typeof stats] || 0)
             }
             icon={kpi.icon}
@@ -259,18 +288,23 @@ export default function AccountantDashboard() {
             <div className="relative mt-4 h-64 w-full" dir="ltr">
               <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center">
                 <div className="text-5xl font-black text-content tracking-tighter">
-                  ٨٨٪
+                  {collectionEfficiency == null ? "—" : `${Math.round(collectionEfficiency)}%`}
                 </div>
-                <div className="mt-1 text-[9px] font-black uppercase tracking-[0.3em] text-content-secondary">
+                <div className="mt-1 text-[11px] font-black text-content-secondary">
                   كفاءة التحصيل
                 </div>
+                {collectionEfficiency == null && (
+                  <div className="mt-1 px-6 text-center text-[11px] font-bold text-content-secondary">
+                    لا توجد إيرادات في الفترة بعد
+                  </div>
+                )}
               </div>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={[
-                      { name: "تحصيل", value: 88 },
-                      { name: "معلق", value: 12 },
+                      { name: "تحصيل", value: collectionEfficiency ?? 0 },
+                      { name: "معلق", value: 100 - (collectionEfficiency ?? 0) },
                     ]}
                     innerRadius={85}
                     outerRadius={110}
@@ -291,16 +325,16 @@ export default function AccountantDashboard() {
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-white shadow-accent">
                 <Target size={22} />
               </div>
-              <Badge
-                variant="default"
-                className="text-[9px] font-black"
-              >
-                تنبيه ذكي
+              <Badge variant="default" className="text-[11px] font-black">
+                مؤشر محسوب
               </Badge>
             </div>
             <p className="text-sm font-bold leading-7 text-content">
-              معدل المصروفات النثرية زاد بنسبة ١٢٪ عن الشهر الماضي. يفضل مراجعة
-              بنود المشتريات الاستهلاكية.
+              {expenseShare == null
+                ? "لا توجد إيرادات في الفترة الحالية بعد، فلا يمكن حساب حصة المصروفات من الإيرادات."
+                : expenseShare > 50
+                  ? `المصروفات المعتمدة تمثل ${Math.round(expenseShare)}% من إيرادات الفترة الحالية — أعلى من النصف. يُفضّل مراجعة بنود المشتريات الاستهلاكية.`
+                  : `المصروفات المعتمدة تمثل ${Math.round(expenseShare)}% من إيرادات الفترة الحالية. لا يوجد انحراف يستدعي التدقيق الآن.`}
             </p>
             <Button
               variant="outline"

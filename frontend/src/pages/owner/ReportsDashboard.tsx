@@ -93,13 +93,15 @@ export default function ReportsDashboard() {
 
   // The salon view moves faster than the month; keep it fresh without a manual
   // click. 60s is a compromise between "current" and "not a poll storm".
+  // Deps matter: `loadData` closes over the selected period, so an empty deps
+  // array kept polling the period that was selected at mount forever.
   useEffect(() => {
     const id = setInterval(() => {
       loadData();
       reloadOps();
     }, 60_000);
     return () => clearInterval(id);
-  }, []);
+  }, [loadData, reloadOps]);
 
   // Today's revenue against the mean of the days before it. Null when there is no
   // baseline, which renders as an em dash rather than a confident percentage.

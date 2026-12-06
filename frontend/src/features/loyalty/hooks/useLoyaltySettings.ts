@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 
 import { businessSettingsService } from "@/services/businessSettingsService";
+import {
+  useBusinessSettingsQuery,
+  useInvalidateBusinessSettings,
+} from "@/features/business-settings/hooks/useBusinessSettingsQuery";
 import { getApiErrorMessage } from "@/lib/core/utils";
 import type { LoyaltySettings } from "@/types/loyalty";
 import {
@@ -28,6 +32,8 @@ export interface LoyaltyImpactPreview {
 export type LoyaltyTierField = "name" | "min_visits" | "discount_percent" | "color";
 export type LoyaltyRuleField = "points_per_egp" | "redemption_rate" | "points_expiry_months";
 
+const LOYALTY_DRAFT_STORAGE_KEY = "salonpro:loyalty-draft:v1";
+
 function cloneSettings(value: LoyaltySettings): LoyaltySettings {
   return JSON.parse(JSON.stringify(value)) as LoyaltySettings;
 }
@@ -38,28 +44,94 @@ export function useLoyaltySettings() {
   const [initial, setInitial] = useState<LoyaltySettings>(DEFAULT_LOYALTY_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [draftAvailable, setDraftAvailable] = useState<LoyaltySettings | null>(null);
 
-  const fetchSettings = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = (await businessSettingsService.get()) as Record<string, unknown> | null;
-      const raw = data?.loyalty_settings ?? data?.loyaltySettings;
-      const normalized = raw ? normalizeLoyaltySettings(raw) : DEFAULT_LOYALTY_SETTINGS;
-      const snapshot = cloneSettings(normalized);
-      setSettings(snapshot);
-      setInitial(cloneSettings(snapshot));
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, t("loyalty.loadFailed")));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
+  const settingsQuery = useBusinessSettingsQuery();
+  const invalidateSettings = useInvalidateBusinessSettings();
+  const loadedRef = useRef(false);
 
   useEffect(() => {
-    fetchSettings();
-  }, [fetchSettings]);
+    if (!settingsQuery.data || loadedRef.current) return;
+    loadedRef.current = true;
+    const data = settingsQuery.data as Record<string, unknown>;
+    const raw = data?.loyalty_settings ?? data?.loyaltySettings;
+    const normalized = raw ? normalizeLoyaltySettings(raw) : DEFAULT_LOYALTY_SETTINGS;
+    const snapshot = cloneSettings(normalized);
+    setSettings(snapshot);
+    setInitial(cloneSettings(snapshot));
+    setLoading(false);
+    try {
+      const rawDraft = window.localStorage.getItem(LOYALTY_DRAFT_STORAGE_KEY);
+      if (rawDraft) {
+        const parsed = JSON.parse(rawDraft) as { settings?: unknown };
+        const draftSettings = parsed.settings
+          ? normalizeLoyaltySettings(parsed.settings)
+          : null;
+        if (draftSettings && JSON.stringify(draftSettings) !== JSON.stringify(snapshot)) {
+          setDraftAvailable(cloneSettings(draftSettings));
+        } else {
+          window.localStorage.removeItem(LOYALTY_DRAFT_STORAGE_KEY);
+        }
+      }
+    } catch {
+      /* corrupt draft ignored */
+    }
+  }, [settingsQuery.data]);
+
+  useEffect(() => {
+    if (settingsQuery.isError && !loadedRef.current) {
+      toast.error(getApiErrorMessage(settingsQuery.error, t("loyalty.loadFailed")));
+      setLoading(false);
+    }
+  }, [settingsQuery.isError, settingsQuery.error, t]);
+
+  const fetchSettings = useCallback(async () => {
+    loadedRef.current = false;
+    setLoading(true);
+    await settingsQuery.refetch();
+  }, [settingsQuery]);
 
   const dirty = useMemo(() => JSON.stringify(settings) !== JSON.stringify(initial), [settings, initial]);
+
+  useEffect(() => {
+    if (loading) return;
+    if (!dirty) {
+      if (!draftAvailable) {
+        try {
+          window.localStorage.removeItem(LOYALTY_DRAFT_STORAGE_KEY);
+        } catch {
+          /* storage unavailable */
+        }
+      }
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          LOYALTY_DRAFT_STORAGE_KEY,
+          JSON.stringify({ settings, savedAt: Date.now() }),
+        );
+      } catch {
+        /* best-effort draft */
+      }
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [dirty, settings, loading, draftAvailable]);
+
+  const restoreDraft = useCallback(() => {
+    if (!draftAvailable) return;
+    setSettings(cloneSettings(draftAvailable));
+    setDraftAvailable(null);
+  }, [draftAvailable]);
+
+  const discardDraft = useCallback(() => {
+    try {
+      window.localStorage.removeItem(LOYALTY_DRAFT_STORAGE_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+    setDraftAvailable(null);
+  }, []);
 
   const save = useCallback(async () => {
     const error = validateLoyaltySettings(settings, t);
@@ -70,6 +142,13 @@ export function useLoyaltySettings() {
     try {
       setSaving(true);
       await businessSettingsService.update(toLoyaltyPayload(settings));
+      invalidateSettings();
+      try {
+        window.localStorage.removeItem(LOYALTY_DRAFT_STORAGE_KEY);
+      } catch {
+        /* storage unavailable */
+      }
+      setDraftAvailable(null);
       setInitial(cloneSettings(settings));
       toast.success(t("loyalty.saved"));
       return true;
@@ -79,7 +158,7 @@ export function useLoyaltySettings() {
     } finally {
       setSaving(false);
     }
-  }, [settings, t]);
+  }, [settings, t, invalidateSettings]);
 
   const previewImpact = useCallback(async (): Promise<LoyaltyImpactPreview | null> => {
     try {
@@ -153,6 +232,9 @@ export function useLoyaltySettings() {
     removeTier,
     save,
     previewImpact,
+    draftAvailable,
+    restoreDraft,
+    discardDraft,
     reload: fetchSettings,
     resetDefaults,
   };

@@ -129,6 +129,9 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
     setSettings,
     updateField,
     handleSaveSettings,
+    draftAvailable,
+    restoreDraft,
+    discardDraft,
     handleAddPortfolioImage,
     handleCoverImageUpload,
     removeCoverImage,
@@ -213,6 +216,22 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
 
   return (
     <div className={`space-y-6 ${embedded ? "" : "animate-in fade-in duration-500"}`}>
+      {draftAvailable && (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-2xl border border-warning-line bg-warning-bg px-4 py-3 sm:flex-row sm:items-center"
+        >
+          <p className="flex-1 text-xs font-black text-warning">{t("website.draftFound")}</p>
+          <div className="flex gap-2">
+            <Button type="button" size="sm" onClick={restoreDraft} className="h-9 rounded-xl px-4 text-xs font-black">
+              {t("website.draftRestore")}
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={discardDraft} className="h-9 rounded-xl px-4 text-xs font-black">
+              {t("website.draftDiscard")}
+            </Button>
+          </div>
+        </div>
+      )}
       {/* Overview Stats — unified with StatCard */}
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
         <StatCard
@@ -1038,7 +1057,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
         }
       </AnimatePresence>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-line/60">
+      <div className="sticky bottom-2 z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-line bg-raised/95 backdrop-blur px-4 py-3 shadow-elev2">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-[11px] font-bold text-content-secondary">{t("website.draftSaved")}</p>
           {hasUnsaved && !saving && <Badge variant="warning" className="rounded-full text-[10px] font-black">{t("website.unsaved")}</Badge>}

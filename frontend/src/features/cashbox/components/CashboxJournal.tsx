@@ -1,10 +1,11 @@
-import { Activity, ArrowDownCircle, ArrowUpCircle, Ban, Clock, CreditCard, Eye, Printer, User } from "lucide-react";
+import { Activity, ArrowDownCircle, ArrowUpCircle, Ban, Clock, CreditCard, Eye, Printer, Scale, User } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { cn, formatCurrency } from "@/lib/core/utils";
-import { formatDateTimeLocal, getCreator, getLinkedEntity, getPaymentLabel, getTypeLabel, isVoided, parseRecipientNotes } from "@/features/cashbox/utils/cashboxHelpers";
+import { cashSettlementHrefForTransaction, formatDateTimeLocal, getCreator, getLinkedEntity, getPaymentLabel, getTypeLabel, isVoided, parseRecipientNotes } from "@/features/cashbox/utils/cashboxHelpers";
 import type { Transaction } from "@/types/cashbox";
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
   /** Phase 0: voiding exists only for hand-written movements; the
    * server re-checks (linked movements and closed months refuse). */
   onVoid?: (row: Transaction) => void;
+  /** Show the direct shortcut to that movement day's drawer settlement. */
+  showSettlementLink?: boolean;
 }
 
 const isVoidable = (row: Transaction) =>
@@ -21,7 +24,7 @@ const isVoidable = (row: Transaction) =>
   (row.type === "manual_deposit" || row.type === "manual_withdraw") &&
   !row.reference_type;
 
-export function CashboxJournal({ rows, onView, onPrint, onVoid }: Props) {
+export function CashboxJournal({ rows, onView, onPrint, onVoid, showSettlementLink = false }: Props) {
   const { t } = useTranslation("owner");
   const typeLabel = (type?: string | null): string => getTypeLabel(type, t);
   const methodLabel = (method?: string | null): string => getPaymentLabel(method, t);
@@ -53,6 +56,7 @@ export function CashboxJournal({ rows, onView, onPrint, onVoid }: Props) {
           const { cleanNotes, recipient: noteRecipient, reference: noteReference } = parseRecipientNotes(row.notes);
           const recipient = row.recipient_name || noteRecipient;
           const linked = getLinkedEntity(row);
+          const settlementHref = showSettlementLink ? cashSettlementHrefForTransaction(row) : undefined;
           return (
             <article key={row.id} className={cn("min-w-0 rounded-xl border border-line bg-raised p-3", voided && "opacity-60")}>
               <div className="flex items-start justify-between gap-3">
@@ -89,6 +93,11 @@ export function CashboxJournal({ rows, onView, onPrint, onVoid }: Props) {
                 {voided ? <Badge variant="danger" className="h-6 text-[10px]">{t("cashbox.voidedStatus")}</Badge> : <span />}
                 <div className="flex gap-1">
                   <Button type="button" variant="ghost" size="sm" onClick={() => onView(row)} className="h-10 gap-1 rounded-lg px-2 text-xs"><Eye size={12} aria-hidden /> {t("cashbox.view")}</Button>
+                  {settlementHref ? (
+                    <Button asChild variant="ghost" size="icon" className="h-10 w-10 rounded-lg text-content-tertiary hover:text-content-accent">
+                      <Link to={settlementHref} aria-label={t("cashbox.settlementForDay")} title={t("cashbox.settlementForDay")}><Scale size={13} aria-hidden /></Link>
+                    </Button>
+                  ) : null}
                   <Button type="button" variant="ghost" size="icon" onClick={() => onPrint(row.id)} className="h-10 w-10 rounded-lg" aria-label={t("cashbox.print")}><Printer size={13} aria-hidden /></Button>
                   {onVoid && isVoidable(row) ? (
                     <Button type="button" variant="ghost" size="icon" onClick={() => onVoid(row)} className="h-10 w-10 rounded-lg text-danger hover:text-danger" aria-label={t("cashbox.voidAction")} title={t("cashbox.voidAction")}><Ban size={13} aria-hidden /></Button>
@@ -124,6 +133,7 @@ export function CashboxJournal({ rows, onView, onPrint, onVoid }: Props) {
               const actor = getCreator(row).name;
               const { cleanNotes, recipient: noteRecipient, reference: noteReference } = parseRecipientNotes(row.notes);
               const recipient = row.recipient_name || noteRecipient;
+              const settlementHref = showSettlementLink ? cashSettlementHrefForTransaction(row) : undefined;
               return (
                 <tr key={row.id} className={cn("transition-colors hover:bg-surface-hover/40", voided && "opacity-60")}>
                   <td className="px-3 py-3">
@@ -152,6 +162,11 @@ export function CashboxJournal({ rows, onView, onPrint, onVoid }: Props) {
                   <td className="px-3 py-3 text-center">
                     <div className="flex items-center justify-center gap-1">
                       <Button type="button" variant="ghost" size="icon" onClick={() => onView(row)} className="h-10 w-10 rounded-lg text-content-tertiary hover:text-content-accent" title={t("cashbox.view")} aria-label={t("cashbox.view")}><Eye size={14} aria-hidden /></Button>
+                      {settlementHref ? (
+                        <Button asChild variant="ghost" size="icon" className="h-10 w-10 rounded-lg text-content-tertiary hover:text-content-accent">
+                          <Link to={settlementHref} aria-label={t("cashbox.settlementForDay")} title={t("cashbox.settlementForDay")}><Scale size={14} aria-hidden /></Link>
+                        </Button>
+                      ) : null}
                       <Button type="button" variant="ghost" size="icon" onClick={() => onPrint(row.id)} className="h-10 w-10 rounded-lg text-content-tertiary hover:text-content-accent" title={t("cashbox.print")} aria-label={t("cashbox.print")}><Printer size={14} aria-hidden /></Button>
                       {onVoid && isVoidable(row) ? (
                         <Button type="button" variant="ghost" size="icon" onClick={() => onVoid(row)} className="h-10 w-10 rounded-lg text-content-tertiary hover:text-danger" title={t("cashbox.voidAction")} aria-label={t("cashbox.voidAction")}><Ban size={14} aria-hidden /></Button>

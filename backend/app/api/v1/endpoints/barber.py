@@ -18,6 +18,7 @@ from app.models.appointment_service import AppointmentService
 from app.models.customer import Customer
 from app.models.month_closure import MonthClosure
 from app.models.salary_advance import SalaryAdvance
+from app.models.employee_presence_log import EmployeePresenceLog
 from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive
 from app.core.pos import normalize_payment_method
 from app.services.loyalty_service import sweep_expired_points
@@ -312,6 +313,25 @@ def get_barber_stats(
         SalaryAdvance.is_deducted == False,  # noqa: E712
     ).scalar() or 0
 
+    # Presence today, from the latest punch. The dashboard badge used to be a
+    # constant "shift active" string whatever the barber had done; the latest
+    # presence log is the fact the badge should render. `in`/`break_end` (and
+    # the legacy present/checked_in spellings cashier-summary counts) mean
+    # checked in; `break` is on a break; `out` is checked out; no log today
+    # means not punched in yet -- three different facts, kept distinct.
+    latest_presence = (
+        db.query(EmployeePresenceLog)
+        .filter(
+            EmployeePresenceLog.employee_id == barber.id,
+            EmployeePresenceLog.created_at >= _day_start(today),
+            EmployeePresenceLog.created_at < _day_start(today + timedelta(days=1)),
+        )
+        .order_by(EmployeePresenceLog.created_at.desc(), EmployeePresenceLog.id.desc())
+        .first()
+    )
+    presence_status = str(latest_presence.status).strip().lower() if latest_presence else None
+    is_checked_in = presence_status in {"in", "break_end", "present", "checked_in", "active"}
+
     return {
         "services_today": service_count,
         "total_customers": distinct_customers,
@@ -319,6 +339,11 @@ def get_barber_stats(
         "earned_commission": _money(total_commission),
         "received_advances": _money(total_advances),
         "net_due": _money(_dec(total_commission) - _dec(total_advances)),
+        "presence_status": presence_status,
+        "is_checked_in": is_checked_in,
+        "last_presence_at": latest_presence.created_at.isoformat()
+        if latest_presence and latest_presence.created_at
+        else None,
         "commitment": {
             "absence_days": 0,
             "late_hours": 0

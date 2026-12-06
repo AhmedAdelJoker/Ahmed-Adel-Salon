@@ -446,6 +446,60 @@ def test_loyalty_preview_quantifies_balance_impact(client, db_session):
     assert body["pointsExpiringCustomers"] >= 1
 
 
+def test_holiday_override_wins_over_weekday_pattern():
+    from datetime import date, timedelta
+
+    import pytest
+
+    from app.core.working_hours import (
+        WorkingHoursError,
+        resolve_window,
+        validate_working_hours,
+    )
+
+    today = date.today()
+    saturday = today + timedelta(days=(5 - today.weekday()) % 7)
+    iso = saturday.isoformat()
+
+    closed = validate_working_hours(
+        {
+            "saturday": {"is_open": True, "open_time": "09:00", "close_time": "17:00"},
+            "holidays": {iso: {"is_open": False}},
+        }
+    )
+    assert resolve_window(closed, saturday) is None
+
+    custom = validate_working_hours(
+        {
+            "saturday": {"is_open": True, "open_time": "09:00", "close_time": "17:00"},
+            "holidays": {
+                iso: {"is_open": True, "open_time": "12:00", "close_time": "14:00", "label": "دوام مخفف"}
+            },
+        }
+    )
+    resolved = resolve_window(custom, saturday)
+    assert resolved is not None
+    assert resolved[0]["open_time"] == "12:00"
+
+    with pytest.raises(WorkingHoursError):
+        validate_working_hours({"holidays": {"2026-13-40": {"is_open": False}}})
+
+
+def test_holiday_invalid_date_rejected_by_api(client, db_session):
+    headers = _owner(client, db_session)
+    resp = client.put(
+        "/api/v1/business-settings",
+        json={
+            "workingHours": {
+                "monday": {"is_open": True, "open_time": "09:00", "close_time": "17:00"},
+                "holidays": {"25/12/2026": {"is_open": False}},
+            }
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 422, resp.text
+
+
 def test_alerts_limit_is_bounded(client, db_session):
     headers = _owner(client, db_session)
     too_big = client.get("/api/v1/owner/alerts?limit=100000", headers=headers)

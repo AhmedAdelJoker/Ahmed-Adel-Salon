@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import api from "@/services/api";
 import { adaptObject } from "@/services/apiAdapter";
+import { businessSettingsService } from "@/services/businessSettingsService";
 import {
-  businessSettingsService,
-  getCachedBusinessSettings,
-} from "@/services/businessSettingsService";
+  useBusinessSettingsQuery,
+  useInvalidateBusinessSettings,
+} from "@/features/business-settings/hooks/useBusinessSettingsQuery";
 import type { BusinessSettings, SettingsState } from "@/types/website";
 import {
   buildLandingSiteContent,
@@ -28,6 +29,8 @@ import {
   HERO_VIDEO_MAX_SIZE,
   grabVideoPoster,
 } from "../lib/heroVideo";
+
+const WEBSITE_DRAFT_STORAGE_KEY = "salonpro:website-draft:v1";
 
 const SUB_TABS = [
   { id: "content", key: "website.tabContent", descKey: "website.tabContentDesc" },
@@ -112,17 +115,22 @@ export function useWebsiteSettings({ onSaved, onChangeDraft }: UseWebsiteSetting
     socialYoutube: "",
   });
 
+  const settingsQuery = useBusinessSettingsQuery();
+  const invalidateSettings = useInvalidateBusinessSettings();
+  const loadedRef = useRef(false);
+  const loadedSettingsRef = useRef<SettingsState | null>(null);
+  const [draftAvailable, setDraftAvailable] = useState<SettingsState | null>(null);
+
   const fetchData = async () => {
     try {
       setLoading(true);
-      // Shared cache: the settings shell already fetched this row for the
-      // shop/website tabs — reuse it instead of a second GET.
-      const settingsRes = getCachedBusinessSettings() ?? (await businessSettingsService.get());
-      const settingsData = adaptObject(settingsRes, {}) as BusinessSettings;
+      // Data comes from the shared React Query cache (seeded by the shell
+      // or fetched once here) instead of a per-panel GET.
+      const settingsData = adaptObject(settingsQuery.data ?? {}, {}) as BusinessSettings;
 
       const content = buildLandingSiteContent(settingsData);
 
-      setSettings({
+      const mappedSettings: SettingsState = {
         landingHeroTitle: settingsData.landingHeroTitle || "",
         landingHeroSubtitle: settingsData.landingHeroSubtitle || "",
         landingAboutTitle: settingsData.landingAboutTitle || "",
@@ -198,7 +206,25 @@ export function useWebsiteSettings({ onSaved, onChangeDraft }: UseWebsiteSetting
         socialInstagram: (settingsData.socialInstagram as string) || "",
         socialTiktok: (settingsData.socialTiktok as string) || "",
         socialYoutube: (settingsData.socialYoutube as string) || "",
-      });
+      };
+      setSettings(mappedSettings);
+      loadedSettingsRef.current = mappedSettings;
+      try {
+        const rawDraft = window.localStorage.getItem(WEBSITE_DRAFT_STORAGE_KEY);
+        if (rawDraft) {
+          const parsed = JSON.parse(rawDraft) as { settings?: SettingsState };
+          if (
+            parsed.settings &&
+            JSON.stringify(parsed.settings) !== JSON.stringify(mappedSettings)
+          ) {
+            setDraftAvailable(parsed.settings);
+          } else {
+            window.localStorage.removeItem(WEBSITE_DRAFT_STORAGE_KEY);
+          }
+        }
+      } catch {
+        /* corrupt draft ignored */
+      }
     } catch (_err) {
       console.error("Failed to fetch website settings:", _err);
       toast.error(t("website.loadFailed"));
@@ -208,13 +234,32 @@ export function useWebsiteSettings({ onSaved, onChangeDraft }: UseWebsiteSetting
   };
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (!settingsQuery.data || loadedRef.current) return;
+    loadedRef.current = true;
+    void fetchData();
+    // fetchData closes over settingsQuery.data at call time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settingsQuery.data]);
+
+  useEffect(() => {
+    if (settingsQuery.isError && !loadedRef.current) {
+      toast.error(t("website.loadFailed"));
+      setLoading(false);
+    }
+  }, [settingsQuery.isError, t]);
 
   const handleSaveSettings = async () => {
     setSaving(true);
     try {
       await businessSettingsService.update(settings);
+      invalidateSettings();
+      loadedSettingsRef.current = settings;
+      try {
+        window.localStorage.removeItem(WEBSITE_DRAFT_STORAGE_KEY);
+      } catch {
+        /* storage unavailable */
+      }
+      setDraftAvailable(null);
       toast.success(t("website.saveSuccess"));
       onSaved?.();
     } catch (err: unknown) {
@@ -398,6 +443,50 @@ export function useWebsiteSettings({ onSaved, onChangeDraft }: UseWebsiteSetting
     onChangeDraft?.(settings);
   }, [onChangeDraft, settings]);
 
+  // Autosave website content drafts locally while they differ from the
+  // loaded server snapshot; cleared on save or when back to loaded state.
+  useEffect(() => {
+    if (!loadedSettingsRef.current || loading) return;
+    const isDirty =
+      JSON.stringify(settings) !== JSON.stringify(loadedSettingsRef.current);
+    if (!isDirty) {
+      if (!draftAvailable) {
+        try {
+          window.localStorage.removeItem(WEBSITE_DRAFT_STORAGE_KEY);
+        } catch {
+          /* storage unavailable */
+        }
+      }
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          WEBSITE_DRAFT_STORAGE_KEY,
+          JSON.stringify({ settings, savedAt: Date.now() }),
+        );
+      } catch {
+        /* best-effort draft */
+      }
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [settings, loading, draftAvailable]);
+
+  const restoreDraft = () => {
+    if (!draftAvailable) return;
+    setSettings(draftAvailable);
+    setDraftAvailable(null);
+  };
+
+  const discardDraft = () => {
+    try {
+      window.localStorage.removeItem(WEBSITE_DRAFT_STORAGE_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+    setDraftAvailable(null);
+  };
+
   return {
     loading,
     saving,
@@ -407,6 +496,9 @@ export function useWebsiteSettings({ onSaved, onChangeDraft }: UseWebsiteSetting
     setSettings,
     updateField,
     handleSaveSettings,
+    draftAvailable,
+    restoreDraft,
+    discardDraft,
     handleAddPortfolioImage,
     handleCoverImageUpload,
     removeCoverImage,

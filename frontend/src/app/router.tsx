@@ -6,13 +6,14 @@ import {
   useState,
 } from "react";
 import {
-  BrowserRouter,
-  HashRouter,
+  createBrowserRouter,
+  createHashRouter,
   Navigate,
   Outlet,
-  Route,
-  Routes,
+  RouterProvider,
   useLocation,
+  useRouteError,
+  type RouteObject,
 } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Scissors } from "lucide-react";
@@ -33,6 +34,7 @@ import MobileNav from "@/components/layout/MobileNav";
 import CommandPalette from "@/components/layout/CommandPalette";
 import DynamicBackground from "@/components/layout/DynamicBackground";
 import { cn } from "@/lib/core/utils";
+import { RootErrorBoundary } from "@/components/shared/RootErrorBoundary";
 import {
   ENROLLMENT_PATH,
   ENROLLMENT_ROUTE,
@@ -322,32 +324,71 @@ function MainLayout() {
 
 const LoginPage = lazy(() => import("@/pages/common/Login"));
 
-export default function AppRouter() {
-  const Router = isElectronEnv() ? HashRouter : BrowserRouter;
-
+/** Root shell: document-title tracking for every matched route. */
+function RootShell() {
   return (
-    <Router>
+    <>
       <TitleUpdater />
-      <Suspense fallback={<RouteLoader />}>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/" element={<HomeRedirect />} />
-
-          <Route element={<RequireAuth />}>
-            <Route element={<MainLayout />}>
-              {APP_ROUTES.filter((route) => !route.public).map((route) => (
-                <Route
-                  key={route.path}
-                  path={route.path}
-                  element={<RegistryRoute route={route} />}
-                />
-              ))}
-            </Route>
-          </Route>
-
-          <Route path="*" element={<HomeRedirect />} />
-        </Routes>
-      </Suspense>
-    </Router>
+      <Outlet />
+    </>
   );
+}
+
+/** Re-throws the router error so the shared RootErrorBoundary renders its
+ *  familiar Arabic fallback (retry / clear-cache actions) for route-level
+ *  failures instead of a second, divergent error UI. */
+function ThrowRouteError(): never {
+  throw useRouteError();
+}
+
+function RouteErrorElement() {
+  return (
+    <RootErrorBoundary>
+      <ThrowRouteError />
+    </RootErrorBoundary>
+  );
+}
+
+/**
+ * Data-router route tree (createBrowserRouter / createHashRouter in the
+ * Electron shell). The tree mirrors the previous declarative <Routes>
+ * exactly — same paths, same guards, same public-route handling — but as
+ * route objects, which is what unlocks navigation blocking (`useBlocker`
+ * for unsaved-changes guards) and future loaders/scroll restoration.
+ */
+const routes: RouteObject[] = [
+  {
+    element: <RootShell />,
+    errorElement: <RouteErrorElement />,
+    children: [
+      {
+        path: "/login",
+        element: (
+          <Suspense fallback={<RouteLoader />}>
+            <LoginPage />
+          </Suspense>
+        ),
+      },
+      { path: "/", element: <HomeRedirect /> },
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            element: <MainLayout />,
+            children: APP_ROUTES.filter((route) => !route.public).map((route) => ({
+              path: route.path,
+              element: <RegistryRoute route={route} />,
+            })),
+          },
+        ],
+      },
+      { path: "*", element: <HomeRedirect /> },
+    ],
+  },
+];
+
+const router = isElectronEnv() ? createHashRouter(routes) : createBrowserRouter(routes);
+
+export default function AppRouter() {
+  return <RouterProvider router={router} />;
 }

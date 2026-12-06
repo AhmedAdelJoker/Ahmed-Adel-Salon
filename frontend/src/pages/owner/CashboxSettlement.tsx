@@ -102,8 +102,13 @@ export function CashboxSettlement() {
   const [selectedShiftId, setSelectedShiftId] = useState<number | null>(null);
   const [settleShiftId, setSettleShiftId] = useState<number | null>(null);
   const [approvalShiftId, setApprovalShiftId] = useState<number | null>(null);
-  const [view, setView] = useState<"day" | "archive">("day");
-  const [archiveMonth, setArchiveMonth] = useState(() => date.slice(0, 7));
+  const [view, setView] = useState<"day" | "archive">(() =>
+    searchParams.get("view") === "archive" ? "archive" : "day",
+  );
+  const [archiveMonth, setArchiveMonth] = useState(() => {
+    const requested = searchParams.get("archiveMonth");
+    return requested && /^\d{4}-\d{2}$/.test(requested) ? requested : date.slice(0, 7);
+  });
 
   const { data, isLoading, isFetching, isError, refetch } = useCashSettlement(date);
   const report: CashSettlementRead | undefined = data;
@@ -150,8 +155,10 @@ export function CashboxSettlement() {
   useEffect(() => {
     const next = new URLSearchParams(window.location.search);
     next.set("date", date);
+    next.set("view", view);
+    next.set("archiveMonth", archiveMonth);
     setSearchParams(next, { replace: true });
-  }, [date, setSearchParams]);
+  }, [date, view, archiveMonth, setSearchParams]);
 
   const changeDate = (next: string) => {
     if (!next || next === date) return;

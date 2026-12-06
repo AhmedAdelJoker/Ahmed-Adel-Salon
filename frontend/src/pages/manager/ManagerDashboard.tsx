@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { TableCard } from "@/components/shared/TableCard";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 
 import {
   Users,
@@ -52,16 +52,21 @@ const ManagerDashboard = () => {
     active_barbers?: number;
     today_appointments?: number;
     open_shifts?: number;
-    operational_efficiency?: number;
+    /** Percent of due appointments completed; null = nothing due yet. */
+    operational_efficiency?: number | null;
     pending_discounts?: number;
+    pending_approvals?: number;
     [key: string]: unknown;
   }
 
   interface ManagerBarber {
     id?: string | number;
+    full_name?: string;
     display_name?: string;
+    job_title?: string;
     is_active?: boolean;
     commission_rate?: number;
+    hire_date?: string;
     created_at?: string;
     [key: string]: unknown;
   }
@@ -69,25 +74,31 @@ const ManagerDashboard = () => {
   const [stats, setStats] = useState<ManagerStats | null>(null);
   const [barbers, setBarbers] = useState<ManagerBarber[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setLoadError(null);
+      const [summary, barbersList] = await Promise.all([
+        dashboardService.managerSummary(),
+        barberService.list(),
+      ]);
+      setStats(adaptObject(summary, {}));
+      setBarbers(adaptList(barbersList));
+    } catch (error) {
+      // A failed load must not render as an all-zero dashboard: the manager
+      // cannot tell "quiet day" from "the request failed".
+      console.error("Manager dashboard error", error);
+      setLoadError(t("manager.loadFailed"));
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
 
   useEffect(() => {
-    async function loadData() {
-      try {
-        setLoading(true);
-        const [summary, barbersList] = await Promise.all([
-          dashboardService.managerSummary(),
-          barberService.list(),
-        ]);
-        setStats(adaptObject(summary, {}));
-        setBarbers(adaptList(barbersList));
-      } catch (error) {
-        console.error("Manager dashboard error", error);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadData();
-  }, []);
+    void loadData();
+  }, [loadData]);
 
   const barberRows = Array.isArray(barbers) ? barbers : [];
   const { pageRows, page, setPage, total } = usePagedRows(
@@ -125,14 +136,24 @@ const ManagerDashboard = () => {
         }
       />
 
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-danger"
+        >
+          <p className="min-w-[200px] flex-1 text-xs font-bold">{loadError}</p>
+          <Button variant="outline" size="sm" onClick={() => void loadData()} className="shrink-0">
+            {t("manager.retry")}
+          </Button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label={t("manager.activeBarbers")}
           value={`${stats?.active_barbers || 0} ${t("manager.expert")}`}
           icon={UserCheck}
           variant="primary"
-          trend="up"
-          trendValue={5}
         />
         <StatCard
           label={t("manager.todayAppointments")}
@@ -148,11 +169,13 @@ const ManagerDashboard = () => {
         />
         <StatCard
           label={t("manager.efficiency")}
-          value={stats?.operational_efficiency || "95%"}
+          value={
+            stats?.operational_efficiency == null
+              ? "—"
+              : `${stats.operational_efficiency}%`
+          }
           icon={Zap}
           variant="success"
-          trend="up"
-          trendValue={4}
         />
       </div>
 
@@ -220,14 +243,18 @@ const ManagerDashboard = () => {
                     <TableCell className="px-4 py-4 sm:px-6">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/10 bg-accent-soft text-xs font-black text-accent shadow-sm transition-transform group-hover:scale-110">
-                          {barber.display_name?.charAt(0) || "U"}
+                          {(barber.display_name || barber.full_name)?.charAt(0) || "U"}
                         </div>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-black text-content">
-                            {barber.display_name || t("manager.notSpecified")}
+                            {barber.display_name || barber.full_name || t("manager.notSpecified")}
                           </p>
-                          <p className="text-[9px] font-bold uppercase text-content-secondary">
-                            {t("manager.certifiedExpert")}
+                          <p className="text-[11px] font-bold text-content-secondary">
+                            {barber.job_title
+                              ? t(`manager.jobTitles.${barber.job_title}`, {
+                                  defaultValue: barber.job_title,
+                                })
+                              : t("manager.notSpecified")}
                           </p>
                         </div>
                       </div>
@@ -246,12 +273,12 @@ const ManagerDashboard = () => {
                       </span>
                     </TableCell>
                     <TableCell className="hidden px-4 py-4 text-center lg:table-cell">
-                      <span className="text-[10px] font-bold tabular-nums text-content-secondary">
-                        {barber.created_at
-                          ? new Date(barber.created_at).toLocaleDateString(
+                      <span className="text-[11px] font-bold tabular-nums text-content-secondary">
+                        {barber.hire_date || barber.created_at
+                          ? new Date((barber.hire_date || barber.created_at) as string).toLocaleDateString(
                               getIntlLocale(i18n.language),
                             )
-                          : "---"}
+                          : "—"}
                       </span>
                     </TableCell>
                     <TableCell className="px-4 py-4 text-center sm:px-6">
@@ -259,6 +286,9 @@ const ManagerDashboard = () => {
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 rounded-lg group-hover:text-accent"
+                        aria-label={t("manager.viewProfile")}
+                        disabled={barber.id == null}
+                        onClick={() => barber.id != null && navigate(`/manager/hr/${barber.id}`)}
                       >
                         <ChevronRight
                           className="rotate-180"
@@ -346,11 +376,11 @@ const ManagerDashboard = () => {
                 </Badge>
               </div>
 
-              {(stats?.pending_discounts ?? 0) > 0 ? (
+              {((stats?.pending_approvals ?? stats?.pending_discounts) ?? 0) > 0 ? (
                 <div className="space-y-4">
                   <div>
                     <h4 className="text-2xl font-black text-content tracking-tight leading-none mb-1">
-                      {stats?.pending_discounts} {t("manager.requests")}
+                      {stats?.pending_approvals ?? stats?.pending_discounts} {t("manager.requests")}
                     </h4>
                     <p className="text-[10px] font-bold text-content-secondary">
                       {t("manager.awaitingDecision")}

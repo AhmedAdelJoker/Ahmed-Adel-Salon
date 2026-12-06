@@ -1,4 +1,4 @@
-import { Boxes, RefreshCw, Wallet, Zap } from "lucide-react";
+import { AlertTriangle, Boxes, RefreshCw, Wallet, Zap } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { formatCurrency, cn } from "@/lib/core/utils";
 import {
@@ -104,6 +104,24 @@ export default function CashierDashboard() {
           </div>
         }
       />
+
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-danger"
+        >
+          <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
+          <p className="min-w-[200px] flex-1 text-xs font-bold">{error}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void loadData(true)}
+            className="shrink-0"
+          >
+            إعادة المحاولة
+          </Button>
+        </div>
+      )}
 
       <DashboardStats summary={summary} />
 

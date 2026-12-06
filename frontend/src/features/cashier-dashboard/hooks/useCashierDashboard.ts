@@ -40,9 +40,12 @@ export function useCashierDashboard() {
       setSummary(summaryData);
       setRecentInvoices(todayInvoicesRes.data || []);
       setLastRefresh(new Date());
+      setError("");
     } catch (err) {
       console.error(err);
-      if (!isRefresh) setError("تعذر تحميل بيانات لوحة التحكم");
+      // Surface refresh failures too: a failed poll that silently keeps the
+      // previous numbers looks exactly like a quiet till.
+      setError("تعذر تحميل بيانات لوحة التحكم");
     } finally {
       setLoading(false);
       setRefreshing(false);

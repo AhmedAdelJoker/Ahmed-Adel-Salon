@@ -77,6 +77,9 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
     removeTier,
     save,
     previewImpact,
+    draftAvailable,
+    restoreDraft,
+    discardDraft,
     resetDefaults,
   } = useLoyaltySettings();
 
@@ -295,15 +298,29 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
                 <p className={hintCls}>{t("loyalty.expiryHint")}</p>
               </div>
 
-              <Button className="h-12 w-full rounded-xl font-black" loading={saving} onClick={() => void handleSaveClick()} type="button">
-                <Save size={16} /> {t("loyalty.saveChanges")}
-              </Button>
             </div>
           </ContentPanel>
 
           <PreviewCard settings={settings} />
         </div>
       </div>
+
+      {draftAvailable && (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-2xl border border-warning-line bg-warning-bg px-4 py-3 sm:flex-row sm:items-center"
+        >
+          <p className="flex-1 text-xs font-black text-warning">{t("loyalty.draftFound")}</p>
+          <div className="flex gap-2">
+            <Button type="button" size="sm" onClick={restoreDraft} className="h-9 rounded-xl px-4 text-xs font-black">
+              {t("loyalty.draftRestore")}
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={discardDraft} className="h-9 rounded-xl px-4 text-xs font-black">
+              {t("loyalty.draftDiscard")}
+            </Button>
+          </div>
+        </div>
+      )}
 
       <ContentPanel title={t("loyalty.safetyTitle")} subtitle={t("loyalty.safetySubtitle")}>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -337,6 +354,23 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
       </ContentPanel>
 
       <LoyaltyLedgerCard />
+
+      {dirty && (
+        <div
+          aria-live="polite"
+          className="sticky bottom-2 z-10 flex flex-col gap-3 rounded-2xl border border-line bg-raised/95 px-4 py-3 shadow-elev2 backdrop-blur sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span className="text-xs font-black text-warning">{t("loyalty.dirtyHint")}</span>
+          <Button
+            type="button"
+            loading={saving}
+            onClick={() => void handleSaveClick()}
+            className="h-11 rounded-xl px-8 text-xs font-black"
+          >
+            <Save size={16} className="ms-2" /> {t("loyalty.saveChanges")}
+          </Button>
+        </div>
+      )}
 
       <ConfirmDialog
         open={Boolean(impact)}

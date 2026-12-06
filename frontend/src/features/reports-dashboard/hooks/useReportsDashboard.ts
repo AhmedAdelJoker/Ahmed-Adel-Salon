@@ -50,8 +50,10 @@ export function useReportsDashboard() {
         Array.isArray(data.weekly_data) &&
         data.weekly_data.some((d) => Number(d.revenue) > 0);
 
-      // A missing field is zero, not an invented figure. `null` occupancy is
-      // preserved: "the server could not compute it" must survive to the screen.
+      // A missing field is zero, not an invented figure. `null` occupancy and
+      // `null` monthGoal are preserved: "the server could not compute it" /
+      // "no target configured" must survive to the screen as "—", not become
+      // the 0 in DEFAULT_STATS.
       const rawOccupancy = data.stats?.occupancy;
       const mergedStats = {
         ...DEFAULT_STATS,
@@ -59,6 +61,7 @@ export function useReportsDashboard() {
           Object.entries(data.stats || {}).filter(
             ([key, v]) =>
               key !== "occupancy" &&
+              key !== "monthGoal" &&
               v != null &&
               typeof v !== "object" &&
               String(v) !== "" &&
@@ -66,6 +69,7 @@ export function useReportsDashboard() {
           ),
         ),
         occupancy: rawOccupancy ?? null,
+        monthGoal: data.stats?.monthGoal ?? null,
       } as DashboardStats;
 
       setStats(mergedStats);

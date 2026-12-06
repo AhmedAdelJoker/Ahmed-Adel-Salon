@@ -22,7 +22,8 @@ _TABLES = (
     "leave_requests",
     "customer_cancellation_logs",
     "employee_services",
-    "booking_audit_logs",
+    # booking_audit_logs intentionally absent: unified into activity_logs
+    # by f6a7b8c9d0e1 (its rows are copied there, then the table dropped).
     "reviews",
     "salary_advances",
     "waitlist_entries",

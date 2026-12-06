@@ -161,7 +161,18 @@
     "requests": "طلبات",
     "awaitingDecision": "بانتظار قرارك الإداري",
     "viewRequests": "عرض الطلبات",
-    "noPending": "لا توجد عمليات معلقة بانتظار الموافقة"
+    "noPending": "لا توجد عمليات معلقة بانتظار الموافقة",
+    "loadFailed": "تعذّر تحميل بيانات لوحة المدير. تحقق من الاتصال بالخادم ثم أعد المحاولة.",
+    "retry": "إعادة المحاولة",
+    "viewProfile": "عرض الملف",
+    "jobTitles": {
+      "barber": "حلاق",
+      "hairstylist": "مصفف شعر",
+      "colorist": "متخصص صبغة",
+      "esthetician": "متخصص بشرة",
+      "nail_technician": "متخصص أظافر",
+      "barber_assistant": "مساعد حلاق"
+    }
   },
   "finRep": {
     "title": "التقارير المالية",
@@ -3737,7 +3748,10 @@
     "impactCustomers": "عملاء لديهم نقاط حاليًا: {{count}}",
     "impactNewValue": "القيمة الجديدة لمجموع النقاط: {{value}} ج.م",
     "impactExpiring": "عملاء ستنتهي نقاطهم فورًا بالصلاحية الجديدة: {{count}}",
-    "impactCancel": "إلغاء"
+    "impactCancel": "إلغاء",
+    "draftFound": "وجدنا مسودة ولاء غير محفوظة من جلسة سابقة.",
+    "draftRestore": "استعادة المسودة",
+    "draftDiscard": "تجاهل المسودة"
   },
   "usersPanel": {
     "deleteTitle": "حذف المستخدم نهائياً؟",
@@ -4624,7 +4638,10 @@
     "holidayAdd": "إضافة الإجازة",
     "holidayDelete": "حذف",
     "holidayEmpty": "لا توجد إجازات مسجلة.",
-    "holidayInvalidDate": "اختر تاريخًا صالحًا"
+    "holidayInvalidDate": "اختر تاريخًا صالحًا",
+    "draftFound": "وجدنا مسودة ساعات عمل غير محفوظة من جلسة سابقة.",
+    "draftRestore": "استعادة المسودة",
+    "draftDiscard": "تجاهل المسودة"
   },
   "website": {
     "jumpToSection": "الانتقال إلى قسم",
@@ -4788,7 +4805,10 @@
       "graphiteNote": "رمادي مزرقّ مع سماوي",
       "silver": "فضي فاتح",
       "silverNote": "رمادي بارد مع أزرق"
-    }
+    },
+    "draftFound": "وجدنا مسودة محتوى موقع غير محفوظة من جلسة سابقة.",
+    "draftRestore": "استعادة المسودة",
+    "draftDiscard": "تجاهل المسودة"
   },
   "barberSelf": {
     "title": "طلباتي وجزاءاتي",

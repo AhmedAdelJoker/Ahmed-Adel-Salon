@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -11,11 +11,16 @@ import {
   Sparkles,
   Sun,
   Timer,
+  Trash2,
   Wand2,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { motion } from "framer-motion";
 import { businessSettingsService } from "@/services/businessSettingsService";
+import {
+  useBusinessSettingsQuery,
+  useInvalidateBusinessSettings,
+} from "@/features/business-settings/hooks/useBusinessSettingsQuery";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -72,6 +77,8 @@ type PendingAction =
   | { kind: "preset"; presetId: string }
   | { kind: "discard" };
 
+const HOURS_DRAFT_STORAGE_KEY = "salonpro:hours-draft:v1";
+
 const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanelProps) => {
   const { t, i18n } = useTranslation("owner");
 
@@ -114,6 +121,12 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
   const [conflictMeta, setConflictMeta] = useState<string | null>(null);
   const [useServerOpen, setUseServerOpen] = useState(false);
   const [settingsVersion, setSettingsVersion] = useState<number | undefined>(undefined);
+  const [draftAvailable, setDraftAvailable] = useState<WorkingHoursMap | null>(null);
+  const [holidayDate, setHolidayDate] = useState("");
+  const [holidayLabel, setHolidayLabel] = useState("");
+  const [holidayOpen, setHolidayOpen] = useState(false);
+  const [holidayOpenTime, setHolidayOpenTime] = useState("10:00");
+  const [holidayCloseTime, setHolidayCloseTime] = useState("22:00");
 
   const handleVersion = useCallback((version: number | undefined) => {
     setSettingsVersion(version);
@@ -134,32 +147,58 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
 
   const todayKey = useMemo(() => dayKeyFor(), []);
 
-  const fetchHours = useCallback(async () => {
-    try {
-      setLoading(true);
-      setLoadError(null);
-      setSaveErrors([]);
-      setConflict(null);
-      const settings = await businessSettingsService.get();
-      const normalized = normalizeWorkingHours(
-        ((settings as Record<string, unknown> | undefined)?.working_hours ||
-          (settings as Record<string, unknown> | undefined)?.workingHours ||
-          {}) as Record<string, unknown>,
-      );
-      setHours(normalized);
-      setInitialHours(cloneWorkingHours(normalized));
-      handleVersion(Number((settings as Record<string, unknown> | undefined)?.version ?? 0) || undefined);
-    } catch {
-      setLoadError(t("workingHours.loadError"));
-      toast.error(t("workingHours.loadToast"));
-    } finally {
-      setLoading(false);
-    }
-  }, [handleVersion]);
+  // Shared React Query cache: the shell and sibling panels read the same
+  // business-settings row through this key, so tab-hopping does not refetch.
+  // The local draft state below still owns editing/conflict handling; the
+  // query only supplies the initial snapshot (applied once per load).
+  const settingsQuery = useBusinessSettingsQuery();
+  const invalidateSettings = useInvalidateBusinessSettings();
+  const loadedOnceRef = useRef(false);
 
   useEffect(() => {
-    void fetchHours();
-  }, [fetchHours]);
+    if (!settingsQuery.data || loadedOnceRef.current) return;
+    loadedOnceRef.current = true;
+    const settings = settingsQuery.data as Record<string, unknown>;
+    const normalized = normalizeWorkingHours(
+      ((settings?.working_hours || settings?.workingHours || {}) as Record<string, unknown>),
+    );
+    setHours(normalized);
+    setInitialHours(cloneWorkingHours(normalized));
+    handleVersion(Number(settings?.version ?? 0) || undefined);
+    setLoading(false);
+    // Draft recovery offer (never auto-applied over server state).
+    try {
+      const rawDraft = window.localStorage.getItem(HOURS_DRAFT_STORAGE_KEY);
+      if (rawDraft) {
+        const parsed = JSON.parse(rawDraft) as { hours?: unknown };
+        const draftHours = normalizeWorkingHours(parsed.hours);
+        if (!sameWorkingHours(draftHours, normalized)) {
+          setDraftAvailable(draftHours);
+        } else {
+          window.localStorage.removeItem(HOURS_DRAFT_STORAGE_KEY);
+        }
+      }
+    } catch {
+      /* corrupt draft ignored; autosave will overwrite */
+    }
+  }, [settingsQuery.data, handleVersion]);
+
+  useEffect(() => {
+    if (settingsQuery.isError && !loadedOnceRef.current) {
+      setLoadError(t("workingHours.loadError"));
+      toast.error(t("workingHours.loadToast"));
+      setLoading(false);
+    }
+  }, [settingsQuery.isError, t]);
+
+  const fetchHours = useCallback(async () => {
+    loadedOnceRef.current = false;
+    setLoading(true);
+    setLoadError(null);
+    setSaveErrors([]);
+    setConflict(null);
+    await settingsQuery.refetch();
+  }, [settingsQuery]);
 
   const isDirty = useMemo(() => !sameWorkingHours(hours, initialHours), [hours, initialHours]);
 
@@ -176,6 +215,33 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [isDirty]);
+
+  // Autosave dirty hours locally (debounced); clear when clean again,
+  // unless a restore offer is pending (that decision owns the draft).
+  useEffect(() => {
+    if (loading) return;
+    if (!isDirty) {
+      if (!draftAvailable) {
+        try {
+          window.localStorage.removeItem(HOURS_DRAFT_STORAGE_KEY);
+        } catch {
+          /* storage unavailable */
+        }
+      }
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          HOURS_DRAFT_STORAGE_KEY,
+          JSON.stringify({ hours, savedAt: Date.now() }),
+        );
+      } catch {
+        /* best-effort draft */
+      }
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [isDirty, hours, loading, draftAvailable]);
 
   const stats = useMemo(() => summarizeWorkingHours(hours), [hours]);
   const todayStatus = useMemo(() => {
@@ -229,8 +295,40 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
   const applyPreset = (presetId: string) => {
     const preset = PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
-    setHours(preset.build());
+    // Templates replace the weekly pattern only; per-date holidays survive.
+    setHours((prev) => ({ ...preset.build(), holidays: prev.holidays ?? {} }));
     toast.success(t("workingHours.presetApplied"));
+  };
+
+  const addHoliday = () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(holidayDate)) {
+      toast.error(t("workingHours.holidayInvalidDate"));
+      return;
+    }
+    const cfg = makeDay(holidayOpen, holidayOpenTime, holidayCloseTime);
+    const err = validateDay(cfg);
+    if (err) {
+      toast.error(errLabel(err));
+      return;
+    }
+    const label = holidayLabel.trim();
+    setHours((prev) => ({
+      ...prev,
+      holidays: {
+        ...(prev.holidays ?? {}),
+        [holidayDate]: label ? { ...cfg, label } : cfg,
+      },
+    }));
+    setHolidayDate("");
+    setHolidayLabel("");
+  };
+
+  const removeHoliday = (date: string) => {
+    setHours((prev) => {
+      const next = { ...(prev.holidays ?? {}) };
+      delete next[date];
+      return { ...prev, holidays: next };
+    });
   };
 
   const handleResetAll = () => {
@@ -262,6 +360,13 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
       setConflictMeta(null);
       const nextVersion = Number(raw.version ?? 0) || undefined;
       if (nextVersion) handleVersion(nextVersion);
+      invalidateSettings();
+      try {
+        window.localStorage.removeItem(HOURS_DRAFT_STORAGE_KEY);
+      } catch {
+        /* storage unavailable */
+      }
+      setDraftAvailable(null);
       toast.success(t("workingHours.saved"));
     } catch (err: unknown) {
       if (isConflict(err)) {
@@ -440,6 +545,44 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
           hint={todayStatus.hint}
         />
       </div>
+
+      {draftAvailable && (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-2xl border border-warning-line bg-warning-bg px-4 py-3 sm:flex-row sm:items-center"
+        >
+          <p className="flex-1 text-xs font-black text-warning">{t("workingHours.draftFound")}</p>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setHours(draftAvailable);
+                setDraftAvailable(null);
+              }}
+              className="h-9 rounded-xl px-4 text-xs font-black"
+            >
+              {t("workingHours.draftRestore")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                try {
+                  window.localStorage.removeItem(HOURS_DRAFT_STORAGE_KEY);
+                } catch {
+                  /* storage unavailable */
+                }
+                setDraftAvailable(null);
+              }}
+              className="h-9 rounded-xl px-4 text-xs font-black"
+            >
+              {t("workingHours.draftDiscard")}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {overnightCount > 0 && (
         <div className="flex items-start gap-3 rounded-2xl border border-accent/20 bg-accent/10 px-4 py-3 text-[11px] font-black text-accent">
@@ -673,6 +816,105 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         </PremiumCard>
 
         <WeekTimeline hours={hours} />
+
+        <PremiumCard noPadding hoverable={false} animate={false} className="overflow-hidden border-line/60 mb-6">
+          <div className="p-4 sm:p-5 space-y-4">
+            <div>
+              <h4 className="text-[11px] font-black text-content-secondary flex items-center gap-2">
+                <CalendarRange size={14} className="text-accent" /> {t("workingHours.holidaysTitle")}
+              </h4>
+              <p className="mt-1 text-[11px] font-medium text-content-secondary">{t("workingHours.holidaysDesc")}</p>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_auto_auto]">
+              <div className="space-y-1.5">
+                <label htmlFor="holiday-date" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
+                  {t("workingHours.holidayDate")}
+                </label>
+                <Input
+                  id="holiday-date"
+                  type="date"
+                  value={holidayDate}
+                  onChange={(e) => setHolidayDate(e.target.value)}
+                  className="h-11 rounded-xl bg-sunken border-line font-bold"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="holiday-label" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
+                  {t("workingHours.holidayLabel")}
+                </label>
+                <Input
+                  id="holiday-label"
+                  value={holidayLabel}
+                  onChange={(e) => setHolidayLabel(e.target.value)}
+                  placeholder={t("workingHours.holidayLabelPlaceholder")}
+                  maxLength={60}
+                  className="h-11 rounded-xl bg-sunken border-line font-bold"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <span className="block text-[10px] font-black tracking-widest text-content-secondary uppercase">
+                  {holidayOpen ? t("workingHours.holidayCustomHours") : t("workingHours.holidayClosed")}
+                </span>
+                <Switch checked={holidayOpen} onCheckedChange={setHolidayOpen} aria-label={t("workingHours.holidayCustomHours")} />
+              </div>
+              <div className="flex items-end">
+                <Button type="button" onClick={addHoliday} className="h-11 rounded-xl px-5 text-xs font-black">
+                  {t("workingHours.holidayAdd")}
+                </Button>
+              </div>
+            </div>
+            {holidayOpen && (
+              <div className="grid grid-cols-2 gap-3 max-w-md">
+                <div className="space-y-1.5">
+                  <label htmlFor="holiday-open" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
+                    {t("workingHours.openLabel")}
+                  </label>
+                  <Input id="holiday-open" type="time" value={holidayOpenTime} onChange={(e) => setHolidayOpenTime(e.target.value)} className="h-11 rounded-xl bg-sunken border-line font-bold" dir="ltr" />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="holiday-close" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
+                    {t("workingHours.closeLabel")}
+                  </label>
+                  <Input id="holiday-close" type="time" value={holidayCloseTime} onChange={(e) => setHolidayCloseTime(e.target.value)} className="h-11 rounded-xl bg-sunken border-line font-bold" dir="ltr" />
+                </div>
+              </div>
+            )}
+            {Object.keys(hours.holidays ?? {}).length === 0 ? (
+              <p className="text-[11px] font-bold text-content-secondary">{t("workingHours.holidayEmpty")}</p>
+            ) : (
+              <ul className="space-y-2">
+                {Object.entries(hours.holidays ?? {})
+                  .sort(([a], [b]) => a.localeCompare(b))
+                  .map(([date, cfg]) => (
+                    <li key={date} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-sunken/50 px-3 py-2">
+                      <span className="min-w-0 text-xs font-bold text-content">
+                        <span dir="ltr">{date}</span>
+                        {cfg.label ? <span className="text-content-secondary"> — {cfg.label}</span> : null}
+                        <span className="text-content-secondary">
+                          {" • "}
+                          {cfg.is_open ? (
+                            <span dir="ltr">{formatRange(cfg)}</span>
+                          ) : (
+                            t("workingHours.closed")
+                          )}
+                        </span>
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeHoliday(date)}
+                        className="shrink-0 text-danger hover:text-danger"
+                        aria-label={`${t("workingHours.holidayDelete")} ${date}`}
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        </PremiumCard>
 
         <PremiumCard
           noPadding

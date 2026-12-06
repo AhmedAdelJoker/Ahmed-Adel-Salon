@@ -68,6 +68,14 @@ def _working_hours_diff(before: dict, after: dict) -> str:
                 f"{label}: {left.get('open_time')}–{left.get('close_time')} ← "
                 f"{right.get('open_time')}–{right.get('close_time')}"
             )
+    before_holidays = before.get("holidays") or {}
+    after_holidays = after.get("holidays") or {}
+    if before_holidays != after_holidays:
+        changed_dates = sorted(
+            d for d in set(before_holidays) | set(after_holidays)
+            if before_holidays.get(d) != after_holidays.get(d)
+        )
+        parts.append(f"إجازات: {', '.join(changed_dates)}")
     return "تعديل ساعات العمل: " + ("، ".join(parts) if parts else "بدون تغيير فعلي")
 
 # Fallback constants kept for reference/analytics defaults — the live policy

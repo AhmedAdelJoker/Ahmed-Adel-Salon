@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import Settings from "@/pages/owner/Settings";
 import "@/i18n";
@@ -98,10 +99,14 @@ const LocationProbe = () => {
 
 const renderSettings = (entry = "/owner/settings?tab=shop") =>
   render(
-    <MemoryRouter initialEntries={[entry]}>
-      <LocationProbe />
-      <Settings />
-    </MemoryRouter>,
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter initialEntries={[entry]}>
+        <LocationProbe />
+        <Settings />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 
 beforeEach(() => {

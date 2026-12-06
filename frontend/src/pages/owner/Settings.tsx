@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import api, { staticURL } from "@/services/api";
 import { setCachedBusinessSettings } from "@/services/businessSettingsService";
+import { useSeedBusinessSettingsCache } from "@/features/business-settings/hooks/useBusinessSettingsQuery";
 import { adaptObject } from "@/services/apiAdapter";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
@@ -252,14 +253,22 @@ type SettingsRevisionEntry = {
 
 const SHOP_DRAFT_STORAGE_KEY = "salonpro:shop-draft:v1";
 
+export type SettingsTabGroupId = "business" | "experience" | "team";
+
+export const SETTINGS_TAB_GROUPS: Array<{ id: SettingsTabGroupId; labelKey: string }> = [
+  { id: "business", labelKey: "settings.groupBusiness" },
+  { id: "experience", labelKey: "settings.groupExperience" },
+  { id: "team", labelKey: "settings.groupTeam" },
+];
+
 const SETTINGS_TABS = [
-  { id: "shop", key: "settings.tabShop", icon: Store },
-  { id: "hours", key: "settings.tabHours", icon: Clock },
-  { id: "services", key: "settings.tabServices", icon: Scissors },
-  { id: "website", key: "settings.tabWebsite", icon: Globe },
-  { id: "loyalty", key: "settings.tabLoyalty", icon: Trophy },
-  { id: "users", key: "settings.tabUsers", icon: Users },
-  { id: "security", key: "settings.tabSecurity", icon: Lock },
+  { id: "shop", key: "settings.tabShop", icon: Store, group: "business" as const },
+  { id: "hours", key: "settings.tabHours", icon: Clock, group: "business" as const },
+  { id: "services", key: "settings.tabServices", icon: Scissors, group: "experience" as const },
+  { id: "website", key: "settings.tabWebsite", icon: Globe, group: "business" as const },
+  { id: "loyalty", key: "settings.tabLoyalty", icon: Trophy, group: "experience" as const },
+  { id: "users", key: "settings.tabUsers", icon: Users, group: "team" as const },
+  { id: "security", key: "settings.tabSecurity", icon: Lock, group: "team" as const },
 ];
 
 const Settings = () => {
@@ -273,6 +282,7 @@ const Settings = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const seedSettingsCache = useSeedBusinessSettingsCache();
   const isOwnerLike = useMemo(() => {
     const role = String(user?.role || "").toUpperCase();
     return ["OWNER", "ADMIN"].includes(role);
@@ -284,6 +294,20 @@ const Settings = () => {
   const visibleTabs = useMemo(
     () => (isOwnerLike ? SETTINGS_TABS : SETTINGS_TABS.filter((t) => t.id === "hours")),
     [isOwnerLike],
+  );
+
+  const groupedTabs = useMemo(
+    () =>
+      SETTINGS_TAB_GROUPS.map((group) => ({
+        ...group,
+        tabs: visibleTabs.filter((tab) => tab.group === group.id),
+      })).filter((group) => group.tabs.length > 0),
+    [visibleTabs],
+  );
+
+  const orderedTabIds = useMemo(
+    () => groupedTabs.flatMap((group) => group.tabs.map((tab) => tab.id)),
+    [groupedTabs],
   );
 
   // Settings search destinations: every visible tab plus the shop form's
@@ -426,6 +450,7 @@ const Settings = () => {
         });
         const updated = adaptObject(res, {}) || {};
         setCachedBusinessSettings(updated);
+      seedSettingsCache(updated);
         const normalized = normalizeShopSettings(updated, {}) as Record<string, string>;
         const nextLogo = normalized.logo_url || normalized.logoUrl || "";
         // Only merge logo fields; never overwrite unsaved shop edits.
@@ -456,6 +481,7 @@ const Settings = () => {
       const settingsData = (adaptObject(res, {}) || {}) as Record<string, unknown>;
       if (settingsData && Object.keys(settingsData).length) {
         setCachedBusinessSettings(settingsData);
+        seedSettingsCache(settingsData);
         const normalized = normalizeShopSettings(settingsData, {});
         setSharedSettings(settingsData);
         setShopSettings((prev) => ({ ...prev, ...normalized }));
@@ -730,6 +756,7 @@ const Settings = () => {
         ...(settingsVersion ? { expectedVersion: settingsVersion } : {}),
       });
       setCachedBusinessSettings(adaptObject(res, {}));
+      seedSettingsCache(adaptObject(res, {}));
       try {
         window.localStorage.removeItem(SHOP_DRAFT_STORAGE_KEY);
       } catch {
@@ -752,19 +779,20 @@ const Settings = () => {
     const keys = ["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"];
     if (!keys.includes(event.key)) return;
     event.preventDefault();
-    const index = visibleTabs.findIndex((t) => t.id === activeTab);
+    const index = orderedTabIds.indexOf(activeTab);
     let nextIndex = index;
     const forward =
       event.key === "ArrowDown" ||
       (isRtl ? event.key === "ArrowLeft" : event.key === "ArrowRight");
     if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = visibleTabs.length - 1;
+    else if (event.key === "End") nextIndex = orderedTabIds.length - 1;
     else if (forward) {
-      nextIndex = (index + 1) % visibleTabs.length;
+      nextIndex = (index + 1) % orderedTabIds.length;
     } else {
-      nextIndex = (index - 1 + visibleTabs.length) % visibleTabs.length;
+      nextIndex = (index - 1 + orderedTabIds.length) % orderedTabIds.length;
     }
-    const nextTab = visibleTabs[nextIndex];
+    const nextTab = SETTINGS_TABS.find((tab) => tab.id === orderedTabIds[nextIndex]);
+    if (!nextTab) return;
     const moved = requestTab(nextTab.id);
     const focusTab = moved ? nextTab.id : activeTab;
     const node = tabListRef.current?.querySelector<HTMLButtonElement>(
@@ -887,6 +915,7 @@ const Settings = () => {
       const res = await api.put("/business-settings", payload);
       const updated = (adaptObject(res, {}) || {}) as Record<string, unknown>;
       setCachedBusinessSettings(updated);
+      seedSettingsCache(updated);
       const normalized = normalizeShopSettings(updated, shopSettings) as Record<string, string>;
       setShopSettings((prev) => ({ ...prev, ...normalized }));
       setShopInitial({ ...normalized });
@@ -1136,6 +1165,7 @@ const Settings = () => {
       });
       const updated = (adaptObject(res, {}) || {}) as Record<string, unknown>;
       setCachedBusinessSettings(updated);
+      seedSettingsCache(updated);
       setPublicSiteStale(Boolean(updated.publicSiteStale));
       setShopStaleFields(Array.isArray((updated as Record<string, unknown>).staleFields) ? ((updated as Record<string, unknown>).staleFields as string[]) : []);
       setSettingsVersion(Number(updated.version) || settingsVersion);
@@ -1158,6 +1188,7 @@ const Settings = () => {
         ...(settingsVersion ? { expectedVersion: settingsVersion } : {}),
       });
       setCachedBusinessSettings(adaptObject(res, {}));
+      seedSettingsCache(adaptObject(res, {}));
       // Only clear logo; preserve all unsaved shop edits and other initial fields.
       setShopSettings((prev) => ({ ...prev, logo_url: "", logoUrl: "" }));
       setShopInitial((prev) => (prev ? { ...prev, logo_url: "", logoUrl: "" } : prev));
@@ -1285,59 +1316,74 @@ const Settings = () => {
             role="tablist"
             aria-label={ot("settings.tabsAria")}
             aria-orientation="vertical"
-            className="sticky top-24 space-y-2 flex lg:flex-col overflow-x-auto pb-4 lg:pb-0 no-scrollbar snap-x snap-mandatory bg-raised/40 lg:bg-transparent p-2 rounded-2xl border border-line/40 lg:border-none lg:p-0 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)] lg:[mask-image:none]"
+            className="sticky top-24 flex lg:flex-col gap-2 overflow-x-auto pb-4 lg:pb-2 no-scrollbar snap-x snap-mandatory bg-raised/60 lg:bg-raised/60 p-2 rounded-2xl border border-line lg:p-3 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)] lg:[mask-image:none]"
           >
-            {visibleTabs.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  id={`settings-tab-${tab.id}`}
-                  role="tab"
-                  type="button"
-                  aria-selected={isActive}
-                  aria-controls={isActive ? `settings-panel-${tab.id}` : undefined}
-                  tabIndex={isActive ? 0 : -1}
-                  onKeyDown={handleTabKeyDown}
-                  onClick={() => requestTab(tab.id)}
-                  className={cn(
-                    "relative flex items-center justify-between min-w-[205px] lg:min-w-full px-5 py-4 rounded-2xl transition-colors duration-base group snap-start",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                    isActive
-                      ? "bg-accent text-on-accent shadow-premium z-10"
-                      : "bg-raised text-content-secondary hover:bg-sunken hover:text-accent border border-line/40 lg:border-transparent",
-                  )}
+            {groupedTabs.map((group) => (
+              <div
+                key={group.id}
+                role="group"
+                aria-labelledby={`settings-group-${group.id}`}
+                className="contents lg:flex lg:flex-col lg:gap-1.5"
+              >
+                <span
+                  id={`settings-group-${group.id}`}
+                  className="hidden lg:block px-2 pt-2 pb-1 text-[10px] font-black tracking-widest uppercase text-content-tertiary"
                 >
-                  <div className="flex min-w-0 items-center gap-4">
-                    <div
+                  {ot(group.labelKey)}
+                </span>
+                {group.tabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      id={`settings-tab-${tab.id}`}
+                      role="tab"
+                      type="button"
+                      aria-selected={isActive}
+                      aria-controls={isActive ? `settings-panel-${tab.id}` : undefined}
+                      tabIndex={isActive ? 0 : -1}
+                      onKeyDown={handleTabKeyDown}
+                      onClick={() => requestTab(tab.id)}
                       className={cn(
-                        "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors",
+                        "relative flex items-center justify-between min-w-[205px] lg:min-w-full px-4 py-3 rounded-xl transition-colors duration-base group snap-start border",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                         isActive
-                          ? "bg-white/20"
-                          : "bg-sunken group-hover:bg-accent/10",
+                          ? "bg-accent/10 text-accent border-accent/25 z-10"
+                          : "bg-transparent text-content-secondary hover:bg-sunken hover:text-accent border-transparent",
                       )}
                     >
-                      <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
-                    </div>
-                    <span className="whitespace-nowrap text-label-sm font-semibold">
-                      {ot(tab.key)}
-                    </span>
-                  </div>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div
+                          className={cn(
+                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors",
+                            isActive
+                              ? "bg-accent/15 text-accent"
+                              : "bg-sunken text-content-secondary group-hover:bg-accent/10 group-hover:text-accent",
+                          )}
+                        >
+                          <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
+                        </div>
+                        <span className="whitespace-nowrap text-label-sm font-semibold">
+                          {ot(tab.key)}
+                        </span>
+                      </div>
 
-                  <div
-                    className={cn(
-                      "h-6 w-6 shrink-0 rounded-lg flex items-center justify-center transition-colors",
-                      isActive
-                        ? cn("bg-white/20", isRtl && "rotate-180")
-                        : "opacity-0",
-                    )}
-                  >
-                    <ChevronRight size={14} strokeWidth={3} />
-                  </div>
-                </button>
-              );
-            })}
+                      <div
+                        className={cn(
+                          "h-6 w-6 shrink-0 rounded-lg flex items-center justify-center transition-colors",
+                          isActive
+                            ? cn("bg-accent/15 text-accent", isRtl && "rotate-180")
+                            : "opacity-0",
+                        )}
+                      >
+                        <ChevronRight size={14} strokeWidth={3} />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </div>
 
         </aside>

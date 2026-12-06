@@ -46,6 +46,7 @@ import {
   VaultScopeSwitcher,
   useCashbox,
   canOperateCashbox,
+  cashSettlementHrefForTransaction,
   formatDateTimeLocal,
   formatMonthLabel,
   isVoided,
@@ -547,6 +548,7 @@ export default function Cashbox() {
                   onView={(row) => { setViewTx(row); setIsViewOpen(true); }}
                   onPrint={downloadReceipt}
                   onVoid={openVoidDialog}
+                  showSettlementLink={canViewSettlement}
                 />
               </div>
             )}
@@ -661,7 +663,7 @@ export default function Cashbox() {
               <LedgerLoading label={t("inventory.loading")} />
             ) : (
               <div id="cashbox-ledger" className="min-w-0 space-y-3 scroll-mt-6" aria-busy={transactionsLoading || undefined}>
-                <CashboxJournal rows={transactions} onView={(row) => { setViewTx(row); setIsViewOpen(true); }} onPrint={downloadReceipt} onVoid={openVoidDialog} />
+                <CashboxJournal rows={transactions} onView={(row) => { setViewTx(row); setIsViewOpen(true); }} onPrint={downloadReceipt} onVoid={openVoidDialog} showSettlementLink={canViewSettlement} />
 
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-raised px-4 py-3 shadow-soft">
                   <span className="font-mono text-sm font-bold tabular-nums text-content-secondary">
@@ -769,6 +771,8 @@ export default function Cashbox() {
               const recipient = viewTx.recipient_name || noteRecipient;
               const isIn = viewTx.direction === "in";
               const txTypeLabel = getTypeLabel(viewTx.type, t);
+              const settlementDay = salonDayKey(viewTx.transaction_date ?? viewTx.created_at);
+              const settlementHref = canViewSettlement ? cashSettlementHrefForTransaction(viewTx) : undefined;
               return (
                 <>
                   <div className={cn("relative shrink-0 overflow-hidden border-b p-5", isIn ? "border-success-line bg-success-bg" : "border-danger-line bg-danger-bg")}>
@@ -819,6 +823,13 @@ export default function Cashbox() {
                         {t("cashbox.linked")}: {linked.label}
                       </button>
                     )}
+                    {settlementHref && settlementDay ? (
+                      <Button asChild variant="outline" className="h-10 w-full gap-2 rounded-xl text-xs">
+                        <Link to={settlementHref} onClick={() => setIsViewOpen(false)}>
+                          <Scale size={14} aria-hidden /> {t("cashbox.settlementForDayDate", { date: settlementDay })}
+                        </Link>
+                      </Button>
+                    ) : null}
                     <div className="rounded-xl border border-line bg-sunken/40 p-3">
                       <div className="mb-1 flex items-center gap-1 text-[10px] font-bold text-content-tertiary"><FileText size={10} aria-hidden /> {t("cashbox.notes")}</div>
                       <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-content">{cleanNotes || "—"}</p>

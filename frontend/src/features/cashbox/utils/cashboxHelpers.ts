@@ -123,6 +123,19 @@ export function salonDayLabel(day?: string | null): string {
   return key ? longDayLabel(key) : raw;
 }
 
+/**
+ * Direct cashbox → drawer-settlement shortcut for the salon-local day a
+ * movement belongs to. The settlement page reads `date` as the day view and
+ * `archiveMonth` so returning to the archive lands in the same month.
+ */
+export function cashSettlementHrefForTransaction(
+  row: Pick<Transaction, "transaction_date" | "created_at">,
+): string | undefined {
+  const day = salonDayKey(row.transaction_date ?? row.created_at);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+  return `/owner/cashbox-settlement?date=${day}&view=day&archiveMonth=${day.slice(0, 7)}`;
+}
+
 export function escapeCsvCell(value: unknown): string {
   const s = String(value ?? "");
   // Formula-injection guard for free-text cells (notes, references).

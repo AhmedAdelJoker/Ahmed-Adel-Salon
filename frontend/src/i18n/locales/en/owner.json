@@ -161,7 +161,18 @@
     "requests": "requests",
     "awaitingDecision": "Awaiting your decision",
     "viewRequests": "View requests",
-    "noPending": "No pending operations awaiting approval"
+    "noPending": "No pending operations awaiting approval",
+    "loadFailed": "Could not load the manager dashboard. Check the server connection and try again.",
+    "retry": "Try again",
+    "viewProfile": "View profile",
+    "jobTitles": {
+      "barber": "Barber",
+      "hairstylist": "Hairstylist",
+      "colorist": "Colorist",
+      "esthetician": "Esthetician",
+      "nail_technician": "Nail technician",
+      "barber_assistant": "Barber assistant"
+    }
   },
   "finRep": {
     "title": "Financial Reports",
@@ -3737,7 +3748,10 @@
     "impactCustomers": "Customers currently holding points: {{count}}",
     "impactNewValue": "New total points value: {{value}} EGP",
     "impactExpiring": "Customers whose points expire immediately under the new expiry: {{count}}",
-    "impactCancel": "Cancel"
+    "impactCancel": "Cancel",
+    "draftFound": "We found an unsaved loyalty draft from a previous session.",
+    "draftRestore": "Restore draft",
+    "draftDiscard": "Discard draft"
   },
   "usersPanel": {
     "deleteTitle": "Delete user permanently?",
@@ -4624,7 +4638,10 @@
     "holidayAdd": "Add holiday",
     "holidayDelete": "Delete",
     "holidayEmpty": "No holidays recorded.",
-    "holidayInvalidDate": "Pick a valid date"
+    "holidayInvalidDate": "Pick a valid date",
+    "draftFound": "We found an unsaved working-hours draft from a previous session.",
+    "draftRestore": "Restore draft",
+    "draftDiscard": "Discard draft"
   },
   "website": {
     "jumpToSection": "Jump to section",
@@ -4788,7 +4805,10 @@
       "graphiteNote": "Bluish grey with sky",
       "silver": "Light silver",
       "silverNote": "Cool grey with blue"
-    }
+    },
+    "draftFound": "We found an unsaved website-content draft from a previous session.",
+    "draftRestore": "Restore draft",
+    "draftDiscard": "Discard draft"
   },
   "barberSelf": {
     "title": "My requests & penalties",

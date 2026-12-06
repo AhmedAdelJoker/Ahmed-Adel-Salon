@@ -48,6 +48,8 @@ DAYS_AR: dict[str, str] = {
 
 MIN_WINDOW_MINUTES = 30
 _HHMM_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+MAX_HOLIDAYS = 366
+HOLIDAYS_KEY = "holidays"
 
 
 class WorkingHoursError(ValueError):
@@ -165,17 +167,55 @@ def _build_fallback() -> dict[str, dict[str, Any]]:
 DEFAULT_FALLBACK_HOURS: dict[str, dict[str, Any]] = _build_fallback()
 
 
-def normalize_working_hours(raw: Any) -> dict[str, dict[str, Any]]:
+def _normalize_holidays(raw: Any) -> dict[str, dict[str, Any]]:
+    """Coerce the optional per-date overrides; malformed entries are dropped
+    (defensive read path — validation on write is strict instead)."""
+    if not isinstance(raw, Mapping):
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for key, value in raw.items():
+        try:
+            parsed = datetime.strptime(str(key).strip(), "%Y-%m-%d").date()
+        except (TypeError, ValueError):
+            continue
+        cfg = _normalize_day(value)
+        if isinstance(value, Mapping):
+            label = value.get("label")
+            if isinstance(label, str) and label.strip():
+                cfg["label"] = label.strip()[:60]
+        out[parsed.isoformat()] = cfg
+    return out
+
+
+def normalize_working_hours(raw: Any) -> dict[str, Any]:
     """Coerce any stored payload into a complete, trusted 7-day structure.
 
     Unusable entries degrade to a closed day instead of raising, so a legacy or
     hand-edited row can never crash availability, shifts or presence checks.
+    The result always carries a ``holidays`` mapping (possibly empty) of
+    per-date overrides keyed by ISO date.
     """
     source: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
-    result: dict[str, dict[str, Any]] = {}
+    result: dict[str, Any] = {}
     for key in DAY_KEYS:
         result[key] = _normalize_day(source.get(key))
+    # Only present when non-empty: every existing consumer iterates the
+    # seven day keys, and an empty holidays mapping is the implicit default.
+    holidays = _normalize_holidays(source.get(HOLIDAYS_KEY))
+    if holidays:
+        result[HOLIDAYS_KEY] = holidays
     return result
+
+
+def _config_for_date(hours: Mapping[str, Any], target: date_cls) -> dict[str, Any] | None:
+    """Holiday override for an exact date wins over the weekday pattern."""
+    holidays = hours.get(HOLIDAYS_KEY) or {}
+    if isinstance(holidays, Mapping):
+        override = holidays.get(target.isoformat())
+        if isinstance(override, Mapping):
+            return dict(override)
+    config = hours.get(day_key(target))
+    return dict(config) if isinstance(config, Mapping) else None
 
 
 def _normalize_day(value: Any) -> dict[str, Any]:
@@ -209,35 +249,27 @@ def validate_working_hours(raw: Any) -> dict[str, dict[str, Any]]:
     if not isinstance(raw, Mapping):
         raise WorkingHoursError("ساعات العمل يجب أن تكون كائن JSON")
 
-    unknown = [str(k) for k in raw.keys() if str(k) not in DAY_KEYS]
+    unknown = [
+        str(k) for k in raw.keys() if str(k) not in DAY_KEYS and str(k) != HOLIDAYS_KEY
+    ]
     if unknown:
         allowed = "، ".join(DAYS_AR[k] for k in DAY_KEYS)
         raise WorkingHoursError(
             f"أيام غير معروفة في ساعات العمل: {'، '.join(unknown)}. الأيام المسموحة: {allowed}"
         )
 
-    validated: dict[str, dict[str, Any]] = {}
-    for key in DAY_KEYS:
-        value = raw.get(key)
-        if value is None:
-            continue
+    def _validate_one(value: Any, label: str) -> dict[str, Any]:
         if not isinstance(value, Mapping):
-            raise WorkingHoursError(f"إعداد اليوم {DAYS_AR[key]} يجب أن يكون كائن JSON")
-
-        label = DAYS_AR[key]
+            raise WorkingHoursError(f"إعداد اليوم {label} يجب أن يكون كائن JSON")
         is_open = coerce_bool(value.get("is_open", False))
         if is_open is None:
             raise WorkingHoursError(f"قيمة is_open غير صحيحة لليوم {label}")
-
         if not is_open:
-            validated[key] = empty_window()
-            continue
-
+            return empty_window()
         open_raw = value.get("open_time")
         close_raw = value.get("close_time")
         if not open_raw or not close_raw:
             raise WorkingHoursError(f"حدد وقت الفتح والإغلاق ليوم {label}")
-
         open_t = parse_hhmm(open_raw)
         close_t = parse_hhmm(close_raw)
         if open_t is None or close_t is None:
@@ -245,17 +277,41 @@ def validate_working_hours(raw: Any) -> dict[str, dict[str, Any]]:
                 f"صيغة الوقت غير صحيحة في {label} — يجب أن تكون HH:MM بين 00:00 و 23:59"
             )
         if open_t == close_t:
-            raise WorkingHoursError(
-                f"وقت الإغلاق لا يمكن أن يساوي وقت الفتح في {label}"
-            )
+            raise WorkingHoursError(f"وقت الإغلاق لا يمكن أن يساوي وقت الفتح في {label}")
         if window_minutes({"open_time": open_t, "close_time": close_t}) < MIN_WINDOW_MINUTES:
             raise WorkingHoursError(f"مدة الدوام قصيرة جداً في {label} (أقل من 30 دقيقة)")
-
-        validated[key] = {
+        return {
             "is_open": True,
             "open_time": open_t.strftime("%H:%M"),
             "close_time": close_t.strftime("%H:%M"),
         }
+
+    validated: dict[str, Any] = {}
+    for key in DAY_KEYS:
+        value = raw.get(key)
+        if value is None:
+            continue
+        validated[key] = _validate_one(value, DAYS_AR[key])
+
+    holidays_raw = raw.get(HOLIDAYS_KEY)
+    if holidays_raw is not None:
+        if not isinstance(holidays_raw, Mapping):
+            raise WorkingHoursError("الإجازات يجب أن تكون كائن JSON")
+        if len(holidays_raw) > MAX_HOLIDAYS:
+            raise WorkingHoursError(f"عدد الإجازات يتجاوز الحد الأقصى ({MAX_HOLIDAYS})")
+        holidays: dict[str, Any] = {}
+        for date_str, value in holidays_raw.items():
+            try:
+                parsed = datetime.strptime(str(date_str).strip(), "%Y-%m-%d").date()
+            except (TypeError, ValueError):
+                raise WorkingHoursError(f"تاريخ إجازة غير صالح: {date_str}") from None
+            cfg = _validate_one(value, parsed.isoformat())
+            if isinstance(value, Mapping):
+                label = value.get("label")
+                if isinstance(label, str) and label.strip():
+                    cfg["label"] = label.strip()[:60]
+            holidays[parsed.isoformat()] = cfg
+        validated[HOLIDAYS_KEY] = holidays
 
     return validated
 
@@ -274,7 +330,7 @@ def resolve_window(
     account for a window that started yesterday and is still running.
     """
     hours = normalize_working_hours(raw)
-    today = hours.get(day_key(target))
+    today = _config_for_date(hours, target)
 
     if not today or not today["is_open"]:
         return None
@@ -294,7 +350,7 @@ def current_window(raw: Any, moment: datetime) -> tuple[dict[str, Any], datetime
     running, so a finished carry-over cannot mask the rest of the day.
     """
     hours = normalize_working_hours(raw)
-    today = hours.get(day_key(moment.date()))
+    today = _config_for_date(hours, moment.date())
 
     if today and today["is_open"] and window_contains(moment, today):
         opened = opening_datetime(moment.date(), today)
@@ -303,7 +359,7 @@ def current_window(raw: Any, moment: datetime) -> tuple[dict[str, Any], datetime
             return today, opened, closed
 
     yesterday = moment.date() - timedelta(days=1)
-    previous = hours.get(day_key(yesterday))
+    previous = _config_for_date(hours, yesterday)
     if previous and previous["is_open"] and crosses_midnight(previous):
         opened = opening_datetime(yesterday, previous)
         closed = closing_datetime(yesterday, previous)
