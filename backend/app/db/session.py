@@ -50,6 +50,15 @@ engine = create_engine(
     **_pool_kwargs(),
 )
 
+# READ COMMITTED as the engine default on PostgreSQL (see get_db below).
+# NOTE: sessionmaker(isolation_level=...) is NOT accepted by SQLAlchemy 2.0
+# Session construction — it crashed every PG boot (seed failed with
+# "unexpected keyword argument 'isolation_level'"), found by actually
+# booting the app against PostgreSQL. Engine execution_options is the
+# supported spelling.
+if settings.DATABASE_URL.startswith("postgresql"):
+    engine = engine.execution_options(isolation_level="READ COMMITTED")
+
 # SQLite pragmas. WAL lets readers run concurrently with the single writer,
 # and `busy_timeout` is what turns "database is locked" into a bounded wait
 # instead of an instant 500 during the booking rush.
@@ -102,8 +111,6 @@ if settings.DATABASE_URL.startswith("postgresql"):
 # `SELECT ... FOR UPDATE` serialises the write itself. SQLite stays on its
 # default (WAL + single writer) because it has no real FOR UPDATE support.
 _session_kwargs = dict(autocommit=False, autoflush=False, bind=engine, future=True)
-if not settings.DATABASE_URL.startswith("sqlite"):
-    _session_kwargs["isolation_level"] = "READ COMMITTED"
 
 SessionLocal = sessionmaker(**_session_kwargs)
 

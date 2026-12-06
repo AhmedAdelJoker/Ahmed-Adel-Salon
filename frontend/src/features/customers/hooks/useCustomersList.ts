@@ -8,7 +8,6 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { toast } from "react-hot-toast";
 import { loadErrorMessage } from "@/lib/core/asyncError";
 import api from "@/services/api";
 import { normalizeListResponse } from "@/services/apiAdapter";
