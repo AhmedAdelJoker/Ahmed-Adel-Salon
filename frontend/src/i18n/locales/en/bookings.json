@@ -139,6 +139,7 @@
     "minus15": "-15 min",
     "plus15": "+15 min",
     "pickSlot": "Pick this time",
+    "slotUntil": "until {{time}}",
     "slotTaken": "Booked — unavailable",
     "pickSlotAria": "Pick the time {{time}}",
     "slotTakenAria": "The time {{time}} is booked and unavailable",

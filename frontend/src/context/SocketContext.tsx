@@ -206,7 +206,10 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
           socketRef.current = null;
         }
         setConnected(false);
-        if (!disposed && reconnectAttempts < 3) {
+        if (!disposed) {
+          // Indefinite reconnect with exponential backoff capped at 10s:
+          // the board must recover on its own when the salon network/server
+          // comes back, instead of silently dropping to polling after 3 tries.
           const delay = Math.min(10000, 1000 * 2 ** reconnectAttempts);
           reconnectAttempts += 1;
           reconnectTimer = setTimeout(connect, delay);

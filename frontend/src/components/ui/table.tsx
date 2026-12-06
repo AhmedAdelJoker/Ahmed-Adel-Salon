@@ -63,7 +63,7 @@ function TableHead({ className, scope, ...props }: React.ThHTMLAttributes<HTMLTa
       // callers rarely remembered `scope`, screen readers did notice.
       scope={scope ?? "col"}
       className={cn(
-        "h-11 px-3 text-start align-middle text-[11px] font-black uppercase tracking-normal text-content-tertiary sm:px-4 [&:has([role=checkbox])]:pe-0",
+        "min-h-[calc(var(--density-control-h)_-_0.25rem)] px-[var(--density-cell-x)] text-start align-middle text-[11px] font-black uppercase tracking-normal text-content-tertiary [&:has([role=checkbox])]:pe-0",
         className,
       )}
       {...props}
@@ -75,7 +75,7 @@ function TableCell({ className, ...props }: React.TdHTMLAttributes<HTMLTableCell
   return (
     <td
       className={cn(
-        "p-3 align-middle font-bold leading-relaxed text-content tabular-nums sm:p-4 [&:has([role=checkbox])]:pe-0",
+        "px-[var(--density-cell-x)] py-[var(--density-cell-y)] align-middle font-bold leading-relaxed text-content tabular-nums [&:has([role=checkbox])]:pe-0",
         className,
       )}
       {...props}

@@ -15,6 +15,7 @@ import {
   CancelBookingDialog,
 } from "@/features/bookings/components";
 import { useBookingsData } from "@/features/bookings/hooks/useBookingsData";
+import { SavedViewsMenu } from "@/features/operational-reports";
 
 export default function Bookings() {
   const {
@@ -131,14 +132,42 @@ export default function Bookings() {
         badge={connected ? t("page.badgeOn") : t("page.badgeOff")}
         icon={Calendar}
         actions={
-          <BookingsHeaderActions
-            viewMode={viewMode}
-            setViewMode={setViewMode}
-            onNavigate={navigate}
-            onCreate={openCreate}
-            surfaceView={surfaceView}
-            onSurfaceViewChange={setSurfaceView}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <SavedViewsMenu
+              kind="bookings"
+              current={{
+                dateFilter,
+                startDate,
+                endDate,
+                activeTab,
+                quickFilter,
+                searchTerm,
+                selectedEmployeeId,
+                viewMode,
+              }}
+              onApply={(payload) => {
+                if (typeof payload.dateFilter === "string") setDateFilter(payload.dateFilter);
+                if (typeof payload.startDate === "string") setStartDate(payload.startDate);
+                if (typeof payload.endDate === "string") setEndDate(payload.endDate);
+                if (typeof payload.activeTab === "string") setActiveTab(payload.activeTab);
+                if (typeof payload.quickFilter === "string") setQuickFilter(payload.quickFilter);
+                if (typeof payload.searchTerm === "string") setSearchTerm(payload.searchTerm);
+                if (typeof payload.selectedEmployeeId === "string")
+                  setSelectedEmployeeId(payload.selectedEmployeeId);
+                if (payload.viewMode === "grid" || payload.viewMode === "board")
+                  setViewMode(payload.viewMode);
+                setSurfaceView("list");
+              }}
+            />
+            <BookingsHeaderActions
+              viewMode={viewMode}
+              setViewMode={setViewMode}
+              onNavigate={navigate}
+              onCreate={openCreate}
+              surfaceView={surfaceView}
+              onSurfaceViewChange={setSurfaceView}
+            />
+          </div>
         }
       />
 

@@ -10,6 +10,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Keyboard,
   Search,
   Sun,
   User,
@@ -149,6 +150,14 @@ export default function Header({
       </div>
 
       <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-4 lg:flex-none lg:gap-6">
+        <button
+          onClick={() => window.dispatchEvent(new CustomEvent("open-shortcuts-help"))}
+          aria-label={t("shortcuts.title")}
+          title={`${t("shortcuts.title")} (?)`}
+          className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/5 border border-line/40 text-content-secondary hover:text-accent hover:border-accent/30 hover:bg-accent/5 transition-all"
+        >
+          <Keyboard size={18} />
+        </button>
         {/* Search Command Button (full on desktop, icon-only on smaller screens) */}
         <button
           onClick={openCommandPalette}

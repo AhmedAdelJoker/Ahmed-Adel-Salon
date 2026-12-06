@@ -32,6 +32,7 @@ import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import MobileNav from "@/components/layout/MobileNav";
 import CommandPalette from "@/components/layout/CommandPalette";
+import ShortcutsHelp from "@/components/layout/ShortcutsHelp";
 import DynamicBackground from "@/components/layout/DynamicBackground";
 import { cn } from "@/lib/core/utils";
 import { RootErrorBoundary } from "@/components/shared/RootErrorBoundary";
@@ -291,6 +292,7 @@ function MainLayout() {
 
       {!hideMobileNav && <MobileNav />}
       <CommandPalette />
+      <ShortcutsHelp />
 
       <AnimatePresence>
         {mobileSidebarOpen && (

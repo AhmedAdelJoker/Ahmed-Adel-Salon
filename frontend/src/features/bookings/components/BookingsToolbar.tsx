@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/core/utils";
+import LiveUpdatedBadge from "@/components/shared/LiveUpdatedBadge";
 import { useTranslation } from "react-i18next";
 import { DATE_FILTERS, TAB_CATEGORIES, TODAY } from "@/features/bookings";
 
@@ -229,14 +230,11 @@ export default function BookingsToolbar({
             {connected ? t("toolbar.liveConnected") : t("toolbar.liveReconnecting")}
           </span>
           <span className="truncate" aria-live="polite">
-            {refreshing
-              ? t("toolbar.refreshing")
-              : t("toolbar.lastUpdated", {
-                  time: lastUpdated.toLocaleTimeString("ar-EG", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  }),
-                })}
+            {refreshing ? (
+              t("toolbar.refreshing")
+            ) : (
+              <LiveUpdatedBadge updatedAt={lastUpdated?.getTime()} />
+            )}
           </span>
         </div>
         <Button

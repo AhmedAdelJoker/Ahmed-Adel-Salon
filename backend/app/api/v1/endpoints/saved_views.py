@@ -14,11 +14,19 @@ from app.schemas.saved_view import (
 
 router = APIRouter(prefix="/saved-views", tags=["Saved Views"])
 
-_AUTHENTICATED_ROLES = require_roles("admin", "manager", "owner", "accountant", "cashier")
+_AUTHENTICATED_ROLES = require_roles("admin", "manager", "owner", "accountant", "cashier", "barber")
 _KIND_ROLES = {
     "reports": {"admin", "manager", "owner", "accountant"},
+    "dashboards": {"admin", "manager", "owner", "accountant"},
     "expenses": {"admin", "manager", "owner", "accountant", "cashier"},
     "payroll": {"admin", "manager", "owner", "accountant"},
+    # Front-desk kinds follow the corresponding page access in the router
+    # registry (invoices/customers: front desk + accountant read; bookings
+    # and the schedule timeline: operations, barber included).
+    "invoices": {"admin", "manager", "owner", "accountant", "cashier"},
+    "bookings": {"admin", "manager", "owner", "cashier", "barber"},
+    "customers": {"admin", "manager", "owner", "cashier"},
+    "appointments": {"admin", "manager", "owner", "cashier", "barber"},
 }
 
 

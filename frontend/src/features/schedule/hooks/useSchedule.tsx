@@ -19,6 +19,7 @@ import { useAppointmentsBoardData } from "@/features/appointments/useAppointment
 import { filterAppointmentsBySearchAndBarber } from "@/features/appointments/filtering";
 import {
   findSameStartConflictIds,
+  getAppointmentDurationMinutes,
   hasSlotConflict,
 } from "@/features/appointments/conflicts";
 import { businessSettingsService } from "@/services/businessSettingsService";
@@ -264,9 +265,15 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
         ? barbers
         : barbers.filter((b) => Number(b.id) === Number(barberFilter));
 
-    return filteredBarbers.map((barber) => ({
-      ...barber,
-      appointments: dayAppointments
+    // Occupancy by booked minutes (not appointment count): a 2-hour colour
+    // job fills the chair four times as much as a 30-minute cut.
+    const windowMinutes = Math.max(
+      1,
+      (rangeConfig.end - rangeConfig.start) * 60,
+    );
+
+    return filteredBarbers.map((barber) => {
+      const ownAppointments = dayAppointments
         .filter(
           (item) =>
             Number(item.barber_id || item.employee_id) === Number(barber.id),
@@ -279,9 +286,22 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
           (a.appointment_time || a.appointmentTime || "").localeCompare(
             b.appointment_time || b.appointmentTime || "",
           ),
+        );
+      const bookedMinutes = ownAppointments.reduce((sum, a) => {
+        const status = normalizeStatus(a.status);
+        if (status === "CANCELLED" || status === "NO_SHOW") return sum;
+        return sum + (getAppointmentDurationMinutes(a) ?? SLOT_MINUTES);
+      }, 0);
+      return {
+        ...barber,
+        occupancyPercent: Math.min(
+          100,
+          Math.round((bookedMinutes / windowMinutes) * 100),
         ),
-    }));
-  }, [barbers, dayAppointments, barberFilter, conflictIds]);
+        appointments: ownAppointments,
+      };
+    });
+  }, [barbers, dayAppointments, barberFilter, conflictIds, rangeConfig]);
 
   const stats = useMemo(() => {
     let total = 0,

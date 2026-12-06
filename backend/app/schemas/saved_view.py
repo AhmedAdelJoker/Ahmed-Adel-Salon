@@ -3,7 +3,18 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-VALID_KINDS = ("reports", "expenses", "payroll")
+VALID_KINDS = (
+    "reports",
+    "expenses",
+    "payroll",
+    # Role dashboards (owner cockpit + accountant centre period views).
+    "dashboards",
+    # Front-desk surfaces (section 7.3 saved views): same per-user store.
+    "invoices",
+    "bookings",
+    "customers",
+    "appointments",
+)
 
 
 class SavedViewCreate(BaseModel):

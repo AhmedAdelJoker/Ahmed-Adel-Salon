@@ -139,6 +139,7 @@
     "minus15": "-15 دقيقة",
     "plus15": "+15 دقيقة",
     "pickSlot": "اختيار هذا الوقت",
+    "slotUntil": "حتى {{time}}",
     "slotTaken": "محجوز — غير متاح",
     "pickSlotAria": "اختيار الوقت {{time}}",
     "slotTakenAria": "الوقت {{time}} محجوز وغير متاح",

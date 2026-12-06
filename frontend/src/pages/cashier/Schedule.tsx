@@ -13,6 +13,7 @@ import InlineNotice from "@/components/shared/InlineNotice";
 import { cn } from "@/lib/core/utils";
 
 import Toolbar from "@/pages/cashier/schedule/Toolbar";
+import { SavedViewsMenu } from "@/features/operational-reports";
 import { slotLabelToTime24 } from "@/pages/cashier/schedule/scheduleUtils";
 import ScheduleStatsBar from "@/pages/cashier/schedule/ScheduleStatsBar";
 import DayBoard from "@/pages/cashier/schedule/DayBoard";
@@ -161,6 +162,35 @@ function SchedulePage({ embedded = false }: { embedded?: boolean }) {
             setRange={setRange}
             sidebarOpen={sidebarOpen}
             onToggleSidebar={() => setSidebarOpen((o) => !o)}
+            savedViews={
+              <SavedViewsMenu
+                kind="appointments"
+                current={{
+                  selectedDate,
+                  viewMode,
+                  statusFilter,
+                  barberFilter,
+                  range,
+                  search,
+                }}
+                onApply={(payload) => {
+                  if (typeof payload.selectedDate === "string")
+                    setSelectedDate(payload.selectedDate);
+                  if (
+                    payload.viewMode === "day" ||
+                    payload.viewMode === "week" ||
+                    payload.viewMode === "list"
+                  )
+                    setViewMode(payload.viewMode);
+                  if (typeof payload.statusFilter === "string")
+                    setStatusFilter(payload.statusFilter);
+                  if (typeof payload.barberFilter === "string")
+                    setBarberFilter(payload.barberFilter);
+                  if (typeof payload.range === "string") setRange(payload.range);
+                  if (typeof payload.search === "string") setSearch(payload.search);
+                }}
+              />
+            }
           />
         </div>
       </ContentPanel>

@@ -33,11 +33,13 @@ const buttonVariants = cva(
         gold: "bg-transparent text-accent border border-accent/40 hover:bg-accent hover:text-primary-foreground shadow-[0_0_15px_rgba(212,175,55,0.1)]",
       },
       size: {
-        default: "min-h-12 px-6 py-2.5",
-        sm: "min-h-10 px-4 py-2 text-xs",
-        lg: "min-h-14 px-8 py-3 text-base",
-        xl: "min-h-16 px-10 py-3.5 text-lg",
-        icon: "h-11 w-11",
+        // Heights derive from --density-control-h (comfortable = today's
+        // scale exactly: default 3rem, sm 2.5rem, lg 3.5rem, xl 4rem).
+        default: "min-h-[var(--density-control-h)] px-6 py-2.5",
+        sm: "min-h-[calc(var(--density-control-h)_-_0.5rem)] px-4 py-2 text-xs",
+        lg: "min-h-[calc(var(--density-control-h)_+_0.5rem)] px-8 py-3 text-base",
+        xl: "min-h-[calc(var(--density-control-h)_+_1rem)] px-10 py-3.5 text-lg",
+        icon: "h-[calc(var(--density-control-h)_-_0.25rem)] w-[calc(var(--density-control-h)_-_0.25rem)]",
       },
     },
     defaultVariants: {

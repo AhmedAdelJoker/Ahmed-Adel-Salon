@@ -2,6 +2,7 @@
 import { Monitor, RefreshCw, UserPlus, Wifi, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/shared/PremiumUI";
+import LiveUpdatedBadge from "@/components/shared/LiveUpdatedBadge";
 import { cn } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
 
@@ -10,11 +11,13 @@ export default function ReceptionHeader({
   appointmentsFetching,
   onRefresh,
   onNewClient,
+  updatedAt,
 }: {
   connected: boolean;
   appointmentsFetching: boolean;
   onRefresh: () => void;
   onNewClient: () => void;
+  updatedAt?: number | null;
 }) {
   const { t } = useTranslation("reception");
   return (
@@ -36,6 +39,7 @@ export default function ReceptionHeader({
             {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
             {connected ? t("board.connection_live") : t("board.connection_reconnecting")}
           </div>
+          <LiveUpdatedBadge updatedAt={updatedAt} className="hidden md:inline-flex" />
           <Button
             variant="outline"
             size="icon"

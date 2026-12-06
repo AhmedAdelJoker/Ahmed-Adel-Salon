@@ -3,6 +3,7 @@ import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/services/api";
+import { showUndoToast } from "@/lib/core/undoToast";
 import { useSocket } from "@/context/SocketContext";
 import { PageShell } from "@/components/shared/PageShell";
 import { useTranslation } from "react-i18next";
@@ -77,6 +78,7 @@ export default function ReceptionBoard() {
     data: boardData,
     isFetching: appointmentsFetching,
     error: appointmentsError,
+    dataUpdatedAt: boardUpdatedAt,
   } = useQuery({
     queryKey: [...QUERY_KEYS.appointments, "reception-board", "today"],
     queryFn: async () => {
@@ -237,9 +239,28 @@ export default function ReceptionBoard() {
   };
 
   const handleUpdateStatus = async (apptId, newStatus) => {
+    const previous = appointments.find(
+      (a: any) => String(a.id) === String(apptId),
+    );
+    const previousStatus = previous
+      ? String(previous.status || "").toLowerCase()
+      : "";
     try {
       await statusMutation.mutateAsync({ id: apptId, status: newStatus });
-      toast.success(t("board.refresh"));
+      if (previousStatus && previousStatus !== String(newStatus).toLowerCase()) {
+        showUndoToast(t("board.refresh"), async () => {
+          try {
+            await statusMutation.mutateAsync({
+              id: apptId,
+              status: previousStatus,
+            });
+          } catch {
+            toast.error(t("board.error_message"));
+          }
+        });
+      } else {
+        toast.success(t("board.refresh"));
+      }
     } catch (error) {
       const apiErr = error as { response?: { data?: { detail?: unknown } } };
       toast.error(
@@ -362,6 +383,7 @@ export default function ReceptionBoard() {
           appointmentsFetching={false}
           onRefresh={refresh}
           onNewClient={() => setIsFastClientModalOpen(true)}
+          updatedAt={boardUpdatedAt || undefined}
         />
         <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-6 sm:p-12">
           <div className="w-16 h-16 rounded-full bg-danger-bg flex items-center justify-center mx-auto mb-4">
@@ -387,6 +409,7 @@ export default function ReceptionBoard() {
         appointmentsFetching={appointmentsFetching}
         onRefresh={refresh}
         onNewClient={() => setIsFastClientModalOpen(true)}
+        updatedAt={boardUpdatedAt || undefined}
       />
 
       <ReceptionKpis kpis={kpis} />

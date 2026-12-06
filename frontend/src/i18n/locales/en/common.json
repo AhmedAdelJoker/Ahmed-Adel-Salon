@@ -103,7 +103,34 @@
   },
   "actions": {
     "close": "Close",
+    "undo": "Undo",
     "securingSession": "Securing the session..."
+  },
+  "freshness": {
+    "justNow": "Updated just now",
+    "secondsAgo": "{{count}}s ago",
+    "minutesAgo": "{{count}}m ago",
+    "hoursAgo": "{{count}}h ago"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "globalSection": "General",
+    "palette": "Quick search, navigation and actions",
+    "help": "Open this help",
+    "posSection": "Point of sale",
+    "posCheckout": "Complete the sale",
+    "appointmentsSection": "Bookings and schedule",
+    "navDays": "Change day",
+    "today": "Today",
+    "dayView": "Day view",
+    "weekView": "Week view",
+    "listView": "List view",
+    "agenda": "Show/hide agenda",
+    "newBooking": "New booking",
+    "searchFocus": "Focus search",
+    "receptionSection": "Reception board",
+    "editCard": "Edit the focused card",
+    "moveCard": "Move between card actions (including “Move to…”)"
   },
   "personalSettings": {
     "tabProfile": "Profile",

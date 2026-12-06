@@ -182,6 +182,23 @@
     "noMatching": "No invoices match the export",
     "exportFailed": "Could not export invoices"
   },
+  "bulk": {
+    "selectedCount": "{{count}} invoice(s) selected",
+    "printSelected": "Print selected (A4)",
+    "exportSelected": "Export selected CSV",
+    "clear": "Clear selection",
+    "selectAll": "Select all invoices on this page",
+    "selectInvoice": "Select invoice {{no}}"
+  },
+  "bulkPrint": {
+    "title": "Selected invoices ({{count}})",
+    "item": "Item",
+    "qty": "Qty",
+    "unitPrice": "Price",
+    "amount": "Amount",
+    "subtotal": "Subtotal before discount",
+    "grandTotal": "Selected total"
+  },
   "toasts": {
     "loadFailed": "Failed to load the invoice ledger",
     "loadAdjustmentsFailed": "Could not load invoice adjustment requests",

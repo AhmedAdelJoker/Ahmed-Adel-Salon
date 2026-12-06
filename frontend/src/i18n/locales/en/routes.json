@@ -145,6 +145,16 @@
     "searchLabel": "Quick search for a page or task",
     "searchPlaceholder": "Search for a page or task...",
     "noResults": "No matching results",
+    "actionsTitle": "Quick actions",
+    "newCustomer": "New customer",
+    "newBooking": "New booking",
+    "newInvoice": "New invoice (POS)",
+    "resultsTitle": "Search results",
+    "typeCustomer": "Customer",
+    "typeInvoice": "Invoice",
+    "typeEmployee": "Employee",
+    "typeService": "Service",
+    "typeProduct": "Product",
     "quickAccess": "Quick access",
     "quickAccessSubtitle": "Shortcuts to your most important daily tasks"
   }

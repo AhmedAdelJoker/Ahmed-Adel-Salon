@@ -65,6 +65,21 @@ export default function BookingFormDialog({
   phoneInputRef,
 }: any) {
   const { t } = useTranslation("bookings");
+  // End-of-slot label under each available time (start + chosen services).
+  const slotEndTime = (start: string) => {
+    const totalDuration = (formData.services || []).reduce(
+      (sum: number, item: any) => {
+        const s = (services || []).find((sv: any) => sv.id === item.serviceId);
+        return sum + Number(s?.duration_minutes || 30) * Number(item.quantity || 1);
+      },
+      0,
+    );
+    if (!totalDuration) return "";
+    const [h, m] = String(start).split(":").map(Number);
+    const end = new Date();
+    end.setHours(h || 0, (m || 0) + totalDuration, 0, 0);
+    return end.toTimeString().slice(0, 5);
+  };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -319,7 +334,9 @@ export default function BookingFormDialog({
 
                   {availableSlots.length > 0 ? (
                     <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-40 overflow-y-auto custom-scrollbar p-1 border border-line/40 rounded-xl bg-sunken/30">
-                      {availableSlots.map((slot: any) => (
+                      {availableSlots.map((slot: any) => {
+                        const end = slotEndTime(slot.time);
+                        return (
                         <button
                           key={slot.time}
                           onClick={() => {
@@ -353,9 +370,15 @@ export default function BookingFormDialog({
                               : t("form.slotTakenAria", { time: slot.time })
                           }
                         >
-                          {slot.time}
+                          <div>{slot.time}</div>
+                          {end && (
+                            <div className="text-[9px] font-bold opacity-70">
+                              {t("form.slotUntil", { time: end })}
+                            </div>
+                          )}
                         </button>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
                     <Input

@@ -92,12 +92,15 @@ const DayBoard = memo(function DayBoard({
           </div>
 
           {barbers.map((barber) => {
-            const loadPercent = Math.min(
-              100,
-              Math.round(
-                (barber.appointments.length / Math.max(1, totalSlots)) * 100,
-              ),
-            );
+            const loadPercent =
+              typeof (barber as any).occupancyPercent === "number"
+                ? (barber as any).occupancyPercent
+                : Math.min(
+                    100,
+                    Math.round(
+                      (barber.appointments.length / Math.max(1, totalSlots)) * 100,
+                    ),
+                  );
             const loadColor =
               loadPercent >= 90
                 ? "bg-danger"

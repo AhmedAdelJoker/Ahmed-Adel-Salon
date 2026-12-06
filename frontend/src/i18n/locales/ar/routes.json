@@ -145,6 +145,16 @@
     "searchLabel": "البحث السريع عن صفحة أو مهمة",
     "searchPlaceholder": "ابحث عن صفحة أو مهمة...",
     "noResults": "لا توجد نتائج مطابقة",
+    "actionsTitle": "أفعال سريعة",
+    "newCustomer": "عميل جديد",
+    "newBooking": "حجز جديد",
+    "newInvoice": "فاتورة جديدة (نقطة البيع)",
+    "resultsTitle": "نتائج البحث",
+    "typeCustomer": "عميل",
+    "typeInvoice": "فاتورة",
+    "typeEmployee": "موظف",
+    "typeService": "خدمة",
+    "typeProduct": "منتج",
     "quickAccess": "وصول سريع",
     "quickAccessSubtitle": "اختصارات لأهم العمليات اليومية"
   }

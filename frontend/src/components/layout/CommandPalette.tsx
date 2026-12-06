@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { CalendarPlus, ChevronRight, Receipt, Search, UserPlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { useAuth } from "@/context/AuthContext";
 import { hasRoleAccess } from "@/lib/access/roles";
+import api from "@/services/api";
 import {
   getSearchCategories,
   getSearchEntries,
@@ -95,6 +96,85 @@ export default function CommandPalette() {
     [filteredLinks, t],
   );
 
+  const [entityResults, setEntityResults] = useState<any[]>([]);
+
+  // Entity search (customers/invoices/employees/services/products) via the
+  // universal backend search; debounced and only while the palette is open.
+  useEffect(() => {
+    const term = query.trim();
+    if (!open || term.length < 2) {
+      setEntityResults([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.get("/search/universal", { params: { q: term } });
+        if (!cancelled)
+          setEntityResults(Array.isArray(res.data) ? res.data : []);
+      } catch {
+        if (!cancelled) setEntityResults([]);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [open, query]);
+
+  const FRONT_DESK_ROLES = ["OWNER", "ADMIN", "MANAGER", "CASHIER"];
+  const quickActions = [
+    {
+      key: "newCustomer",
+      label: t("ui.newCustomer"),
+      icon: UserPlus,
+      roles: FRONT_DESK_ROLES,
+      path: "/customers",
+      run: () => navigate("/customers", { state: { openCreate: true } }),
+    },
+    {
+      key: "newBooking",
+      label: t("ui.newBooking"),
+      icon: CalendarPlus,
+      roles: FRONT_DESK_ROLES,
+      path: "/appointments",
+      run: () => {
+        const now = new Date();
+        const fmt = (d: Date) =>
+          `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        navigate("/appointments", {
+          state: { createAtSlot: { date: fmt(now) } },
+        });
+      },
+    },
+    {
+      key: "newInvoice",
+      label: t("ui.newInvoice"),
+      icon: Receipt,
+      roles: FRONT_DESK_ROLES,
+      path: "/pos",
+      run: () => navigate("/pos"),
+    },
+  ]
+    .filter((action) => hasRoleAccess(user, action.roles, action.path))
+    .filter((action) => {
+      const term = query.trim().toLowerCase();
+      return !term || action.label.toLowerCase().includes(term);
+    });
+
+  // The universal search's `to` URLs predate the detail routes for customers
+  // and invoices; build those two from the entity type instead.
+  const entityPath = (item: any): string => {
+    if (item.type === "customer") return `/customers/${item.id}`;
+    if (item.type === "invoice")
+      return `/invoices?q=${encodeURIComponent(String(item.label ?? ""))}`;
+    return String(item.to ?? "/");
+  };
+  const entityTypeLabel = (type: string) =>
+    t(`ui.type${type.charAt(0).toUpperCase()}${type.slice(1)}`, {
+      defaultValue: type,
+    });
+
   const handleSelect = (to: string) => {
     navigate(to);
     setOpen(false);
@@ -131,6 +211,74 @@ export default function CommandPalette() {
           </div>
 
           <div className="max-h-96 overflow-y-auto p-2">
+            {quickActions.length > 0 && (
+              <section className="mb-2">
+                <div className="mb-1 px-3 text-[10px] font-bold text-content-secondary/60">
+                  {t("ui.actionsTitle")}
+                </div>
+                <div className="space-y-0.5">
+                  {quickActions.map((action) => {
+                    const Icon = action.icon;
+                    return (
+                      <button
+                        key={action.key}
+                        type="button"
+                        onClick={() => {
+                          action.run();
+                          setOpen(false);
+                          setQuery("");
+                        }}
+                        className="group flex w-full items-center justify-between rounded-lg px-3 py-2 text-start transition hover:bg-sunken"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-8 w-8 items-center justify-center rounded bg-accent/10 text-accent">
+                            <Icon size={16} />
+                          </div>
+                          <div className="text-sm font-bold text-content">
+                            {action.label}
+                          </div>
+                        </div>
+                        <ChevronRight
+                          size={14}
+                          className="text-content-secondary/40 rtl:rotate-180"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+            {entityResults.length > 0 && (
+              <section className="mb-2">
+                <div className="mb-1 px-3 text-[10px] font-bold text-content-secondary/60">
+                  {t("ui.resultsTitle")}
+                </div>
+                <div className="space-y-0.5">
+                  {entityResults.map((item: any) => (
+                    <button
+                      key={`${item.type}-${item.id}`}
+                      type="button"
+                      onClick={() => handleSelect(entityPath(item))}
+                      className="group flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start transition hover:bg-sunken"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-bold text-content">
+                          {item.label}
+                        </div>
+                        {item.sub && (
+                          <div className="truncate text-[11px] font-bold text-content-secondary">
+                            {item.sub}
+                          </div>
+                        )}
+                      </div>
+                      <span className="shrink-0 rounded-md bg-sunken px-1.5 py-0.5 text-[9px] font-black text-content-secondary">
+                        {entityTypeLabel(String(item.type ?? ""))}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
             {filteredLinks.length ? (
               groupedLinks.map((group) => (
                 <section key={group.category} className="mb-2 last:mb-0">
@@ -167,12 +315,12 @@ export default function CommandPalette() {
                   </div>
                 </section>
               ))
-            ) : (
+            ) : quickActions.length === 0 && entityResults.length === 0 ? (
               <div className="flex min-h-40 flex-col items-center justify-center p-6 text-center text-content-secondary">
                 <Search size={32} className="mb-2 opacity-20" />
                 <p className="text-sm font-bold">{t("ui.noResults")}</p>
               </div>
-            )}
+            ) : null}
           </div>
         </div>
       </DialogContent>

@@ -514,7 +514,7 @@
   --density-row-y: 0.625rem;
   --density-cell-y: 0.875rem;
   --density-cell-x: 1rem;
-  --density-control-h: 2.5rem;
+  --density-control-h: 3rem;
   --density-section-gap: 1.5rem;
   --density-font-base: 0.9375rem;
 }
@@ -523,7 +523,7 @@
   --density-row-y: 0.25rem;
   --density-cell-y: 0.5rem;
   --density-cell-x: 0.75rem;
-  --density-control-h: 2rem;
+  --density-control-h: 2.25rem;
   --density-section-gap: 1rem;
   --density-font-base: 0.875rem;
 }
@@ -532,7 +532,7 @@
   --density-row-y: 1rem;
   --density-cell-y: 1.25rem;
   --density-cell-x: 1.25rem;
-  --density-control-h: 3rem;
+  --density-control-h: 3.5rem;
   --density-section-gap: 2.25rem;
   --density-font-base: 1rem;
 }

@@ -125,3 +125,33 @@ def test_expense_views_are_available_to_cashiers_without_opening_reports(client,
     deleted = client.delete(f"/api/v1/saved-views/{view_id}", headers=cashier)
     assert deleted.status_code == 204, deleted.text
     assert client.get("/api/v1/saved-views?kind=expenses", headers=cashier).json() == []
+
+
+def test_frontdesk_kinds_follow_page_roles(client, db_session):
+    cashier = _headers(client, db_session, "sv-frontdesk-cashier", role="cashier")
+    barber = _headers(client, db_session, "sv-frontdesk-barber", role="barber")
+
+    created = client.post(
+        "/api/v1/saved-views",
+        json={
+            "kind": "invoices",
+            "name": "غير مسوّاة اليوم",
+            "payload": {"fromDate": "2026-12-06", "toDate": "2026-12-06"},
+        },
+        headers=cashier,
+    )
+    assert created.status_code == 201, created.text
+
+    bookings = client.post(
+        "/api/v1/saved-views",
+        json={"kind": "bookings", "name": "متأخرة", "payload": {"quickFilter": "late"}},
+        headers=barber,
+    )
+    assert bookings.status_code == 201, bookings.text
+
+    # Barber may save schedule-side views but not invoice views.
+    denied = client.get("/api/v1/saved-views?kind=invoices", headers=barber)
+    assert denied.status_code == 403, denied.text
+
+    listed = client.get("/api/v1/saved-views?kind=bookings", headers=barber)
+    assert [row["name"] for row in listed.json()] == ["متأخرة"]

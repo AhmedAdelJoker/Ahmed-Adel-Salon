@@ -35,6 +35,7 @@ import {
   CustomerDeleteDialog,
 } from "@/features/customers";
 import { customerId } from "@/features/customers/utils/customer";
+import { SavedViewsMenu } from "@/features/operational-reports";
 
 export default function Customers() {
   return (
@@ -221,6 +222,26 @@ function CustomersInner() {
             </span>
           </InlineNotice>
         )}
+
+      <div className="mb-3 flex justify-end">
+        <SavedViewsMenu
+          kind="customers"
+          current={{
+            q: searchTerm,
+            segment: activeFilter,
+            page: currentPage,
+            viewMode,
+          }}
+          onApply={(payload) => {
+            if (typeof payload.q === "string") setSearchTerm(payload.q);
+            if (typeof payload.segment === "string") setActiveFilter(payload.segment);
+            if (payload.viewMode === "table" || payload.viewMode === "cards")
+              setViewMode(payload.viewMode);
+            if (typeof payload.page === "number" && payload.page > 0)
+              setCurrentPage(payload.page);
+          }}
+        />
+      </div>
 
       <CustomerKpis stats={stats} />
 

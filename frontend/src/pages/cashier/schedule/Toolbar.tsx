@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Search,
@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/core/utils";
 import { statusMap } from "@/pages/cashier/schedule/scheduleUtils";
+import LiveUpdatedBadge from "@/components/shared/LiveUpdatedBadge";
 
 export function useDebounce(value, delay = 300) {
   const [debounced, setDebounced] = useState(value);
@@ -96,6 +97,7 @@ const Toolbar = ({
   setRange,
   sidebarOpen,
   onToggleSidebar,
+  savedViews,
 }: any) => {
   const { t, i18n } = useTranslation("schedule");
   const today = formatDateInput(new Date());
@@ -296,13 +298,8 @@ const Toolbar = ({
             <WifiOff size={14} />
           )}
           {live ? t("toolbar.liveConnected") : t("toolbar.liveDisconnected")}
-          <span className="hidden sm:inline text-content-secondary font-bold tabular-nums">
-            {lastUpdated ? `· ${t("toolbar.lastUpdated", {
-              time: new Intl.DateTimeFormat(
-                i18n.language === "ar" ? "ar-EG" : "en-US",
-                { hour: "2-digit", minute: "2-digit" },
-              ).format(new Date(lastUpdated)),
-            })}` : ""}
+          <span className="hidden sm:inline-flex">
+            <LiveUpdatedBadge updatedAt={lastUpdated} />
           </span>
           <button
             onClick={onRefresh}
@@ -328,6 +325,8 @@ const Toolbar = ({
         >
           <PanelRight size={16} />
         </Button>
+
+        {savedViews}
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

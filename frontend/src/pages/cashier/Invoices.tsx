@@ -5,7 +5,9 @@ import {
   Archive,
   CalendarDays,
   CircleSlash,
+  FileDown,
   Plus,
+  Printer,
   Receipt,
   RefreshCw,
   ShieldCheck,
@@ -34,6 +36,7 @@ import {
   InvoiceDetailsDialog,
   AdjustmentRequestDialog,
 } from "@/features/invoices";
+import { SavedViewsMenu } from "@/features/operational-reports";
 
 export default function Invoices() {
   const { t } = useTranslation("invoices");
@@ -60,6 +63,7 @@ export default function Invoices() {
     applyRange,
     shiftMonth,
     sortConfig,
+    setSortConfig,
     showColumnPicker,
     setShowColumnPicker,
     pageSize,
@@ -85,6 +89,13 @@ export default function Invoices() {
     sendInvoicePdfWhatsapp,
     openAdjustmentDialog,
     submitAdjustmentRequest,
+    selectedIds,
+    selectedCount,
+    toggleInvoiceSelected,
+    toggleSelectPage,
+    clearSelection,
+    printSelectedInvoices,
+    exportSelectedCSV,
   } = useInvoicesData();
 
   const canReviewAdjustments = ["OWNER", "ADMIN", "MANAGER", "SUPER_ADMIN"].includes(
@@ -131,6 +142,43 @@ export default function Invoices() {
         icon={Receipt}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <SavedViewsMenu
+              kind="invoices"
+              current={{
+                fromDate,
+                toDate,
+                query,
+                paymentFilter,
+                statusFilter,
+                sortKey: sortConfig.key,
+                sortDirection: sortConfig.direction,
+              }}
+              onApply={(payload) => {
+                if (typeof payload.query === "string") setQuery(payload.query);
+                if (typeof payload.paymentFilter === "string")
+                  setPaymentFilter(payload.paymentFilter);
+                if (typeof payload.statusFilter === "string")
+                  setStatusFilter(payload.statusFilter);
+                if (
+                  typeof payload.fromDate === "string" &&
+                  typeof payload.toDate === "string" &&
+                  payload.fromDate &&
+                  payload.toDate
+                ) {
+                  applyRange({ from: payload.fromDate, to: payload.toDate });
+                }
+                if (
+                  typeof payload.sortKey === "string" &&
+                  ["invoiceNo", "date", "amount"].includes(payload.sortKey)
+                ) {
+                  setSortConfig({
+                    key: payload.sortKey,
+                    direction: payload.sortDirection === "asc" ? "asc" : "desc",
+                  });
+                }
+                setCurrentPage(1);
+              }}
+            />
             {canReviewAdjustments && (
               <Button
                 variant="outline"
@@ -267,6 +315,43 @@ export default function Invoices() {
         </div>
       )}
 
+      {selectedCount > 0 && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-accent/5 px-4 py-2.5">
+          <span className="text-xs font-black text-content">
+            {t("bulk.selectedCount", { count: selectedCount })}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-xl px-3"
+              onClick={printSelectedInvoices}
+            >
+              <Printer size={14} className="ms-1.5" />
+              {t("bulk.printSelected")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-xl px-3"
+              onClick={exportSelectedCSV}
+              disabled={exporting}
+            >
+              <FileDown size={14} className="ms-1.5" />
+              {t("bulk.exportSelected")}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-9 rounded-xl px-3 text-content-secondary"
+              onClick={clearSelection}
+            >
+              {t("bulk.clear")}
+            </Button>
+          </div>
+        </div>
+      )}
+
       <TableCard
         title={t("table.ledger")}
         count={totalCount}
@@ -347,6 +432,9 @@ export default function Invoices() {
           }}
           onRetry={refreshAll}
           onCreateFromPos={() => navigate("/pos")}
+          selectedIds={selectedIds}
+          onToggleInvoiceSelect={toggleInvoiceSelected}
+          onToggleSelectPage={toggleSelectPage}
         />
       </TableCard>
 

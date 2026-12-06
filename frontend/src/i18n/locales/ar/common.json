@@ -103,7 +103,34 @@
   },
   "actions": {
     "close": "إغلاق",
+    "undo": "تراجع",
     "securingSession": "جاري تأمين الجلسة..."
+  },
+  "freshness": {
+    "justNow": "محدّث الآن",
+    "secondsAgo": "منذ {{count}} ث",
+    "minutesAgo": "منذ {{count}} د",
+    "hoursAgo": "منذ {{count}} س"
+  },
+  "shortcuts": {
+    "title": "اختصارات لوحة المفاتيح",
+    "globalSection": "عام",
+    "palette": "البحث السريع والتنقل والأفعال",
+    "help": "فتح هذه المساعدة",
+    "posSection": "نقطة البيع",
+    "posCheckout": "إتمام الشراء",
+    "appointmentsSection": "الحجوزات والجدول الزمني",
+    "navDays": "تغيير اليوم",
+    "today": "اليوم",
+    "dayView": "منظر اليوم",
+    "weekView": "منظر الأسبوع",
+    "listView": "منظر القائمة",
+    "agenda": "إظهار/إخفاء الأجندة",
+    "newBooking": "حجز جديد",
+    "searchFocus": "التركيز في البحث",
+    "receptionSection": "لوحة الاستقبال",
+    "editCard": "تعديل البطاقة المركزة",
+    "moveCard": "التنقل بين أزرار البطاقة (بما فيها «نقل إلى…»)"
   },
   "personalSettings": {
     "tabProfile": "الملف الشخصي",

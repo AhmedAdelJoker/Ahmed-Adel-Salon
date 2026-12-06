@@ -182,6 +182,23 @@
     "noMatching": "لا توجد فواتير مطابقة للتصدير",
     "exportFailed": "تعذر تصدير الفواتير"
   },
+  "bulk": {
+    "selectedCount": "تم تحديد {{count}} فاتورة",
+    "printSelected": "طباعة المحدد (A4)",
+    "exportSelected": "تصدير المحدد CSV",
+    "clear": "إلغاء التحديد",
+    "selectAll": "تحديد كل فواتير الصفحة",
+    "selectInvoice": "تحديد الفاتورة {{no}}"
+  },
+  "bulkPrint": {
+    "title": "فواتير محددة ({{count}})",
+    "item": "البند",
+    "qty": "الكمية",
+    "unitPrice": "السعر",
+    "amount": "القيمة",
+    "subtotal": "الإجمالي قبل الخصم",
+    "grandTotal": "إجمالي المحدد"
+  },
   "toasts": {
     "loadFailed": "فشل تحميل سجل الفواتير",
     "loadAdjustmentsFailed": "تعذر تحميل طلبات تعديل الفواتير",

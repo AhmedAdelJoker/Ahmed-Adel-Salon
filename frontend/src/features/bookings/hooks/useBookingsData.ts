@@ -5,6 +5,7 @@ import { useSocket } from "@/context/SocketContext";
 import { toast } from "react-hot-toast";
 
 import api from "@/services/api";
+import { showUndoToast } from "@/lib/core/undoToast";
 import { adaptList } from "@/services/apiAdapter";
 import {
   TODAY,
@@ -305,13 +306,25 @@ export function useBookingsData() {
         return;
       }
 
+      const previousStatus = String(booking.status || "pending").toLowerCase();
       try {
         setActionLoading(`${booking.id}-${newStatus}`);
         await api.patch(`/appointments/${booking.id}/status`, {
           status: newStatus.toLowerCase(),
         });
-        toast.success(t("toasts.statusUpdated"));
         invalidateAppointments();
+        showUndoToast(t("toasts.statusUpdated"), async () => {
+          try {
+            await api.patch(`/appointments/${booking.id}/status`, {
+              status: previousStatus,
+            });
+            invalidateAppointments();
+          } catch (err) {
+            toast.error(
+              bookingApiErrorMessage(err, t("toasts.statusUpdateFailed"), t("conflict.generic")),
+            );
+          }
+        });
       } catch (err) {
         toast.error(
           bookingApiErrorMessage(err, t("toasts.statusUpdateFailed"), t("conflict.generic")),
@@ -325,16 +338,29 @@ export function useBookingsData() {
 
   const confirmCancellation = useCallback(async () => {
     if (!bookingToCancel) return;
+    const targetId = bookingToCancel.id;
+    const previousStatus = String(bookingToCancel.status || "pending").toLowerCase();
     try {
       setSaving(true);
       await api.patch(`/appointments/${bookingToCancel.id}/status`, {
         status: "cancelled",
         cancellation_reason: cancellationReason || t("toasts.noReasonGiven"),
       });
-      toast.success(t("toasts.cancelled"));
       setIsCancelDialogOpen(false);
       setCancellationReason("");
       invalidateAppointments();
+      showUndoToast(t("toasts.cancelled"), async () => {
+        try {
+          await api.patch(`/appointments/${targetId}/status`, {
+            status: previousStatus,
+          });
+          invalidateAppointments();
+        } catch (err) {
+          toast.error(
+            bookingApiErrorMessage(err, t("toasts.cancelFailed"), t("conflict.generic")),
+          );
+        }
+      });
     } catch (err) {
       toast.error(
         bookingApiErrorMessage(err, t("toasts.cancelFailed"), t("conflict.generic")),
