@@ -34,12 +34,12 @@ def upgrade() -> None:
                 b.action,
                 'appointment',
                 b.appointment_id,
-                ('changes: ' || COALESCE(b.changes, '{}') || ' booking_audit_id=' || b.id),
+                ('changes: ' || COALESCE(b.changes, '{}') || ' booking_audit_id=' || CAST(b.id AS TEXT)),
                 b.timestamp
             FROM booking_audit_logs b
             WHERE NOT EXISTS (
                 SELECT 1 FROM activity_logs a
-                WHERE a.description LIKE '%booking_audit_id=' || b.id || '%'
+                WHERE a.description LIKE '%booking_audit_id=' || CAST(b.id AS TEXT) || '%'
             )
             """
         )

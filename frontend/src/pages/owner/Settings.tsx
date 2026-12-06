@@ -2238,7 +2238,7 @@ const Settings = () => {
                     )}
                   </ContentPanel>
 
-                  <div className="sticky bottom-2 z-10 flex flex-col-reverse items-stretch justify-between gap-3 rounded-2xl border border-line bg-raised p-4 shadow-elev2 sm:flex-row sm:items-center" aria-live="polite">
+                  <div className="sticky bottom-2 z-10 flex flex-col-reverse items-stretch justify-between gap-3 rounded-2xl border border-line bg-raised/95 backdrop-blur-xl p-4 shadow-elev2 sm:flex-row sm:items-center" aria-live="polite">
                     <div className="space-y-1">
                       {conflictDismissedMessage && (
                         <div className="flex flex-wrap items-center gap-2">

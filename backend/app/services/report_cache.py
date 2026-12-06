@@ -104,6 +104,15 @@ _MONEY_TABLES = frozenset(
         "pos_shifts",
         "service_sessions",
         "business_settings",
+        # Dashboard aggregates read these too (manager efficiency and pending
+        # approvals, barber presence, cashier low-stock + present counts), so
+        # a cached dashboard payload must not survive their writes either.
+        "appointments",
+        "discount_approval_requests",
+        "invoice_adjustment_requests",
+        "employee_presence_logs",
+        "employees",
+        "products",
     }
 )
 _DIRTY_FLAG = "report_cache_money_dirty"

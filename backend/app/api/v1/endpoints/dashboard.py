@@ -1,6 +1,6 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import func as sql_func
 
@@ -27,6 +27,8 @@ from app.models.discount_approval_request import DiscountApprovalRequest
 from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest
 from app.core.clock import salon_day_bounds_utc, salon_now
 from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES
+from app.schemas.dashboard import CashierSummaryRead, ManagerSummaryRead, OwnerSummaryRead
+from app.services import report_cache
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
@@ -58,37 +60,65 @@ def _invoices_revenue_count(db: Session, extra_filters=None):
     return float(total or 0), int(count or 0)
 
 
-@router.get("/owner-summary")
+def _cached(request: Request, response: Response, cache_key, ttl_seconds: int, builder):
+    """Serve a dashboard payload through the short-TTL report cache.
+
+    The ETag header is attached for clients that revalidate, but a 304 is
+    deliberately not returned: the frontend's axios layer treats 304 as a
+    failed request, and React Query is the client-side cache. Correctness
+    never depends on this cache -- money writes clear it on commit (see
+    `report_cache`) and the TTL bounds everything else.
+    """
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        response.headers["ETag"] = report_cache.etag_for(cached)
+        return cached
+    payload = builder()
+    report_cache.set(cache_key, payload, ttl_seconds=ttl_seconds)
+    response.headers["ETag"] = report_cache.etag_for(payload)
+    return payload
+
+
+@router.get("/owner-summary", response_model=OwnerSummaryRead)
 def owner_summary(
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager),
 ):
-    customers_count = db.query(Customer).filter(Customer.is_deleted == False).count()
-    appointments_count = db.query(Appointment).count()
-    sessions_count = db.query(ServiceSession).count()
-    products_count = db.query(Product).count()
-    # Drafts are not sales: exclude from revenue/count aggregates (SQL-side)
-    total_revenue, invoices_count = _invoices_revenue_count(db)
+    cache_key = report_cache.make_key("dashboard-owner-summary")
 
-    notifications_count = (
-        db.query(Notification)
-        .filter(Notification.user_role == "owner", Notification.is_read == False)
-        .count()
-    )
+    def _build():
+        customers_count = db.query(Customer).filter(Customer.is_deleted == False).count()
+        appointments_count = db.query(Appointment).count()
+        sessions_count = db.query(ServiceSession).count()
+        products_count = db.query(Product).count()
+        # Drafts and voids are not sales: exclude from aggregates (SQL-side)
+        total_revenue, invoices_count = _invoices_revenue_count(db)
 
-    return {
-        "customersCount": customers_count,
-        "appointmentsCount": appointments_count,
-        "sessionsCount": sessions_count,
-        "productsCount": products_count,
-        "invoicesCount": invoices_count,
-        "notificationsCount": notifications_count,
-        "totalRevenue": total_revenue,
-    }
+        notifications_count = (
+            db.query(Notification)
+            .filter(Notification.user_role == "owner", Notification.is_read == False)
+            .count()
+        )
+
+        return {
+            "customersCount": customers_count,
+            "appointmentsCount": appointments_count,
+            "sessionsCount": sessions_count,
+            "productsCount": products_count,
+            "invoicesCount": invoices_count,
+            "notificationsCount": notifications_count,
+            "totalRevenue": total_revenue,
+        }
+
+    return _cached(request, response, cache_key, 30, _build)
 
 
-@router.get("/manager-summary")
+@router.get("/manager-summary", response_model=ManagerSummaryRead)
 def manager_summary(
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager),
 ):
@@ -106,6 +136,14 @@ def manager_summary(
     ready for payment. `null` when nothing was due yet -- "not measurable"
     must not render as 0% or a made-up percentage.
     """
+    cache_key = report_cache.make_key(
+        "dashboard-manager-summary", salon_now().date().isoformat()
+    )
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        response.headers["ETag"] = report_cache.etag_for(cached)
+        return cached
+
     today = salon_now().date()
     now_time = salon_now().time()
 
@@ -170,7 +208,7 @@ def manager_summary(
         .count()
     )
 
-    return {
+    payload = {
         # Today-scoped contract consumed by the manager dashboard.
         "active_barbers": int(active_barbers or 0),
         "today_appointments": int(today_appointments or 0),
@@ -189,13 +227,27 @@ def manager_summary(
         "notificationsCount": notifications_count,
         "totalRevenue": total_revenue,
     }
+    report_cache.set(cache_key, payload, ttl_seconds=15)
+    response.headers["ETag"] = report_cache.etag_for(payload)
+    return payload
 
 
-@router.get("/cashier-summary")
+@router.get("/cashier-summary", response_model=CashierSummaryRead)
 def cashier_summary(
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
+    # Per-user (the open-shift fields are the caller's own) and per salon day.
+    cache_key = report_cache.make_key(
+        "dashboard-cashier-summary", current_user.id, salon_now().date().isoformat()
+    )
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        response.headers["ETag"] = report_cache.etag_for(cached)
+        return cached
+
     from datetime import date, datetime, time
     # These bounds are compared against `Invoice.created_at` and
     # `Expense.created_at`, which SQLite writes with CURRENT_TIMESTAMP -- UTC,
@@ -266,7 +318,7 @@ def cashier_summary(
         Appointment.status.in_(["waiting", "pending", "confirmed"])
     ).count()
 
-    return {
+    payload = {
         "customers_count": customers_count,
         "today_appointments": today_appointments,
         "invoices_count": today_invoices_count,
@@ -281,6 +333,9 @@ def cashier_summary(
         "present_employees_count": present_employees_count,
         "waiting_customers": waiting_customers,
     }
+    report_cache.set(cache_key, payload, ttl_seconds=10)
+    response.headers["ETag"] = report_cache.etag_for(payload)
+    return payload
 
 
 @router.get("/low-stock")

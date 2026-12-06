@@ -1,5 +1,5 @@
 from datetime import datetime, time, timedelta, date
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -16,12 +16,16 @@ from app.models.invoice_payment import InvoicePayment
 from app.core.clock import salon_day_bounds_utc, salon_now, utc_to_salon_naive
 from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES
 from app.services.financial_summary import expense_scope, invoice_scope, money_bounds
+from app.schemas.dashboard import OwnerDashboardStatsRead
+from app.services import report_cache
 
 router = APIRouter(prefix="/owner", tags=["Owner Reports"])
 
 
-@router.get("/dashboard-stats")
+@router.get("/dashboard-stats", response_model=OwnerDashboardStatsRead)
 def get_dashboard_stats(
+    request: Request,
+    response: Response,
     scope: str | None = Query(None),
     period: str | None = Query(None),
     employee_id: int | None = Query(None),
@@ -46,6 +50,26 @@ def get_dashboard_stats(
     # (today included, the same window `weekly_data` draws), "month" is
     # month-to-date, "year" is year-to-date.
     today = salon_now().date()
+
+    # Short-TTL cache (owner + accountant polls). The settings version is in
+    # the key because the payload embeds the monthly target: a settings save
+    # bumps the version and must not hide behind a warm entry.
+    try:
+        _settings_row = db.query(BusinessSettings.version).first()
+        _settings_version = int(_settings_row[0]) if _settings_row else 0
+    except Exception:
+        _settings_version = 0
+    cache_key = report_cache.make_key(
+        "owner-dashboard-stats",
+        effective_scope,
+        employee_id or "",
+        today.isoformat(),
+        _settings_version,
+    )
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        response.headers["ETag"] = report_cache.etag_for(cached)
+        return cached
 
     if effective_scope == "today":
         start_day = today
@@ -397,7 +421,7 @@ def get_dashboard_stats(
         except Exception:
             newCustomersThisWeek = 0
 
-    return {
+    payload = {
         "stats": {
             "todayRevenue": today_revenue,
             "todayExpenses": today_expenses,
@@ -420,3 +444,6 @@ def get_dashboard_stats(
         "weekly_data": weekly_data,
         "service_distribution": service_distribution,
     }
+    report_cache.set(cache_key, payload, ttl_seconds=30)
+    response.headers["ETag"] = report_cache.etag_for(payload)
+    return payload
