@@ -54,6 +54,27 @@ def test_saved_views_crud_and_ownership(client, db_session):
     assert client.get("/api/v1/saved-views", headers=owner).json() == []
 
 
+def test_saved_views_payroll_kind_is_separate(client, db_session):
+    headers = _headers(client, db_session, "sv-payroll-owner")
+    created = client.post(
+        "/api/v1/saved-views",
+        json={
+            "kind": "payroll",
+            "name": "ديسمبر",
+            "payload": {"period": {"month": 12, "year": 2026}, "status": "paid"},
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+
+    payroll_views = client.get("/api/v1/saved-views?kind=payroll", headers=headers)
+    assert payroll_views.status_code == 200, payroll_views.text
+    assert [row["name"] for row in payroll_views.json()] == ["ديسمبر"]
+
+    reports_views = client.get("/api/v1/saved-views?kind=reports", headers=headers)
+    assert reports_views.json() == []
+
+
 def test_saved_views_validation_and_roles(client, db_session):
     headers = _headers(client, db_session, "sv-owner-2")
     cashier = _headers(client, db_session, "sv-cashier", role="cashier")

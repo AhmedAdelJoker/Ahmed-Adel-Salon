@@ -42,6 +42,7 @@ import { cn, formatCurrency, formatDate } from "@/lib/core/utils";
 import { daySpan, salonDayKey } from "@/lib/format/salonTime";
 import { getToday } from "@/lib/format/date";
 import type { AdvanceRecord } from "@/types/payroll";
+import { SavedViewsMenu } from "@/features/operational-reports";
 
 export default function Payroll() {
   const { t, i18n } = useTranslation("owner");
@@ -336,6 +337,27 @@ export default function Payroll() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <SavedViewsMenu
+              kind="payroll"
+              current={{
+                period: { month: period.month, year: period.year },
+                q: searchTerm,
+                status: statusFilter,
+                view: viewMode,
+              }}
+              onApply={(payload) => {
+                const p = payload as {
+                  period?: { month: number; year: number };
+                  q?: string;
+                  status?: string;
+                  view?: string;
+                };
+                if (p.period) setPeriod(p.period);
+                setSearchTerm(p.q ?? "");
+                setStatusFilter(p.status ?? "all");
+                setViewMode(p.view === "grid" ? "grid" : "table");
+              }}
+            />
             <Button
               variant="outline"
               size="sm"

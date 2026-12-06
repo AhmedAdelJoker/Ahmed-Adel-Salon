@@ -18,6 +18,7 @@ _AUTHENTICATED_ROLES = require_roles("admin", "manager", "owner", "accountant", 
 _KIND_ROLES = {
     "reports": {"admin", "manager", "owner", "accountant"},
     "expenses": {"admin", "manager", "owner", "accountant", "cashier"},
+    "payroll": {"admin", "manager", "owner", "accountant"},
 }
 
 

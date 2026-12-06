@@ -3,7 +3,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-VALID_KINDS = ("reports", "expenses")
+VALID_KINDS = ("reports", "expenses", "payroll")
 
 
 class SavedViewCreate(BaseModel):

@@ -23,7 +23,6 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 
 import {
   useSavedViews,
-  type ReportsViewPayload,
   type SavedView,
 } from "@/features/operational-reports/hooks/useSavedViews";
 
@@ -34,12 +33,14 @@ import {
 export function SavedViewsMenu({
   current,
   onApply,
+  kind = "reports",
 }: {
-  current: ReportsViewPayload;
-  onApply: (payload: ReportsViewPayload) => void;
+  current: Record<string, unknown>;
+  onApply: (payload: Record<string, unknown>) => void;
+  kind?: string;
 }) {
   const { t } = useTranslation("owner");
-  const { savedViews, saveView, deleteView, saving } = useSavedViews();
+  const { savedViews, saveView, deleteView, saving } = useSavedViews(kind);
   const [saveOpen, setSaveOpen] = useState(false);
   const [name, setName] = useState("");
   const [deleting, setDeleting] = useState<SavedView | null>(null);

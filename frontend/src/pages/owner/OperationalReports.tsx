@@ -538,7 +538,7 @@ export default function OperationalReports() {
         <div className="ms-auto flex items-center ps-2">
           <SavedViewsMenu
             current={{ preset, range, view, tab: activeTab }}
-            onApply={applySavedView}
+            onApply={(payload) => applySavedView(payload as unknown as ReportsViewPayload)}
           />
         </div>
       </div>

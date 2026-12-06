@@ -14,27 +14,16 @@ export interface ReportsViewPayload {
 export interface SavedView {
   id: number;
   name: string;
-  payload: ReportsViewPayload;
+  payload: Record<string, unknown>;
 }
 
 type AnyRecord = Record<string, unknown>;
 
-const QUERY_KEY = ["saved-views", "reports"] as const;
-
 function mapView(row: AnyRecord): SavedView {
-  const payload = (row.payload ?? {}) as Partial<ReportsViewPayload>;
   return {
     id: Number(row.id),
     name: String(row.name ?? ""),
-    payload: {
-      preset: String(payload.preset ?? "custom"),
-      range: {
-        from: String(payload.range?.from ?? ""),
-        to: String(payload.range?.to ?? ""),
-      },
-      view: String(payload.view ?? "overview"),
-      tab: String(payload.tab ?? "overview"),
-    },
+    payload: (row.payload ?? {}) as Record<string, unknown>,
   };
 }
 
@@ -42,24 +31,31 @@ function mapView(row: AnyRecord): SavedView {
  * Per-user saved reports views (server-side, see /saved-views).
  * One list per account: applying a view restores range + hub view + tab.
  */
-export function useSavedViews() {
+export function useSavedViews(kind: string = "reports") {
   const { t } = useTranslation("owner");
   const queryClient = useQueryClient();
+  const queryKey = ["saved-views", kind] as const;
 
   const query = useQuery({
-    queryKey: QUERY_KEY,
+    queryKey,
     queryFn: async () => {
-      const res = await api.get("/saved-views", { params: { kind: "reports" } });
+      const res = await api.get("/saved-views", { params: { kind } });
       const rows = Array.isArray(res.data) ? (res.data as AnyRecord[]) : [];
       return rows.map(mapView);
     },
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+  const invalidate = () => queryClient.invalidateQueries({ queryKey });
 
   const saveMutation = useMutation({
-    mutationFn: async ({ name, payload }: { name: string; payload: ReportsViewPayload }) => {
-      const res = await api.post("/saved-views", { kind: "reports", name, payload });
+    mutationFn: async ({
+      name,
+      payload,
+    }: {
+      name: string;
+      payload: Record<string, unknown>;
+    }) => {
+      const res = await api.post("/saved-views", { kind, name, payload });
       return mapView(res.data as AnyRecord);
     },
     onSuccess: () => {
@@ -83,7 +79,7 @@ export function useSavedViews() {
   return {
     savedViews: query.data ?? [],
     loading: query.isLoading,
-    saveView: (name: string, payload: ReportsViewPayload) =>
+    saveView: (name: string, payload: Record<string, unknown>) =>
       saveMutation.mutateAsync({ name, payload }),
     deleteView: (id: number) => deleteMutation.mutateAsync(id),
     saving: saveMutation.isPending,
