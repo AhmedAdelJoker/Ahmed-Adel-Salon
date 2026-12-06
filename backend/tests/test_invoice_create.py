@@ -543,7 +543,7 @@ def test_split_invoice_rejects_mismatched_total(client, db_session):
 
 
 def test_manual_invoice_requires_idempotency_key(client, db_session):
-    """No Idempotency-Key -> 400 before any sale is written.
+    """No Idempotency-Key -> 422 before any sale is written.
 
     The POS always sends one key per submit; without it a retry after a
     network drop could double-charge. The conftest client injects a key
@@ -564,6 +564,6 @@ def test_manual_invoice_requires_idempotency_key(client, db_session):
         },
         headers=headers,
     )
-    assert resp.status_code == 400, resp.text
-    assert "Idempotency" in resp.json()["detail"]
+    assert resp.status_code == 422, resp.text
+    assert "Idempotency-Key" in str(resp.json()["detail"])
     assert db_session.query(Invoice).count() == 0

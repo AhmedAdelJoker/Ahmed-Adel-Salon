@@ -314,8 +314,9 @@ class BusinessSettingsUpdate(BaseModel):
     # the POS hides it and the invoice endpoint adds nothing.
     tax_rate: Optional[Decimal] = Field(default=None, ge=0, le=100)
 
-    # Snapshot
-    public_site_snapshot: Optional[dict[str, Any]] = None
+    # NOTE: `public_site_snapshot` is deliberately NOT an update field — the
+    # published snapshot may only be written by POST /publish-site (audited),
+    # never injected through the generic settings PUT.
     # Optimistic concurrency: the version the client last read.
     expected_version: Optional[int] = Field(default=None, ge=1)
     # Optional safe merge: non-conflicting fields can be applied; conflicting

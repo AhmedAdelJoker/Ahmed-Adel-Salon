@@ -3,7 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.api.deps import require_roles
+from app.api.deps import ensure_page_access, require_roles
 from app.models.user import User
 from app.schemas.user_role import UserCreate, UserRead, UserRoleUpdate, UserActiveUpdate, UserUpdate
 from app.core.security import get_password_hash
@@ -12,6 +12,16 @@ from app.core.rbac import can_access
 from app.services.activity_log_service import log_activity
 
 require_manage_users = require_roles("owner", "admin")
+
+
+def _ensure_users_page_access(current_user: User = Depends(require_manage_users)) -> User:
+    """Explicit per-page revocation wins over the role gate (mirrors the FE).
+
+    Applied at router level so every user-management operation — reads and
+    writes alike — honors a revocation of the settings/security surface.
+    """
+    ensure_page_access(current_user, "/owner/settings", "/owner/security-access")
+    return current_user
 
 
 def _audit_user(db: Session, current_user: User, action: str, target: User, detail: str) -> None:
@@ -60,7 +70,11 @@ def _ensure_not_last_active_owner(
             detail="لا يمكن إزالة آخر مالك نشط من النظام",
         )
 
-router = APIRouter(prefix="/users", tags=["Users Roles Management"])
+router = APIRouter(
+    prefix="/users",
+    tags=["Users Roles Management"],
+    dependencies=[Depends(_ensure_users_page_access)],
+)
 ALLOWED_ROLES = {
     UserRole.OWNER.value,
     UserRole.ADMIN.value,

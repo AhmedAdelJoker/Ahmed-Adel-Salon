@@ -6,7 +6,6 @@ from app.models.customer import Customer  # noqa
 from app.models.loyalty_ledger import LoyaltyLedgerEntry  # noqa
 from app.models.member_account import MemberAccount  # noqa
 from app.models.customer_cancellation_log import CustomerCancellationLog  # noqa
-from app.models.booking_audit_log import BookingAuditLog  # noqa
 from app.models.employee import Employee  # noqa
 from app.models.preference import Preference  # noqa
 from app.models.notification_log import NotificationLog  # noqa

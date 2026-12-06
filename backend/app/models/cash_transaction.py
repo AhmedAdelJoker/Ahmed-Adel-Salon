@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Numeric, DateTime, ForeignKey, Boolean, Text, Index, UniqueConstraint, CheckConstraint
+from sqlalchemy import Column, Integer, String, Numeric, DateTime, ForeignKey, Boolean, Text, Index, UniqueConstraint, CheckConstraint, text
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 
@@ -41,6 +41,25 @@ class CashTransaction(Base):
         # Cashbox/daily reconciliation filters non-voided rows in a date
         # window; the voided flag belongs in front of the range.
         Index("ix_cash_transactions_voided_date", "is_voided", "transaction_date"),
+        # Migration a1b2c3d4e5f6 creates this partial unique index (expression
+        # key + non-voided predicate); declared here for create_all parity.
+        # `IS NOT TRUE` is the portable predicate (boolean = 0 fails on PG).
+        Index(
+            "uq_cash_transactions_live_reference",
+            "reference_type",
+            "reference_id",
+            "type",
+            text("COALESCE(reference_no, '')"),
+            unique=True,
+            sqlite_where=text(
+                "is_voided IS NOT TRUE AND reference_type IS NOT NULL "
+                "AND reference_id IS NOT NULL"
+            ),
+            postgresql_where=text(
+                "is_voided IS NOT TRUE AND reference_type IS NOT NULL "
+                "AND reference_id IS NOT NULL"
+            ),
+        ),
         # Phase 0: a retried submit (double-click / network retry) must not
         # book the same manual movement twice. NULL keys stay exempt —
         # SQLite/Postgres both treat NULLs as distinct in a unique index.

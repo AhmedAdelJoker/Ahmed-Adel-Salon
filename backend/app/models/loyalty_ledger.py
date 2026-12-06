@@ -10,7 +10,7 @@ class LoyaltyLedgerEntry(Base):
         # Time-ordered ledger lookups (migration d9f1d5e6b7c2); the
         # single-column customer/entry_type/created_at indexes already come
         # from `index=True` below.
-        Index("ix_loyalty_customer_created", "customer_id", "created_at"),
+        Index("ix_loyalty_customer_created", "customer_id", "created_at", "id"),
         Index("ix_loyalty_entry_type_created", "entry_type", "created_at"),
     )
 

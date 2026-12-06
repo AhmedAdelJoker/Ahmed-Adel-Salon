@@ -1,7 +1,7 @@
-"""Daily rollup aggregates table (merge heads p3 + b1).
+"""Daily rollup aggregates table.
 
 Revision ID: p4b5c6d7e8f9
-Revises: p3a4b5c6d7e8, b1c2d3e4f5a6
+Revises: c2d3e4f5a6b7
 
 One row per salon day with ledger aggregates matching the daily-summary
 definitions. Guarded: a create_all database that already has the table
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from sqlalchemy import inspect
 
 revision = "p4b5c6d7e8f9"
-down_revision = ("p3a4b5c6d7e8", "b1c2d3e4f5a6")
+down_revision = "c2d3e4f5a6b7"
 branch_labels = None
 depends_on = None
 

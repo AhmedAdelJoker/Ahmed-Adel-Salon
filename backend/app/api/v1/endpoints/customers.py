@@ -20,6 +20,8 @@ from app.models.service_session import ServiceSession
 from app.models.customer_cancellation_log import CustomerCancellationLog
 from app.models.waitlist_entry import WaitlistEntry
 from app.models.walk_in_queue import WalkInQueue
+from app.models.loyalty_ledger import LoyaltyLedgerEntry
+from app.models.cash_transaction import CashTransaction
 from app.schemas.customer import (
     CustomerCreate,
     CustomerRead,
@@ -301,15 +303,43 @@ def merge_customer(
 @router.get("/search", response_model=list[CustomerRead])
 def search_customers_by_phone(
     phone: str = Query(..., min_length=3, max_length=30),
+    limit: int = Query(20, ge=1, le=50),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_any_staff),
 ):
+    # Exact identity match first (phone_norm folds +20/0020 to a leading 0,
+    # so `0155…`, `+20155…` and spaced input all resolve to the same row),
+    # then a bounded substring fallback for partial typing in the booking
+    # form's suggestion box. The old unbounded `contains(raw)` did neither:
+    # it missed +20-stored numbers and returned the whole table slice.
+    folded = normalize_phone(phone)
     customers = (
         db.query(Customer)
-        .filter(Customer.phone.contains(phone))
-        .filter(Customer.is_deleted == False)
+        .filter(
+            Customer.is_deleted == False,
+            or_(
+                Customer.phone_norm == folded,
+                Customer.phone == folded,
+                Customer.second_phone == folded,
+            ),
+        )
+        .limit(limit)
         .all()
     )
+    if not customers and folded:
+        customers = (
+            db.query(Customer)
+            .filter(Customer.is_deleted == False)
+            .filter(
+                or_(
+                    Customer.phone.contains(folded),
+                    Customer.second_phone.contains(folded),
+                    Customer.phone_norm.contains(folded),
+                )
+            )
+            .limit(limit)
+            .all()
+        )
     if sweep_expired_points(db, customers):
         db.commit()
     return customers
@@ -807,7 +837,10 @@ def bulk_restore_customers(
 
 
 # Every table that keeps a customer alive. A customer with a row in any of them
-# cannot be hard-deleted, so the bulk delete has to count all six.
+# cannot be hard-deleted, so the bulk delete has to count all eight. The merge
+# endpoint repoints the same set — loyalty ledger and cash transactions were
+# missing until the frontdesk wave, leaving a merged customer's points history
+# and cash movements attached to the archived source row.
 RELATED_COUNT_SOURCES = (
     (Appointment, Appointment.customer_id),
     (Invoice, Invoice.customer_id),
@@ -815,6 +848,8 @@ RELATED_COUNT_SOURCES = (
     (CustomerCancellationLog, CustomerCancellationLog.customer_id),
     (WaitlistEntry, WaitlistEntry.customer_id),
     (WalkInQueue, WalkInQueue.customer_id),
+    (LoyaltyLedgerEntry, LoyaltyLedgerEntry.customer_id),
+    (CashTransaction, CashTransaction.customer_id),
 )
 
 

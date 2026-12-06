@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from app.core.clock import salon_now
-from app.models.audit_log_core import AuditLog
+from app.models.activity_log import ActivityLog as AuditLog
 from app.models.cash_transaction import CashTransaction
 from tests.helpers import auth_headers, make_user
 

@@ -153,6 +153,7 @@ def get_dashboard_stats(
             db.query(Invoice.created_at, Invoice.total_amount)
             .filter(
                 Invoice.is_draft == False,
+                Invoice.is_closed == False,
                 Invoice.created_at >= rev_start,
                 Invoice.created_at <= rev_end,
             )
@@ -169,7 +170,7 @@ def get_dashboard_stats(
         app_rows = db.query(
             func.date(Appointment.appointment_date).label("d"),
             func.count(Appointment.id).label("cnt")
-        ).filter(Appointment.appointment_date >= week_start.date(), Appointment.appointment_date <= week_end.date())
+        ).filter(Appointment.appointment_date >= week_first, Appointment.appointment_date <= today)
         if employee_id:
             app_rows = app_rows.filter(Appointment.barber_id == employee_id)
         app_rows = app_rows.group_by(func.date(Appointment.appointment_date)).all()
@@ -192,9 +193,10 @@ def get_dashboard_stats(
         # Fallback to old loop if grouped query fails
         for i in range(6, -1, -1):
             day_date = today - timedelta(days=i)
-            day_start = datetime.combine(day_date, time.min)
-            day_end = datetime.combine(day_date, time.max)
+            day_start, day_end = salon_day_bounds_utc(day_date)
             day_rev_query = db.query(func.sum(Invoice.total_amount)).filter(
+                Invoice.is_draft == False,
+                Invoice.is_closed == False,
                 Invoice.created_at >= day_start, Invoice.created_at <= day_end
             )
             if employee_id:
@@ -222,6 +224,7 @@ def get_dashboard_stats(
             func.count(InvoiceItem.id).label("cnt")
         ).join(Invoice, Invoice.id == InvoiceItem.invoice_id).filter(
             Invoice.is_draft == False,
+            Invoice.is_closed == False,
             Invoice.created_at >= start_date,
             Invoice.created_at <= end_date
         )

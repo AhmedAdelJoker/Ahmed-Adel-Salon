@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -73,3 +73,71 @@ class ExpenseArchiveResponse(BaseModel):
     items: list[ExpenseRead]
     total: int
     total_amount: Decimal
+
+
+# ---------------------------------------------------------------- Phase 3
+
+class ExpenseBudgetIn(BaseModel):
+    category: str = Field(..., min_length=1, max_length=100)
+    monthly_amount: Decimal = Field(..., gt=0)
+
+
+class ExpenseBudgetRead(BaseModel):
+    id: int
+    category: str
+    monthly_amount: Decimal
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ExpenseBulkDecisionIn(BaseModel):
+    ids: list[int] = Field(..., min_length=1, max_length=100)
+    action: Literal["approve", "reject"]
+
+
+class ExpenseRecurringCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255)
+    amount: Decimal = Field(..., gt=0)
+    category: str = Field(..., min_length=1, max_length=100)
+    description: Optional[str] = Field(None, max_length=500)
+    recipient_name: Optional[str] = Field(None, max_length=255)
+    payment_method: str = Field("cash", max_length=50)
+    frequency: str = Field(..., pattern="^(weekly|monthly)$")
+    day_of_month: Optional[int] = Field(None, ge=1, le=28)
+    weekday: Optional[int] = Field(None, ge=0, le=6)
+    start_date: date
+    end_date: Optional[date] = None
+
+
+class ExpenseRecurringUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=255)
+    amount: Optional[Decimal] = Field(None, gt=0)
+    category: Optional[str] = Field(None, min_length=1, max_length=100)
+    description: Optional[str] = Field(None, max_length=500)
+    recipient_name: Optional[str] = Field(None, max_length=255)
+    payment_method: Optional[str] = Field(None, max_length=50)
+    frequency: Optional[str] = Field(None, pattern="^(weekly|monthly)$")
+    day_of_month: Optional[int] = Field(None, ge=1, le=28)
+    weekday: Optional[int] = Field(None, ge=0, le=6)
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    is_active: Optional[bool] = None
+
+
+class ExpenseRecurringRead(BaseModel):
+    id: int
+    title: str
+    amount: Decimal
+    category: str
+    description: Optional[str] = None
+    recipient_name: Optional[str] = None
+    payment_method: str
+    frequency: str
+    day_of_month: Optional[int] = None
+    weekday: Optional[int] = None
+    start_date: date
+    end_date: Optional[date] = None
+    is_active: bool
+    last_generated_date: Optional[date] = None
+    next_due_date: Optional[date] = None
+    created_by_user_id: Optional[int] = None
+    model_config = ConfigDict(from_attributes=True)

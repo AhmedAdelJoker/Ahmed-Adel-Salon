@@ -1,3 +1,4 @@
+import logging
 import re
 import uuid
 from pathlib import Path
@@ -5,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 from sqlalchemy import update as sa_update
 from sqlalchemy.exc import IntegrityError
@@ -16,6 +18,7 @@ from app.api.deps import (
     require_owner_or_manager,
     require_business_settings_writer,
     require_any_staff,
+    ensure_page_access,
     ensure_working_hours_editor,
 )
 from app.core.config import settings
@@ -23,6 +26,7 @@ from app.core.rate_limit import rate_limit
 from app.models.user import User
 from app.models.activity_log import ActivityLog
 from app.models.business_settings import BusinessSettings
+from app.models.settings_revision import SettingsRevision
 from app.schemas.business_settings import (
     BusinessSettingsRead,
     BusinessSettingsUpdate,
@@ -33,7 +37,24 @@ from app.utils.media import process_image_content, get_upload_path
 from app.core.upload_security import validate_image, validate_video
 from app.core.clock import utc_now_naive
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/business-settings", tags=["Business Settings"])
+
+
+def _sync_shop_mirror(db: Session, row) -> None:
+    """Keep the legacy shop_settings mirror in step after a canonical write.
+
+    Best-effort by design: the canonical row already committed, so a mirror
+    failure must not fail the owner's save — it is logged instead and the
+    next successful write re-syncs every shared field.
+    """
+    try:
+        from app.crud.core_business import sync_business_settings_to_shop
+
+        sync_business_settings_to_shop(db, row)
+    except Exception:
+        logger.exception("shop_settings mirror sync failed after business-settings write")
 
 
 def _last_settings_editor(db: Session) -> dict[str, Any] | None:
@@ -213,25 +234,70 @@ def _row_to_response(row: BusinessSettings, etag: bool = False):
     return out
 
 
+_SETTINGS_FIELD_LABELS = {
+    "working_hours": "ساعات العمل",
+    "salon_name": "اسم المنشأة",
+    "legal_name": "الاسم القانوني",
+    "tax_id": "الرقم الضريبي",
+    "business_email": "البريد الإلكتروني",
+    "shop_phone": "رقم التواصل",
+    "shop_whatsapp": "الواتساب",
+    "address": "العنوان",
+    "logo_url": "الشعار",
+    "google_maps_url": "رابط الخريطة",
+    "receipt_footer": "تذييل الإيصال",
+    "currency": "العملة",
+    "monthly_revenue_target": "هدف المبيعات الشهري",
+    "loyalty_settings": "إعدادات الولاء",
+    "print_settings": "إعدادات الطباعة",
+}
+
+
 def _changed_fields(before: dict, after: dict) -> list[str]:
-    labels = {
-        "working_hours": "ساعات العمل",
-        "salon_name": "اسم المنشأة",
-        "legal_name": "الاسم القانوني",
-        "tax_id": "الرقم الضريبي",
-        "business_email": "البريد الإلكتروني",
-        "shop_phone": "رقم التواصل",
-        "shop_whatsapp": "الواتساب",
-        "address": "العنوان",
-        "logo_url": "الشعار",
-        "google_maps_url": "رابط الخريطة",
-        "receipt_footer": "تذييل الإيصال",
-        "currency": "العملة",
-        "monthly_revenue_target": "هدف المبيعات الشهري",
-        "loyalty_settings": "إعدادات الولاء",
-        "print_settings": "إعدادات الطباعة",
+    return [
+        _SETTINGS_FIELD_LABELS.get(k, k)
+        for k in after
+        if before.get(k) != after.get(k)
+    ]
+
+
+def _jsonable(value):
+    """JSON-safe snapshot of a column value for revision diffs."""
+    from datetime import date, datetime
+    from decimal import Decimal
+    from enum import Enum
+
+    if isinstance(value, Enum):
+        return _jsonable(value.value)
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {str(k): _jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(v) for v in value]
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    return str(value)
+
+
+def _record_revision(db: Session, row, new_version: int, actor_id, before: dict, after: dict, changed_raw: list[str]) -> None:
+    """Append a restorable revision for the fields that actually changed."""
+    if not changed_raw:
+        return
+    diff = {
+        field: {"old": _jsonable(before.get(field)), "new": _jsonable(after.get(field))}
+        for field in changed_raw
     }
-    return [labels.get(k, k) for k in after if before.get(k) != after.get(k)]
+    db.add(
+        SettingsRevision(
+            business_settings_id=row.id,
+            version=new_version,
+            actor_user_id=actor_id,
+            diff=diff,
+        )
+    )
 
 
 # Audit descriptions are human-readable Arabic strings of the form
@@ -258,6 +324,7 @@ def read_business_settings(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_any_staff),
 ):
+    ensure_page_access(current_user, "/owner/settings", "/owner/business-settings")
     row = _get_or_create_business_settings(db)
     return _row_to_response(row)
 
@@ -266,7 +333,7 @@ def read_business_settings(
 def settings_audit_trail(
     limit: int = Query(default=8, ge=1, le=50),
     db: Session = Depends(get_db),
-    _: User = Depends(require_owner_or_manager),
+    current_user: User = Depends(require_owner_or_manager),
 ):
     """أحدث تغييرات الإعدادات: من أجراها، وماذا تغيّر، ومتى.
 
@@ -274,6 +341,7 @@ def settings_audit_trail(
     reads the existing activity log instead of keeping a second history, so the
     timeline and the global audit page can never disagree about an event.
     """
+    ensure_page_access(current_user, "/owner/settings", "/owner/business-settings")
     rows = (
         db.query(ActivityLog)
         .filter(ActivityLog.entity_type == "BusinessSettings")
@@ -300,6 +368,204 @@ def settings_audit_trail(
     return {"items": items, "limit": limit}
 
 
+_REVISION_SUMMARY_FIELDS = {"working_hours", "loyalty_settings", "print_settings", "financial_rules"}
+
+
+@router.get("/revisions")
+def list_settings_revisions(
+    limit: int = Query(default=20, ge=1, le=50),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    """Restorable revision history (newest first), with summarized diffs."""
+    ensure_page_access(current_user, "/owner/settings", "/owner/business-settings")
+    rows = (
+        db.query(SettingsRevision)
+        .order_by(SettingsRevision.id.desc())
+        .limit(limit)
+        .all()
+    )
+    items = []
+    for rev in rows:
+        diff = rev.diff or {}
+        actor = db.query(User).filter(User.id == rev.actor_user_id).first() if rev.actor_user_id else None
+        summary = {}
+        for field, change in diff.items():
+            if field in _REVISION_SUMMARY_FIELDS:
+                summary[field] = {"changed": True}
+            elif isinstance(change, dict):
+                summary[field] = {"old": change.get("old"), "new": change.get("new")}
+        items.append(
+            {
+                "id": rev.id,
+                "version": rev.version,
+                "actorId": rev.actor_user_id,
+                "actorName": (actor.full_name or actor.username) if actor else None,
+                "created_at": rev.created_at.isoformat() if rev.created_at else None,
+                "fields": [_SETTINGS_FIELD_LABELS.get(f, f) for f in diff.keys()],
+                "diff": summary,
+            }
+        )
+    return {"items": items, "limit": limit}
+
+
+class RevisionRestorePayload(BaseModel):
+    expected_version: int | None = Field(default=None, alias="expectedVersion")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+@router.post("/revisions/{revision_id}/restore")
+def restore_settings_revision(
+    revision_id: int,
+    payload: RevisionRestorePayload | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner),
+):
+    """Restore the field values captured by a revision (as a new revision)."""
+    ensure_page_access(current_user, "/owner/settings", "/owner/business-settings")
+    from decimal import Decimal
+
+    rev = db.query(SettingsRevision).filter(SettingsRevision.id == revision_id).first()
+    if rev is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="الإصدار غير موجود")
+
+    row = _get_or_create_business_settings(db)
+    current_version = int(getattr(row, "version", 1) or 1)
+    expected = payload.expected_version if payload else None
+    if expected is not None and int(expected) != current_version:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "detail": "تغيّرت الإعدادات منذ فتحتها. راجع الاختلافات قبل الاستعادة.",
+                "version": current_version,
+            },
+        )
+
+    _SKIP_FIELDS = {"id", "version", "public_site_snapshot", "public_site_published_version", "public_site_published_at"}
+    writable: dict[str, Any] = {}
+    for field, change in (rev.diff or {}).items():
+        if field in _SKIP_FIELDS or not hasattr(row, field):
+            continue
+        value = change.get("old") if isinstance(change, dict) else None
+        if field == "tax_rate" and value is not None:
+            value = Decimal(str(value))
+        writable[field] = value
+    if not writable:
+        raise HTTPException(status_code=400, detail="لا توجد قيم قابلة للاستعادة في هذا الإصدار")
+
+    before = {field: getattr(row, field, None) for field in writable}
+    changed_raw = [f for f in writable if before.get(f) != writable.get(f)]
+    if not changed_raw:
+        return _row_to_response(row, etag=True)
+
+    new_version = current_version + 1
+    result = db.execute(
+        sa_update(BusinessSettings)
+        .where(BusinessSettings.id == row.id, BusinessSettings.version == current_version)
+        .values(**writable, version=new_version)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        fresh = _get_or_create_business_settings(db)
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "detail": "تم تعديل الإعدادات من مستخدم آخر أثناء الاستعادة.",
+                "version": int(getattr(fresh, "version", 1) or 1),
+            },
+        )
+
+    _record_revision(db, row, new_version, current_user.id, before, writable, changed_raw)
+    labels = [_SETTINGS_FIELD_LABELS.get(f, f) for f in changed_raw]
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="UPDATE_BUSINESS_SETTINGS",
+        entity_type="BusinessSettings",
+        entity_id=str(row.id),
+        description=f"استعادة إصدار {rev.version}: {', '.join(labels)} (الإصدار {new_version})",
+        commit=False,
+    )
+    db.commit()
+    db.refresh(row)
+    _sync_shop_mirror(db, row)
+    return _row_to_response(row, etag=True)
+
+
+@router.get("/loyalty/preview")
+def loyalty_impact_preview(
+    points_per_egp: float | None = Query(default=None, ge=0.01, le=1.0),
+    redemption_rate: float | None = Query(default=None, ge=0.1, le=2.0),
+    points_expiry_months: int | None = Query(default=None, ge=0, le=60),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_business_settings_writer),
+):
+    """Impact of proposed loyalty rates on existing point balances.
+
+    Read-only what-if: how many customers hold points, their total value at
+    the current vs proposed redemption rate, and how many balances would
+    expire under the proposed expiry window. Lets the owner confirm with
+    eyes open instead of discovering the delta from customers.
+    """
+    ensure_page_access(current_user, "/owner/settings", "/owner/business-settings")
+    from decimal import Decimal
+
+    from app.models.customer import Customer
+    from app.services.loyalty_service import _points_cutoff, get_loyalty_settings
+
+    current = get_loyalty_settings(db) or {}
+    old_redemption = Decimal(str(current.get("redemption_rate", 0.5)))
+    new_redemption = (
+        Decimal(str(redemption_rate)) if redemption_rate is not None else old_redemption
+    )
+    new_expiry = (
+        int(points_expiry_months)
+        if points_expiry_months is not None
+        else int(current.get("points_expiry_months", 0) or 0)
+    )
+
+    holders = (
+        db.query(Customer)
+        .filter(Customer.loyalty_points > 0)
+        .all()
+    )
+    # Archived customers are excluded when the column exists (it does).
+    holders = [c for c in holders if not getattr(c, "is_deleted", False)]
+    total_points = sum(
+        (Decimal(str(c.loyalty_points or 0)) for c in holders), Decimal("0")
+    )
+
+    expiring = 0
+    if new_expiry > 0:
+        cutoff = _points_cutoff(new_expiry)
+
+        def _strip(value):
+            return value.replace(tzinfo=None) if getattr(value, "tzinfo", None) else value
+
+        for c in holders:
+            earned = getattr(c, "loyalty_points_earned_at", None)
+            if earned is not None and _strip(earned) < _strip(cutoff):
+                expiring += 1
+
+    current_value = (total_points * old_redemption).quantize(Decimal("0.01"))
+    new_value = (total_points * new_redemption).quantize(Decimal("0.01"))
+    return {
+        "customersWithPoints": len(holders),
+        "totalPoints": str(total_points.quantize(Decimal("0.01"))),
+        "currentPointsPerEgp": current.get("points_per_egp"),
+        "newPointsPerEgp": points_per_egp if points_per_egp is not None else current.get("points_per_egp"),
+        "currentRedemptionRate": str(old_redemption),
+        "newRedemptionRate": str(new_redemption),
+        "currentValueEgp": str(current_value),
+        "newValueEgp": str(new_value),
+        "valueDeltaEgp": str((new_value - current_value).quantize(Decimal("0.01"))),
+        "currentExpiryMonths": int(current.get("points_expiry_months", 0) or 0),
+        "newExpiryMonths": new_expiry,
+        "pointsExpiringCustomers": expiring,
+    }
+
+
 @router.put(
     "",
     dependencies=[
@@ -318,6 +584,7 @@ def update_business_settings(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_business_settings_writer),
 ):
+    ensure_page_access(current_user, "/owner/settings", "/owner/business-settings")
     if "working_hours" in payload.model_fields_set:
         ensure_working_hours_editor(current_user)
 
@@ -456,6 +723,10 @@ def update_business_settings(
         )
 
     if changed:
+        _record_revision(
+            db, row, new_version, current_user.id, before, writable,
+            [f for f in writable if before.get(f) != writable.get(f)],
+        )
         labels = {
             "UPDATE_BUSINESS_SETTINGS": "تعديل الإعدادات",
             "UPDATE_WORKING_HOURS": "تعديل ساعات العمل",
@@ -480,6 +751,7 @@ def update_business_settings(
 
     db.commit()
     db.refresh(row)
+    _sync_shop_mirror(db, row)
 
     return _row_to_response(row, etag=True)
 
@@ -491,16 +763,22 @@ async def upload_business_logo(
     current_user: User = Depends(require_owner),
 ):
     """رفع لوجو المحل وتحديث الإعدادات."""
+    ensure_page_access(current_user, "/owner/settings", "/owner/business-settings")
     row = _get_or_create_business_settings(db)
     # Phase 3: validate MIME/size/filename before processing
     content = await validate_image(file, max_size=5 * 1024 * 1024)
     upload_dir = get_upload_path("business")
     filename = process_image_content(content, file.filename, upload_dir)
+    _old_logo = row.logo_url
     row.logo_url = f"/uploads/business/{filename}"
     # The logo is a published-snapshot field: bump the version (and audit in
     # the same transaction) so conflict detection and staleness stay honest
     # instead of this write being invisible to every other editor.
     row.version = int(getattr(row, "version", 1) or 1) + 1
+    _record_revision(
+        db, row, row.version, current_user.id,
+        {"logo_url": _old_logo}, {"logo_url": row.logo_url}, ["logo_url"],
+    )
     log_activity(
         db,
         user_id=current_user.id,
@@ -513,6 +791,7 @@ async def upload_business_logo(
     db.add(row)
     db.commit()
     db.refresh(row)
+    _sync_shop_mirror(db, row)
     return _row_to_response(row)
 
 
@@ -523,6 +802,7 @@ async def upload_business_media(
     current_user: User = Depends(require_owner),
 ):
     """رفع صورة للصفحة العامة (غلاف أو معرض)."""
+    ensure_page_access(current_user, "/owner/settings", "/owner/business-settings")
     # Phase 3: validate MIME/size/filename before processing
     content = await validate_image(file, max_size=10 * 1024 * 1024)
     upload_dir = get_upload_path("business")
@@ -552,6 +832,7 @@ async def upload_hero_video(
     more than the upload itself. Validation is extension + size (see
     `validate_video`), which is what the rest of the upload surface does.
     """
+    ensure_page_access(current_user, "/owner/settings", "/owner/business-settings")
     content = await validate_video(file, max_size=MAX_HERO_VIDEO_BYTES)
 
     upload_dir = get_upload_path("business")
@@ -575,6 +856,7 @@ def publish_site(
     current_user: User = Depends(require_owner),
 ):
     """نشر تعديلات الموقع العام للجمهور."""
+    ensure_page_access(current_user, "/owner/settings", "/owner/business-settings", "/owner/settings?tab=website")
     from datetime import datetime
 
     row = _get_or_create_business_settings(db)

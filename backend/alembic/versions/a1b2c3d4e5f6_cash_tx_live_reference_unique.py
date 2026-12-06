@@ -57,7 +57,7 @@ def _duplicate_groups():
             SELECT reference_type, reference_id, type,
                    COALESCE(reference_no, '') AS ref_no, COUNT(*) AS n
             FROM cash_transactions
-            WHERE is_voided = 0
+            WHERE is_voided IS NOT TRUE
               AND reference_type IS NOT NULL
               AND reference_id IS NOT NULL
             GROUP BY reference_type, reference_id, type, ref_no
@@ -91,7 +91,7 @@ def upgrade() -> None:
             f"""
             CREATE UNIQUE INDEX {INDEX_NAME}
             ON cash_transactions (reference_type, reference_id, type, COALESCE(reference_no, ''))
-            WHERE is_voided = 0
+            WHERE is_voided IS NOT TRUE
               AND reference_type IS NOT NULL
               AND reference_id IS NOT NULL
             """

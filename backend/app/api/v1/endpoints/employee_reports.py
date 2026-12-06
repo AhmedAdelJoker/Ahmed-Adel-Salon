@@ -51,7 +51,7 @@ def get_employee_report_summary(
         text("""
             SELECT id, full_name, display_name, job_title, department, status,
                    base_salary, commission_rate, fixed_bonus, default_deductions,
-                   payment_method, wallet_number, bank_account, hire_date
+                   payment_method, hire_date
             FROM employees
             WHERE id = :employee_id
         """),
@@ -83,7 +83,10 @@ def get_employee_report_summary(
         payroll_rows = _rows(
             db,
             """
-            SELECT * FROM payroll_records
+            SELECT id, period_month, period_year, base_salary, commission_amount,
+                   bonus_amount, deduction_amount, advance_amount, net_salary,
+                   payment_method, payment_date, status, notes, created_at
+            FROM payroll_records
             WHERE employee_id = :employee_id
               AND period_month = :month
               AND period_year = :year
@@ -111,7 +114,9 @@ def get_employee_report_summary(
         advance_rows = _rows(
             db,
             """
-            SELECT * FROM salary_advances
+            SELECT id, employee_id, amount, description, advance_date,
+                   is_deducted, payroll_record_id, created_at
+            FROM salary_advances
             WHERE employee_id = :employee_id
             ORDER BY advance_date DESC, id DESC
             """,

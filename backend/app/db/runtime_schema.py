@@ -1,9 +1,43 @@
+import logging
+
 from sqlalchemy import text
 
 import app.db.base  # noqa: F401
 from app.db.base_class import Base
 from app.db.session import engine
 from app.db.identifiers import assert_valid_identifier
+
+logger = logging.getLogger("app.runtime_schema")
+
+
+def _alembic_head_matches() -> bool:
+    """True when the database is already stamped at the Alembic head.
+
+    A migrated database needs no runtime schema repair: `create_all` and the
+    legacy SQLite ALTERs below exist for fresh/unmigrated installs (dev, the
+    packaged single-file build) and must not become a second schema source
+    that drifts from the migrations on a real deployment.
+    """
+    try:
+        from pathlib import Path
+
+        from alembic.config import Config
+        from alembic.script import ScriptDirectory
+
+        ini = Path(__file__).resolve().parents[2] / "alembic.ini"
+        config = Config(str(ini)) if ini.exists() else Config()
+        head = ScriptDirectory.from_config(config).get_current_head()
+        if not head:
+            return False
+        with engine.connect() as connection:
+            row = connection.execute(
+                text("SELECT version_num FROM alembic_version")
+            ).first()
+        return bool(row and row[0] == head)
+    except Exception:
+        # No alembic_version table (fresh DB), missing ini (packaged build),
+        # or any other probe failure: fall back to the legacy repair path.
+        return False
 
 
 def _has_column(connection, table_name: str, column_name: str) -> bool:
@@ -39,6 +73,13 @@ def _ensure_index(connection, index_name: str, ddl: str) -> None:
 
 
 def ensure_runtime_schema() -> None:
+    if _alembic_head_matches():
+        logger.info(
+            "Database already at Alembic head — skipping runtime schema repair "
+            "(migrations are the single schema source)."
+        )
+        return
+
     Base.metadata.create_all(bind=engine)
 
     # Everything below is SQLite-specific DDL/DML (PRAGMA table_info,

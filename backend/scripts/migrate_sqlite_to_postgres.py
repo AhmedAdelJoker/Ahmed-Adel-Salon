@@ -75,9 +75,17 @@ def ordered_tables() -> list:
     while remaining:
         ready = sorted(n for n, d in remaining.items() if d <= placed)
         if not ready:
-            # A cycle. Emit the alphabetically-first member and let the deferred
-            # columns carry the relationship.
-            forced = sorted(remaining)[0]
+            # A cycle (users <-> employees). Force-emit the remaining table
+            # with the most dependents still waiting on it — that is a cycle
+            # member whose parents can then flow — never a mere dependent of
+            # the cycle (activity_logs depends on users; forcing it first
+            # violated its FK on the first real copy).
+            dependents: dict[str, int] = {n: 0 for n in remaining}
+            for n, d in remaining.items():
+                for dep in d:
+                    if dep in dependents:
+                        dependents[dep] += 1
+            forced = sorted(remaining, key=lambda n: (-dependents[n], n))[0]
             ready = [forced]
         for name in ready:
             ordered.append(name)
@@ -135,6 +143,16 @@ def copy_data(source_engine, target_engine, *, batch_size: int = 500) -> tuple[l
 
     with Session(source_engine) as source, target_engine.begin() as target_conn:
         target = Session(bind=target_conn)
+        if target_engine.dialect.name == "postgresql":
+            # Bulk-load mode: FK triggers off for this transaction only
+            # (SET LOCAL auto-resets at commit). Ordering above remains
+            # best-effort; this makes residual cycles load-order independent.
+            # Requires a superuser/replication-capable role — if the SET is
+            # refused we continue on ordering alone rather than abort.
+            try:
+                target.execute(text("SET LOCAL session_replication_role = replica"))
+            except Exception as exc:  # noqa: BLE001
+                print(f"  (session_replication_role unavailable: {exc})")
 
         for table in ordered_tables():
             name = table.name
@@ -145,6 +163,15 @@ def copy_data(source_engine, target_engine, *, batch_size: int = 500) -> tuple[l
             rows = fetch_rows(source, table)
             if not rows:
                 continue
+
+            # The target schema is migration-built, and some migrations seed
+            # reference rows (e.g. cashbox_accounts payment methods). Clear
+            # the target table first — children are copied after parents, so
+            # no copied row can reference the seeded ones yet.
+            existing = count_in(target, table)
+            if existing:
+                target.execute(table.delete())
+                target.flush()
 
             # Break the cycle. The original values are captured first: nulling
             # in place destroys them, and the second pass would then have
@@ -182,6 +209,28 @@ def copy_data(source_engine, target_engine, *, batch_size: int = 500) -> tuple[l
             print(f"  {name:<34} {actual:>8} rows")
 
         target.commit()
+
+    # Explicit-id inserts do not advance PostgreSQL sequences: the next
+    # application insert would collide with a copied id. Reset every
+    # single-integer-PK table's sequence to its copied maximum.
+    if target_engine.dialect.name == "postgresql":
+        with target_engine.begin() as conn:
+            for table in ordered_tables():
+                if table.name not in target_tables or table.name in alembic_tables:
+                    continue
+                pks = [c for c in table.columns if c.primary_key]
+                from sqlalchemy import Integer as _Int
+
+                if len(pks) != 1 or not isinstance(pks[0].type, _Int):
+                    continue
+                conn.execute(
+                    text(
+                        "SELECT setval(pg_get_serial_sequence(:tbl, :col), "
+                        f"COALESCE((SELECT MAX({pks[0].name}) FROM {table.name}), 1), true) "
+                        "WHERE pg_get_serial_sequence(:tbl, :col) IS NOT NULL"
+                    ),
+                    {"tbl": table.name, "col": pks[0].name},
+                )
 
     print(f"\ncopied {copied} rows")
     return mismatched, skipped
@@ -228,10 +277,15 @@ def main() -> int:
     source_engine = create_engine(f"sqlite:///{sqlite_path.as_posix()}", future=True)
     target_engine = create_engine(target_url, pool_pre_ping=True, future=True)
 
+    # Only model-known tables are counted/copied. Legacy artifacts can exist
+    # in a long-lived SQLite file (e.g. invoice_items_legacy_product_refs
+    # from the pre-FK repair era) with no metadata — KeyError before.
     source_rows = sum(
         count_rows(source_engine, name)
         for name in inspect(source_engine).get_table_names()
-        if not name.startswith("sqlite_") and name != "alembic_version"
+        if not name.startswith("sqlite_")
+        and name != "alembic_version"
+        and name in Base.metadata.tables
     )
     print(f"source   : {sqlite_path} ({source_rows} rows)")
     print(f"target   : {target_url.split('@')[-1]}")

@@ -10,26 +10,39 @@ constraint; creation sites pin id=1 explicitly.
 """
 
 from alembic import op
+from sqlalchemy import inspect
 
 revision = "b1c2d3e4f5a6"
 down_revision = "m1a2b3c4d5e6"
 branch_labels = None
 depends_on = None
 
+_CHECKS = (
+    ("business_settings", "ck_business_settings_singleton"),
+    ("shop_settings", "ck_shop_settings_singleton"),
+)
+
+
+def _existing_checks(bind, table: str) -> set[str]:
+    return {c["name"] for c in inspect(bind).get_check_constraints(table)}
+
 
 def upgrade() -> None:
-    with op.batch_alter_table("business_settings", schema=None) as batch_op:
-        batch_op.create_check_constraint(
-            "ck_business_settings_singleton", "id = 1"
-        )
-    with op.batch_alter_table("shop_settings", schema=None) as batch_op:
-        batch_op.create_check_constraint(
-            "ck_shop_settings_singleton", "id = 1"
-        )
+    # Guarded: c9fe786b61e8 creates tables from current model metadata, which
+    # already carries these CHECKs — a blind re-create fails on PostgreSQL
+    # with DuplicateObject (SQLite's batch rebuild silently dedupes).
+    bind = op.get_bind()
+    for table, name in _CHECKS:
+        if name in _existing_checks(bind, table):
+            continue
+        with op.batch_alter_table(table, schema=None) as batch_op:
+            batch_op.create_check_constraint(name, "id = 1")
 
 
 def downgrade() -> None:
-    with op.batch_alter_table("business_settings", schema=None) as batch_op:
-        batch_op.drop_constraint("ck_business_settings_singleton", type_="check")
-    with op.batch_alter_table("shop_settings", schema=None) as batch_op:
-        batch_op.drop_constraint("ck_shop_settings_singleton", type_="check")
+    bind = op.get_bind()
+    for table, name in _CHECKS:
+        if name not in _existing_checks(bind, table):
+            continue
+        with op.batch_alter_table(table, schema=None) as batch_op:
+            batch_op.drop_constraint(name, type_="check")

@@ -72,6 +72,30 @@ if settings.DATABASE_URL.startswith("sqlite"):
         finally:
             cursor.close()
 
+# PostgreSQL session defaults. The whole codebase stores naive-UTC
+# timestamps and converts to salon-local in Python, so every PG session MUST
+# interpret naive values as UTC: pin TimeZone=UTC per connection (the server
+# default follows the host OS, which silently shifts func.date()/now()
+# bucketing by the host offset). statement_timeout is env-driven
+# (DB_STATEMENT_TIMEOUT_MS, 0 = off) so a runaway report query can be capped
+# in production without a code change.
+if settings.DATABASE_URL.startswith("postgresql"):
+
+    @event.listens_for(engine, "connect")
+    def _set_pg_session(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        try:
+            cursor.execute("SET TIME ZONE 'UTC'")
+            statement_timeout = os.getenv("DB_STATEMENT_TIMEOUT_MS", "0")
+            if statement_timeout and int(statement_timeout) > 0:
+                cursor.execute(f"SET statement_timeout = {int(statement_timeout)}")
+            lock_timeout = os.getenv("DB_LOCK_TIMEOUT_MS", "0")
+            if lock_timeout and int(lock_timeout) > 0:
+                cursor.execute(f"SET lock_timeout = {int(lock_timeout)}")
+        finally:
+            cursor.close()
+
+
 # Explicit isolation for engines that support row-level locking. READ COMMITTED
 # keeps the "read status -> decide -> pay" paths honest: a waiter sees the
 # status committed by the lock holder instead of a stale snapshot, while

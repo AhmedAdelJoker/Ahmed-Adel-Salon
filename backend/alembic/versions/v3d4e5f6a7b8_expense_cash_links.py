@@ -53,7 +53,7 @@ def upgrade() -> None:
             WHERE ct.reference_type = 'expense'
               AND ct.reference_id = expenses.id
               AND ct.type = 'expense_payment'
-              AND ct.is_voided = 0
+              AND ct.is_voided IS NOT TRUE
             ORDER BY ct.id ASC
             LIMIT 1
         )

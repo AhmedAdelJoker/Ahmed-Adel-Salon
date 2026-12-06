@@ -47,10 +47,12 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_owner
+from app.api.deps import ensure_page_access, require_owner
 from app.db.session import get_db
+from app.models.alert_acknowledgement import AlertAcknowledgement
 from app.models.employee_document import EmployeeDocument
 from app.models.notification import Notification
 from app.models.pos_shift import PosShift
@@ -189,6 +191,7 @@ def list_owner_alerts(
     manager can see their own. The count an owner acts on should not be visible
     to someone who cannot act on it.
     """
+    ensure_page_access(current_user, "/owner/alerts")
     from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest
     from app.models.discount_approval_request import DiscountApprovalRequest
     from app.models.invoice import Invoice
@@ -297,6 +300,31 @@ def list_owner_alerts(
     for alert in alerts:
         alert.pop("_sort_at", None)
 
+    # Per-owner ack/snooze: acknowledged alerts (permanent or still within
+    # their snooze window) drop out of the list *and* the counts, matching
+    # what the owner sees. Stored naive values are salon wall-clock, like
+    # `now` after tzinfo is dropped for the comparison.
+    acks = {
+        row.alert_key: row.snoozed_until
+        for row in db.query(AlertAcknowledgement)
+        .filter(AlertAcknowledgement.user_id == current_user.id)
+        .all()
+    }
+    if acks:
+        now_naive = now.replace(tzinfo=None) if hasattr(now, "tzinfo") else now
+
+        def _hidden(alert: dict) -> bool:
+            if alert.get("key") not in acks:
+                return False
+            snoozed_until = acks[alert["key"]]
+            if snoozed_until is None:
+                return True
+            if getattr(snoozed_until, "tzinfo", None) is not None:
+                snoozed_until = snoozed_until.replace(tzinfo=None)
+            return snoozed_until > now_naive
+
+        alerts = [a for a in alerts if not _hidden(a)]
+
     return {
         "alerts": alerts[:limit],
         "counts": {
@@ -315,3 +343,70 @@ def list_owner_alerts(
             "pos_shifts",
         ],
     }
+
+
+class AlertAckPayload(BaseModel):
+    key: str = Field(min_length=1, max_length=200)
+    snooze_minutes: int | None = Field(default=None, ge=1, le=60 * 24 * 30, alias="snoozeMinutes")
+
+
+@router.post("/alerts/ack")
+def acknowledge_alert(
+    payload: AlertAckPayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner),
+):
+    """Acknowledge or snooze one alert for the current owner.
+
+    Without `snoozeMinutes` the alert stays hidden until its underlying
+    condition clears; with it, it re-surfaces after the window.
+    """
+    ensure_page_access(current_user, "/owner/alerts")
+    row = (
+        db.query(AlertAcknowledgement)
+        .filter(
+            AlertAcknowledgement.user_id == current_user.id,
+            AlertAcknowledgement.alert_key == payload.key,
+        )
+        .first()
+    )
+    snoozed_until = None
+    if payload.snooze_minutes:
+        snoozed_until = salon_now() + timedelta(minutes=payload.snooze_minutes)
+    if row is None:
+        row = AlertAcknowledgement(
+            user_id=current_user.id,
+            alert_key=payload.key,
+            snoozed_until=snoozed_until,
+        )
+        db.add(row)
+    else:
+        row.snoozed_until = snoozed_until
+    db.commit()
+    return {
+        "key": payload.key,
+        "snoozed_until": snoozed_until.isoformat() if snoozed_until else None,
+    }
+
+
+@router.delete("/alerts/ack/{alert_key}")
+def unacknowledge_alert(
+    alert_key: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner),
+):
+    """Undo an ack/snooze so the alert surfaces again immediately."""
+    ensure_page_access(current_user, "/owner/alerts")
+    row = (
+        db.query(AlertAcknowledgement)
+        .filter(
+            AlertAcknowledgement.user_id == current_user.id,
+            AlertAcknowledgement.alert_key == alert_key,
+        )
+        .first()
+    )
+    if row is None:
+        return {"key": alert_key, "removed": False}
+    db.delete(row)
+    db.commit()
+    return {"key": alert_key, "removed": True}

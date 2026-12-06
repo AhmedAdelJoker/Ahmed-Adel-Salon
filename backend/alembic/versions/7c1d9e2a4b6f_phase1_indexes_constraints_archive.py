@@ -370,7 +370,10 @@ def upgrade() -> None:
     )
 
     # CHECK constraints need a table rebuild on SQLite — batch_alter_table
-    # handles both engines.
+    # handles both engines. Guard on existing constraint names: c9fe786b61e8
+    # creates tables from current model metadata, which already carries
+    # these CHECKs — on PostgreSQL a blind re-create fails with
+    # DuplicateObject (SQLite's batch rebuild silently dedupes instead).
     tables = _tables(bind)
     checks_by_table: dict[str, list[tuple[str, str]]] = {}
     for table, name, expression in _CHECKS:
@@ -378,8 +381,14 @@ def upgrade() -> None:
     for table, checks in checks_by_table.items():
         if table not in tables:
             continue
+        existing_checks = {
+            c["name"] for c in inspect(bind).get_check_constraints(table)
+        }
+        pending = [(n, e) for n, e in checks if n not in existing_checks]
+        if not pending:
+            continue
         with op.batch_alter_table(table) as batch_op:
-            for name, expression in checks:
+            for name, expression in pending:
                 batch_op.create_check_constraint(name, expression)
 
 
@@ -393,8 +402,14 @@ def downgrade() -> None:
     for table, names in checks_by_table.items():
         if table not in tables:
             continue
+        existing_checks = {
+            c["name"] for c in inspect(bind).get_check_constraints(table)
+        }
+        pending = [name for name in names if name in existing_checks]
+        if not pending:
+            continue
         with op.batch_alter_table(table) as batch_op:
-            for name in names:
+            for name in pending:
                 batch_op.drop_constraint(name, type_="check")
 
     _drop_index(bind, "uq_penalties_absence_employee_day", "attendance_penalties")

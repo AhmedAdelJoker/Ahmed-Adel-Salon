@@ -5,7 +5,7 @@ from pydantic.alias_generators import to_camel
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_owner
+from app.api.deps import ensure_page_access, require_owner
 from app.db.session import get_db
 from app.models.user import User
 from app.services.activity_service import log_activity
@@ -63,6 +63,7 @@ def read_security_settings(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner),
 ):
+    ensure_page_access(current_user, "/owner/security-access", "/owner/settings")
     return _sanitize_settings(get_security_settings(db))
 
 
@@ -72,6 +73,7 @@ def update_security_settings(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner),
 ):
+    ensure_page_access(current_user, "/owner/security-access", "/owner/settings")
     previous = _sanitize_settings(get_security_settings(db))
     updated = _sanitize_settings(
         update_runtime_settings(

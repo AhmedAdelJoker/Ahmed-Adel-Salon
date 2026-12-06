@@ -74,6 +74,19 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
 
+    # Match the application session defaults (see app/db/session.py): naive
+    # UTC values must be interpreted as UTC on PostgreSQL migrations too.
+    if section.get("sqlalchemy.url", "").startswith("postgresql"):
+        from sqlalchemy import event as _sa_event
+
+        @_sa_event.listens_for(connectable, "connect")
+        def _set_pg_tz(dbapi_connection, connection_record):
+            cursor = dbapi_connection.cursor()
+            try:
+                cursor.execute("SET TIME ZONE 'UTC'")
+            finally:
+                cursor.close()
+
     with connectable.connect() as connection:
         context.configure(
             connection=connection,

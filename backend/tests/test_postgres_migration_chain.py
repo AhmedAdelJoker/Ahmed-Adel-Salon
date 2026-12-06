@@ -32,7 +32,7 @@ import pytest
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
-HEAD = "m1a2b3c4d5e6"
+HEAD = "d9e0f1a2b3c4"
 
 # Revisions that create indexes, and so depend on `statement_timeout` and on the
 # raw-connection autocommit dance in c4d7e9f1a3b5. Used to decide whether a

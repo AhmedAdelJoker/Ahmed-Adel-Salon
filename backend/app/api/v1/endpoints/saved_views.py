@@ -14,12 +14,22 @@ from app.schemas.saved_view import (
 
 router = APIRouter(prefix="/saved-views", tags=["Saved Views"])
 
-_ALLOWED_ROLES = require_roles("admin", "manager", "owner", "accountant")
+_AUTHENTICATED_ROLES = require_roles("admin", "manager", "owner", "accountant", "cashier")
+_KIND_ROLES = {
+    "reports": {"admin", "manager", "owner", "accountant"},
+    "expenses": {"admin", "manager", "owner", "accountant", "cashier"},
+}
 
 
 def _validate_kind(kind: str | None) -> None:
     if kind is not None and kind not in VALID_KINDS:
         raise HTTPException(status_code=422, detail=f"kind must be one of {VALID_KINDS}")
+
+
+def _ensure_kind_role(kind: str, user: User) -> None:
+    role = str(getattr(user, "role", "") or "").strip().lower()
+    if role not in _KIND_ROLES.get(kind, set()):
+        raise HTTPException(status_code=403, detail="لا تملك صلاحية للقيام بهذا الإجراء")
 
 
 def _own_view(db: Session, view_id: int, user_id: int) -> SavedView:
@@ -37,9 +47,10 @@ def _own_view(db: Session, view_id: int, user_id: int) -> SavedView:
 def list_saved_views(
     kind: str = Query("reports"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(_ALLOWED_ROLES),
+    current_user: User = Depends(_AUTHENTICATED_ROLES),
 ):
     _validate_kind(kind)
+    _ensure_kind_role(kind, current_user)
     return (
         db.query(SavedView)
         .filter(SavedView.user_id == current_user.id, SavedView.kind == kind)
@@ -52,9 +63,10 @@ def list_saved_views(
 def create_saved_view(
     payload: SavedViewCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(_ALLOWED_ROLES),
+    current_user: User = Depends(_AUTHENTICATED_ROLES),
 ):
     _validate_kind(payload.kind)
+    _ensure_kind_role(payload.kind, current_user)
     name = payload.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="name is required")
@@ -79,9 +91,10 @@ def update_saved_view(
     view_id: int,
     payload: SavedViewUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(_ALLOWED_ROLES),
+    current_user: User = Depends(_AUTHENTICATED_ROLES),
 ):
     row = _own_view(db, view_id, current_user.id)
+    _ensure_kind_role(row.kind, current_user)
     if payload.name is not None:
         name = payload.name.strip()
         if not name:
@@ -103,9 +116,10 @@ def update_saved_view(
 def delete_saved_view(
     view_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(_ALLOWED_ROLES),
+    current_user: User = Depends(_AUTHENTICATED_ROLES),
 ):
     row = _own_view(db, view_id, current_user.id)
+    _ensure_kind_role(row.kind, current_user)
     db.delete(row)
     db.commit()
     return None

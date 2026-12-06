@@ -1,5 +1,6 @@
 from datetime import timedelta, datetime, timezone
 import logging
+import uuid
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm, HTTPAuthorizationCredentials, HTTPBearer
@@ -35,6 +36,7 @@ from app.core.totp_crypto import (
     is_legacy_plaintext,
 )
 from app.models.user import User
+from app.models.user_session import UserSession
 
 from app.api.deps_auth import (
     get_current_active_user,
@@ -66,6 +68,63 @@ def _security_settings(db: Session) -> dict:
         from app.services.runtime_settings_service import SECURITY_SETTINGS_DEFAULTS
 
         return dict(SECURITY_SETTINGS_DEFAULTS)
+
+
+def _token_claims(token: str) -> dict:
+    try:
+        return decode_token(token) or {}
+    except Exception:
+        return {}
+
+
+def _record_session(db: Session, user: User, sid: str | None, access_token: str, refresh_token: str | None, request: Request | None) -> None:
+    """Upsert the auth_sessions row for a login/refresh. Best-effort:
+    a bookkeeping failure must never break authentication itself."""
+    if not sid:
+        return
+    try:
+        access_claims = _token_claims(access_token)
+        refresh_claims = _token_claims(refresh_token) if refresh_token else {}
+        exp_ts = access_claims.get("exp")
+        expires_at = datetime.fromtimestamp(exp_ts, tz=timezone.utc) if exp_ts else None
+        ip = client_identifier(request) if request is not None else None
+        ua = (request.headers.get("user-agent") or "")[:500] if request is not None else ""
+        row = db.query(UserSession).filter(UserSession.sid == sid).first()
+        now = datetime.now(timezone.utc)
+        if row is None:
+            row = UserSession(sid=sid, user_id=user.id)
+            db.add(row)
+        row.user_id = user.id
+        row.access_jti = access_claims.get("jti")
+        row.refresh_jti = refresh_claims.get("jti")
+        row.ip_address = ip
+        row.user_agent = ua or None
+        row.last_seen_at = now
+        row.expires_at = expires_at
+        row.revoked_at = None
+        row.revoke_reason = None
+        db.commit()
+    except Exception:
+        logger.exception("session record failed")
+        try:
+            db.rollback()
+        except Exception:
+            pass
+
+
+def _revoke_session_row(db: Session, row: UserSession, reason: str) -> None:
+    """Mark revoked and denylist both token jtis (immediate invalidation)."""
+    now = datetime.now(timezone.utc)
+    exp_dt = row.expires_at
+    for jti in (row.access_jti, row.refresh_jti):
+        if jti:
+            try:
+                revoke_jti(db, jti, user_id=row.user_id, token_type="access", reason=reason, expires_at=exp_dt)
+            except Exception:
+                logger.exception("session jti denylist failed")
+    row.revoked_at = now
+    row.revoke_reason = reason
+    db.add(row)
 
 
 @router.get("/me", response_model=ProfileRead)
@@ -152,6 +211,7 @@ def change_password(
 @router.post("/refresh")
 def refresh_token(
     payload: RefreshTokenPayload,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     """
@@ -212,12 +272,15 @@ def refresh_token(
         _security_settings(db).get("sessionTimeoutMinutes")
         or settings.ACCESS_TOKEN_EXPIRE_MINUTES
     )
+    _sid = decoded.get("sid") or uuid.uuid4().hex
     new_access = create_access_token(
         subject=user.username,
         expires_delta=timedelta(minutes=_refresh_minutes),
-        extra_claims={"ver": ver},
+        extra_claims={"ver": ver, "sid": _sid},
     )
-    new_refresh = create_refresh_token(subject=user.username, extra_claims={"ver": ver})
+    new_refresh = create_refresh_token(
+        subject=user.username, extra_claims={"ver": ver, "sid": _sid}
+    )
 
     # Refresh rotation: the presented refresh token is single-use.
     try:
@@ -230,6 +293,7 @@ def refresh_token(
         reason="rotation", expires_at=exp_at,
     )
     db.commit()
+    _record_session(db, user, _sid, new_access, new_refresh, request)
 
     return {
         "access_token": new_access,
@@ -408,14 +472,63 @@ def disable_two_factor(
 def get_active_sessions(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """
     الحصول على جلسات تسجيل الدخول النشطة للمستخدم الحالي
-    """
-    issued_at = datetime.now(timezone.utc) - timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
 
+    DB-backed: one row per login (sid claim), mirroring the frontend shape.
+    Tokens issued before session tracking have no sid/row; for those the
+    current session is still reported (derived from the presented token)
+    so the Security Center never shows an empty list to a logged-in user.
+    """
+    now = datetime.now(timezone.utc)
+    current_claims = _token_claims(credentials.credentials) if credentials else {}
+    current_sid = current_claims.get("sid")
+
+    rows = (
+        db.query(UserSession)
+        .filter(UserSession.user_id == current_user.id, UserSession.revoked_at.is_(None))
+        .order_by(UserSession.issued_at.desc())
+        .all()
+    )
+    active = [r for r in rows if r.expires_at is None or _as_aware(r.expires_at) > now]
+
+    def _iso(value) -> str | None:
+        return _as_aware(value).isoformat() if value is not None else None
+
+    result = [
+        {
+            "id": row.sid,
+            "user_id": row.user_id,
+            "username": current_user.username,
+            "role": current_user.role,
+            "is_current": bool(current_sid and row.sid == current_sid),
+            "device_label": (row.user_agent or "Current Browser Session")[:255],
+            "ip_address": row.ip_address,
+            "created_at": _iso(row.issued_at),
+            "last_seen_at": _iso(row.last_seen_at),
+            "expires_at": _iso(row.expires_at),
+        }
+        for row in active
+    ]
+    if result:
+        return result
+
+    # Legacy token (pre-sid): fall back to describing the presented token.
+    iat_ts = current_claims.get("iat")
+    exp_ts = current_claims.get("exp")
+    issued_at = (
+        datetime.fromtimestamp(iat_ts, tz=timezone.utc)
+        if iat_ts
+        else now - timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+    expires_at = (
+        datetime.fromtimestamp(exp_ts, tz=timezone.utc)
+        if exp_ts
+        else now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
     user_agent = request.headers.get("user-agent", "")
     return [
         {
@@ -427,10 +540,72 @@ def get_active_sessions(
             "device_label": user_agent[:255] or "Current Browser Session",
             "ip_address": request.client.host if request.client else None,
             "created_at": issued_at.isoformat(),
-            "last_seen_at": datetime.now(timezone.utc).isoformat(),
+            "last_seen_at": now.isoformat(),
             "expires_at": expires_at.isoformat(),
         }
     ]
+
+
+def _as_aware(value):
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
+@router.post("/sessions/revoke-all")
+def revoke_all_sessions(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Revoke every other session of the current user (keep this one)."""
+    current_sid = _token_claims(credentials.credentials).get("sid") if credentials else None
+    rows = (
+        db.query(UserSession)
+        .filter(UserSession.user_id == current_user.id, UserSession.revoked_at.is_(None))
+        .all()
+    )
+    revoked = 0
+    for row in rows:
+        if current_sid and row.sid == current_sid:
+            continue
+        _revoke_session_row(db, row, "revoke_all")
+        revoked += 1
+    db.commit()
+    audit_log(
+        db, request, current_user,
+        action="sessions_revoked_all",
+        entity_type="auth",
+        description={"revoked": revoked},
+    )
+    return {"revoked": revoked}
+
+
+@router.delete("/sessions/{sid}")
+def revoke_session(
+    sid: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Revoke one session by sid: denylists both of its token jtis."""
+    row = (
+        db.query(UserSession)
+        .filter(UserSession.sid == sid, UserSession.user_id == current_user.id)
+        .first()
+    )
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="الجلسة غير موجودة")
+    _revoke_session_row(db, row, "revoked_by_user")
+    db.commit()
+    audit_log(
+        db, request, current_user,
+        action="session_revoked",
+        entity_type="auth",
+        description={"sid": sid},
+    )
+    return {"revoked": sid}
 
 
 @router.post(
@@ -650,14 +825,16 @@ def login(
     )
 
     _session_minutes = int(_sec.get("sessionTimeoutMinutes") or settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    _sid = uuid.uuid4().hex
     access_token = create_access_token(
         subject=user.username,
         expires_delta=timedelta(minutes=_session_minutes),
-        extra_claims={"ver": token_version_of(user)},
+        extra_claims={"ver": token_version_of(user), "sid": _sid},
     )
     refresh_token_value = create_refresh_token(
-        subject=user.username, extra_claims={"ver": token_version_of(user)}
+        subject=user.username, extra_claims={"ver": token_version_of(user), "sid": _sid}
     )
+    _record_session(db, user, _sid, access_token, refresh_token_value, request)
 
     profile_image_url = user.profile_image_url
     if not profile_image_url and user.employee:

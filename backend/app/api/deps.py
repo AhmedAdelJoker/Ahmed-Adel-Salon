@@ -74,6 +74,25 @@ require_working_hours_editor = require_roles(*WORKING_HOURS_EDITOR_ROLES)
 require_business_settings_writer = require_roles("admin", "owner", "manager")
 
 
+def ensure_page_access(current_user: User, *page_paths: str) -> None:
+    """Enforce per-user page revocations on the API, mirroring the frontend.
+
+    Semantics match `hasRoleAccess` in the web app: an explicit
+    `permissions[page] is False` revokes access even when the role gate would
+    admit the user; an explicit `True` never *grants* beyond the role gate
+    (handlers keep their role dependencies). Absent keys inherit the role.
+    """
+    permissions = getattr(current_user, "permissions", None)
+    if not isinstance(permissions, dict):
+        return
+    for page_path in page_paths:
+        if permissions.get(page_path) is False:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="هذه الصفحة غير مفعّلة لحسابك",
+            )
+
+
 def ensure_working_hours_editor(current_user: User) -> None:
     """Guard for endpoints whose role gate is wider than the hours policy.
 

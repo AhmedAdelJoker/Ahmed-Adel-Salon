@@ -52,9 +52,11 @@ from app.schemas.invoice import IssueInvoiceResponse
 from app.api.deps import (
     require_any_staff,
     require_cashier_manager_owner,
+    require_cashier_manager_owner_write,
     require_manage_appointments,
 )
 from app.services.activity_service import log_activity
+from app.services.invoice_number_service import generate_invoice_no
 from app.services.meta_whatsapp_service import (
     send_appointment_reminder_24h_template,
     send_appointment_reminder_2h_template,
@@ -73,21 +75,25 @@ logger = logging.getLogger("app.appointments")
 
 
 def log_booking_change(db: Session, appointment_id: int, user_id: int | None, action: str, old_val: dict = None, new_val: dict = None):
-    from app.models.booking_audit_log import BookingAuditLog
+    # Canonical audit sink is activity_logs (the table /activity-logs reads).
+    # This used to write the separate booking_audit_logs table that nothing
+    # ever read back — booking changes were invisible in the audit page.
+    from app.models.activity_log import ActivityLog
+
     changes = {}
     if old_val and new_val:
-        diff = {k: {"old": old_val.get(k), "new": new_val.get(k)} for k in new_val if new_val.get(k) != old_val.get(k)}
-        changes = diff
+        changes = {k: {"old": old_val.get(k), "new": new_val.get(k)} for k in new_val if new_val.get(k) != old_val.get(k)}
     elif new_val:
         changes = {"created": new_val}
     elif old_val:
         changes = {"deleted": old_val}
-        
-    log = BookingAuditLog(
-        appointment_id=appointment_id,
+
+    log = ActivityLog(
         user_id=user_id,
         action=action,
-        changes=json.dumps(changes, ensure_ascii=False)
+        entity_type="appointment",
+        entity_id=appointment_id,
+        description=f"changes: {json.dumps(changes, ensure_ascii=False, default=str)}"[:1000],
     )
     db.add(log)
 
@@ -498,78 +504,9 @@ def _ensure_existing_barber(db: Session, barber_id: int | None):
     return barber
 
 def _generate_invoice_no(db: Session) -> str:
-    # Replicated from invoices.py's atomic counter (kept local so this module
-    # does not import a sibling endpoint module). The old count()+1 version
-    # raced: two cashiers could read the same count and collide on invoice_no.
-    # Format is unchanged: INV-YYYYMMDD-NNNN in salon local date.
-    counter_date = salon_now().date()
-    today_prefix = f"INV-{counter_date:%Y%m%d}"
-    existing_numbers = db.query(Invoice.invoice_no).filter(
-        Invoice.invoice_no.like(f"{today_prefix}-%")
-    ).all()
-    last_existing = 0
-    for (invoice_no,) in existing_numbers:
-        try:
-            last_existing = max(last_existing, int(str(invoice_no).rsplit("-", 1)[1]))
-        except (TypeError, ValueError):
-            continue
-
-    dialect_name = db.get_bind().dialect.name
-    if dialect_name == "sqlite":
-        statement = sqlite_insert(InvoiceCounter).values(
-            counter_date=counter_date,
-            last_number=last_existing + 1,
-        )
-        statement = statement.on_conflict_do_update(
-            index_elements=["counter_date"],
-            set_={
-                "last_number": func.max(
-                    InvoiceCounter.__table__.c.last_number,
-                    last_existing,
-                )
-                + 1
-            },
-        )
-        db.execute(statement)
-    elif dialect_name == "postgresql":
-        statement = postgresql_insert(InvoiceCounter).values(
-            counter_date=counter_date,
-            last_number=last_existing + 1,
-        )
-        statement = statement.on_conflict_do_update(
-            index_elements=["counter_date"],
-            set_={
-                "last_number": func.greatest(
-                    InvoiceCounter.__table__.c.last_number,
-                    last_existing,
-                )
-                + 1
-            },
-        )
-        db.execute(statement)
-    else:
-        counter = (
-            db.query(InvoiceCounter)
-            .filter(InvoiceCounter.counter_date == counter_date)
-            .with_for_update()
-            .first()
-        )
-        if counter is None:
-            counter = InvoiceCounter(
-                counter_date=counter_date,
-                last_number=last_existing,
-            )
-            db.add(counter)
-        counter.last_number = max(counter.last_number, last_existing) + 1
-        db.add(counter)
-
-    db.flush()
-    counter = (
-        db.query(InvoiceCounter)
-        .filter(InvoiceCounter.counter_date == counter_date)
-        .first()
-    )
-    return f"{today_prefix}-{counter.last_number:04d}"
+    # Delegates to the shared counter service (single implementation for
+    # both issuing paths; format unchanged: INV-YYYYMMDD-NNNN salon date).
+    return generate_invoice_no(db)
 
 # --- GET ENDPOINTS ---
 
@@ -1228,8 +1165,13 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
     
     # Automatic distribution if no barber selected
     if not assigned_barber_id:
-        # 1. Get present barbers (simple check, or all if presence logic not strictly enforced)
-        present_barbers = db.query(Employee).filter(Employee.is_active == True).all()
+        # Only staff who actually deliver services (or their assistants) may
+        # take a walk-in. "Any active employee" could hand a haircut to
+        # whoever happens to be first in the roster (cashier, accountant...).
+        present_barbers = db.query(Employee).filter(
+            Employee.is_active == True,
+            Employee.job_title.in_(list(SERVICE_PROVIDER_JOB_TITLES) + ["barber_assistant"]),
+        ).all()
         
         if not present_barbers:
             raise HTTPException(
@@ -1238,6 +1180,7 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
             )
             
         # 2. Try to find one without conflict
+        slot_error: HTTPException | None = None
         for b in present_barbers:
             try:
                 _ensure_available_slot(
@@ -1251,14 +1194,31 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
                 break
             except HTTPException as e:
                 if e.status_code in {400, 409}:
+                    slot_error = e
                     continue
                 raise e
-        
-        # 3. Fallback: if all have conflicts, just pick the first one (waiting list logic)
+
+        # 3. Nobody is free: say so (409) instead of silently double-booking
+        # the first barber — the reception UI already maps 409 to its
+        # "الخبير مشغول في هذا التوقيت" message. A 400 here means the slot
+        # itself is outside shop hours, which is the more useful error.
         if not assigned_barber_id:
-            assigned_barber_id = present_barbers[0].id
+            if slot_error is not None and slot_error.status_code == 400:
+                raise slot_error
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="لا يوجد خبير متاح في هذا التوقيت، جميع الخبراء مشغولون",
+            )
 
     elif assigned_barber_id:
+        chosen_barber = _ensure_existing_barber(db, assigned_barber_id)
+        if chosen_barber is not None and chosen_barber.job_title not in (
+            list(SERVICE_PROVIDER_JOB_TITLES) + ["barber_assistant"]
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="الموظف المحدد لا يمكنه تقديم الخدمات",
+            )
         _ensure_available_slot(
             db,
             barber_id=assigned_barber_id,
@@ -1399,6 +1359,10 @@ async def patch_appointment(
     appointment = _get_manageable_appointment(db, appointment_id)
     if current_user.role == "accountant":
         raise HTTPException(status_code=403, detail="ليس لديك صلاحية تعديل الحجز")
+    # Captured before any mutation below (the shop-hours branch overwrites
+    # appointment.status) so the explicit-status transition check compares
+    # against the stored state, like PATCH /{id}/status does.
+    original_status = appointment.status
 
     field_map = {
         "customerId": "customer_id",
@@ -1422,6 +1386,7 @@ async def patch_appointment(
         raise HTTPException(status_code=400, detail="حالة الحجز غير صالحة")
     if p_status is not None:
         payload["status"] = _canonical_status(p_status)
+        _ensure_status_transition(original_status, payload["status"])
     p_date = payload.get("appointmentDate") or payload.get("appointment_date")
     p_time = payload.get("appointmentTime") or payload.get("appointment_time")
     p_barber = payload.get("employeeId") or payload.get("barber_id")
@@ -1476,7 +1441,9 @@ async def patch_appointment(
         "booking_source",
     }
     if p_status is not None:
-        appointment.status = str(p_status).lower()
+        # Canonical form, not the raw alias: storing "in-service" here would
+        # both split the vocabulary and trip ck_appointments_status.
+        appointment.status = _canonical_status(p_status)
 
     for key, value in payload.items():
         if key in {"status", "services"}:
@@ -1489,7 +1456,7 @@ async def patch_appointment(
         elif db_key == "appointment_time":
             value = _parse_patch_time(value)
         elif db_key == "status" and value is not None:
-            value = str(value).lower()
+            value = _canonical_status(value)
         setattr(appointment, db_key, value)
             
     if "services" in payload:
@@ -1649,7 +1616,7 @@ def delete_appointment(
     )
 
 @router.post("/{appointment_id}/issue-invoice", response_model=IssueInvoiceResponse, status_code=status.HTTP_201_CREATED)
-def issue_invoice_from_appointment(appointment_id: int, payment_method: str = "cash", db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner)):
+def issue_invoice_from_appointment(appointment_id: int, payment_method: str = "cash", db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner_write)):
     appointment = db.query(Appointment).options(*appointment_eager_options()).filter(Appointment.id == appointment_id).first()
     if not appointment:
         raise HTTPException(status_code=404, detail="الحجز غير موجود")

@@ -18,10 +18,28 @@ from app.api.deps import require_cashier_manager_owner, require_owner_or_admin, 
 from app.models.activity_log import ActivityLog
 from app.models.user import User
 from app.models.expense import Expense
+from app.models.expense_budget import ExpenseBudget
+from app.models.expense_recurring_template import ExpenseRecurringTemplate
 from app.models.expense_edit_request import ExpenseEditRequest
 from app.models.pos_shift import PosShift
 from app.models.cash_transaction import CashTransaction
-from app.schemas.expense import ExpenseCreate, ExpenseOwnerUpdate, ExpenseRead, ExpenseSummary, ExpenseArchiveResponse
+from app.schemas.expense import (
+    ExpenseBudgetIn,
+    ExpenseBulkDecisionIn,
+    ExpenseCreate,
+    ExpenseOwnerUpdate,
+    ExpenseRead,
+    ExpenseRecurringCreate,
+    ExpenseRecurringRead,
+    ExpenseRecurringUpdate,
+    ExpenseSummary,
+    ExpenseArchiveResponse,
+)
+from app.services.expense_recurring import (
+    generate_due_expenses,
+    next_due_date,
+    validate_template_values,
+)
 from app.utils.expense_labels import expense_label_ar
 from app.utils.media import process_image_content, get_upload_path
 from app.core.upload_security import assert_safe_destination, validate_image_or_pdf
@@ -341,6 +359,222 @@ def get_expenses_archive_months(
         "total_count": sum(m["count"] for m in months),
         "total_amount": float(year_total),
         "prev_year_total": float(prev_year_total),
+    }
+
+
+# ---------------------------------------------------------------- Phase 3
+
+@router.get("/budgets/summary")
+def get_expense_budgets_summary(
+    month: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """Budget vs actual per category for one salon month (default: current).
+
+    Actuals are approved money only (the same scope as every other
+    expense figure); categories appear when they have a budget, spend,
+    or both. Status: over >= 100% of budget, warn >= 80%, else ok.
+    """
+    month_start = _requested_month(month)
+    month_end = _period_end("month", month_start)
+    budgets = {
+        row.category: Decimal(str(row.monthly_amount or 0))
+        for row in db.query(ExpenseBudget).all()
+    }
+    actual_rows = (
+        expense_scope(
+            db.query(Expense.category, func.coalesce(func.sum(Expense.amount), 0))
+            .filter(Expense.status == EXPENSE_MOVED),
+            month_start,
+            month_end,
+            status=None,
+        )
+        .group_by(Expense.category)
+        .all()
+    )
+    actuals = {
+        category: Decimal(str(total or 0)) for category, total in actual_rows if category
+    }
+    categories = []
+    for category in sorted(set(budgets) | set(actuals)):
+        budget = budgets.get(category)
+        actual = actuals.get(category, Decimal("0"))
+        if budget is None:
+            pct, status = None, "unbudgeted"
+        else:
+            pct = float(((actual / budget) * 100).quantize(Decimal("0.1"))) if budget > 0 else None
+            status = "over" if pct is not None and pct >= 100 else "warn" if pct is not None and pct >= 80 else "ok"
+        categories.append(
+            {
+                "category": category,
+                "label_ar": expense_label_ar(category),
+                "budget": float(budget) if budget is not None else None,
+                "actual": float(actual),
+                "remaining": float(budget - actual) if budget is not None else None,
+                "pct": pct,
+                "status": status,
+            }
+        )
+    return {
+        "month": month_start.strftime("%Y-%m"),
+        "categories": categories,
+        "total_budget": float(sum(budgets.values(), Decimal("0"))),
+        "total_actual": float(sum(actuals.values(), Decimal("0"))),
+    }
+
+
+@router.put("/budgets")
+def upsert_expense_budget(
+    payload: ExpenseBudgetIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_admin),
+):
+    category = payload.category.strip()
+    if not category:
+        raise HTTPException(status_code=400, detail="التصنيف مطلوب")
+    row = db.query(ExpenseBudget).filter(ExpenseBudget.category == category).first()
+    if row is None:
+        row = ExpenseBudget(
+            category=category,
+            monthly_amount=payload.monthly_amount,
+            created_by_user_id=current_user.id,
+            updated_by_user_id=current_user.id,
+        )
+        db.add(row)
+    else:
+        row.monthly_amount = payload.monthly_amount
+        row.updated_by_user_id = current_user.id
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "category": row.category, "monthly_amount": float(row.monthly_amount)}
+
+
+@router.delete("/budgets")
+def delete_expense_budget(
+    category: str = Query(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_admin),
+):
+    row = db.query(ExpenseBudget).filter(ExpenseBudget.category == category.strip()).first()
+    deleted = row is not None
+    if deleted:
+        db.delete(row)
+        db.commit()
+    return {"ok": True, "deleted": deleted}
+
+
+def _serialize_recurring(template: ExpenseRecurringTemplate) -> dict:
+    return {
+        "id": template.id,
+        "title": template.title,
+        "amount": float(template.amount or 0),
+        "category": template.category,
+        "description": template.description,
+        "recipient_name": template.recipient_name,
+        "payment_method": template.payment_method,
+        "frequency": template.frequency,
+        "day_of_month": template.day_of_month,
+        "weekday": template.weekday,
+        "start_date": template.start_date.isoformat() if template.start_date else None,
+        "end_date": template.end_date.isoformat() if template.end_date else None,
+        "is_active": bool(template.is_active),
+        "last_generated_date": template.last_generated_date.isoformat() if template.last_generated_date else None,
+        "next_due_date": (next_due_date(template).isoformat() if template.is_active else None),
+        "created_by_user_id": template.created_by_user_id,
+    }
+
+
+@router.get("/recurring")
+def list_expense_recurring(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    rows = (
+        db.query(ExpenseRecurringTemplate)
+        .order_by(ExpenseRecurringTemplate.id.desc())
+        .all()
+    )
+    return [_serialize_recurring(row) for row in rows]
+
+
+@router.post("/recurring", status_code=status.HTTP_201_CREATED)
+def create_expense_recurring(
+    payload: ExpenseRecurringCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    values = validate_template_values(payload.model_dump())
+    # Recipient is required for the same categories as a manual expense.
+    if values.get("category") in {"إيجار", "مشتريات"} and not (values.get("recipient_name") or "").strip():
+        raise HTTPException(status_code=400, detail="اسم المستفيد/المورد مطلوب لفئة الإيجار والمشتريات")
+    template = ExpenseRecurringTemplate(created_by_user_id=current_user.id, **values)
+    db.add(template)
+    db.commit()
+    db.refresh(template)
+    return _serialize_recurring(template)
+
+
+@router.patch("/recurring/{template_id}")
+def update_expense_recurring(
+    template_id: int,
+    payload: ExpenseRecurringUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    template = db.query(ExpenseRecurringTemplate).filter(ExpenseRecurringTemplate.id == template_id).first()
+    if template is None:
+        raise HTTPException(status_code=404, detail="القالب غير موجود")
+    updates = {k: v for k, v in payload.model_dump(exclude_unset=True).items()}
+    merged = {
+        "frequency": updates.get("frequency", template.frequency),
+        "day_of_month": updates.get("day_of_month", template.day_of_month),
+        "weekday": updates.get("weekday", template.weekday),
+        "payment_method": updates.get("payment_method", template.payment_method),
+        "start_date": updates.get("start_date", template.start_date),
+        "end_date": updates.get("end_date", template.end_date),
+    }
+    validated = validate_template_values(merged)
+    for key, value in {**updates, **validated}.items():
+        setattr(template, key, value)
+    db.commit()
+    db.refresh(template)
+    return _serialize_recurring(template)
+
+
+@router.delete("/recurring/{template_id}")
+def deactivate_expense_recurring(
+    template_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    template = db.query(ExpenseRecurringTemplate).filter(ExpenseRecurringTemplate.id == template_id).first()
+    if template is None:
+        raise HTTPException(status_code=404, detail="القالب غير موجود")
+    template.is_active = False
+    db.commit()
+    db.refresh(template)
+    return _serialize_recurring(template)
+
+
+@router.post("/recurring/{template_id}/generate")
+def generate_expense_recurring(
+    template_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    template = db.query(ExpenseRecurringTemplate).filter(ExpenseRecurringTemplate.id == template_id).first()
+    if template is None:
+        raise HTTPException(status_code=404, detail="القالب غير موجود")
+    created = generate_due_expenses(db, templates=[template])
+    db.commit()
+    return {
+        "created": len(created),
+        "expenses": [
+            {"id": e.id, "amount": float(e.amount or 0), "status": e.status, "business_date": e.business_date.isoformat() if e.business_date else None}
+            for e in created
+        ],
+        "template": _serialize_recurring(template),
     }
 
 
@@ -1118,6 +1352,59 @@ def create_expense(
         raise
     expense = db.query(Expense).options(joinedload(Expense.created_by_user)).filter(Expense.id == expense.id).first()
     return _serialize_expense(expense, reveal_private=_is_owner_or_admin(current_user))
+
+
+@router.post("/bulk-decision")
+def bulk_decide_expenses(
+    payload: ExpenseBulkDecisionIn,
+    request: Request = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_admin),
+):
+    """Approve or reject pending expenses as one reviewed batch.
+
+    Each record still passes through the single-expense decision path, so the
+    cash movement, locked-month rule, self-approval limit, claim-before-cash
+    guard and atomic audit remain identical. Records that are missing, no
+    longer pending, locked, or refused by the cash policy are reported as
+    skipped instead of rolling back decisions that already committed.
+    """
+    requested_ids = list(dict.fromkeys(payload.ids))
+    decided_ids: list[int] = []
+    skipped: list[dict[str, Any]] = []
+
+    for expense_id in requested_ids:
+        expense = db.query(Expense).filter(Expense.id == expense_id).first()
+        if expense is None:
+            skipped.append({"id": expense_id, "detail": "المصروف غير موجود"})
+            continue
+        if expense.status != "pending_audit":
+            skipped.append({"id": expense_id, "detail": "المصروف ليس معلقًا"})
+            continue
+
+        try:
+            if payload.action == "approve":
+                approve_expense(expense_id, request=request, db=db, current_user=current_user)
+            else:
+                reject_expense(expense_id, request=request, db=db, current_user=current_user)
+        except HTTPException as exc:
+            db.rollback()
+            skipped.append(
+                {
+                    "id": expense_id,
+                    "detail": exc.detail if isinstance(exc.detail, str) else str(exc.detail),
+                }
+            )
+            continue
+        decided_ids.append(expense_id)
+
+    return {
+        "action": payload.action,
+        "decided_ids": decided_ids,
+        "decided_count": len(decided_ids),
+        "skipped": skipped,
+        "total_requested": len(requested_ids),
+    }
 
 
 @router.post("/{expense_id}/approve", response_model=ExpenseRead)

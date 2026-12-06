@@ -42,6 +42,79 @@ def get_shop_settings(db: Session, *, commit: bool = True):
     return settings
 
 
+# Shared identity fields, mirrored between the legacy `shop_settings` row
+# and the canonical `business_settings` row. `business_settings` is the
+# source of truth (the owner settings UI writes there); the shop row is kept
+# only for legacy-only fields (currency_symbol, default_language/direction,
+# discount_enabled, allow_negative_cash, max_upload_size_mb) and for readers
+# that still consult it (cashbox overdraft check). Every write path on either
+# side refreshes the mirror, so the two rows cannot drift on shared fields.
+_BUSINESS_TO_SHOP_FIELDS = {
+    "salon_name": "shop_name",
+    "legal_name": "legal_name",
+    "shop_phone": "phone",
+    "shop_whatsapp": "whatsapp",
+    "business_email": "email",
+    "address": "address",
+    "tax_id": "tax_number",
+    "logo_url": "logo_url",
+    "receipt_footer": "invoice_footer",
+    "currency": "currency_code",
+}
+_SHOP_TO_BUSINESS_FIELDS = {v: k for k, v in _BUSINESS_TO_SHOP_FIELDS.items()}
+
+
+def sync_business_settings_to_shop(db: Session, row):
+    """Copy canonical business settings onto the legacy shop row."""
+    from app.models.business_settings import BusinessSettings as _BS  # noqa: F401
+
+    shop = get_shop_settings(db, commit=False)
+    for business_field, shop_field in _BUSINESS_TO_SHOP_FIELDS.items():
+        setattr(shop, shop_field, getattr(row, business_field, None))
+    try:
+        rate = float(getattr(row, "tax_rate", 0) or 0)
+    except (TypeError, ValueError):
+        rate = 0.0
+    shop.tax_rate = rate
+    shop.tax_enabled = 1 if rate > 0 else 0
+    shop.updated_at = utc_now_naive()
+    db.add(shop)
+    db.commit()
+    db.refresh(shop)
+    return shop
+
+
+def _mirror_shop_to_business(db: Session, shop, payload: dict) -> None:
+    """Apply legacy-endpoint writes to the canonical row (same transaction)."""
+    from app.models.business_settings import BusinessSettings
+
+    changed = {
+        _SHOP_TO_BUSINESS_FIELDS[key]: value
+        for key, value in payload.items()
+        if key in _SHOP_TO_BUSINESS_FIELDS
+    }
+    if "tax_rate" in payload and payload["tax_rate"] is not None:
+        changed["tax_rate"] = Decimal(str(payload["tax_rate"]))
+    if not changed:
+        return
+    row = db.query(BusinessSettings).filter(BusinessSettings.id == 1).first()
+    if row is None:
+        row = BusinessSettings(id=1)
+        db.add(row)
+    defaults = {"salon_name": "SalonPro", "currency": "EGP"}
+    for field, value in {**defaults, **changed}.items():
+        # Never let a partial legacy write clobber canonical values with the
+        # creation defaults; only fields actually sent are applied.
+        if field in changed:
+            setattr(row, field, value)
+    if hasattr(row, "salon_name") and not getattr(row, "salon_name", None):
+        row.salon_name = "SalonPro"
+    if hasattr(row, "currency") and not getattr(row, "currency", None):
+        row.currency = "EGP"
+    row.version = int(getattr(row, "version", 1) or 1) + 1
+    db.add(row)
+
+
 def update_shop_settings(db: Session, payload: dict):
     settings = get_shop_settings(db)
 
@@ -49,6 +122,7 @@ def update_shop_settings(db: Session, payload: dict):
         if value is not None and hasattr(settings, key):
             setattr(settings, key, value)
 
+    _mirror_shop_to_business(db, settings, payload)
     settings.updated_at = utc_now_naive()
     db.add(settings)
     db.commit()
@@ -387,17 +461,42 @@ def create_audit_log(
     device_name: str | None = None,
     commit: bool = True,
 ):
-    row = AuditLog(
-        action=action,
-        entity_name=entity_name,
-        entity_id=str(entity_id) if entity_id is not None else None,
+    # Canonical audit sink is `activity_logs` (the table /activity-logs and
+    # the settings timeline read). This legacy helper used to write the
+    # near-empty `audit_logs` table, so cashbox/adjustment/shop-settings
+    # events never appeared in the main audit page. Signature and commit
+    # semantics are unchanged; old/new values ride along in the description
+    # (same "changes: {...}" convention activity_service uses).
+    from app.models.activity_log import ActivityLog
+
+    try:
+        entity_id_int = int(entity_id) if entity_id is not None else None
+    except (TypeError, ValueError):
+        entity_id_int = None
+
+    description_parts: list[str] = []
+    if old_values is not None or new_values is not None:
+        changes = safe_json({"old": old_values, "new": new_values})
+        if changes:
+            description_parts.append(f"changes: {changes}"[:1000])
+    if entity_id_int is None and entity_id is not None:
+        description_parts.append(f"entity: {entity_id}")
+    meta_bits = [
+        f"ip={ip_address}" if ip_address else None,
+        f"ua={user_agent}" if user_agent else None,
+        f"device={device_name}" if device_name else None,
+    ]
+    meta = " | ".join(bit for bit in meta_bits if bit)
+    if meta:
+        description_parts.append(meta)
+    description = " ".join(description_parts) or None
+
+    row = ActivityLog(
         user_id=user_id,
-        user_name=user_name,
-        old_values=safe_json(old_values),
-        new_values=safe_json(new_values),
-        ip_address=ip_address,
-        user_agent=user_agent,
-        device_name=device_name,
+        action=action,
+        entity_type=entity_name,
+        entity_id=entity_id_int,
+        description=description,
     )
 
     db.add(row)
@@ -412,20 +511,57 @@ def create_audit_log(
 
 
 def list_audit_logs(db: Session, limit: int = 50, offset: int = 0):
-    """Phase 2: bounded pagination + count for X-Total-Count header."""
+    """Legacy /audit read path over the canonical activity_logs table.
+
+    Returns AuditLogOut-shaped dicts (entity_name/entity_id as strings,
+    old/new recovered from the "changes: {...}" description convention when
+    present) so existing consumers keep working while there is exactly one
+    audit store.
+    """
+    from app.models.activity_log import ActivityLog
+    from sqlalchemy.orm import joinedload
+
     total = (
-        db.query(AuditLog)
-        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        db.query(ActivityLog)
+        .order_by(ActivityLog.created_at.desc(), ActivityLog.id.desc())
         .count()
     )
     rows = (
-        db.query(AuditLog)
-        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        db.query(ActivityLog)
+        .options(joinedload(ActivityLog.user))
+        .order_by(ActivityLog.created_at.desc(), ActivityLog.id.desc())
         .offset(offset)
         .limit(limit)
         .all()
     )
-    return rows, total
+    out = []
+    for r in rows:
+        old_values = new_values = None
+        desc = r.description or ""
+        if desc.startswith("changes: "):
+            try:
+                parsed = json.loads(desc[len("changes: "):])
+                old_values = safe_json(parsed.get("old"))
+                new_values = safe_json(parsed.get("new"))
+            except Exception:
+                pass
+        out.append(
+            {
+                "id": r.id,
+                "user_id": r.user_id,
+                "user_name": (r.user.full_name or r.user.username) if r.user else None,
+                "action": r.action,
+                "entity_name": r.entity_type,
+                "entity_id": str(r.entity_id) if r.entity_id is not None else None,
+                "old_values": old_values,
+                "new_values": new_values,
+                "ip_address": None,
+                "user_agent": None,
+                "device_name": None,
+                "created_at": r.created_at,
+            }
+        )
+    return out, total
 
 
 def _sum_filtered(

@@ -23,8 +23,10 @@ class User(Base):
     # keys (or a NULL column) fall back to the role defaults the frontend
     # already derives from the route registry. Same shape the permissions
     # dialog edits: explicit true (granted), explicit false (revoked), missing
-    # key (inherit role). Page access is a frontend gate; the backend role
-    # matrix still guards every API operation.
+    # key (inherit role). Explicit revocations are enforced server-side via
+    # `ensure_page_access` on the settings/security/activity surfaces; the
+    # role matrix still guards every API operation (a grant never escalates
+    # beyond the role).
     permissions = Column(JSON, nullable=True)
 
     # `use_alter=True` breaks a mutual dependency that PostgreSQL refuses.

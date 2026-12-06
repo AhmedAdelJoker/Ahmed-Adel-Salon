@@ -74,3 +74,33 @@ def test_saved_views_validation_and_roles(client, db_session):
 
     denied = client.get("/api/v1/saved-views", headers=cashier)
     assert denied.status_code == 403, denied.text
+
+
+def test_expense_views_are_available_to_cashiers_without_opening_reports(client, db_session):
+    cashier = _headers(client, db_session, "sv-expenses-cashier", role="cashier")
+    other = _headers(client, db_session, "sv-expenses-other", role="cashier")
+    payload = {"status": "pending_audit", "range": "thisMonth", "sort": "-amount"}
+
+    created = client.post(
+        "/api/v1/saved-views",
+        json={"kind": "expenses", "name": "معلقة الشهر", "payload": payload},
+        headers=cashier,
+    )
+    assert created.status_code == 201, created.text
+    view_id = created.json()["id"]
+    assert created.json()["payload"] == payload
+
+    listed = client.get("/api/v1/saved-views?kind=expenses", headers=cashier)
+    assert listed.status_code == 200, listed.text
+    assert [row["id"] for row in listed.json()] == [view_id]
+    assert client.get("/api/v1/saved-views?kind=expenses", headers=other).json() == []
+
+    foreign_delete = client.delete(f"/api/v1/saved-views/{view_id}", headers=other)
+    assert foreign_delete.status_code == 404, foreign_delete.text
+
+    reports_denied = client.get("/api/v1/saved-views?kind=reports", headers=cashier)
+    assert reports_denied.status_code == 403, reports_denied.text
+
+    deleted = client.delete(f"/api/v1/saved-views/{view_id}", headers=cashier)
+    assert deleted.status_code == 204, deleted.text
+    assert client.get("/api/v1/saved-views?kind=expenses", headers=cashier).json() == []
