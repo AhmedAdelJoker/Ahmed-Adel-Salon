@@ -204,8 +204,16 @@
   "settlementDenominationsClear": "Clear denominations",
   "settlementDenominationsMismatch": "Denominations total doesn't match the counted cash",
   "settlementDenominationCount": "Count",
+  "expenseLines_zero": "{{count}} expense lines",
   "expenseLines_one": "{{count}} expense line",
+  "expenseLines_two": "{{count}} expense lines",
+  "expenseLines_few": "{{count}} expense lines",
+  "expenseLines_many": "{{count}} expense lines",
   "expenseLines_other": "{{count}} expense lines",
+  "pendingExpensesLine_zero": "{{count}} expense lines pending approval · {{total}}",
   "pendingExpensesLine_one": "{{count}} expense line pending approval · {{total}}",
+  "pendingExpensesLine_two": "{{count}} expense lines pending approval · {{total}}",
+  "pendingExpensesLine_few": "{{count}} expense lines pending approval · {{total}}",
+  "pendingExpensesLine_many": "{{count}} expense lines pending approval · {{total}}",
   "pendingExpensesLine_other": "{{count}} expense lines pending approval · {{total}}"
 }

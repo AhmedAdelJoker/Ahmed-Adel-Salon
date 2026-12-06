@@ -204,8 +204,16 @@
   "settlementDenominationsClear": "مسح الفئات",
   "settlementDenominationsMismatch": "إجمالي الفئات لا يطابق النقدية المحصاة",
   "settlementDenominationCount": "العدد",
+  "expenseLines_zero": "{{count}} بند مصروفي",
   "expenseLines_one": "{{count}} بند مصروفي",
+  "expenseLines_two": "{{count}} بند مصروفي",
+  "expenseLines_few": "{{count}} بند مصروفي",
+  "expenseLines_many": "{{count}} بند مصروفي",
   "expenseLines_other": "{{count}} بند مصروفي",
+  "pendingExpensesLine_zero": "{{count}} بند بانتظار الاعتماد · {{total}}",
   "pendingExpensesLine_one": "{{count}} بند بانتظار الاعتماد · {{total}}",
+  "pendingExpensesLine_two": "{{count}} بند بانتظار الاعتماد · {{total}}",
+  "pendingExpensesLine_few": "{{count}} بند بانتظار الاعتماد · {{total}}",
+  "pendingExpensesLine_many": "{{count}} بند بانتظار الاعتماد · {{total}}",
   "pendingExpensesLine_other": "{{count}} بند بانتظار الاعتماد · {{total}}"
 }

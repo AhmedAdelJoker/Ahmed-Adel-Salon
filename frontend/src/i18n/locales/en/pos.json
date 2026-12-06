@@ -141,6 +141,7 @@
     "over_limit": "Discount exceeds your allowance ({{label}}) — issuing will be rejected unless a manager approves.",
     "loyalty": "Loyalty discount",
     "tax": "Tax ({{rate}}%)",
+    "service_charge": "Service charge",
     "total": "Total",
     "cash_received": "Cash received",
     "change": "Change",

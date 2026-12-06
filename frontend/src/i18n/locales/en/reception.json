@@ -26,7 +26,11 @@
     "reassigned_success": "Expert changed successfully",
     "reassigned_failed": "Could not change the expert",
     "cancelled_success": "Appointment cancelled successfully",
-    "cancelled_failed": "Could not cancel the appointment"
+    "cancelled_failed": "Could not cancel the appointment",
+    "walkin_title": "Walk-in queue ({{count}})",
+    "queue_waiting": "Waiting for assignment",
+    "queue_called": "Called",
+    "queue_in_service": "In service"
   },
   "columns": {
     "waiting": {
@@ -61,6 +65,7 @@
     "action_ready_payment": "Confirm Ready for Payment",
     "status_collecting": "Collecting now",
     "action_reassign": "Change Service Barber",
+    "move_to": "Move to…",
     "waiting_minutes": "{{mins}}m ago",
     "waiting_hours": "{{h}}h {{m}}m ago",
     "waiting_hours_only": "{{h}}h ago",

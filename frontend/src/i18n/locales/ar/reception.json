@@ -26,7 +26,11 @@
     "reassigned_success": "تم تغيير الخبير بنجاح",
     "reassigned_failed": "فشل تغيير الخبير",
     "cancelled_success": "تم إلغاء الموعد بنجاح",
-    "cancelled_failed": "فشل إلغاء الموعد"
+    "cancelled_failed": "فشل إلغاء الموعد",
+    "walkin_title": "طابور الدخول المباشر ({{count}})",
+    "queue_waiting": "بانتظار التوجيه",
+    "queue_called": "تم النداء",
+    "queue_in_service": "قيد الخدمة"
   },
   "columns": {
     "waiting": {
@@ -61,6 +65,7 @@
     "action_ready_payment": "تأكيد جاهزية الدفع",
     "status_collecting": "قيد التحصيل الآن",
     "action_reassign": "تغيير خبير الخدمة",
+    "move_to": "نقل إلى…",
     "waiting_minutes": "منذ {{mins}} د",
     "waiting_hours": "منذ {{h}} س {{m}} د",
     "waiting_hours_only": "منذ {{h}} س",
