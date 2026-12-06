@@ -1,0 +1,1624 @@
+[
+  {
+    "route": "(vite-overlay)",
+    "viewport": "desktop",
+    "overlayText": "\n:host {\n  --monospace: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;\n  --red: #ff5555;\n  --yellow: #e2aa53;\n  --purple: #cfa4ff;\n  --blue: #a4c1ff;\n  --cyan: #2dd9da;\n  --dim: #c9c9c9;\n  direction: ltr;\n}\n.window {\n  font-family: sans-serif;\n  background-color: rgba(11, 21, 33, 0.85);\n  backdrop-filter: blur(1px);\n  color: white;\n  position: fixed;\n  bottom: 0px;\n  right: 0px;\n  z-index: 99998;\n  width: 100%;\n  height: 500px;\n  max-height: 90%;\n  box-shadow: rgb(0 0 0 / 30%) 0px 0px 20px;\n  border-top: 1px solid rgb(63, 78, 96);\n  transform-origin: center top;\n  visibility: visible;\n  transition: all 0.2s ease 0s;\n  opacity: 1;\n  pointer-events: all;\n  transform: translateY(0px) scale(1);\n}\n.window-collapsed {\n  transform: translateY(0px) scale(1);\n  visibility: hidden;\n  transition: all 0.2s ease 0s;\n  opacity: 0;\n  pointer-events: none;\n  transform: translateY(15px) scale(1.02);\n}\n.list-scroll {\n  height: 100%;\n  overflow-y: auto;\n  flex-grow: 1;\n}\nmain {\n  padding: 16px;\n  width: 100%;\n  box-sizing: border-box;\n}\n"
+  },
+  {
+    "route": "/pos",
+    "viewport": "desktop",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 5306,
+    "finalUrl": "/pos",
+    "title": "نقطة البيع | Salon Pro Pro",
+    "h1": [
+      "نقطة البيع"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 34,
+    "bodyTextLen": 1192,
+    "apiCalls": [
+      {
+        "path": "/api/v1/owner/dashboard-stats?period=week",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=4",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/pos?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/pos-shifts/current",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/ready-for-payment",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/pos?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/offers/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/pos-shifts/current",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/ready-for-payment",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/pos?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/offers/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/ready-for-payment",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/pos-shifts/current",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/offers/active?limit=1000",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/reception-board",
+    "viewport": "desktop",
+    "consoleErrors": [
+      "Warning: %s: `ref` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)%s [object Object] \n    at PopChild (http://localhost:5173/node_modules/.vite/deps/framer-motion.js?v=50bdcfc1:8862:21)\n    at PresenceChild (http://localhost"
+    ],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4976,
+    "finalUrl": "/reception-board",
+    "title": "لوحة الاستقبال | Salon Pro Pro",
+    "h1": [
+      "لوحة الاستقبال"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 13,
+    "bodyTextLen": 754,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reception/board",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/appointments",
+    "viewport": "desktop",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4649,
+    "finalUrl": "/appointments",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 39,
+    "bodyTextLen": 829,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/appointments?view=timeline",
+    "viewport": "desktop",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4954,
+    "finalUrl": "/appointments?view=timeline",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 32,
+    "bodyTextLen": 1133,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=custom&limit=1000&start_date=2026-12-06&end_date=2026-12-12",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/schedule",
+    "viewport": "desktop",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4662,
+    "finalUrl": "/appointments?view=timeline",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 32,
+    "bodyTextLen": 1132,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=custom&limit=1000&start_date=2026-12-06&end_date=2026-12-12",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/bookings",
+    "viewport": "desktop",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4978,
+    "finalUrl": "/appointments?view=list",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 39,
+    "bodyTextLen": 829,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/customers",
+    "viewport": "desktop",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4994,
+    "finalUrl": "/customers",
+    "title": "العملاء | Salon Pro Pro",
+    "h1": [
+      "العملاء"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 27,
+    "bodyTextLen": 663,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers/stats",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?limit=10&offset=0&segment=all",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers/stats",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?limit=10&offset=0&segment=all",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/invoices",
+    "viewport": "desktop",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4664,
+    "finalUrl": "/invoices?from=2026-11-07&to=2026-12-06&sort=created_at",
+    "title": "الفواتير | Salon Pro Pro",
+    "h1": [
+      "الفواتير"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 44,
+    "bodyTextLen": 835,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?skip=0&limit=20&from_date=2026-11-07&to_date=2026-12-06&sort=created_at&order=desc",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoice-adjustment-requests?status=pending&limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoice-adjustment-requests?status=pending&limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?skip=0&limit=20&from_date=2026-11-07&to_date=2026-12-06&sort=created_at&order=desc",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "(vite-overlay)",
+    "viewport": "mobile",
+    "overlayText": "\n:host {\n  --monospace: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;\n  --red: #ff5555;\n  --yellow: #e2aa53;\n  --purple: #cfa4ff;\n  --blue: #a4c1ff;\n  --cyan: #2dd9da;\n  --dim: #c9c9c9;\n  direction: ltr;\n}\n.window {\n  font-family: sans-serif;\n  background-color: rgba(11, 21, 33, 0.85);\n  backdrop-filter: blur(1px);\n  color: white;\n  position: fixed;\n  bottom: 0px;\n  right: 0px;\n  z-index: 99998;\n  width: 100%;\n  height: 500px;\n  max-height: 90%;\n  box-shadow: rgb(0 0 0 / 30%) 0px 0px 20px;\n  border-top: 1px solid rgb(63, 78, 96);\n  transform-origin: center top;\n  visibility: visible;\n  transition: all 0.2s ease 0s;\n  opacity: 1;\n  pointer-events: all;\n  transform: translateY(0px) scale(1);\n}\n.window-collapsed {\n  transform: translateY(0px) scale(1);\n  visibility: hidden;\n  transition: all 0.2s ease 0s;\n  opacity: 0;\n  pointer-events: none;\n  transform: translateY(15px) scale(1.02);\n}\n.list-scroll {\n  height: 100%;\n  overflow-y: auto;\n  flex-grow: 1;\n}\nmain {\n  padding: 16px;\n  width: 100%;\n  box-sizing: border-box;\n}\n"
+  },
+  {
+    "route": "/pos",
+    "viewport": "mobile",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 5188,
+    "finalUrl": "/pos",
+    "title": "نقطة البيع | Salon Pro Pro",
+    "h1": [
+      "نقطة البيع"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 34,
+    "bodyTextLen": 571,
+    "apiCalls": [
+      {
+        "path": "/api/v1/owner/dashboard-stats?period=week",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/operating-summary?days=14",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=4",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=4",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/pos?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/pos-shifts/current",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/ready-for-payment",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/pos?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/pos-shifts/current",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/ready-for-payment",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/offers/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/pos?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/pos-shifts/current",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/ready-for-payment",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/offers/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/offers/active?limit=1000",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/reception-board",
+    "viewport": "mobile",
+    "consoleErrors": [
+      "Warning: %s: `ref` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)%s [object Object] \n    at PopChild (http://localhost:5173/node_modules/.vite/deps/framer-motion.js?v=50bdcfc1:8862:21)\n    at PresenceChild (http://localhost"
+    ],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4988,
+    "finalUrl": "/reception-board",
+    "title": "لوحة الاستقبال | Salon Pro Pro",
+    "h1": [
+      "لوحة الاستقبال"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 13,
+    "bodyTextLen": 566,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reception/board",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/appointments",
+    "viewport": "mobile",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4751,
+    "finalUrl": "/appointments",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 39,
+    "bodyTextLen": 785,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/appointments?view=timeline",
+    "viewport": "mobile",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 5204,
+    "finalUrl": "/appointments?view=timeline",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 32,
+    "bodyTextLen": 1020,
+    "apiCalls": [
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=custom&limit=1000&start_date=2026-12-06&end_date=2026-12-12",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/schedule",
+    "viewport": "mobile",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4899,
+    "finalUrl": "/appointments?view=timeline",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 32,
+    "bodyTextLen": 1020,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=custom&limit=1000&start_date=2026-12-06&end_date=2026-12-12",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/bookings",
+    "viewport": "mobile",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4658,
+    "finalUrl": "/appointments?view=list",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 39,
+    "bodyTextLen": 785,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/customers",
+    "viewport": "mobile",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4980,
+    "finalUrl": "/customers",
+    "title": "العملاء | Salon Pro Pro",
+    "h1": [
+      "العملاء"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 27,
+    "bodyTextLen": 615,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers/stats",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?limit=10&offset=0&segment=all",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers/stats",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?limit=10&offset=0&segment=all",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/invoices",
+    "viewport": "mobile",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4711,
+    "finalUrl": "/invoices?from=2026-11-07&to=2026-12-06&sort=created_at",
+    "title": "الفواتير | Salon Pro Pro",
+    "h1": [
+      "الفواتير"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 44,
+    "bodyTextLen": 665,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoice-adjustment-requests?status=pending&limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?skip=0&limit=20&from_date=2026-11-07&to_date=2026-12-06&sort=created_at&order=desc",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoice-adjustment-requests?status=pending&limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?skip=0&limit=20&from_date=2026-11-07&to_date=2026-12-06&sort=created_at&order=desc",
+        "status": 200
+      }
+    ]
+  }
+]
