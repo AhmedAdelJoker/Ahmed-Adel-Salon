@@ -14,6 +14,7 @@ from app.models.expense import Expense
 from app.models.audit_log_core import AuditLog
 from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive, salon_timezone
 from app.core.locking import supports_row_lock
+from app.core.pos import normalize_payment_instrument
 
 
 def safe_json(value):
@@ -363,14 +364,15 @@ def create_cash_transaction(
     # Phase 1: one stored vocabulary (the DB CHECK enforces it) — every
     # writer funnels through here, so normalise case/space once instead
     # of trusting each caller ('WALLET' vs 'wallet' split the vault).
-    resolved_method = str(payment_method or "cash").strip().lower()
-    if resolved_method == "non_cash" or resolved_method not in {
-        "cash", "card", "wallet", "bank_transfer",
-    }:
+    if str(payment_method or "").strip().lower() == "non_cash":
         # 'non_cash' is a read-side aggregate (every non-cash vault), not
         # a vault of its own — booking into it would corrupt both the
         # cached balance and the per-method split.
         raise ValueError("طريقة دفع غير مدعومة لحركة خزنة جديدة")
+    try:
+        resolved_method = normalize_payment_instrument(payment_method).value
+    except ValueError:
+        raise ValueError("طريقة دفع غير مدعومة لحركة خزنة جديدة") from None
     vault = lock_cashbox_account(db, resolved_method)
     current_balance = Decimal(str(vault.balance or 0)).quantize(Decimal("0.01"))
     balance_after = current_balance + amount if direction == "in" else current_balance - amount

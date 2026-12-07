@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
 
 import api from "@/services/api";
+import { managerApprovalService } from "@/services/managerApprovalService";
 import { formatCurrency as formatCurrencyShared } from "@/lib/core/utils";
 import { salonDayKey } from "@/lib/format/salonTime";
 import { useTranslation } from "react-i18next";
@@ -484,16 +485,22 @@ export default function useFinancialRules() {
       setSaving(true);
       const sanitizedRules = sanitizeFinancialRules(rules);
       setRules(sanitizedRules);
+      // Exchange the second approver's credentials for a purpose-bound
+      // token first; the rules payload carries only the token.
+      let approvalToken: string | undefined;
+      if (approverUsername.trim()) {
+        const approval = await managerApprovalService.issue(
+          approverUsername,
+          approverPassword,
+          "financial_rules_update",
+        );
+        approvalToken = approval.approval_token;
+      }
       const savedResponse = await api.put("/financial-rules", {
         ...sanitizedRules,
         expectedVersion: rulesVersion,
         ...(changeReason.trim() ? { reason: changeReason.trim() } : {}),
-        ...(approverUsername.trim()
-          ? {
-              approverUsername: approverUsername.trim(),
-              approverPassword,
-            }
-          : {}),
+        ...(approvalToken ? { approvalToken } : {}),
       });
       setChangeReason("");
       setApproverUsername("");

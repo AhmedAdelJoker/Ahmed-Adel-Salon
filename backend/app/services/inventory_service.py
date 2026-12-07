@@ -27,6 +27,7 @@ from app.services.financial_policy import get_financial_policy
 # Source kinds recorded on InventoryLog.source_type.
 SOURCE_INVOICE = "invoice"
 SOURCE_SESSION = "session"
+SOURCE_INVOICE_VOID = "invoice_void"
 
 
 def add_stock(
@@ -251,6 +252,87 @@ def _deduct(
     )
 
 
+def _invoice_stock_movements(db: Session, invoice, items):
+    """Every stock component an invoice consumes, as (product, amount, note).
+
+    Shared by deduction (at sale) and restoration (at void) so the two can
+    never disagree about what a bundle/service/direct sale actually took
+    off the shelf — pack weights included.
+    """
+    from app.models.offer import Offer
+    from app.models.service import Service
+
+    movements: list[tuple[Product, Decimal, str]] = []
+
+    for item in items:
+        if item.offer_id:
+            offer = db.query(Offer).filter(Offer.id == item.offer_id).first()
+            if offer:
+                for offer_product in offer.offer_products:
+                    # `OfferProduct.quantity` counts packs (that is how the
+                    # bundles screen prices them: pack price x quantity), so
+                    # the stock movement must convert packs to base units via
+                    # the pack weight — exactly like a direct sale below.
+                    # Skipping the weight under-deducted every bundle by the
+                    # pack size.
+                    pack_weight = (
+                        Decimal(str(offer_product.product.weight or 1))
+                        if offer_product.product
+                        else Decimal("1")
+                    )
+                    if offer_product.product:
+                        movements.append(
+                            (
+                                offer_product.product,
+                                Decimal(str(offer_product.quantity or 0))
+                                * pack_weight
+                                * Decimal(str(item.quantity or 1)),
+                                f"عرض {offer.name} - فاتورة {invoice.invoice_no}",
+                            )
+                        )
+                for offer_service in offer.offer_services:
+                    service = offer_service.service
+                    if service and service.ingredients:
+                        for ingredient in service.ingredients:
+                            movements.append(
+                                (
+                                    ingredient.product,
+                                    Decimal(str(ingredient.amount_used))
+                                    * Decimal(str(item.quantity or 1)),
+                                    f"خدمة داخل العرض {offer.name} - فاتورة {invoice.invoice_no}",
+                                )
+                            )
+
+        # Direct product sale. `weight` is the pack size, so one unit of sale
+        # consumes `weight` units of stock.
+        if item.product_id:
+            product = db.query(Product).filter(Product.id == item.product_id).first()
+            if product:
+                movements.append(
+                    (
+                        product,
+                        Decimal(str(product.weight or 1)) * Decimal(str(item.quantity or 1)),
+                        f"بيع مباشر - فاتورة {invoice.invoice_no}",
+                    )
+                )
+
+        # Service ingredients consumed by performing the service.
+        if item.service_id:
+            service = db.query(Service).filter(Service.id == item.service_id).first()
+            if service and service.ingredients:
+                for ingredient in service.ingredients:
+                    movements.append(
+                        (
+                            ingredient.product,
+                            Decimal(str(ingredient.amount_used))
+                            * Decimal(str(item.quantity or 1)),
+                            f"استخدام في خدمة '{service.name}' - فاتورة {invoice.invoice_no}",
+                        )
+                    )
+
+    return movements
+
+
 def deduct_stock_for_invoice(
     db: Session, invoice_id: int, created_by_user_id: int | None = None
 ):
@@ -262,9 +344,6 @@ def deduct_stock_for_invoice(
     """
     from app.models.invoice import Invoice
     from app.models.invoice_item import InvoiceItem
-    from app.models.offer import Offer
-    from app.models.service import Service
-    from app.models.service_product import ServiceProduct  # noqa: F401  (relationship import)
 
     invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:
@@ -272,91 +351,66 @@ def deduct_stock_for_invoice(
 
     items = db.query(InvoiceItem).filter(InvoiceItem.invoice_id == invoice.id).all()
     allow_negative = bool(get_financial_policy(db).get("allowNegativeInventory", False))
-    source = (SOURCE_INVOICE, invoice.id)
 
-    for item in items:
-        if item.offer_id:
-            offer = db.query(Offer).filter(Offer.id == item.offer_id).first()
-            if offer:
-                for offer_product in offer.offer_products:
-                    # `OfferProduct.quantity` counts packs (that is how the
-                    # bundles screen prices them: pack price x quantity), so
-                    # the stock deduction must convert packs to base units via
-                    # the pack weight — exactly like a direct sale below.
-                    # Skipping the weight under-deducted every bundle by the
-                    # pack size.
-                    pack_weight = (
-                        Decimal(str(offer_product.product.weight or 1))
-                        if offer_product.product
-                        else Decimal("1")
-                    )
-                    _deduct(
-                        db,
-                        product=offer_product.product,
-                        amount=Decimal(str(offer_product.quantity or 0))
-                        * pack_weight
-                        * Decimal(str(item.quantity or 1)),
-                        note=f"عرض {offer.name} - فاتورة {invoice.invoice_no}",
-                        created_by_user_id=created_by_user_id,
-                        source_type=source[0],
-                        source_id=source[1],
-                        allow_negative=allow_negative,
-                    )
-                for offer_service in offer.offer_services:
-                    service = offer_service.service
-                    if service and service.ingredients:
-                        for ingredient in service.ingredients:
-                            _deduct(
-                                db,
-                                product=ingredient.product,
-                                amount=Decimal(str(ingredient.amount_used))
-                                * Decimal(str(item.quantity or 1)),
-                                note=(
-                                    f"خدمة داخل العرض {offer.name} - "
-                                    f"فاتورة {invoice.invoice_no}"
-                                ),
-                                created_by_user_id=created_by_user_id,
-                                source_type=source[0],
-                                source_id=source[1],
-                                allow_negative=allow_negative,
-                            )
+    for product, amount, note in _invoice_stock_movements(db, invoice, items):
+        _deduct(
+            db,
+            product=product,
+            amount=amount,
+            note=note,
+            created_by_user_id=created_by_user_id,
+            source_type=SOURCE_INVOICE,
+            source_id=invoice.id,
+            allow_negative=allow_negative,
+        )
 
-        # Direct product sale. `weight` is the pack size, so one unit of sale
-        # consumes `weight` units of stock.
-        if item.product_id:
-            product = db.query(Product).filter(Product.id == item.product_id).first()
-            if product:
-                _deduct(
-                    db,
-                    product=product,
-                    amount=Decimal(str(product.weight or 1))
-                    * Decimal(str(item.quantity or 1)),
-                    note=f"بيع مباشر - فاتورة {invoice.invoice_no}",
-                    created_by_user_id=created_by_user_id,
-                    source_type=source[0],
-                    source_id=source[1],
-                    allow_negative=allow_negative,
-                )
 
-        # Service ingredients consumed by performing the service.
-        if item.service_id:
-            service = db.query(Service).filter(Service.id == item.service_id).first()
-            if service and service.ingredients:
-                for ingredient in service.ingredients:
-                    _deduct(
-                        db,
-                        product=ingredient.product,
-                        amount=Decimal(str(ingredient.amount_used))
-                        * Decimal(str(item.quantity or 1)),
-                        note=(
-                            f"استخدام في خدمة '{service.name}' - "
-                            f"فاتورة {invoice.invoice_no}"
-                        ),
-                        created_by_user_id=created_by_user_id,
-                        source_type=source[0],
-                        source_id=source[1],
-                        allow_negative=allow_negative,
-                    )
+def restore_stock_for_invoice(
+    db: Session, invoice_id: int, created_by_user_id: int | None = None
+):
+    """Returns an invoice's consumed stock (the void counterpart).
+
+    Aggregates the same movements deduction took, per product, and adds
+    them back exactly once: a `SOURCE_INVOICE_VOID` log per product is the
+    guard, mirroring the deduction guard, so a repeated void approval can
+    never double-restock.
+    """
+    from app.models.invoice import Invoice
+    from app.models.invoice_item import InvoiceItem
+
+    invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+    if not invoice:
+        return
+
+    items = db.query(InvoiceItem).filter(InvoiceItem.invoice_id == invoice.id).all()
+    totals: dict[int, Decimal] = {}
+    products: dict[int, Product] = {}
+    for product, amount, _note in _invoice_stock_movements(db, invoice, items):
+        if product is None or amount <= 0:
+            continue
+        totals[product.id] = totals.get(product.id, Decimal("0")) + amount
+        products[product.id] = product
+
+    for product_id, amount in totals.items():
+        if _already_deducted(
+            db, source_type=SOURCE_INVOICE_VOID, source_id=invoice.id, product_id=product_id
+        ):
+            continue
+        locked = lock_one(db, Product, product_id) or products[product_id]
+        locked.quantity = Decimal(str(locked.quantity or 0)) + amount
+        db.add(locked)
+        db.add(
+            InventoryLog(
+                product_id=product_id,
+                change_amount=amount,
+                type="add",
+                note=f"استرجاع إلغاء فاتورة {invoice.invoice_no}",
+                created_by_user_id=created_by_user_id,
+                source_type=SOURCE_INVOICE_VOID,
+                source_id=invoice.id,
+            )
+        )
+    db.flush()
 
 
 def deduct_stock_for_session(

@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import require_any_staff, require_manage_catalog
@@ -189,6 +190,7 @@ def list_offers(
 @router.get("/active", response_model=list[OfferRead])
 def list_active_offers(
     response: Response,
+    q: str | None = Query(None, description="Search name/name_ar/name_en (POS server-side search)"),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=1000),
     db: Session = Depends(get_db),
@@ -203,6 +205,15 @@ def list_active_offers(
         .filter((Offer.end_date.is_(None)) | (Offer.end_date >= today))
         .order_by(Offer.id.desc())
     )
+    if q:
+        pattern = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                Offer.name.ilike(pattern),
+                Offer.name_ar.ilike(pattern),
+                Offer.name_en.ilike(pattern),
+            )
+        )
     response.headers["X-Total-Count"] = str(query.count())
     rows = (
         query

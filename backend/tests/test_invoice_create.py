@@ -303,6 +303,48 @@ def test_manual_invoice_appointment_customer_does_not_need_three_part_name(
     assert resp.json()["customer_name_snapshot"] == "Sara Ali"
 
 
+def test_manual_invoice_for_already_invoiced_appointment_is_409(
+    client, db_session
+):
+    """A second manual sale for one appointment is a structured 409.
+
+    The DB unique constraint is the backstop; the pre-check turns the
+    sequential double-tap into a clean error naming the existing invoice
+    instead of a constraint 500 after side effects.
+    """
+    make_user(db_session)
+    customer = _seed_customer(db_session, first_name="Sara", phone="01044445555")
+    service = _seed_service(db_session)
+    barber = _seed_barber(db_session)
+    appointment = Appointment(
+        customer_id=customer.customer_id,
+        barber_id=barber.id,
+        appointment_date=date.today(),
+        appointment_time=time(13, 0),
+        status="ready_for_payment",
+    )
+    db_session.add(appointment)
+    db_session.commit()
+    db_session.refresh(appointment)
+
+    payload = {
+        "customer_id": customer.customer_id,
+        "appointment_id": appointment.id,
+        "payment_method": "cash",
+        "items": [_item(service.id, barber.id)],
+    }
+    headers = auth_headers(client)
+    first = client.post("/api/v1/invoices/manual", json=payload, headers=headers)
+    assert first.status_code == 200, first.text
+
+    second = client.post("/api/v1/invoices/manual", json=payload, headers=headers)
+    assert second.status_code == 409, second.text
+    detail = second.json()["detail"]
+    assert detail["code"] == "APPOINTMENT_ALREADY_INVOICED"
+    assert detail["invoice_no"] == first.json()["invoice_no"]
+    assert detail["invoice_id"] == first.json()["id"]
+
+
 def test_create_invoice_deducts_product_stock(client, db_session):
     make_user(db_session)
     customer = _seed_customer(db_session, phone="01005556666")

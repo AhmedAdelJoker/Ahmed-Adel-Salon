@@ -11,6 +11,10 @@ from app.models.business_settings import BusinessSettings
 from app.models.financial_rule_version import FinancialRuleVersion
 from app.models.user import User
 from app.services.activity_service import log_activity
+from app.services.manager_approval_service import (
+    PURPOSE_FINANCIAL_RULES_UPDATE,
+    consume_manager_approval,
+)
 from app.services.financial_policy import (
     get_financial_policy,
     is_rule_method_enabled,
@@ -68,10 +72,11 @@ class FinancialRulesPayload(BaseModel):
     require_second_approver_for_sensitive_rules: bool = False
     service_charge_rate: float = Field(default=0, ge=0, le=100)
     service_charge_taxable: bool = False
-    # Second-approver credentials for sensitive changes (maker–checker).
-    # Never stored, never echoed back.
-    approver_username: str | None = Field(default=None, max_length=100)
-    approver_password: str | None = Field(default=None, max_length=200)
+    # Second-approver token for sensitive changes (maker–checker), minted
+    # by POST /auth/manager-approval with purpose
+    # "financial_rules_update" by a DIFFERENT owner/admin. Never stored,
+    # never echoed back.
+    approval_token: str | None = Field(default=None, max_length=2048)
     version: int = Field(default=1, ge=1)
     expected_version: int | None = Field(default=None, ge=1)
     # Optional change reason, stored on the version-history row (never in
@@ -124,7 +129,7 @@ def _sync_policy_to_engine(db: Session, rules: dict) -> None:
     db.add(settings)
 
 
-@router.get("", response_model=FinancialRulesPayload, response_model_exclude={"expected_version", "approver_username", "approver_password"})
+@router.get("", response_model=FinancialRulesPayload, response_model_exclude={"expected_version", "approval_token"})
 def read_financial_rules(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner),
@@ -136,7 +141,7 @@ def read_financial_rules(
     return policy
 
 
-@router.put("", response_model=FinancialRulesPayload, response_model_exclude={"expected_version", "approver_username", "approver_password"})
+@router.put("", response_model=FinancialRulesPayload, response_model_exclude={"expected_version", "approval_token"})
 def update_financial_rules(
     payload: FinancialRulesPayload,
     db: Session = Depends(get_db),
@@ -158,7 +163,7 @@ def update_financial_rules(
     # payment-method switches merge the same way.
     incoming = payload.model_dump(
         by_alias=True,
-        exclude={"version", "expected_version", "reason", "approver_username", "approver_password"},
+        exclude={"version", "expected_version", "reason", "approval_token"},
         exclude_unset=True,
     )
     merged = dict(previous)
@@ -180,24 +185,22 @@ def update_financial_rules(
         != (previous.get("enabledPaymentMethods") or {})
     )
     if merged.get("requireSecondApproverForSensitiveRules") and sensitive_changed:
-        from app.core.security import verify_password
-
-        approver = None
-        if payload.approver_username and payload.approver_password:
-            approver = (
-                db.query(User)
-                .filter(
-                    User.username == str(payload.approver_username).strip(),
-                    User.role.in_(["owner", "admin"]),
-                    User.is_active.is_(True),
-                )
-                .first()
+        try:
+            approver = consume_manager_approval(
+                db,
+                payload.approval_token,
+                purpose=PURPOSE_FINANCIAL_RULES_UPDATE,
+                requester_id=int(current_user.id),
             )
-        if (
-            approver is None
-            or approver.id == current_user.id
-            or not verify_password(payload.approver_password or "", approver.hashed_password)
-        ):
+        except HTTPException as exc:
+            if exc.status_code == 403:
+                raise HTTPException(
+                    status_code=403, detail="SECOND_APPROVER_REQUIRED"
+                ) from exc
+            raise
+        # Maker–checker is meaningless if the maker co-signs their own
+        # change: a different owner/admin must hold the token.
+        if approver.id == current_user.id:
             raise HTTPException(status_code=403, detail="SECOND_APPROVER_REQUIRED")
 
     updated = save_financial_policy(db, merged)
@@ -328,7 +331,7 @@ def preview_financial_rules(
     if payload.policy is not None:
         incoming = payload.policy.model_dump(
             by_alias=True,
-            exclude={"version", "expected_version", "reason", "approver_username", "approver_password"},
+            exclude={"version", "expected_version", "reason", "approval_token"},
             exclude_unset=True,
         )
         for key, value in incoming.items():

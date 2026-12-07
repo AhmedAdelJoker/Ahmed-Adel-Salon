@@ -37,6 +37,8 @@ from app.core.totp_crypto import (
 )
 from app.models.user import User
 from app.models.user_session import UserSession
+from app.schemas.auth import ManagerApprovalRequest, ManagerApprovalResponse
+from app.services.manager_approval_service import issue_manager_approval
 
 from app.api.deps_auth import (
     get_current_active_user,
@@ -150,6 +152,29 @@ def get_me(current_user: User = Depends(get_current_active_user)):
         "barber_id": current_user.employee_id,
         "permissions": current_user.permissions,
     }
+
+
+@router.post("/manager-approval", response_model=ManagerApprovalResponse)
+def create_manager_approval(
+    request: Request,
+    payload: ManagerApprovalRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Exchange manager credentials for a single-purpose approval token.
+
+    The till sends the returned token (never the password) with the invoice
+    or shift close it authorises. Verification attempts are rate-limited per
+    approver + client IP inside the service.
+    """
+    return issue_manager_approval(
+        db,
+        request=request,
+        current_user=current_user,
+        username=payload.username,
+        password=payload.password,
+        purpose=payload.purpose,
+    )
 
 
 class ChangePasswordPayload(BaseModel):

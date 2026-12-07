@@ -22,7 +22,7 @@ from app.models.customer import Customer
 from app.models.expense import Expense
 from app.models.invoice import Invoice
 from app.models.pos_shift import PosShift
-from tests.helpers import auth_headers, make_user
+from tests.helpers import auth_headers, make_user, manager_approval_token
 
 
 @pytest.fixture(autouse=True)
@@ -201,7 +201,7 @@ def test_close_beyond_limit_requires_note(client, db_session):
     resp = _close(client, shift.id, countedCash=310)
 
     assert resp.status_code == 400, resp.text
-    assert "ملاحظة" in resp.json()["detail"]
+    assert resp.json()["detail"]["code"] == "SHIFT_DISCREPANCY_NOTE_REQUIRED"
 
 
 def test_close_beyond_limit_cashier_requires_manager_credentials(
@@ -215,31 +215,36 @@ def test_close_beyond_limit_cashier_requires_manager_credentials(
     _seed_invoice(db_session, user, customer, 100, tag="gate")
     _set_discrepancy_limit(db_session, 10)
 
-    # Wrong approver credentials are refused and the shift stays open.
+    cashier_headers = auth_headers(client, username="cashier_policy")
+
+    # A close over the limit with no manager token is refused and the
+    # shift stays open.
     denied = client.post(
         f"/api/v1/pos-shifts/{shift.id}/close",
         json={
             "countedCash": 310,
             "closing_note": "عقل كاشير",
-            "approver_username": "manager_policy",
-            "approver_password": "WrongPass1",
+            "approval_token": "not-a-real-token",
         },
-        headers=auth_headers(client, username="cashier_policy"),
+        headers=cashier_headers,
     )
     assert denied.status_code == 403, denied.text
+    assert denied.json()["detail"]["code"] == "MANAGER_APPROVAL_REQUIRED"
     db_session.refresh(shift)
     assert shift.status == "open"
 
-    # Correct manager credentials unlock the close.
+    # A purpose-bound token unlocks the close.
+    approval_token = manager_approval_token(
+        client, cashier_headers, purpose="shift_close"
+    )
     resp = client.post(
         f"/api/v1/pos-shifts/{shift.id}/close",
         json={
             "countedCash": 310,
             "closing_note": "عقل كاشير مؤكد",
-            "approver_username": "manager_policy",
-            "approver_password": "Manager123",
+            "approval_token": approval_token,
         },
-        headers=auth_headers(client, username="cashier_policy"),
+        headers=cashier_headers,
     )
     assert resp.status_code == 200, resp.text
     db_session.refresh(shift)

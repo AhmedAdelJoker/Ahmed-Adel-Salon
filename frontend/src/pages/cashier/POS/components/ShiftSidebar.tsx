@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePOS, usePOSQueue } from "@/pages/cashier/POS/POSContext";
 import { useSalon } from "@/context/SalonContext";
@@ -20,7 +20,10 @@ import {
 import { formatCurrency, cn } from "@/lib/core/utils";
 import { parseBackendStamp } from "@/lib/format/date";
 import { posShiftService } from "@/services/posShiftService";
+import { managerApprovalService } from "@/services/managerApprovalService";
 import { isOpenShiftStatus } from "@/features/pos/utils";
+import { useShiftStats } from "@/features/pos/hooks/useShiftStats";
+import { printShiftReport as printShiftReportUtil } from "@/features/pos/shiftReport";
 import { toast } from "react-hot-toast";
 import {
   Dialog,
@@ -30,7 +33,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { printReceiptNative } from "@/lib/print/thermal";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -66,6 +68,7 @@ const ShiftSidebar = () => {
   const [closingNote, setClosingNote] = useState("");
   const [approverName, setApproverName] = useState("");
   const [approverPassword, setApproverPassword] = useState("");
+  const [approvalToken, setApprovalToken] = useState("");
   const [needsApproval, setNeedsApproval] = useState(false);
   // Shift history (own closed shifts; supervisory roles see everyone's).
   const [showHistory, setShowHistory] = useState(false);
@@ -73,90 +76,20 @@ const ShiftSidebar = () => {
   const [historyLoading, setHistoryLoading] = useState(false);
   const manualCloseRef = React.useRef(false);
 
-  // Live money-grade stats for the open shift. `currentShift.total_sales` and
-  // `invoice_count` are only populated on close, so the sidebar must use this
-  // endpoint to show anything useful while the shift is still running.
-  const [liveStats, setLiveStats] = useState<Record<string, number> | null>(null);
-
-  const fetchStats = useCallback(async () => {
-    if (!isOpenShiftStatus(currentShift)) {
-      setLiveStats(null);
-      return;
-    }
-    try {
-      const stats = (await posShiftService.currentStats()) as unknown as
-        | Record<string, number>
-        | null;
-      setLiveStats(stats);
-    } catch {
-      // Never block the POS over a stats refresh — the tiles keep the last
-      // known figures and the close dialog falls back to local arithmetic.
-    }
-  }, [currentShift]);
-
-  // Auto-refresh shift status + live stats from server every 1 minute to catch
-  // auto-closures and keep the money tiles current.
-  React.useEffect(() => {
-    const timer = setInterval(() => {
-      fetchShift();
-      fetchStats();
-    }, 60000);
-    return () => clearInterval(timer);
-  }, [fetchShift, fetchStats]);
-
-  React.useEffect(() => {
-    fetchStats();
-  }, [fetchStats]);
+  // Live money-grade stats + lifecycle toasts (polling, auto-close warning).
+  const { liveStats, fetchStats } = useShiftStats({
+    currentShift,
+    fetchShift,
+    manualCloseRef,
+  });
 
   // Refresh once when the close dialog opens so the cashier counts against a
   // figure that includes invoices issued in the last minute.
   React.useEffect(() => {
-    if (showCloseShift) fetchStats();
+    if (showCloseShift) void fetchStats();
   }, [showCloseShift, fetchStats]);
 
   const hasOpenShift = isOpenShiftStatus(currentShift);
-
-  // The scheduler closes forgotten shifts server-side; a manual close is
-  // flagged so the transition open→closed only announces itself when it
-  // happened behind the cashier's back.
-  const wasOpenRef = React.useRef<boolean | null>(null);
-  React.useEffect(() => {
-    if (wasOpenRef.current === true && !hasOpenShift && !manualCloseRef.current) {
-      toast.success(t("shift_sidebar.toasts.auto_closed"));
-    }
-    wasOpenRef.current = hasOpenShift;
-  }, [hasOpenShift, t]);
-
-  // financial_rules.shiftCloseWarningMinutes arrives pre-computed from
-  // /pos-shifts/current/stats as closing_in_minutes; the server is the single
-  // source of truth since financial-rules is owner-only. Fires once per shift
-  // so the 60s polling never spams.
-  const warnedShiftRef = React.useRef<string | null>(null);
-  React.useEffect(() => {
-    const closingIn = liveStats?.closing_in_minutes;
-    const warnBefore = liveStats?.warning_minutes;
-    const shiftId =
-      currentShift && (currentShift as Record<string, unknown>).id != null
-        ? String((currentShift as Record<string, unknown>).id)
-        : null;
-    if (
-      shiftId &&
-      hasOpenShift &&
-      closingIn != null &&
-      warnBefore != null &&
-      Number(warnBefore) > 0 &&
-      Number(closingIn) <= Number(warnBefore)
-    ) {
-      if (warnedShiftRef.current !== shiftId) {
-        warnedShiftRef.current = shiftId;
-        const mins = Math.max(1, Math.round(Number(closingIn)));
-        toast(t("shift_sidebar.toasts.auto_close_warning", { mins }), {
-          icon: "⏰",
-          duration: 8000,
-        });
-      }
-    }
-  }, [liveStats, hasOpenShift, currentShift, t]);
 
   const handleOpenShift = async () => {
     if (!isShopOpen) {
@@ -192,12 +125,29 @@ const ShiftSidebar = () => {
     try {
       setIsClosingShift(true);
       manualCloseRef.current = true;
+      // Exchange the co-signer's credentials for a purpose-bound token
+      // first; the close payload carries only the token.
+      let approvalTokenValue = approvalToken;
+      if (showCoSignature && !approvalTokenValue) {
+        try {
+          const approval = await managerApprovalService.issue(
+            approverName,
+            approverPassword,
+            "shift_close",
+          );
+          approvalTokenValue = approval.approval_token;
+          setApprovalToken(approvalTokenValue);
+          setApproverPassword("");
+        } catch {
+          toast.error(t("approval.issue_failed"));
+          return;
+        }
+      }
       const shiftId = currentShift?.id || currentShift?.shift_id;
       const response = await posShiftService.close(shiftId, {
         closingCash,
         closing_note: closingNote,
-        approver_username: approverName,
-        approver_password: approverPassword,
+        approval_token: approvalTokenValue || null,
       });
 
       const closedData = (response as any)?.data || response;
@@ -245,6 +195,7 @@ const ShiftSidebar = () => {
     setClosingNote("");
     setApproverName("");
     setApproverPassword("");
+    setApprovalToken("");
     setNeedsApproval(false);
     setShowCloseShift(true);
     fetchStats();
@@ -311,160 +262,8 @@ const ShiftSidebar = () => {
   const showCoSignature =
     needsManagerCoSignature && (needsApproval || overDiscrepancyLimit);
 
-  const printShiftReport = async (data) => {
-    const shift = data.shift || data;
-    const stats = data.stats || {};
-
-    const receiptData = {
-      invoiceId: `shift-${shift.id}`,
-      invoiceNo: `SHIFT-${shift.id}`,
-      customerName: t("shift_sidebar.report.cashier_line", {
-        name: stats.cashier_name || "—",
-      }),
-      createdAt: new Date().toLocaleString(locale),
-      paymentMethod: "cash",
-      items: [
-        {
-          name: t("shift_sidebar.report.opening_balance"),
-          qty: 1,
-          price: Number(shift.opening_cash || 0),
-          barber: "",
-        },
-        {
-          name: t("shift_sidebar.report.cash_sales"),
-          qty: 1,
-          price: Number(stats.cash_sales || 0),
-          barber: "",
-        },
-        {
-          name: t("shift_sidebar.report.card_sales"),
-          qty: 1,
-          price: Number(stats.card_sales || 0),
-          barber: "",
-        },
-        {
-          name: t("shift_sidebar.report.split_sales"),
-          qty: 1,
-          price: Number(stats.split_sales || 0),
-          barber: "",
-        },
-        {
-          name: t("shift_sidebar.report.discounts_total"),
-          qty: 1,
-          price: Number(shift.discount_total || 0),
-          barber: "",
-        },
-        {
-          name: t("shift_sidebar.report.expenses_total"),
-          qty: 1,
-          price: Number(stats.total_expenses || 0),
-          barber: "",
-        },
-      ],
-      subtotal: Number(shift.total_sales || 0),
-      discount: Number(shift.discount_total || 0),
-      total: Number(shift.expected_closing_cash || 0),
-      // Shop identity comes from the owner's business settings (same source
-      // the invoice PDF uses), not a hardcoded brand string.
-      shopName: `${String(businessSettings?.salon_name || t("receipt.default_shop")).trim()} - ${t("shift_sidebar.report.title")}`,
-      shopPhone: businessSettings?.shop_phone || "",
-      shopAddress: businessSettings?.shop_address || "",
-      footer: t("shift_sidebar.report.footer", {
-        year: new Date().getFullYear(),
-      }),
-      qrDataUrl: "",
-      widthMm: 80,
-    };
-
-    try {
-       
-      await printReceiptNative(receiptData as any);
-      toast.success(t("shift_sidebar.toasts.report_sent"));
-    } catch (error) {
-      console.error("Shift report print error:", error);
-      toast.error(t("shift_sidebar.toasts.report_print_failed"));
-      // Fallback to browser print. The document is generated in the active UI
-      // language rather than a hardcoded Arabic page.
-      const lang = locale.split("-")[0];
-      const reportHtml = `
-        <html lang="${lang}">
-          <head>
-            <meta charset="UTF-8">
-            <style>
-              /* No @import from fonts.googleapis.com: the fallback print window
-                 must work offline, and Cairo may not even be installed locally —
-                 the Arabic-capable system font stack renders it either way. */
-              body { font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif; padding: 30px; color: #1f2937; background: #fff; line-height: 1.5; }
-              .header { text-align: center; border-bottom: 3px solid #D4AF37; padding-bottom: 15px; margin-bottom: 25px; }
-              .header h1 { margin: 0; font-size: 26px; font-weight: 900; color: #111827; }
-              .header-meta { font-size: 14px; color: #4b5563; margin-top: 8px; font-weight: 700; }
-              
-              .section-title { font-size: 12px; font-weight: 900; color: #D4AF37; text-transform: uppercase; margin: 30px 0 15px; border-bottom: 1px solid #f3f4f6; padding-bottom: 5px; }
-              
-              .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
-              .item { padding: 15px; border: 1px solid #e5e7eb; border-radius: 16px; background: #f9fafb; }
-              .label { font-size: 11px; color: #6b7280; font-weight: 900; margin-bottom: 4px; }
-              .value { font-size: 18px; font-weight: 900; color: #111827; }
-              
-              .stats-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-              .stats-table td { padding: 12px; border-bottom: 1px solid #f3f4f6; font-size: 14px; font-weight: 700; }
-              .stats-table td:last-child { text-align: left; font-weight: 900; }
-              
-              .footer { text-align: center; margin-top: 50px; font-size: 11px; color: #9ca3af; border-top: 1px dashed #e5e7eb; padding-top: 20px; }
-              @media print { body { padding: 0; } }
-            </style>
-          </head>
-          <body>
-            <div class="header">
-              <h1>${t("shift_sidebar.report.close_title")}</h1>
-              <div class="header-meta">${t("shift_sidebar.report.staff_line", { name: stats.cashier_name || "—" })}</div>
-              <div class="header-meta">${t("shift_sidebar.report.shift_no_line", { id: shift.id, date: new Date().toLocaleString(locale) })}</div>
-            </div>
-
-            <div class="section-title">${t("shift_sidebar.report.cash_summary_title")}</div>
-            <div class="grid">
-              <div class="item">
-                <div class="label">${t("shift_sidebar.report.opening_balance")}</div>
-                <div class="value">${formatCurrency(shift.opening_cash || 0)}</div>
-              </div>
-              <div class="item">
-                <div class="label">${t("shift_sidebar.report.cash_sales")}</div>
-                <div class="value" style="color: #059669">${formatCurrency(stats.cash_sales || 0)}</div>
-              </div>
-              <div class="item" style="grid-column: span 2; background: #f3f4f6; border: 2px solid #D4AF37;">
-                <div class="label">${t("shift_sidebar.report.expected_drawer")}</div>
-                <div class="value" style="font-size: 24px;">${formatCurrency(shift.expected_closing_cash || 0)}</div>
-              </div>
-              <div class="item" style="grid-column: span 2; background: #fff; border: 2px solid #111827;">
-                <div class="label">${t("shift_sidebar.report.counted_drawer")}</div>
-                <div class="value" style="font-size: 24px;">${formatCurrency(shift.actual_closing_cash || 0)}</div>
-              </div>
-            </div>
-
-            <div class="section-title">${t("shift_sidebar.report.operations_title")}</div>
-            <table class="stats-table">
-              <tr><td>${t("shift_sidebar.report.all_sales")}</td><td>${formatCurrency(shift.total_sales || 0)}</td></tr>
-              <tr><td>${t("shift_sidebar.report.card_sales")}</td><td>${formatCurrency(stats.card_sales || 0)}</td></tr>
-              <tr><td>${t("shift_sidebar.report.split_sales")}</td><td>${formatCurrency(stats.split_sales || 0)}</td></tr>
-              <tr><td>${t("shift_sidebar.report.discounts_total")}</td><td style="color: #dc2626">${formatCurrency(shift.discount_total || 0)}</td></tr>
-              <tr><td>${t("shift_sidebar.report.services_count")}</td><td>${stats.service_count || 0}</td></tr>
-              <tr><td>${t("shift_sidebar.report.products_count")}</td><td>${stats.product_count || 0}</td></tr>
-              <tr><td>${t("shift_sidebar.report.expenses_during_shift")}</td><td style="color: #dc2626">${formatCurrency(stats.total_expenses || 0)}</td></tr>
-            </table>
-
-            <div class="footer">
-              ${t("shift_sidebar.report.footer", { year: new Date().getFullYear() })}
-              <br/>${t("shift_sidebar.report.auto_generated", { name: stats.cashier_name || t("shift_sidebar.report.system_fallback") })}
-            </div>
-            <script>window.onload = () => { window.focus(); setTimeout(() => { window.print(); window.close(); }, 500); };</script>
-          </body>
-        </html>
-      `;
-      const win = window.open("", "_blank", "width=800,height=600");
-      win!.document.write(reportHtml);
-      win!.document.close();
-    }
-  };
+  const printShiftReport = (data: Record<string, any>) =>
+    printShiftReportUtil(data, { t, locale, businessSettings });
 
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
@@ -473,20 +272,20 @@ const ShiftSidebar = () => {
           near-opaque background is a visual no-op but a constant per-frame
           compositor cost on integrated GPUs. */}
       <Card className="p-4 sm:p-5 rounded-2xl border border-line/50 bg-raised shadow-sm relative overflow-hidden group shrink-0">
-        <div className="absolute top-0 right-0 w-24 h-24 bg-accent/5 rounded-full blur-2xl -mr-12 -mt-12 group-hover:bg-accent/10 transition-all duration-700" />
+        <div className="absolute top-0 start-0 w-24 h-24 bg-accent/5 rounded-full blur-2xl -ms-12 -mt-12 group-hover:bg-accent/10 transition-all duration-700" />
 
         <div className="flex items-center justify-between mb-3 sm:mb-4 relative z-10">
           <div className="flex items-center gap-2">
             <div className="p-1.5 sm:p-2 rounded-lg bg-accent/10 text-accent border border-accent/10">
               <Activity size={14} className="sm:size-4" />
             </div>
-            <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-sm sm:text-base font-black text-content tracking-tight">
               {t("shift_sidebar.title")}
             </h2>
           </div>
           <Badge
             className={cn(
-              "rounded-lg px-2 sm:px-2.5 py-0.5 font-black text-[10px] sm:text-[10px] border-none",
+              "rounded-lg px-2 sm:px-2.5 py-0.5 font-black text-label-sm sm:text-label-sm border-none",
               hasOpenShift
                 ? "bg-success text-white shadow-sm shadow-success/10"
                 : "bg-warning text-white shadow-sm shadow-warning/10",
@@ -498,7 +297,7 @@ const ShiftSidebar = () => {
 
         {hasOpenShift && (
           <div className="mb-3 sm:mb-4 p-2 sm:p-2.5 rounded-xl bg-sunken/50 border border-line/50 relative z-10">
-            <div className="flex items-center gap-1.5 text-[10px] sm:text-[10px] font-black text-content-secondary mb-0.5 pe-1">
+            <div className="flex items-center gap-1.5 text-label-sm sm:text-label-sm font-black text-content-secondary mb-0.5 pe-1">
               <User size={10} className="text-accent" /> {t("shift_sidebar.responsible")}
             </div>
             <div className="text-[11px] sm:text-xs font-black text-content truncate">
@@ -517,7 +316,7 @@ const ShiftSidebar = () => {
                   size={14}
                   className="text-warning shrink-0 mt-0.5"
                 />
-                <p className="text-[10px] font-bold text-warning leading-tight">
+                <p className="text-label-sm font-bold text-warning leading-tight">
                   {t("shift_sidebar.outside_hours_notice")}
                 </p>
               </div>
@@ -525,7 +324,7 @@ const ShiftSidebar = () => {
             <div className="space-y-1.5 sm:space-y-2">
               <label
                 htmlFor="opening-cash"
-                className="text-[9px] sm:text-[10px] font-black uppercase text-slate-400 tracking-widest me-1"
+                className="text-[11px] font-black uppercase tracking-wide text-content-secondary me-1"
               >
                 {t("shift_sidebar.opening_cash_label")}
               </label>
@@ -536,17 +335,17 @@ const ShiftSidebar = () => {
                   value={openingCash}
                   onChange={(e) => setOpeningCash(e.target.value)}
                   disabled={!isShopOpen}
-                  className="h-10 sm:h-12 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/5 font-black text-base sm:text-lg px-3 focus:border-accent/40 transition-all shadow-sm disabled:opacity-50 touch-target"
+                  className="h-10 sm:h-12 rounded-xl bg-raised border border-line/60 font-black text-base sm:text-lg px-3 focus:border-accent/40 transition-all shadow-sm disabled:opacity-50 touch-target"
                 />
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[9px] sm:text-[10px] font-black text-slate-300">{currencyLabel()}</span>
+                <span className="absolute start-3 top-1/2 -translate-y-1/2 text-[11px] font-black text-content-secondary">{currencyLabel()}</span>
               </div>
             </div>
             <Button
               className={cn(
                 "w-full h-10 sm:h-11 rounded-xl font-black text-xs sm:text-sm shadow-md transition-all flex gap-2",
                 isShopOpen
-                  ? "bg-slate-900 dark:bg-accent text-white hover:scale-[1.02] active:scale-95"
-                  : "bg-slate-100 text-slate-400 cursor-not-allowed shadow-none",
+                  ? "bg-accent text-primary-foreground hover:bg-accent-strong hover:scale-[1.02] active:scale-95"
+                  : "bg-sunken text-content-secondary cursor-not-allowed shadow-none",
               )}
               onClick={handleOpenShift}
               disabled={!isShopOpen || isOpeningShift}
@@ -561,11 +360,11 @@ const ShiftSidebar = () => {
             <div className="flex justify-between items-center p-2 sm:p-3 rounded-xl bg-success-bg border border-success-line">
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <Clock size={14} className="text-success sm:size-4" />
-                <span className="text-[10px] sm:text-[10px] font-black text-success">
+                <span className="text-label-sm sm:text-label-sm font-black text-success">
                   {t("shift_sidebar.started")}
                 </span>
               </div>
-              <span className="text-[11px] sm:text-xs font-black text-slate-700 dark:text-white tabular-nums">
+              <span className="text-[11px] sm:text-xs font-black text-content tabular-nums">
                 {(() => {
                   const openedAt = currentShift!.opened_at;
                   if (!openedAt) return "--:--";
@@ -584,7 +383,7 @@ const ShiftSidebar = () => {
             </div>
             <Button
               variant="outline"
-              className="w-full h-9 sm:h-10 border-danger-line text-danger hover:bg-danger hover:text-white rounded-xl font-black text-[10px] sm:text-xs transition-all flex gap-2"
+              className="w-full h-9 sm:h-10 border-danger-line text-danger hover:bg-danger hover:text-white rounded-xl font-black text-label-sm sm:text-xs transition-all flex gap-2"
               onClick={() => openCloseDialog()}
             >
               <LogOut size={14} className="sm:size-4" />
@@ -595,7 +394,7 @@ const ShiftSidebar = () => {
 
         <Button
           variant="ghost"
-          className="w-full h-8 rounded-lg font-black text-[10px] sm:text-[10px] text-content-secondary hover:text-accent hover:bg-accent/5 flex gap-1.5 relative z-10"
+          className="w-full h-8 rounded-lg font-black text-label-sm sm:text-label-sm text-content-secondary hover:text-accent hover:bg-accent/5 flex gap-1.5 relative z-10"
           onClick={openHistory}
         >
           <Printer size={12} />
@@ -610,9 +409,9 @@ const ShiftSidebar = () => {
             label: t("shift_sidebar.tiles.ready_sessions"),
             value: readyAppointments.length,
             icon: Clock,
-            bgClass: "bg-indigo-500/5",
-            textClass: "text-indigo-600 dark:text-indigo-400",
-            iconBg: "bg-indigo-500 text-white",
+            bgClass: "bg-accent/10",
+            textClass: "text-accent",
+            iconBg: "bg-accent text-primary-foreground",
           },
           {
             label: t("shift_sidebar.tiles.shift_sales"),
@@ -626,9 +425,9 @@ const ShiftSidebar = () => {
             label: t("shift_sidebar.tiles.invoice_count"),
             value: liveStats?.invoice_count || 0,
             icon: FileText,
-            bgClass: "bg-sky-500/5",
-            textClass: "text-sky-600 dark:text-sky-400",
-            iconBg: "bg-sky-500 text-white",
+            bgClass: "bg-info-bg",
+            textClass: "text-info",
+            iconBg: "bg-info text-white",
           },
           {
             label: t("shift_sidebar.tiles.vault_linked"),
@@ -642,27 +441,27 @@ const ShiftSidebar = () => {
             label: t("shift_sidebar.tiles.vault_total"),
             value: formatCurrency(valutBalance || drawerBalance),
             icon: Wallet,
-            bgClass: "bg-slate-500/5",
-            textClass: "text-slate-800 dark:text-slate-200",
-            iconBg: "bg-slate-900 text-white",
+            bgClass: "bg-sunken",
+            textClass: "text-content",
+            iconBg: "bg-content text-canvas",
           },
         ].map((tile, i) => (
           <Card
             key={i}
             className={cn(
-              "p-3 sm:p-4 rounded-2xl border border-line/40 bg-white dark:bg-white/5 shadow-sm flex items-center justify-between group hover:shadow-md transition-all duration-300 cursor-default overflow-hidden relative",
+              "p-3 sm:p-4 rounded-2xl border border-line/40 bg-raised shadow-sm flex items-center justify-between group hover:shadow-md transition-all duration-300 cursor-default overflow-hidden relative",
               i === 1 && "col-span-2 lg:col-span-1",
             )}
           >
             <div
               className={cn(
-                "absolute top-0 right-0 w-12 h-12 sm:w-16 sm:h-16 rounded-full blur-xl -mr-6 sm:-mr-8 -mt-6 sm:-mt-8 transition-all duration-700 group-hover:scale-150",
+                "absolute top-0 start-0 w-12 h-12 sm:w-16 sm:h-16 rounded-full blur-xl -ms-6 sm:-ms-8 -mt-6 sm:-mt-8 transition-all duration-700 group-hover:scale-150",
                 tile.bgClass,
               )}
             />
 
             <div className="relative z-10 min-w-0">
-              <p className="text-[9px] sm:text-[10px] font-black text-slate-400 mb-0.5 pe-1 truncate">
+              <p className="text-[11px] font-black text-content-secondary mb-0.5 pe-1 truncate">
                 {tile.label}
               </p>
               <p
@@ -721,15 +520,15 @@ const ShiftSidebar = () => {
                     value={closingCash}
                     onChange={(e) => setClosingCash(e.target.value)}
                     placeholder="0.00"
-                    className="h-16 rounded-2xl font-black text-2xl border-2 border-accent/10 focus:border-accent/40 bg-white dark:bg-white/5 pe-4 ps-12 transition-all shadow-sm touch-target"
+                    className="h-16 rounded-2xl font-black text-2xl border-2 border-accent/10 focus:border-accent/40 bg-raised pe-4 ps-12 transition-all shadow-sm touch-target"
                   />
-                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-content-secondary font-bold text-sm">{currencyLabel()}</div>
+                  <div className="absolute start-4 top-1/2 -translate-y-1/2 text-content-secondary font-bold text-sm">{currencyLabel()}</div>
                 </div>
               </div>
 
               {(difference !== 0 || closingNote || overDiscrepancyLimit) && (
                 <div className="space-y-3">
-                  <label className="text-[10px] font-black text-content-secondary me-1">
+                  <label className="text-label-sm font-black text-content-secondary me-1">
                     {t("shift_sidebar.closing_note_label")}
                     {(difference !== 0 || overDiscrepancyLimit) &&
                       t("shift_sidebar.note_required_hint")}
@@ -738,14 +537,14 @@ const ShiftSidebar = () => {
                     value={closingNote}
                     onChange={(e) => setClosingNote(e.target.value)}
                     placeholder={t("shift_sidebar.note_placeholder")}
-                    className="h-11 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/5 font-bold text-xs px-3"
+                    className="h-11 rounded-xl bg-raised border border-line/60 font-bold text-xs px-3"
                   />
                 </div>
               )}
 
               {showCoSignature && (
                 <div className="p-4 rounded-xl bg-warning-bg border border-warning-line space-y-3">
-                  <p className="text-[10px] font-black text-warning leading-relaxed">
+                  <p className="text-label-sm font-black text-warning leading-relaxed">
                     {t("shift_sidebar.cosign_hint")}
                   </p>
                   <div className="grid grid-cols-1 gap-2">
@@ -753,7 +552,7 @@ const ShiftSidebar = () => {
                       value={approverName}
                       onChange={(e) => setApproverName(e.target.value)}
                       placeholder={t("shift_sidebar.approver_name_ph")}
-                      className="h-11 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/5 font-bold text-xs px-3"
+                      className="h-11 rounded-xl bg-raised border border-line/60 font-bold text-xs px-3"
                       autoComplete="username"
                     />
                     <Input
@@ -761,7 +560,7 @@ const ShiftSidebar = () => {
                       value={approverPassword}
                       onChange={(e) => setApproverPassword(e.target.value)}
                       placeholder={t("shift_sidebar.approver_password_ph")}
-                      className="h-11 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/5 font-bold text-xs px-3"
+                      className="h-11 rounded-xl bg-raised border border-line/60 font-bold text-xs px-3"
                       autoComplete="current-password"
                     />
                   </div>
@@ -777,8 +576,8 @@ const ShiftSidebar = () => {
                     : difference === 0
                       ? "bg-success/5 border-success/20 text-success"
                       : difference > 0
-                        ? "bg-blue-50 border-blue-100 text-blue-600"
-                        : "bg-red-50 border-red-200 text-red-600 shadow-[0_0_15px_rgba(220,38,38,0.1)]",
+                        ? "bg-info-bg border-info-line text-info"
+                        : "bg-danger-bg border-danger-line text-danger",
                 )}
               >
                 <div className="flex items-center gap-2">
@@ -807,7 +606,8 @@ const ShiftSidebar = () => {
 
           <DialogFooter className="mt-8 gap-3 flex-row-reverse">
             <Button
-              className="rounded-2xl h-14 font-black text-lg bg-red-600 hover:bg-red-700 text-white flex-1 shadow-lg shadow-red-600/20 transition-all hover:-translate-y-0.5"
+              variant="danger"
+              className="rounded-2xl h-14 font-black text-lg flex-1 shadow-accent transition-all hover:-translate-y-0.5"
               onClick={handleCloseShift}
               loading={isClosingShift}
             >
@@ -861,18 +661,18 @@ const ShiftSidebar = () => {
                       <p className="text-xs font-black text-content truncate">
                         #{s.id} • {s.user?.full_name || s.user?.username || "—"}
                       </p>
-                      <p className="text-[10px] font-bold text-content-secondary">
+                      <p className="text-label-sm font-bold text-content-secondary">
                         {closedAt ? closedAt.toLocaleString(locale) : "—"} •{" "}
                         {formatCurrency(Number(s.total_sales || 0))}
                       </p>
                       <p
                         className={cn(
-                          "text-[10px] font-black",
+                          "text-label-sm font-black",
                           variance === 0
                             ? "text-success"
                             : variance > 0
-                              ? "text-blue-600"
-                              : "text-red-600",
+                              ? "text-info"
+                              : "text-danger",
                         )}
                       >
                         {variance === 0
@@ -885,7 +685,7 @@ const ShiftSidebar = () => {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-9 px-3 rounded-lg font-black text-[10px] shrink-0"
+                      className="h-9 px-3 rounded-lg font-black text-label-sm shrink-0"
                       onClick={() => printHistoricShift(s)}
                     >
                       <Printer size={12} className="me-1" />

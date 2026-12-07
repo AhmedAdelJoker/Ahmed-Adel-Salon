@@ -61,7 +61,16 @@ export default function ShortcutsHelp() {
   if (path.startsWith("/pos")) {
     sections.push({
       title: t("shortcuts.posSection"),
-      rows: [["Ctrl + Enter", t("shortcuts.posCheckout")]],
+      rows: [
+        ["Ctrl + Enter", t("shortcuts.posCheckout")],
+        ["F2", t("shortcuts.posSearch")],
+        ["F3", t("shortcuts.posCustomer")],
+        ["F4", t("shortcuts.posPhone")],
+        ["F8", t("shortcuts.posCheckout")],
+        ["F9", t("shortcuts.posHold")],
+        ["F10", t("shortcuts.posHeld")],
+        ["Barcode", t("shortcuts.posBarcode")],
+      ],
     });
   }
   if (

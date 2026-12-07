@@ -2,7 +2,9 @@ from datetime import datetime
 from decimal import Decimal
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.core.pos import normalize_invoice_payment_method, normalize_payment_instrument
 
 
 class InvoiceItemManualCreate(BaseModel):
@@ -37,6 +39,16 @@ class SplitPaymentItem(BaseModel):
     payment_method: Literal["cash", "card", "bank_transfer", "wallet"]
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
 
+    @field_validator("payment_method", mode="before")
+    @classmethod
+    def canonicalize_method(cls, value: object) -> object:
+        if isinstance(value, str) and value.strip():
+            try:
+                return normalize_payment_instrument(value).value
+            except ValueError:
+                return value
+        return value
+
 
 class InvoiceManualCreate(BaseModel):
     customer_id: Optional[int] = None
@@ -47,15 +59,15 @@ class InvoiceManualCreate(BaseModel):
     customer_first_name: Optional[str] = None
     customer_last_name: Optional[str] = None
     customer_phone: Optional[str] = None
+    # Canonical till vocabulary (cash/card/wallet/bank_transfer/split).
+    # Rail spellings (bank_card, vodafone_cash, instapay, mada) and any case
+    # are accepted and normalised by the validator below, so stored
+    # invoices and cashbox vaults only ever see one spelling per instrument.
     payment_method: Literal[
         "cash",
         "card",
         "bank_transfer",
         "wallet",
-        "instapay",
-        "bank_card",
-        "vodafone_cash",
-        "mada",
         "split",
     ]
     split_payments: Optional[List[SplitPaymentItem]] = Field(default=None, min_length=1)
@@ -70,12 +82,23 @@ class InvoiceManualCreate(BaseModel):
     )
     # Owner rule `requireDiscountReason`: the till sends the cashier's note.
     discount_reason: Optional[str] = Field(default=None, max_length=500)
-    # Owner rule `requireManagerApprovalAboveLimit`: credentials of the
-    # manager who authorised this sale, collected in the POS dialog.
-    approver_username: Optional[str] = Field(default=None, max_length=150)
-    approver_password: Optional[str] = Field(default=None, max_length=255)
+    # Owner rule `requireManagerApprovalAboveLimit`: a short-lived token
+    # minted by POST /auth/manager-approval for purpose "invoice_create".
+    # Manager passwords deliberately never travel in this payload — the
+    # request hash stored on the invoice covers whatever is sent here.
+    approval_token: Optional[str] = Field(default=None, max_length=2048)
     appointment_id: Optional[int] = None
     items: List[InvoiceItemManualCreate] = Field(min_length=1)
+
+    @field_validator("payment_method", mode="before")
+    @classmethod
+    def canonicalize_payment_method(cls, value: object) -> object:
+        if isinstance(value, str) and value.strip():
+            try:
+                return normalize_invoice_payment_method(value)
+            except ValueError:
+                return value
+        return value
 
     @model_validator(mode="after")
     def validate_split_payments(self):
@@ -87,17 +110,17 @@ class InvoiceManualCreate(BaseModel):
 
 
 class DraftFinalizePayload(BaseModel):
-    """Optional manager-approval credentials for draft finalisation.
+    """Optional manager-approval token for draft finalisation.
 
     Finalising a draft by a cashier above the owner's approval limit is
     subject to the same manager-approval gate as direct manual creation,
-    so the till can send the approver's credentials with the finalize
-    call. Both fields are optional: existing clients that finalize with
-    no body keep working whenever no approval is required.
+    so the till can send the token minted by POST /auth/manager-approval
+    (purpose "draft_finalize"). The field is optional: existing clients
+    that finalize with no body keep working whenever no approval is
+    required.
     """
 
-    approver_username: Optional[str] = Field(default=None, max_length=150)
-    approver_password: Optional[str] = Field(default=None, max_length=255)
+    approval_token: Optional[str] = Field(default=None, max_length=2048)
 
 
 class InvoiceItemRead(BaseModel):
@@ -150,6 +173,42 @@ class InvoiceRead(BaseModel):
     items: List[InvoiceItemRead] = []
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class InvoiceQuoteLineRead(BaseModel):
+    item_type: Literal["service", "product", "offer"]
+    service_id: Optional[int] = None
+    product_id: Optional[int] = None
+    offer_id: Optional[int] = None
+    name: str
+    quantity: int
+    unit_price: Decimal
+    total_price: Decimal
+
+
+class InvoiceQuoteRead(BaseModel):
+    """Server-priced preview returned by POST /invoices/quote.
+
+    The till compares `total_amount` against its preview before submitting;
+    a mismatch means a catalogue price changed since the screen loaded.
+    """
+
+    customer_id: Optional[int] = None
+    customer_name: Optional[str] = None
+    payment_method: str
+    subtotal_amount: Decimal
+    manual_discount: Decimal
+    loyalty_discount: Decimal
+    points_redeemed: Decimal
+    redemption_discount_amount: Decimal
+    discount_amount: Decimal
+    tax_rate: Decimal
+    tax_amount: Decimal
+    service_charge_amount: Decimal
+    total_amount: Decimal
+    requires_approval: bool = False
+    approval_limit: Decimal = Decimal("0.00")
+    lines: List[InvoiceQuoteLineRead] = []
 
 
 class IssueInvoiceResponse(BaseModel):

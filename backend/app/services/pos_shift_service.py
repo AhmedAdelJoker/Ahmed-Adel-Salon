@@ -1,10 +1,11 @@
 from datetime import datetime, timedelta
 from decimal import Decimal
 from sqlalchemy import and_, case, func, or_
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 from app.models.pos_shift import PosShift
 from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
+from app.models.invoice_payment import InvoicePayment
 from app.models.expense import Expense
 from app.models.business_settings import BusinessSettings
 from app.models.user import User
@@ -18,6 +19,51 @@ CASH_SETTLED_STATUSES = ("approved", "recorded")
 
 DEFAULT_AUTO_LOCK_HOURS = 24
 DEFAULT_AUTO_CLOSE_ENABLED = True
+
+# Instrument spellings that mean "card" in the payment rows. The till sends
+# the short names; older rows may carry the settlement names.
+CARD_PAYMENT_METHODS = {"card", "bank_card"}
+
+
+def classify_sales(
+    total: Decimal | int | str,
+    invoice_method: str | None,
+    payments: list[tuple[str | None, Decimal | int | str]],
+) -> tuple[Decimal, Decimal, Decimal]:
+    """Split one invoice into (cash, card, other).
+
+    The cash figure is what the drawer must physically contain, so the
+    per-instrument payment rows are authoritative when they exist. The old
+    implementation only looked at ``invoice.payment_method``: a split sale
+    (500 cash + 300 card) contributed 0 to ``cash_sales`` and made the shift
+    close on a phantom 500 shortage. Invoices that predate payment rows (or
+    were seeded by a test/report import) still fall back to the invoice-level
+    method, so historical totals do not move.
+    """
+    amount = Decimal(str(total or 0))
+    cash = card = other = Decimal("0")
+    has_payments = False
+    for method, value in payments:
+        has_payments = True
+        payment_amount = Decimal(str(value or 0))
+        normalized = str(method or "").strip().lower()
+        if normalized == "cash":
+            cash += payment_amount
+        elif normalized in CARD_PAYMENT_METHODS:
+            card += payment_amount
+        else:
+            other += payment_amount
+
+    if not has_payments:
+        normalized = str(invoice_method or "").strip().lower()
+        if normalized == "cash":
+            cash = amount
+        elif normalized in CARD_PAYMENT_METHODS:
+            card = amount
+        else:
+            other = amount
+    return cash, card, other
+
 
 
 def is_within_working_hours(db: Session) -> bool:
@@ -132,6 +178,7 @@ def shift_window_totals(
 
     invoices = (
         db.query(Invoice)
+        .options(selectinload(Invoice.payments))
         .filter(*invoice_conditions)
         .all()
     )
@@ -168,13 +215,14 @@ def shift_window_totals(
         amount = Decimal(str(inv.total_amount or 0))
         total_sales += amount
         discount_total += Decimal(str(inv.discount_amount or 0))
-        method = (inv.payment_method or "").upper()
-        if method == "CASH":
-            cash_sales += amount
-        elif method == "CARD":
-            card_sales += amount
-        else:
-            split_sales += amount
+        cash, card, other = classify_sales(
+            amount,
+            inv.payment_method,
+            [(p.payment_method, p.amount) for p in (inv.payments or [])],
+        )
+        cash_sales += cash
+        card_sales += card
+        split_sales += other
 
     invoice_ids = [inv.id for inv in invoices]
     service_count = 0
@@ -293,7 +341,9 @@ def shift_window_totals_batch(db: Session, windows: list[dict]) -> list[dict]:
         else_=1,
     )
     items_by_invoice: dict[int, tuple] = {}
+    payments_by_invoice: dict[int, list[tuple[str | None, Decimal]]] = {}
     if invoice_rows:
+        invoice_ids = [row.id for row in invoice_rows]
         item_rows = (
             db.query(
                 InvoiceItem.invoice_id,
@@ -326,7 +376,7 @@ def shift_window_totals_batch(db: Session, windows: list[dict]) -> list[dict]:
                     )
                 ).label("product_qty"),
             )
-            .filter(InvoiceItem.invoice_id.in_([row.id for row in invoice_rows]))
+            .filter(InvoiceItem.invoice_id.in_(invoice_ids))
             .group_by(InvoiceItem.invoice_id)
             .all()
         )
@@ -334,6 +384,22 @@ def shift_window_totals_batch(db: Session, windows: list[dict]) -> list[dict]:
             row.invoice_id: (row.service_qty or 0, row.product_qty or 0)
             for row in item_rows
         }
+        # Same money rule as the single-window version: the instrument rows
+        # decide how much of an invoice was cash, so a split sale's cash half
+        # lands in the drawer instead of being lost as "split".
+        payment_rows = (
+            db.query(
+                InvoicePayment.invoice_id,
+                InvoicePayment.payment_method,
+                InvoicePayment.amount,
+            )
+            .filter(InvoicePayment.invoice_id.in_(invoice_ids))
+            .all()
+        )
+        for payment in payment_rows:
+            payments_by_invoice.setdefault(payment.invoice_id, []).append(
+                (payment.payment_method, payment.amount)
+            )
 
     expense_candidate_conditions = []
     if shift_ids:
@@ -388,13 +454,14 @@ def shift_window_totals_batch(db: Session, windows: list[dict]) -> list[dict]:
             total_sales += amount
             discount_total += Decimal(str(row.discount_amount or 0))
             invoice_count += 1
-            method = (row.payment_method or "").upper()
-            if method == "CASH":
-                cash_sales += amount
-            elif method == "CARD":
-                card_sales += amount
-            else:
-                split_sales += amount
+            cash, card, other = classify_sales(
+                amount,
+                row.payment_method,
+                payments_by_invoice.get(row.id, []),
+            )
+            cash_sales += cash
+            card_sales += card
+            split_sales += other
             svc_qty, prod_qty = items_by_invoice.get(row.id, (0, 0))
             service_count += svc_qty
             product_count += prod_qty

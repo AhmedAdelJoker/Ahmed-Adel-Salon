@@ -48,7 +48,7 @@
   },
   "quick_sale": {
     "title": "Quick Sale (Walk-in)",
-    "desc": "Sell services to a customer with no appointment — add items and check out",
+    "desc": "Sell products to a customer with no appointment — add items and check out",
     "cta": "Quick Sale"
   },
   "products_sale": {
@@ -179,6 +179,7 @@
     "success": "Invoice issued successfully",
     "failed": "Failed to issue the invoice",
     "offline_queued": "No server connection — the invoice is saved locally and will be sent automatically when the connection returns ({{count}} pending)",
+    "prices_changed": "Prices changed since this screen loaded — review the total before completing the sale.",
     "generic_customer": "Customer",
     "walk_in": "Walk-in customer"
   },
@@ -395,7 +396,50 @@
     "high_total_description": "This invoice exceeds the owner's approval limit. Enter a manager or owner account to continue.",
     "manager_username": "Manager username",
     "manager_password": "Manager password",
+    "credentials_required": "Enter the manager username and password.",
+    "issue_failed": "Manager approval failed — check the details and try again.",
+    "issuing": "Requesting approval…",
     "confirm": "Approve and continue",
     "saved_hint": "Approval details saved. Press Complete sale again."
+  },
+  "held": {
+    "title": "Held sales",
+    "hold_cta": "Hold",
+    "empty_title": "No held sales",
+    "empty_hint": "Hold the current sale (F9) to serve another customer, then resume it here.",
+    "items": "{{count}} items",
+    "resume": "Resume",
+    "discard": "Discard",
+    "held_toast": "Sale held",
+    "resumed_toast": "Held sale resumed",
+    "discarded_toast": "Held sale discarded"
+  },
+  "barcode": {
+    "not_found": "No item with code {{code}}"
+  },
+  "offline_queue": {
+    "title": "Pending invoices",
+    "hint": "Invoices saved locally while the connection was down; they send automatically when it returns. A server rejection keeps the invoice here with its reason for your review.",
+    "empty": "No pending invoices",
+    "retry_all": "Send all now",
+    "discard": "Discard",
+    "confirm_discard": "Confirm permanent discard",
+    "cancel": "Cancel",
+    "replayed": "{{count}} pending invoice(s) sent",
+    "needs_attention": "Review this invoice before re-selling — it may need a fresh manager approval or an edit."
+  },
+  "recent": {
+    "title": "Today's invoices",
+    "empty": "No invoices yet today",
+    "reprint": "Reprint",
+    "request_void": "Request void",
+    "void_reason_ph": "Reason for the void request (at least 3 characters)",
+    "void_submit": "Send request",
+    "void_sent": "Void request sent for manager review",
+    "voided_badge": "Voided",
+    "partial_return": "Partial return",
+    "return_submit": "Send return request",
+    "return_sent": "Partial return request sent for manager review",
+    "return_pick_item": "Pick at least one item quantity to return"
   }
 }

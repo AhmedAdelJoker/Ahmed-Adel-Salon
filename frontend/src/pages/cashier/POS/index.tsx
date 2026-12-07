@@ -28,6 +28,8 @@ import { ErrorState } from "@/components/shared/AsyncState";
 import InlineNotice from "@/components/shared/InlineNotice";
 import { PageShell } from "@/components/shared/PageShell";
 import { useOfflineSync } from "@/lib/offline/useOfflineSync";
+import { useBarcodeScanner } from "@/features/pos/hooks/useBarcodeScanner";
+import { findScannableItem } from "@/features/pos/domain/barcode";
 import type { ID } from "@/types/common";
 import type { POSRecord } from "@/features/pos/types";
 
@@ -45,7 +47,7 @@ interface BookingHandoffState {
 
 const POSLayout = () => {
   const { t } = useTranslation("pos");
-  const { loading, catalogError } = usePOSCatalog();
+  const { loading, catalogError, products, productOffers, addToCart } = usePOSCatalog();
   const { readyAppointments, readyAppointmentsError, loadSession } =
     usePOSQueue();
   const {
@@ -55,6 +57,7 @@ const POSLayout = () => {
     startSaleMode,
     startQuickSale,
     loadCustomerById,
+    holdCurrentSale,
   } = usePOS();
   const location = useLocation();
   const navigate = useNavigate();
@@ -129,25 +132,78 @@ const POSLayout = () => {
     navigate("/pos", { replace: true, state: null });
   }, [loading, handoffBookingId, handoff, loadSession, navigate, t]);
 
-  // Global keyboard shortcut: Ctrl+Enter = Checkout
+  // Hardware barcode scanners: a fast burst ending in Enter resolves a
+  // SKU/barcode from the loaded catalogue straight into the cart.
+  const handleScan = React.useCallback(
+    (code: string) => {
+      const match = findScannableItem(products, productOffers, code);
+      if (!match) {
+        toast.error(t("barcode.not_found", { code }));
+        return;
+      }
+      addToCart(match.item, match.kind);
+    },
+    [products, productOffers, addToCart, t],
+  );
+  useBarcodeScanner(handleScan, !loading);
+
+  // Keyboard-first till operation:
+  //   Ctrl+Enter checkout · F2 catalogue search · F3 customer name ·
+  //   F4 customer phone · F8 checkout · F9 hold sale · F10 held sales
   useEffect(() => {
+    const focusById = (id: string) => {
+      const el = document.getElementById(id) as HTMLElement | null;
+      if (!el) return;
+      el.focus();
+      if (el instanceof HTMLInputElement) el.select();
+    };
+    const clickCheckout = () => {
+      const checkoutBtn = document.querySelector(
+        'button[data-pos-checkout="true"]',
+      ) as HTMLButtonElement | null;
+      if (checkoutBtn && !checkoutBtn.disabled) checkoutBtn.click();
+    };
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
         event.preventDefault();
-        // Find and click the checkout button
-        const checkoutBtn = document.querySelector(
-          'button[data-pos-checkout="true"]',
-        ) as HTMLButtonElement | null;
-        if (checkoutBtn && !checkoutBtn.disabled) {
-          checkoutBtn.click();
-        }
+        clickCheckout();
+        return;
+      }
+      switch (event.key) {
+        case "F2":
+          event.preventDefault();
+          focusById("pos-catalog-search");
+          break;
+        case "F3":
+          event.preventDefault();
+          focusById("pos-customer-name");
+          break;
+        case "F4":
+          event.preventDefault();
+          focusById("pos-customer-phone");
+          break;
+        case "F8":
+          event.preventDefault();
+          clickCheckout();
+          break;
+        case "F9":
+          event.preventDefault();
+          holdCurrentSale();
+          break;
+        case "F10":
+          event.preventDefault();
+          window.dispatchEvent(new Event("pos:held-sales-open"));
+          break;
+        default:
+          break;
       }
       // Escape intentionally does nothing here: Radix dialogs close it
       // themselves, and no custom selection-clearing is wired.
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [holdCurrentSale]);
 
   if (loading) {
     return (

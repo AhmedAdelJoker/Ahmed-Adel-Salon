@@ -50,6 +50,7 @@ from app.schemas.pos_shift import (
     DailySummaryUserRead,
     PosShiftClose,
     PosShiftOpen,
+    PosShiftRead,
     SettleShiftPayload,
     SettleShiftResult,
 )
@@ -73,10 +74,12 @@ from app.core.clock import (
     utc_now_naive,
     utc_to_salon_naive,
 )
-from app.core.security import verify_password
-from app.core.roles import is_role_allowed
-from app.core import limiter
-from app.core.rate_limit import client_identifier
+from app.core.errors import http_error
+from app.core.roles import is_role_allowed, normalize_role
+from app.services.manager_approval_service import (
+    PURPOSE_SHIFT_CLOSE,
+    consume_manager_approval,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +94,7 @@ def auto_close_expired_shifts_endpoint(
     count = auto_close_expired_shifts(db)
     return {"status": "ok", "closed_shifts": count}
 
-@router.get("/current")
+@router.get("/current", response_model=Optional[PosShiftRead])
 def get_current_shift(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_shift_operator)
@@ -194,7 +197,7 @@ def get_current_shift_stats(
 SHIFT_OVERRIDE_ROLES = ("owner", "admin", "manager", "accountant")
 
 
-@router.post("/open")
+@router.post("/open", response_model=PosShiftRead)
 def open_shift(
     payload: PosShiftOpen,
     db: Session = Depends(get_db),
@@ -312,7 +315,7 @@ def close_shift(
     shift = lock_one(db, PosShift, shift_id)
     if not shift:
         raise HTTPException(status_code=404, detail="الوردية غير موجودة")
-    if current_user.role == "cashier" and shift.user_id != current_user.id:
+    if normalize_role(current_user.role) == "cashier" and shift.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="يمكنك إغلاق ورديتك فقط")
 
     if shift.status == "closed":
@@ -377,48 +380,18 @@ def close_shift(
     if discrepancy_limit > 0 and abs(variance) > discrepancy_limit:
         closing_note = str(payload.closing_note or "").strip()
         if not closing_note:
-            raise HTTPException(
-                status_code=400,
-                detail="العجز/الزيادة تجاوزت الحد المسموح — اذكر السبب في ملاحظة الإغلاق",
+            raise http_error(
+                400,
+                "SHIFT_DISCREPANCY_NOTE_REQUIRED",
+                "العجز/الزيادة تجاوزت الحد المسموح — اذكر السبب في ملاحظة الإغلاق",
             )
-        if str(current_user.role or "").lower() not in managed_roles:
-            approver_username = str(payload.approver_username or "").strip()
-            approver_password = str(payload.approver_password or "")
-            # Rate-limit the manager-password verification (approver +
-            # client IP, shared bucket with the invoice approver check)
-            # so a cashier cannot brute-force a manager's password to
-            # close a shift with an over-limit cash discrepancy.
-            if approver_username:
-                _client_ip = (
-                    client_identifier(request) if request is not None else "unknown"
-                )
-                _retry_after = limiter.hit(
-                    f"manager-verify:{approver_username.lower()}:{_client_ip}",
-                    max_requests=settings.LOGIN_RATE_LIMIT_MAX_ATTEMPTS,
-                    window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
-                )
-                if _retry_after is not None:
-                    raise HTTPException(
-                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                        detail="تم تجاوز عدد محاولات اعتماد المدير المسموح، حاول مرة أخرى بعد قليل",
-                        headers={"Retry-After": str(_retry_after)},
-                    )
-            approver = (
-                db.query(User).filter(User.username == approver_username).first()
-                if approver_username
-                else None
+        if normalize_role(current_user.role) not in managed_roles:
+            approver = consume_manager_approval(
+                db,
+                payload.approval_token,
+                purpose=PURPOSE_SHIFT_CLOSE,
+                requester_id=int(current_user.id),
             )
-            approved = (
-                approver is not None
-                and str(approver.role or "").lower() in managed_roles
-                and bool(approver_password)
-                and verify_password(approver_password, approver.hashed_password)
-            )
-            if not approved:
-                raise HTTPException(
-                    status_code=403,
-                    detail="إغلاق بفارق تجاوز الحد المسموح يتطلب اعتماد مدير بصلاحياته",
-                )
             close_reviewer = approver
             log_activity(
                 db,
@@ -528,7 +501,7 @@ def get_shift_stats(
     shift = db.query(PosShift).filter(PosShift.id == shift_id).first()
     if not shift:
         raise HTTPException(status_code=404, detail="الوردية غير موجودة")
-    if current_user.role == "cashier" and shift.user_id != current_user.id:
+    if normalize_role(current_user.role) == "cashier" and shift.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="يمكنك رؤية ورديتك فقط")
 
     opened_at = coerce_naive(shift.opened_at)
@@ -1963,7 +1936,7 @@ def approve_cash_settlement(
     )
 
 
-@router.get("")
+@router.get("", response_model=list[PosShiftRead])
 def list_shifts(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner)

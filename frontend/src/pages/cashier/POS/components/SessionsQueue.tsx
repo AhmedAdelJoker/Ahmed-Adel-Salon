@@ -75,7 +75,7 @@ const SessionsQueue = () => {
               {readyAppointments.length}
             </Badge>
           </h2>
-          <p className="mt-0.5 text-[10px] font-bold text-content-secondary">
+          <p className="mt-0.5 text-label-sm font-bold text-content-secondary">
             {t("sessions.subtitle")}
           </p>
         </div>
@@ -115,7 +115,7 @@ const SessionsQueue = () => {
               <h3 className="text-xs font-black text-content-secondary">
                 {t("sessions.empty")}
               </h3>
-              <p className="mt-1 max-w-[14rem] text-[10px] font-bold leading-relaxed text-content-secondary/80">
+              <p className="mt-1 max-w-[14rem] text-label-sm font-bold leading-relaxed text-content-secondary/80">
                 {t("sessions.empty_hint")}
               </p>
             </motion.div>
@@ -243,7 +243,7 @@ const SessionCard = React.memo(
                   <Badge variant="secondary" size="sm" className="tabular-nums">
                     #{appointmentId}
                   </Badge>
-                  <span className="flex items-center gap-1 rounded bg-sunken px-1 py-0.5 text-[9px] font-bold text-content-secondary">
+                  <span className="flex items-center gap-1 rounded bg-sunken px-1 py-0.5 text-label-sm font-bold text-content-secondary">
                     <Clock size={8} aria-hidden="true" />
                     {(() => {
                       const timeStr = appt.appointment_time;
@@ -268,7 +268,7 @@ const SessionCard = React.memo(
                 className="shrink-0 text-accent"
                 aria-hidden="true"
               />
-              <span className="truncate text-[9px] font-black text-accent">
+              <span className="truncate text-label-sm font-black text-accent">
                 {appt.employee_name ||
                   appt.barber_name ||
                   t("sessions.no_expert")}
@@ -284,7 +284,7 @@ const SessionCard = React.memo(
                 )}
               </p>
             </div>
-            <div className="flex items-center gap-0.5 text-[9px] font-black text-accent opacity-0 transition-all group-hover:opacity-100">
+            <div className="flex items-center gap-0.5 text-label-sm font-black text-accent opacity-0 transition-all group-hover:opacity-100">
               {t("sessions.review")}
               <ChevronLeft size={9} strokeWidth={3} aria-hidden="true" />
             </div>
@@ -295,7 +295,7 @@ const SessionCard = React.memo(
           {(appt.services || []).map((service, index) => (
             <span
               key={index}
-              className="max-w-[8rem] truncate rounded border border-line/50 bg-sunken px-1.5 py-0.5 text-[9px] font-black text-content-secondary transition-colors group-hover:border-accent/20"
+              className="max-w-[8rem] truncate rounded border border-line/50 bg-sunken px-1.5 py-0.5 text-label-sm font-black text-content-secondary transition-colors group-hover:border-accent/20"
             >
               {service.service_name_snapshot ||
                 service.service_name ||

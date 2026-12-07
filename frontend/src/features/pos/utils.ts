@@ -1,4 +1,3 @@
-import confetti from "canvas-confetti";
 import {
   normalizeLoyaltySettings,
   tierForVisits,
@@ -7,15 +6,6 @@ import type { LoyaltyTier } from "@/types/loyalty";
 import type { CartItem, POSRecord } from "@/features/pos/types";
 import i18n from "@/i18n";
 import { formatCurrency } from "@/lib/core/utils";
-
-export const triggerSuccessEffect = (): void => {
-  confetti({
-    particleCount: 150,
-    spread: 70,
-    origin: { y: 0.6 },
-    colors: ["#6366f1", "#38bdf8", "#10b981"],
-  });
-};
 
 /**
  * Single source of truth for "is this shift open?". The status string used to

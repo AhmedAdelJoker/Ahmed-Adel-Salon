@@ -86,7 +86,7 @@ const POSBottomNav = ({
                     {showBadge && (
                       <Badge
                         variant={isActive ? "primary" : "outline"}
-                        className="absolute -top-1 -right-1 h-5 min-w-5 rounded-full px-1.5 text-[10px] font-black"
+                        className="absolute -top-1 -end-1 h-5 min-w-5 rounded-full px-1.5 text-[10px] font-black"
                       >
                         {badgeCount > 9 ? "9+" : badgeCount}
                       </Badge>

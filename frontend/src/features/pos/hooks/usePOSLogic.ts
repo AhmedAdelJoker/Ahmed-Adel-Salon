@@ -1,26 +1,36 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import api from "@/services/api";
-import { posShiftService } from "@/services/posShiftService";
-import { adaptList } from "@/services/apiAdapter";
 import { toast } from "react-hot-toast";
 import { useSocket } from "@/context/SocketContext";
 import { useSalon } from "@/context/SalonContext";
-import { loadErrorMessage } from "@/lib/core/asyncError";
+import { useAuth } from "@/context/AuthContext";
 import { digitsOnly } from "@/features/hr/utils/digits";
 import {
   appointmentToCartItems,
-  cashierDiscountAllowance,
   isProductOnlyOffer,
   offerAvailableUnits,
-  resolveCustomerTier,
 } from "@/features/pos/utils";
+import { computeCheckoutPricing } from "@/features/pos/domain/pricing";
+import { isWithinWorkingHours } from "@/features/pos/domain/workingHours";
+import {
+  addItemToCart,
+  assignBarberToAll as assignBarberToAllInCart,
+  updateCartItemQuantity as updateCartItemQuantityInCart,
+} from "@/features/pos/domain/cart";
+import { usePOSCatalogQuery } from "@/features/pos/hooks/usePOSCatalogQuery";
+import { usePOSCustomerLookup } from "@/features/pos/hooks/usePOSCustomerLookup";
+import { usePOSCatalogSearch } from "@/features/pos/hooks/usePOSCatalogSearch";
+import { usePOSQueueQuery } from "@/features/pos/hooks/usePOSQueueQuery";
+import { usePOSShiftQuery } from "@/features/pos/hooks/usePOSShiftQuery";
 import type { ID } from "@/types/common";
 import type {
   POSRecord,
   CartItem,
   CustomerValidation,
+  HeldSale,
+  HeldSaleSnapshot,
   POSContextValue,
+  PaymentMethod,
   SaleMode,
   SplitLine,
 } from "@/features/pos/types";
@@ -29,47 +39,43 @@ import type {
  * Arabic-Indic numerals typed on an Arabic keyboard are the same number. */
 const digitsOf = (value: unknown): string => digitsOnly(String(value ?? ""));
 
-const fullNameOf = (record: POSRecord | null): string => {
-  if (!record) return "";
-  return `${String(record.first_name ?? record.firstName ?? "").trim()} ${String(
-    record.last_name ?? record.lastName ?? "",
-  ).trim()}`.trim();
-};
-
 export function usePOSLogic(): POSContextValue {
   const { t } = useTranslation("pos");
   const socketContext = useSocket?.();
   const socket = socketContext?.socket || null;
   const { refreshBalance } = useSalon();
+  const { user } = useAuth();
 
-  // Data State
-  const [categories, setCategories] = useState<POSRecord[]>([]);
-  const [services, setServices] = useState<POSRecord[]>([]);
-  const [products, setProducts] = useState<POSRecord[]>([]);
-  const [offers, setOffers] = useState<POSRecord[]>([]);
-  const [barbers, setBarbers] = useState<POSRecord[]>([]);
-  const [readyAppointments, setReadyAppointments] = useState<POSRecord[]>([]);
+  // Server state via React Query (catalogue / ready queue / open shift).
+  // Failure is surfaced in dedicated error fields below so a dead API never
+  // reads as an empty till.
+  const catalog = usePOSCatalogQuery(t);
+  const {
+    categories,
+    services,
+    products,
+    offers,
+    barbers,
+    businessSettings,
+    loading,
+    catalogError,
+    fetchData,
+  } = catalog;
+  const queue = usePOSQueueQuery(t);
+  const {
+    readyAppointments,
+    readyAppointmentsLoading,
+    readyAppointmentsError,
+    fetchReadyAppointments,
+  } = queue;
+  const shift = usePOSShiftQuery(t);
+  const { currentShift, setCurrentShift, shiftLoading, shiftError, fetchShift } = shift;
 
   // UI State
-  const [loading, setLoading] = useState(true);
-  const [readyAppointmentsLoading, setReadyAppointmentsLoading] =
-    useState(false);
-  const [currentShift, setCurrentShift] = useState<POSRecord | null>(null);
-  const [shiftLoading, setShiftLoading] = useState(true);
-
-  // Load failures. The POS used to swallow these, so a dead API looked exactly
-  // like an empty catalogue and a closed till.
-  const [shiftError, setShiftError] = useState<string | null>(null);
-  const [readyAppointmentsError, setReadyAppointmentsError] = useState<
-    string | null
-  >(null);
-  const [catalogError, setCatalogError] = useState<string | null>(null);
-  const [businessSettings, setBusinessSettings] =
-    useState<POSRecord | null>(null);
   const [showApprovalModal, setShowApprovalModal] = useState(false);
   const [discountReason, setDiscountReason] = useState("");
   const [approverUsername, setApproverUsername] = useState("");
-  const [approverPassword, setApproverPassword] = useState("");
+  const [approvalToken, setApprovalToken] = useState("");
 
   // Search & Filtering State
   const [itemSearchQuery, setItemSearchQuery] = useState("");
@@ -102,15 +108,16 @@ export function usePOSLogic(): POSContextValue {
   const [selectedCustomerId, setSelectedCustomerId] = useState("walk_in");
 
   // Guards the async session-customer fetch: switching sessions quickly must
-  // not leave the older response in `selectedCustomer`.
-  const sessionCustomerRequest = useRef(0);
+  // not leave the older response in `selectedCustomer`. (Ref lives in
+  // usePOSCustomerLookup; clearSaleState/loadSession bump it via the
+  // returned handle below.)
 
   // Cart/Checkout State
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedBarberId, setSelectedBarberId] = useState("");
   const [discount, setDiscount] = useState(0);
   const [pointsToRedeem, setPointsToRedeem] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState("CASH");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [activeAppointmentId, setActiveAppointmentId] =
     useState<ID | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -120,7 +127,50 @@ export function usePOSLogic(): POSContextValue {
   const [isSplitPayment, setIsSplitPayment] = useState(false);
   const [splitLines, setSplitLines] = useState<SplitLine[]>([]);
 
+  // Parked sales, persisted per signed-in user: localStorage is shared by
+  // every cashier on the terminal, and one cashier's held sale must never
+  // surface under another's session (same lesson as the offline queue).
+  const heldStorageKey = (() => {
+    const owner = user?.id ?? user?.user_id;
+    return owner ? `pos.heldSales.v1:${owner}` : null;
+  })();
+  const [heldSales, setHeldSales] = useState<HeldSale[]>([]);
+  const [heldHydratedKey, setHeldHydratedKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!heldStorageKey || heldHydratedKey === heldStorageKey) return;
+    try {
+      const raw = window.localStorage.getItem(heldStorageKey);
+      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+      setHeldSales(Array.isArray(parsed) ? (parsed as HeldSale[]) : []);
+    } catch {
+      setHeldSales([]);
+    }
+    setHeldHydratedKey(heldStorageKey);
+  }, [heldStorageKey, heldHydratedKey]);
+  useEffect(() => {
+    if (!heldStorageKey || heldHydratedKey !== heldStorageKey) return;
+    try {
+      window.localStorage.setItem(heldStorageKey, JSON.stringify(heldSales));
+    } catch {
+      // Storage full/blocked: held sales stay in memory for this session.
+    }
+  }, [heldSales, heldStorageKey, heldHydratedKey]);
+
   const isCustomerLocked = saleMode === "session";
+
+  const customerLookup = usePOSCustomerLookup({
+    customerPhone,
+    isCustomerLocked,
+    setCustomerMatch,
+    setSelectedCustomer,
+    setSelectedCustomerId,
+    setCustomerName,
+    setCustomerPhone,
+    setCustomerLookupLoading,
+    setCustomerLookupError,
+  });
+  const { hydrateSessionCustomer, loadCustomerById, sessionCustomerRequest } =
+    customerLookup;
 
   const nameParts = useMemo(
     () => customerName.trim().split(/\s+/).filter(Boolean).length,
@@ -204,7 +254,7 @@ export function usePOSLogic(): POSContextValue {
     [offers, products],
   );
 
-  const filteredItems = useMemo(() => {
+  const localFilteredItems = useMemo(() => {
     const query = itemSearchQuery.trim().toLowerCase();
     const matches = (item: POSRecord) =>
       String(item.name_ar || item.nameAr || item.name || "")
@@ -285,257 +335,63 @@ export function usePOSLogic(): POSContextValue {
     barbers,
   ]);
 
-  /**
-   * Resolve the phone number against the customer table.
-   *
-   * A matched number attaches the existing row (and its loyalty tier) to the
-   * sale; an unmatched number simply stays in the form and the invoice
-   * endpoint creates the customer. Session sales are excluded: the appointment
-   * already owns the customer, and the field is read-only there.
-   */
-  useEffect(() => {
-    if (isCustomerLocked) {
-      setCustomerLookupLoading(false);
-      setCustomerLookupError(null);
-      setCustomerMatch(null);
-      return;
-    }
+  // Server-side search once the query is real (≥2 chars, debounced);
+  // shorter queries keep filtering the locally loaded catalogue instantly.
+  const catalogSearch = usePOSCatalogSearch({
+    query: itemSearchQuery,
+    saleMode,
+    activeCategory,
+    loadedProducts: products,
+    categories,
+    barbers,
+    selectedBarberId,
+  });
+  const filteredItems =
+    catalogSearch.isSearchActive && catalogSearch.results
+      ? catalogSearch.results
+      : localFilteredItems;
 
-    const digits = digitsOf(customerPhone);
-    if (digits.length < 7) {
-      setCustomerMatch(null);
-      setCustomerLookupLoading(false);
-      setCustomerLookupError(null);
-      setSelectedCustomer(null);
-      setSelectedCustomerId("walk_in");
-      return;
-    }
-
-    let cancelled = false;
-    // The typed number changed, so any previously matched customer is stale
-    // until this lookup answers. Clearing here keeps the loyalty line and the
-    // total from briefly reflecting the wrong buyer.
-    setCustomerMatch(null);
-    setSelectedCustomer(null);
-    setSelectedCustomerId("walk_in");
-    setCustomerLookupLoading(true);
-
-    const timer = setTimeout(async () => {
-      try {
-        const response = await api.get("/customers/search", {
-          params: { phone: digits },
-        });
-        if (cancelled) return;
-        const rows = adaptList(response);
-        const match =
-          rows.find((row: POSRecord) =>
-            digitsOf(row.phone) === digits ||
-            digitsOf(row.second_phone ?? row.secondPhone) === digits,
-          ) ?? null;
-        setCustomerMatch(match);
-        setCustomerLookupError(null);
-        if (match) {
-          setSelectedCustomer(match);
-          setSelectedCustomerId(
-            String(match.customer_id ?? match.id ?? "walk_in"),
-          );
-          // Keep a name the cashier already typed; only fill a blank one.
-          setCustomerName((prev) => prev.trim() || fullNameOf(match));
-        }
-      } catch (error) {
-        if (cancelled) return;
-        console.error("POS phone lookup failed:", error);
-        setCustomerMatch(null);
-        setCustomerLookupError(
-          loadErrorMessage(error, t("customer.lookup_error")),
-        );
-      } finally {
-        if (!cancelled) setCustomerLookupLoading(false);
-      }
-    }, 350);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [customerPhone, isCustomerLocked, t]);
-
-  /** Load the loyalty/contact record for a session's customer. */
-  const hydrateSessionCustomer = useCallback(
-    async (customerId: ID, requestId: number) => {
-      try {
-        const response = await api.get(`/customers/${customerId}`);
-        if (requestId !== sessionCustomerRequest.current) return;
-        const record = (response.data?.data ?? response.data) as POSRecord;
-        if (!record || typeof record !== "object") return;
-        setSelectedCustomer(record);
-        setSelectedCustomerId(
-          String(record.customer_id ?? record.id ?? customerId),
-        );
-        setCustomerName((prev) => prev.trim() || fullNameOf(record));
-        setCustomerPhone((prev) => prev.trim() || String(record.phone ?? ""));
-        setCustomerLookupError(null);
-      } catch (error) {
-        if (requestId !== sessionCustomerRequest.current) return;
-        console.error("POS session customer load failed:", error);
-        // Non-fatal: the session's snapshot name on the appointment is still
-        // usable. Surface it so the cashier knows loyalty may not be shown.
-        setCustomerLookupError(
-          loadErrorMessage(error, t("customer.lookup_error")),
-        );
-      }
-    },
-    [t],
-  );
-
-  /** Public wrapper: hydrate an existing customer by id into the till. */
-  const loadCustomerById = useCallback(
-    (customerId: ID) => {
-      if (!customerId) return;
-      sessionCustomerRequest.current += 1;
-      void hydrateSessionCustomer(customerId, sessionCustomerRequest.current);
-    },
-    [hydrateSessionCustomer],
-  );
-
-  // Actions
+  // Actions — pure cart rules live in domain/cart; the hook only maps
+  // outcomes to localized toasts and applies the resulting cart.
   const addToCart = useCallback(
     (item: POSRecord, type: string, quantity: number = 1) => {
-      // The manual sale sells retail: products and product-only offers. A
-      // product offer is still an `offer` line on the invoice, but it behaves
-      // like stock — quantity, shelf limit, no expert.
-      const isProductOffer = type === "offer" && isProductOnlyOffer(item);
-      const itemType =
-        saleMode === "products"
-          ? isProductOffer
-            ? "offer"
-            : "product"
-          : type;
-      const isStocked = itemType === "product" || isProductOffer;
-
-      if ((itemType === "service" || itemType === "offer") && !isProductOffer) {
-        if (!selectedBarberId) {
-          toast.error(t("logic.pick_expert_first"));
-          return;
-        }
-      }
-
-      const id =
-        item.id ||
-        item.service_id ||
-        item.productId ||
-        item.product_id ||
-        item.offer_id;
-
-      const stock = isProductOffer
-        ? offerAvailableUnits(item, products)
-        : Number(item.quantity ?? item.stock ?? 0);
-      const reqQty = Math.max(1, Math.floor(Number(quantity) || 1));
-
-      // Shelf guard: a stocked-out product can still be picked from the grid,
-      // so refuse it here before it hides inside the cart. A product offer
-      // needs every component in stock for each bundle it sells.
-      if (isStocked) {
-        if (stock <= 0) {
-          toast.error(t("logic.out_of_stock"));
-          return;
-        }
-        if (reqQty > stock) {
-          toast.error(t("logic.max_stock", { count: Math.floor(stock) }));
-          return;
-        }
-      }
-
-      const barber = barbers.find(
-        (b) => String(b.id) === String(selectedBarberId),
-      );
-
-      const unitPrice = Number(
-        item.price ||
-          item.sell_price ||
-          item.sellPrice ||
-          item.offer_price ||
-          item.offerPrice ||
-          0,
-      );
-
-      const name =
-        item.name_ar ||
-        item.nameAr ||
-        item.name ||
-        item.display_name ||
-        item.displayName ||
-        t("logic.item_fallback");
-
-      // Dedup policy (Option A):
-      // - products and product offers: collapse into one line, increment qty.
-      // - services: duplicate only if barber differs; same service+barber blocked.
-      // - service offers: collapse (block duplicate).
-      if (isStocked) {
-        const existing = cart.find(
-          (c) => String(c.id) === String(id) && c.type === itemType,
-        );
-        if (existing) {
-          const newQty = (existing.quantity || 1) + reqQty;
-          if (newQty > stock) {
-            toast.error(t("logic.max_stock", { count: Math.floor(stock) }));
-            return;
-          }
-          setCart((prev) =>
-            prev.map((c) =>
-              c.uid === existing.uid ? { ...c, quantity: newQty } : c,
-            ),
-          );
-          toast.success(t("logic.qty_updated"));
-          return;
-        }
-      } else if (itemType === "service") {
-        const dup = cart.find(
-          (c) =>
-            String(c.id) === String(id) &&
-            c.type === itemType &&
-            String(c.barberId) === String(barber?.id ?? ""),
-        );
-        if (dup) {
-          toast.error(t("logic.already_in_cart"));
-          return;
-        }
-      } else {
-        if (cart.some((c) => String(c.id) === String(id) && c.type === itemType)) {
-          toast.error(t("logic.already_in_cart"));
-          return;
-        }
-      }
-
-      setCart((prev) => [
-        ...prev,
-        {
-          id,
-          uid: `${itemType}-${id}-${Date.now()}`,
-          name,
-          price: unitPrice,
-          quantity: reqQty,
-          type: itemType,
-          isProductOffer: isProductOffer || undefined,
-          barberId: isStocked ? null : barber?.id || null,
-          barberName: isStocked
-            ? t("cart.store")
-            : barber?.display_name ||
-              barber?.displayName ||
-              barber?.full_name ||
-              barber?.fullName ||
-              t("cart.store"),
-          stock: isStocked ? stock : undefined,
-          durationMinutes:
-            item.duration_minutes || item.durationMinutes || item.duration || undefined,
-          sku: item.sku || undefined,
-          originalPrice:
-            item.original_price || item.originalPrice || item.offer_price_original || undefined,
-          includedItems: item.included_items || item.includedItems || undefined,
-          categoryName: item.category || item.category_name || item.categoryName || undefined,
+      const outcome = addItemToCart({
+        cart,
+        item,
+        type,
+        quantity,
+        saleMode,
+        selectedBarberId,
+        barbers,
+        products,
+        labels: {
+          itemFallback: t("logic.item_fallback"),
+          store: t("cart.store"),
+          expertFallback: t("cart.expert_fallback"),
         },
-      ]);
-      toast.success(t("logic.added"));
+      });
+      switch (outcome.status) {
+        case "added":
+          setCart(outcome.cart);
+          toast.success(t("logic.added"));
+          break;
+        case "qty_updated":
+          setCart(outcome.cart);
+          toast.success(t("logic.qty_updated"));
+          break;
+        case "pick_expert_first":
+          toast.error(t("logic.pick_expert_first"));
+          break;
+        case "out_of_stock":
+          toast.error(t("logic.out_of_stock"));
+          break;
+        case "max_stock":
+          toast.error(t("logic.max_stock", { count: outcome.count }));
+          break;
+        case "already_in_cart":
+          toast.error(t("logic.already_in_cart"));
+          break;
+      }
     },
     [saleMode, selectedBarberId, barbers, cart, products, t],
   );
@@ -564,21 +420,13 @@ export function usePOSLogic(): POSContextValue {
   );
 
   const updateCartItemQuantity = useCallback((uid: string, delta: number) => {
-    setCart((prev) =>
-      prev.map((item) => {
-        if (item.uid !== uid) return item;
-        const stock = Number(item.stock ?? 0);
-        const current = Number(item.quantity || 1);
-        let next = current + delta;
-        if (next < 1) next = 1;
-        const isStocked = item.type === "product" || item.isProductOffer;
-        if (isStocked && stock > 0 && next > stock) {
-          toast.error(t("logic.max_stock", { count: Math.floor(stock) }));
-          next = stock;
-        }
-        return { ...item, quantity: next };
-      }),
-    );
+    setCart((prev) => {
+      const outcome = updateCartItemQuantityInCart(prev, uid, delta);
+      if (outcome.exceededStock) {
+        toast.error(t("logic.max_stock", { count: outcome.exceededStock }));
+      }
+      return outcome.cart;
+    });
   }, [t]);
 
   const assignBarberToAll = useCallback(
@@ -588,21 +436,10 @@ export function usePOSLogic(): POSContextValue {
       if (!barber) return;
 
       setCart((prev) =>
-        prev.map((item) => ({
-          ...item,
-          // Products and product-only offers never carry an expert;
-          // assigning one must not make a retail line look like a service.
-          barberId:
-            item.type === "product" || item.isProductOffer ? null : barberId,
-          barberName:
-            item.type === "product" || item.isProductOffer
-              ? t("cart.store")
-              : barber.display_name ||
-                barber.displayName ||
-                barber.full_name ||
-                barber.fullName ||
-                t("cart.expert_fallback"),
-        })),
+        assignBarberToAllInCart(prev, barber, barberId, {
+          store: t("cart.store"),
+          expertFallback: t("cart.expert_fallback"),
+        }),
       );
       toast.success(
         t("logic.assigned_all", {
@@ -617,72 +454,22 @@ export function usePOSLogic(): POSContextValue {
     setCart((prev) => prev.filter((item) => item.uid !== uid));
   }, []);
 
-  /** Wipe every sale-scoped field. Mode returns to the session queue. */
-  const resetPOS = useCallback(
-    (options?: { silent?: boolean }) => {
-      setCart([]);
-      setDiscount(0);
-      setPointsToRedeem(0);
-      setDiscountReason("");
-      setApproverUsername("");
-      setApproverPassword("");
-      setSelectedBarberId("");
-      setSelectedCustomerId("walk_in");
-      setSelectedCustomer(null);
-      setCustomerName("");
-      setCustomerPhone("");
-      setCustomerMatch(null);
-      setCustomerLookupError(null);
-      setPaymentMethod("CASH");
-      setIsSplitPayment(false);
-      setSplitLines([]);
-      setActiveAppointmentId(null);
-      setItemSearchQuery("");
-      setActiveCategory("all");
-      setSaleMode("idle");
-      sessionCustomerRequest.current += 1;
-      if (!options?.silent) toast.success(t("logic.pos_reset"));
-    },
-    [t],
-  );
-
-  const startSaleMode = useCallback(
-    (mode: "products", options?: { silent?: boolean }) => {
-      setCart([]);
-      setDiscount(0);
-      setPointsToRedeem(0);
-      setDiscountReason("");
-      setApproverUsername("");
-      setApproverPassword("");
-      setSelectedBarberId("");
-      setSelectedCustomerId("walk_in");
-      setSelectedCustomer(null);
-      setCustomerName("");
-      setCustomerPhone("");
-      setCustomerMatch(null);
-      setCustomerLookupError(null);
-      setPaymentMethod("CASH");
-      setIsSplitPayment(false);
-      setSplitLines([]);
-      setActiveAppointmentId(null);
-      setItemSearchQuery("");
-      setActiveCategory("all");
-      setSaleMode(mode);
-      sessionCustomerRequest.current += 1;
-      if (!options?.silent) toast.success(t("products_sale.started"));
-    },
-    [t],
-  );
-
   /**
-   * Start a walk-in (no appointment) service sale.
+   * Wipe every sale-scoped field.
    *
-   * Opens the service catalogue with a walk-in customer so the cashier can
-   * ring up services for a customer who has no pre-booked appointment.
+   * One implementation for all three entry points (reset, product sale,
+   * quick sale). They used to be three copy-pasted blocks, and the quick
+   * sale copy had drifted: it kept the previous discount reason, redeemed
+   * points and manager credentials, so a credential entered for one sale
+   * was still in context for the next.
    */
-  const startQuickSale = useCallback(() => {
+  const clearSaleState = useCallback(() => {
     setCart([]);
     setDiscount(0);
+    setPointsToRedeem(0);
+    setDiscountReason("");
+    setApproverUsername("");
+    setApprovalToken("");
     setSelectedBarberId("");
     setSelectedCustomerId("walk_in");
     setSelectedCustomer(null);
@@ -690,16 +477,33 @@ export function usePOSLogic(): POSContextValue {
     setCustomerPhone("");
     setCustomerMatch(null);
     setCustomerLookupError(null);
-    setPaymentMethod("CASH");
+    setPaymentMethod("cash");
     setIsSplitPayment(false);
     setSplitLines([]);
     setActiveAppointmentId(null);
     setItemSearchQuery("");
     setActiveCategory("all");
-    setSaleMode("session");
     sessionCustomerRequest.current += 1;
-    toast.success(t("logic.quick_sale_started"));
-  }, [t]);
+  }, []);
+
+  /** Wipe every sale-scoped field. Mode returns to the session queue. */
+  const resetPOS = useCallback(
+    (options?: { silent?: boolean }) => {
+      clearSaleState();
+      setSaleMode("idle");
+      if (!options?.silent) toast.success(t("logic.pos_reset"));
+    },
+    [clearSaleState, t],
+  );
+
+  const startSaleMode = useCallback(
+    (mode: "products", options?: { silent?: boolean }) => {
+      clearSaleState();
+      setSaleMode(mode);
+      if (!options?.silent) toast.success(t("products_sale.started"));
+    },
+    [clearSaleState, t],
+  );
 
   /**
    * Load a reception session into the till.
@@ -746,7 +550,7 @@ export function usePOSLogic(): POSContextValue {
       setCustomerPhone(phone);
       setCustomerLookupError(null);
       setDiscount(0);
-      setPaymentMethod("CASH");
+      setPaymentMethod("cash");
       setIsSplitPayment(false);
       setSplitLines([]);
       setItemSearchQuery("");
@@ -763,115 +567,8 @@ export function usePOSLogic(): POSContextValue {
     [barbers, hydrateSessionCustomer, t],
   );
 
-  const fetchReadyAppointments = useCallback(async () => {
-    try {
-      setReadyAppointmentsLoading(true);
-      const response = await api.get("/appointments/ready-for-payment");
-      setReadyAppointments(response.data || []);
-    } catch (error) {
-      // Was console-only, so a failed fetch left the queue simply empty and the
-      // cashier could not tell "nobody waiting" from "the request failed".
-      console.error("Fetch ready appointments error:", error);
-      setReadyAppointmentsError(loadErrorMessage(error, t("logic.queue_error")));
-    } finally {
-      setReadyAppointmentsLoading(false);
-    }
-  }, [t]);
 
-  const fetchShift = useCallback(async () => {
-    try {
-      setShiftLoading(true);
-      const shift = await posShiftService.current();
-      setCurrentShift(shift);
-      setShiftError(null);
-    } catch (error) {
-      // Previously this set currentShift to null, which is indistinguishable
-      // from "no shift is open". A failed check must not read as a closed till.
-      console.error("Shift check failed:", error);
-      setCurrentShift(null);
-      setShiftError(
-        `${loadErrorMessage(error, t("logic.shift_error"))} ${t("logic.shift_not_confirmed")}`,
-      );
-    } finally {
-      setShiftLoading(false);
-    }
-  }, [t]);
 
-  const fetchData = useCallback(async () => {
-    try {
-      setLoading(true);
-      setCatalogError(null);
-
-      // Phase 1: Load critical data needed for basic UI structure.
-      // Categories and shop settings degrade to empty on failure, which is
-      // fine visually. A dead services or employees call is fatal: the till
-      // would render with nothing to sell and nothing to sell it to, and an
-      // empty catalogue is indistinguishable from a stocked-but-quiet day.
-      // /employees/pos (not /employees): the full roster carries payroll data
-      // and is manage-employees-only, so cashiers got 403 here. The POS copy
-      // returns identity + service links for active, show_in_pos staff.
-      const [servicesRes, employeesRes, categoriesRes, settingsRes] =
-        await Promise.all([
-          api.get("/services", { params: { limit: 1000 } }),
-          api.get("/employees/pos", { params: { limit: 1000 } }),
-          api.get("/service-categories").catch(() => ({ data: [] })),
-          api.get("/business-settings").catch(() => ({ data: null })),
-        ]);
-
-      setServices(adaptList(servicesRes));
-      setBarbers(adaptList(employeesRes));
-      setCategories(adaptList(categoriesRes));
-      setBusinessSettings(settingsRes?.data || settingsRes);
-
-      // Set loading to false early to show the UI shell
-      setLoading(false);
-
-      // Phase 2: Load secondary data in the background. A failure here must
-      // degrade, not brick the till: services (phase 1) are already on
-      // screen, so blocking the whole POS because the customer list timed out
-      // turned a slow network into a dead register. Each fetch settles on its
-      // own; the cashier keeps selling whatever did load.
-      //
-      // Customers are deliberately NOT preloaded: the till resolves them from
-      // the optional phone number on demand (see the lookup effect above), so
-      // opening the POS no longer pulls the entire customer table into memory.
-      const [productsOut, offersOut] = await Promise.allSettled([
-        api.get("/products", { params: { limit: 1000 } }),
-        api.get("/offers/active", { params: { limit: 1000 } }),
-      ]);
-
-      if (productsOut.status === "fulfilled") {
-        setProducts(
-          adaptList(productsOut.value).map((p) => ({
-            ...p,
-            price: p.sell_price ?? p.price ?? 0,
-          })),
-        );
-      } else {
-        console.error("POS products fetch failed:", productsOut.reason);
-        toast.error(t("logic.products_error"));
-      }
-
-      if (offersOut.status === "fulfilled") {
-        setOffers(adaptList(offersOut.value));
-      } else {
-        console.error("POS offers fetch failed:", offersOut.reason);
-        toast.error(t("logic.offers_error"));
-      }
-    } catch (error) {
-      console.error("POS data error:", error);
-      setCatalogError(loadErrorMessage(error, t("logic.pos_data")));
-      toast.error(t("logic.sync_failed"));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
-
-  useEffect(() => {
-    fetchData();
-    fetchShift();
-    fetchReadyAppointments();
-  }, [fetchData, fetchShift, fetchReadyAppointments]);
 
   // WebSocket Integration
   useEffect(() => {
@@ -900,139 +597,32 @@ export function usePOSLogic(): POSContextValue {
   const [completedCustomerName, setCompletedCustomerName] = useState("");
   const [completedBarberName, setCompletedBarberName] = useState("");
 
-  // Derived
-  const subtotal = useMemo(
+  // Derived — preview pricing only; the server recomputes every figure.
+  const pricing = useMemo(
     () =>
-      cart.reduce(
-        (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1),
-        0,
-      ),
-    [cart],
+      computeCheckoutPricing({
+        cart,
+        discount,
+        pointsToRedeem,
+        businessSettings,
+        selectedCustomer,
+      }),
+    [cart, discount, pointsToRedeem, businessSettings, selectedCustomer],
   );
-
-  const taxRate = useMemo(() => {
-    const raw = Number(
-      businessSettings?.tax_rate ??
-        businessSettings?.taxRate ??
-        businessSettings?.vat_rate ??
-        businessSettings?.vatRate ??
-        0,
-    );
-    return Number.isFinite(raw) ? raw : 0;
-  }, [businessSettings]);
-
-  const loyaltyDiscount = useMemo(() => {
-    if (!businessSettings?.loyalty_settings?.enabled) return 0;
-    // A guest sale has no customer record, so there is no tier to apply. The
-    // server computes the same discount from the resolved customer id.
-    if (!selectedCustomer) return 0;
-
-    // The tier comes from the visit count, so the badge and the price always
-    // agree — and a customer whose stored tier name is stale still gets the
-    // discount they actually qualify for.
-    const tier = resolveCustomerTier(
-      selectedCustomer,
-      businessSettings.loyalty_settings,
-    );
-    if (!tier?.discount_percent) return 0;
-
-    return (subtotal * Number(tier.discount_percent)) / 100;
-  }, [businessSettings, selectedCustomer, subtotal]);
-
-  const availableLoyaltyPoints = useMemo(() => {
-    const raw = Number(selectedCustomer?.loyalty_points ?? selectedCustomer?.loyaltyPoints ?? 0);
-    return Number.isFinite(raw) && raw > 0 ? raw : 0;
-  }, [selectedCustomer]);
-
-  const redemptionRate = useMemo(() => {
-    if (!businessSettings?.loyalty_settings?.enabled) return 0;
-    const raw = Number(
-      businessSettings?.loyalty_settings?.redemption_rate ??
-        businessSettings?.loyalty_settings?.redemptionRate ??
-        0,
-    );
-    return Number.isFinite(raw) && raw > 0 ? raw : 0;
-  }, [businessSettings]);
-
-  const redemptionDiscount = useMemo(() => {
-    if (!businessSettings?.loyalty_settings?.enabled) return 0;
-    if (!selectedCustomer) return 0;
-    const requested = Math.max(0, Number(pointsToRedeem || 0));
-    if (requested <= 0 || redemptionRate <= 0) return 0;
-    const maxByAmount = Math.max(0, subtotal - Number(discount || 0) - loyaltyDiscount);
-    const maxByPoints = availableLoyaltyPoints * redemptionRate;
-    const value = Math.min(requested * redemptionRate, maxByAmount, maxByPoints);
-    return value > 0 ? Number(value.toFixed(2)) : 0;
-  }, [
-    businessSettings,
-    selectedCustomer,
-    pointsToRedeem,
-    redemptionRate,
+  const {
     subtotal,
-    discount,
     loyaltyDiscount,
     availableLoyaltyPoints,
-  ]);
-
-  const maxRedeemablePoints = useMemo(() => {
-    if (!businessSettings?.loyalty_settings?.enabled) return 0;
-    if (!selectedCustomer || redemptionRate <= 0) return 0;
-    const maxByAmount = Math.max(0, subtotal - Number(discount || 0) - loyaltyDiscount);
-    const byAmount = maxByAmount / redemptionRate;
-    return Math.max(0, Math.min(availableLoyaltyPoints, Number(byAmount.toFixed(2))));
-  }, [businessSettings, selectedCustomer, redemptionRate, subtotal, discount, loyaltyDiscount, availableLoyaltyPoints]);
-
-  // Service charge (owner financial rule, mirrored to business_settings so
-  // the till can price it): % of the post-discount amount, shown as its own
-  // line and included in the total the server will charge.
-  const serviceChargeRate = useMemo(() => {
-    const raw = Number(
-      businessSettings?.service_charge_rate ??
-        businessSettings?.serviceChargeRate ??
-        0,
-    );
-    return Number.isFinite(raw) && raw > 0 ? raw : 0;
-  }, [businessSettings]);
-
-  const serviceChargeTaxable = useMemo(
-    () =>
-      Boolean(
-        businessSettings?.service_charge_taxable ??
-          businessSettings?.serviceChargeTaxable ??
-          false,
-      ),
-    [businessSettings],
-  );
-
-  const taxableBase = Math.max(
-    0,
-    subtotal - Number(discount || 0) - loyaltyDiscount - redemptionDiscount,
-  );
-
-  const serviceCharge = useMemo(() => {
-    const rate = serviceChargeRate > 1 ? serviceChargeRate / 100 : serviceChargeRate;
-    return taxableBase * rate;
-  }, [taxableBase, serviceChargeRate]);
-
-  const taxAmount = useMemo(() => {
-    const base = taxableBase + (serviceChargeTaxable ? serviceCharge : 0);
-    const rate = taxRate > 1 ? taxRate / 100 : taxRate;
-    return base * rate;
-  }, [taxableBase, serviceCharge, serviceChargeTaxable, taxRate]);
-
-  const finalTotal = useMemo(
-    () =>
-      Math.max(
-        0,
-        subtotal -
-          Number(discount || 0) -
-          loyaltyDiscount -
-          redemptionDiscount +
-          taxAmount +
-          serviceCharge,
-      ),
-    [subtotal, discount, loyaltyDiscount, redemptionDiscount, taxAmount, serviceCharge],
-  );
+    redemptionRate,
+    redemptionDiscount,
+    maxRedeemablePoints,
+    taxRate,
+    taxAmount,
+    serviceCharge,
+    serviceChargeRate,
+    finalTotal,
+    discountAllowance,
+  } = pricing;
 
   useEffect(() => {
     setPointsToRedeem(0);
@@ -1045,59 +635,136 @@ export function usePOSLogic(): POSContextValue {
     });
   }, [maxRedeemablePoints]);
 
-  // The discount a cashier may apply without a manager's approval, read from
-  // the owner's setting rather than a constant baked into the till.
-  const discountAllowance = useMemo(
-    () => cashierDiscountAllowance(businessSettings, subtotal),
-    [businessSettings, subtotal],
+  // ── Held sales (park / resume) ──────────────────────────────────────────
+  const takeSaleSnapshot = useCallback((): HeldSaleSnapshot => {
+    const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+    return {
+      cart: clone(cart),
+      saleMode,
+      discount,
+      discountReason,
+      pointsToRedeem,
+      paymentMethod,
+      isSplitPayment,
+      splitLines: clone(splitLines),
+      customerName,
+      customerPhone,
+      selectedCustomerId,
+      selectedCustomer: clone(selectedCustomer),
+      customerMatch: clone(customerMatch),
+      selectedBarberId,
+      activeAppointmentId,
+    };
+  }, [
+    cart,
+    saleMode,
+    discount,
+    discountReason,
+    pointsToRedeem,
+    paymentMethod,
+    isSplitPayment,
+    splitLines,
+    customerName,
+    customerPhone,
+    selectedCustomerId,
+    selectedCustomer,
+    customerMatch,
+    selectedBarberId,
+    activeAppointmentId,
+  ]);
+
+  const buildHeldSale = useCallback(
+    (snapshot: HeldSaleSnapshot): HeldSale => ({
+      id:
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      createdAt: new Date().toISOString(),
+      label: snapshot.customerName.trim() || t("checkout.generic_customer"),
+      itemCount: snapshot.cart.reduce((sum, item) => sum + Number(item.quantity || 1), 0),
+      total: finalTotal,
+      snapshot,
+    }),
+    [finalTotal, t],
   );
 
-  const isShopOpen = useMemo(() => {
-    if (!businessSettings?.working_hours) return true;
+  const holdCurrentSale = useCallback((): boolean => {
+    if (cart.length === 0) return false;
+    const sale = buildHeldSale(takeSaleSnapshot());
+    setHeldSales((prev) => [sale, ...prev]);
+    clearSaleState();
+    setSaleMode("products");
+    toast.success(t("held.held_toast"));
+    return true;
+  }, [cart.length, buildHeldSale, takeSaleSnapshot, clearSaleState, t]);
 
-    const now = new Date();
-    const days = [
-      "sunday",
-      "monday",
-      "tuesday",
-      "wednesday",
-      "thursday",
-      "friday",
-      "saturday",
-    ];
-    const dayName = days[now.getDay()];
-    const dayConfig = businessSettings.working_hours[dayName];
+  const resumeHeldSale = useCallback(
+    (id: string): boolean => {
+      const target = heldSales.find((sale) => sale.id === id);
+      if (!target) return false;
 
-    if (!dayConfig || !dayConfig.is_open) return false;
+      // Never silently drop the sale in progress: park it first.
+      const current =
+        cart.length > 0
+          ? buildHeldSale(takeSaleSnapshot())
+          : null;
+      setHeldSales((prev) => [
+        ...(current ? [current] : []),
+        ...prev.filter((sale) => sale.id !== id),
+      ]);
 
-    const openStr = dayConfig.open_time;
-    const closeStr = dayConfig.close_time;
-    if (!openStr || !closeStr) return true;
-
-    try {
-      const [oH, oM] = openStr.split(":").map(Number);
-      const [cH, cM] = closeStr.split(":").map(Number);
-
-      const openTime = new Date();
-      openTime.setHours(oH, oM, 0, 0);
-
-      const closeTime = new Date();
-      closeTime.setHours(cH, cM, 0, 0);
-
-      // Handle overnight
-      if (openTime > closeTime) {
-        if (now < closeTime) {
-          // After midnight but before close
-          return true;
-        }
-        return now >= openTime;
-      }
-
-      return now >= openTime && now <= closeTime;
-    } catch (_e) {
+      const s = target.snapshot;
+      setCart(s.cart);
+      setDiscount(s.discount);
+      setDiscountReason(s.discountReason);
+      setPointsToRedeem(s.pointsToRedeem);
+      setPaymentMethod(s.paymentMethod);
+      setIsSplitPayment(s.isSplitPayment);
+      setSplitLines(s.splitLines);
+      setCustomerName(s.customerName);
+      setCustomerPhone(s.customerPhone);
+      setSelectedCustomerId(s.selectedCustomerId);
+      setSelectedCustomer(s.selectedCustomer);
+      setCustomerMatch(s.customerMatch);
+      setSelectedBarberId(s.selectedBarberId);
+      setActiveAppointmentId(s.activeAppointmentId);
+      setSaleMode(s.saleMode === "idle" ? "products" : s.saleMode);
+      toast.success(t("held.resumed_toast"));
       return true;
+    },
+    [heldSales, cart.length, buildHeldSale, takeSaleSnapshot, t],
+  );
+
+  const discardHeldSale = useCallback(
+    (id: string) => {
+      setHeldSales((prev) => prev.filter((sale) => sale.id !== id));
+      toast.success(t("held.discarded_toast"));
+    },
+    [t],
+  );
+
+  /**
+   * Quick sale = product-only sale, no appointment involved.
+   *
+   * Services are only ever sold through a reception session (which locks
+   * the customer and requires an expert per line); the quick path sells
+   * shelf stock to whoever is at the till. If a sale is already in
+   * progress it is parked (hold) instead of being wiped.
+   */
+  const startQuickSale = useCallback(() => {
+    if (cart.length > 0) {
+      holdCurrentSale();
+      return;
     }
-  }, [businessSettings]);
+    clearSaleState();
+    setSaleMode("products");
+    toast.success(t("logic.quick_sale_started"));
+  }, [cart.length, holdCurrentSale, clearSaleState, t]);
+
+  const isShopOpen = useMemo(
+    () => isWithinWorkingHours(businessSettings?.working_hours),
+    [businessSettings],
+  );
 
   const value: POSContextValue = {
     // Data
@@ -1165,8 +832,8 @@ export function usePOSLogic(): POSContextValue {
     setDiscountReason,
     approverUsername,
     setApproverUsername,
-    approverPassword,
-    setApproverPassword,
+    approvalToken,
+    setApprovalToken,
     loyaltyDiscount,
     pointsToRedeem,
     setPointsToRedeem,
@@ -1178,6 +845,10 @@ export function usePOSLogic(): POSContextValue {
     setPaymentMethod,
     activeAppointmentId,
     setActiveAppointmentId,
+    heldSales,
+    holdCurrentSale,
+    resumeHeldSale,
+    discardHeldSale,
     isSplitPayment,
     setIsSplitPayment,
     splitLines,

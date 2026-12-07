@@ -83,7 +83,7 @@ export const CustomerCard = () => {
         <div className="space-y-1">
           <label
             htmlFor="pos-customer-name"
-            className="text-[10px] font-black text-content-secondary"
+            className="text-label-sm font-black text-content-secondary"
           >
             {t("customer.name_label")}
           </label>
@@ -116,7 +116,7 @@ export const CustomerCard = () => {
         <div className="space-y-1">
           <label
             htmlFor="pos-customer-phone"
-            className="flex items-center gap-1 text-[10px] font-black text-content-secondary"
+            className="flex items-center gap-1 text-label-sm font-black text-content-secondary"
           >
             {t("customer.phone_label")}
             <span className="font-bold normal-case text-content-secondary/70">
@@ -162,12 +162,12 @@ export const CustomerCard = () => {
 
       <div id="pos-customer-hint" className="mt-2 space-y-1">
         {isCustomerLocked ? (
-          <p className="flex items-start gap-1 text-[10px] font-bold leading-relaxed text-content-secondary">
+          <p className="flex items-start gap-1 text-label-sm font-bold leading-relaxed text-content-secondary">
             <Lock size={10} className="mt-0.5 shrink-0" aria-hidden="true" />
             {t("customer.locked_hint")}
           </p>
         ) : customerMatch ? (
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] font-bold leading-relaxed text-success">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-label-sm font-bold leading-relaxed text-success">
             <UserCheck size={11} aria-hidden="true" />
             <span>
               {t("customer.registered_hint", { name: matchName || "—" })}
@@ -181,17 +181,17 @@ export const CustomerCard = () => {
             ) : null}
           </div>
         ) : (
-          <p className="text-[10px] font-bold leading-relaxed text-content-secondary">
+          <p className="text-label-sm font-bold leading-relaxed text-content-secondary">
             {t("customer.three_parts_hint")}
           </p>
         )}
 
         {customerLookupError && (
-          <p className="text-[10px] font-bold text-danger">{customerLookupError}</p>
+          <p className="text-label-sm font-bold text-danger">{customerLookupError}</p>
         )}
 
         {showError && !customerValidation.valid && (
-          <p role="alert" className="text-[10px] font-black text-danger">
+          <p role="alert" className="text-label-sm font-black text-danger">
             {customerValidation.message}
           </p>
         )}
@@ -201,14 +201,14 @@ export const CustomerCard = () => {
           customerPhone.trim() &&
           !customerLookupLoading &&
           !customerLookupError && (
-            <p className="text-[10px] font-bold text-content-secondary">
+            <p className="text-label-sm font-bold text-content-secondary">
               {t("customer.unmatched_hint")}
             </p>
           )}
       </div>
 
       {saleMode === "products" && (
-        <p className="mt-2 rounded-lg bg-accent/5 px-2 py-1 text-[10px] font-bold text-accent">
+        <p className="mt-2 rounded-lg bg-accent/5 px-2 py-1 text-label-sm font-bold text-accent">
           {t("products_sale.no_barber_hint")}
         </p>
       )}

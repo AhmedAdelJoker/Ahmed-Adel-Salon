@@ -10,7 +10,7 @@ from app.services.financial_policy import (
     is_rule_method_enabled,
     sanitize_financial_rules,
 )
-from tests.helpers import auth_headers, make_user
+from tests.helpers import auth_headers, make_user, manager_approval_token
 
 
 def _owner(client, db_session):
@@ -167,20 +167,35 @@ def test_high_value_invoice_requires_manager_credentials(
         headers=headers,
     )
     assert denied.status_code == 403, denied.text
-    assert denied.json()["detail"] == "MANAGER_APPROVAL_REQUIRED"
+    assert denied.json()["detail"]["code"] == "MANAGER_APPROVAL_REQUIRED"
 
+    approval_token = manager_approval_token(client, headers)
     approved = client.post(
         "/api/v1/invoices/manual",
         json=_invoice_payload(
             customer,
             service,
             barber,
-            approver_username="manager_policy",
-            approver_password="Manager123",
+            approval_token=approval_token,
         ),
         headers=headers,
     )
     assert approved.status_code == 200, approved.text
+
+    # The token is single-use: replaying it for a second sale is refused
+    # even though the credentials behind it were correct.
+    reused = client.post(
+        "/api/v1/invoices/manual",
+        json=_invoice_payload(
+            customer,
+            service,
+            barber,
+            approval_token=approval_token,
+        ),
+        headers=headers,
+    )
+    assert reused.status_code == 403, reused.text
+    assert reused.json()["detail"]["code"] == "MANAGER_APPROVAL_REQUIRED"
 
 
 def test_product_cost_tracking_rule(client, db_session, tmp_path, monkeypatch):

@@ -206,7 +206,7 @@ const ItemSelection = () => {
             </h3>
 
             {isProductOffer && (
-              <p className="text-[9px] font-bold leading-snug text-info">
+              <p className="text-label-sm font-bold leading-snug text-info">
                 {t("products_sale.product_offer")}
                 {componentCount > 0
                   ? ` • ${t("products_sale.includes_products", {
@@ -235,7 +235,7 @@ const ItemSelection = () => {
               </span>
             </div>
             {savings > 0 && (
-              <p className="flex items-center gap-1.5 text-[9px] font-bold text-content-secondary">
+              <p className="flex items-center gap-1.5 text-label-sm font-bold text-content-secondary">
                 <span className="line-through tabular-nums">
                   {formatCurrency(originalPrice)}
                 </span>
@@ -296,6 +296,7 @@ const ItemSelection = () => {
           aria-hidden="true"
         />
         <Input
+          id="pos-catalog-search"
           type="search"
           aria-label={t("items.search_label")}
           placeholder={
@@ -332,7 +333,7 @@ const ItemSelection = () => {
                   {t(tab.labelKey)}
                   <span
                     className={cn(
-                      "min-w-4 rounded px-1 py-0.5 text-[9px] tabular-nums",
+                      "min-w-4 rounded px-1 py-0.5 text-label-sm tabular-nums",
                       isActive
                         ? "bg-primary-foreground/15"
                         : "bg-raised/80 text-content-secondary",

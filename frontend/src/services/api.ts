@@ -112,6 +112,16 @@ api.interceptors.response.use(
       | { detail?: unknown }
       | undefined;
     if (responseData) {
+      const rawDetail = responseData.detail;
+      // Structured errors carry a stable code beside the human message.
+      // Preserve it on the error object before the detail is flattened to
+      // display text, so callers can branch on the code, not on copy.
+      if (rawDetail && typeof rawDetail === "object" && !Array.isArray(rawDetail)) {
+        const code = (rawDetail as { code?: unknown }).code;
+        if (typeof code === "string" && code) {
+          (error as AxiosError & { code?: string }).code = code;
+        }
+      }
       if (
         typeof responseData.detail === "object" ||
         Array.isArray(responseData.detail)

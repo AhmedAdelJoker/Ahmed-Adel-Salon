@@ -1,6 +1,7 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, File, UploadFile, Response
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 import os
 import uuid
@@ -110,6 +111,7 @@ def _resolve_category(db: Session, payload: ServiceCreate | ServiceUpdate) -> tu
 @router.get("", response_model=list[ServiceRead])
 def list_services(
     response: Response = None,
+    q: Optional[str] = Query(None, description="Search name/name_ar/name_en (POS server-side search)"),
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     # Phase 2: modern pagination params + sort
@@ -124,6 +126,15 @@ def list_services(
         joinedload(Service.category_rel),
         joinedload(Service.ingredients).joinedload(ServiceProduct.product),
     )
+    if q:
+        pattern = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                Service.name.ilike(pattern),
+                Service.name_ar.ilike(pattern),
+                Service.name_en.ilike(pattern),
+            )
+        )
 
     # Phase 2: explicit sort
     if sort:

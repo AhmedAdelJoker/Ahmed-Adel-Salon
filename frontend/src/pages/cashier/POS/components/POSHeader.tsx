@@ -4,6 +4,9 @@ import {
   Activity,
   CalendarClock,
   Clock3,
+  History,
+  Layers,
+  Pause,
   ShoppingBag,
   Store,
   Wifi,
@@ -24,6 +27,9 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/core/utils";
 import ShiftSidebar from "@/pages/cashier/POS/components/ShiftSidebar";
+import HeldSalesDialog from "@/pages/cashier/POS/components/HeldSalesDialog";
+import RecentInvoicesDialog from "@/pages/cashier/POS/components/RecentInvoicesDialog";
+import OfflineQueueDialog from "@/pages/cashier/POS/components/OfflineQueueDialog";
 
 interface POSHeaderProps {
   isOffline: boolean;
@@ -56,13 +62,26 @@ const POSHeader = ({
     resetPOS,
     currentShift,
     shiftLoading,
+    cart,
+    heldSales,
+    holdCurrentSale,
   } = usePOS();
   const [shiftDialogOpen, setShiftDialogOpen] = useState(false);
+  const [heldDialogOpen, setHeldDialogOpen] = useState(false);
+  const [recentDialogOpen, setRecentDialogOpen] = useState(false);
+  const [offlineDialogOpen, setOfflineDialogOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(timer);
+  }, []);
+
+  // F10 (wired in the POS page keyboard handler) opens the held-sales list.
+  useEffect(() => {
+    const openHeld = () => setHeldDialogOpen(true);
+    window.addEventListener("pos:held-sales-open", openHeld);
+    return () => window.removeEventListener("pos:held-sales-open", openHeld);
   }, []);
 
   const hasOpenShift = isOpenShiftStatus(currentShift);
@@ -103,7 +122,7 @@ const POSHeader = ({
           <div className="min-w-0">
             {/* The app shell renders the single page <h1> with the route
                 title; repeating "نقطة البيع" here showed it twice. */}
-            <p className="truncate text-[9px] font-black text-content-secondary">
+            <p className="truncate text-label-sm font-black text-content-secondary">
               {brandName}
             </p>
           </div>
@@ -163,9 +182,16 @@ const POSHeader = ({
           </Badge>
 
           {pendingCount > 0 && (
-            <Badge variant="warning" size="sm" className="tabular-nums">
+            <button
+              type="button"
+              onClick={() => setOfflineDialogOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={offlineDialogOpen}
+              aria-label={t("offline_queue.title")}
+              className="touch-target inline-flex items-center gap-1 rounded-lg border border-warning/30 bg-warning/10 px-2 py-1 text-label-sm font-black tabular-nums text-warning transition-colors hover:bg-warning/15"
+            >
               {t("header.queued", { count: pendingCount })}
-            </Badge>
+            </button>
           )}
 
           <button
@@ -175,10 +201,50 @@ const POSHeader = ({
               onSaleStarted?.();
             }}
             aria-label={t("quick_sale.cta")}
-            className="flex items-center gap-1.5 rounded-lg bg-accent px-2.5 py-2 text-[10px] font-black text-primary-foreground shadow-sm transition-colors hover:bg-accent-strong touch-target"
+            className="flex items-center gap-1.5 rounded-lg bg-accent px-2.5 py-2 text-label-sm font-black text-primary-foreground shadow-sm transition-colors hover:bg-accent-strong touch-target"
           >
             <Zap size={13} aria-hidden="true" />
             <span className="hidden sm:inline">{t("quick_sale.cta")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => holdCurrentSale()}
+            disabled={cart.length === 0}
+            aria-label={t("held.title")}
+            className="flex items-center gap-1.5 rounded-lg border border-line/60 bg-raised px-2.5 py-2 text-label-sm font-black text-content shadow-sm transition-colors hover:border-accent/40 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 touch-target"
+          >
+            <Pause size={13} aria-hidden="true" />
+            <span className="hidden sm:inline">{t("held.hold_cta")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setHeldDialogOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={heldDialogOpen}
+            aria-label={t("held.title")}
+            className="relative flex items-center gap-1.5 rounded-lg border border-line/60 bg-raised px-2.5 py-2 text-label-sm font-black text-content shadow-sm transition-colors hover:border-accent/40 hover:text-accent touch-target"
+          >
+            <Layers size={13} aria-hidden="true" />
+            <span className="hidden sm:inline">{t("held.title")}</span>
+            {heldSales.length > 0 && (
+              <span className="absolute -top-1 -end-1 inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 py-0.5 text-label-sm font-black tabular-nums text-primary-foreground">
+                {heldSales.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRecentDialogOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={recentDialogOpen}
+            aria-label={t("recent.title")}
+            className="flex items-center gap-1.5 rounded-lg border border-line/60 bg-raised px-2.5 py-2 text-label-sm font-black text-content shadow-sm transition-colors hover:border-accent/40 hover:text-accent touch-target"
+          >
+            <History size={13} aria-hidden="true" />
+            <span className="hidden sm:inline">{t("recent.title")}</span>
           </button>
 
           <button
@@ -187,7 +253,7 @@ const POSHeader = ({
             aria-haspopup="dialog"
             aria-expanded={shiftDialogOpen}
             className={cn(
-              "flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-[10px] font-black transition-colors touch-target",
+              "flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-label-sm font-black transition-colors touch-target",
               hasOpenShift
                 ? "border-success/25 bg-success/10 text-success hover:bg-success/15"
                 : "border-warning/30 bg-warning/10 text-warning hover:bg-warning/15",
@@ -208,7 +274,7 @@ const POSHeader = ({
           <time
             dateTime={now.toISOString()}
             aria-label={t("header.clock")}
-            className="hidden items-center gap-1 rounded-lg bg-sunken/50 px-2 py-2 text-[10px] font-black tabular-nums text-content-secondary md:flex"
+            className="hidden items-center gap-1 rounded-lg bg-sunken/50 px-2 py-2 text-label-sm font-black tabular-nums text-content-secondary md:flex"
           >
             <Clock3 size={12} aria-hidden="true" />
             {now.toLocaleTimeString(locale, {
@@ -236,6 +302,10 @@ const POSHeader = ({
           </div>
         </DialogContent>
       </Dialog>
+
+      <HeldSalesDialog open={heldDialogOpen} onOpenChange={setHeldDialogOpen} />
+      <RecentInvoicesDialog open={recentDialogOpen} onOpenChange={setRecentDialogOpen} />
+      <OfflineQueueDialog open={offlineDialogOpen} onOpenChange={setOfflineDialogOpen} />
     </div>
   );
 };

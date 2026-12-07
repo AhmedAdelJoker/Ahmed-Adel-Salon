@@ -119,7 +119,7 @@ const CartItemsListInner = ({
                     <p className="truncate text-xs font-black leading-tight text-content">
                       {item.name}
                     </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] font-bold text-content-secondary">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-label-sm font-bold text-content-secondary">
                       <span>{typeLabel}</span>
                       {isService && item.durationMinutes ? (
                         <span className="inline-flex items-center gap-0.5">
@@ -189,7 +189,7 @@ const CartItemsListInner = ({
                         <Plus size={12} aria-hidden="true" />
                       </button>
                     </div>
-                    <span className="text-[9px] font-bold tabular-nums text-content-secondary">
+                    <span className="text-label-sm font-bold tabular-nums text-content-secondary">
                       {t("cart.per_unit", { price: formatCurrency(item.price) })}
                     </span>
                   </div>

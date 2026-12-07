@@ -78,10 +78,10 @@ class PosShiftClose(BaseModel):
     manager_review_note: Optional[str] = Field(default=None, max_length=1000)
     denominations_json: Optional[str] = Field(default=None, max_length=4000)
     discrepancy_note: Optional[str] = Field(default=None, max_length=1000)
-    # Manager co-signature, required only for a close over the variance limit
-    # by someone without the role to sign it off alone.
-    approver_username: Optional[str] = None
-    approver_password: Optional[str] = None
+    # Manager approval token (purpose "shift_close"), required only for a
+    # close over the variance limit by someone without the role to sign it
+    # off alone. Minted by POST /auth/manager-approval.
+    approval_token: Optional[str] = Field(default=None, max_length=2048)
 
     @field_validator("denominations_json")
     @classmethod
@@ -94,46 +94,61 @@ class PosShiftClose(BaseModel):
     )
 
 
-class PosShiftRead(BaseModel):
+class PosShiftUserRead(BaseModel):
+    """Safe projection of the operator attached to a shift.
+
+    Deliberately narrow: the shift endpoints used to return the raw
+    ``User`` row (via ``joinedload(PosShift.user)``), and FastAPI's
+    jsonable_encoder serialised every column on it -- including
+    ``hashed_password``. A response model is the only thing that keeps a
+    future column from leaking the same way.
+    """
+
     id: int
-    cashier_user_id: int
-    opened_by_user_id: Optional[int] = None
-    opening_cash: Decimal
-    expected_cash: Decimal
-    counted_cash: Optional[Decimal] = None
-    cash_difference: Optional[Decimal] = None
+    username: str
+    full_name: Optional[str] = None
+    role: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PosShiftRead(BaseModel):
+    """The PosShift row as the till is allowed to see it.
+
+    Mirrors the model's real columns (the previous schema listed fields
+    that do not exist on PosShift -- ``cashier_user_id``, ``expected_cash``,
+    ``counted_cash``, ``created_at`` -- and was never used).
+    """
+
+    id: int
+    user_id: int
     status: str
-    
-    # Financial Report Fields
-    total_sales: Optional[Decimal] = None
-    total_expenses: Optional[Decimal] = None
-    total_commissions: Optional[Decimal] = None
-    net_cash: Optional[Decimal] = None
-    
-    # Snapshot Fields
-    service_sales_snapshot: Optional[Decimal] = None
-    product_sales_snapshot: Optional[Decimal] = None
-    tax_snapshot: Optional[Decimal] = None
-    expenses_snapshot: Optional[Decimal] = None
-    commissions_snapshot: Optional[Decimal] = None
-    tips_snapshot: Optional[Decimal] = None
-    
-    discrepancy_note: Optional[str] = None
-    denominations_json: Optional[str] = None
-    
+
     opened_at: datetime
     closed_at: Optional[datetime] = None
+
+    opening_cash: Decimal = Decimal("0.00")
+    actual_closing_cash: Optional[Decimal] = None
+    expected_closing_cash: Optional[Decimal] = None
+
+    total_sales: Decimal = Decimal("0.00")
+    invoice_count: int = 0
+    discount_total: Decimal = Decimal("0.00")
+
+    opening_note: Optional[str] = None
+    closing_note: Optional[str] = None
     close_reason: Optional[str] = None
+    denominations_json: Optional[str] = None
+    discrepancy_note: Optional[str] = None
+
+    opened_by_user_id: Optional[int] = None
     closed_by_user_id: Optional[int] = None
     manager_reviewed_by_user_id: Optional[int] = None
     manager_review_note: Optional[str] = None
-    created_at: datetime
 
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        from_attributes=True
-    )
+    user: Optional[PosShiftUserRead] = None
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class DailySummaryUserRead(BaseModel):

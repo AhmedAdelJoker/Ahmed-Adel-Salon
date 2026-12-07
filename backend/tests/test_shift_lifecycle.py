@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from app.models.invoice import Invoice
+from app.models.invoice_payment import InvoicePayment
 from tests.helpers import auth_headers, make_user
 from tests.test_dashboard import _seed_customer
 
@@ -103,6 +104,55 @@ def test_close_with_cash_and_card_invoices(client, db_session):
     assert body["stats"]["card_sales"] == 300
     assert body["shift"]["expected_closing_cash"] == 700
     assert body["shift"]["total_sales"] == 500
+
+
+def test_close_counts_the_cash_leg_of_a_split_payment(client, db_session):
+    """A split sale (500 cash + 300 card) must put its cash half in the drawer.
+
+    The expected-cash figure used to read only ``invoice.payment_method``:
+    a "split" invoice contributed nothing to cash, so the shift closed on a
+    phantom shortage equal to the cash the cashier actually took.
+    """
+    user = make_user(db_session)
+    headers = auth_headers(client)
+    customer = _seed_customer(db_session, phone="01009998888")
+
+    opened = client.post("/api/v1/pos-shifts/open", json={"opening_cash": 500}, headers=headers)
+    assert opened.status_code == 200, opened.text
+    shift_id = opened.json()["id"]
+
+    invoice = _seed_invoice(
+        db_session, user.id, customer.customer_id, 800, "INV-SPLIT-001", "split"
+    )
+    db_session.add_all(
+        [
+            InvoicePayment(
+                invoice_id=invoice.id,
+                payment_method="cash",
+                amount=Decimal("500.00"),
+            ),
+            InvoicePayment(
+                invoice_id=invoice.id,
+                payment_method="card",
+                amount=Decimal("300.00"),
+            ),
+        ]
+    )
+    db_session.commit()
+
+    closed = client.post(
+        f"/api/v1/pos-shifts/{shift_id}/close",
+        json={"countedCash": 1000},
+        headers=headers,
+    )
+    assert closed.status_code == 200, closed.text
+    body = closed.json()
+    assert body["stats"]["cash_sales"] == 500
+    assert body["stats"]["card_sales"] == 300
+    assert body["stats"]["split_sales"] == 0
+    # 500 opening + 500 cash leg -- the 300 card never enters the drawer.
+    assert body["shift"]["expected_closing_cash"] == 1000
+    assert body["shift"]["total_sales"] == 800
 
 
 def test_close_excludes_draft_invoices(client, db_session):

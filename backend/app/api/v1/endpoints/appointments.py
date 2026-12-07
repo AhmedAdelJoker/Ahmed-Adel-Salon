@@ -30,6 +30,7 @@ from app.models.invoice_payment import InvoicePayment
 from app.models.invoice_counter import InvoiceCounter
 from app.models.business_settings import BusinessSettings
 from app.core.clock import salon_now
+from app.core.pos import normalize_payment_instrument
 from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES
 from app.core.working_hours import resolve_window
 from app.models.service_session import ServiceSession
@@ -1628,10 +1629,10 @@ def issue_invoice_from_appointment(appointment_id: int, payment_method: str = "c
     if not appointment_services:
         raise HTTPException(status_code=400, detail="لا توجد خدمات فعالة داخل هذا الحجز لإصدار الفاتورة")
     
-    allowed_payment_methods = {"cash", "card", "wallet", "bank_transfer", "transfer"}
-    if payment_method not in allowed_payment_methods:
+    try:
+        payment_method = normalize_payment_instrument(payment_method).value
+    except ValueError:
         raise HTTPException(status_code=400, detail="طريقة الدفع غير صحيحة")
-    payment_method = "bank_transfer" if payment_method == "transfer" else payment_method
 
     invoice_no = _generate_invoice_no(db)
     total_amount = Decimal("0.00")

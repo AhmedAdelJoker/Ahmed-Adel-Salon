@@ -5,7 +5,7 @@ import { cn, formatCurrency } from "@/lib/core/utils";
 import { currencyLabel } from "@/lib/core/currency";
 import type { Dispatch, SetStateAction } from "react";
 import type { DiscountAllowance } from "@/features/pos/utils";
-import type { SplitLine, SplitMethod } from "@/features/pos/types";
+import type { PaymentMethod, SplitLine, SplitMethod } from "@/features/pos/types";
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
@@ -60,8 +60,8 @@ export interface CheckoutTotalsProps {
   /** Service charge line (owner rule); omitted/0 hides the row. */
   serviceCharge?: number;
   finalTotal: number;
-  paymentMethod: string;
-  setPaymentMethod: Dispatch<SetStateAction<string>>;
+  paymentMethod: PaymentMethod;
+  setPaymentMethod: Dispatch<SetStateAction<PaymentMethod>>;
   isSplitPayment: boolean;
   setIsSplitPayment: Dispatch<SetStateAction<boolean>>;
   splitLines: SplitLine[];
@@ -163,7 +163,7 @@ const CheckoutTotalsInner = ({
   return (
     <div className="sticky bottom-0 z-20 shrink-0 space-y-3 border-t border-line/60 bg-raised p-3 sm:p-4">
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[10px] font-bold text-content-secondary">
+        <div className="flex items-center justify-between text-label-sm font-bold text-content-secondary">
           <span>{t("totals.subtotal")}</span>
           <span className="font-black tabular-nums text-content">
             {formatCurrency(subtotal)}
@@ -173,7 +173,7 @@ const CheckoutTotalsInner = ({
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="pos-discount"
-            className="text-[10px] font-bold text-content-secondary"
+            className="text-label-sm font-bold text-content-secondary"
           >
             {t("totals.discount")}
           </label>
@@ -196,7 +196,7 @@ const CheckoutTotalsInner = ({
 
         {Number(discount) > 0 && (
           <label className="block space-y-1">
-            <span className="text-[10px] font-bold text-content-secondary">
+            <span className="text-label-sm font-bold text-content-secondary">
               {t("totals.discount_reason")}
             </span>
             <input
@@ -211,14 +211,14 @@ const CheckoutTotalsInner = ({
         )}
 
         {discountAllowance && Number(discount) > discountAllowance.allowed && (
-          <p className="text-[10px] font-bold leading-relaxed text-warning">
+          <p className="text-label-sm font-bold leading-relaxed text-warning">
             {t("totals.over_limit", { label: discountAllowance.label })}
           </p>
         )}
 
         {Number(loyaltyDiscount) > 0 && (
           <div className="flex items-center justify-between text-success">
-            <span className="flex items-center gap-1 text-[10px] font-black">
+            <span className="flex items-center gap-1 text-label-sm font-black">
               <Star size={10} className="fill-success" aria-hidden="true" />
               {t("totals.loyalty")}
             </span>
@@ -231,10 +231,10 @@ const CheckoutTotalsInner = ({
         {availableLoyaltyPoints > 0 && redemptionRate > 0 && setPointsToRedeem && (
           <div className="space-y-1.5 rounded-lg border border-line/60 bg-sunken/30 p-2">
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="pos-redeem-points" className="text-[10px] font-bold text-content-secondary">
+              <label htmlFor="pos-redeem-points" className="text-label-sm font-bold text-content-secondary">
                 {t("totals.redeem_points")}
               </label>
-              <span className="text-[10px] font-bold tabular-nums text-content-secondary">
+              <span className="text-label-sm font-bold tabular-nums text-content-secondary">
                 {t("totals.available_points", { count: Number(availableLoyaltyPoints) })}
               </span>
             </div>
@@ -257,7 +257,7 @@ const CheckoutTotalsInner = ({
               />
               <button
                 type="button"
-                className="h-8 rounded-md border border-line/60 px-2 text-[10px] font-black text-content-secondary hover:border-accent/40 hover:text-accent"
+                className="h-8 rounded-md border border-line/60 px-2 text-label-sm font-black text-content-secondary hover:border-accent/40 hover:text-accent"
                 onClick={() => setPointsToRedeem(Number(maxRedeemablePoints.toFixed(2)))}
               >
                 {t("totals.redeem_max")}
@@ -273,7 +273,7 @@ const CheckoutTotalsInner = ({
 
         {taxRate > 0 && (
           <div className="flex items-center justify-between text-content-secondary">
-            <span className="text-[10px] font-black">
+            <span className="text-label-sm font-black">
               {t("totals.tax", {
                 rate: taxRate > 1 ? taxRate : (taxRate * 100).toFixed(0),
               })}
@@ -286,7 +286,7 @@ const CheckoutTotalsInner = ({
 
         {serviceCharge > 0 && (
           <div className="flex items-center justify-between text-content-secondary">
-            <span className="text-[10px] font-black">{t("totals.service_charge")}</span>
+            <span className="text-label-sm font-black">{t("totals.service_charge")}</span>
             <span className="text-xs font-black tabular-nums">
               +{formatCurrency(serviceCharge)}
             </span>
@@ -294,7 +294,7 @@ const CheckoutTotalsInner = ({
         )}
 
         <div className="flex items-baseline justify-between border-t border-line/50 pt-2">
-          <span className="text-[10px] font-black text-content-secondary">
+          <span className="text-label-sm font-black text-content-secondary">
             {t("totals.total")}
           </span>
           <span className="text-2xl font-black tabular-nums tracking-tight text-accent">
@@ -304,12 +304,12 @@ const CheckoutTotalsInner = ({
       </div>
 
       {/* Cash received + change (cash only) */}
-      {!isSplitPayment && paymentMethod === "CASH" && (
+      {!isSplitPayment && paymentMethod === "cash" && (
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
             <label
               htmlFor="pos-cash-received"
-              className="text-[10px] font-bold text-content-secondary"
+              className="text-label-sm font-bold text-content-secondary"
             >
               {t("totals.cash_received")}
             </label>
@@ -326,7 +326,7 @@ const CheckoutTotalsInner = ({
             />
           </div>
           <div className="space-y-1">
-            <span className="text-[10px] font-bold text-content-secondary">
+            <span className="text-label-sm font-bold text-content-secondary">
               {t("totals.change")}
             </span>
             <div
@@ -347,15 +347,17 @@ const CheckoutTotalsInner = ({
 
       <div className="space-y-2">
         <div className="grid grid-cols-5 gap-1">
-          {[
-            { id: "CASH", icon: Banknote },
-            { id: "CARD", icon: CreditCard },
-            { id: "WALLET", icon: Wallet },
-            { id: "BANK_TRANSFER", icon: Landmark },
-            { id: "SPLIT", icon: Activity },
-          ].map((method) => {
+          {(
+            [
+              { id: "cash", icon: Banknote },
+              { id: "card", icon: CreditCard },
+              { id: "wallet", icon: Wallet },
+              { id: "bank_transfer", icon: Landmark },
+              { id: "split", icon: Activity },
+            ] as Array<{ id: PaymentMethod | "split"; icon: LucideIcon }>
+          ).map((method) => {
             const isActive =
-              method.id === "SPLIT"
+              method.id === "split"
                 ? isSplitPayment
                 : !isSplitPayment && paymentMethod === method.id;
             return (
@@ -363,9 +365,9 @@ const CheckoutTotalsInner = ({
                 key={method.id}
                 type="button"
                 aria-pressed={isActive}
-                aria-label={methodLabel(method.id.toLowerCase())}
+                aria-label={methodLabel(method.id)}
                 onClick={() => {
-                  if (method.id === "SPLIT") {
+                  if (method.id === "split") {
                     setIsSplitPayment(!isSplitPayment);
                     if (!isSplitPayment) {
                       // Seed one row: the whole total sits on cash until the
@@ -388,7 +390,7 @@ const CheckoutTotalsInner = ({
               >
                 <method.icon size={14} aria-hidden="true" />
                 <span className="text-[11px] font-black">
-                  {methodLabel(method.id.toLowerCase())}
+                  {methodLabel(method.id)}
                 </span>
               </button>
             );
@@ -490,7 +492,7 @@ const CheckoutTotalsInner = ({
             )}
 
             <div className="flex items-center justify-between border-t border-line/40 pt-1.5">
-              <div className="text-[10px] font-bold text-content-secondary">
+              <div className="text-label-sm font-bold text-content-secondary">
                 {t("split.remaining")}:{" "}
                 <span
                   className={cn(
@@ -510,7 +512,7 @@ const CheckoutTotalsInner = ({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2 text-[10px] font-black text-accent hover:bg-accent/10 touch-target"
+                className="h-8 px-2 text-label-sm font-black text-accent hover:bg-accent/10 touch-target"
                 onClick={settleSplitRemaining}
                 disabled={Math.abs(splitRemaining) < 0.01}
               >

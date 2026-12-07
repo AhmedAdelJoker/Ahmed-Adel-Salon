@@ -1,6 +1,81 @@
 from datetime import datetime
+from enum import StrEnum
 from fastapi.middleware.cors import CORSMiddleware
 from decimal import Decimal
+
+
+class PaymentMethod(StrEnum):
+    """Canonical till/cashbox payment instruments.
+
+    This is the vocabulary the POS, invoice rows and cashbox vaults share.
+    Settlement/rail spellings (bank_card, vodafone_cash, instapay, mada) are
+    accepted at the edges and normalised to these values exactly once, in
+    ``normalize_invoice_payment_method``.
+    """
+
+    CASH = "cash"
+    CARD = "card"
+    WALLET = "wallet"
+    BANK_TRANSFER = "bank_transfer"
+
+
+class InvoicePaymentMethod(StrEnum):
+    """A single-method invoice payment, or a split across instruments."""
+
+    CASH = "cash"
+    CARD = "card"
+    WALLET = "wallet"
+    BANK_TRANSFER = "bank_transfer"
+    SPLIT = "split"
+
+
+# Every spelling a client, a legacy row or an owner rule may use, mapped to
+# the canonical instrument. Case is normalised by the helpers below, so the
+# keys are lowercase only.
+PAYMENT_METHOD_ALIASES: dict[str, PaymentMethod] = {
+    "cash": PaymentMethod.CASH,
+    "card": PaymentMethod.CARD,
+    "bank_card": PaymentMethod.CARD,
+    "mada": PaymentMethod.CARD,
+    "wallet": PaymentMethod.WALLET,
+    "vodafone_cash": PaymentMethod.WALLET,
+    "bank_transfer": PaymentMethod.BANK_TRANSFER,
+    "transfer": PaymentMethod.BANK_TRANSFER,
+    "instapay": PaymentMethod.BANK_TRANSFER,
+}
+
+PAYMENT_METHOD_LABELS: dict[str, str] = {
+    PaymentMethod.CASH.value: "نقدي",
+    PaymentMethod.CARD.value: "شبكة",
+    PaymentMethod.WALLET.value: "محفظة",
+    PaymentMethod.BANK_TRANSFER.value: "تحويل بنكي",
+}
+
+
+def normalize_invoice_payment_method(
+    value: str | None,
+    *,
+    default: str = PaymentMethod.CASH.value,
+) -> str:
+    """Canonical till method for an invoice, accepting rail aliases.
+
+    ``split`` is preserved because it describes the invoice, not an
+    instrument; use ``allow_split=False`` (or
+    ``normalize_payment_instrument``) where a real instrument is required.
+    """
+    raw = str(value if value is not None and str(value).strip() else default).strip().lower()
+    if raw == InvoicePaymentMethod.SPLIT.value:
+        return InvoicePaymentMethod.SPLIT.value
+    return normalize_payment_instrument(raw).value
+
+
+def normalize_payment_instrument(value: str | None) -> PaymentMethod:
+    """Canonical instrument for one payment leg / cashbox movement."""
+    raw = str(value or PaymentMethod.CASH.value).strip().lower()
+    try:
+        return PAYMENT_METHOD_ALIASES[raw]
+    except KeyError as exc:
+        raise ValueError("invalid_payment_method") from exc
 
 
 EGYPT_PAYMENT_METHODS = {
@@ -10,19 +85,19 @@ EGYPT_PAYMENT_METHODS = {
     "bank_card": "Bank Card",
 }
 
+# Canonical till instrument -> settlement/rail name used by older reports.
+_SETTLEMENT_BY_CANONICAL: dict[str, str] = {
+    PaymentMethod.CASH.value: "cash",
+    PaymentMethod.CARD.value: "bank_card",
+    PaymentMethod.WALLET.value: "vodafone_cash",
+    PaymentMethod.BANK_TRANSFER.value: "instapay",
+}
+
 
 def normalize_payment_method(value: str | None) -> str:
-    payment_method = str(value or "cash").strip().lower()
-    aliases = {
-        "card": "bank_card",
-        "wallet": "vodafone_cash",
-        "transfer": "instapay",
-        "mada": "bank_card",
-    }
-    payment_method = aliases.get(payment_method, payment_method)
-    if payment_method not in EGYPT_PAYMENT_METHODS:
-        raise ValueError("invalid_payment_method")
-    return payment_method
+    """Settlement vocabulary, kept for reports that bucket by rail name."""
+    canonical = normalize_payment_instrument(value).value
+    return _SETTLEMENT_BY_CANONICAL[canonical]
 
 
 def is_payment_method_enabled(settings_row, payment_method: str) -> bool:

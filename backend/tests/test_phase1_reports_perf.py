@@ -14,7 +14,7 @@ from app.models.product import Product
 from app.models.service import Service
 from app.services import report_cache
 from app.services.pos_shift_service import shift_window_totals, shift_window_totals_batch
-from tests.helpers import auth_headers, make_user
+from tests.helpers import auth_headers, make_user, manager_approval_token
 from tests.test_employee_performance import (
     _date_range,
     _owner_headers,
@@ -342,37 +342,50 @@ def test_second_approver_required_for_sensitive_rule_changes(client, db_session)
     assert blocked.status_code == 403, blocked.text
     assert blocked.json()["detail"] == "SECOND_APPROVER_REQUIRED"
 
-    wrong_password = client.put(
-        "/api/v1/financial-rules",
+    # A wrong checker password cannot even mint a token.
+    wrong_issue = client.post(
+        "/api/v1/auth/manager-approval",
         json={
-            "taxRate": 14,
-            "expectedVersion": version,
-            "approverUsername": "checker-owner",
-            "approverPassword": "wrong-password",
+            "username": "checker-owner",
+            "password": "wrong-password",
+            "purpose": "financial_rules_update",
         },
         headers=maker,
     )
-    assert wrong_password.status_code == 403, wrong_password.text
+    assert wrong_issue.status_code == 401, wrong_issue.text
 
+    self_token = manager_approval_token(
+        client,
+        maker,
+        username="maker-owner",
+        password="Cashier123",
+        purpose="financial_rules_update",
+    )
     self_approved = client.put(
         "/api/v1/financial-rules",
         json={
             "taxRate": 14,
             "expectedVersion": version,
-            "approverUsername": "maker-owner",
-            "approverPassword": "Cashier123",
+            "approvalToken": self_token,
         },
         headers=maker,
     )
     assert self_approved.status_code == 403, self_approved.text
+    assert self_approved.json()["detail"] == "SECOND_APPROVER_REQUIRED"
 
+    checker_token = manager_approval_token(
+        client,
+        maker,
+        username="checker-owner",
+        password="Cashier123",
+        purpose="financial_rules_update",
+    )
     approved = client.put(
         "/api/v1/financial-rules",
         json={
             "taxRate": 14,
             "expectedVersion": version,
-            "approverUsername": "checker-owner",
-            "approverPassword": "Cashier123",
+            "approvalToken": checker_token,
         },
         headers=maker,
     )

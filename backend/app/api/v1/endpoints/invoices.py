@@ -23,7 +23,7 @@ from app.models.invoice import Invoice
 from app.models.invoice_counter import InvoiceCounter
 from app.models.invoice_item import InvoiceItem
 from app.models.month_closure import MonthClosure
-from app.models.customer import Customer, normalize_phone as normalize_customer_phone
+from app.models.customer import Customer
 from app.models.employee import Employee
 from app.models.service import Service
 from app.models.product import Product
@@ -31,7 +31,7 @@ from app.models.offer import Offer
 from app.models.invoice_payment import InvoicePayment
 from app.models.pos_shift import PosShift
 from app.models.appointment import Appointment
-from app.schemas.invoice import DraftFinalizePayload, InvoiceItemManualCreate, InvoiceRead, InvoiceManualCreate
+from app.schemas.invoice import DraftFinalizePayload, InvoiceItemManualCreate, InvoiceQuoteRead, InvoiceRead, InvoiceManualCreate
 from app.services.activity_service import log_activity
 from app.services.invoice_number_service import generate_invoice_no
 from app.services.meta_whatsapp_service import upload_and_send_pdf
@@ -39,19 +39,18 @@ from app.services.pdf_service import generate_invoice_pdf
 from app.services.inventory_service import deduct_stock_for_invoice
 from app.services.expense_governance import closure_state, ensure_month_open, ensure_month_ready_to_close, reopen_month as reopen_month_closure
 from app.core.audit import audit_log
-from app.core.pos import cashier_discount_limit, is_payment_method_enabled
-from app.core.security import verify_password
-from app.services.financial_policy import (
-    effective_tax_rate,
-    get_financial_policy,
-    is_rule_method_enabled,
+from app.core.pos import (
+    cashier_discount_limit,
+    normalize_invoice_payment_method,
+    normalize_payment_instrument,
 )
-from app.core.employee_rules import is_service_provider_job_title, normalize_phone
+from app.core.roles import normalize_role
+from app.services.financial_policy import get_financial_policy
 from app.models.business_settings import BusinessSettings
 import hashlib
 import json
 import secrets
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from app.services.loyalty_service import (
     update_customer_loyalty,
     calculate_loyalty_discount,
@@ -61,10 +60,27 @@ from app.services.loyalty_service import (
 from app.services.websocket import manager
 from app.crud.core_business import create_cash_transaction
 from app.core.clock import parse_day_window, salon_day_bounds_utc, salon_month_start_utc, salon_now, utc_now_naive, utc_to_salon_naive
-from app.core import limiter
-from app.core.config import settings as app_settings
 from app.core.locking import supports_row_lock
-from app.core.rate_limit import client_identifier
+from app.services.manager_approval_service import (
+    PURPOSE_DRAFT_FINALIZE,
+    PURPOSE_INVOICE_CREATE,
+    consume_manager_approval,
+)
+from app.services.pos_checkout_service import (
+    PosCheckoutService,
+    clean_customer_name as _clean_customer_name,
+    current_shift_for as _current_shift_for,
+    customer_record_name as _customer_record_name,
+    ensure_appointment_not_invoiced as _ensure_appointment_not_invoiced,
+    existing_invoice_for_appointment as _existing_invoice_for_appointment,
+    line_commission_amount as _line_commission_amount,
+    normalize_money as _normalize_money,
+    payload_customer_name as _payload_customer_name,
+    raise_appointment_already_invoiced as _raise_appointment_already_invoiced,
+    resolve_invoice_item as _resolve_invoice_item,
+    split_customer_name as _split_customer_name,
+    validate_line_employee as _validate_line_employee,
+)
 
 logger = logging.getLogger("app.invoices")
 
@@ -78,16 +94,6 @@ def _generate_invoice_no(db: Session) -> str:
     return generate_invoice_no(db)
 
 
-def _normalize_money(value: Decimal | int | float | str) -> Decimal:
-    try:
-        amount = Decimal(str(value))
-    except (InvalidOperation, TypeError, ValueError):
-        raise HTTPException(status_code=400, detail="قيمة البند غير صالحة")
-    if not amount.is_finite() or amount < 0:
-        raise HTTPException(status_code=400, detail="قيمة البند يجب أن تكون صفرًا أو أكبر")
-    return amount.quantize(Decimal("0.01"))
-
-
 def _invoice_request_hash(payload: InvoiceManualCreate) -> str:
     serialized = json.dumps(
         payload.model_dump(mode="json"),
@@ -95,39 +101,6 @@ def _invoice_request_hash(payload: InvoiceManualCreate) -> str:
         separators=(",", ":"),
     ).encode("utf-8")
     return hashlib.sha256(serialized).hexdigest()
-
-
-def _clean_customer_name(value: str | None) -> str:
-    return " ".join((value or "").split())
-
-
-def _payload_customer_name(payload: InvoiceManualCreate) -> str:
-    """The full name the cashier typed, from either payload shape.
-
-    `customer_name` is the current field. The first/last pair is kept for
-    offline queues written before this field existed.
-    """
-    full = _clean_customer_name(payload.customer_name)
-    if full:
-        return full
-    parts = [
-        _clean_customer_name(payload.customer_first_name),
-        _clean_customer_name(payload.customer_last_name),
-    ]
-    return _clean_customer_name(" ".join(part for part in parts if part))
-
-
-def _customer_record_name(customer: Customer | None) -> str:
-    if customer is None:
-        return ""
-    return _clean_customer_name(f"{customer.first_name or ''} {customer.last_name or ''}")
-
-
-def _split_customer_name(full_name: str) -> tuple[str, str]:
-    parts = full_name.split()
-    if not parts:
-        return "", ""
-    return parts[0], " ".join(parts[1:])
 
 
 def _validate_idempotency_key(value: str | None) -> str | None:
@@ -141,35 +114,11 @@ def _validate_idempotency_key(value: str | None) -> str | None:
     return normalized
 
 
-def _check_manager_verify_rate_limit(username: str | None, request: Request | None) -> None:
-    """Rate-limit manager-password verification attempts.
-
-    Keyed by approver username + client IP (resolved through the shared
-    `client_identifier`, so forwarded headers are only believed from a
-    configured trusted proxy). Uses the login quota settings and the
-    shared limiter (`app.core.limiter`: Redis when configured, bounded
-    in-process memory otherwise), so the same bucket also covers the
-    shift-close approver check in `pos_shifts.py`. Only called when an
-    approver username was actually supplied, i.e. a verification attempt
-    is about to happen; a bare request with no credentials keeps the
-    pre-existing 403 behaviour and does not consume quota.
-    """
-    normalized = str(username or "").strip().lower()
-    if not normalized:
-        return
-    client_ip = client_identifier(request) if request is not None else "unknown"
-    bucket = f"manager-verify:{normalized}:{client_ip}"
-    retry_after = limiter.hit(
-        bucket,
-        max_requests=app_settings.LOGIN_RATE_LIMIT_MAX_ATTEMPTS,
-        window_seconds=app_settings.RATE_LIMIT_WINDOW_SECONDS,
-    )
-    if retry_after is not None:
-        raise HTTPException(
-            status_code=429,
-            detail="تم تجاوز عدد محاولات اعتماد المدير المسموح، حاول مرة أخرى بعد قليل",
-            headers={"Retry-After": str(retry_after)},
-        )
+def _canonical_payment_method(value: object) -> str:
+    try:
+        return normalize_invoice_payment_method(str(value or "cash"))
+    except ValueError:
+        return str(value or "cash")
 
 
 def _set_invoice_approver(invoice: Invoice, approver_user_id: int | None) -> None:
@@ -202,123 +151,6 @@ def _generate_draft_no(db: Session) -> str:
         if exists is None:
             return candidate
     return f"DRAFT-{stamp}-{secrets.token_hex(8).upper()}"
-
-
-def _resolve_invoice_item(
-    db: Session, item_data: InvoiceItemManualCreate
-) -> tuple[int | None, int | None, int | None, str, Decimal]:
-    if item_data.item_type == "service":
-        service = (
-            db.query(Service)
-            .filter(Service.id == item_data.service_id, Service.is_active.is_(True))
-            .first()
-        )
-        if service is None:
-            raise HTTPException(status_code=400, detail="الخدمة غير موجودة أو غير نشطة")
-        return service.id, None, None, service.name_ar or service.name, _normalize_money(service.price)
-
-    if item_data.item_type == "product":
-        product = (
-            db.query(Product)
-            .filter(
-                Product.id == item_data.product_id,
-                Product.is_active.is_(True),
-                Product.is_archived.is_(False),
-            )
-            .first()
-        )
-        if product is None:
-            raise HTTPException(status_code=400, detail="المنتج غير موجود أو غير نشط")
-        if product.sell_price is None:
-            raise HTTPException(status_code=400, detail="سعر المنتج غير محدد")
-        return None, product.id, None, product.name, _normalize_money(product.sell_price)
-
-    offer = (
-        db.query(Offer)
-        .filter(Offer.id == item_data.offer_id, Offer.is_active.is_(True))
-        .first()
-    )
-    if offer is None:
-        raise HTTPException(status_code=400, detail="العرض غير موجود أو غير نشط")
-    today = salon_now().date()
-    if offer.start_date and offer.start_date > today:
-        raise HTTPException(status_code=400, detail="العرض لم يبدأ بعد")
-    if offer.end_date and offer.end_date < today:
-        raise HTTPException(status_code=400, detail="انتهى العرض")
-    return None, None, offer.id, offer.name_ar or offer.name, _normalize_money(offer.offer_price)
-
-
-def _validate_line_employee(
-    db: Session,
-    employee_id: int | None,
-    *,
-    item_type: str,
-) -> Employee | None:
-    """Resolves the staff member a service/offer line is attributed to.
-
-    A service is a person's time, so it must be attributable to someone who
-    actually provides services. Before this check, any id at all was accepted —
-    a deleted employee, a cashier, an accountant — and every downstream
-    commission and revenue report silently inherited it.
-    """
-    if employee_id is None:
-        return None
-
-    employee = (
-        db.query(Employee)
-        .filter(Employee.id == employee_id, Employee.is_active.is_(True))
-        .first()
-    )
-    if employee is None:
-        raise HTTPException(status_code=400, detail="الموظف المحدد غير موجود أو غير نشط")
-    if item_type in ("service", "offer") and not (
-        is_service_provider_job_title(employee.job_title)
-        or employee.job_title == "barber_assistant"
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="الموظف المحدد لا يمكنه تقديم الخدمات",
-        )
-    return employee
-
-
-def _line_commission_amount(employee: Employee | None, line_total: Decimal) -> Decimal:
-    """Commission for one invoice line, or zero when it does not apply.
-
-    Same eligibility rule the payroll service applies to an invoice total —
-    a service provider earning a commission, or an assistant earning the
-    assistant rate — evaluated per line so the two can no longer disagree.
-    Products carry no commission: no one "performed" a bottle of wax.
-    """
-    if employee is None:
-        return Decimal("0.00")
-
-    if is_service_provider_job_title(employee.job_title):
-        rate = Decimal(str(employee.commission_rate if employee.receives_commission else 0))
-    elif employee.job_title == "barber_assistant" and employee.receives_commission:
-        rate = Decimal(str(employee.assistant_commission_rate or 0))
-    else:
-        rate = Decimal("0")
-
-    if rate <= 0:
-        return Decimal("0.00")
-
-    return (line_total * rate / Decimal("100")).quantize(Decimal("0.01"))
-
-
-def _current_shift_for(db: Session, current_user: User) -> PosShift | None:
-    """The open shift this sale belongs to, if any.
-
-    Only used to stamp the invoice. The legacy (user, window) aggregation is
-    left intact: it is still what older rows and databases without the link
-    reconcile against.
-    """
-    return (
-        db.query(PosShift)
-        .filter(PosShift.user_id == current_user.id, PosShift.status == "open")
-        .order_by(PosShift.id.desc())
-        .first()
-    )
 
 
 def _ensure_invoice_shift_unlocked(db: Session, invoice: Invoice) -> None:
@@ -478,259 +310,59 @@ def create_manual_invoice(
     # an already-created invoice still returns it instead of failing).
     ensure_month_open(db, salon_now().date(), "إنشاء فواتير جديدة")
 
+    # One invoice per appointment is also a DB unique constraint, but a
+    # sequential double-tap should fail fast with the existing invoice's
+    # identity instead of surfacing as a constraint 500 (or, worse, after
+    # customer/stock side effects). The flush/commit guards below cover the
+    # concurrent race that passes this check.
+    _ensure_appointment_not_invoiced(db, payload.appointment_id)
+
     # 1. Resolve the customer and the exact name this invoice prints.
-    entered_name = _payload_customer_name(payload)
-    customer: Customer | None = None
-    customer_id = payload.customer_id
+    resolved_customer = PosCheckoutService.resolve_customer(db, payload)
+    customer = resolved_customer.customer
+    customer_id = resolved_customer.customer_id
+    customer_name_snapshot = resolved_customer.customer_name_snapshot
 
-    if customer_id:
-        customer = (
-            db.query(Customer)
-            .filter(
-                Customer.customer_id == customer_id,
-                Customer.is_deleted.is_(False),
-            )
-            .first()
-        )
-        if customer is None:
-            raise HTTPException(status_code=404, detail="العميل غير موجود")
 
-    # An appointment already identifies the buyer; derive the record from it
-    # when the till did not send one explicitly.
-    if customer is None and payload.appointment_id:
-        appt = (
-            db.query(Appointment)
-            .filter(Appointment.id == payload.appointment_id)
-            .first()
-        )
-        if appt and appt.customer_id:
-            customer = (
-                db.query(Customer)
-                .filter(Customer.customer_id == appt.customer_id)
-                .first()
-            )
-            if customer is not None:
-                customer_id = customer.customer_id
-
-    # The phone number is the till's identity key: resolve it before creating
-    # anything, so a returning customer keeps their history and loyalty tier.
-    # Normalised to digits first: customers are stored as digits, and the till
-    # accepts spaced/dashed input, so comparing the raw string would miss the
-    # very record the cashier just looked up and create a duplicate. Matching
-    # also goes through `phone_norm` (the model's +20-folding normalization):
-    # a customer stored as `0155…` must resolve when the till sends
-    # `+20155…`, and vice versa — digits-only equality alone misses both.
-    phone = normalize_phone(payload.customer_phone)
-    folded_phone = normalize_customer_phone(payload.customer_phone)
-    if customer is None and phone:
-        customer = (
-            db.query(Customer)
-            .filter(
-                Customer.is_deleted.is_(False),
-                or_(
-                    Customer.phone_norm == folded_phone,
-                    Customer.phone == phone,
-                    Customer.phone == folded_phone,
-                    Customer.second_phone == phone,
-                    Customer.second_phone == folded_phone,
-                ),
-            )
-            .first()
-        )
-        if customer is not None:
-            customer_id = customer.customer_id
-
-    if customer is None:
-        # No existing record: this is a new buyer. The name is mandatory and
-        # must carry at least three segments (first / father / family), which
-        # is what the invoice snapshot prints and what the POS enforces.
-        if not entered_name:
-            raise HTTPException(status_code=422, detail="اسم العميل مطلوب")
-        if len(entered_name.split()) < 3:
-            raise HTTPException(
-                status_code=422,
-                detail="اسم العميل يجب أن يتكوّن من 3 مقاطع على الأقل",
-            )
-
-        if phone:
-            first_name, last_name = _split_customer_name(entered_name)
-            customer = Customer(
-                first_name=first_name,
-                last_name=last_name,
-                phone=phone,
-            )
-            db.add(customer)
-            db.flush()
-            customer_id = customer.customer_id
-        else:
-            # A guest sale with no phone still needs a customer row for the
-            # invoice FK; the typed name lives in the snapshot.
-            customer = (
-                db.query(Customer)
-                .filter(Customer.first_name == "Walk-in")
-                .first()
-            )
-            if customer is None:
-                customer = Customer(
-                    first_name="Walk-in",
-                    last_name="Customer",
-                    phone="0000000000",
-                )
-                db.add(customer)
-                db.flush()
-            customer_id = customer.customer_id
-
-    customer_name_snapshot = (
-        entered_name or _customer_record_name(customer) or "Walk-in"
-    )
-
-    # 2. Calculate Total and Prepare Items
-    total_amount = Decimal("0.00")
-    invoice_items_to_add = []
-    main_barber_id = None
-
+    # 2. Price every line from the catalogue (never from the client).
     shift = _current_shift_for(db, current_user)
-    resolved_lines = []
+    resolved_items = PosCheckoutService.resolve_items(db, payload)
+    invoice_items_to_add = resolved_items.items
+    total_amount = resolved_items.subtotal
+    main_barber_id = resolved_items.main_barber_id
 
-    for item_data in payload.items:
-        service_id, product_id, offer_id, item_name, price = _resolve_invoice_item(
-            db, item_data
-        )
-        qty = item_data.quantity
-        line_total = price * qty
-        total_amount += line_total
-
-        # Per-line attribution: who did this, and what they earned for it.
-        # Products get no employee (nothing was "performed") and no commission.
-        if item_data.item_type == "product":
-            employee = None
-        else:
-            employee = _validate_line_employee(
-                db, item_data.employee_id, item_type=item_data.item_type
-            )
-
-        if not main_barber_id and employee is not None:
-            main_barber_id = employee.id
-
-        resolved_lines.append(
-            (
-                item_data,
-                employee,
-                InvoiceItem(
-                    service_id=service_id,
-                    product_id=product_id,
-                    offer_id=offer_id,
-                    service_name=item_name,
-                    quantity=qty,
-                    unit_price=price,
-                    total_price=line_total,
-                    employee_id=employee.id if employee else None,
-                    commission_amount=_line_commission_amount(employee, line_total),
-                ),
-            )
-        )
-
-    invoice_items_to_add = [line[2] for line in resolved_lines]
-    total_amount = total_amount.quantize(Decimal("0.01"))
-
-    loyalty_discount = calculate_loyalty_discount(db, customer_id, total_amount)
-    loyalty_discount = _normalize_money(loyalty_discount)
-    manual_discount = _normalize_money(payload.discount_amount)
     business_settings = db.query(BusinessSettings).first()
     policy = get_financial_policy(db)
-
-    # Payment channels are an owner rule. The rule names (card/wallet) map to
-    # the settlement names (bank_card/vodafone_cash) inside the helpers, so the
-    # till and the invoice endpoint cannot disagree about an open channel.
-    requested_method = str(payload.payment_method or "").strip().lower()
-    if not requested_method:
-        requested_method = str(policy.get("defaultPaymentMethod", "cash") or "cash")
-        payload.payment_method = requested_method
-    if requested_method != "split":
-        if not is_rule_method_enabled(policy, requested_method):
-            raise HTTPException(status_code=400, detail="طريقة الدفع غير مفعّلة في القواعد المالية")
-        try:
-            channel_open = (
-                is_payment_method_enabled(business_settings, requested_method)
-                if business_settings is not None
-                else True
-            )
-        except ValueError:
-            channel_open = False
-        if not channel_open:
-            raise HTTPException(status_code=400, detail="طريقة الدفع غير مفعّلة في إعدادات المحل")
-
-    if (
-        current_user.role == "cashier"
-        and business_settings
-        and manual_discount > 0
-    ):
-        # The limit is the owner's setting (`cashier_discount_limit_*`), and
-        # the rule lives in `app.core.pos.cashier_discount_limit` so the POS
-        # and this endpoint cannot disagree about what a cashier may apply.
-        allowed = cashier_discount_limit(business_settings, total_amount)
-        if manual_discount > allowed:
-            raise HTTPException(
-                status_code=403,
-                detail="الخصم يتجاوز الحد المسموح لك؛ أنشئ طلب خصم للاعتماد",
-            )
-    requested_points = _normalize_money(getattr(payload, "points_redeemed", 0) or 0)
-    max_redeemable = (total_amount - manual_discount - loyalty_discount).quantize(Decimal("0.01"))
-    if max_redeemable < 0:
-        max_redeemable = Decimal("0.00")
-    points_redeemed, redemption_discount = calculate_points_redemption(
-        db, customer_id, requested_points, max_redeemable
+    requested_method = PosCheckoutService.validate_payment_channel(
+        policy, business_settings, str(payload.payment_method or "cash")
     )
-    if requested_points > 0 and points_redeemed <= 0:
-        raise HTTPException(status_code=400, detail="لا يمكن استبدال النقاط بهذه القيمة حالياً")
-
-    total_manual_discount = (manual_discount + loyalty_discount + redemption_discount).quantize(Decimal("0.01"))
-    if total_manual_discount > total_amount:
-        raise HTTPException(status_code=400, detail="الخصم لا يمكن أن يتجاوز إجمالي الفاتورة")
-
-    # `requireDiscountReason` now covers *every* discount, not only the cashier's
-    # manual one. A loyalty-only discount is system-generated, so the engine
-    # supplies its own reason instead of blocking a clean sale.
-    discount_reason_provided = str(payload.discount_reason or "").strip()
-    loyalty_only_discount = (
-        total_manual_discount > 0
-        and manual_discount <= 0
-        and (loyalty_discount > 0 or redemption_discount > 0)
+    payload.payment_method = requested_method
+    totals = PosCheckoutService.calculate_totals(
+        db,
+        payload=payload,
+        current_user=current_user,
+        customer_id=customer_id,
+        subtotal=total_amount,
+        business_settings=business_settings,
+        policy=policy,
     )
-    if (
-        policy.get("requireDiscountReason")
-        and total_manual_discount > 0
-        and not discount_reason_provided
-        and not loyalty_only_discount
-    ):
-        raise HTTPException(status_code=422, detail="سبب الخصم مطلوب لهذه الفاتورة")
-    taxable_amount = (total_amount - total_manual_discount).quantize(Decimal("0.01"))
+    loyalty_discount = totals.loyalty_discount
+    manual_discount = totals.manual_discount
+    points_redeemed = totals.points_redeemed
+    redemption_discount = totals.redemption_discount
+    total_manual_discount = totals.total_discount
+    tax_rate = totals.tax_rate
+    service_charge_amount = totals.service_charge_amount
+    tax_amount = totals.tax_amount
+    final_amount = totals.final_amount
 
-    # VAT on the net amount, at the rate that was in force at sale time. The
-    # rate is snapshotted on the invoice so a later settings change does not
-    # rewrite what this sale owed.
-    tax_rate = effective_tax_rate(policy, business_settings)
-    # Service charge (owner rule, % of the post-discount amount). It joins
-    # the VAT base only when the owner marked it taxable; either way it is
-    # snapshotted on the invoice so later rule changes never rewrite sales.
-    service_charge_rate = Decimal(str(policy.get("serviceChargeRate", 0) or 0))
-    service_charge_amount = (
-        taxable_amount * service_charge_rate / Decimal("100")
-    ).quantize(Decimal("0.01"))
-    tax_base = (
-        taxable_amount + service_charge_amount
-        if policy.get("serviceChargeTaxable")
-        else taxable_amount
-    )
-    tax_amount = (tax_base * tax_rate / Decimal("100")).quantize(Decimal("0.01"))
-    final_amount = (taxable_amount + tax_amount + service_charge_amount).quantize(Decimal("0.01"))
-
-    # A cashier may not finalise a sale above the owner's approval limit without
-    # a manager signing it with their own credentials. The POS recognises this
-    # exact detail, opens the approval dialog and retries with the same
-    # idempotency key, so no money is taken before the gate is cleared.
+    # A cashier may not finalise a sale above the owner's approval limit
+    # without a manager token minted for this exact purpose and requester.
+    # The POS recognises the structured MANAGER_APPROVAL_REQUIRED code,
+    # opens the approval dialog and retries with the token, so no money is
+    # taken before the gate is cleared.
     approval_limit = Decimal(str(policy.get("maxInvoiceWithoutApproval", 0) or 0))
-    role = str(current_user.role or "").strip().lower()
+    role = normalize_role(current_user.role)
     approver_user_id: int | None = None
     if (
         policy.get("requireManagerApprovalAboveLimit")
@@ -738,27 +370,12 @@ def create_manual_invoice(
         and final_amount > approval_limit
         and role == "cashier"
     ):
-        # Rate-limit the password verification itself (approver + IP), so
-        # a cashier cannot brute-force a manager's password at the till.
-        if payload.approver_username:
-            _check_manager_verify_rate_limit(payload.approver_username, request)
-        approver = None
-        if payload.approver_username and payload.approver_password:
-            approver = (
-                db.query(User)
-                .filter(
-                    User.username == str(payload.approver_username).strip(),
-                    User.role.in_(["manager", "owner", "admin"]),
-                    # A deactivated manager's credentials must not authorise
-                    # a high-value invoice after their access was revoked.
-                    User.is_active.is_(True),
-                )
-                .first()
-            )
-        if approver is None or not verify_password(
-            payload.approver_password or "", approver.hashed_password
-        ):
-            raise HTTPException(status_code=403, detail="MANAGER_APPROVAL_REQUIRED")
+        approver = consume_manager_approval(
+            db,
+            payload.approval_token,
+            purpose=PURPOSE_INVOICE_CREATE,
+            requester_id=int(current_user.id),
+        )
         approver_user_id = approver.id
 
     # A suspicious discount still raises a manager notification even when the
@@ -832,7 +449,35 @@ def create_manual_invoice(
     )
     _set_invoice_approver(invoice, approver_user_id)
     db.add(invoice)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        # Concurrent double-issue for one appointment: the unique
+        # constraint is the arbiter, and the loser gets the same structured
+        # 409 as the pre-check instead of a 500.
+        existing_appointment_invoice = _existing_invoice_for_appointment(
+            db, payload.appointment_id
+        )
+        if existing_appointment_invoice is not None:
+            _raise_appointment_already_invoiced(existing_appointment_invoice)
+        replayed_invoice = (
+            db.query(Invoice)
+            .filter(
+                Invoice.created_by_user_id == current_user.id,
+                Invoice.idempotency_key == idempotency_key,
+            )
+            .first()
+        )
+        if replayed_invoice is not None and replayed_invoice.request_hash == request_hash:
+            replayed_customer = db.query(Customer).filter(
+                Customer.customer_id == replayed_invoice.customer_id
+            ).first()
+            replayed_barber = db.query(Employee).filter(
+                Employee.id == replayed_invoice.barber_id
+            ).first()
+            return _serialize_invoice(replayed_invoice, replayed_customer, replayed_barber)
+        raise
 
     # 5. Add Items
     for item in invoice_items_to_add:
@@ -856,57 +501,17 @@ def create_manual_invoice(
     # repeat call a no-op.
     deduct_stock_for_invoice(db, invoice_id=invoice.id, created_by_user_id=current_user.id)
 
-    payment_label = {
-        "cash": "نقدي",
-        "card": "شبكة",
-        "bank_transfer": "تحويل",
-        "wallet": "محفظة",
-    }
-
-    def record_invoice_payment(payment_method: str, amount: Decimal, reference_no: str):
-        if amount <= 0:
-            return
-        db.add(
-            InvoicePayment(
-                invoice_id=invoice.id,
-                payment_method=payment_method,
-                amount=amount,
-                reference_no=reference_no,
-                received_by_user_id=current_user.id,
-                shift_id=shift.id if shift else None,
-            )
-        )
-        create_cash_transaction(
-            db,
-            direction="in",
-            # Decimal end-to-end: get_cash_balance/create_cash_transaction
-            # now speak Decimal, so no float cast (or cent drift) here.
-            amount=amount.quantize(Decimal("0.01")),
-            transaction_type="invoice_payment",
-            payment_method=payment_method,
-            notes=(
-                f"تحصيل فاتورة {invoice.invoice_no} - "
-                f"{invoice_items_to_add[0].service_name if invoice_items_to_add else 'خدمات'} "
-                f"({payment_label.get(payment_method, payment_method)})"
-            ),
-            user_id=current_user.id,
-            reference_type="invoice",
-            reference_id=invoice.id,
-            reference_no=reference_no,
-            customer_id=customer_id,
-            employee_id=main_barber_id,
-            commit=False,
-        )
-
-    if payload.payment_method == "split":
-        for index, split_payment in enumerate(payload.split_payments or [], start=1):
-            record_invoice_payment(
-                split_payment.payment_method,
-                split_payment.amount,
-                f"{invoice.invoice_no}-split-{index}",
-            )
-    else:
-        record_invoice_payment(payload.payment_method, final_amount, invoice.invoice_no)
+    PosCheckoutService.record_payments(
+        db,
+        invoice=invoice,
+        shift=shift,
+        current_user=current_user,
+        customer_id=customer_id,
+        main_barber_id=main_barber_id,
+        items=invoice_items_to_add,
+        payload=payload,
+        final_amount=final_amount,
+    )
 
     # 8. Update Appointment Status if linked
     # "done" (not "completed"): a paid appointment must leave the reception
@@ -916,7 +521,19 @@ def create_manual_invoice(
     if payload.appointment_id:
         appointment = db.query(Appointment).filter(Appointment.id == payload.appointment_id).first()
         if appointment:
+            _old_status = appointment.status
             appointment.status = "done"
+            from app.services.appointment_status_history import record_status_change
+
+            record_status_change(
+                db,
+                appointment,
+                from_status=_old_status,
+                to_status="done",
+                changed_by_user_id=getattr(current_user, "id", None),
+                source="invoice_payment",
+                reason=f"invoice {getattr(invoice, 'id', '')}".strip() or None,
+            )
 
     # 9. Generate PDF
     customer = db.query(Customer).filter(Customer.customer_id == invoice.customer_id).first()
@@ -950,6 +567,11 @@ def create_manual_invoice(
             )
             .first()
         )
+        existing_appointment_invoice = _existing_invoice_for_appointment(
+            db, payload.appointment_id
+        )
+        if existing_appointment_invoice is not None:
+            _raise_appointment_already_invoiced(existing_appointment_invoice)
         if replayed_invoice is None or replayed_invoice.request_hash != request_hash:
             raise
         replayed_customer = db.query(Customer).filter(
@@ -994,6 +616,62 @@ def create_manual_invoice(
     return _serialize_invoice(invoice, customer, barber)
 
 
+@router.post("/quote", response_model=InvoiceQuoteRead)
+def quote_manual_invoice(
+    payload: InvoiceManualCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner_write),
+):
+    """Server-priced preview of a sale — no writes, no approval consumed.
+
+    The till quotes immediately before submitting and compares the total
+    against its on-screen preview: a catalogue price edited since the
+    screen loaded then fails loudly instead of charging silently.
+    """
+    quote = PosCheckoutService.quote_checkout(
+        db, payload=payload, current_user=current_user
+    )
+    totals = quote.totals
+
+    def line_type(item: InvoiceItem) -> str:
+        if item.service_id:
+            return "service"
+        if item.product_id:
+            return "product"
+        return "offer"
+
+    return {
+        "customer_id": quote.customer_id,
+        "customer_name": quote.customer_name_snapshot,
+        "payment_method": quote.payment_method,
+        "subtotal_amount": totals.subtotal,
+        "manual_discount": totals.manual_discount,
+        "loyalty_discount": totals.loyalty_discount,
+        "points_redeemed": totals.points_redeemed,
+        "redemption_discount_amount": totals.redemption_discount,
+        "discount_amount": totals.total_discount,
+        "tax_rate": totals.tax_rate,
+        "tax_amount": totals.tax_amount,
+        "service_charge_amount": totals.service_charge_amount,
+        "total_amount": totals.final_amount,
+        "requires_approval": quote.requires_approval,
+        "approval_limit": quote.approval_limit,
+        "lines": [
+            {
+                "item_type": line_type(item),
+                "service_id": item.service_id,
+                "product_id": item.product_id,
+                "offer_id": item.offer_id,
+                "name": item.service_name,
+                "quantity": item.quantity,
+                "unit_price": item.unit_price,
+                "total_price": item.total_price,
+            }
+            for item in quote.items
+        ],
+    }
+
+
 def _serialize_invoice(invoice: Invoice, customer: Customer | None, barber: Employee | None):
     barber_name = "N/A"
     if barber:
@@ -1011,7 +689,7 @@ def _serialize_invoice(invoice: Invoice, customer: Customer | None, barber: Empl
         ),
         "customer_name_snapshot": invoice.customer_name_snapshot,
         "barber_name": barber_name,
-        "payment_method": invoice.payment_method,
+        "payment_method": _canonical_payment_method(invoice.payment_method),
         "subtotal_amount": float(invoice.subtotal_amount or 0),
         "discount_amount": float(invoice.discount_amount or 0),
         "points_redeemed": float(getattr(invoice, "points_redeemed", 0) or 0),
@@ -1027,7 +705,7 @@ def _serialize_invoice(invoice: Invoice, customer: Customer | None, barber: Empl
         # reconcile against exactly these rows.
         "payments": [
             {
-                "payment_method": p.payment_method,
+                "payment_method": _canonical_payment_method(p.payment_method),
                 "amount": float(p.amount or 0),
                 "shift_id": p.shift_id,
             }
@@ -1864,9 +1542,8 @@ def finalize_draft(
 
     # Same manager-approval gate as direct manual creation: a cashier
     # must not bypass the above-limit approval by parking the sale in a
-    # draft and finalizing it here. Credentials are optional in the
-    # payload and only verified (rate-limited) when approval is
-    # required; the approver's id is persisted for audit.
+    # draft and finalizing it here. A purpose-bound token is required
+    # when approval is due; the approver's id is persisted for audit.
     approver_user_id: int | None = None
     _policy = get_financial_policy(db)
     _approval_limit = Decimal(str(_policy.get("maxInvoiceWithoutApproval", 0) or 0))
@@ -1875,28 +1552,14 @@ def finalize_draft(
         _policy.get("requireManagerApprovalAboveLimit")
         and _approval_limit > 0
         and _draft_total > _approval_limit
-        and str(current_user.role or "").strip().lower() == "cashier"
+        and normalize_role(current_user.role) == "cashier"
     ):
-        if payload is not None and payload.approver_username:
-            _check_manager_verify_rate_limit(payload.approver_username, request)
-        approver = None
-        if payload is not None and payload.approver_username and payload.approver_password:
-            approver = (
-                db.query(User)
-                .filter(
-                    User.username == str(payload.approver_username).strip(),
-                    User.role.in_(["manager", "owner", "admin"]),
-                    # A deactivated manager's credentials must not authorise
-                    # a high-value invoice after their access was revoked.
-                    User.is_active.is_(True),
-                )
-                .first()
-            )
-        if approver is None or not verify_password(
-            (payload.approver_password if payload else "") or "",
-            approver.hashed_password,
-        ):
-            raise HTTPException(status_code=403, detail="MANAGER_APPROVAL_REQUIRED")
+        approver = consume_manager_approval(
+            db,
+            payload.approval_token if payload is not None else None,
+            purpose=PURPOSE_DRAFT_FINALIZE,
+            requester_id=int(current_user.id),
+        )
         approver_user_id = approver.id
     _set_invoice_approver(draft, approver_user_id)
 
@@ -1929,7 +1592,7 @@ def finalize_draft(
     deduct_stock_for_invoice(db, invoice_id=draft.id, created_by_user_id=getattr(current_user, "id", None))
 
     if draft.total_amount and float(draft.total_amount) > 0:
-        payment_method = str(draft.payment_method or "cash").lower()
+        payment_method = normalize_payment_instrument(draft.payment_method or "cash").value
         db.add(
             InvoicePayment(
                 invoice_id=draft.id,

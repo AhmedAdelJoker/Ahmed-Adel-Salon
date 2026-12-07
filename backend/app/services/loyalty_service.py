@@ -348,3 +348,131 @@ def redeem_customer_points(
         )
     )
     return True
+
+
+def reverse_invoice_loyalty(db: Session, invoice) -> None:
+    """Undo a voided invoice's loyalty effects. Caller commits.
+
+    Mirrors `update_customer_loyalty` + `redeem_customer_points` from the
+    ledger: earned points are clawed back, redeemed points are refunded,
+    the visit and lifetime spend the sale added come off, and the tier is
+    recomputed from the corrected visit count. Idempotent per invoice via
+    the `void_reversal` ledger entry; the balance never goes below zero
+    (points already spent elsewhere stay spent, and the clamp is what the
+    ledger's `balance_after` records).
+    """
+    customer = (
+        db.query(Customer)
+        .filter(Customer.customer_id == invoice.customer_id)
+        .first()
+    )
+    if customer is None:
+        return
+
+    already = (
+        db.query(LoyaltyLedgerEntry.id)
+        .filter(
+            LoyaltyLedgerEntry.invoice_id == invoice.id,
+            LoyaltyLedgerEntry.entry_type == "void_reversal",
+        )
+        .first()
+    )
+    if already is not None:
+        return
+
+    entries = (
+        db.query(LoyaltyLedgerEntry)
+        .filter(LoyaltyLedgerEntry.invoice_id == invoice.id)
+        .all()
+    )
+    earned = sum(
+        (Decimal(str(e.points or 0)) for e in entries if e.entry_type == "earn"),
+        Decimal("0.00"),
+    )
+    redeemed = sum(
+        (-Decimal(str(e.points or 0)) for e in entries if e.entry_type == "redeem"),
+        Decimal("0.00"),
+    )
+
+    current = Decimal(str(customer.loyalty_points or 0))
+    new_balance = max(Decimal("0.00"), current + redeemed - earned).quantize(Decimal("0.01"))
+    customer.loyalty_points = new_balance
+    customer.visits_count = max(0, int(customer.visits_count or 0) - 1)
+    customer.lifetime_spend = max(
+        Decimal("0.00"),
+        Decimal(str(customer.lifetime_spend or 0)) - Decimal(str(invoice.total_amount or 0)),
+    )
+    db.add(customer)
+    db.add(
+        LoyaltyLedgerEntry(
+            customer_id=customer.customer_id,
+            invoice_id=invoice.id,
+            entry_type="void_reversal",
+            points=(new_balance - current).quantize(Decimal("0.01")),
+            balance_after=new_balance,
+            note="invoice void reversal",
+        )
+    )
+    refresh_customer_tier(db, customer)
+
+
+def reverse_partial_invoice_loyalty(
+    db: Session,
+    invoice,
+    *,
+    fraction_returned: Decimal,
+    refund_total: Decimal,
+    request_id: int,
+) -> None:
+    """Proportional loyalty reversal for a partial return. Caller commits.
+
+    `fraction_returned` is this return's share of the ORIGINAL invoice
+    subtotal, so sequential partial returns claw back exactly the earned
+    slice each time — never more than was earned. Redeemed points come
+    back by the same slice; balance is clamped at zero.
+    """
+    fraction = Decimal(str(fraction_returned or 0))
+    if fraction <= 0:
+        return
+    customer = (
+        db.query(Customer)
+        .filter(Customer.customer_id == invoice.customer_id)
+        .first()
+    )
+    if customer is None:
+        return
+
+    entries = (
+        db.query(LoyaltyLedgerEntry)
+        .filter(LoyaltyLedgerEntry.invoice_id == invoice.id)
+        .all()
+    )
+    earned = sum(
+        (Decimal(str(e.points or 0)) for e in entries if e.entry_type == "earn"),
+        Decimal("0.00"),
+    )
+    redeemed = sum(
+        (-Decimal(str(e.points or 0)) for e in entries if e.entry_type == "redeem"),
+        Decimal("0.00"),
+    )
+
+    current = Decimal(str(customer.loyalty_points or 0))
+    delta = (redeemed - earned) * fraction
+    new_balance = max(Decimal("0.00"), current + delta).quantize(Decimal("0.01"))
+    customer.loyalty_points = new_balance
+    customer.lifetime_spend = max(
+        Decimal("0.00"),
+        Decimal(str(customer.lifetime_spend or 0)) - Decimal(str(refund_total or 0)),
+    )
+    db.add(customer)
+    db.add(
+        LoyaltyLedgerEntry(
+            customer_id=customer.customer_id,
+            invoice_id=invoice.id,
+            entry_type="return_reversal",
+            points=(new_balance - current).quantize(Decimal("0.01")),
+            balance_after=new_balance,
+            note=f"partial return #{request_id}",
+        )
+    )
+    refresh_customer_tier(db, customer)

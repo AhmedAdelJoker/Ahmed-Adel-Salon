@@ -4,8 +4,16 @@ import type { DiscountAllowance } from "@/features/pos/utils";
 
 export type POSRecord = Record<string, any>;
 
+/** Canonical till instruments. The backend normalises rail spellings
+ * (bank_card, vodafone_cash, instapay, mada) to these ids, so the UI never
+ * compares case variants or settlement names. */
+export type PaymentMethod = "cash" | "card" | "wallet" | "bank_transfer";
+
 /** The four instruments the invoice endpoint accepts inside a split. */
-export type SplitMethod = "cash" | "card" | "wallet" | "bank_transfer";
+export type SplitMethod = PaymentMethod;
+
+/** A single-method invoice payment, or a split across instruments. */
+export type InvoicePaymentMethod = PaymentMethod | "split";
 
 /**
  * What the till is currently selling.
@@ -25,6 +33,34 @@ export type SaleMode = "idle" | "products" | "session";
 export interface SplitLine {
   method: SplitMethod;
   amount: string;
+}
+
+/** Everything needed to put a parked sale back exactly as it was. */
+export interface HeldSaleSnapshot {
+  cart: CartItem[];
+  saleMode: SaleMode;
+  discount: number;
+  discountReason: string;
+  pointsToRedeem: number;
+  paymentMethod: PaymentMethod;
+  isSplitPayment: boolean;
+  splitLines: SplitLine[];
+  customerName: string;
+  customerPhone: string;
+  selectedCustomerId: string;
+  selectedCustomer: POSRecord | null;
+  customerMatch: POSRecord | null;
+  selectedBarberId: string;
+  activeAppointmentId: ID | null;
+}
+
+export interface HeldSale {
+  id: string;
+  createdAt: string;
+  label: string;
+  itemCount: number;
+  total: number;
+  snapshot: HeldSaleSnapshot;
 }
 
 export interface CartItem extends POSRecord {
@@ -99,7 +135,7 @@ export interface POSContextValue {
   saleMode: SaleMode;
   /** Reset the sale and start the product-only manual sale. */
   startSaleMode: (mode: "products", options?: { silent?: boolean }) => void;
-  /** Start a walk-in (no appointment) service sale. */
+  /** Start a product-only quick sale (services only via reception sessions). */
   startQuickSale: () => void;
   /** Load an existing customer's record into the till (from customer file). */
   loadCustomerById: (customerId: ID) => void;
@@ -141,11 +177,15 @@ export interface POSContextValue {
   /** Required by the owner's `requireDiscountReason` rule when discount > 0. */
   discountReason: string;
   setDiscountReason: Dispatch<SetStateAction<string>>;
-  /** Manager credentials for the `requireManagerApprovalAboveLimit` rule. */
+  /** Manager username typed in the approval dialog (input only). */
   approverUsername: string;
   setApproverUsername: Dispatch<SetStateAction<string>>;
-  approverPassword: string;
-  setApproverPassword: Dispatch<SetStateAction<string>>;
+  /**
+   * Short-lived, purpose-bound approval token exchanged from the manager's
+   * credentials. The password itself never enters POS state or a payload.
+   */
+  approvalToken: string;
+  setApprovalToken: Dispatch<SetStateAction<string>>;
   /** The discount a cashier may apply without a manager's approval. */
   discountAllowance: DiscountAllowance;
   loyaltyDiscount: number;
@@ -155,10 +195,17 @@ export interface POSContextValue {
   availableLoyaltyPoints: number;
   maxRedeemablePoints: number;
   redemptionRate: number;
-  paymentMethod: string;
-  setPaymentMethod: Dispatch<SetStateAction<string>>;
+  paymentMethod: PaymentMethod;
+  setPaymentMethod: Dispatch<SetStateAction<PaymentMethod>>;
   activeAppointmentId: ID | null;
   setActiveAppointmentId: Dispatch<SetStateAction<ID | null>>;
+  /** Parked sales (hold/resume), newest first. */
+  heldSales: HeldSale[];
+  /** Park the current sale and start a fresh one. False when cart empty. */
+  holdCurrentSale: () => boolean;
+  /** Restore a parked sale (auto-holding the current one if needed). */
+  resumeHeldSale: (id: string) => boolean;
+  discardHeldSale: (id: string) => void;
   isSplitPayment: boolean;
   setIsSplitPayment: Dispatch<SetStateAction<boolean>>;
   /** Dynamic split rows — the till can spread one total across any
