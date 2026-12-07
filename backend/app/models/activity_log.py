@@ -19,6 +19,11 @@ class ActivityLog(Base):
         Index("ix_activity_logs_entity_created", "entity_type", "created_at"),
         Index("ix_activity_logs_entity_id_created", "entity_type", "entity_id", "created_at"),
         Index("ix_activity_logs_created", "created_at"),
+        # Created by earlier migrations under these names on migrated
+        # databases; declared here for metadata parity (the exact
+        # duplicates of the two indexes above were dropped by migration).
+        Index("ix_activity_created_entity", "created_at", "entity_type"),
+        Index("ix_activity_entity_type", "entity_type"),
     )
 
     id = Column(Integer, primary_key=True, index=True)

@@ -33,9 +33,9 @@ class PayrollRecord(Base):
     status = Column(String(30), nullable=False, default="draft") # draft, calculated, audited, paid, cancelled
     notes = Column(Text, nullable=True)
     
-    expense_id = Column(Integer, ForeignKey("expenses.id"), nullable=True, index=True)
+    expense_id = Column(Integer, ForeignKey("expenses.id"), nullable=True)
     discharge_id = Column(Integer, ForeignKey("salary_discharges.id"), nullable=True, index=True)
-    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
@@ -48,6 +48,9 @@ class PayrollRecord(Base):
         # employee-led unique could not serve those.
         Index("ix_payroll_period", "period_year", "period_month"),
         Index("ix_payroll_period_status", "period_year", "period_month", "status"),
+        Index("ix_payroll_records_created_at", "created_at"),
+        Index("ix_payroll_records_employee_period", "employee_id", "period_year", "period_month"),
+        Index("ix_payroll_records_status", "status"),
         CheckConstraint(
             "status IN ('draft', 'calculated', 'audited', 'paid', 'cancelled')",
             name="ck_payroll_records_status",

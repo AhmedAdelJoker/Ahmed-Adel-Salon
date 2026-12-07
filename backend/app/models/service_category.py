@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, Integer, String
+from sqlalchemy import Boolean, Column, DateTime, Index, Integer, String
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -7,6 +7,9 @@ from app.db.base_class import Base
 
 class ServiceCategory(Base):
     __tablename__ = "service_categories"
+    __table_args__ = (
+        Index("ix_service_categories_active", "is_active", "sort_order"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(255), nullable=False)

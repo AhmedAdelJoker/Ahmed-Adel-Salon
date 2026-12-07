@@ -12,6 +12,7 @@ class EmployeePresenceLog(Base):
         # Every presence query filters employee + salon-day window; the
         # single-column employee index could not serve the created_at range.
         Index("ix_presence_employee_created", "employee_id", "created_at"),
+        Index("ix_presence_status", "status"),
     )
 
     id = Column(Integer, primary_key=True, index=True)

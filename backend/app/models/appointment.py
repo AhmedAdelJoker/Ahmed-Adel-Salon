@@ -78,10 +78,14 @@ class Appointment(Base):
 
     id = Column(Integer, primary_key=True, index=True)
 
-    customer_id = Column(Integer, ForeignKey("customers.customer_id"), nullable=False, index=True)
-    barber_id = Column(Integer, ForeignKey("employees.id"), nullable=False, index=True)
+    # No single-column indexes here: the composites in __table_args__
+    # (barber_date, date_status_barber, customer_date) lead with these
+    # columns already. The former ix_appointments_customer /
+    # ix_appointments_time singles were dropped by migration.
+    customer_id = Column(Integer, ForeignKey("customers.customer_id"), nullable=False)
+    barber_id = Column(Integer, ForeignKey("employees.id"), nullable=False)
 
-    appointment_date = Column(Date, nullable=False, index=True)
+    appointment_date = Column(Date, nullable=False)
     appointment_time = Column(Time, nullable=False)
 
     status = Column(String(30), nullable=False, default="pending", index=True)

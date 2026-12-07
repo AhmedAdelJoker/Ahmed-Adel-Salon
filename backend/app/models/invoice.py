@@ -71,13 +71,13 @@ class Invoice(Base):
     # explicit with a partial index for databases where that NULL behaviour is
     # configured rather than guaranteed.
     appointment_id = Column(Integer, ForeignKey("appointments.id"), nullable=True, unique=True)
-    customer_id = Column(Integer, ForeignKey("customers.customer_id"), nullable=False, index=True)
+    customer_id = Column(Integer, ForeignKey("customers.customer_id"), nullable=False)
     # Name as typed at the till for this sale. The customer row stays the
     # loyalty/contact record; the snapshot is what this invoice printed, so a
     # later rename (or a family member using the same phone) cannot rewrite an
     # old receipt.
     customer_name_snapshot = Column(String(200), nullable=True)
-    barber_id = Column(Integer, ForeignKey("employees.id"), nullable=True, index=True)
+    barber_id = Column(Integer, ForeignKey("employees.id"), nullable=True)
 
     payment_method = Column(String(30), nullable=False, default="cash")
     subtotal_amount = Column(Numeric(10, 2), nullable=False, default=0)

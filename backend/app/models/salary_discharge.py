@@ -38,8 +38,8 @@ class SalaryDischarge(Base):
     approved_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     approved_at = Column(DateTime(timezone=True), nullable=True)
     notes = Column(String(500), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=utc_now_naive, server_default=func.now())
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), onupdate=utc_now_naive, server_default=func.now(), nullable=False)
 
     items = relationship("SalaryDischargeItem", back_populates="discharge")
     creator = relationship("User", foreign_keys=[created_by_id])
@@ -78,8 +78,8 @@ class SalaryDischargeItem(Base):
     departure_day = Column(Integer, nullable=True)
     days_worked_in_month = Column(Integer, nullable=False, default=0)
 
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=utc_now_naive, server_default=func.now())
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), onupdate=utc_now_naive, server_default=func.now(), nullable=False)
 
     discharge = relationship("SalaryDischarge", back_populates="items")
     payroll_record = relationship("PayrollRecord")

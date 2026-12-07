@@ -33,6 +33,8 @@ class Customer(Base):
         Index("ix_customers_phone_is_deleted", "phone", "is_deleted"),
         Index("ix_customers_deleted_archived", "is_deleted", "customer_id"),
         Index("ix_customers_deleted_at", "is_deleted", "deleted_at"),
+        Index("ix_customers_is_deleted_created_at", "is_deleted", "created_at"),
+        Index("ix_customers_visits", "visits_count"),
         # One ACTIVE customer per normalized phone. Archived (is_deleted)
         # rows keep their historical number, empty/unset numbers never
         # collide, and the walk-in placeholder '0000000000' (minted by the
@@ -69,7 +71,7 @@ class Customer(Base):
     # Loyalty Fields
     loyalty_points = Column(Numeric(10, 2), nullable=False, default=0)
     lifetime_spend = Column(Numeric(12, 2), nullable=False, default=0)
-    visits_count = Column(Integer, nullable=False, default=0, index=True)
+    visits_count = Column(Integer, nullable=False, default=0)
     current_tier = Column(String(50), nullable=False, default="Bronze") # Bronze, Silver, Gold
     loyalty_points_earned_at = Column(DateTime(timezone=True), nullable=True)  # آخر كسب نقاط — أساس حساب انتهاء الصلاحية
     cancellation_count = Column(Integer, nullable=False, default=0)
