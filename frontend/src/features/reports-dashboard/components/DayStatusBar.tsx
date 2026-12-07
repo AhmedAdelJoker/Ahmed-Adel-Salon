@@ -44,7 +44,7 @@ export function DayStatusBar({ status, unavailable = false, className }: DayStat
     return (
       <div
         className={cn(
-          "flex items-center gap-3 rounded-2xl border border-dashed border-line px-4 py-3",
+          "flex items-center gap-3 rounded-xl border border-dashed border-line px-4 py-3",
           className,
         )}
       >
@@ -62,7 +62,7 @@ export function DayStatusBar({ status, unavailable = false, className }: DayStat
     return (
       <div
         className={cn(
-          "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-raised px-4 py-3",
+          "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-raised px-4 py-3",
           className,
         )}
       >
@@ -89,8 +89,8 @@ export function DayStatusBar({ status, unavailable = false, className }: DayStat
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border px-4 py-3",
-        shift.overdue ? "border-danger/30 bg-danger-soft" : "border-success/25 bg-success-soft",
+        "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-4 py-3",
+        shift.overdue ? "border-danger/40 bg-raised" : "border-line bg-raised",
         className,
       )}
     >

@@ -373,7 +373,7 @@ export default function ReportsDashboard() {
       )}
 
       {isEmptyHome && (
-        <PremiumCard className="p-6 sm:p-8 border border-dashed border-accent/20 bg-accent/5" hoverable={false} animate={false}>
+        <PremiumCard className="p-6 sm:p-8 border border-dashed border-line shadow-none rounded-xl" hoverable={false} animate={false}>
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-4">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent/10 text-accent">
@@ -419,9 +419,9 @@ export default function ReportsDashboard() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <PremiumCard className="lg:col-span-2 p-0 overflow-hidden" hoverable={false} animate={false}>
+        <PremiumCard className="lg:col-span-2 p-0 overflow-hidden shadow-none rounded-xl" hoverable={false} animate={false}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-            <h3 className="text-xs font-black text-content-secondary">
+            <h3 className="text-xs font-bold text-content-secondary">
               {t("reports.revenueTrend")}
             </h3>
             <Delta value={todayVsBaseline} />
@@ -525,10 +525,10 @@ function KpiCell({
   const unknown = value === null || value === undefined;
 
   const cell = (
-    <div className="group relative overflow-hidden rounded-2xl border border-line bg-raised px-4 py-3 transition-colors hover:border-accent/25">
+    <div className="group relative overflow-hidden rounded-xl border border-line bg-raised px-4 py-3.5 transition-colors hover:border-line-strong">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-black text-content-secondary">
-          <Icon size={11} className="text-accent" />
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-content-secondary">
+          <Icon size={13} className="text-content-tertiary" />
           {label}
         </span>
         {trend !== undefined && trend !== null && !unknown && (
@@ -539,7 +539,7 @@ function KpiCell({
       <div className="mt-1.5 flex items-baseline gap-2">
         <span
           className={cn(
-            "text-xl font-black tabular-nums tracking-tight",
+            "text-2xl font-extrabold tabular-nums tracking-tight",
             unknown ? "text-content-secondary" : "text-content",
           )}
         >
@@ -564,7 +564,7 @@ function KpiCell({
     <button
       type="button"
       onClick={() => onNavigate(to)}
-      className="block w-full rounded-2xl text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      className="block w-full rounded-xl text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       {cell}
     </button>
@@ -581,9 +581,9 @@ function MiniPanel({
   rows: { label: string; value: number | null | undefined; money?: boolean; percent?: boolean }[];
 }) {
   return (
-    <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
+    <PremiumCard className="p-0 overflow-hidden shadow-none rounded-xl" hoverable={false} animate={false}>
       <div className="border-b border-line px-4 py-3">
-        <h3 className="text-xs font-black text-content-secondary">
+        <h3 className="text-xs font-bold text-content-secondary">
           {title}
         </h3>
       </div>

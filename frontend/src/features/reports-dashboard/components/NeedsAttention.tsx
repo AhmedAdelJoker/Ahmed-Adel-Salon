@@ -33,7 +33,7 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
 
   if (loading) {
     return (
-      <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
+      <PremiumCard className="p-0 overflow-hidden shadow-none rounded-xl" hoverable={false} animate={false}>
         <div className="flex items-center gap-2 px-5 pt-5">
           <span className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
             {t("needsAttention.title")}
@@ -66,7 +66,7 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
 
   if (counts.total === 0) {
     return (
-      <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
+      <PremiumCard className="p-0 overflow-hidden shadow-none rounded-xl" hoverable={false} animate={false}>
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-success-soft text-success">
@@ -88,7 +88,7 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
   }
 
   return (
-    <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
+    <PremiumCard className="p-0 overflow-hidden shadow-none rounded-xl" hoverable={false} animate={false}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-warning-soft text-warning">

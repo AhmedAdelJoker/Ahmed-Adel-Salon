@@ -39,7 +39,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange }: Revenu
   const revenueLabel = t("revenueChart.revenue");
   const appointmentsLabel = t("revenueChart.appointments");
   return (
-    <ContentPanel className="xl:col-span-2" title={undefined} subtitle={undefined} actions={undefined}>
+    <ContentPanel className="xl:col-span-2 shadow-none rounded-xl" title={undefined} subtitle={undefined} actions={undefined}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-accent/10 text-accent">

@@ -70,7 +70,7 @@ export function RevenueSparkline({
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
-        className="h-16 w-full overflow-visible"
+        className="h-20 w-full overflow-visible"
         role="img"
         aria-label={
           hasRevenue

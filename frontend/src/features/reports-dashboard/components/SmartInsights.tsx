@@ -39,9 +39,9 @@ export function SmartInsights({
       : null;
 
   return (
-    <ContentPanel className="border-accent/10 bg-accent/5" title={undefined} subtitle={undefined} actions={undefined}>
+    <ContentPanel className="border-line shadow-none rounded-xl" title={undefined} subtitle={undefined} actions={undefined}>
       <div className="flex items-center justify-between mb-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-white">
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-soft text-accent">
           <Target size={20} />
         </div>
         <Badge variant="primary" className="text-[9px] font-black px-2 py-0.5">

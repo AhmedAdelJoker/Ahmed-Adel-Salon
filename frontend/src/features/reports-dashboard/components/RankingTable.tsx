@@ -58,7 +58,7 @@ export function RankingTable({
   return (
     <div
       className={cn(
-        "flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-raised",
+        "flex h-full flex-col overflow-hidden rounded-xl border border-line bg-raised",
         className,
       )}
     >
@@ -83,7 +83,7 @@ export function RankingTable({
         <table className="w-full border-collapse text-right">
           <caption className="sr-only">{title}</caption>
           <thead>
-            <tr className="border-b border-line">
+            <tr className="border-b border-line bg-sunken/60">
               <th
                 scope="col"
                 className="px-4 py-2 text-xs font-black text-content-secondary"
@@ -148,7 +148,7 @@ export function RankingTable({
                       </span>
                       <span className="h-1 w-full overflow-hidden rounded-full bg-sunken">
                         <span
-                          className="block h-full rounded-full bg-accent/70 transition-all"
+                          className="block h-full rounded-full bg-accent transition-all"
                           style={{ width: `${Math.max(share, row.revenue > 0 ? 3 : 0)}%` }}
                         />
                       </span>

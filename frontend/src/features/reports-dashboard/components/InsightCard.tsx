@@ -22,20 +22,20 @@ export function InsightCard({ icon: Icon, iconColor, title, description, actionL
     info: "text-info bg-info-soft",
   };
   return (
-    <div className="p-4 rounded-2xl bg-sunken/50 border border-line/40 space-y-3">
+    <div className="px-1 py-2 space-y-2">
       <div className="flex items-start gap-3">
-        <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", colorMap[iconColor] || colorMap.primary)}>
+        <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", colorMap[iconColor] || colorMap.primary)}>
           <Icon size={18} />
         </div>
         <div className="flex-1 min-w-0">
-          <h5 className="text-sm font-black text-content leading-tight">{title}</h5>
-          <p className="text-xs font-bold text-content-secondary leading-relaxed mt-0.5 line-clamp-2">{description}</p>
+          <h5 className="text-sm font-bold text-content leading-tight">{title}</h5>
+          <p className="text-xs font-medium text-content-secondary leading-relaxed mt-0.5 line-clamp-2">{description}</p>
         </div>
       </div>
       <Button
         variant="ghost"
         size="sm"
-        className="w-full justify-start text-[10px] font-black text-accent hover:bg-accent/5"
+        className="w-full justify-start text-xs font-bold text-accent hover:bg-accent/5"
         onClick={onAction}
         aria-label={actionLabel}
       >
