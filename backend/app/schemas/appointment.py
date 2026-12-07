@@ -74,6 +74,22 @@ class AppointmentStatusUpdate(BaseModel):
     cancellation_reason: Optional[str] = None
 
 
+class AppointmentStatusHistoryRead(BaseModel):
+    """One row of the status audit trail, as shown in the reception
+    details drawer timeline. `changed_by_name` is resolved server-side so
+    the frontend never needs a second users lookup per row."""
+
+    id: int
+    appointment_id: int
+    from_status: Optional[str] = None
+    to_status: str
+    changed_by_user_id: Optional[int] = None
+    changed_by_name: Optional[str] = None
+    source: Optional[str] = None
+    reason: Optional[str] = None
+    created_at: datetime
+
+
 class AppointmentAssignBarberPayload(BaseModel):
     employee_id: int
 
@@ -108,6 +124,10 @@ class AppointmentRead(BaseModel):
     reminder_2h_sent: bool
     created_at: datetime
     updated_at: datetime
+    # Arrival / service-start stamps: the reception board measures waiting
+    # and service time from these, not from updated_at or the booked slot.
+    started_at: Optional[datetime] = None
+    checked_in_at: Optional[datetime] = None
 
     customer_name: Optional[str] = None
     customer_phone: Optional[str] = None

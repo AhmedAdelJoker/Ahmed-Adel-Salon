@@ -12,36 +12,66 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.api.deps import require_any_staff
-from app.api.v1.endpoints.appointments import (
-    _appointment_to_read,
-    appointment_eager_options,
-)
+from app.api.v1.endpoints.appointments import _appointment_to_read
+from app.core.booking_enums import AppointmentStatus
 from app.core.clock import salon_day_bounds_utc, salon_now
 from app.db.session import get_db
 from app.models.appointment import Appointment
 from app.models.user import User
 from app.models.walk_in_queue import WalkInQueue
+from app.schemas.reception import ReceptionBoardRead
 
 router = APIRouter(prefix="/reception", tags=["Reception"])
 
 # Column -> canonical statuses, mirroring the frontend board's COLUMNS.
+# Values come from AppointmentStatus so this mapping cannot drift from the
+# single source of truth in booking_enums.
 _COLUMNS: dict[str, set[str]] = {
-    "waiting": {"pending", "confirmed", "waiting"},
-    "in_service": {"in_progress"},
-    "review": {"completed"},
-    "cashier": {"ready_for_payment"},
-    "done": {"done"},
+    "waiting": {
+        AppointmentStatus.PENDING.value,
+        AppointmentStatus.CONFIRMED.value,
+        AppointmentStatus.WAITING.value,
+    },
+    "in_service": {AppointmentStatus.IN_PROGRESS.value},
+    "review": {AppointmentStatus.COMPLETED.value},
+    "cashier": {AppointmentStatus.READY_FOR_PAYMENT.value},
+    "done": {AppointmentStatus.DONE.value},
 }
-_RELEASED = {"cancelled", "auto_cancelled", "no_show"}
-_STATUS_ALIASES = {
-    "in-service": "in_progress",
-    "in_service": "in_progress",
-    "in-progress": "in_progress",
-    "ready_for_pos": "ready_for_payment",
+_RELEASED = {
+    AppointmentStatus.CANCELLED.value,
+    AppointmentStatus.AUTO_CANCELLED.value,
+    "no_show",
 }
+
+
+def _canonical_status(raw: str | None) -> str:
+    """Normalise a stored status via the canonical enum.
+
+    Falls back to the lower-cased raw value for any legacy string the enum
+    does not know, so an unexpected value lands in `other`/cancelled counts
+    instead of failing the whole board request.
+    """
+    value = (raw or "").strip().lower()
+    try:
+        return AppointmentStatus.from_raw(value).value
+    except ValueError:
+        return value
+
+
+def _board_eager_options() -> tuple:
+    """Lighter eager-load than the list endpoint's.
+
+    The board never reads `invoices`, so loading them here would cost an
+    extra batched query per request for data nobody renders.
+    """
+    return (
+        joinedload(Appointment.services),
+        selectinload(Appointment.customer),
+        selectinload(Appointment.barber),
+    )
 
 
 def _serialize_queue_entry(entry: WalkInQueue) -> dict:
@@ -75,7 +105,7 @@ def _serialize_queue_entry(entry: WalkInQueue) -> dict:
     }
 
 
-@router.get("/board")
+@router.get("/board", response_model=ReceptionBoardRead)
 def reception_board(
     board_date: date | None = Query(None, alias="date"),
     db: Session = Depends(get_db),
@@ -111,7 +141,7 @@ def reception_board(
 
     query = (
         db.query(Appointment)
-        .options(*appointment_eager_options())
+        .options(*_board_eager_options())
         .filter(Appointment.appointment_date == target)
         .order_by(Appointment.appointment_time.asc(), Appointment.id.asc())
     )
@@ -124,9 +154,7 @@ def reception_board(
     other = 0
     done_estimated_total = Decimal("0")
     for row in rows:
-        status = _STATUS_ALIASES.get(
-            (row.status or "").strip().lower(), (row.status or "").strip().lower()
-        )
+        status = _canonical_status(row.status)
         if status in _RELEASED:
             cancelled += 1
             continue

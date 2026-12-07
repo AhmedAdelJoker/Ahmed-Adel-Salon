@@ -101,6 +101,12 @@ class Appointment(Base):
     # work started even if the appointment later moves on.
     started_at = Column(DateTime(timezone=True), nullable=True)
 
+    # When the customer actually arrived / was checked in at reception.
+    # The board's waiting-time badge must measure from arrival, not from the
+    # scheduled slot: a 10:00 booking who arrives at 10:25 has waited 0
+    # minutes at 10:25, not 25. Set on the transition into `waiting`.
+    checked_in_at = Column(DateTime(timezone=True), nullable=True)
+
     total_estimated_price = Column(Numeric(10, 2), nullable=False, default=0)
     total_estimated_duration_minutes = Column(Integer, nullable=False, default=0)
 

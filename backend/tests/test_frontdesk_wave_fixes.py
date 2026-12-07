@@ -347,6 +347,117 @@ def test_reception_board_aggregate(client, db_session):
     assert len(body["appointments"]) == 5
 
 
+def test_status_change_writes_history_and_arrival_stamp(client, db_session):
+    """Board moves are audited: PATCH status writes a history row and stamps
+    checked_in_at on arrival / started_at when service begins."""
+    from app.models.appointment_status_history import AppointmentStatusHistory
+
+    user = make_user(db_session)
+    barber = _seed_barber(db_session)
+    customer = _seed_customer(db_session, phone="01008009013")
+    appt = _seed_appointment(
+        db_session, customer, barber, _today(), "15:00", status="confirmed"
+    )
+    db_session.expire_all()
+
+    resp = client.patch(
+        f"/api/v1/appointments/{appt.id}/status",
+        json={"status": "waiting"},
+        headers=auth_headers(client),
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["checked_in_at"] is not None
+
+    resp = client.patch(
+        f"/api/v1/appointments/{appt.id}/status",
+        json={"status": "in_progress"},
+        headers=auth_headers(client),
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["started_at"] is not None
+
+    db_session.expire_all()
+    rows = (
+        db_session.query(AppointmentStatusHistory)
+        .filter(AppointmentStatusHistory.appointment_id == appt.id)
+        .order_by(AppointmentStatusHistory.id)
+        .all()
+    )
+    assert [(r.from_status, r.to_status) for r in rows] == [
+        ("confirmed", "waiting"),
+        ("waiting", "in_progress"),
+    ]
+    assert all(r.changed_by_user_id == user.id for r in rows)
+
+
+def test_generic_patch_status_also_writes_history(client, db_session):
+    """The generic PATCH /appointments/{id} path must not bypass the trail."""
+    from app.models.appointment_status_history import AppointmentStatusHistory
+
+    make_user(db_session)
+    barber = _seed_barber(db_session)
+    customer = _seed_customer(db_session, phone="01008009014")
+    appt = _seed_appointment(
+        db_session, customer, barber, _today(), "16:00", status="confirmed"
+    )
+    db_session.expire_all()
+
+    resp = client.patch(
+        f"/api/v1/appointments/{appt.id}",
+        json={"status": "waiting"},
+        headers=auth_headers(client),
+    )
+    assert resp.status_code == 200, resp.text
+
+    db_session.expire_all()
+    rows = (
+        db_session.query(AppointmentStatusHistory)
+        .filter(AppointmentStatusHistory.appointment_id == appt.id)
+        .all()
+    )
+    assert [(r.from_status, r.to_status, r.source) for r in rows] == [
+        ("confirmed", "waiting", "appointments_api")
+    ]
+
+
+def test_status_history_endpoint_returns_timeline(client, db_session):
+    """The details-drawer timeline reads GET /appointments/{id}/status-history."""
+    make_user(db_session)
+    barber = _seed_barber(db_session)
+    customer = _seed_customer(db_session, phone="01008009015")
+    appt = _seed_appointment(
+        db_session, customer, barber, _today(), "17:00", status="confirmed"
+    )
+    db_session.expire_all()
+
+    for target in ("waiting", "in_progress"):
+        resp = client.patch(
+            f"/api/v1/appointments/{appt.id}/status",
+            json={"status": target},
+            headers=auth_headers(client),
+        )
+        assert resp.status_code == 200, resp.text
+
+    resp = client.get(
+        f"/api/v1/appointments/{appt.id}/status-history",
+        headers=auth_headers(client),
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert [(r["from_status"], r["to_status"]) for r in body] == [
+        ("confirmed", "waiting"),
+        ("waiting", "in_progress"),
+    ]
+    assert all(r["source"] == "reception_board" for r in body)
+    assert all(r["created_at"] for r in body)
+
+    resp = client.get(
+        "/api/v1/appointments/999999/status-history",
+        headers=auth_headers(client),
+    )
+    assert resp.status_code == 404
+
+
 # --- invoices invalid month ------------------------------------------------
 
 

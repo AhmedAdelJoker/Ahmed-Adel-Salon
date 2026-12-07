@@ -31,7 +31,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { formatCurrency, cn } from "@/lib/core/utils";
-import { useTranslation } from "react-i18next";
 
 export default function FastClientDialog({
   open,
@@ -99,10 +98,10 @@ export default function FastClientDialog({
                           phone: e.target.value,
                         })
                       }
-                      className="h-11 bg-sunken border-line focus:bg-white rounded-xl text-right pe-11 font-black transition-all"
+                      className="h-11 bg-sunken border-line focus:bg-white rounded-xl text-start ps-11 font-black transition-all"
                       required
                     />
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 text-content-secondary">
+                    <div className="absolute start-4 top-1/2 -translate-y-1/2 text-content-secondary">
                       {isSearchingCustomer ? (
                         <RefreshCw
                           size={16}
@@ -128,7 +127,7 @@ export default function FastClientDialog({
                         firstName: e.target.value,
                       })
                     }
-                    className="h-11 bg-sunken border-line focus:bg-white rounded-xl text-right font-black transition-all"
+                    className="h-11 bg-sunken border-line focus:bg-white rounded-xl text-start font-black transition-all"
                     required
                   />
                 </div>
@@ -216,8 +215,9 @@ export default function FastClientDialog({
                       >
                         {isSelected && (
                           <motion.div
-                            layoutId="check"
-                            className="absolute top-2 left-2 w-5 h-5 bg-accent rounded-full flex items-center justify-center shadow-lg z-10"
+                            initial={{ scale: 0.5, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            className="absolute top-2 end-2 w-5 h-5 bg-accent rounded-full flex items-center justify-center shadow-lg z-10"
                           >
                             <Check
                               size={12}
@@ -236,7 +236,7 @@ export default function FastClientDialog({
                             </span>
                             <span className="text-[10px] font-bold text-content-secondary flex items-center gap-1">
                               <Clock size={10} /> {srv.duration_minutes || 30}{" "}
-                              د
+                              {t("fast_client.summary_minutes")}
                             </span>
                           </div>
                         </div>
@@ -305,7 +305,7 @@ export default function FastClientDialog({
                         })
                       }
                     >
-                      <SelectTrigger className="h-11 bg-white border-line rounded-xl font-bold text-xs">
+                      <SelectTrigger className="h-11 bg-raised border-line rounded-xl font-bold text-xs">
                         <SelectValue placeholder={t("fast_client.barber_auto")} />
                       </SelectTrigger>
                       <SelectContent>
@@ -338,7 +338,7 @@ export default function FastClientDialog({
                           notes: e.target.value,
                         })
                       }
-                      className="h-11 bg-white border border-line focus:bg-white rounded-xl text-right text-xs font-bold transition-all shadow-sm"
+                      className="h-11 bg-raised border border-line focus:bg-white rounded-xl text-start text-xs font-bold transition-all shadow-sm"
                     />
                   </div>
                 </div>
@@ -352,7 +352,7 @@ export default function FastClientDialog({
                       type="time"
                       value={appointmentTime}
                       onChange={(e) => onTimeChange(e.target.value)}
-                      className="h-11 bg-white border border-line focus:bg-white rounded-xl text-right text-xs font-bold transition-all shadow-sm"
+                      className="h-11 bg-raised border border-line focus:bg-white rounded-xl text-start text-xs font-bold transition-all shadow-sm"
                     />
                   </div>
                 </div>

@@ -43,6 +43,7 @@ from app.schemas.appointment import (
     AppointmentMovePayload,
     AppointmentRead,
     AppointmentServiceItemCreate,
+    AppointmentStatusHistoryRead,
     AppointmentStatusUpdate,
     AppointmentUpdate,
     BarberAppointmentsResponse,
@@ -324,6 +325,8 @@ def _appointment_to_read(db: Session, appointment: Appointment) -> AppointmentRe
         reminder_2h_sent=appointment.reminder_2h_sent,
         created_at=appointment.created_at,
         updated_at=appointment.updated_at,
+        started_at=getattr(appointment, "started_at", None),
+        checked_in_at=getattr(appointment, "checked_in_at", None),
         customer_name=(f"{customer.first_name or ''} {customer.last_name or ''}".strip() if customer else "عميل مجهول"),
         customer_phone=customer.phone if customer else None,
         barber_name=(barber.display_name or barber.full_name) if barber else "غير محدد",
@@ -1282,6 +1285,7 @@ def update_appointment(
     current_user: User = Depends(require_cashier_manager_owner),
 ):
     appointment = _get_manageable_appointment(db, appointment_id)
+    old_status = appointment.status
     if not db.query(Customer).filter(Customer.customer_id == payload.customer_id).first():
         raise HTTPException(status_code=404, detail="العميل غير موجود")
     _ensure_existing_barber(db, payload.barber_id)
@@ -1338,6 +1342,16 @@ def update_appointment(
         new_val=old_state
     )
 
+    from app.services.appointment_status_history import record_status_change
+
+    record_status_change(
+        db,
+        appointment,
+        from_status=old_status,
+        to_status=appointment.status,
+        changed_by_user_id=getattr(current_user, "id", None),
+        source="appointments_api",
+    )
     db.commit()
     db.refresh(appointment)
     appointment = db.query(Appointment).options(*appointment_eager_options()).filter(Appointment.id == appointment.id).first()
@@ -1464,6 +1478,16 @@ async def patch_appointment(
         _rebuild_appointment_services(db, appointment, payload["services"])
         
     appointment.updated_by_user_id = getattr(current_user, "id", None)
+    from app.services.appointment_status_history import record_status_change
+
+    record_status_change(
+        db,
+        appointment,
+        from_status=original_status,
+        to_status=appointment.status,
+        changed_by_user_id=getattr(current_user, "id", None),
+        source="appointments_api",
+    )
     db.commit()
     db.refresh(appointment)
     await _broadcast_appointment_event(
@@ -1531,9 +1555,21 @@ async def update_appointment_status(appointment_id: int, payload: AppointmentSta
 
     appointment.status = new_status
     appointment.updated_by_user_id = getattr(current_user, "id", None)
+    # Audit trail + arrival/service-start stamps, same transaction.
+    from app.services.appointment_status_history import record_status_change
+
+    record_status_change(
+        db,
+        appointment,
+        from_status=old_status,
+        to_status=new_status,
+        changed_by_user_id=getattr(current_user, "id", None),
+        source="reception_board",
+        reason=getattr(payload, "cancellation_reason", None),
+    )
     db.commit()
     db.refresh(appointment)
-    
+
     await _broadcast_appointment_event(
         "appointment_status_changed",
         appointment.id,
@@ -1543,6 +1579,54 @@ async def update_appointment_status(appointment_id: int, payload: AppointmentSta
     )
 
     return _appointment_to_read(db, appointment)
+
+@router.get("/{appointment_id}/status-history", response_model=list[AppointmentStatusHistoryRead])
+def get_appointment_status_history(appointment_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_any_staff)):
+    """Status-transition timeline for one appointment (details drawer).
+
+    Rows are append-only (written by record_status_change); this endpoint
+    only reads them, oldest first. Barbers are scoped to their own chair,
+    matching the status PATCH guard above.
+    """
+    from app.models.appointment_status_history import AppointmentStatusHistory
+
+    appointment = db.query(Appointment).filter(Appointment.id == appointment_id).first()
+    if not appointment:
+        raise HTTPException(status_code=404, detail="الحجز غير موجود")
+
+    barber_id = getattr(current_user, "barber_id", None) or getattr(current_user, "employee_id", None)
+    if current_user.role == "barber" and barber_id != appointment.barber_id:
+        raise HTTPException(status_code=403, detail="ليس لديك صلاحية لهذا الحجز")
+
+    rows = (
+        db.query(AppointmentStatusHistory)
+        .options(selectinload(AppointmentStatusHistory.changed_by_user))
+        .filter(AppointmentStatusHistory.appointment_id == appointment_id)
+        .order_by(AppointmentStatusHistory.created_at.asc(), AppointmentStatusHistory.id.asc())
+        .all()
+    )
+    result = []
+    for row in rows:
+        user = row.changed_by_user
+        result.append(
+            {
+                "id": row.id,
+                "appointment_id": row.appointment_id,
+                "from_status": row.from_status,
+                "to_status": row.to_status,
+                "changed_by_user_id": row.changed_by_user_id,
+                "changed_by_name": (
+                    (getattr(user, "display_name", None) or getattr(user, "full_name", None))
+                    if user
+                    else None
+                ),
+                "source": row.source,
+                "reason": row.reason,
+                "created_at": row.created_at,
+            }
+        )
+    return result
+
 
 @router.patch("/{appointment_id}/assign-barber", response_model=AppointmentRead)
 async def assign_barber_to_appointment(

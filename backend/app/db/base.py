@@ -21,6 +21,7 @@ from app.models.offer_service import OfferService  # noqa
 from app.models.offer_product import OfferProduct  # noqa
 from app.models.appointment import Appointment  # noqa
 from app.models.appointment_service import AppointmentService  # noqa
+from app.models.appointment_status_history import AppointmentStatusHistory  # noqa
 from app.models.invoice import Invoice  # noqa
 from app.models.invoice_item import InvoiceItem  # noqa
 from app.models.month_closure import MonthClosure  # noqa
