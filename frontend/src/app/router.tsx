@@ -240,9 +240,6 @@ function MainLayout() {
   const { t } = useTranslation("routes");
   const meta = resolvePageMeta(location.pathname);
   const pageTitle = t(`page.${meta.key}`, { defaultValue: meta.title });
-  const pageSubtitle = meta.subtitle
-    ? t(`subtitle.${meta.key}`, { defaultValue: meta.subtitle })
-    : t("subtitle.default");
   // POS owns its own bottom bar (POSBottomNav); the global pill nav would
   // stack underneath it and clutter the till screen.
   const hideMobileNav = location.pathname.startsWith("/pos");
@@ -273,7 +270,6 @@ function MainLayout() {
         <header className="z-30 shrink-0 border-b border-line/40 bg-white/90 dark:bg-slate-900/90">
           <Header
             title={pageTitle}
-            subtitle={pageSubtitle}
             onOpenSidebar={toggleSidebar}
           />
         </header>

@@ -33,9 +33,9 @@ export function InsightCard({ icon: Icon, iconColor, title, description, actionL
         </div>
       </div>
       <Button
-        variant="ghost"
+        variant="outline"
         size="sm"
-        className="w-full justify-start text-xs font-bold text-accent hover:bg-accent/5"
+        className="w-full justify-start h-9 text-xs font-bold text-accent"
         onClick={onAction}
         aria-label={actionLabel}
       >

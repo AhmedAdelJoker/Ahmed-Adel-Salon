@@ -517,7 +517,7 @@ export default function ApprovalsPage() {
         className={
           age.stale
             ? "inline-flex items-center gap-1 rounded-md border border-warning-line bg-warning-bg px-1.5 py-0.5 text-[10px] font-semibold text-warning-content"
-            : "inline-flex items-center gap-1 text-[11px] font-medium text-content-tertiary"
+            : "inline-flex items-center gap-1 text-[11px] font-semibold text-content-tertiary"
         }
       >
         <Clock size={11} aria-hidden="true" />
@@ -534,7 +534,7 @@ export default function ApprovalsPage() {
         {changes.map((field) => (
           <span
             key={field}
-            className="rounded-full border border-line bg-sunken px-2 py-0.5 text-[9px] font-black text-content-secondary"
+            className="rounded-full border border-line bg-sunken px-2 py-0.5 text-[11px] font-semibold text-content-secondary"
           >
             {field}:{" "}
             <span className="text-danger line-through">
@@ -577,7 +577,7 @@ export default function ApprovalsPage() {
   );
 
   const tableHead =
-    "border-b border-line bg-sunken px-5 py-3 text-start text-[11px] font-black uppercase tracking-wide text-content-secondary";
+    "border-b border-line bg-sunken px-5 py-3 text-start text-xs font-bold text-content-secondary";
 
   const renderAdjustments = () => (
     <TableCard title={tabLabel("adjustments")} count={tabs.adjustments.total} footer={paginationFooter("adjustments")}>
@@ -592,17 +592,17 @@ export default function ApprovalsPage() {
               <th className={tableHead}>{t("approvals.thReason")}</th>
               <th className={tableHead}>{t("approvals.thStatus")}</th>
               <th className={tableHead}>{t("approvals.thDate")}</th>
-              <th className={tableHead}>{t("approvals.thAction")}</th>
+              <th className={tableHead + " sticky left-0 z-10 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]"}>{t("approvals.thAction")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-subtle">
             {tabs.adjustments.items.length ? (
               tabs.adjustments.items.map((r) => (
                 <tr key={getRequestId(r)} className="transition-colors hover:bg-sunken/60">
-                  <td className="px-5 py-3.5 font-black tabular-nums text-content">#{getRequestId(r)}</td>
-                  <td className="px-5 py-3.5 font-black tabular-nums text-content">#{getInvoiceNo(r)}</td>
+                  <td className="px-5 py-3.5 font-extrabold tabular-nums text-content">#{getRequestId(r)}</td>
+                  <td className="px-5 py-3.5 font-extrabold tabular-nums text-content">#{getInvoiceNo(r)}</td>
                   <td className="px-5 py-3.5 font-bold text-content">{typeLabel(r.request_type)}</td>
-                  <td className="px-5 py-3.5 font-black tabular-nums text-content">{adjustmentAmount(r)}</td>
+                  <td className="px-5 py-3.5 font-extrabold tabular-nums text-content">{adjustmentAmount(r)}</td>
                   <td className="max-w-[240px] truncate px-5 py-3.5 font-bold text-content-secondary">{r.reason || "—"}</td>
                   <td className="px-5 py-3.5">
                     <Badge variant={rowStatusVariant(r)}>{statusLabel(r.status)}</Badge>
@@ -613,7 +613,7 @@ export default function ApprovalsPage() {
                       {ageChip(r)}
                     </div>
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="sticky left-0 z-10 bg-raised px-5 py-3.5 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]">
                     <div className="flex flex-wrap gap-2">
                       <Button variant="outline" size="sm" onClick={() => openDetail(r, "adjustments")}>
                         {t("approvals.btnViewDetails")}
@@ -653,16 +653,16 @@ export default function ApprovalsPage() {
               <th className={tableHead}>{t("approvals.thReason")}</th>
               <th className={tableHead}>{t("approvals.thStatus")}</th>
               <th className={tableHead}>{t("approvals.thDate")}</th>
-              <th className={tableHead}>{t("approvals.thAction")}</th>
+              <th className={tableHead + " sticky left-0 z-10 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]"}>{t("approvals.thAction")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-subtle">
             {tabs.expenses.items.length ? (
               tabs.expenses.items.map((r) => (
                 <tr key={getRequestId(r)} className="transition-colors hover:bg-sunken/60">
-                  <td className="px-5 py-3.5 font-black tabular-nums text-content">#{getRequestId(r)}</td>
-                  <td className="max-w-[200px] truncate px-5 py-3.5 font-black text-content">{r.recipient_name || "—"}</td>
-                  <td className="px-5 py-3.5 font-black tabular-nums text-content">{formatCurrency(r.amount)}</td>
+                  <td className="px-5 py-3.5 font-extrabold tabular-nums text-content">#{getRequestId(r)}</td>
+                  <td className="max-w-[200px] truncate px-5 py-3.5 font-bold text-content">{r.recipient_name || "—"}</td>
+                  <td className="px-5 py-3.5 font-extrabold tabular-nums text-content">{formatCurrency(r.amount)}</td>
                   <td className="max-w-[200px] truncate px-5 py-3.5 font-bold text-content-secondary">{expenseCatLabelFor(r.category, t)}</td>
                   <td className="px-5 py-3.5">
                     <Badge variant={rowStatusVariant(r)}>{rowStatusLabel(r, "expenses")}</Badge>
@@ -673,7 +673,7 @@ export default function ApprovalsPage() {
                       {ageChip(r)}
                     </div>
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="sticky left-0 z-10 bg-raised px-5 py-3.5 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]">
                     <div className="flex flex-wrap gap-2">
                       <Button variant="outline" size="sm" onClick={() => openDetail(r, "expenses")}>
                         {t("approvals.btnViewDetails")}
@@ -713,19 +713,19 @@ export default function ApprovalsPage() {
               <th className={tableHead}>{t("approvals.thNetSalary")}</th>
               <th className={tableHead}>{t("approvals.thStatus")}</th>
               <th className={tableHead}>{t("approvals.thDate")}</th>
-              <th className={tableHead}>{t("approvals.thAction")}</th>
+              <th className={tableHead + " sticky left-0 z-10 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]"}>{t("approvals.thAction")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-subtle">
             {tabs.payroll.items.length ? (
               tabs.payroll.items.map((r) => (
                 <tr key={getRequestId(r)} className="transition-colors hover:bg-sunken/60">
-                  <td className="px-5 py-3.5 font-black tabular-nums text-content">#{getRequestId(r)}</td>
-                  <td className="max-w-[200px] truncate px-5 py-3.5 font-black text-content">{r.employee_name || "—"}</td>
+                  <td className="px-5 py-3.5 font-extrabold tabular-nums text-content">#{getRequestId(r)}</td>
+                  <td className="max-w-[200px] truncate px-5 py-3.5 font-bold text-content">{r.employee_name || "—"}</td>
                   <td className="px-5 py-3.5 text-sm font-bold tabular-nums text-content-secondary">
                     {monthName(r.period_month)} {r.period_year}
                   </td>
-                  <td className="px-5 py-3.5 font-black tabular-nums text-content">{formatCurrency(r.net_salary)}</td>
+                  <td className="px-5 py-3.5 font-extrabold tabular-nums text-content">{formatCurrency(r.net_salary)}</td>
                   <td className="px-5 py-3.5">
                     <Badge variant={rowStatusVariant(r)}>{rowStatusLabel(r, "payroll")}</Badge>
                   </td>
@@ -735,7 +735,7 @@ export default function ApprovalsPage() {
                       {ageChip(r)}
                     </div>
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="sticky left-0 z-10 bg-raised px-5 py-3.5 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]">
                     <div className="flex flex-wrap gap-2">
                       <Button variant="outline" size="sm" onClick={() => openDetail(r, "payroll")}>
                         {t("approvals.btnViewDetails")}
@@ -778,7 +778,7 @@ export default function ApprovalsPage() {
               <th className={tableHead}>{t("approvals.thStage")}</th>
               <th className={tableHead}>{t("approvals.thManagerReview")}</th>
               <th className={tableHead}>{t("approvals.thDate")}</th>
-              <th className={tableHead}>{t("approvals.thAction")}</th>
+              <th className={tableHead + " sticky left-0 z-10 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]"}>{t("approvals.thAction")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-subtle">
@@ -798,8 +798,8 @@ export default function ApprovalsPage() {
                 );
                 return (
                   <tr key={r.id} className="transition-colors hover:bg-sunken/60">
-                    <td className="px-5 py-3.5 font-black tabular-nums text-content">#{r.id}</td>
-                    <td className="max-w-[220px] truncate px-5 py-3.5 font-black text-content">{r.expense_title || `#${r.expense_id}`}</td>
+                    <td className="px-5 py-3.5 font-extrabold tabular-nums text-content">#{r.id}</td>
+                    <td className="max-w-[220px] truncate px-5 py-3.5 font-bold text-content">{r.expense_title || `#${r.expense_id}`}</td>
                     <td className="px-5 py-3.5 text-sm font-bold text-content-secondary">
                       <div>{r.requested_by_name || "—"}</div>
                       {r.requested_by_role && (
@@ -816,7 +816,7 @@ export default function ApprovalsPage() {
                     <td className="px-5 py-3.5 text-sm text-content-secondary">
                       {hasManagerReview ? (
                         <div className="space-y-1">
-                          <div className="font-black text-content">
+                          <div className="font-bold text-content">
                             {r.manager_reviewed_by_name ||
                               (r.manager_reviewed_by_user_id !== null &&
                               r.manager_reviewed_by_user_id !== undefined
@@ -844,7 +844,7 @@ export default function ApprovalsPage() {
                         {ageChip(r)}
                       </div>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="sticky left-0 z-10 bg-raised px-5 py-3.5 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]">
                       <div className="flex flex-wrap gap-2">
                         <Button variant="outline" size="sm" onClick={() => openDetail(r, "expenseEdits")}>
                           {t("approvals.btnViewDetails")}
@@ -907,7 +907,7 @@ export default function ApprovalsPage() {
     if (activeState.error && activeState.items.length === 0) {
       return (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-danger-line bg-danger-bg p-8 text-center">
-          <p className="text-sm font-black text-danger">{t("approvals.loadFailed")}</p>
+          <p className="text-sm font-bold text-danger">{t("approvals.loadFailed")}</p>
           <Button variant="outline" size="sm" className="rounded-xl" onClick={refreshActive}>
             {t("approvals.refresh")}
           </Button>
@@ -976,9 +976,9 @@ export default function ApprovalsPage() {
           }
         }}
       >
-        <DialogContent className="max-w-lg rounded-3xl">
+        <DialogContent className="max-w-lg rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-black">
+            <DialogTitle className="text-2xl font-extrabold">
               {decisionRejecting
                 ? t("approvals.confirmRejectTitle")
                 : t("approvals.confirmApproveTitle")}
@@ -996,7 +996,7 @@ export default function ApprovalsPage() {
           <div className="space-y-5 overflow-y-auto px-5 py-5 sm:px-8">
             {decisionDialog.tab === "expenseEdits" && (
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-sunken px-4 py-3">
-                <span className="text-xs font-black text-content-secondary">
+                <span className="text-xs font-bold text-content-secondary">
                   {t("approvals.thStage")}
                 </span>
                 <Badge variant={decisionManagerStage ? "warning" : "secondary"}>
@@ -1007,7 +1007,7 @@ export default function ApprovalsPage() {
             <div className="space-y-2">
               <label
                 htmlFor="decision-note"
-                className="block text-sm font-black text-content"
+                className="block text-sm font-bold text-content"
               >
                 {decisionRejecting
                   ? t("approvals.rejectReasonLabel")
@@ -1072,7 +1072,7 @@ export default function ApprovalsPage() {
         icon={ShieldCheck}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="h-11 rounded-xl border-line px-5 font-black tabular-nums">
+            <Badge variant="outline" className="h-11 rounded-xl border-line px-5 font-extrabold tabular-nums">
               <ShieldCheck size={16} className="ms-1.5" aria-hidden="true" />
               {t("approvals.statTotalPending")}: {totalPending}
             </Badge>
@@ -1105,8 +1105,8 @@ export default function ApprovalsPage() {
                 <span
                   className={
                     count > 0
-                      ? "rounded-full bg-warning-bg px-2 py-0.5 text-[10px] font-black tabular-nums text-warning-content"
-                      : "rounded-full bg-sunken px-2 py-0.5 text-[10px] font-black tabular-nums text-content-tertiary"
+                      ? "rounded-full bg-warning-bg px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-warning-content"
+                      : "rounded-full bg-sunken px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-content-tertiary"
                   }
                 >
                   {count}
@@ -1121,9 +1121,9 @@ export default function ApprovalsPage() {
 
       {/* ------------------------------------------------------------- detail */}
       <Dialog open={detailOpen} onOpenChange={(open) => !open && setDetailItem(null)}>
-        <DialogContent className="max-w-2xl rounded-3xl">
+        <DialogContent className="max-w-2xl rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-black">{t("approvals.detailsTitle")}</DialogTitle>
+            <DialogTitle className="text-2xl font-extrabold">{t("approvals.detailsTitle")}</DialogTitle>
             <DialogDescription className="text-xs font-bold text-content-secondary">
               {t("approvals.detailsSubtitle")}
             </DialogDescription>
@@ -1133,14 +1133,14 @@ export default function ApprovalsPage() {
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {detailFields().map(([label, value]) => (
                   <div key={label} className="rounded-2xl border border-line bg-sunken px-4 py-3">
-                    <div className="text-[11px] font-black text-content-tertiary">{label}</div>
-                    <div className="mt-1 break-words font-black tabular-nums text-content">{value}</div>
+                    <div className="text-[11px] font-bold text-content-tertiary">{label}</div>
+                    <div className="mt-1 break-words font-extrabold tabular-nums text-content">{value}</div>
                   </div>
                 ))}
               </div>
               {(detailTab === "adjustments" || detailTab === "expenseEdits") && (
                 <div className="rounded-2xl border border-line bg-sunken px-4 py-3">
-                  <div className="text-[11px] font-black text-content-tertiary">
+                  <div className="text-[11px] font-bold text-content-tertiary">
                     {t("approvals.thChanges")}
                   </div>
                   <div className="mt-2">{diffChips(detailItem)}</div>
@@ -1148,7 +1148,7 @@ export default function ApprovalsPage() {
               )}
               {detailItem.reason && (
                 <div className="rounded-2xl border border-line bg-sunken px-4 py-3">
-                  <div className="text-[11px] font-black text-content-tertiary">{t("approvals.thReason")}</div>
+                  <div className="text-[11px] font-bold text-content-tertiary">{t("approvals.thReason")}</div>
                   <div className="mt-2 whitespace-pre-wrap text-sm font-bold leading-relaxed text-content">
                     {detailItem.reason}
                   </div>
@@ -1156,7 +1156,7 @@ export default function ApprovalsPage() {
               )}
               {(detailItem.notes || detailItem.description) && (
                 <div className="rounded-2xl border border-line bg-sunken px-4 py-3">
-                  <div className="text-[11px] font-black text-content-tertiary">{t("approvals.detailsNotes")}</div>
+                  <div className="text-[11px] font-bold text-content-tertiary">{t("approvals.detailsNotes")}</div>
                   <div className="mt-2 whitespace-pre-wrap text-sm font-bold leading-relaxed text-content">
                     {detailItem.notes || detailItem.description}
                   </div>
@@ -1164,10 +1164,10 @@ export default function ApprovalsPage() {
               )}
               {detailTab === "expenseEdits" && (detailItem as ExpenseEditRow).manager_decision_note && (
                 <div className="rounded-2xl border border-line bg-sunken px-4 py-3">
-                  <div className="text-[11px] font-black text-content-tertiary">
+                  <div className="text-[11px] font-bold text-content-tertiary">
                     {t("approvals.thManagerReview")}
                   </div>
-                  <div className="mt-1 font-black text-content">
+                  <div className="mt-1 font-bold text-content">
                     {(detailItem as ExpenseEditRow).manager_reviewed_by_name || "—"}
                   </div>
                   <div className="mt-1 whitespace-pre-wrap text-sm font-bold leading-relaxed text-content">
@@ -1178,6 +1178,52 @@ export default function ApprovalsPage() {
             </div>
           )}
           <DialogFooter>
+            {detailItem && detailTab === "adjustments" && detailItem.status === "pending" && (
+              <>
+                <Button onClick={() => { const item = detailItem; setDetailOpen(false); openDecision(item, "approve", "adjustments"); }}>
+                  {t("approvals.btnApprove")}
+                </Button>
+                <Button variant="danger" onClick={() => { const item = detailItem; setDetailOpen(false); openDecision(item, "reject", "adjustments"); }}>
+                  {t("approvals.btnReject")}
+                </Button>
+              </>
+            )}
+            {detailItem && detailTab === "expenses" && detailItem.status === "pending_audit" && (
+              <>
+                <Button onClick={() => { const item = detailItem; setDetailOpen(false); openDecision(item, "approve", "expenses"); }}>
+                  {t("approvals.btnApprove")}
+                </Button>
+                <Button variant="danger" onClick={() => { const item = detailItem; setDetailOpen(false); openDecision(item, "reject", "expenses"); }}>
+                  {t("approvals.btnReject")}
+                </Button>
+              </>
+            )}
+            {detailItem && detailTab === "payroll" && (
+              <>
+                <Button onClick={() => { const item = detailItem; setDetailOpen(false); openDecision(item, "approve", "payroll"); }}>
+                  {t("approvals.btnApprove")}
+                </Button>
+                <Button variant="danger" onClick={() => { const item = detailItem; setDetailOpen(false); openDecision(item, "reject", "payroll"); }}>
+                  {t("approvals.btnReject")}
+                </Button>
+              </>
+            )}
+            {detailItem && detailTab === "expenseEdits" && isExpenseEditOpenStage(detailItem.status) && (
+              canDecide(detailItem as ExpenseEditRow) ? (
+                <>
+                  <Button onClick={() => { const item = detailItem; setDetailOpen(false); openDecision(item, "approve", "expenseEdits"); }}>
+                    {t("approvals.btnApprove")}
+                  </Button>
+                  <Button variant="danger" onClick={() => { const item = detailItem; setDetailOpen(false); openDecision(item, "reject", "expenseEdits"); }}>
+                    {t("approvals.btnReject")}
+                  </Button>
+                </>
+              ) : (
+                <p className="text-xs font-bold text-danger">
+                  {t(expenseEditDecisionBlockReasonKey(detailItem as ExpenseEditRow))}
+                </p>
+              )
+            )}
             <Button variant="outline" onClick={() => setDetailOpen(false)}>
               {t("approvals.btnCancel")}
             </Button>

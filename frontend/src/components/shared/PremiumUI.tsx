@@ -27,7 +27,7 @@ export const PremiumCard = ({
   wrapperClassName,
   noPadding = false,
   hoverable = true,
-  animate = true,
+  animate = false,
   delay = 0,
 }: PremiumCardProps) => {
   const content = (

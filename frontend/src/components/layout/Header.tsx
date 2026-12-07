@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { motion } from "framer-motion";
 import {
   Bell,
   ChevronDown,
@@ -56,7 +55,6 @@ function LiveClock() {
 
 export default function Header({
   title = "Salon Pro",
-  subtitle = "Premium Management Suite",
   onOpenSidebar = () => {},
 }) {
   const navigate = useNavigate();
@@ -130,23 +128,11 @@ export default function Header({
           <Menu size={20} />
         </button>
 
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex min-w-0 flex-col"
-        >
-          <h1 className="text-[14px] font-black tracking-normal text-content leading-tight drop-shadow-sm sm:text-[15px]">
+        <div className="flex min-w-0 flex-col">
+          <h1 className="text-[15px] font-bold text-content leading-tight">
             {title}
           </h1>
-          {subtitle && (
-            <div className="mt-1 flex min-w-0 items-start gap-2">
-              <div className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent/60" />
-              <p className="text-[9px] font-black uppercase tracking-normal text-accent/70">
-                {subtitle}
-              </p>
-            </div>
-          )}
-        </motion.div>
+        </div>
       </div>
 
       <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-4 lg:flex-none lg:gap-6">

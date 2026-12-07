@@ -404,7 +404,7 @@ export default function BookingCardFull({
           )}
         </div>
         {!canEdit && status !== "DONE" && status !== "CANCELLED" && (
-          <p className="text-[9px] font-bold text-danger text-center">
+          <p className="text-[11px] font-bold text-danger text-center">
             {t("card.pastEdit")}
           </p>
         )}

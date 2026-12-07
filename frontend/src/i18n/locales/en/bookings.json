@@ -48,6 +48,14 @@
     "loadFailedMessage": "Something went wrong while fetching appointments. The data shown may be incomplete — please retry.",
     "loadFailedRetry": "Retry"
   },
+  "statusActions": {
+    "start": "Start",
+    "finish": "Finish",
+    "cancel": "Cancel",
+    "cancelAria": "Cancel appointment",
+    "awaitingPayment": "Awaiting payment",
+    "completed": "Completed"
+  },
   "page": {
     "title": "Bookings management",
     "subtitle": "A complete booking system connected to the POS, the reception board, and the customer records.",

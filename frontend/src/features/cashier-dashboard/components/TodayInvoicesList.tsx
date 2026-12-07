@@ -37,7 +37,7 @@ export function highlightText(
     regex.test(part) ? (
       <mark
         key={i}
-        className="bg-accent/20 text-accent font-black rounded-sm px-0.5"
+        className="bg-accent/20 text-accent font-bold rounded-sm px-0.5"
       >
         {part}
       </mark>
@@ -85,14 +85,14 @@ export function TodayInvoicesList({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={t("cashier.invoicesList.searchPlaceholder")}
               aria-label={t("cashier.invoicesList.searchPlaceholder")}
-              className="pe-9 h-9 text-[11px] font-bold"
+              className="pe-9 h-9 text-xs font-bold"
             />
           </div>
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={onArchive}
-            className="text-[11px] font-black"
+            className="h-9 text-xs font-bold"
           >
             {t("cashier.invoicesList.archive")} <ArrowRight size={14} className="me-2 rotate-180" />
           </Button>
@@ -119,19 +119,19 @@ export function TodayInvoicesList({
         <Table>
           <TableHeader className="sticky top-0 bg-raised z-10">
             <TableRow>
-              <TableHead className="h-10 text-[11px] font-black">
+              <TableHead className="h-10 text-xs font-bold">
                 {t("cashier.invoicesList.invoiceNo")}
               </TableHead>
-              <TableHead className="h-10 text-[11px] font-black">
+              <TableHead className="h-10 text-xs font-bold">
                 {t("cashier.invoicesList.customer")}
               </TableHead>
-              <TableHead className="h-10 text-[11px] font-black">
+              <TableHead className="h-10 text-xs font-bold">
                 {t("cashier.invoicesList.value")}
               </TableHead>
-              <TableHead className="h-10 text-[11px] font-black text-center">
+              <TableHead className="h-10 text-xs font-bold text-center">
                 {t("cashier.invoicesList.payment")}
               </TableHead>
-              <TableHead className="h-10 text-[11px] font-black text-center">
+              <TableHead className="h-10 text-xs font-bold text-center">
                 {t("cashier.invoicesList.actions")}
               </TableHead>
             </TableRow>
@@ -143,7 +143,7 @@ export function TodayInvoicesList({
                   key={inv.id}
                   className="hover:bg-sunken/50 transition-colors group"
                 >
-                  <TableCell className="py-3 font-black text-content tabular-nums text-xs">
+                  <TableCell className="py-3 font-extrabold text-content tabular-nums text-xs">
                     #{highlightText(inv.invoice_no || inv.id, searchTerm)}
                   </TableCell>
                   <TableCell className="py-3 text-xs font-bold text-content-secondary">
@@ -152,13 +152,13 @@ export function TodayInvoicesList({
                       searchTerm,
                     )}
                   </TableCell>
-                  <TableCell className="py-3 text-xs font-black text-accent tabular-nums">
+                  <TableCell className="py-3 text-xs font-extrabold text-accent tabular-nums">
                     {formatCurrency(inv.total_amount)}
                   </TableCell>
                   <TableCell className="py-3 text-center">
                     <Badge
                       variant="secondary"
-                      className="text-[11px] h-6 px-2 font-black"
+                      className="text-xs h-6 px-2 font-bold"
                     >
                       {inv.payment_method === "cash"
                         ? t("cashier.invoicesList.cash")
@@ -170,7 +170,7 @@ export function TodayInvoicesList({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-9 w-9 hover:text-accent"
+                        className="h-9 w-9 border border-line bg-sunken/60 hover:bg-raised hover:text-accent"
                         aria-label={t("cashier.invoicesList.view")}
                         title={t("cashier.invoicesList.view")}
                         onClick={() => onView(inv)}
@@ -180,7 +180,7 @@ export function TodayInvoicesList({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-9 w-9 hover:text-accent"
+                        className="h-9 w-9 border border-line bg-sunken/60 hover:bg-raised hover:text-accent"
                         aria-label={t("cashier.invoicesList.print")}
                         title={t("cashier.invoicesList.print")}
                         onClick={() => onPrint(inv)}
@@ -190,7 +190,7 @@ export function TodayInvoicesList({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-9 w-9 hover:text-warning"
+                        className="h-9 w-9 border border-line bg-sunken/60 hover:bg-raised hover:text-warning"
                         aria-label={t("cashier.invoicesList.adjustment")}
                         title={t("cashier.invoicesList.adjustment")}
                         onClick={() => onRequestAdjustment(inv)}
@@ -211,7 +211,7 @@ export function TodayInvoicesList({
                     size={32}
                     className="mx-auto text-content-secondary mb-2"
                   />
-                  <p className="text-[11px] font-black">
+                  <p className="text-xs font-bold">
                     {t("cashier.invoicesList.empty")}
                   </p>
                 </TableCell>

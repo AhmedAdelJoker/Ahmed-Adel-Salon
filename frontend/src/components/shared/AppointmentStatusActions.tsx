@@ -1,5 +1,6 @@
 import { CheckCircle, Play, XCircle } from "lucide-react";
 
+import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { statusVariant, canonicalStatus } from "@/lib/barberStatus";
@@ -52,23 +53,24 @@ export const AppointmentStatusActions = ({
   allowCancel = true,
   className = "",
 }: AppointmentStatusActionsProps) => {
+  const { t } = useTranslation("bookings");
   const current = canonicalStatus(status);
 
   const buttonSize = size === "sm" ? "sm" : "default";
   const sizing =
     size === "sm"
-      ? "h-9 rounded-xl px-4 text-[10px] font-black"
-      : "h-10 rounded-xl px-5 text-xs font-black";
+      ? "h-9 rounded-xl px-4 text-xs font-bold"
+      : "h-10 rounded-xl px-5 text-xs font-extrabold";
 
   // Terminal states: show what it is, offer nothing.
   if (["ready_for_payment", "cancelled", "no_show", "done"].includes(current)) {
     return (
       <Badge
         variant={statusVariant(current)}
-        className={`h-7 px-3 text-[10px] font-black ${className}`}
+        className={`h-7 px-3 text-xs font-bold ${className}`}
       >
-        <CheckCircle size={10} className="ms-1" />
-        {current === "ready_for_payment" ? "بانتظار الدفع" : "مكتمل"}
+        <CheckCircle size={12} className="ms-1" />
+        {current === "ready_for_payment" ? t("statusActions.awaitingPayment") : t("statusActions.completed")}
       </Badge>
     );
   }
@@ -84,7 +86,7 @@ export const AppointmentStatusActions = ({
           className={sizing}
           onClick={() => onChange("in-service")}
         >
-          <Play size={12} className="ms-1" /> بدء
+          <Play size={12} className="ms-1" /> {t("statusActions.start")}
         </Button>
       )}
 
@@ -95,7 +97,7 @@ export const AppointmentStatusActions = ({
           className={sizing}
           onClick={() => onChange("ready_for_payment")}
         >
-          <CheckCircle size={12} className="ms-1" /> إنهاء
+          <CheckCircle size={12} className="ms-1" /> {t("statusActions.finish")}
         </Button>
       )}
 
@@ -105,9 +107,9 @@ export const AppointmentStatusActions = ({
           variant="outline"
           className={`${sizing} text-danger`}
           onClick={() => onChange("cancelled")}
-          aria-label="إلغاء الموعد"
+          aria-label={t("statusActions.cancelAria")}
         >
-          <XCircle size={12} className="ms-1" /> إلغاء
+          <XCircle size={12} className="ms-1" /> {t("statusActions.cancel")}
         </Button>
       )}
     </div>
