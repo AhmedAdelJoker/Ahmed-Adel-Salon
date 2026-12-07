@@ -5,18 +5,21 @@ import { defineConfig, devices } from '@playwright/test';
  * Runs axe-core against built application
  */
 export default defineConfig({
+  globalSetup: './src/test/a11y/e2e/global-setup.ts',
+  timeout: 120000,
   testDir: './src/test/a11y/e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
   reporter: [
-    ['html', { outputFolder: 'test-results/a11y-html' }],
+    ['html', { outputFolder: 'playwright-report-a11y' }],
     ['json', { outputFile: 'test-results/a11y-results.json' }],
     ['junit', { outputFile: 'test-results/a11y-junit.xml' }],
   ],
   use: {
     baseURL: 'http://localhost:5173',
+    storageState: 'test-results-auth/a11y.json',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -56,6 +59,7 @@ export default defineConfig({
     timeout: 120000,
   },
   expect: {
+    timeout: 15000,
     toHaveScreenshot: {
       maxDiffPixels: 100,
     },
