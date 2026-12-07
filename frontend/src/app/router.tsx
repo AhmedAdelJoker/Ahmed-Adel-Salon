@@ -286,12 +286,15 @@ function MainLayout() {
       </aside>
 
       <div className="app-shell__body relative z-20 flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        <header className="z-30 shrink-0 border-b border-line/40 bg-white/90 dark:bg-slate-900/90">
+        {/* The Header component renders the single banner landmark;
+            wrapping it in another <header> made axe report nested and
+            duplicate banners on every page. */}
+        <div className="z-30 shrink-0 border-b border-line/40 bg-white/90 dark:bg-slate-900/90">
           <Header
             title={pageTitle}
             onOpenSidebar={toggleSidebar}
           />
-        </header>
+        </div>
 
         <main
           className="app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 dark:bg-transparent"

@@ -123,7 +123,7 @@ export default function Header({
         <button
           onClick={onOpenSidebar}
           aria-label={t("open_sidebar")}
-          className="focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/5 border border-line/50 text-content-secondary hover:text-accent hover:border-accent/40 lg:hidden transition-all"
+          className="focus-ring flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/5 border border-line/50 text-content-secondary hover:text-accent hover:border-accent/40 lg:hidden transition-all"
         >
           <Menu size={20} />
         </button>
@@ -140,7 +140,7 @@ export default function Header({
           onClick={() => window.dispatchEvent(new CustomEvent("open-shortcuts-help"))}
           aria-label={t("shortcuts.title")}
           title={`${t("shortcuts.title")} (?)`}
-          className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/5 border border-line/40 text-content-secondary hover:text-accent hover:border-accent/30 hover:bg-accent/5 transition-all"
+          className="focus-ring flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/5 border border-line/40 text-content-secondary hover:text-accent hover:border-accent/30 hover:bg-accent/5 transition-all"
         >
           <Keyboard size={18} />
         </button>
@@ -148,14 +148,14 @@ export default function Header({
         <button
           onClick={openCommandPalette}
           aria-label={t("open_search")}
-          className="focus-ring flex h-11 w-11 items-center justify-center rounded-2xl bg-white/5 border border-line/40 text-content-secondary hover:text-accent hover:border-accent/30 hover:bg-accent/5 transition-all lg:hidden"
+          className="focus-ring flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/5 border border-line/40 text-content-secondary hover:text-accent hover:border-accent/30 hover:bg-accent/5 transition-all lg:hidden"
         >
           <Search size={18} />
         </button>
         <button
           onClick={openCommandPalette}
           aria-label={t("open_search")}
-          className="focus-ring hidden lg:flex items-center gap-3 px-4 py-2 rounded-2xl bg-white/5 border border-line/40 text-content-secondary/60 hover:text-content hover:border-accent/50 hover:bg-accent/5 transition-all group shadow-sm"
+          className="focus-ring hidden lg:flex h-12 items-center gap-3 px-4 rounded-2xl bg-white/5 border border-line/40 text-content-secondary/60 hover:text-content hover:border-accent/50 hover:bg-accent/5 transition-all group shadow-sm"
         >
           <Search
             size={14}
@@ -231,7 +231,7 @@ export default function Header({
           <button
             onClick={toggleTheme}
             aria-label={t(isDark ? "switch_light" : "switch_dark")}
-            className="focus-ring flex h-11 w-11 items-center justify-center rounded-2xl bg-white/5 border border-line/40 text-content-secondary hover:text-accent hover:border-accent/30 hover:bg-accent/5 transition-all"
+            className="focus-ring flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/5 border border-line/40 text-content-secondary hover:text-accent hover:border-accent/30 hover:bg-accent/5 transition-all"
           >
             {isDark ? (
               <Sun size={18} strokeWidth={2.5} />
@@ -245,7 +245,7 @@ export default function Header({
               <button
                 aria-label={t("user_menu")}
                 aria-haspopup="menu"
-                className="flex min-w-0 items-center gap-2 rounded-2xl border border-transparent p-1.5 transition-all hover:border-line/40 hover:bg-white/5 sm:gap-4 sm:ps-4 group">
+                className="flex h-12 min-w-12 items-center gap-2 rounded-2xl border border-transparent p-1.5 transition-all hover:border-line/40 hover:bg-white/5 sm:gap-4 sm:ps-4 group">
                 <div className="relative">
                   <div className="absolute inset-0 rounded-xl bg-accent/20 blur-sm opacity-0 group-hover:opacity-100 transition-opacity" />
                   <div className="relative h-10 w-10 overflow-hidden rounded-xl bg-gradient-to-br from-bg-raised to-bg-sunken text-accent font-black border border-accent/30 shadow-md">

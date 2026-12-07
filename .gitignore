@@ -30,7 +30,9 @@ generated_invoices/
 generated_receipts/
 runtime_data/
 test-results/
+test-results-auth/
 playwright-report/
+playwright-report-a11y/
 *.bak
 *.backup
 *.bak_*

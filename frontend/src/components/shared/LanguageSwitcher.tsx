@@ -14,7 +14,7 @@ export default function LanguageSwitcher({ className = "" }) {
       type="button"
       disabled={loading}
       onClick={toggleLanguage}
-      className={`btn btn-secondary btn-md rounded-2xl font-black ${className}`}
+      className={`btn btn-secondary btn-md h-12 rounded-2xl font-bold ${className}`}
       aria-label={t(isArabic ? "switch_to_english" : "switch_to_arabic")}
       dir={isArabic ? "rtl" : "ltr"}
     >

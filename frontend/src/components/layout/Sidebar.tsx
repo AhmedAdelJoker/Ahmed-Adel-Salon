@@ -201,7 +201,7 @@ export default function Sidebar({
                 onClick={onToggleCollapsed}
                 aria-label={tCommon("open_sidebar")}
                 title={tCommon("open_sidebar")}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-line/50 text-content-secondary hover:text-accent hover:border-accent/40 transition-colors"
+                className="flex h-12 w-12 items-center justify-center rounded-xl border border-line/50 text-content-secondary hover:text-accent hover:border-accent/40 transition-colors"
               >
                 <ChevronLeft size={18} />
               </button>
@@ -212,7 +212,7 @@ export default function Sidebar({
             <button
               onClick={onToggleCollapsed}
               aria-label={tCommon("collapse_sidebar")}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-line/50 bg-white/5 text-content-secondary hover:text-accent hover:border-accent/40 hover:bg-accent/5 transition-all group"
+              className="flex h-12 w-12 items-center justify-center rounded-xl border border-line/50 bg-white/5 text-content-secondary hover:text-accent hover:border-accent/40 hover:bg-accent/5 transition-all group"
             >
               <ChevronRight
                 size={18}

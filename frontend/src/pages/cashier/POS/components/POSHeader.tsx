@@ -143,7 +143,7 @@ const POSHeader = ({
                 aria-label={mode.label}
                 onClick={() => handleMode(mode.id)}
                 className={cn(
-                  "flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-[11px] font-black transition-colors touch-target lg:flex-none",
+                  "flex min-w-0 flex-1 h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[11px] font-bold transition-colors touch-target lg:flex-none",
                   isActive
                     ? "bg-raised text-accent shadow-sm"
                     : "text-content-secondary hover:text-content",
