@@ -50,6 +50,9 @@ frontend/release/
 *.private.pem
 *.key
 
+# Local review artifacts (screenshots/notes from AI review passes)
+.review/
+
 # run.ps1 / stop.ps1 logs
 run-backend.out.log
 run-backend.err.log
