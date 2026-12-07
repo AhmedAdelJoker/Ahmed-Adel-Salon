@@ -1,6 +1,6 @@
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { LogOut, Scissors, ChevronRight, ChevronDown } from "lucide-react";
+import { LogOut, Scissors, ChevronRight, ChevronDown, ChevronLeft } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/context/AuthContext";
@@ -30,14 +30,14 @@ function SidebarLink({ item, active, collapsed, onNavigate }) {
         "group relative flex min-h-[3.25rem] items-center gap-4 rounded-xl px-4 py-2 text-[13px] font-bold transition-all duration-300",
         collapsed ? "justify-center" : "justify-start",
         active
-          ? "bg-accent/10 text-accent shadow-[0_0_20px_rgba(212,175,55,0.1)] ring-1 ring-accent/20"
+          ? "bg-accent/10 text-accent ring-1 ring-accent/20"
           : "text-content-secondary hover:bg-white/5 hover:text-content",
       )}
     >
       {active && (
         <motion.div
           layoutId="sidebar-active-indicator"
-          className="absolute right-0 top-1/4 h-1/2 w-[3px] rounded-l-full bg-accent shadow-[0_0_10px_rgba(212,175,55,0.5)]"
+          className="absolute right-0 top-1/4 h-1/2 w-[3px] rounded-l-full bg-accent"
           initial={false}
           transition={{ type: "spring", stiffness: 300, damping: 30 }}
         />
@@ -47,7 +47,7 @@ function SidebarLink({ item, active, collapsed, onNavigate }) {
         className={cn(
           "h-5 w-5 shrink-0 transition-all duration-300 group-hover:scale-110",
           active
-            ? "text-accent drop-shadow-[0_0_5px_rgba(212,175,55,0.3)]"
+            ? "text-accent"
             : "text-content-secondary/70 group-hover:text-accent",
         )}
         strokeWidth={2.5}
@@ -98,7 +98,6 @@ export default function Sidebar({
   const { user, logout, loading } = useAuth();
   const roleLabel = tCommon(roleTranslationKey(user?.role));
 
-  const [hoverExpanded, setHoverExpanded] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState(() => {
     const initialState = {};
     getNavGroups().forEach((group) => {
@@ -109,7 +108,7 @@ export default function Sidebar({
     return initialState;
   });
 
-  const visuallyCollapsed = collapsed && !hoverExpanded;
+  const visuallyCollapsed = collapsed;
 
   const visibleGroups = useMemo(
     () =>
@@ -175,49 +174,37 @@ export default function Sidebar({
   return (
     <aside
       className={cn(
-        "relative h-full transition-all duration-500 ease-out z-[100]",
+        "relative h-full transition-[width] duration-300 ease-out z-[100]",
         visuallyCollapsed ? "w-20" : "w-72",
       )}
-      onMouseEnter={() => collapsed && setHoverExpanded(true)}
-      onMouseLeave={() => setHoverExpanded(false)}
     >
-      {/* Premium Glass Surface */}
-      <div className="absolute inset-0 bg-bg-card/95 border-l border-line/10 shadow-2xl" />
-
-      {/* Decorative Gold Glow */}
-      <div className="absolute -top-20 -right-20 h-64 w-64 rounded-full bg-accent/5 blur-[100px]" />
-      <div className="absolute -bottom-20 -left-20 h-64 w-64 rounded-full bg-accent/5 blur-[100px]" />
+      <div className="absolute inset-0 bg-raised border-e border-line" />
 
       <div className="relative flex h-full flex-col">
         {/* Brand Section */}
         <div className="flex h-24 items-center justify-between px-6">
           {!visuallyCollapsed ? (
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="flex items-center gap-4"
-            >
-              <div className="relative group">
-                <div className="absolute inset-0 rounded-2xl bg-accent/20 blur-md group-hover:bg-accent/40 transition-all duration-500" />
-                <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-bg-raised to-bg-sunken border border-accent/30 text-accent shadow-xl shadow-black/20">
-                  <Scissors size={24} strokeWidth={2.5} />
-                </div>
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-sunken text-accent">
+                <Scissors size={24} strokeWidth={2.5} />
               </div>
-              <div className="flex flex-col">
-                <span className="text-xl font-black tracking-tight text-content leading-tight">
-                  Salon Pro
-                </span>
-                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-accent/60">
-                  Premium Suite
-                </span>
-              </div>
-            </motion.div>
+              <span className="text-xl font-extrabold text-content leading-tight">
+                Salon Pro
+              </span>
+            </div>
           ) : (
-            <div className="mx-auto relative group">
-              <div className="absolute inset-0 rounded-xl bg-accent/20 blur-sm" />
-              <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-bg-raised to-bg-sunken border border-accent/30 text-accent">
+            <div className="mx-auto flex flex-col items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-sunken text-accent">
                 <Scissors size={20} strokeWidth={2.5} />
               </div>
+              <button
+                onClick={onToggleCollapsed}
+                aria-label={tCommon("open_sidebar")}
+                title={tCommon("open_sidebar")}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-line/50 text-content-secondary hover:text-accent hover:border-accent/40 transition-colors"
+              >
+                <ChevronLeft size={18} />
+              </button>
             </div>
           )}
 
@@ -247,7 +234,7 @@ export default function Sidebar({
                 {!visuallyCollapsed && (
                   <button
                     onClick={() => toggleGroup(group.title)}
-                    className="flex w-full items-center justify-between px-3 py-1 text-right text-[11px] font-black uppercase tracking-[0.25em] text-content-secondary/40 hover:text-accent transition-colors group/title"
+                    className="flex w-full items-center justify-between px-3 py-1 text-start text-xs font-bold text-content-secondary hover:text-accent transition-colors group/title"
                   >
                     <span className="group-hover/title:translate-x-1 transition-transform">
                       {groupTitle}
@@ -271,10 +258,7 @@ export default function Sidebar({
                         }
                         animate={{ height: "auto", opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
-                        transition={{
-                          duration: 0.4,
-                          ease: [0.34, 1.56, 0.64, 1],
-                        }}
+                        transition={{ duration: 0.25, ease: "easeOut" }}
                         className="space-y-1 overflow-hidden"
                       >
                         {group.items.map((item, iIdx) => (
@@ -328,12 +312,12 @@ export default function Sidebar({
                   <div className="absolute -bottom-1 -left-1 h-4 w-4 rounded-full border-2 border-bg-main bg-success shadow-sm shadow-success/40" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-black text-content tracking-tight leading-none mb-1.5">
+                  <p className="truncate text-sm font-bold text-content leading-none mb-1.5">
                     {user?.full_name || user?.username}
                   </p>
                   <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-accent/10 border border-accent/20">
                     <div className="h-1 w-1 rounded-full bg-accent" />
-                    <span className="text-[10px] text-accent font-black">
+                    <span className="text-[11px] text-accent font-bold">
                       {roleLabel}
                     </span>
                   </div>
@@ -346,7 +330,7 @@ export default function Sidebar({
             onClick={() => logout()}
             aria-label={tCommon("logout")}
             className={cn(
-              "group relative flex h-14 w-full items-center gap-4 rounded-2xl px-5 text-[13px] font-black text-danger/70 hover:text-danger hover:bg-danger/10 transition-all duration-300 overflow-hidden border border-transparent hover:border-danger/20",
+              "group relative flex h-14 w-full items-center gap-4 rounded-xl px-5 text-[13px] font-bold text-danger/70 hover:text-danger hover:bg-danger/10 transition-all duration-300 overflow-hidden border border-transparent hover:border-danger/20",
               visuallyCollapsed ? "justify-center" : "justify-start",
             )}
           >
@@ -357,7 +341,7 @@ export default function Sidebar({
             {!visuallyCollapsed && (
               <div className="flex flex-col items-start">
                 <span className="leading-none">{tCommon("logout")}</span>
-                <span className="text-[9px] opacity-50 mt-1">
+                <span className="text-[11px] opacity-60 mt-1">
                   {tCommon("end_session")}
                 </span>
               </div>

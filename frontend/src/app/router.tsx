@@ -215,7 +215,28 @@ function TitleUpdater() {
 }
 
 function MainLayout() {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  // Pinned rail: collapsed by default, expanded only when the user pins
+  // it open via the sidebar toggle. Hover-expand was removed -- a layout
+  // that reshapes itself under the cursor on every pass-by fights the
+  // content it is trying to reveal.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("sidebarCollapsed") !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((current) => {
+      const next = !current;
+      try {
+        localStorage.setItem("sidebarCollapsed", String(next));
+      } catch {
+        /* private mode: the toggle still works for this session */
+      }
+      return next;
+    });
+  }, []);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const location = useLocation();
 
@@ -253,15 +274,13 @@ function MainLayout() {
 
       <aside
         className={cn(
-          "app-shell__sidebar-slot relative z-40 hidden lg:flex h-full shrink-0 transition-all duration-500 ease-in-out",
-          sidebarCollapsed ? "w-24" : "w-84",
+          "app-shell__sidebar-slot relative z-40 hidden lg:flex h-full shrink-0 transition-[width] duration-300 ease-out",
+          sidebarCollapsed ? "w-20" : "w-72",
         )}
-        onMouseEnter={() => setSidebarCollapsed(false)}
-        onMouseLeave={() => setSidebarCollapsed(true)}
       >
         <Sidebar
           collapsed={sidebarCollapsed}
-          onToggleCollapsed={() => {}}
+          onToggleCollapsed={toggleSidebarCollapsed}
           onNavigate={() => setMobileSidebarOpen(false)}
         />
       </aside>
