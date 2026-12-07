@@ -137,6 +137,12 @@ EXPECTED_SELF_SERVICE_RAW = {
     ("POST", "/api/v1/auth/2fa/setup"),
     ("POST", "/api/v1/auth/change-password"),
     ("POST", "/api/v1/auth/logout"),
+    # Own sessions only: both handlers scope every query by
+    # `current_user.id`, so a sid belonging to someone else is a 404,
+    # never a revocation. Revoking another user's sessions is not
+    # reachable from here (that stays an admin action via user admin).
+    ("POST", "/api/v1/auth/sessions/revoke-all"),
+    ("DELETE", "/api/v1/auth/sessions/{sid}"),
     ("PUT", "/api/v1/preferences"),
     ("PUT", "/api/v1/profile"),
     ("POST", "/api/v1/profile/avatar"),

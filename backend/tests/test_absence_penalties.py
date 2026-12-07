@@ -108,7 +108,17 @@ def test_present_days_produce_no_absence_penalty(client, db_session):
     assert date(2026, 11, 2) not in penalized_dates
 
 
-def test_compute_absence_endpoint_returns_summary_and_cashier_is_blocked(client, db_session):
+def test_compute_absence_endpoint_returns_summary_and_cashier_is_blocked(client, db_session, monkeypatch):
+    # The endpoint refuses past months (they are archived), so pin
+    # "today" inside the tested month instead of hard-coding a month the
+    # calendar eventually leaves behind.
+    import app.api.v1.endpoints.barber_presence as presence_endpoint
+    import app.services.absence_service as absence_service
+
+    fixed_now = datetime(2026, 11, 10, 12, 0, 0)
+    monkeypatch.setattr(presence_endpoint, "salon_now", lambda: fixed_now)
+    monkeypatch.setattr(absence_service, "salon_now", lambda: fixed_now)
+
     make_user(db_session, username="owner-compute", role="owner")
     make_user(db_session, username="cashier-compute", role="cashier")
     _set_settings(db_session)

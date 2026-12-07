@@ -45,6 +45,7 @@ from app.api.deps_auth import (
     get_current_user_or_enrolling,
     oauth2_scheme,
 )
+from app.api.deps import require_any_staff
 from app.schemas.profile import ProfileRead
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -154,7 +155,15 @@ def get_me(current_user: User = Depends(get_current_active_user)):
     }
 
 
-@router.post("/manager-approval", response_model=ManagerApprovalResponse)
+@router.post(
+    "/manager-approval",
+    response_model=ManagerApprovalResponse,
+    # Any signed-in staff member may *request* a token; the service then
+    # verifies the presented manager credentials and purpose role before
+    # minting. The staff gate here makes the authenticated-staff
+    # requirement explicit to the authorization audit.
+    dependencies=[Depends(require_any_staff)],
+)
 def create_manager_approval(
     request: Request,
     payload: ManagerApprovalRequest,
