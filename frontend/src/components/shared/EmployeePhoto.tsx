@@ -21,7 +21,7 @@ export function employeeInitials(name?: string | null): string {
 }
 
 const SIZE_CLASSES: Record<EmployeePhotoSize, string> = {
-  sm: "h-9 w-9 text-[10px]",
+  sm: "h-9 w-9 text-[11px]",
   md: "h-12 w-12 text-xs",
   lg: "h-16 w-16 text-sm",
   xl: "h-24 w-24 text-xl",
@@ -142,7 +142,7 @@ export function EmployeePhoto({
 
       {hintMissing && !hasPhoto && (
         <span className="absolute -bottom-1 -end-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-accent text-white">
-          <Camera size={9} aria-hidden="true" />
+          <Camera size={13} aria-hidden="true" />
         </span>
       )}
     </>

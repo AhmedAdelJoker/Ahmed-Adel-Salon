@@ -44,8 +44,8 @@ export function SmartInsights({
         <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-soft text-accent">
           <Target size={20} />
         </div>
-        <Badge variant="primary" className="text-[9px] font-black px-2 py-0.5">
-          <Activity size={10} className="ms-1 animate-pulse" /> {t("smartInsights.badge")}
+        <Badge variant="primary" className="text-[11px] font-black px-2 py-0.5">
+          <Activity size={13} className="ms-1 animate-pulse" /> {t("smartInsights.badge")}
         </Badge>
       </div>
       <div className="space-y-4">

@@ -134,7 +134,7 @@ export default function FinancialRules({ hideChrome = false }: { hideChrome?: bo
       {isDirty && (
         <Badge
           variant="outline"
-          className="gap-1.5 rounded-lg border-warning-line bg-warning-bg px-2.5 py-1 text-[10px] font-black text-warning"
+          className="gap-1.5 rounded-lg border-warning-line bg-warning-bg px-2.5 py-1 text-[11px] font-black text-warning"
         >
           <span className="inline-flex h-1.5 w-1.5 rounded-full bg-warning" aria-hidden="true" />
           {t("finRules.unsaved")}
@@ -330,11 +330,11 @@ function OverviewPanel({
           className="lg:col-span-2"
           actions={
             isDirty ? (
-              <Badge variant="outline" className="rounded-lg border-warning-line bg-warning-bg px-2.5 py-1 text-[10px] font-black text-warning">
+              <Badge variant="outline" className="rounded-lg border-warning-line bg-warning-bg px-2.5 py-1 text-[11px] font-black text-warning">
                 {t("finRules.protection.draftBadge")}
               </Badge>
             ) : (
-              <Badge variant="outline" className="rounded-lg border-success-line bg-success-bg px-2.5 py-1 text-[10px] font-black text-success">
+              <Badge variant="outline" className="rounded-lg border-success-line bg-success-bg px-2.5 py-1 text-[11px] font-black text-success">
                 {t("finRules.protection.savedBadge")}
               </Badge>
             )
@@ -725,7 +725,7 @@ function AuditPanel({
             {rows.map((row) => (
               <TableRow key={row.id || `${row.action}-${row.created_at}`} className="transition-colors hover:bg-sunken/20">
                 <TableCell className="py-4">
-                  <Badge variant="outline" className="rounded-lg bg-raised px-2.5 py-1 text-[10px] font-bold">
+                  <Badge variant="outline" className="rounded-lg bg-raised px-2.5 py-1 text-[11px] font-bold">
                     {row.action || t("finRules.audit.fallbackAction")}
                   </Badge>
                 </TableCell>

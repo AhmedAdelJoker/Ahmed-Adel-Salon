@@ -517,7 +517,7 @@ export default function ApprovalsPage() {
       <span
         className={
           age.stale
-            ? "inline-flex items-center gap-1 rounded-md border border-warning-line bg-warning-bg px-1.5 py-0.5 text-[10px] font-semibold text-warning-content"
+            ? "inline-flex items-center gap-1 rounded-md border border-warning-line bg-warning-bg px-1.5 py-0.5 text-[11px] font-semibold text-warning-content"
             : "inline-flex items-center gap-1 text-[11px] font-semibold text-content-tertiary"
         }
       >
@@ -598,7 +598,7 @@ export default function ApprovalsPage() {
               <th className={tableHead}>{t("approvals.thReason")}</th>
               <th className={tableHead}>{t("approvals.thStatus")}</th>
               <th className={tableHead}>{t("approvals.thDate")}</th>
-              <th className={tableHead + " sticky left-0 z-10 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]"}>{t("approvals.thAction")}</th>
+              <th className={tableHead + " sticky end-0 z-10 border-s border-line"}>{t("approvals.thAction")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-subtle">
@@ -619,7 +619,7 @@ export default function ApprovalsPage() {
                       {ageChip(r)}
                     </div>
                   </td>
-                  <td className="sticky left-0 z-10 bg-raised px-5 py-3.5 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]">
+                  <td className="sticky end-0 z-10 bg-raised border-s border-line px-5 py-3.5">
                     <div className="flex flex-wrap gap-2">
                       <Button variant="outline" size="sm" onClick={() => openDetail(r, "adjustments")}>
                         {t("approvals.btnViewDetails")}
@@ -659,7 +659,7 @@ export default function ApprovalsPage() {
               <th className={tableHead}>{t("approvals.thReason")}</th>
               <th className={tableHead}>{t("approvals.thStatus")}</th>
               <th className={tableHead}>{t("approvals.thDate")}</th>
-              <th className={tableHead + " sticky left-0 z-10 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]"}>{t("approvals.thAction")}</th>
+              <th className={tableHead + " sticky end-0 z-10 border-s border-line"}>{t("approvals.thAction")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-subtle">
@@ -679,7 +679,7 @@ export default function ApprovalsPage() {
                       {ageChip(r)}
                     </div>
                   </td>
-                  <td className="sticky left-0 z-10 bg-raised px-5 py-3.5 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]">
+                  <td className="sticky end-0 z-10 bg-raised border-s border-line px-5 py-3.5">
                     <div className="flex flex-wrap gap-2">
                       <Button variant="outline" size="sm" onClick={() => openDetail(r, "expenses")}>
                         {t("approvals.btnViewDetails")}
@@ -719,7 +719,7 @@ export default function ApprovalsPage() {
               <th className={tableHead}>{t("approvals.thNetSalary")}</th>
               <th className={tableHead}>{t("approvals.thStatus")}</th>
               <th className={tableHead}>{t("approvals.thDate")}</th>
-              <th className={tableHead + " sticky left-0 z-10 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]"}>{t("approvals.thAction")}</th>
+              <th className={tableHead + " sticky end-0 z-10 border-s border-line"}>{t("approvals.thAction")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-subtle">
@@ -741,7 +741,7 @@ export default function ApprovalsPage() {
                       {ageChip(r)}
                     </div>
                   </td>
-                  <td className="sticky left-0 z-10 bg-raised px-5 py-3.5 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]">
+                  <td className="sticky end-0 z-10 bg-raised border-s border-line px-5 py-3.5">
                     <div className="flex flex-wrap gap-2">
                       <Button variant="outline" size="sm" onClick={() => openDetail(r, "payroll")}>
                         {t("approvals.btnViewDetails")}
@@ -784,7 +784,7 @@ export default function ApprovalsPage() {
               <th className={tableHead}>{t("approvals.thStage")}</th>
               <th className={tableHead}>{t("approvals.thManagerReview")}</th>
               <th className={tableHead}>{t("approvals.thDate")}</th>
-              <th className={tableHead + " sticky left-0 z-10 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]"}>{t("approvals.thAction")}</th>
+              <th className={tableHead + " sticky end-0 z-10 border-s border-line"}>{t("approvals.thAction")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-subtle">
@@ -850,7 +850,7 @@ export default function ApprovalsPage() {
                         {ageChip(r)}
                       </div>
                     </td>
-                    <td className="sticky left-0 z-10 bg-raised px-5 py-3.5 shadow-[-8px_0_12px_-8px_rgba(0,0,0,0.18)]">
+                    <td className="sticky end-0 z-10 bg-raised border-s border-line px-5 py-3.5">
                       <div className="flex flex-wrap gap-2">
                         <Button variant="outline" size="sm" onClick={() => openDetail(r, "expenseEdits")}>
                           {t("approvals.btnViewDetails")}
@@ -1111,8 +1111,8 @@ export default function ApprovalsPage() {
                 <span
                   className={
                     count > 0
-                      ? "rounded-full bg-warning-bg px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-warning-content"
-                      : "rounded-full bg-sunken px-2 py-0.5 text-[10px] font-extrabold tabular-nums text-content-tertiary"
+                      ? "rounded-full bg-warning-bg px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-warning-content"
+                      : "rounded-full bg-sunken px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-content-tertiary"
                   }
                 >
                   {count}

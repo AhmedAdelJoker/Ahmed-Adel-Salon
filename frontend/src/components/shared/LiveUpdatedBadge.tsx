@@ -40,7 +40,7 @@ export default function LiveUpdatedBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 text-[10px] font-bold tabular-nums",
+        "inline-flex items-center gap-1.5 text-[11px] font-bold tabular-nums",
         fresh ? "text-success" : "text-content-secondary",
         className,
       )}

@@ -84,10 +84,10 @@ function CompareTile({
           dir="ltr"
           className={
             good === null
-              ? "text-[10px] font-black tabular-nums text-content-tertiary"
+              ? "text-[11px] font-black tabular-nums text-content-tertiary"
               : good
-                ? "text-[10px] font-black tabular-nums text-success-content"
-                : "text-[10px] font-black tabular-nums text-danger-content"
+                ? "text-[11px] font-black tabular-nums text-success-content"
+                : "text-[11px] font-black tabular-nums text-danger-content"
           }
         >
           {delta === null ? "—" : `${delta >= 0 ? "+" : ""}${delta.toFixed(1)}%`}

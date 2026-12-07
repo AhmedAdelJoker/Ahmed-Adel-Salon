@@ -32,7 +32,7 @@ type Tone =
  * DataField
  * --------
  * Read-only label + value pair used in cards, tables, modals.
- * Replaces the ad-hoc "text-[9px] ... text-lg font-black ..." pattern
+ * Replaces the ad-hoc "text-[11px] ... text-lg font-black ..." pattern
  * that overflowed and broke layout in many places.
  *
  * Props:
@@ -89,8 +89,8 @@ export function DataField({
       )}
     >
       {label && (
-        <div className="flex items-center gap-1 text-[10px] font-black text-content-secondary">
-          {Icon && <Icon size={11} className="shrink-0" />}
+        <div className="flex items-center gap-1 text-[11px] font-black text-content-secondary">
+          {Icon && <Icon size={13} className="shrink-0" />}
           <span className="truncate">{label}</span>
         </div>
       )}
@@ -184,14 +184,14 @@ export function StatCard({
               <Icon size={16} />
             </div>
           )}
-          <div className="text-[10px] font-black opacity-70 truncate">
+          <div className="text-[11px] font-black opacity-70 truncate">
             {label}
           </div>
         </div>
         {trendValue && (
           <span
             className={cn(
-              "shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-black tabular-nums",
+              "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-black tabular-nums",
               trendTone,
             )}
           >
@@ -213,7 +213,7 @@ export function StatCard({
         {valueText}
       </div>
       {hint && (
-        <div className="text-[10px] font-bold opacity-70 truncate">{hint}</div>
+        <div className="text-[11px] font-bold opacity-70 truncate">{hint}</div>
       )}
     </div>
   );
@@ -441,7 +441,7 @@ export function AvatarCircle({
             <path d="M4 21a8 8 0 0 1 16 0" />
           </svg>
           {size !== "sm" && (
-            <span className="text-[9px] font-black mt-0.5">
+            <span className="text-[11px] font-black mt-0.5">
               {getInitials() || "صورة"}
             </span>
           )}
@@ -481,7 +481,7 @@ export function ProgressBar({
   return (
     <div className={cn("w-full min-w-0", className)}>
       {label && (
-        <div className="flex items-center justify-between text-[10px] font-black text-content-secondary mb-1">
+        <div className="flex items-center justify-between text-[11px] font-black text-content-secondary mb-1">
           <span className="truncate">{label}</span>
           <span className="tabular-nums shrink-0">{safe}%</span>
         </div>

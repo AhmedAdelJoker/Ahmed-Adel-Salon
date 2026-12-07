@@ -311,7 +311,7 @@ export function CashboxSettlement() {
             <WalletCards size={23} strokeWidth={1.8} />
           </span>
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-content-accent">
+            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-content-accent">
               {labels.settlementEyebrow}
             </p>
             <h1 className="mt-1 font-display text-2xl font-black tracking-tight text-content sm:text-3xl">
@@ -385,7 +385,7 @@ export function CashboxSettlement() {
               isToday={date === todayKey()}
               todayKeyValue={todayKey()}
             />
-            <p className="flex items-center gap-2 text-[10px] font-bold text-content-secondary xl:justify-end">
+            <p className="flex items-center gap-2 text-[11px] font-bold text-content-secondary xl:justify-end">
               <FileText size={14} aria-hidden="true" />
               {labels.settlementProgress(progress.counted, progress.total)}
             </p>
@@ -415,7 +415,7 @@ export function CashboxSettlement() {
             <div aria-hidden="true" className="absolute -end-10 -top-14 h-40 w-40 rounded-full bg-accent/5" />
             <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-content-accent">
+                <p className="text-[11px] font-black uppercase tracking-widest text-content-accent">
                   {labels.settlementDaySummary}
                 </p>
                 <p className="mt-1 font-display text-xl font-black text-content">
@@ -435,7 +435,7 @@ export function CashboxSettlement() {
                 </p>
               </div>
               <div className="w-full sm:max-w-56">
-                <div className="mb-1.5 flex items-center justify-between text-[10px] font-black">
+                <div className="mb-1.5 flex items-center justify-between text-[11px] font-black">
                   <span className="text-content-secondary">{labels.settlementCountedProgress}</span>
                   <span className="tabular-nums text-content-accent">{progress.percent}%</span>
                 </div>
@@ -465,7 +465,7 @@ export function CashboxSettlement() {
                     aria-pressed={status === key}
                     onClick={() => setStatus(key)}
                     className={cn(
-                      "inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-[10px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                      "inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-[11px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                       status === key
                         ? "border-accent/30 bg-accent/15 text-content-accent"
                         : "border-line bg-raised text-content-secondary hover:border-line-strong hover:text-content",
@@ -582,14 +582,14 @@ export function CashboxSettlement() {
             aria-busy={query !== deferredQuery}
             className="flex min-h-8 items-center justify-between gap-3"
           >
-            <p role="status" className="text-[10px] font-bold tabular-nums text-content-secondary">
+            <p role="status" className="text-[11px] font-bold tabular-nums text-content-secondary">
               {labels.settlementResults(visibleShifts.length, shifts.length)}
             </p>
             {hasFilters ? (
               <Button
                 variant="ghost"
                 size="sm"
-                className="min-h-8 px-2 text-[10px]"
+                className="min-h-8 px-2 text-[11px]"
                 onClick={() => {
                   setQuery("");
                   setStatus("all");
@@ -636,11 +636,11 @@ export function CashboxSettlement() {
                       </div>
                       <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl border border-line bg-sunken/60 p-3 text-center">
                         <div>
-                          <p className="text-[9px] font-bold text-content-secondary">{labels.settlementExpected}</p>
+                          <p className="text-[11px] font-bold text-content-secondary">{labels.settlementExpected}</p>
                           <Money value={shift.expected_closing_cash} className="mt-1 block text-xs font-black" />
                         </div>
                         <div>
-                          <p className="text-[9px] font-bold text-content-secondary">{labels.settlementActual}</p>
+                          <p className="text-[11px] font-bold text-content-secondary">{labels.settlementActual}</p>
                           {shift.actual_closing_cash == null ? (
                             <span className="mt-1 block text-xs font-black">—</span>
                           ) : (
@@ -648,7 +648,7 @@ export function CashboxSettlement() {
                           )}
                         </div>
                         <div>
-                          <p className="text-[9px] font-bold text-content-secondary">{labels.settlementVariance}</p>
+                          <p className="text-[11px] font-bold text-content-secondary">{labels.settlementVariance}</p>
                           {shift.variance == null ? (
                             <span className="mt-1 block text-xs font-black">—</span>
                           ) : (
@@ -663,7 +663,7 @@ export function CashboxSettlement() {
                           )}
                         </div>
                       </div>
-                      <div className="mt-3 flex items-center justify-between gap-2 text-[10px] font-bold text-content-secondary">
+                      <div className="mt-3 flex items-center justify-between gap-2 text-[11px] font-bold text-content-secondary">
                         <span className="flex items-center gap-1.5"><Clock3 size={13} aria-hidden="true" />{salonTime(shift.opened_at)} — {salonTime(shift.closed_at)}</span>
                         <span>{shift.invoice_count} {labels.settlementInvoices}</span>
                       </div>
@@ -695,14 +695,14 @@ export function CashboxSettlement() {
                 <Table className="min-w-[760px]">
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="whitespace-nowrap px-2 text-[10px] sm:px-3">{labels.settlementEmployee}</TableHead>
-                      <TableHead className="whitespace-nowrap px-2 text-[10px] sm:px-3">{labels.settlementOpened} / {labels.settlementClosed}</TableHead>
-                      <TableHead className="whitespace-nowrap px-2 text-end text-[10px] sm:px-3">{labels.settlementExpected}</TableHead>
-                      <TableHead className="whitespace-nowrap px-2 text-end text-[10px] sm:px-3">{labels.settlementActual}</TableHead>
-                      <TableHead className="whitespace-nowrap px-2 text-end text-[10px] sm:px-3">{labels.settlementVariance}</TableHead>
-                      <TableHead className="whitespace-nowrap px-2 text-[10px] sm:px-3">{labels.settlementApproval}</TableHead>
-                      <TableHead className="whitespace-nowrap px-2 text-[10px] sm:px-3">{labels.settlementStatus}</TableHead>
-                      <TableHead className="whitespace-nowrap px-2 text-end text-[10px] sm:px-3">{labels.showDetails}</TableHead>
+                      <TableHead className="whitespace-nowrap px-2 text-[11px] sm:px-3">{labels.settlementEmployee}</TableHead>
+                      <TableHead className="whitespace-nowrap px-2 text-[11px] sm:px-3">{labels.settlementOpened} / {labels.settlementClosed}</TableHead>
+                      <TableHead className="whitespace-nowrap px-2 text-end text-[11px] sm:px-3">{labels.settlementExpected}</TableHead>
+                      <TableHead className="whitespace-nowrap px-2 text-end text-[11px] sm:px-3">{labels.settlementActual}</TableHead>
+                      <TableHead className="whitespace-nowrap px-2 text-end text-[11px] sm:px-3">{labels.settlementVariance}</TableHead>
+                      <TableHead className="whitespace-nowrap px-2 text-[11px] sm:px-3">{labels.settlementApproval}</TableHead>
+                      <TableHead className="whitespace-nowrap px-2 text-[11px] sm:px-3">{labels.settlementStatus}</TableHead>
+                      <TableHead className="whitespace-nowrap px-2 text-end text-[11px] sm:px-3">{labels.showDetails}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -721,7 +721,7 @@ export function CashboxSettlement() {
                               <ShiftIdentity shift={shift} labels={labels} />
                             </button>
                           </TableCell>
-                          <TableCell className="whitespace-nowrap px-2 text-[10px] font-bold tabular-nums text-content-secondary sm:px-3" dir="ltr">
+                          <TableCell className="whitespace-nowrap px-2 text-[11px] font-bold tabular-nums text-content-secondary sm:px-3" dir="ltr">
                             {salonTime(shift.opened_at)} — {salonTime(shift.closed_at)}
                           </TableCell>
                           <TableCell className="whitespace-nowrap px-2 text-end text-xs font-bold sm:px-3"><Money value={shift.expected_closing_cash} /></TableCell>

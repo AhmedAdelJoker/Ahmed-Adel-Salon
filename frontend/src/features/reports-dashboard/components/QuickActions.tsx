@@ -90,7 +90,7 @@ export function QuickActions({ onNavigate }: QuickActionsProps) {
             >
               <item.icon size={22} strokeWidth={2} />
             </div>
-            <span className="text-[10px] font-black tracking-wider text-content-secondary group-hover:text-accent truncate">
+            <span className="text-[11px] font-black tracking-wider text-content-secondary group-hover:text-accent truncate">
               {item.label}
             </span>
           </button>

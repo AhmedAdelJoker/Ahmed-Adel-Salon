@@ -441,7 +441,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
     setConflictServerVersion(undefined);
   };
 
-  const useServerDay = (day: DayKey) => {
+  const applyServerDay = (day: DayKey) => {
     if (!conflictServerHours?.[day]) return;
     const incoming = { ...(conflictServerHours[day] as object) };
     setHours((prev) => ({ ...prev, [day]: incoming as WorkingHoursMap[DayKey] }));
@@ -599,12 +599,12 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         actions={
           <div className="flex items-center gap-2">
             {isDirty && (
-              <Badge variant="warning" className="rounded-full px-3 py-1 text-[10px] font-black">
+              <Badge variant="warning" className="rounded-full px-3 py-1 text-[11px] font-black">
                 {t("workingHours.unsavedBadge")}
               </Badge>
             )}
         {hasErrors && (
-              <Badge variant="danger" className="rounded-full px-3 py-1 text-[10px] font-black">
+              <Badge variant="danger" className="rounded-full px-3 py-1 text-[11px] font-black">
                 {t("workingHours.reviewErrors")}
               </Badge>
             )}
@@ -651,7 +651,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => row.rowId && useServerDay(row.rowId as DayKey)}
+                  onClick={() => row.rowId && applyServerDay(row.rowId as DayKey)}
                   className="h-7 px-2 text-label-sm"
                 >
                   {t("settings.conflictUseServer")}
@@ -743,7 +743,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
               <h4 className="text-[11px] font-black text-content-secondary flex items-center gap-2">
                 <Sparkles size={14} className="text-accent" /> {t("workingHours.weekPreview")}
               </h4>
-              <span className="text-[10px] font-bold text-content-secondary hidden sm:inline">
+              <span className="text-[11px] font-bold text-content-secondary hidden sm:inline">
                 {t("workingHours.weekPreviewHint")}
               </span>
             </div>
@@ -766,15 +766,15 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                     )}
                   >
                     {isToday && (
-                      <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-accent px-2 py-0.5 text-[8px] font-black text-white shadow">
+                      <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-white shadow">
                         {t("workingHours.todayLabel")}
                       </span>
                     )}
-                    <div className="text-[10px] font-black text-content mt-1">{dayName(day)}</div>
+                    <div className="text-[11px] font-black text-content mt-1">{dayName(day)}</div>
                     <div className="w-full flex-1 flex items-end justify-center" style={{ minHeight: 56 }}>
                       <div
                         className={cn(
-                          "relative w-full rounded-xl flex items-center justify-center text-[9px] font-black transition-all",
+                          "relative w-full rounded-xl flex items-center justify-center text-[11px] font-black transition-all",
                           cfg.is_open
                             ? overnight
                               ? "bg-warning text-white shadow-sm"
@@ -794,13 +794,13 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                         )}
                         {overnight && (
                           <Moon
-                            size={9}
+                            size={13}
                             className="absolute -top-1 -left-1 rounded-full bg-white/25 p-0.5"
                           />
                         )}
                       </div>
                     </div>
-                    <div className="text-[9px] font-bold tabular-nums text-content-secondary h-3">
+                    <div className="text-[11px] font-bold tabular-nums text-content-secondary h-3">
                       {cfg.is_open ? fmtDur(windowMinutes(cfg)) || "—" : "—"}
                     </div>
                     {err && (
@@ -827,7 +827,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_auto_auto]">
               <div className="space-y-1.5">
-                <label htmlFor="holiday-date" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
+                <label htmlFor="holiday-date" className="text-[11px] font-black tracking-widest text-content-secondary uppercase">
                   {t("workingHours.holidayDate")}
                 </label>
                 <Input
@@ -839,7 +839,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                 />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="holiday-label" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
+                <label htmlFor="holiday-label" className="text-[11px] font-black tracking-widest text-content-secondary uppercase">
                   {t("workingHours.holidayLabel")}
                 </label>
                 <Input
@@ -852,7 +852,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                 />
               </div>
               <div className="space-y-1.5">
-                <span className="block text-[10px] font-black tracking-widest text-content-secondary uppercase">
+                <span className="block text-[11px] font-black tracking-widest text-content-secondary uppercase">
                   {holidayOpen ? t("workingHours.holidayCustomHours") : t("workingHours.holidayClosed")}
                 </span>
                 <Switch checked={holidayOpen} onCheckedChange={setHolidayOpen} aria-label={t("workingHours.holidayCustomHours")} />
@@ -866,13 +866,13 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
             {holidayOpen && (
               <div className="grid grid-cols-2 gap-3 max-w-md">
                 <div className="space-y-1.5">
-                  <label htmlFor="holiday-open" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
+                  <label htmlFor="holiday-open" className="text-[11px] font-black tracking-widest text-content-secondary uppercase">
                     {t("workingHours.openLabel")}
                   </label>
                   <Input id="holiday-open" type="time" value={holidayOpenTime} onChange={(e) => setHolidayOpenTime(e.target.value)} className="h-11 rounded-xl bg-sunken border-line font-bold" dir="ltr" />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="holiday-close" className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
+                  <label htmlFor="holiday-close" className="text-[11px] font-black tracking-widest text-content-secondary uppercase">
                     {t("workingHours.closeLabel")}
                   </label>
                   <Input id="holiday-close" type="time" value={holidayCloseTime} onChange={(e) => setHolidayCloseTime(e.target.value)} className="h-11 rounded-xl bg-sunken border-line font-bold" dir="ltr" />
@@ -924,7 +924,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         >
           <div className="p-4 flex flex-col gap-4">
             <div className="flex flex-col gap-3">
-              <span className="text-[10px] font-black text-content-secondary flex items-center gap-1.5">
+              <span className="text-[11px] font-black text-content-secondary flex items-center gap-1.5">
                 <Wand2 size={12} className="text-accent" /> {t("workingHours.quickTemplates")}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
@@ -938,7 +938,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                     <span className="text-[11px] font-black text-content group-hover:text-accent transition-colors">
                       {presetLabel(preset.id)}
                     </span>
-                    <span className="text-[9px] font-bold text-content-secondary leading-snug">
+                    <span className="text-[11px] font-bold text-content-secondary leading-snug">
                       {presetDesc(preset.id)}
                     </span>
                   </button>
@@ -951,7 +951,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                 <div className="flex items-center gap-2 flex-1 lg:flex-none bg-sunken rounded-xl border border-line p-1">
                   <label
                     htmlFor="working-hours-copy-source"
-                    className="text-[10px] font-black text-content-secondary px-2 whitespace-nowrap"
+                    className="text-[11px] font-black text-content-secondary px-2 whitespace-nowrap"
                   >
                     {t("workingHours.copyFromLabel")}
                   </label>
@@ -980,7 +980,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                   </Button>
                 </div>
               </div>
-              <p className="text-[10px] font-bold text-content-secondary leading-relaxed lg:text-left">
+              <p className="text-[11px] font-bold text-content-secondary leading-relaxed lg:text-left">
                 {t("workingHours.templatesNote")}
               </p>
             </div>
@@ -1023,13 +1023,13 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-black text-content">{dayName(day)}</span>
                           {isToday && (
-                            <Badge variant="primary" className="h-5 text-[9px] px-2">
+                            <Badge variant="primary" className="h-5 text-[11px] px-2">
                               {t("workingHours.todayLabel")}
                             </Badge>
                           )}
                           <span
                             className={cn(
-                              "inline-flex items-center gap-1 h-5 rounded-full border px-2 text-[9px] font-black",
+                              "inline-flex items-center gap-1 h-5 rounded-full border px-2 text-[11px] font-black",
                               cfg.is_open
                                 ? "bg-success text-success border-success-line"
                                 : "bg-sunken text-content-secondary border-line",
@@ -1044,17 +1044,17 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                             {cfg.is_open ? t("workingHours.open") : t("workingHours.closed")}
                           </span>
                           {dur && (
-                            <span className="inline-flex h-5 items-center rounded-full bg-accent/10 border border-accent/15 px-2 text-[9px] font-black text-accent tabular-nums">
+                            <span className="inline-flex h-5 items-center rounded-full bg-accent/10 border border-accent/15 px-2 text-[11px] font-black text-accent tabular-nums">
                               {dur}
                             </span>
                           )}
                           {overnight && (
-                            <span className="inline-flex items-center gap-1 h-5 rounded-full bg-warning-bg text-warning border border-warning-line px-2 text-[9px] font-black">
-                              <Moon size={9} /> {t("workingHours.afterMidnight")}
+                            <span className="inline-flex items-center gap-1 h-5 rounded-full bg-warning-bg text-warning border border-warning-line px-2 text-[11px] font-black">
+                              <Moon size={13} /> {t("workingHours.afterMidnight")}
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] font-bold text-content-secondary mt-1 tabular-nums">
+                        <div className="text-[11px] font-bold text-content-secondary mt-1 tabular-nums">
                           {cfg.is_open ? (
                             <>
                               <span dir="ltr">{range}</span> — {dur}
@@ -1076,7 +1076,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                           <div className="flex-1 sm:flex-none space-y-1">
                             <label
                               htmlFor={`open-${day}`}
-                              className="text-[9px] font-black text-content-secondary me-1 block"
+                              className="text-[11px] font-black text-content-secondary me-1 block"
                             >
                               {t("workingHours.openLabel")}
                             </label>
@@ -1098,7 +1098,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                           <div className="flex-1 sm:flex-none space-y-1">
                             <label
                               htmlFor={`close-${day}`}
-                              className="text-[9px] font-black text-content-secondary me-1 flex items-center gap-1"
+                              className="text-[11px] font-black text-content-secondary me-1 flex items-center gap-1"
                             >
                               {t("workingHours.closeLabel")}
                               {overnight && (
@@ -1206,7 +1206,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
           </div>
         </div>
 
-        <p className="text-center text-[10px] font-bold text-content-secondary">
+        <p className="text-center text-[11px] font-bold text-content-secondary">
           {t("workingHours.tip")}
         </p>
       </ContentPanel>
@@ -1292,14 +1292,14 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
             <CalendarRange size={14} className="text-accent" /> {t("workingHours.weekTimeline")}
           </h4>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="rounded-full px-2.5 py-1 text-[9px] font-black tabular-nums">
+            <Badge variant="secondary" className="rounded-full px-2.5 py-1 text-[11px] font-black tabular-nums">
               {t("workingHours.coverage", { pct: coverage })}
             </Badge>
             {gaps.slice(0, 2).map((gap) => (
               <Badge
                 key={gap.label}
                 variant="warning"
-                className="rounded-full px-2.5 py-1 text-[9px] font-black"
+                className="rounded-full px-2.5 py-1 text-[11px] font-black"
               >
                 {gap.hours >= 24 ? t("workingHours.gapDays", { days: Math.round((gap.hours / 24) * 10) / 10 }) : t("workingHours.gapHours", { hours: gap.hours })}
               </Badge>
@@ -1361,7 +1361,7 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
           </div>
         </div>
 
-        <p className="text-[10px] font-bold text-content-secondary leading-relaxed">
+        <p className="text-[11px] font-bold text-content-secondary leading-relaxed">
           {t("workingHours.timelineNote")}
         </p>
       </div>

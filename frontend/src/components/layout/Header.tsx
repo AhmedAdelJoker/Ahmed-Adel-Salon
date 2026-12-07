@@ -164,8 +164,8 @@ export default function Header({
           <span className="text-[11px] font-black">
             {t("smart_search")}
           </span>
-          <div className="flex items-center gap-1 rounded-lg border border-line/50 bg-bg-main/50 px-2 py-0.5 text-[9px] font-black text-content-secondary/80 group-hover:text-accent transition-colors">
-            <Command size={9} /> K
+          <div className="flex items-center gap-1 rounded-lg border border-line/50 bg-bg-main/50 px-2 py-0.5 text-[11px] font-black text-content-secondary/80 group-hover:text-accent transition-colors">
+            <Command size={13} /> K
           </div>
         </button>
 
@@ -193,13 +193,13 @@ export default function Header({
                 <Wallet size={16} />
               </div>
               <div className="flex min-w-[72px] flex-col gap-0.5">
-                <span className="text-[9px] font-black text-accent/60">
+                <span className="text-[11px] font-black text-accent/60">
                   {t("vault")}
                 </span>
                 <span className="text-[14px] font-black text-content tabular-nums drop-shadow-sm">
                   {formatCurrency(valutBalance)}
                 </span>
-                <span className="text-[9px] font-bold text-content-secondary hidden xl:block">
+                <span className="text-[11px] font-bold text-content-secondary hidden xl:block">
                   {t("cash")} {formatCurrency(vaultCashBalance)}
                 </span>
               </div>
@@ -219,7 +219,7 @@ export default function Header({
             >
               <Bell size={18} strokeWidth={2.5} />
               {alertCount > 0 && (
-                <span className="absolute -top-1 -right-1 inline-flex min-w-[20px] h-5 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-black text-white shadow-sm">
+                <span className="absolute -top-1 -right-1 inline-flex min-w-[20px] h-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-black text-white shadow-sm">
                   {alertCount > 99 ? "99+" : alertCount}
                 </span>
               )}
@@ -275,7 +275,7 @@ export default function Header({
                   <span className="max-w-full truncate text-[13px] font-black text-content leading-tight group-hover:text-accent transition-colors" title={displayName}>
                     {displayName}
                   </span>
-                  <span className="max-w-full truncate text-[10px] font-bold text-accent/60 uppercase tracking-normal mt-0.5">
+                  <span className="max-w-full truncate text-[11px] font-bold text-accent/60 uppercase tracking-normal mt-0.5">
                     {roleLabel}
                   </span>
                 </div>
@@ -296,7 +296,7 @@ export default function Header({
                   </span>
                   <div className="inline-flex w-fit items-center gap-1.5 px-2 py-0.5 rounded-full bg-accent/10 border border-accent/20">
                     <div className="h-1 w-1 rounded-full bg-accent" />
-                    <span className="text-[9px] font-black text-accent">
+                    <span className="text-[11px] font-black text-accent">
                       {user?.email || roleLabel}
                     </span>
                   </div>

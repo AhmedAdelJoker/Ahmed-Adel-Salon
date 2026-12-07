@@ -316,7 +316,7 @@ export function AppearancePanel({ showHeader = true }: { showHeader?: boolean })
                 {selected ? (
                   <Check className="size-5 text-white drop-shadow" aria-hidden="true" />
                 ) : null}
-                <span className="pointer-events-none absolute -bottom-6 start-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-semibold text-content-tertiary opacity-0 transition-opacity group-hover:opacity-100 rtl:translate-x-1/2">
+                <span className="pointer-events-none absolute -bottom-6 start-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold text-content-tertiary opacity-0 transition-opacity group-hover:opacity-100 rtl:translate-x-1/2">
                   {label}
                 </span>
               </button>

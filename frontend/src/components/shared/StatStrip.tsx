@@ -30,7 +30,7 @@ export function StatStrip({ items }: { items: StatStripItem[] }) {
         const Icon = item.icon;
         const inner = (
           <>
-            <span className="flex min-w-0 items-center gap-1.5 text-[10px] font-bold text-content-secondary">
+            <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-bold text-content-secondary">
               {Icon && (
                 <Icon
                   size={13}

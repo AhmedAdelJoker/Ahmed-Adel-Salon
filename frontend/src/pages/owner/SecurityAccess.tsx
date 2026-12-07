@@ -244,7 +244,7 @@ export default function SecurityAccess({
       {!embedded && (
         <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
           <div className="flex flex-wrap items-center gap-2 p-3 sm:p-4">
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-black tracking-widest text-content-secondary uppercase ms-1">
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest text-content-secondary uppercase ms-1">
               <ShieldCheck size={12} className="text-accent" />
               {t("security.quickNav")}
             </span>
@@ -260,7 +260,7 @@ export default function SecurityAccess({
                 </span>
                 <span className="text-start">
                   <span className="block text-xs font-black text-content group-hover:text-accent transition-colors">{l.label}</span>
-                  <span className="block text-[10px] font-bold text-content-secondary leading-none">{l.desc}</span>
+                  <span className="block text-[11px] font-bold text-content-secondary leading-none">{l.desc}</span>
                 </span>
               </button>
             ))}

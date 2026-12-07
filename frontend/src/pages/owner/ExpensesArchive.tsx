@@ -210,7 +210,7 @@ function LockedMonthsStrip() {
       className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-raised px-4 py-3 shadow-soft"
       aria-label={t("expensesArch.lockedMonths")}
     >
-      <span className="inline-flex items-center gap-1.5 text-[10px] font-black text-content-tertiary">
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-content-tertiary">
         <LockKeyhole size={12} aria-hidden="true" />{" "}
         {t("expensesArch.lockedMonths")}
       </span>
@@ -218,9 +218,9 @@ function LockedMonthsStrip() {
         <Badge
           key={month.key}
           variant="outline"
-          className="rounded-full border-warning-line bg-warning-soft text-[10px] font-black text-warning-content"
+          className="rounded-full border-warning-line bg-warning-soft text-[11px] font-black text-warning-content"
         >
-          <LockKeyhole size={10} className="me-1" aria-hidden="true" />{" "}
+          <LockKeyhole size={13} className="me-1" aria-hidden="true" />{" "}
           {month.key}
         </Badge>
       ))}
@@ -600,7 +600,7 @@ export default function ExpensesArchive() {
           </TabsList>
           <Badge
             variant="outline"
-            className="hidden min-h-11 items-center gap-1.5 rounded-xl px-3 text-[10px] font-black text-content-tertiary sm:inline-flex"
+            className="hidden min-h-11 items-center gap-1.5 rounded-xl px-3 text-[11px] font-black text-content-tertiary sm:inline-flex"
           >
             <LockKeyhole size={12} aria-hidden="true" />{" "}
             {t("expensesArch.readOnly")}
@@ -649,7 +649,7 @@ export default function ExpensesArchive() {
                     <card.icon size={17} aria-hidden="true" />
                   </span>
                 </div>
-                <p className="mt-3 truncate text-[10px] font-bold text-content-tertiary">
+                <p className="mt-3 truncate text-[11px] font-bold text-content-tertiary">
                   {card.hint}
                 </p>
               </div>
@@ -888,7 +888,7 @@ export default function ExpensesArchive() {
                 </p>
               )}
 
-              <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold text-content-tertiary">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-content-tertiary">
                 <span>
                   {t("expensesArch.pageOf", {
                     page: filters.page,
@@ -954,7 +954,7 @@ export default function ExpensesArchive() {
                   />{" "}
                   {t("expensesArch.mixTitle")}
                 </h2>
-                <span className="text-[10px] font-bold text-content-tertiary">
+                <span className="text-[11px] font-bold text-content-tertiary">
                   {t("expensesArch.mixHintPage")}
                 </span>
               </div>
@@ -986,9 +986,9 @@ export default function ExpensesArchive() {
             tools={
               <Badge
                 variant="outline"
-                className="rounded-full border-line-accent bg-accent-soft text-[10px] font-black text-content-accent"
+                className="rounded-full border-line-accent bg-accent-soft text-[11px] font-black text-content-accent"
               >
-                <ShieldCheck size={11} className="me-1" aria-hidden="true" />{" "}
+                <ShieldCheck size={13} className="me-1" aria-hidden="true" />{" "}
                 {t("expensesArch.approvedOnly")}
               </Badge>
             }
@@ -1041,7 +1041,7 @@ export default function ExpensesArchive() {
                     }
                     locale={lang}
                   />
-                  <p className="text-center text-[10px] font-bold tabular-nums text-content-tertiary">
+                  <p className="text-center text-[11px] font-bold tabular-nums text-content-tertiary">
                     {t("expensesArch.pageOnly", {
                       page: filters.page,
                       total: totalPages,
@@ -1065,7 +1065,7 @@ export default function ExpensesArchive() {
                             : "descending"
                           : "none"
                       }
-                      className="px-5 py-2 text-start text-[10px] font-black text-content-secondary"
+                      className="px-5 py-2 text-start text-[11px] font-black text-content-secondary"
                     >
                       <button
                         type="button"
@@ -1082,19 +1082,19 @@ export default function ExpensesArchive() {
                     </th>
                     <th
                       scope="col"
-                      className="px-5 py-4 text-start text-[10px] font-black text-content-secondary"
+                      className="px-5 py-4 text-start text-[11px] font-black text-content-secondary"
                     >
                       {t("expensesArch.thExpense")}
                     </th>
                     <th
                       scope="col"
-                      className="px-5 py-4 text-start text-[10px] font-black text-content-secondary"
+                      className="px-5 py-4 text-start text-[11px] font-black text-content-secondary"
                     >
                       {t("expensesArch.thCreator")}
                     </th>
                     <th
                       scope="col"
-                      className="px-5 py-4 text-start text-[10px] font-black text-content-secondary"
+                      className="px-5 py-4 text-start text-[11px] font-black text-content-secondary"
                     >
                       {t("expensesArch.thCategory")}
                     </th>
@@ -1107,7 +1107,7 @@ export default function ExpensesArchive() {
                             : "descending"
                           : "none"
                       }
-                      className="px-5 py-2 text-start text-[10px] font-black text-content-secondary"
+                      className="px-5 py-2 text-start text-[11px] font-black text-content-secondary"
                     >
                       <button
                         type="button"
@@ -1124,19 +1124,19 @@ export default function ExpensesArchive() {
                     </th>
                     <th
                       scope="col"
-                      className="px-5 py-4 text-start text-[10px] font-black text-content-secondary"
+                      className="px-5 py-4 text-start text-[11px] font-black text-content-secondary"
                     >
                       {t("expensesArch.thPayment")}
                     </th>
                     <th
                       scope="col"
-                      className="px-5 py-4 text-start text-[10px] font-black text-content-secondary"
+                      className="px-5 py-4 text-start text-[11px] font-black text-content-secondary"
                     >
                       {t("expensesArch.thStatus")}
                     </th>
                     <th
                       scope="col"
-                      className="px-5 py-4 text-center text-[10px] font-black text-content-secondary print:hidden"
+                      className="px-5 py-4 text-center text-[11px] font-black text-content-secondary print:hidden"
                     >
                       {t("expensesArch.thView")}
                     </th>
@@ -1179,7 +1179,7 @@ export default function ExpensesArchive() {
                               {creatorUsername &&
                                 creatorUsername !== rowCreatorName && (
                                   <p
-                                    className="truncate text-[10px] font-bold text-content-tertiary"
+                                    className="truncate text-[11px] font-bold text-content-tertiary"
                                     dir="ltr"
                                   >
                                     {creatorUsername}
@@ -1212,7 +1212,7 @@ export default function ExpensesArchive() {
                         <td className="px-5 py-3">
                           <Badge
                             variant={getStatusVariant(row.status) as never}
-                            className="rounded-full text-[10px] font-black"
+                            className="rounded-full text-[11px] font-black"
                           >
                             {statusLabel(row.status)}
                           </Badge>
@@ -1270,9 +1270,9 @@ export default function ExpensesArchive() {
                             {formatDayKey(expenseDateKey(row), locale)}
                           </p>
                           {rowCreatorName && (
-                            <p className="mt-1 flex items-center gap-1 truncate text-[10px] font-bold text-content-tertiary">
+                            <p className="mt-1 flex items-center gap-1 truncate text-[11px] font-bold text-content-tertiary">
                               <User
-                                size={10}
+                                size={13}
                                 className="shrink-0"
                                 aria-hidden="true"
                               />
@@ -1289,14 +1289,14 @@ export default function ExpensesArchive() {
                       </div>
                       <Badge
                         variant={getStatusVariant(row.status) as never}
-                        className="shrink-0 rounded-full text-[10px] font-black"
+                        className="shrink-0 rounded-full text-[11px] font-black"
                       >
                         {statusLabel(row.status)}
                       </Badge>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div className="rounded-xl border border-line bg-sunken p-3">
-                        <p className="text-[9px] font-black uppercase text-content-secondary">
+                        <p className="text-[11px] font-black uppercase text-content-secondary">
                           {t("expensesArch.detailAmount")}
                         </p>
                         <p className="mt-1 font-black text-content">
@@ -1304,7 +1304,7 @@ export default function ExpensesArchive() {
                         </p>
                       </div>
                       <div className="rounded-xl border border-line bg-sunken p-3">
-                        <p className="text-[9px] font-black uppercase text-content-secondary">
+                        <p className="text-[11px] font-black uppercase text-content-secondary">
                           {t("expensesArch.payShort")}
                         </p>
                         <p className="mt-1 truncate text-xs font-black text-content">
@@ -1359,7 +1359,7 @@ function Field({
     <div className="min-w-0 space-y-1.5">
       <label
         htmlFor={id}
-        className="ms-1 block text-[10px] font-black text-content-secondary"
+        className="ms-1 block text-[11px] font-black text-content-secondary"
       >
         {label}
       </label>

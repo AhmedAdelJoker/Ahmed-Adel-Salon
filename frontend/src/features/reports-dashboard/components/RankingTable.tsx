@@ -63,7 +63,7 @@ export function RankingTable({
       )}
     >
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <h4 className="text-[10px] font-black text-content-secondary">
+        <h4 className="text-[11px] font-black text-content-secondary">
           {title}
         </h4>
         {rows && rows.length > 0 && (
@@ -197,12 +197,12 @@ export function Delta({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-0.5 text-[10px] font-black tabular-nums",
+        "inline-flex items-center gap-0.5 text-[11px] font-black tabular-nums",
         flat ? "text-content-secondary" : up ? "text-success" : "text-danger",
         className,
       )}
     >
-      {!flat && <ArrowDown size={9} className={up ? "rotate-180" : ""} />}
+      {!flat && <ArrowDown size={13} className={up ? "rotate-180" : ""} />}
       {flat ? t("rankingTable.flat") : `${up ? "+" : ""}${Math.round(value)}${suffix}`}
     </span>
   );

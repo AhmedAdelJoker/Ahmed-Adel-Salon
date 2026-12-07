@@ -159,7 +159,7 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
       <div className="flex items-center gap-2 rounded-xl border border-line bg-raised px-3 py-2">
         <span className="text-xs font-black text-content hidden sm:inline">{t("loyalty.systemStatus")}</span>
         <Switch checked={settings.enabled} onCheckedChange={setEnabled} aria-label={t("loyalty.systemStatus")} />
-        <Badge variant={settings.enabled ? "success" : "secondary"} className="rounded-full text-[10px]">
+        <Badge variant={settings.enabled ? "success" : "secondary"} className="rounded-full text-[11px]">
           {settings.enabled ? t("loyalty.active") : t("loyalty.inactive")}
         </Badge>
       </div>

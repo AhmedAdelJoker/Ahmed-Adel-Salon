@@ -412,7 +412,7 @@ const PayrollArchive = () => {
       {/* Status breakdown (current page) */}
       {items.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[10px] font-black uppercase tracking-[0.16em] text-content-tertiary">
+          <span className="text-[11px] font-black uppercase tracking-[0.16em] text-content-tertiary">
             {t("payrollArch.status")}
           </span>
           {Object.entries(statusBreakdown)
@@ -423,7 +423,7 @@ const PayrollArchive = () => {
                 type="button"
                 onClick={() => setFilters((p) => ({ ...p, status: s, page: 1 }))}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60",
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60",
                   filters.status === s
                     ? "border-line-accent bg-accent-soft text-content-accent"
                     : "border-line bg-raised text-content-secondary hover:border-line-strong hover:text-content",
@@ -456,7 +456,7 @@ const PayrollArchive = () => {
                   type="button"
                   onClick={() => applyQuickYear("current")}
                   className={cn(
-                    "h-7 rounded-lg px-2.5 text-[10px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60",
+                    "h-7 rounded-lg px-2.5 text-[11px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60",
                     String(filters.start_year) === getToday().slice(0, 4) && String(filters.end_year) === getToday().slice(0, 4)
                       ? "bg-raised text-content-accent shadow-soft"
                       : "text-content-tertiary hover:text-content",
@@ -468,7 +468,7 @@ const PayrollArchive = () => {
                   type="button"
                   onClick={() => applyQuickYear("all")}
                   className={cn(
-                    "h-7 rounded-lg px-2.5 text-[10px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60",
+                    "h-7 rounded-lg px-2.5 text-[11px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60",
                     filters.start_year === "all" && filters.end_year === "all"
                       ? "bg-raised text-content-accent shadow-soft"
                       : "text-content-tertiary hover:text-content",
@@ -655,10 +655,10 @@ const PayrollArchive = () => {
                       onClick={() => toggleSort("net")}
                       align="end"
                     />
-                    <th scope="col" className="px-5 py-3.5 text-start text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+                    <th scope="col" className="px-5 py-3.5 text-start text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">
                       {t("payrollArch.thMethod")}
                     </th>
-                    <th scope="col" className="px-5 py-3.5 text-start text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+                    <th scope="col" className="px-5 py-3.5 text-start text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">
                       {t("payrollArch.thPaidDate")}
                     </th>
                     <SortableTh
@@ -668,7 +668,7 @@ const PayrollArchive = () => {
                       onClick={() => toggleSort("status")}
                       align="center"
                     />
-                    <th scope="col" className="px-5 py-3.5 text-center text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary print:hidden">
+                    <th scope="col" className="px-5 py-3.5 text-center text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary print:hidden">
                       {t("payrollArch.thActions")}
                     </th>
                   </tr>
@@ -686,7 +686,7 @@ const PayrollArchive = () => {
                             </span>
                             <div className="min-w-0">
                               <div className="truncate text-sm font-black text-content">{name}</div>
-                              <div className="truncate text-[10px] font-bold text-content-tertiary">
+                              <div className="truncate text-[11px] font-bold text-content-tertiary">
                                 {String(item.role_snapshot || "—")}
                               </div>
                             </div>
@@ -791,7 +791,7 @@ const PayrollArchive = () => {
                         </span>
                         <div className="min-w-0">
                           <div className="truncate text-sm font-black text-content">{name}</div>
-                          <div className="truncate text-[10px] font-bold text-content-tertiary">
+                          <div className="truncate text-[11px] font-bold text-content-tertiary">
                             {String(item.role_snapshot || "—")} · {monthLabel(item.period_month)} {String(item.period_year)}
                           </div>
                         </div>
@@ -801,11 +801,11 @@ const PayrollArchive = () => {
 
                     <div className="grid grid-cols-2 gap-2">
                       <div className="rounded-xl border border-line bg-sunken p-3">
-                        <div className="text-[9px] font-black text-content-tertiary">{t("payrollArch.net")}</div>
+                        <div className="text-[11px] font-black text-content-tertiary">{t("payrollArch.net")}</div>
                         <div className="mt-0.5"><Money value={Number(item.net_salary) || 0} signed className="font-black" /></div>
                       </div>
                       <div className="rounded-xl border border-line bg-sunken p-3">
-                        <div className="text-[9px] font-black text-content-tertiary">{t("payrollArch.method")}</div>
+                        <div className="text-[11px] font-black text-content-tertiary">{t("payrollArch.method")}</div>
                         <div className="mt-0.5 text-sm font-black text-content">{methodLabel(item.payment_method)}</div>
                       </div>
                     </div>
@@ -863,7 +863,7 @@ const PayrollArchive = () => {
                   onSizeChange={(s) => setFilters((prev) => ({ ...prev, limit: s, page: 1 }))}
                   locale={lang}
                 />
-                <div className="flex items-center justify-center gap-2 px-3 pb-1 text-[10px] font-bold text-content-tertiary">
+                <div className="flex items-center justify-center gap-2 px-3 pb-1 text-[11px] font-bold text-content-tertiary">
                   <span className="tabular-nums">{t("payrollArch.pageOnly", { page: filters.page, total: totalPages })}</span>
                   <span aria-hidden className="hidden h-1 w-1 rounded-full bg-line-strong sm:inline-block" />
                   <span className="tabular-nums">{t("payrollArch.recordCount", { count: total })}</span>
@@ -920,17 +920,17 @@ const PayrollArchive = () => {
               </div>
 
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-content p-4 text-canvas shadow-inner-top">
-                <span className="text-[10px] font-black uppercase tracking-[0.16em] text-canvas/60">{t("payrollArch.net")}</span>
+                <span className="text-[11px] font-black uppercase tracking-[0.16em] text-canvas/60">{t("payrollArch.net")}</span>
                 <span className="text-xl font-black tabular-nums" dir="ltr">{formatCurrency(detailItem.net_salary)}</span>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-line bg-sunken p-3">
-                  <div className="text-[9px] font-black text-content-tertiary">{t("payrollArch.method")}</div>
+                  <div className="text-[11px] font-black text-content-tertiary">{t("payrollArch.method")}</div>
                   <div className="mt-1 text-sm font-black text-content">{methodLabel(detailItem.payment_method)}</div>
                 </div>
                 <div className="rounded-xl border border-line bg-sunken p-3">
-                  <div className="text-[9px] font-black text-content-tertiary">{t("payrollArch.paidDate")}</div>
+                  <div className="text-[11px] font-black text-content-tertiary">{t("payrollArch.paidDate")}</div>
                   <div className="mt-1 text-sm font-black tabular-nums text-content">
                     {detailItem.payment_date ? new Date(String(detailItem.payment_date)).toLocaleDateString(locale) : "—"}
                   </div>
@@ -939,7 +939,7 @@ const PayrollArchive = () => {
 
               {detailItem.notes != null && String(detailItem.notes).trim() ? (
                 <div className="rounded-xl border border-line bg-sunken p-3">
-                  <div className="text-[9px] font-black text-content-tertiary">{t("payrollArch.notes")}</div>
+                  <div className="text-[11px] font-black text-content-tertiary">{t("payrollArch.notes")}</div>
                   <p className="mt-1 whitespace-pre-wrap text-sm font-bold leading-relaxed text-content">
                     {String(detailItem.notes)}
                   </p>
@@ -975,7 +975,7 @@ const PayrollArchive = () => {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">{label}</span>
+      <span className="text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">{label}</span>
       {children}
     </label>
   );
@@ -1016,7 +1016,7 @@ function StatusDot({ status }: { status: string }) {
 function StatusBadge({ status, label, light }: { status: string; label: string; light?: boolean }) {
   if (light) {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-black text-white backdrop-blur-sm">
+      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[11px] font-black text-white backdrop-blur-sm">
         <StatusDot status={status} />
         {label}
       </span>
@@ -1033,7 +1033,7 @@ function StatusBadge({ status, label, light }: { status: string; label: string; 
             ? "border-warning-line bg-warning-bg text-warning-content"
             : "border-line bg-sunken text-content-secondary";
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-black", tone)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-black", tone)}>
       <StatusDot status={status} />
       {label}
     </span>
@@ -1058,7 +1058,7 @@ function SortableTh({
       scope="col"
       aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}
       className={cn(
-        "px-5 py-3.5 text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary",
+        "px-5 py-3.5 text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary",
         align === "end" && "text-end",
         align === "center" && "text-center",
       )}
@@ -1098,7 +1098,7 @@ function DetailStat({
           : "border-line bg-sunken text-content";
   return (
     <div className={cn("rounded-2xl border p-3 sm:p-4", toneCls)}>
-      <div className="text-[9px] font-black opacity-80">{label}</div>
+      <div className="text-[11px] font-black opacity-80">{label}</div>
       <div className="mt-1 font-black tabular-nums" dir="ltr">
         {value}
       </div>

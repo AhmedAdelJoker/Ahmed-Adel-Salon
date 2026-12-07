@@ -93,7 +93,7 @@ function DataQualityStrip() {
       <div className="flex flex-wrap items-center gap-2">
         <AlertTriangle size={15} className="text-warning-content" aria-hidden="true" />
         <h2 className="text-sm font-bold text-warning-content">{t("opRep.dq.title")}</h2>
-        <Badge variant="outline" size="sm" className="border-warning-line bg-raised text-[10px] tabular-nums text-warning-content">
+        <Badge variant="outline" size="sm" className="border-warning-line bg-raised text-[11px] tabular-nums text-warning-content">
           {t("opRep.dq.total", { count: data.total_issues })}
         </Badge>
       </div>
@@ -165,14 +165,14 @@ function DemandHeatmapPanel({ from, to, locale }: { from: string; to: string; lo
           {Array.from({ length: 24 }, (_, hour) => (
             <span
               key={hour}
-              className="text-center text-[9px] font-bold tabular-nums text-content-tertiary"
+              className="text-center text-[11px] font-bold tabular-nums text-content-tertiary"
             >
               {hour % 3 === 0 ? hour : ""}
             </span>
           ))}
           {matrix.map((row, weekday) => (
             <Fragment key={weekday}>
-              <span className="truncate text-[10px] font-bold text-content-secondary">
+              <span className="truncate text-[11px] font-bold text-content-secondary">
                 {weekdayLabels[weekday]}
               </span>
               {row.map((value, hour) => (
@@ -568,7 +568,7 @@ export default function OperationalReports() {
           onClick={() => exportPerformanceCsv()}
           disabled={failures.invoices || !invoices.staffRanking.length}
           title={failures.invoices ? t("opRep.sources.exportDisabled") : undefined}
-          className="h-10 gap-2 rounded-xl border-line px-4 text-[10px] font-black"
+          className="h-10 gap-2 rounded-xl border-line px-4 text-[11px] font-black"
         >
           <Download size={14} aria-hidden="true" /> {t("opRep.hero.exportCsv")}
         </Button>
@@ -580,7 +580,7 @@ export default function OperationalReports() {
               to_date: range.to,
             })
           }
-          className="h-10 gap-2 rounded-xl border-line px-4 text-[10px] font-black"
+          className="h-10 gap-2 rounded-xl border-line px-4 text-[11px] font-black"
         >
           <FileSpreadsheet size={14} aria-hidden="true" /> {t("opRep.exportExcel")}
         </Button>
@@ -592,7 +592,7 @@ export default function OperationalReports() {
               to_date: range.to,
             })
           }
-          className="h-10 gap-2 rounded-xl border-line px-4 text-[10px] font-black"
+          className="h-10 gap-2 rounded-xl border-line px-4 text-[11px] font-black"
         >
           <FileText size={14} aria-hidden="true" /> {t("opRep.exportPdf")}
         </Button>
@@ -778,16 +778,16 @@ export default function OperationalReports() {
               icon={TrendingUp}
               actions={
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge variant="outline" size="sm" className="gap-1.5 tracking-normal text-[10px]">
+                  <Badge variant="outline" size="sm" className="gap-1.5 tracking-normal text-[11px]">
                     <span className="h-2 w-2 rounded-full bg-chart-3" />
                     {t("opRep.cashflow.income")}
                   </Badge>
-                  <Badge variant="outline" size="sm" className="gap-1.5 tracking-normal text-[10px]">
+                  <Badge variant="outline" size="sm" className="gap-1.5 tracking-normal text-[11px]">
                     <span className="h-2 w-2 rounded-full bg-chart-7" />
                     {t("opRep.cashflow.expenses")}
                   </Badge>
                   {!previousFailures.cash && (
-                    <Badge variant="outline" size="sm" className="gap-1.5 tracking-normal text-[10px]">
+                    <Badge variant="outline" size="sm" className="gap-1.5 tracking-normal text-[11px]">
                       <span className="h-2 w-2 rounded-full bg-chart-6" />
                       {t("opRep.cashflow.previousIncome")}
                     </Badge>
@@ -832,7 +832,7 @@ export default function OperationalReports() {
               unavailable={failures.appointments}
               actions={
                 !failures.appointments ? (
-                  <Badge variant="outline" size="sm" className="tracking-normal text-[10px]">
+                  <Badge variant="outline" size="sm" className="tracking-normal text-[11px]">
                     {t("opRep.operations.completion", { pct: appointments.completionPct.toFixed(1) })}
                   </Badge>
                 ) : undefined
@@ -1001,7 +1001,7 @@ export default function OperationalReports() {
             unavailable={failures.appointments}
             actions={
               peakHour ? (
-                <Badge variant="outline" size="sm" className="gap-1.5 tracking-normal text-[10px]">
+                <Badge variant="outline" size="sm" className="gap-1.5 tracking-normal text-[11px]">
                   <span className="h-2 w-2 rounded-full bg-chart-4" />
                   {t("opRep.hourly.peak", { hour: peakHour })}
                 </Badge>

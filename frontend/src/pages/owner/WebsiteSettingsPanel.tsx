@@ -1,8 +1,6 @@
 import {
-  Globe,
   Layout,
   Image as ImageIcon,
-  Share2,
   Plus,
   Trash2,
   Save,
@@ -13,8 +11,6 @@ import {
   Star,
   Link2,
   ShieldCheck,
-  FileText,
-  Palette,
   Check,
   Video,
 } from "lucide-react";
@@ -310,7 +306,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                 <SectionGroup title={t("website.heroSection")} />
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <label htmlFor="hero-badge" className="text-[10px] font-black text-content-secondary">
+                    <label htmlFor="hero-badge" className="text-[11px] font-black text-content-secondary">
                       {t("website.heroBadgeLabel")}
                     </label>
                     <Input
@@ -322,7 +318,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                     />
                   </div>
                   <div className="space-y-2">
-                    <label htmlFor="hero-title" className="text-[10px] font-black text-content-secondary">
+                    <label htmlFor="hero-title" className="text-[11px] font-black text-content-secondary">
                       {t("website.heroTitleLabel")}
                     </label>
                     <Input
@@ -334,7 +330,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                     />
                   </div>
                   <div className="space-y-2">
-                    <label htmlFor="hero-subtitle" className="text-[10px] font-black text-content-secondary">
+                    <label htmlFor="hero-subtitle" className="text-[11px] font-black text-content-secondary">
                       {t("website.heroSubtitleLabel")}
                     </label>
                     <textarea
@@ -352,7 +348,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                 <SectionGroup title={t("website.aboutSection")} />
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <label htmlFor="about-title" className="text-[10px] font-black text-content-secondary">
+                    <label htmlFor="about-title" className="text-[11px] font-black text-content-secondary">
                       {t("website.aboutTitleLabel")}
                     </label>
                     <Input
@@ -364,7 +360,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                     />
                   </div>
                   <div className="space-y-2">
-                    <label htmlFor="about-content" className="text-[10px] font-black text-content-secondary">
+                    <label htmlFor="about-content" className="text-[11px] font-black text-content-secondary">
                       {t("website.aboutContentLabel")}
                     </label>
                     <textarea
@@ -450,7 +446,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                     ] as [string, string, boolean][]
                   ).map(([key, label, multiline]) => (
                     <div key={key} className="space-y-2">
-                      <label className="text-[10px] font-black text-content-secondary">{t(label)}</label>
+                      <label className="text-[11px] font-black text-content-secondary">{t(label)}</label>
                       {multiline ? (
                         <textarea
                           value={String(settings[key] ?? "")}
@@ -504,8 +500,8 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                     )}
                   </div>
                   {settings.landingCoverImageUrl && (
-                    <Badge variant="secondary" className="rounded-full text-[10px] font-black">
-                      <ImageIcon size={10} /> {t("website.uploadedImage")}
+                    <Badge variant="secondary" className="rounded-full text-[11px] font-black">
+                      <ImageIcon size={13} /> {t("website.uploadedImage")}
                     </Badge>
                   )}
                 </div>
@@ -524,7 +520,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                         <ImageIcon size={22} className="opacity-60" />
                       </div>
                       <p className="text-[11px] font-black opacity-60">{t("website.noCover")}</p>
-                      <p className="text-[10px] font-bold text-content-secondary mt-1">{t("website.uploadToPreview")}</p>
+                      <p className="text-[11px] font-bold text-content-secondary mt-1">{t("website.uploadToPreview")}</p>
                     </div>
                   )}
                 </div>
@@ -568,11 +564,11 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                 {settings.landingHeroVideoUrl && (
                   <>
                     <div className="flex items-center gap-2">
-                      <Badge variant="secondary" className="rounded-full text-[10px] font-black">
-                        <Video size={10} /> {t("website.uploadedVideo")}
+                      <Badge variant="secondary" className="rounded-full text-[11px] font-black">
+                        <Video size={13} /> {t("website.uploadedVideo")}
                       </Badge>
                       {!settings.landingVideoPosterUrl && (
-                        <Badge variant="warning" className="rounded-full text-[10px] font-black">
+                        <Badge variant="warning" className="rounded-full text-[11px] font-black">
                           {t("website.noPoster")}
                         </Badge>
                       )}
@@ -668,7 +664,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                         ) : (
                           <div className="h-full w-full flex flex-col items-center justify-center gap-2 text-content-secondary p-4">
                             <ImageIcon size={20} className="opacity-40" />
-                            <span className="text-[10px] font-bold">{t("website.loadFailedSmall")}</span>
+                            <span className="text-[11px] font-bold">{t("website.loadFailedSmall")}</span>
                           </div>
                         )}
                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
@@ -680,7 +676,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                             <Trash2 size={16} />
                           </button>
                         </div>
-                        <div className="absolute top-2 right-2 bg-black/60 text-white text-[10px] font-black rounded-full px-2 py-0.5">#{idx + 1}</div>
+                        <div className="absolute top-2 end-2 bg-black/60 text-white text-[11px] font-bold rounded-full px-2 py-0.5">#{idx + 1}</div>
                       </div>
                     ))}
                   </div>
@@ -727,10 +723,10 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                       <div className="h-7 w-7 rounded-lg bg-sunken border border-line flex items-center justify-center">
                         <social.icon size={14} className={social.color} />
                       </div>
-                      <label htmlFor={social.id} className="text-[10px] font-black text-content-secondary">
+                      <label htmlFor={social.id} className="text-[11px] font-black text-content-secondary">
                         {social.label}
                       </label>
-                      {String(settings[social.id] || "").trim() && <Badge variant="success" size="sm" className="me-auto rounded-full text-[9px]">{t("website.enabled")}</Badge>}
+                      {String(settings[social.id] || "").trim() && <Badge variant="success" size="sm" className="me-auto rounded-full text-[11px]">{t("website.enabled")}</Badge>}
                     </div>
                     <Input
                       id={social.id}
@@ -775,7 +771,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                   ] as [string, string][]
                 ).map(([key, label]) => (
                   <div key={key} className="space-y-1.5">
-                    <label className="text-[10px] font-black text-content-secondary">{t(label)}</label>
+                    <label className="text-[11px] font-black text-content-secondary">{t(label)}</label>
                     <Input
                       value={String(settings[key] ?? "")}
                       onChange={(e) => updateField(key, e.target.value)}
@@ -793,20 +789,20 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                 <SectionGroup title={t("website.heroHighlightSection")} />
                 <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-content-secondary">{t("website.heroHighlightTitle")}</label>
+                    <label className="text-[11px] font-black text-content-secondary">{t("website.heroHighlightTitle")}</label>
                     <Input value={String(settings.landingHeroHighlightTitle ?? "")} onChange={(e) => updateField("landingHeroHighlightTitle", e.target.value)} aria-label={t("website.heroHighlightTitle")} className="h-11 bg-sunken border-line font-black rounded-xl" />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-content-secondary">{t("website.heroHighlightSubtitle")}</label>
+                    <label className="text-[11px] font-black text-content-secondary">{t("website.heroHighlightSubtitle")}</label>
                     <textarea value={String(settings.landingHeroHighlightSubtitle ?? "")} onChange={(e) => updateField("landingHeroHighlightSubtitle", e.target.value)} aria-label={t("website.heroHighlightSubtitle")} className="w-full min-h-[80px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent focus:ring-2 focus:ring-accent/10" />
                   </div>
                   <div className="grid grid-cols-1 gap-3">
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black text-content-secondary">{t("website.testimonialsTitle")}</label>
+                      <label className="text-[11px] font-black text-content-secondary">{t("website.testimonialsTitle")}</label>
                       <Input value={String(settings.landingTestimonialsTitle ?? "")} onChange={(e) => updateField("landingTestimonialsTitle", e.target.value)} aria-label={t("website.testimonialsTitle")} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black text-content-secondary">{t("website.testimonialsSubtitle")}</label>
+                      <label className="text-[11px] font-black text-content-secondary">{t("website.testimonialsSubtitle")}</label>
                       <textarea value={String(settings.landingTestimonialsSubtitle ?? "")} onChange={(e) => updateField("landingTestimonialsSubtitle", e.target.value)} aria-label={t("website.testimonialsSubtitle")} className="w-full min-h-[70px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
                     </div>
                   </div>
@@ -817,21 +813,21 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                 <SectionGroup title={t("website.locationSection")} />
                 <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-content-secondary">{t("website.locationDesc")}</label>
+                    <label className="text-[11px] font-black text-content-secondary">{t("website.locationDesc")}</label>
                     <textarea value={String(settings.landingLocationDescription ?? "")} onChange={(e) => updateField("landingLocationDescription", e.target.value)} aria-label={t("website.locationDesc")} className="w-full min-h-[80px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black text-content-secondary">{t("website.openText")}</label>
+                      <label className="text-[11px] font-black text-content-secondary">{t("website.openText")}</label>
                       <Input value={String(settings.landingLocationOpenLabel ?? "")} onChange={(e) => updateField("landingLocationOpenLabel", e.target.value)} aria-label={t("website.openText")} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black text-content-secondary">{t("website.closedText")}</label>
+                      <label className="text-[11px] font-black text-content-secondary">{t("website.closedText")}</label>
                       <Input value={String(settings.landingLocationClosedLabel ?? "")} onChange={(e) => updateField("landingLocationClosedLabel", e.target.value)} aria-label={t("website.closedText")} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-content-secondary">{t("website.statusText")}</label>
+                    <label className="text-[11px] font-black text-content-secondary">{t("website.statusText")}</label>
                     <Input value={String(settings.landingLocationStatusText ?? "")} onChange={(e) => updateField("landingLocationStatusText", e.target.value)} aria-label={t("website.statusText")} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                   </div>
                 </div>
@@ -842,27 +838,27 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
               <SectionGroup title={t("website.contactSection")} />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-content-secondary">{t("website.contactSubtitle")}</label>
+                  <label className="text-[11px] font-black text-content-secondary">{t("website.contactSubtitle")}</label>
                   <textarea value={String(settings.landingContactSubtitle ?? "")} onChange={(e) => updateField("landingContactSubtitle", e.target.value)} aria-label={t("website.contactSubtitle")} className="w-full min-h-[70px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-content-secondary">{t("website.quickActionsSubtitle")}</label>
+                  <label className="text-[11px] font-black text-content-secondary">{t("website.quickActionsSubtitle")}</label>
                   <textarea value={String(settings.landingQuickActionsSubtitle ?? "")} onChange={(e) => updateField("landingQuickActionsSubtitle", e.target.value)} aria-label={t("website.quickActionsSubtitle")} className="w-full min-h-[70px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-content-secondary">{t("website.quickActionsTitle")}</label>
+                  <label className="text-[11px] font-black text-content-secondary">{t("website.quickActionsTitle")}</label>
                   <Input value={String(settings.landingQuickActionsTitle ?? "")} onChange={(e) => updateField("landingQuickActionsTitle", e.target.value)} aria-label={t("website.quickActionsTitle")} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-content-secondary">{t("website.finalButton")}</label>
+                  <label className="text-[11px] font-black text-content-secondary">{t("website.finalButton")}</label>
                   <Input value={String(settings.landingFinalButtonLabel ?? "")} onChange={(e) => updateField("landingFinalButtonLabel", e.target.value)} aria-label={t("website.finalButton")} className="h-11 bg-sunken border-line font-black rounded-xl" placeholder={t("website.finalButtonPlaceholder")} />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-content-secondary">{t("website.finalTitle")}</label>
+                  <label className="text-[11px] font-black text-content-secondary">{t("website.finalTitle")}</label>
                   <Input value={String(settings.landingFinalTitle ?? "")} onChange={(e) => updateField("landingFinalTitle", e.target.value)} aria-label={t("website.finalTitle")} className="h-11 bg-sunken border-line font-bold rounded-xl" />
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
-                  <label className="text-[10px] font-black text-content-secondary">{t("website.finalSubtitle")}</label>
+                  <label className="text-[11px] font-black text-content-secondary">{t("website.finalSubtitle")}</label>
                   <textarea value={String(settings.landingFinalSubtitle ?? "")} onChange={(e) => updateField("landingFinalSubtitle", e.target.value)} aria-label={t("website.finalSubtitle")} className="w-full min-h-[80px] rounded-xl bg-sunken border border-line p-3 text-xs font-bold outline-none focus:border-accent" />
                 </div>
               </div>
@@ -963,7 +959,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                                 <span className="block truncate text-xs font-black text-content">
                                   {t(option.label)}
                                 </span>
-                                <span className="block truncate text-[10px] font-bold text-content-secondary">
+                                <span className="block truncate text-[11px] font-bold text-content-secondary">
                                   {t(option.note)}
                                 </span>
                               </span>
@@ -1030,7 +1026,7 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
                 <div className="space-y-2">
                   <label
                     htmlFor="public-header-badge"
-                    className="text-[10px] font-black text-content-secondary"
+                    className="text-[11px] font-black text-content-secondary"
                   >
                     {t("website.badgeText")}
                   </label>
@@ -1060,8 +1056,8 @@ const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirt
       <div className="sticky bottom-2 z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-line bg-raised/95 backdrop-blur px-4 py-3 shadow-elev2">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-[11px] font-bold text-content-secondary">{t("website.draftSaved")}</p>
-          {hasUnsaved && !saving && <Badge variant="warning" className="rounded-full text-[10px] font-black">{t("website.unsaved")}</Badge>}
-          {!hasUnsaved && !loading && <Badge variant="secondary" className="rounded-full text-[10px]">{t("website.saved")}</Badge>}
+          {hasUnsaved && !saving && <Badge variant="warning" className="rounded-full text-[11px] font-black">{t("website.unsaved")}</Badge>}
+          {!hasUnsaved && !loading && <Badge variant="secondary" className="rounded-full text-[11px]">{t("website.saved")}</Badge>}
         </div>
         <Button
           onClick={handleSaveSettings}

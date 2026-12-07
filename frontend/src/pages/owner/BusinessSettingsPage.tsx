@@ -447,7 +447,7 @@ function PublicLinkCard({ title, url, qrCode, onCopy }: { title: string; url: st
         <div className="space-y-1">
           <h3 className="text-lg font-black text-content">{title}</h3>
           <p
-            className="text-[10px] font-bold text-content-secondary tabular-nums"
+            className="text-[11px] font-bold text-content-secondary tabular-nums"
             dir="ltr"
           >
             {url}
@@ -469,7 +469,7 @@ function PublicLinkCard({ title, url, qrCode, onCopy }: { title: string; url: st
           <Button
             variant="outline"
             size="sm"
-            className="h-9 px-4 text-[10px]"
+            className="h-9 px-4 text-[11px]"
             onClick={() => {
               const a = document.createElement("a");
               a.href = qrCode;

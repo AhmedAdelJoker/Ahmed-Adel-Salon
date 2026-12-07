@@ -85,7 +85,7 @@ const SIZES: Record<
     iconWrap: "w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl",
     icon: 20,
     title: "text-xs sm:text-sm",
-    message: "text-[10px] sm:text-xs",
+    message: "text-[11px] sm:text-xs",
   },
 };
 

@@ -315,7 +315,7 @@ const CustomerArchive = () => {
         icon={Archive}
         actions={
           <>
-            <Badge className="shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-black tabular-nums">
+            <Badge className="shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-black tabular-nums">
               {customers.length} {t("custArch.statResigned")}
             </Badge>
             <Button
@@ -408,26 +408,26 @@ const CustomerArchive = () => {
           </button>
           {selectedIds.size > 0 && (
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold tabular-nums text-content-secondary">
+              <span className="text-[11px] font-bold tabular-nums text-content-secondary">
                 {t("custArch.selectedCount", { count: selectedIds.size })}
               </span>
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 rounded-lg px-2 text-[10px] text-success hover:bg-success-soft"
+                className="h-8 rounded-lg px-2 text-[11px] text-success hover:bg-success-soft"
                 onClick={() => setConfirmAction("bulk_restore")}
                 disabled={isActionLoading}
               >
-                <RotateCcw size={11} className="ms-1" /> {t("custArch.restoreButton")}
+                <RotateCcw size={13} className="ms-1" /> {t("custArch.restoreButton")}
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 rounded-lg px-2 text-[10px] text-danger hover:bg-danger-soft"
+                className="h-8 rounded-lg px-2 text-[11px] text-danger hover:bg-danger-soft"
                 onClick={() => setConfirmAction("bulk_permanent_delete")}
                 disabled={isActionLoading}
               >
-                <Trash2 size={11} className="ms-1" /> {t("custArch.deleteButton")}
+                <Trash2 size={13} className="ms-1" /> {t("custArch.deleteButton")}
               </Button>
               <Button
                 variant="ghost"
@@ -516,30 +516,30 @@ const CustomerArchive = () => {
                     >
                       {customer.first_name} {customer.last_name}
                     </h3>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-content-secondary">
-                      <Calendar size={10} />
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-content-secondary">
+                      <Calendar size={13} />
                       <span>{t("custArch.deletedAt", { date: customer.deleted_at ? formatDateTime(customer.deleted_at) : "---" })}</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-3 space-y-1.5 rounded-lg bg-sunken p-2 sm:p-2.5">
-                  <div className="flex items-center gap-2 text-[10px] font-bold text-content-secondary">
-                    <Phone size={10} className="shrink-0" />
+                  <div className="flex items-center gap-2 text-[11px] font-bold text-content-secondary">
+                    <Phone size={13} className="shrink-0" />
                     <span dir="ltr" className="truncate">
                       {customer.phone || "---"}
                     </span>
                   </div>
                   {customer.email && (
-                    <div className="flex items-center gap-2 text-[10px] font-bold text-content-secondary">
-                      <Mail size={10} className="shrink-0" />
+                    <div className="flex items-center gap-2 text-[11px] font-bold text-content-secondary">
+                      <Mail size={13} className="shrink-0" />
                       <span dir="ltr" className="truncate">
                         {customer.email}
                       </span>
                     </div>
                   )}
-                  <div className="flex items-center gap-2 text-[10px] font-bold text-content-secondary">
-                    <ShieldCheck size={10} className="shrink-0" />
+                  <div className="flex items-center gap-2 text-[11px] font-bold text-content-secondary">
+                    <ShieldCheck size={13} className="shrink-0" />
                     <span>
                       {customer.current_tier || "Bronze"} •{" "}
                       {t("custArch.loyaltyPoints", { points: customer.loyalty_points || 0 })}
@@ -551,9 +551,9 @@ const CustomerArchive = () => {
                   <Button
                     variant="outline"
                     onClick={() => openConfirm(customer, "restore")}
-                    className="h-8 flex-1 rounded-lg border-success/30 text-[10px] font-black text-success hover:bg-success-soft sm:text-xs"
+                    className="h-8 flex-1 rounded-lg border-success/30 text-[11px] font-black text-success hover:bg-success-soft sm:text-xs"
                   >
-                    <RotateCcw size={11} className="ms-1" /> {t("custArch.restoreButton")}
+                    <RotateCcw size={13} className="ms-1" /> {t("custArch.restoreButton")}
                   </Button>
                   <Button
                     variant="ghost"

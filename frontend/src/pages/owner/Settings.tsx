@@ -1300,7 +1300,7 @@ const Settings = () => {
                       className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-start text-label-sm font-semibold text-content transition-colors hover:bg-sunken"
                     >
                       <span className="min-w-0 truncate">{dest.label}</span>
-                      <span className="shrink-0 text-[10px] font-bold text-content-secondary">
+                      <span className="shrink-0 text-[11px] font-bold text-content-secondary">
                         {ot("settings.searchIn", {
                           tab: ot(SETTINGS_TABS.find((tab) => tab.id === dest.tab)?.key ?? "settings.tabShop"),
                         })}
@@ -1327,7 +1327,7 @@ const Settings = () => {
               >
                 <span
                   id={`settings-group-${group.id}`}
-                  className="hidden lg:block px-2 pt-2 pb-1 text-[10px] font-black tracking-widest uppercase text-content-tertiary"
+                  className="hidden lg:block px-2 pt-2 pb-1 text-[11px] font-bold text-content-tertiary"
                 >
                   {ot(group.labelKey)}
                 </span>
@@ -1737,7 +1737,7 @@ const Settings = () => {
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 text-label-sm font-semibold text-accent hover:underline"
                               >
-                                <MapPin size={12} /> {ot("settings.openMap")} <ExternalLink size={10} />
+                                <MapPin size={12} /> {ot("settings.openMap")} <ExternalLink size={13} />
                               </a>
                             )}
                             <div className="w-full border-t border-dashed border-line my-1" />
@@ -1795,7 +1795,7 @@ const Settings = () => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="space-y-1.5">
                             <label htmlFor="settings-salon-name" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
-                              <Store size={11} /> {ot("settings.tradeName")} <span className="text-danger">*</span>
+                              <Store size={13} /> {ot("settings.tradeName")} <span className="text-danger">*</span>
                             </label>
                             <Input
                               id="settings-salon-name"
@@ -1846,7 +1846,7 @@ const Settings = () => {
                           </div>
                           <div className="space-y-1.5">
                             <label htmlFor="settings-shop-phone" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
-                              <Phone size={11} /> {ot("settings.contactLabel")}
+                              <Phone size={13} /> {ot("settings.contactLabel")}
                             </label>
                             <Input
                               id="settings-shop-phone"
@@ -1869,7 +1869,7 @@ const Settings = () => {
                           </div>
                           <div className="space-y-1.5">
                             <label htmlFor="settings-shop-whatsapp" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
-                              <MessageCircle size={11} /> {ot("settings.whatsappLabel")}
+                              <MessageCircle size={13} /> {ot("settings.whatsappLabel")}
                             </label>
                             <Input
                               id="settings-shop-whatsapp"
@@ -1892,7 +1892,7 @@ const Settings = () => {
                           </div>
                           <div className="space-y-1.5">
                             <label htmlFor="settings-currency" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
-                              <Coins size={11} /> {ot("settings.currencyLabel")}
+                              <Coins size={13} /> {ot("settings.currencyLabel")}
                             </label>
                             <Select
                               value={shopSettings.currency || "EGP"}
@@ -1916,7 +1916,7 @@ const Settings = () => {
                           </div>
                           <div className="space-y-1.5">
                             <label htmlFor="settings-tax-rate" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
-                              <Percent size={11} /> {t("pos:settings_tax.label")}
+                              <Percent size={13} /> {t("pos:settings_tax.label")}
                             </label>
                             <div className="relative">
                               <Input
@@ -1948,7 +1948,7 @@ const Settings = () => {
                           {/* Cashier discount limit — read-only; edit in Financial rules. */}
                           <div className="space-y-1.5">
                             <span className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
-                              <Percent size={11} />
+                              <Percent size={13} />
                               {t("pos:settings_tax.cashier_discount_limit")}
                             </span>
                             <div
@@ -1985,7 +1985,7 @@ const Settings = () => {
                           {/* Monthly sales target — read-only; edit in Financial rules. */}
                           <div className="space-y-1.5">
                             <span className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
-                              <Target size={11} />
+                              <Target size={13} />
                               {t("pos:settings_tax.monthly_sales_target")}
                             </span>
                             <div
@@ -2066,7 +2066,7 @@ const Settings = () => {
                           </div>
                           <div className="md:col-span-2 space-y-1.5">
                             <label htmlFor="settings-maps-url" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
-                              <Globe size={11} /> {ot("settings.mapsLabel")}
+                              <Globe size={13} /> {ot("settings.mapsLabel")}
                             </label>
                             <div className="flex gap-2">
                               <Input
@@ -2104,7 +2104,7 @@ const Settings = () => {
                           </div>
                           <div className="md:col-span-2 space-y-1.5">
                             <label htmlFor="settings-receipt-footer" className="text-label-sm font-semibold text-content-secondary me-1 flex items-center gap-1.5">
-                              <Receipt size={11} /> {ot("settings.footerLabel")}
+                              <Receipt size={13} /> {ot("settings.footerLabel")}
                             </label>
                             <Textarea
                               id="settings-receipt-footer"

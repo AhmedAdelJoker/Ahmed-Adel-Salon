@@ -126,7 +126,7 @@ function SortableHead({
         type="button"
         onClick={() => onSort(field)}
         className={cn(
-          "group inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.16em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+          "group inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] font-black uppercase tracking-[0.16em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
           active ? "bg-accent-soft rounded-lg text-content-accent" : "text-content-tertiary hover:text-content",
           align === "center" && "mx-auto",
         )}
@@ -556,20 +556,20 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
         className="rounded-2xl border border-line bg-raised p-4 shadow-soft print:hidden sm:p-5"
       >
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-content-tertiary">
+          <h2 className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-content-tertiary">
             <CalendarDays size={14} aria-hidden="true" className="text-content-accent" />
             {t("empReports.rangeSection")}
           </h2>
           {isFetching && (
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-content-tertiary" role="status">
-              <RefreshCw size={11} aria-hidden="true" className="animate-spin" />
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-content-tertiary" role="status">
+              <RefreshCw size={13} aria-hidden="true" className="animate-spin" />
               {t("empReports.updating").replace(/^[•\s]+/, "")}
             </span>
           )}
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           <div className="space-y-1.5">
-            <span id="emp-report-period-label" className="block text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+            <span id="emp-report-period-label" className="block text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">
               {t("empReports.period")}
             </span>
             <div
@@ -607,7 +607,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
             </div>
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="emp-report-from" className="block text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+            <label htmlFor="emp-report-from" className="block text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">
               {t("empReports.fromDate")}
             </label>
             <Input
@@ -620,7 +620,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="emp-report-to" className="block text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+            <label htmlFor="emp-report-to" className="block text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">
               {t("empReports.toDate")}
             </label>
             <Input
@@ -633,7 +633,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="emp-report-search" className="block text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+            <label htmlFor="emp-report-search" className="block text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">
               {t("empReports.searchLabel")}
             </label>
             <div className="relative">
@@ -701,7 +701,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
             </h2>
             <Badge
               variant="outline"
-              className="rounded-full border-line bg-sunken px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.18em] text-content-secondary"
+              className="rounded-full border-line bg-sunken px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-content-secondary"
             >
               {t("empReports.top8")}
             </Badge>
@@ -720,7 +720,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
             </h2>
             <Badge
               variant="outline"
-              className="rounded-full border-line bg-sunken px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.18em] text-content-secondary"
+              className="rounded-full border-line bg-sunken px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.18em] text-content-secondary"
             >
               {t("empReports.top3")}
             </Badge>
@@ -748,7 +748,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
                 showSizeChanger={false}
                 locale={lang}
               />
-              <p className="mt-1 text-center text-[10px] font-bold tabular-nums text-content-tertiary">
+              <p className="mt-1 text-center text-[11px] font-bold tabular-nums text-content-tertiary">
                 {t("empReports.pageOf", { page: safePage, totalPages, count: sortedRows.length })}
               </p>
             </div>
@@ -780,7 +780,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
                     <SortableHead label={t("empReports.thServices")} field="service_count" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} align="center" />
                     <SortableHead label={t("empReports.thInvoices")} field="invoice_count" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} align="center" />
                     <SortableHead label={t("empReports.thAvgInvoice")} field="avg_ticket" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
-                    <TableHead scope="col" className="text-end text-[10px] font-black uppercase tracking-[0.16em] text-content-tertiary">{t("empReports.thTopService")}</TableHead>
+                    <TableHead scope="col" className="text-end text-[11px] font-black uppercase tracking-[0.16em] text-content-tertiary">{t("empReports.thTopService")}</TableHead>
                     <TableHead scope="col" className="w-[1%] whitespace-nowrap px-3 py-3.5 sm:px-4">
                       <span className="sr-only">{t("reportsHub.drillOpen")}</span>
                     </TableHead>
@@ -813,7 +813,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
                               <span className="truncate font-black text-content" title={row.employee_name}>{row.employee_name}</span>
                               {salesRank.get(Number(row.employee_id)) != null && (
                                 <span
-                                  className="shrink-0 rounded-full border border-line bg-sunken px-1.5 py-0.5 text-[9px] font-black tabular-nums text-content-tertiary"
+                                  className="shrink-0 rounded-full border border-line bg-sunken px-1.5 py-0.5 text-[11px] font-black tabular-nums text-content-tertiary"
                                   title={`#${salesRank.get(Number(row.employee_id))}`}
                                 >
                                   #{salesRank.get(Number(row.employee_id))}
@@ -821,7 +821,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
                               )}
                             </div>
                             {row.job_title && (
-                              <div className="truncate text-[10px] font-bold text-content-tertiary">
+                              <div className="truncate text-[11px] font-bold text-content-tertiary">
                                 {row.job_title}
                               </div>
                             )}
@@ -836,14 +836,14 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
                             style={{ width: `${shareOf(row.sales)}%` }}
                           />
                         </div>
-                        <div dir="ltr" className="mt-1 text-center text-[9px] font-bold tabular-nums text-content-tertiary">
+                        <div dir="ltr" className="mt-1 text-center text-[11px] font-bold tabular-nums text-content-tertiary">
                           {shareOf(row.sales)}%
                         </div>
                       </TableCell>
                       <TableCell className="px-4 py-3.5 text-end sm:px-5">
                         {commission === null ? <span className="text-content-secondary">—</span> : <Money value={commission} className="font-black text-warning-content" />}
                         {row.commission_rate ? (
-                          <div className="mt-0.5 text-center text-[10px] font-bold text-content-tertiary">
+                          <div className="mt-0.5 text-center text-[11px] font-bold text-content-tertiary">
                             {t("empReports.rateLabel")} <span dir="ltr" className="tabular-nums">{(row.commission_rate * 100).toFixed(0)}%</span>
                           </div>
                         ) : null}
@@ -860,7 +860,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
                       <TableCell className="px-4 py-3.5 text-end sm:px-5">
                         <Badge
                           variant="outline"
-                          className="max-w-[140px] truncate rounded-full border-line bg-sunken text-[10px] font-bold normal-case tracking-normal text-content-secondary"
+                          className="max-w-[140px] truncate rounded-full border-line bg-sunken text-[11px] font-bold normal-case tracking-normal text-content-secondary"
                           title={row.top_service_name || "—"}
                         >
                           {row.top_service_name || "—"}
@@ -871,7 +871,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
                           type="button"
                           onClick={() => openDrill(row)}
                           aria-label={`${t("reportsHub.drillOpen")}: ${row.employee_name}`}
-                          className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-raised px-3 text-[10px] font-black text-content-secondary transition-all duration-fast ease-smooth hover:border-line-accent hover:text-content-accent hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                          className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-raised px-3 text-[11px] font-black text-content-secondary transition-all duration-fast ease-smooth hover:border-line-accent hover:text-content-accent hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         >
                           <Receipt size={13} aria-hidden="true" />
                           {t("reportsHub.drillOpen")}
@@ -887,7 +887,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
                     <TableCell className="px-4 py-3.5 sm:px-5">
                       <span className="flex items-center gap-2">
                         {t("empReports.footerTotals")}
-                        <span className="rounded-full border border-line bg-raised px-2 py-0.5 text-[10px] font-black tabular-nums text-content-secondary">
+                        <span className="rounded-full border border-line bg-raised px-2 py-0.5 text-[11px] font-black tabular-nums text-content-secondary">
                           {shownCount}
                         </span>
                       </span>
@@ -947,19 +947,19 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
                               {row.employee_name}
                             </div>
                             {row.job_title && (
-                              <div className="truncate text-[10px] font-bold text-content-tertiary">
+                              <div className="truncate text-[11px] font-bold text-content-tertiary">
                                 {row.job_title}
                               </div>
                             )}
                           </div>
                         </div>
-                        <span className="shrink-0 rounded-full border border-success-line bg-success-bg px-2 py-0.5 text-[10px] font-black tabular-nums text-success-content">
+                        <span className="shrink-0 rounded-full border border-success-line bg-success-bg px-2 py-0.5 text-[11px] font-black tabular-nums text-success-content">
                           #{rank}
                         </span>
                       </div>
                       <div className="mt-3 grid grid-cols-2 gap-2">
                         <div className="rounded-xl border border-success-line bg-success-bg p-3">
-                          <div className="text-[9px] font-black uppercase tracking-[0.14em] text-success-content/80">{t("empReports.thSales")}</div>
+                          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-success-content/80">{t("empReports.thSales")}</div>
                           <div dir="ltr" className="mt-0.5 truncate text-start text-sm font-black tabular-nums text-success-content">
                             {sales === null ? "—" : formatCurrency(sales)}
                           </div>
@@ -968,22 +968,22 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
                           </div>
                         </div>
                         <div className="rounded-xl border border-warning-line bg-warning-bg p-3">
-                          <div className="text-[9px] font-black uppercase tracking-[0.14em] text-warning-content/80">{t("empReports.thCommission")}</div>
+                          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-warning-content/80">{t("empReports.thCommission")}</div>
                           <div dir="ltr" className="mt-0.5 truncate text-start text-sm font-black tabular-nums text-warning-content">
                             {commission === null ? "—" : formatCurrency(commission)}
                           </div>
                           {row.commission_rate ? (
-                            <div className="mt-0.5 text-center text-[9px] font-bold tabular-nums text-warning-content/70">
+                            <div className="mt-0.5 text-center text-[11px] font-bold tabular-nums text-warning-content/70">
                               <span dir="ltr">{(row.commission_rate * 100).toFixed(0)}%</span> {t("empReports.rateLabel")}
                             </div>
                           ) : null}
                         </div>
                         <div className="rounded-xl border border-line bg-sunken p-3 text-center">
-                          <div className="text-[9px] font-black uppercase tracking-[0.14em] text-content-tertiary">{t("empReports.thServices")}</div>
+                          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">{t("empReports.thServices")}</div>
                           <div className="mt-0.5 font-black tabular-nums text-content">{formatNumber(row.service_count)}</div>
                         </div>
                         <div className="rounded-xl border border-line bg-sunken p-3 text-center">
-                          <div className="text-[9px] font-black uppercase tracking-[0.14em] text-content-tertiary">{t("empReports.thInvoices")}</div>
+                          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">{t("empReports.thInvoices")}</div>
                           <div className="mt-0.5 font-black tabular-nums text-content">{formatNumber(row.invoice_count)}</div>
                         </div>
                       </div>
@@ -993,10 +993,10 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
                           {avgTicket === null ? "—" : formatCurrency(avgTicket)}
                         </span>
                       </div>
-                      <div className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-inset px-3 py-2 text-[10px] font-black text-content-secondary transition-colors duration-fast group-hover:border-line-accent group-hover:text-content-accent">
+                      <div className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-inset px-3 py-2 text-[11px] font-black text-content-secondary transition-colors duration-fast group-hover:border-line-accent group-hover:text-content-accent">
                         <Receipt size={12} aria-hidden="true" />
                         {t("reportsHub.drillOpen")}
-                        <ForwardIcon size={11} aria-hidden="true" />
+                        <ForwardIcon size={13} aria-hidden="true" />
                       </div>
                     </motion.div>
                   );
@@ -1010,7 +1010,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
       {/* Quick links — compact, equal-height link tiles */}
       <PremiumCard className="p-4 print:hidden sm:p-5" hoverable={false}>
         <nav aria-label={t("empReports.quickLinks")}>
-          <p className="mb-3 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.18em] text-content-tertiary">
+          <p className="mb-3 flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-content-tertiary">
             <Link2 size={12} aria-hidden="true" className="text-content-accent" />
             {t("empReports.quickLinks")}
           </p>
@@ -1036,7 +1036,7 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
                   <span className="block truncate text-xs font-black tracking-tight text-content transition-colors duration-fast group-hover:text-content-accent">
                     {t(l.labelKey)}
                   </span>
-                  <span className="mt-0.5 block truncate text-[10px] font-bold text-content-tertiary">
+                  <span className="mt-0.5 block truncate text-[11px] font-bold text-content-tertiary">
                     {t(l.descKey)}
                   </span>
                 </span>

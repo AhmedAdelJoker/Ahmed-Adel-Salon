@@ -463,7 +463,7 @@ export default function Payroll() {
               <Users size={16} aria-hidden />
             </span>
             <span className="min-w-0">
-              <span className="block text-[10px] font-black uppercase tracking-[0.16em] text-content-accent">{t("payroll.filterEmployeeTitle")}</span>
+              <span className="block text-[11px] font-black uppercase tracking-[0.16em] text-content-accent">{t("payroll.filterEmployeeTitle")}</span>
               <span className="mt-0.5 block truncate text-sm font-black text-content">
                 {employeeNameFilter || t("payroll.employeeWithId", { id: employeeIdFilter })}
               </span>
@@ -532,7 +532,7 @@ export default function Payroll() {
             sizePosition="left"
             locale={lang}
           />
-          <p className="mt-2 text-center text-[10px] font-bold tabular-nums text-content-tertiary">
+          <p className="mt-2 text-center text-[11px] font-bold tabular-nums text-content-tertiary">
             {t("payroll.pageTotal", { page, total: totalCount })}
           </p>
         </PremiumCard>
@@ -545,7 +545,7 @@ export default function Payroll() {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-inset text-content-accent">
               <Wallet size={13} aria-hidden />
             </span>
-            <h2 className="text-[10px] font-black uppercase tracking-[0.16em] text-content-tertiary">
+            <h2 className="text-[11px] font-black uppercase tracking-[0.16em] text-content-tertiary">
               {t("payroll.linkTitle")}
             </h2>
           </div>
@@ -566,11 +566,11 @@ export default function Payroll() {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5 text-[11px] font-black text-content">
                     <span className="truncate">{link.label}</span>
-                    <span className="shrink-0 rounded-full border border-line bg-raised px-1.5 py-px tabular-nums text-[9px] font-black text-content-secondary">
+                    <span className="shrink-0 rounded-full border border-line bg-raised px-1.5 py-px tabular-nums text-[11px] font-black text-content-secondary">
                       {link.badge}
                     </span>
                   </span>
-                  <span className="mt-0.5 block truncate text-[10px] font-bold text-content-tertiary">{link.desc}</span>
+                  <span className="mt-0.5 block truncate text-[11px] font-bold text-content-tertiary">{link.desc}</span>
                 </span>
                 <ChevronRight
                   size={14}
@@ -613,7 +613,7 @@ export default function Payroll() {
           >
             {label}
             {id === "advances" && advances.length > 0 ? (
-              <span className="ms-1.5 rounded-full bg-danger-bg px-1.5 py-px text-[9px] font-black tabular-nums text-danger-content">
+              <span className="ms-1.5 rounded-full bg-danger-bg px-1.5 py-px text-[11px] font-black tabular-nums text-danger-content">
                 {advances.length}
               </span>
             ) : null}
@@ -662,7 +662,7 @@ export default function Payroll() {
               <div className="min-w-0">
                 <h2 className="flex flex-wrap items-center gap-2 font-display text-base font-black text-content">
                   {t("payroll.advancesTitle")}
-                  <Badge className="rounded-full border-none bg-danger px-2.5 tabular-nums text-[10px] font-black text-white dark:text-zinc-950">
+                  <Badge className="rounded-full border-none bg-danger px-2.5 tabular-nums text-[11px] font-black text-white dark:text-zinc-950">
                     {advances.length}
                   </Badge>
                 </h2>
@@ -677,7 +677,7 @@ export default function Payroll() {
                 </span>
               ) : null}
               {agingSummary ? (
-                <span className="hidden rounded-xl border border-line bg-sunken px-3 py-1.5 text-[10px] font-black tabular-nums text-content-secondary sm:inline-flex">
+                <span className="hidden rounded-xl border border-line bg-sunken px-3 py-1.5 text-[11px] font-black tabular-nums text-content-secondary sm:inline-flex">
                   {agingSummary}
                 </span>
               ) : null}
@@ -697,22 +697,22 @@ export default function Payroll() {
             <table className="w-full min-w-[720px] text-start">
               <thead>
                 <tr className="border-b border-line bg-sunken/60">
-                  <th scope="col" className="px-4 py-3 text-start text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
+                  <th scope="col" className="px-4 py-3 text-start text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
                     {t("payroll.tblEmployee")}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-end text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
+                  <th scope="col" className="px-4 py-3 text-end text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
                     {t("payroll.tblAmount")}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-start text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
+                  <th scope="col" className="px-4 py-3 text-start text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
                     {t("payroll.tblDate")}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-start text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
+                  <th scope="col" className="px-4 py-3 text-start text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
                     {t("payroll.advanceAgeHeader")}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-start text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
+                  <th scope="col" className="px-4 py-3 text-start text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary sm:px-5">
                     {t("payroll.tblNote")}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-center text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary print:hidden sm:px-5">
+                  <th scope="col" className="px-4 py-3 text-center text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary print:hidden sm:px-5">
                     {t("payroll.tblDelete")}
                   </th>
                 </tr>
@@ -751,7 +751,7 @@ export default function Payroll() {
                               <div className="truncate text-sm font-black text-content">
                                 {String(advance.employee_name || t("payroll.employeeWithId", { id: String(advance.employee_id) }))}
                               </div>
-                              <div className="text-[10px] font-bold text-content-tertiary">{t("payroll.pendingBadge")}</div>
+                              <div className="text-[11px] font-bold text-content-tertiary">{t("payroll.pendingBadge")}</div>
                             </div>
                           </div>
                         </td>
@@ -766,7 +766,7 @@ export default function Payroll() {
                         <td className="px-4 py-3.5 sm:px-5">
                           <span
                             className={cn(
-                              "inline-flex items-center rounded-full border px-2.5 py-1 text-[9px] font-black tabular-nums",
+                              "inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-black tabular-nums",
                               critical
                                 ? "border-danger-line bg-danger-bg text-danger-content"
                                 : warning

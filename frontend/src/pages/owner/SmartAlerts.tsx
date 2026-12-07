@@ -176,7 +176,7 @@ const SmartAlerts = () => {
           <Button
             variant="outline"
             onClick={() => setShowCriticalOnly((value) => !value)}
-            className="h-11 flex-1 rounded-xl border-line px-6 text-[10px] font-black md:flex-none"
+            className="h-11 flex-1 rounded-xl border-line px-6 text-[11px] font-black md:flex-none"
           >
             <Filter className="me-2" size={14} />
             {showCriticalOnly ? t("smartAlerts.allAlerts") : t("smartAlerts.criticalOnly")}
@@ -185,7 +185,7 @@ const SmartAlerts = () => {
             variant="outline"
             onClick={loadAlerts}
             disabled={loading}
-            className="h-11 flex-1 rounded-xl border-line px-6 text-[10px] font-black md:flex-none"
+            className="h-11 flex-1 rounded-xl border-line px-6 text-[11px] font-black md:flex-none"
           >
             {loading ? (
               <Loader2 className="me-2 animate-spin" size={14} />
@@ -268,7 +268,7 @@ const SmartAlerts = () => {
                         {alert.title}
                       </h3>
                       <Badge
-                        className={`rounded-lg border px-3 py-0.5 text-[9px] font-black ${config.className}`}
+                        className={`rounded-lg border px-3 py-0.5 text-[11px] font-black ${config.className}`}
                       >
                         {t(config.key)}
                       </Badge>
@@ -278,7 +278,7 @@ const SmartAlerts = () => {
                         {alert.message}
                       </p>
                     )}
-                    <div className="flex items-center gap-2 pt-2 text-[9px] font-black text-content-secondary">
+                    <div className="flex items-center gap-2 pt-2 text-[11px] font-black text-content-secondary">
                       <Clock className="h-3.5 w-3.5 text-accent" />
                       {formatWhen(alert.occurred_at, t, locale)}
                     </div>
@@ -290,7 +290,7 @@ const SmartAlerts = () => {
                     variant="ghost"
                     disabled={busyKey === alert.key}
                     onClick={() => snoozeAlert(alert)}
-                    className="h-11 flex-1 rounded-xl px-4 text-[10px] font-black text-content-secondary hover:bg-sunken lg:flex-none"
+                    className="h-11 flex-1 rounded-xl px-4 text-[11px] font-black text-content-secondary hover:bg-sunken lg:flex-none"
                   >
                     <Clock className="me-1.5" size={14} />
                     {busyKey === alert.key ? "…" : t("smartAlerts.snoozeDay")}
@@ -300,7 +300,7 @@ const SmartAlerts = () => {
                       variant="ghost"
                       disabled={busyKey === alert.key}
                       onClick={() => dismissNotification(alert)}
-                      className="h-11 flex-1 rounded-xl px-6 text-[10px] font-black text-content-secondary hover:bg-sunken lg:flex-none"
+                      className="h-11 flex-1 rounded-xl px-6 text-[11px] font-black text-content-secondary hover:bg-sunken lg:flex-none"
                     >
                       {busyKey === alert.key ? "…" : t("smartAlerts.markRead")}
                     </Button>
@@ -308,7 +308,7 @@ const SmartAlerts = () => {
                   <Button
                     variant="primary"
                     onClick={() => navigate(alert.destination)}
-                    className="h-11 flex-[2] rounded-xl px-8 text-[10px] font-black shadow-soft transition-all hover:-translate-y-0.5 lg:flex-none"
+                    className="h-11 flex-[2] rounded-xl px-8 text-[11px] font-black shadow-soft transition-all hover:-translate-y-0.5 lg:flex-none"
                   >
                     {t("smartAlerts.takeAction")}
                     <ChevronRight className="me-2 rotate-180" size={14} />
@@ -336,7 +336,7 @@ const SmartAlerts = () => {
       </div>
 
       <Card className="group relative overflow-hidden rounded-[26px] border border-line bg-accent p-8 shadow-premium sm:p-12">
-        <div className="absolute left-0 top-0 -ml-48 -mt-48 h-96 w-96 rounded-full bg-white/5 blur-3xl transition-transform duration-1000 group-hover:scale-110" />
+        <div className="absolute start-0 top-0 -ms-48 -mt-48 h-96 w-96 rounded-full bg-white/5 blur-3xl transition-transform duration-1000 group-hover:scale-110" />
         <div className="relative z-10 flex flex-col items-center justify-between gap-10 xl:flex-row">
           <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:items-start sm:text-right sm:gap-8">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/10 shadow-soft transition-transform group-hover:rotate-6">
@@ -380,7 +380,7 @@ function StatusCard({ icon: Icon, label, value, tone }: any) {
         <Icon className="h-6 w-6" />
       </div>
       <div>
-        <div className="text-[9px] font-black text-content-secondary">
+        <div className="text-[11px] font-black text-content-secondary">
           {label}
         </div>
         <div className="text-sm font-black">{value}</div>

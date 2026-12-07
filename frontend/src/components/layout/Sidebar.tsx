@@ -37,7 +37,7 @@ function SidebarLink({ item, active, collapsed, onNavigate }) {
       {active && (
         <motion.div
           layoutId="sidebar-active-indicator"
-          className="absolute right-0 top-1/4 h-1/2 w-[3px] rounded-l-full bg-accent"
+          className="absolute start-0 top-1/4 h-1/2 w-[3px] rounded-full bg-accent"
           initial={false}
           transition={{ type: "spring", stiffness: 300, damping: 30 }}
         />

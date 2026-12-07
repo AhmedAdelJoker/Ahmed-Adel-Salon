@@ -270,7 +270,7 @@ const ExpensesPage = () => {
             >
               <ClipboardCheck size={15} /> {t("expenses.approvalsTab")}
               {editRequests.length > 0 && (
-                <Badge className="rounded-full bg-warning-soft px-2 text-[10px] font-black text-warning-content">
+                <Badge className="rounded-full bg-warning-soft px-2 text-[11px] font-black text-warning-content">
                   {formatNumber(editRequests.length)}
                 </Badge>
               )}
@@ -501,7 +501,7 @@ const ExpensesPage = () => {
                       showSizeChanger={false}
                       locale={paginationLocale}
                     />
-                    <p className="mt-1 text-center text-[10px] font-bold tabular-nums text-content-tertiary">
+                    <p className="mt-1 text-center text-[11px] font-bold tabular-nums text-content-tertiary">
                       {t("expenses.pageOf", {
                         page: currentPage,
                         total: totalPages,
@@ -627,14 +627,14 @@ const ExpensesPage = () => {
             />
             {isEditing && (
               <div className="space-y-2 rounded-2xl border border-accent/25 bg-accent/5 p-4">
-                <p className="flex items-center gap-2 text-[10px] font-black text-content-accent">
+                <p className="flex items-center gap-2 text-[11px] font-black text-content-accent">
                   <FileText size={12} /> {t("expenses.editRequestedBy")}:{" "}
                   <span className="text-content">
                     {user?.full_name || user?.username || "—"}
                   </span>
                 </p>
                 <label
-                  className="block text-[10px] font-black text-content-tertiary"
+                  className="block text-[11px] font-black text-content-tertiary"
                   htmlFor="expense-edit-reason"
                 >
                   {t("expenses.editReasonLabel")}
@@ -650,11 +650,11 @@ const ExpensesPage = () => {
                   className="w-full resize-none rounded-xl border border-line bg-raised px-3 py-2 text-sm font-bold text-content outline-none focus:border-accent data-[invalid]:border-danger/60"
                 />
                 {formErrors?.editReason ? (
-                  <p id="expense-edit-reason-error" role="alert" className="text-[10px] font-bold text-danger">
+                  <p id="expense-edit-reason-error" role="alert" className="text-[11px] font-bold text-danger">
                     {formErrors.editReason}
                   </p>
                 ) : null}
-                <p className="text-[10px] font-bold leading-relaxed text-content-tertiary">
+                <p className="text-[11px] font-bold leading-relaxed text-content-tertiary">
                   {isOwner ? t("expenses.ownerDirectEditNote") : t("expenses.editRequestNote")}
                 </p>
               </div>

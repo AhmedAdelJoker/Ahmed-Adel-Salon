@@ -122,7 +122,7 @@ export default function ShortcutsHelp() {
                     className="flex items-center justify-between gap-4 px-3 py-2"
                   >
                     <span className="text-xs font-bold text-content">{label}</span>
-                    <kbd className="shrink-0 rounded-md border border-line/60 bg-sunken px-2 py-0.5 text-[10px] font-black tabular-nums text-content-secondary">
+                    <kbd className="shrink-0 rounded-md border border-line/60 bg-sunken px-2 py-0.5 text-[11px] font-black tabular-nums text-content-secondary">
                       {keys}
                     </kbd>
                   </div>

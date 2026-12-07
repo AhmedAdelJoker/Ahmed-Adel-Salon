@@ -468,11 +468,11 @@ export default function Cashbox() {
           {period === "custom" && (
             <div className="flex gap-2">
               <div className="min-w-0 flex-1">
-                <Label htmlFor="cashbox-from-date" className="mb-1 block text-[10px] font-black text-content-tertiary">{t("cashbox.fromDate")}</Label>
+                <Label htmlFor="cashbox-from-date" className="mb-1 block text-[11px] font-black text-content-tertiary">{t("cashbox.fromDate")}</Label>
                 <Input id="cashbox-from-date" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className="h-11 rounded-xl text-xs" />
               </div>
               <div className="min-w-0 flex-1">
-                <Label htmlFor="cashbox-to-date" className="mb-1 block text-[10px] font-black text-content-tertiary">{t("cashbox.toDate")}</Label>
+                <Label htmlFor="cashbox-to-date" className="mb-1 block text-[11px] font-black text-content-tertiary">{t("cashbox.toDate")}</Label>
                 <Input id="cashbox-to-date" type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} className="h-11 rounded-xl text-xs" />
               </div>
             </div>
@@ -784,7 +784,7 @@ export default function Cashbox() {
                         <div className="break-all font-mono text-sm font-bold tabular-nums text-content" dir="ltr">{viewTx.transaction_no || `#${viewTx.id}`}</div>
                         <div className="truncate text-xs font-bold text-content-secondary">{txTypeLabel}</div>
                       </div>
-                      <Badge variant={isIn ? "success" : "danger"} className="shrink-0 rounded-full px-3 py-1 text-[10px] font-black uppercase">
+                      <Badge variant={isIn ? "success" : "danger"} className="shrink-0 rounded-full px-3 py-1 text-[11px] font-black uppercase">
                         {isIn ? t("cashbox.tabIn") : t("cashbox.tabOut")}
                       </Badge>
                     </div>
@@ -799,17 +799,17 @@ export default function Cashbox() {
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="break-words text-sm font-black text-content">{creator.name} <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-black", roleMeta.bg)}>{creator.role}</span></div>
-                        <div className="flex items-center gap-1 text-xs font-bold text-content-secondary"><Clock size={10} aria-hidden /> <span dir="ltr">{formatDateTimeLocal(viewTx.created_at ?? viewTx.transaction_date)}</span></div>
+                        <div className="break-words text-sm font-black text-content">{creator.name} <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-black", roleMeta.bg)}>{creator.role}</span></div>
+                        <div className="flex items-center gap-1 text-xs font-bold text-content-secondary"><Clock size={13} aria-hidden /> <span dir="ltr">{formatDateTimeLocal(viewTx.created_at ?? viewTx.transaction_date)}</span></div>
                       </div>
                     </div>
                     <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
                       <div className="rounded-xl border border-line bg-sunken/40 p-3">
-                        <div className="text-[10px] font-bold text-content-tertiary">{t("cashbox.amount")}</div>
+                        <div className="text-[11px] font-bold text-content-tertiary">{t("cashbox.amount")}</div>
                         <div className={cn("cb-money mt-1 font-mono text-lg font-bold tabular-nums", isIn ? "text-success-content" : "text-danger-content")} dir="ltr">{isIn ? "+" : "-"}{formatCurrency(viewTx.amount)}</div>
                       </div>
                       <div className="rounded-xl border border-line bg-sunken/40 p-3">
-                        <div className="text-[10px] font-bold text-content-tertiary">{t("cashbox.balanceAfter")}</div>
+                        <div className="text-[11px] font-bold text-content-tertiary">{t("cashbox.balanceAfter")}</div>
                         <div className="cb-money mt-1 font-mono text-lg font-bold tabular-nums text-content" dir="ltr">{viewTx.balance_after != null ? formatCurrency(viewTx.balance_after) : "—"}</div>
                       </div>
                     </div>
@@ -831,7 +831,7 @@ export default function Cashbox() {
                       </Button>
                     ) : null}
                     <div className="rounded-xl border border-line bg-sunken/40 p-3">
-                      <div className="mb-1 flex items-center gap-1 text-[10px] font-bold text-content-tertiary"><FileText size={10} aria-hidden /> {t("cashbox.notes")}</div>
+                      <div className="mb-1 flex items-center gap-1 text-[11px] font-bold text-content-tertiary"><FileText size={13} aria-hidden /> {t("cashbox.notes")}</div>
                       <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-content">{cleanNotes || "—"}</p>
                     </div>
                     {recipient && <div className="rounded-xl border border-line bg-sunken/40 p-3 text-xs"><span className="font-bold">{t("cashbox.recipient")}: </span>{recipient}</div>}

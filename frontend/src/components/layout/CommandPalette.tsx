@@ -205,7 +205,7 @@ export default function CommandPalette() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
-            <span className="rounded border border-line bg-sunken px-1.5 py-0.5 text-[10px] font-bold text-content-secondary">
+            <span className="rounded border border-line bg-sunken px-1.5 py-0.5 text-[11px] font-bold text-content-secondary">
               ESC
             </span>
           </div>
@@ -213,7 +213,7 @@ export default function CommandPalette() {
           <div className="max-h-96 overflow-y-auto p-2">
             {quickActions.length > 0 && (
               <section className="mb-2">
-                <div className="mb-1 px-3 text-[10px] font-bold text-content-secondary/60">
+                <div className="mb-1 px-3 text-[11px] font-bold text-content-secondary/60">
                   {t("ui.actionsTitle")}
                 </div>
                 <div className="space-y-0.5">
@@ -250,7 +250,7 @@ export default function CommandPalette() {
             )}
             {entityResults.length > 0 && (
               <section className="mb-2">
-                <div className="mb-1 px-3 text-[10px] font-bold text-content-secondary/60">
+                <div className="mb-1 px-3 text-[11px] font-bold text-content-secondary/60">
                   {t("ui.resultsTitle")}
                 </div>
                 <div className="space-y-0.5">
@@ -271,7 +271,7 @@ export default function CommandPalette() {
                           </div>
                         )}
                       </div>
-                      <span className="shrink-0 rounded-md bg-sunken px-1.5 py-0.5 text-[9px] font-black text-content-secondary">
+                      <span className="shrink-0 rounded-md bg-sunken px-1.5 py-0.5 text-[11px] font-black text-content-secondary">
                         {entityTypeLabel(String(item.type ?? ""))}
                       </span>
                     </button>
@@ -282,7 +282,7 @@ export default function CommandPalette() {
             {filteredLinks.length ? (
               groupedLinks.map((group) => (
                 <section key={group.category} className="mb-2 last:mb-0">
-                  <div className="mb-1 px-3 text-[10px] font-bold text-content-secondary/60">
+                  <div className="mb-1 px-3 text-[11px] font-bold text-content-secondary/60">
                     {group.label}
                   </div>
                   <div className="space-y-0.5">
