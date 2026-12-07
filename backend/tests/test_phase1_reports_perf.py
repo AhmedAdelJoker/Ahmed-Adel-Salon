@@ -868,8 +868,8 @@ def test_service_charge_applied_and_taxable_flag(client, db_session):
 def test_report_indexes_declared_on_models():
     expected = {
         "invoices": {
-            "ix_invoices_draft_closed_created",
-            "ix_invoices_barber_draft_closed_created",
+            "ix_invoices_draft_voided_created",
+            "ix_invoices_barber_draft_voided_created",
         },
         "expenses": {"ix_expenses_status_business_date"},
         "cash_transactions": {"ix_cash_transactions_voided_date"},

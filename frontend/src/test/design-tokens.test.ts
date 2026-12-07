@@ -92,6 +92,7 @@ const LITERAL_COLOR_ALLOWLIST = new Set([
   "features/attendance/utils/attendance.ts", // standalone print document outside the app CSS scope
   "features/attendance/components/ArchiveView.tsx", // standalone print document outside the app CSS scope
   "features/inventory-archive/print.ts", // standalone print document outside the app CSS scope
+  "features/pos/shiftReport.ts", // standalone print document outside the app CSS scope
   "features/attendance/components/MonthlyRegister.tsx", // standalone print document outside the app CSS scope
   "features/operational-reports/print.ts", // standalone print document outside the app CSS scope
   "features/financial-reports/print.ts", // standalone print document outside the app CSS scope
