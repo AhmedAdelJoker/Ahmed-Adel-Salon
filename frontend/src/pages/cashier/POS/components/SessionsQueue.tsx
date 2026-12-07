@@ -16,7 +16,7 @@ import { useIntlLocale } from "@/hooks/useAppLocale";
 import { motion } from "framer-motion";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Badge } from "@/components/ui/badge";
-import { AnimatePresence } from "framer-motion";
+
 
 const ESTIMATED_ITEM_HEIGHT = 152; // First guess; each card is measured after it renders.
 
@@ -96,15 +96,8 @@ const SessionsQueue = () => {
       </div>
 
       <div className="min-h-0 flex-1 overflow-hidden">
-        <AnimatePresence>
-          {readyAppointments.length === 0 ? (
-            <motion.div
-              key="empty"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.97 }}
-              className="flex h-full flex-col items-center justify-center px-3 text-center opacity-60"
-            >
+        {readyAppointments.length === 0 ? (
+          <div className="animate-in fade-in flex h-full flex-col items-center justify-center px-3 text-center opacity-60 duration-200">
               <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-sunken">
                 <ShoppingBag
                   size={24}
@@ -118,14 +111,13 @@ const SessionsQueue = () => {
               <p className="mt-1 max-w-[14rem] text-label-sm font-bold leading-relaxed text-content-secondary/80">
                 {t("sessions.empty_hint")}
               </p>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="sessions"
-              ref={parentRef}
-              className="h-full overflow-y-auto no-scrollbar touch-action-pan-y"
-              style={{ contain: "layout paint" }}
-            >
+          </div>
+        ) : (
+          <div
+            ref={parentRef}
+            className="animate-in fade-in h-full overflow-y-auto no-scrollbar duration-200 touch-action-pan-y"
+            style={{ contain: "layout paint" }}
+          >
               <div
                 style={{
                   height: `${virtualizer.getTotalSize()}px`,
@@ -175,9 +167,8 @@ const SessionsQueue = () => {
                   </div>
                 ))}
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+          </div>
+        )}
       </div>
     </div>
   );
