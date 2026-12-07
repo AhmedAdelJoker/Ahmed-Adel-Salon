@@ -21,18 +21,21 @@ import {
 } from "@/components/ui/select";
 import { ContentPanel } from "@/components/shared/PremiumUI";
 import { formatCurrency } from "@/lib/core/utils";
+import { getIntlLocale } from "@/lib/format/locale";
 import type { WeeklyRow } from "@/features/reports-dashboard/constants";
 
 export interface RevenueChartProps {
   chartRows: WeeklyRow[];
   chartType: string;
   onChartTypeChange: (value: string) => void;
-  period: string;
-  onPeriodChange: (value: string) => void;
 }
 
-export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, onPeriodChange }: RevenueChartProps) {
-  const { t } = useTranslation("owner");
+// `chartRows` is the backend's last-7-days series (`weekly_data`); it does
+// not follow the KPI period selector, and the subtitle says so. The
+// component used to accept `period`/`onPeriodChange` and ignore both,
+// which made the chart look period-scoped when it was not.
+export function RevenueChart({ chartRows, chartType, onChartTypeChange }: RevenueChartProps) {
+  const { t, i18n } = useTranslation("owner");
   const revenueLabel = t("revenueChart.revenue");
   const appointmentsLabel = t("revenueChart.appointments");
   return (
@@ -94,7 +97,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
                 axisLine={false}
                 tickLine={false}
                 tick={{ fill: "var(--text-content-secondary)", fontSize: 12, fontWeight: 600 }}
-                tickFormatter={(value) => new Intl.NumberFormat("en-US", {
+                tickFormatter={(value) => new Intl.NumberFormat(getIntlLocale(i18n.language), {
                   notation: "compact",
                   maximumFractionDigits: 0,
                 }).format(Number(value) || 0)}
@@ -150,7 +153,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
                 axisLine={false}
                 tickLine={false}
                 tick={{ fill: "var(--text-content-secondary)", fontSize: 12, fontWeight: 600 }}
-                tickFormatter={(value) => new Intl.NumberFormat("en-US", {
+                tickFormatter={(value) => new Intl.NumberFormat(getIntlLocale(i18n.language), {
                   notation: "compact",
                   maximumFractionDigits: 0,
                 }).format(Number(value) || 0)}

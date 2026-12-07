@@ -1,11 +1,13 @@
-import { AlertTriangle, Boxes, RefreshCw, Wallet, Zap } from "lucide-react";
+import { Boxes, RefreshCw, Wallet, Zap } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
-import { formatCurrency, cn } from "@/lib/core/utils";
+import { useTranslation } from "react-i18next";
+import { useAppLocale } from "@/hooks/useAppLocale";
 import {
-  PageHeader,
-  PremiumCard,
-  ContentPanel,
-} from "@/components/shared/PremiumUI";
+  DashboardErrorBanner,
+  DashboardSection,
+} from "@/components/shared/DashboardKit";
+import { formatCurrency, cn } from "@/lib/core/utils";
+import { PageHeader, PremiumCard } from "@/components/shared/PremiumUI";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -18,6 +20,8 @@ import {
 } from "@/features/cashier-dashboard";
 
 export default function CashierDashboard() {
+  const { t } = useTranslation("dashboards");
+  const { locale } = useAppLocale();
   const {
     user,
     summary,
@@ -49,8 +53,8 @@ export default function CashierDashboard() {
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-accent">
           <Zap className="h-10 w-10 animate-pulse" />
-          <p className="text-[10px] font-black text-content-secondary">
-            جاري تحضير مصفوفة الكاشير...
+          <p className="text-[11px] font-black text-content-secondary">
+            {t("cashier.loadingPrepare")}
           </p>
         </div>
       </div>
@@ -60,9 +64,16 @@ export default function CashierDashboard() {
   return (
     <div className="erp-page space-y-8 pb-12">
       <PageHeader className={undefined}
-        title={`أهلاً بك، ${user?.full_name || "زميلنا"}`}
-        subtitle={`آخر تحديث: ${lastRefresh.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}`}
-        badge="لوحة الكاشير"
+        title={t("cashier.welcome", {
+          name: user?.full_name || t("cashier.welcomeFallback"),
+        })}
+        subtitle={t("cashier.lastUpdate", {
+          time: lastRefresh.toLocaleTimeString(locale, {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        })}
+        badge={t("cashier.badge")}
         icon={Zap}
         actions={
           <div className="flex items-center gap-3">
@@ -72,7 +83,8 @@ export default function CashierDashboard() {
               onClick={() => loadData(true)}
               disabled={refreshing}
               className="h-9 w-9 rounded-xl"
-              title="تحديث البيانات"
+              title={t("shared.refreshData")}
+              aria-label={t("shared.refreshData")}
             >
               <RefreshCw
                 size={16}
@@ -81,7 +93,7 @@ export default function CashierDashboard() {
             </Button>
             <Badge
               variant={summary?.has_open_shift ? "success" : "warning"}
-              className="h-10 px-4 rounded-xl font-black text-[10px]"
+              className="h-10 px-4 rounded-xl font-black text-[11px]"
             >
               <div
                 className={cn(
@@ -91,14 +103,16 @@ export default function CashierDashboard() {
                     : "bg-white",
                 )}
               />
-              {summary?.has_open_shift ? "الوردية نشطة" : "الوردية مغلقة"}
+              {summary?.has_open_shift
+                ? t("cashier.shiftActive")
+                : t("cashier.shiftClosed")}
             </Badge>
             {!summary?.has_open_shift && (
               <Button
                 onClick={() => navigate("/pos")}
                 className="h-10 rounded-xl px-6 premium-button"
               >
-                بدء وردية العمل
+                {t("cashier.startShift")}
               </Button>
             )}
           </div>
@@ -106,21 +120,11 @@ export default function CashierDashboard() {
       />
 
       {error && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-danger"
-        >
-          <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
-          <p className="min-w-[200px] flex-1 text-xs font-bold">{error}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void loadData(true)}
-            className="shrink-0"
-          >
-            إعادة المحاولة
-          </Button>
-        </div>
+        <DashboardErrorBanner
+          message={t("cashier.loadFailed")}
+          retryLabel={t("shared.retry")}
+          onRetry={() => void loadData(true)}
+        />
       )}
 
       <DashboardStats summary={summary} />
@@ -153,10 +157,10 @@ export default function CashierDashboard() {
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs font-black text-content">
-                      {action.title}
+                      {t(action.titleKey)}
                     </p>
-                    <p className="text-[9px] font-bold text-content-secondary uppercase">
-                      {action.desc}
+                    <p className="text-[11px] font-bold text-content-secondary">
+                      {t(action.descKey)}
                     </p>
                   </div>
                 </PremiumCard>
@@ -177,47 +181,42 @@ export default function CashierDashboard() {
 
         <div className="space-y-6">
           <PremiumCard
-            className="bg-gradient-to-br from-accent to-accent-strong text-white border-none shadow-xl relative overflow-hidden group"
+            className="border-line bg-raised"
             hoverable={false}
           >
-            <div className="absolute -right-8 -top-8 h-32 w-32 bg-white/10 rounded-full blur-2xl transition-all group-hover:scale-150" />
-            <div className="absolute -left-8 -bottom-8 h-24 w-24 bg-white/5 rounded-full blur-xl" />
-            <div className="relative z-10 space-y-5">
+            <div className="space-y-5">
               <div className="flex items-center justify-between">
-                <div className="h-10 w-10 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-md">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
                   <Wallet size={20} />
                 </div>
-                <Badge
-                  variant="outline"
-                  className="text-white border-white/30 text-[9px] font-black"
-                >
-                  تحصيل اليوم
+                <Badge variant="outline" className="text-[11px] font-black">
+                  {t("cashier.todayCollection")}
                 </Badge>
               </div>
               <div>
-                <p className="text-[10px] font-bold text-white/70">
-                  إجمالي النقدية والشبكة
+                <p className="text-[11px] font-bold text-content-secondary">
+                  {t("cashier.totalCashCard")}
                 </p>
-                <h2 className="text-3xl font-black mt-1 tracking-tight">
+                <h2 className="mt-1 text-3xl font-black tracking-tight tabular-nums text-content">
                   {formatCurrency(summary?.today_sales || 0)}
                 </h2>
               </div>
-              <div className="grid grid-cols-3 gap-1 border-t border-white/10 pt-4 sm:gap-2">
+              <div className="grid grid-cols-3 gap-1 border-t border-line pt-4 sm:gap-2">
                 <div className="min-w-0 text-center">
-                  <p className="truncate text-[9px] font-bold opacity-70">الفواتير</p>
-                  <p className="truncate text-sm font-black tabular-nums">
+                  <p className="truncate text-[11px] font-bold text-content-secondary">{t("cashier.invoices")}</p>
+                  <p className="truncate text-sm font-black tabular-nums text-content">
                     {summary?.invoices_count || 0}
                   </p>
                 </div>
                 <div className="min-w-0 text-center">
-                  <p className="truncate text-[9px] font-bold opacity-70">العملاء</p>
-                  <p className="truncate text-sm font-black tabular-nums">
+                  <p className="truncate text-[11px] font-bold text-content-secondary">{t("cashier.customers")}</p>
+                  <p className="truncate text-sm font-black tabular-nums text-content">
                     {summary?.customers_count || 0}
                   </p>
                 </div>
                 <div className="min-w-0 text-center">
-                  <p className="truncate text-[9px] font-bold opacity-70">الوردية</p>
-                  <p className="truncate text-sm font-black tabular-nums">
+                  <p className="truncate text-[11px] font-bold text-content-secondary">{t("cashier.shift")}</p>
+                  <p className="truncate text-sm font-black tabular-nums text-content">
                     #{summary?.current_shift_id || "---"}
                   </p>
                 </div>
@@ -225,31 +224,30 @@ export default function CashierDashboard() {
             </div>
           </PremiumCard>
 
-          <ContentPanel title="تنبيهات المخزون" subtitle={undefined} actions={undefined} className={undefined}>
+          <DashboardSection title={t("cashier.lowStockTitle")} icon={Boxes}>
             {summary?.low_stock_count > 0 ? (
               <div className="rounded-xl bg-warning-soft p-4 border border-warning/20">
                 <p className="text-[11px] font-bold leading-relaxed text-warning-strong">
-                  هناك {summary.low_stock_count} أصناف وصلت للحد الأدنى.
+                  {t("cashier.lowStockMessage", { count: summary.low_stock_count })}
                 </p>
                 <Link to="/inventory">
                   <Button
-
                     variant={("link" as any)}
                     className="p-0 h-auto text-[11px] font-black text-warning-strong underline mt-2"
                   >
-                    مراجعة النواقص الآن
+                    {t("cashier.lowStockReview")}
                   </Button>
                 </Link>
               </div>
             ) : (
               <div className="text-center py-4">
                 <Boxes size={32} className="mx-auto text-content-secondary/30 mb-2" />
-                <p className="text-[10px] font-black text-content-secondary">
-                  المخزون مستقر
+                <p className="text-[11px] font-black text-content-secondary">
+                  {t("cashier.stockStable")}
                 </p>
               </div>
             )}
-          </ContentPanel>
+          </DashboardSection>
         </div>
       </div>
 

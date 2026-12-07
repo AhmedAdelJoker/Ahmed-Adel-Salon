@@ -1,6 +1,8 @@
 import { CalendarDays, Scissors, TrendingUp, Users, Wallet } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 
-import { CurrencyStatCard, StatCard } from "@/components/shared/DisplayComponents";
+import { KpiStrip, type KpiStripItem } from "@/components/shared/DashboardKit";
 import { formatCurrency } from "@/lib/core/utils";
 
 interface DashboardStatsValue {
@@ -19,74 +21,76 @@ interface DashboardStatsProps {
 }
 
 /**
- * The barber's four headline numbers.
+ * The barber's headline numbers as one cockpit strip.
  *
- * ## Why the markup is gone
- *
- * These four tiles hand-rolled `PremiumCard` + icon + label + `tabular-nums`
- * value, which is exactly what `CurrencyStatCard` / `StatCard` in
- * `DisplayComponents.tsx` already provide (the file's own doc comment calls
- * itself a drop-in replacement). Beyond the duplication, the hand-rolled tiles
- * had no placeholder: a figure that failed to load rendered `0` in the same
- * weight as a real zero, so "the API said nothing" and "the barber earned
- * nothing" looked identical. `StatCard` renders an em dash for empty.
- *
- * ## What was added
- *
- * `pendingCommission` and `receivedAdvances`. The API computed both and the
- * dashboard showed neither, which made the monthly figure unexplainable: a
- * barber whose net pay is lower than their production has no way to see that
- * the difference is unpaid commission minus an advance already taken. Those two
- * numbers are the whole explanation.
+ * `pendingCommission` and `receivedAdvances` are included because the API
+ * computes both and the monthly figure is unexplainable without them: unpaid
+ * commission minus an advance already taken is the whole difference between
+ * production and net pay.
  */
 export const DashboardStats = ({ stats }: DashboardStatsProps) => {
+  const { t } = useTranslation("dashboards");
+  const navigate = useNavigate();
   const hasPending =
     typeof stats.pendingCommission === "number" || stats.receivedAdvances !== undefined;
 
+  const items: KpiStripItem[] = [
+    {
+      key: "todayCommission",
+      label: t("barber.stats.todayCommission"),
+      value: formatCurrency(stats.todayCommission),
+      icon: Wallet,
+      tone: "success" as const,
+      onClick: () => navigate("/barber/earnings"),
+    },
+    {
+      key: "weekly",
+      label: t("barber.stats.weeklyProduction"),
+      value: formatCurrency(stats.weeklyTotal),
+      icon: TrendingUp,
+      tone: "accent" as const,
+    },
+    {
+      key: "customers",
+      label: t("barber.stats.todayCustomers"),
+      value: stats.customersCount ?? "—",
+      icon: Users,
+      tone: "info" as const,
+      onClick: () => navigate("/barber/clients"),
+    },
+    {
+      key: "services",
+      label: t("barber.stats.todayServices"),
+      value: stats.servicesToday ?? "—",
+      icon: Scissors,
+      tone: "warning" as const,
+      onClick: () => navigate("/barber/bookings"),
+    },
+  ];
+
+  if (hasPending) {
+    items.push({
+      key: "pending",
+      label: t("barber.stats.pendingCommission"),
+      value:
+        stats.pendingCommission == null ? "—" : formatCurrency(stats.pendingCommission),
+      icon: CalendarDays,
+      tone: "default" as const,
+      hint:
+        typeof stats.receivedAdvances === "number" && stats.receivedAdvances > 0
+          ? t("barber.stats.advancesHint", {
+              amount: formatCurrency(stats.receivedAdvances),
+            })
+          : undefined,
+    });
+  }
+
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-      <CurrencyStatCard
-        label="عمولة اليوم"
-        value={stats.todayCommission}
-        icon={Wallet}
-        variant="success"
-      />
-
-      <CurrencyStatCard
-        label="إنتاجية الأسبوع"
-        value={stats.weeklyTotal}
-        icon={TrendingUp}
-        variant="primary"
-      />
-
-      <StatCard
-        label="عملاء اليوم"
-        value={stats.customersCount ?? null}
-        icon={Users}
-        variant="info"
-      />
-
-      <StatCard
-        label="خدمات اليوم"
-        value={stats.servicesToday ?? null}
-        icon={Scissors}
-        variant="warning"
-      />
-
-      {hasPending && (
-        <CurrencyStatCard
-          label="عمولة غير محصّلة"
-          value={stats.pendingCommission ?? null}
-          icon={CalendarDays}
-          variant="secondary"
-          hint={
-            typeof stats.receivedAdvances === "number" && stats.receivedAdvances > 0
-              ? `سلف مسحوبة: ${formatCurrency(stats.receivedAdvances)}`
-              : undefined
-          }
-          className="col-span-2 md:col-span-1"
-        />
-      )}
-    </div>
+    <KpiStrip
+      items={items}
+      gridClassName={
+        hasPending ? "grid-cols-2 lg:grid-cols-5" : "grid-cols-2 lg:grid-cols-4"
+      }
+    />
   );
 };

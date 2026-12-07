@@ -138,7 +138,7 @@ describe("i18n", () => {
     // resource bundle, and every lookup silently falls through to the default.
     const entry = readFileSync(join(__dirname, "..", "i18n", "index.ts"), "utf8");
     const registered = new Set(
-      [...entry.matchAll(/(\w+):\s*\w+(?:Common|Appearance|POS|Reception|Bookings|Schedule|Owner|Customers|Routes|Invoices|Daily)\b/g)].map((m) => m[1]),
+      [...entry.matchAll(/(\w+):\s*\w+(?:Common|Appearance|POS|Reception|Bookings|Schedule|Owner|Customers|Routes|Invoices|Daily|Dashboards)\b/g)].map((m) => m[1]),
     );
     const unregistered = [...new Set(Object.keys(readLocale("ar")))].filter(
       (ns) => !registered.has(ns),

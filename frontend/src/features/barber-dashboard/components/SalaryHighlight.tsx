@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { ShieldCheck } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { PremiumCard } from "@/components/shared/PremiumUI";
 import { formatCurrency } from "@/lib/core/utils";
@@ -20,38 +21,44 @@ interface SalaryHighlightProps {
 }
 
 export const SalaryHighlight = ({ projectedSalary }: SalaryHighlightProps) => {
+  const { t } = useTranslation("dashboards");
   if (!projectedSalary) return null;
+
+  const attendancePercent = projectedSalary.metrics?.attendance_percent;
+  const hasAttendance =
+    attendancePercent != null && attendancePercent !== "";
 
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-      <PremiumCard className="p-6 bg-gradient-to-l from-slate-900 to-slate-800 border-none overflow-hidden relative">
-        <div className="absolute top-0 left-0 w-64 h-64 bg-accent/10 rounded-full blur-3xl -ml-32 -mt-32" />
-        <div className="relative flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="h-14 w-14 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center">
-              <ShieldCheck size={28} className="text-accent" />
+      <PremiumCard className="border-line bg-raised overflow-hidden relative">
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-2xl bg-accent-soft">
+              <ShieldCheck size={26} className="text-accent" />
             </div>
-            <div>
-              <h3 className="text-lg font-black text-white">
-                الراتب المتوقع هذا الشهر
+            <div className="min-w-0">
+              <h3 className="text-base sm:text-lg font-black text-content">
+                {t("barber.salary.title")}
               </h3>
-              <p className="text-xs font-bold text-slate-400">
-                بناءً على انضباطك وعمولاتك
+              <p className="text-[11px] sm:text-xs font-bold text-content-secondary">
+                {t("barber.salary.subtitle")}
               </p>
             </div>
           </div>
-          <div className="text-center md:text-left">
-            <div className="text-4xl font-black text-white tabular-nums">
+          <div className="sm:text-end">
+            <div className="text-3xl sm:text-4xl font-black text-content tabular-nums">
               {formatCurrency(projectedSalary.net_salary)}
             </div>
-            <div className="mt-2 flex items-center gap-2">
-              <Badge
-                variant="outline"
-                className="text-[9px] font-black text-success border-success-line"
-              >
-                نسبة الحضور: {projectedSalary.metrics?.attendance_percent || 0}%
-              </Badge>
-            </div>
+            {hasAttendance && (
+              <div className="mt-2">
+                <Badge
+                  variant="outline"
+                  className="text-[11px] font-black text-success border-success-line"
+                >
+                  {t("barber.salary.attendance", { percent: attendancePercent })}
+                </Badge>
+              </div>
+            )}
           </div>
         </div>
       </PremiumCard>

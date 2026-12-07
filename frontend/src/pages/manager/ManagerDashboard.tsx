@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { useAuth } from "@/context/AuthContext";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { TableCard } from "@/components/shared/TableCard";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { dashboardQueryKeys, OWNER_STALE_MS } from "@/lib/dashboardQueryKeys";
 
 import {
   Users,
@@ -19,14 +20,11 @@ import {
 } from "lucide-react";
 import { dashboardService } from "@/services/dashboardService";
 import { barberService } from "@/services/barberService";
-import { adaptList, adaptObject } from "@/services/apiAdapter";
+import { adaptList } from "@/services/apiAdapter";
 import { useNavigate } from "react-router-dom";
-import {
-  PageHeader,
-  PremiumCard,
-  StatCard,
-  ContentPanel,
-} from "@/components/shared/PremiumUI";
+import { PageHeader, PremiumCard, ContentPanel } from "@/components/shared/PremiumUI";
+import { DashboardErrorBanner, KpiStrip } from "@/components/shared/DashboardKit";
+import { NeedsAttention } from "@/features/cashbox";
 import { Button } from "@/components/ui/button";
 import i18n from "@/i18n";
 import { getIntlLocale } from "@/lib/format/locale";
@@ -46,7 +44,6 @@ import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 const ManagerDashboard = () => {
   const navigate = useNavigate();
   const { t } = useTranslation("owner");
-  const { user } = useAuth();
 
   interface ManagerStats {
     active_barbers?: number;
@@ -71,34 +68,41 @@ const ManagerDashboard = () => {
     [key: string]: unknown;
   }
 
-  const [stats, setStats] = useState<ManagerStats | null>(null);
-  const [barbers, setBarbers] = useState<ManagerBarber[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  const summaryQuery = useQuery<ManagerStats>({
+    queryKey: dashboardQueryKeys.managerSummary,
+    queryFn: () => dashboardService.managerSummary(),
+    staleTime: OWNER_STALE_MS,
+  });
+  const barbersQuery = useQuery<ManagerBarber[]>({
+    queryKey: dashboardQueryKeys.barbers,
+    queryFn: async () => adaptList(await barberService.list()),
+    staleTime: OWNER_STALE_MS,
+  });
+
+  const stats: ManagerStats | null = summaryQuery.data ?? null;
+  const barbers: ManagerBarber[] = barbersQuery.data ?? [];
+  const loading = summaryQuery.isLoading || barbersQuery.isLoading;
+  // A failed load must not render as an all-zero dashboard: the manager
+  // cannot tell "quiet day" from "the request failed". React Query retains
+  // the previous data on background failures, so the banner doubles as the
+  // stale-data signal.
+  const loadError =
+    summaryQuery.error || barbersQuery.error ? t("manager.loadFailed") : null;
 
   const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      setLoadError(null);
-      const [summary, barbersList] = await Promise.all([
-        dashboardService.managerSummary(),
-        barberService.list(),
-      ]);
-      setStats(adaptObject(summary, {}));
-      setBarbers(adaptList(barbersList));
-    } catch (error) {
-      // A failed load must not render as an all-zero dashboard: the manager
-      // cannot tell "quiet day" from "the request failed".
-      console.error("Manager dashboard error", error);
-      setLoadError(t("manager.loadFailed"));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    await Promise.all([
+      queryClient.refetchQueries({
+        queryKey: dashboardQueryKeys.managerSummary,
+        exact: true,
+      }),
+      queryClient.refetchQueries({
+        queryKey: dashboardQueryKeys.barbers,
+        exact: true,
+      }),
+    ]);
+  }, [queryClient]);
 
   const barberRows = Array.isArray(barbers) ? barbers : [];
   const { pageRows, page, setPage, total } = usePagedRows(
@@ -137,47 +141,55 @@ const ManagerDashboard = () => {
       />
 
       {loadError && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-danger"
-        >
-          <p className="min-w-[200px] flex-1 text-xs font-bold">{loadError}</p>
-          <Button variant="outline" size="sm" onClick={() => void loadData()} className="shrink-0">
-            {t("manager.retry")}
-          </Button>
-        </div>
+        <DashboardErrorBanner
+          message={loadError}
+          retryLabel={t("manager.retry")}
+          onRetry={() => void loadData()}
+        />
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label={t("manager.activeBarbers")}
-          value={`${stats?.active_barbers || 0} ${t("manager.expert")}`}
-          icon={UserCheck}
-          variant="primary"
-        />
-        <StatCard
-          label={t("manager.todayAppointments")}
-          value={stats?.today_appointments || 0}
-          icon={Calendar}
-          variant="info"
-        />
-        <StatCard
-          label={t("manager.openShifts")}
-          value={stats?.open_shifts || 0}
-          icon={Users}
-          variant="warning"
-        />
-        <StatCard
-          label={t("manager.efficiency")}
-          value={
-            stats?.operational_efficiency == null
-              ? "—"
-              : `${stats.operational_efficiency}%`
-          }
-          icon={Zap}
-          variant="success"
-        />
-      </div>
+      <KpiStrip
+        items={[
+          {
+            key: "activeBarbers",
+            label: t("manager.activeBarbers"),
+            value: `${stats?.active_barbers || 0} ${t("manager.expert")}`,
+            icon: UserCheck,
+            tone: "accent",
+            onClick: () => navigate("/manager/hr"),
+          },
+          {
+            key: "todayAppointments",
+            label: t("manager.todayAppointments"),
+            value: stats?.today_appointments || 0,
+            icon: Calendar,
+            tone: "info",
+            onClick: () => navigate("/appointments"),
+          },
+          {
+            key: "openShifts",
+            label: t("manager.openShifts"),
+            value: stats?.open_shifts || 0,
+            icon: Users,
+            tone: "warning",
+            onClick: () => navigate("/owner/cashbox-settlement"),
+          },
+          {
+            key: "efficiency",
+            label: t("manager.efficiency"),
+            value:
+              stats?.operational_efficiency == null
+                ? "—"
+                : `${stats.operational_efficiency}%`,
+            icon: Zap,
+            tone: "success",
+          },
+        ]}
+      />
+
+      {/* Server-aggregated decisions waiting on a human (approvals, unsettled
+          shifts, shortages, unclosed months) — shared with the cashbox desk. */}
+      <NeedsAttention />
 
       <div className="grid grid-cols-1 gap-8 xl:grid-cols-3">
         <TableCard

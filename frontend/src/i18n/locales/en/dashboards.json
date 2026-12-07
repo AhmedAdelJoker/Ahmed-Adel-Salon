@@ -1,0 +1,218 @@
+{
+  "shared": {
+    "retry": "Try again",
+    "refreshData": "Refresh data",
+    "exportSnapshot": "Export snapshot"
+  },
+  "cashier": {
+    "loadingPrepare": "Preparing your cashier desk...",
+    "welcome": "Welcome, {{name}}",
+    "welcomeFallback": "colleague",
+    "lastUpdate": "Last update: {{time}}",
+    "badge": "Cashier dashboard",
+    "shiftActive": "Shift active",
+    "shiftClosed": "Shift closed",
+    "startShift": "Start work shift",
+    "loadFailed": "Could not load the dashboard data",
+    "todayCollection": "Today's collection",
+    "totalCashCard": "Total cash and card",
+    "invoices": "Invoices",
+    "customers": "Customers",
+    "shift": "Shift",
+    "lowStockTitle": "Stock alerts",
+    "lowStockMessage": "{{count}} items reached their minimum level.",
+    "lowStockReview": "Review shortages now",
+    "stockStable": "Stock is stable",
+    "stats": {
+      "todaySales": "Today's sales",
+      "todayExpenses": "Today's expenses",
+      "presentEmployees": "Present employees",
+      "waitingService": "Waiting for service",
+      "bookings": "Bookings",
+      "cancellationsToday": "Today's cancellations",
+      "cancellationRate": "Cancellation rate"
+    },
+    "quickActions": {
+      "posTitle": "Point of sale",
+      "posDesc": "Open the cashier screen",
+      "newBookingTitle": "New booking",
+      "newBookingDesc": "Record an appointment",
+      "customersTitle": "Customers",
+      "customersDesc": "Manage records",
+      "inventoryTitle": "Inventory",
+      "inventoryDesc": "Track products",
+      "expensesTitle": "Expenses",
+      "expensesDesc": "Record petty expenses"
+    },
+    "invoicesList": {
+      "title": "Today's sales management",
+      "description": "Quickly track and adjust today's invoices",
+      "searchPlaceholder": "Search by invoice number or customer...",
+      "archive": "Archive",
+      "invoiceNo": "Invoice no.",
+      "customer": "Customer",
+      "value": "Amount",
+      "payment": "Payment",
+      "actions": "Actions",
+      "generalCustomer": "Walk-in customer",
+      "cash": "Cash",
+      "card": "Card",
+      "empty": "No matching invoices",
+      "view": "View invoice",
+      "print": "Print invoice",
+      "adjustment": "Request adjustment"
+    },
+    "invoiceDetails": {
+      "title": "Invoice details #{{no}}",
+      "customer": "Customer",
+      "paymentMethod": "Payment method",
+      "total": "Total",
+      "includingTax": "Including {{rate}}% tax ({{amount}})",
+      "items": "Items",
+      "item": "Item",
+      "quantity": "Quantity",
+      "price": "Price",
+      "close": "Close",
+      "printReceipt": "Print receipt"
+    },
+    "paymentMethods": {
+      "cash": "Cash",
+      "card": "Card",
+      "wallet": "Wallet",
+      "bank_transfer": "Bank transfer",
+      "split": "Split payment"
+    },
+    "adjustment": {
+      "title": "Financial adjustment request",
+      "description": "This request will be sent to management for review and approval.",
+      "typeLabel": "Adjustment type",
+      "typeDiscount": "Adjust discount",
+      "typePaymentMethod": "Change payment method",
+      "typeVoid": "Void the whole invoice",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "Please describe the reason...",
+      "newValueLabel": "New value",
+      "newValuePlaceholder": "Enter the new amount...",
+      "cancel": "Cancel",
+      "submit": "Confirm and send request"
+    },
+    "toasts": {
+      "printSent": "Invoice sent to the printer",
+      "printFailed": "Failed to print the invoice",
+      "reasonRequired": "Please state the reason for the adjustment",
+      "adjustmentSent": "Adjustment request sent successfully",
+      "adjustmentFailed": "Failed to send the request"
+    }
+  },
+  "barber": {
+    "loadFailedTitle": "Could not load your dashboard",
+    "welcome": "Hello, {{name}}",
+    "welcomeFallback": "Barber",
+    "subtitle": "Your control panel — track your performance and manage your work",
+    "presenceCheckedIn": "Checked in",
+    "presenceBreak": "On break",
+    "presenceEnded": "Shift ended",
+    "presenceNotCheckedIn": "Not checked in today",
+    "tabs": {
+      "queue": "Waiting list",
+      "performance": "Performance",
+      "schedule": "Schedule"
+    },
+    "stats": {
+      "todayCommission": "Today's commission",
+      "weeklyProduction": "Weekly production",
+      "todayCustomers": "Customers today",
+      "todayServices": "Services today",
+      "pendingCommission": "Uncollected commission",
+      "advancesHint": "Advances taken: {{amount}}"
+    },
+    "salary": {
+      "title": "Expected salary this month",
+      "subtitle": "Based on your attendance and commissions",
+      "attendance": "Attendance: {{percent}}%"
+    },
+    "queue": {
+      "waiting": "Waiting",
+      "completed": "Completed",
+      "total": "Total",
+      "liveTitle": "Live operations queue",
+      "walkInCustomer": "Walk-in customer",
+      "salonService": "Salon service",
+      "emptyTitle": "No bookings",
+      "emptyDesc": "No customers have been assigned to your list yet",
+      "refresh": "Refresh queue"
+    },
+    "performance": {
+      "weekRevenue": "Weekly revenue",
+      "weekServices": "Weekly services",
+      "avgService": "Average service",
+      "weekPerformance": "Weekly performance",
+      "dailyServices": "Daily services",
+      "revenue": "Revenue",
+      "services": "Services",
+      "serviceUnit": "service"
+    },
+    "schedule": {
+      "today": "Today",
+      "workingHours": "Working hours: {{open}} - {{close}}",
+      "holiday": "Day off",
+      "appointmentsForDay": "Appointments for {{date}}",
+      "loading": "Loading...",
+      "emptyTitle": "No appointments",
+      "emptyDesc": "There are no appointments on this day",
+      "dateLabel": "Choose a date"
+    }
+  },
+  "accountant": {
+    "welcome": "Hello, {{name}}",
+    "welcomeFallback": "Accountant",
+    "subtitle": "Unified financial analysis and audit centre.",
+    "badge": "Financial control centre",
+    "periods": {
+      "today": "Today",
+      "week": "Last 7 days",
+      "month": "This month",
+      "year": "This year"
+    },
+    "periodLabel": "Financial analysis period",
+    "periodPlaceholder": "Period",
+    "financialReports": "Financial reports",
+    "refreshNumbers": "Refresh figures",
+    "loading": "Analyzing financial indicators...",
+    "loadFailed": "Could not load the financial data. Check the server connection and try again.",
+    "kpis": {
+      "revenue": "Period revenue",
+      "expenses": "Period expenses",
+      "netProfit": "Net profit",
+      "avgInvoice": "Average invoice",
+      "pendingRevenue": "Pending revenue",
+      "monthlyGrowth": "This month's growth"
+    },
+    "chart": {
+      "title": "Financial growth curve",
+      "subtitle": "Daily revenue against the overall liquidity trend."
+    },
+    "cashflow": {
+      "title": "Cash flow health indicator",
+      "efficiency": "Collection efficiency",
+      "noRevenue": "No revenue in this period yet",
+      "collected": "Collected",
+      "pending": "Pending"
+    },
+    "computedBadge": "Computed indicator",
+    "expenseInsight": {
+      "noRevenue": "There is no revenue in the current period yet, so the expenses share cannot be calculated.",
+      "high": "Approved expenses are {{percent}}% of this period's revenue — more than half. Review consumable purchases.",
+      "ok": "Approved expenses are {{percent}}% of this period's revenue. There is no deviation requiring audit right now."
+    },
+    "reviewExpenses": "Review expenses",
+    "quickLinks": {
+      "financialReports": "Financial reports",
+      "payroll": "Payroll statement",
+      "cashbox": "Cash box",
+      "expenses": "Expenses",
+      "employeeReports": "Employee reports",
+      "dailySummary": "Daily summary"
+    }
+  }
+}

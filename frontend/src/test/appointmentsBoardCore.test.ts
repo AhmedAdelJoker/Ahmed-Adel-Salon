@@ -49,7 +49,7 @@ describe("shared search filtering", () => {
   };
 
   it("folds Arabic hamza/taa variants", () => {
-    expect(normalizeArabicSearch("أحمد fateحة")).toBe("احمد fateحه");
+    expect(normalizeArabicSearch("أحمد فاتحة")).toBe("احمد فاتحه");
     expect(appointmentMatchesSearch(appt, "احمد")).toBe(true);
     expect(appointmentMatchesSearch(appt, "قصة")).toBe(false);
   });

@@ -6,6 +6,7 @@ import {
   PerformanceTab,
   BarberSchedule,
 } from "@/features/barber-dashboard";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Zap, Scissors, BarChart3, CalendarDays, RefreshCw } from "lucide-react";
@@ -14,6 +15,7 @@ import { ErrorState } from "@/components/shared/AsyncState";
 import { PageShell } from "@/components/shared/PageShell";
 
 const BarberDashboard = () => {
+  const { t } = useTranslation("dashboards");
   const {
     user,
     stats,
@@ -38,7 +40,7 @@ const BarberDashboard = () => {
     return (
       <div className="mx-auto max-w-7xl px-3 pt-4 sm:px-4 lg:px-6">
         <ErrorState
-          title="تعذر تحميل لوحة الحلاق"
+          title={t("barber.loadFailedTitle")}
           message={loadError}
           onRetry={fetchDashboardData}
         />
@@ -51,25 +53,29 @@ const BarberDashboard = () => {
       <PageShell contained>
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 bg-gradient-to-br from-accent to-accent/70 rounded-2xl flex items-center justify-center shadow-lg">
-              <Scissors className="text-inverse w-7 h-7" />
+          <div className="flex items-center gap-3 sm:gap-4">
+            <div className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 bg-gradient-to-br from-accent to-accent/70 rounded-2xl flex items-center justify-center shadow-lg">
+              <Scissors className="text-inverse w-6 h-6 sm:w-7 sm:h-7" />
             </div>
-            <div>
-              <h1 className="text-2xl font-black text-content tracking-tight">
-                مرحباً، {user?.full_name || "حلاق"} 👋
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-black text-content tracking-tight truncate">
+                {t("barber.welcome", {
+                  name: user?.full_name || t("barber.welcomeFallback"),
+                })}
               </h1>
-              <p className="text-sm text-content-secondary font-bold">لوحة التحكم الخاصة بك - تابع أداءك وإدارة عملك</p>
+              <p className="text-[11px] sm:text-sm text-content-secondary font-bold">
+                {t("barber.subtitle")}
+              </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <Badge
               className={
                 stats.isCheckedIn
-                  ? "h-10 px-4 rounded-xl bg-success-soft text-success border-none font-black text-[11px] gap-2"
+                  ? "flex-1 sm:flex-none justify-center h-11 px-4 rounded-xl bg-success-soft text-success border-none font-black text-[11px] gap-2"
                   : stats.presenceStatus === "break"
-                    ? "h-10 px-4 rounded-xl bg-warning-soft text-warning border-none font-black text-[11px] gap-2"
-                    : "h-10 px-4 rounded-xl bg-sunken text-content-secondary border-none font-black text-[11px] gap-2"
+                    ? "flex-1 sm:flex-none justify-center h-11 px-4 rounded-xl bg-warning-soft text-warning border-none font-black text-[11px] gap-2"
+                    : "flex-1 sm:flex-none justify-center h-11 px-4 rounded-xl bg-sunken text-content-secondary border-none font-black text-[11px] gap-2"
               }
             >
               <div
@@ -82,14 +88,21 @@ const BarberDashboard = () => {
                 }
               />
               {stats.isCheckedIn
-                ? "حاضر الآن"
+                ? t("barber.presenceCheckedIn")
                 : stats.presenceStatus === "break"
-                  ? "في استراحة"
+                  ? t("barber.presenceBreak")
                   : stats.presenceStatus === "out"
-                    ? "انتهت الوردية"
-                    : "لم يُسجّل حضور اليوم"}
+                    ? t("barber.presenceEnded")
+                    : t("barber.presenceNotCheckedIn")}
             </Badge>
-            <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl" onClick={fetchDashboardData}>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-11 w-11 shrink-0 rounded-xl"
+              onClick={fetchDashboardData}
+              aria-label={t("shared.refreshData")}
+              title={t("shared.refreshData")}
+            >
               <RefreshCw size={16} />
             </Button>
           </div>
@@ -106,21 +119,21 @@ const BarberDashboard = () => {
           <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-raised border border-line p-1">
             <TabsTrigger
               value="queue"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
+              className="min-h-11 rounded-xl font-black text-[11px] sm:text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
-              <Zap size={14} className="ms-1.5" /> قائمة الانتظار
+              <Zap size={14} className="ms-1.5" /> {t("barber.tabs.queue")}
             </TabsTrigger>
             <TabsTrigger
               value="performance"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
+              className="min-h-11 rounded-xl font-black text-[11px] sm:text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
-              <BarChart3 size={14} className="ms-1.5" /> الأداء
+              <BarChart3 size={14} className="ms-1.5" /> {t("barber.tabs.performance")}
             </TabsTrigger>
             <TabsTrigger
               value="schedule"
-              className="rounded-xl font-black text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
+              className="min-h-11 rounded-xl font-black text-[11px] sm:text-xs data-[state=active]:bg-accent data-[state=active]:text-white"
             >
-              <CalendarDays size={14} className="ms-1.5" /> الجدول
+              <CalendarDays size={14} className="ms-1.5" /> {t("barber.tabs.schedule")}
             </TabsTrigger>
           </TabsList>
 

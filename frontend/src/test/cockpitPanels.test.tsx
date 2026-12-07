@@ -1,6 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { formatCurrency } from "@/lib/core/utils";
+
+/** The hook runs on React Query now; each probe gets a fresh client with no
+ *  retries so failure expectations settle immediately. */
+function renderWithClient(ui: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
 
 // Imported once, statically.
 //
@@ -303,7 +314,7 @@ describe("cockpit panels", () => {
         return null;
       }
 
-      render(<Probe />);
+      renderWithClient(<Probe />);
 
       await waitFor(() => expect(seen.length).toBeGreaterThan(0));
       await waitFor(() =>
@@ -326,7 +337,7 @@ describe("cockpit panels", () => {
         return null;
       }
 
-      render(<Probe />);
+      renderWithClient(<Probe />);
 
       await waitFor(() =>
         expect(seen[seen.length - 1]).toEqual({
@@ -345,7 +356,7 @@ describe("cockpit panels", () => {
         useOperatingSummary(21);
         return null;
       }
-      render(<Probe />);
+      renderWithClient(<Probe />);
 
       await waitFor(() =>
         expect(mockGet).toHaveBeenCalledWith("/owner/operating-summary", {

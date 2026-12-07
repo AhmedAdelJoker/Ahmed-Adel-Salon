@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 /**
  * The dashboard used to render `DEMO_STATS` -- 18,750 EGP of revenue, 72%
@@ -13,7 +14,7 @@ import { MemoryRouter } from "react-router-dom";
  *     export const DEFAULT_STATS: DashboardStats = { ...DEMO_STATS };
  *
  * so `loading === true` and `stats.todayRevenue === 18750` are true at the same
- * time, and `KpiStats` renders them unconditionally. An owner opening /owner
+ * time, and the KPI cards rendered them unconditionally. An owner opening /owner
  * sees a day's revenue that was invented before the server answered, and a slow
  * connection makes the lie last longer.
  *
@@ -75,10 +76,15 @@ describe("owner dashboard never shows invented figures unlabelled", () => {
       );
     }
 
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
     render(
-      <MemoryRouter>
-        <Probe />
-      </MemoryRouter>
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <Probe />
+        </MemoryRouter>
+      </QueryClientProvider>
     );
 
     await flush();

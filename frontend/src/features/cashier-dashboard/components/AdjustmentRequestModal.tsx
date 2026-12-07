@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,6 +39,7 @@ export function AdjustmentRequestModal({
   submittingAdj,
   onSubmit,
 }: AdjustmentRequestModalProps) {
+  const { t } = useTranslation("dashboards");
   return (
     <Dialog
       open={adjInvoice.open}
@@ -46,16 +48,16 @@ export function AdjustmentRequestModal({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="text-xl font-black">
-            طلب تعديل مالي
+            {t("cashier.adjustment.title")}
           </DialogTitle>
           <DialogDescription className="text-[11px] font-bold text-content-secondary">
-            سيتم إرسال هذا الطلب للمراجعة والاعتماد من قبل الإدارة.
+            {t("cashier.adjustment.description")}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-5 p-1">
           <div className="space-y-2">
-            <label className="text-[10px] font-black text-content-secondary">
-              نوع التعديل
+            <label className="text-[11px] font-black text-content-secondary">
+              {t("cashier.adjustment.typeLabel")}
             </label>
             <Select
               value={adjForm.type}
@@ -66,24 +68,24 @@ export function AdjustmentRequestModal({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="discount" className="font-bold">
-                  تعديل الخصم
+                  {t("cashier.adjustment.typeDiscount")}
                 </SelectItem>
                 <SelectItem value="payment_method" className="font-bold">
-                  تغيير طريقة الدفع
+                  {t("cashier.adjustment.typePaymentMethod")}
                 </SelectItem>
                 <SelectItem value="void" className="font-bold">
-                  إلغاء الفاتورة بالكامل
+                  {t("cashier.adjustment.typeVoid")}
                 </SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-2">
-            <label className="text-[10px] font-black text-content-secondary">
-              سبب التعديل
+            <label className="text-[11px] font-black text-content-secondary">
+              {t("cashier.adjustment.reasonLabel")}
             </label>
             <textarea
               className="w-full h-24 rounded-xl bg-sunken p-4 text-sm font-bold border border-line focus:outline-none focus:ring-4 focus:ring-accent/10 transition-all placeholder:text-content-secondary/40"
-              placeholder="يرجى كتابة تفاصيل السبب..."
+              placeholder={t("cashier.adjustment.reasonPlaceholder")}
               value={adjForm.reason}
               onChange={(e) =>
                 setAdjForm((p) => ({ ...p, reason: e.target.value }))
@@ -92,15 +94,15 @@ export function AdjustmentRequestModal({
           </div>
           {adjForm.type !== "void" && (
             <div className="space-y-2">
-              <label className="text-[10px] font-black text-content-secondary">
-                القيمة الجديدة
+              <label className="text-[11px] font-black text-content-secondary">
+                {t("cashier.adjustment.newValueLabel")}
               </label>
               <Input
                 value={adjForm.newValue}
                 onChange={(e) =>
                   setAdjForm((p) => ({ ...p, newValue: e.target.value }))
                 }
-                placeholder="أدخل المبلغ الجديد..."
+                placeholder={t("cashier.adjustment.newValuePlaceholder")}
                 className="text-center font-black h-11"
               />
             </div>
@@ -112,7 +114,7 @@ export function AdjustmentRequestModal({
             onClick={() => setAdjInvoice({ open: false, data: null })}
             className="h-11 rounded-xl"
           >
-            تراجع
+            {t("cashier.adjustment.cancel")}
           </Button>
           <Button
             variant="warning"
@@ -120,7 +122,7 @@ export function AdjustmentRequestModal({
             onClick={onSubmit}
             className="h-11 rounded-xl px-8 font-black"
           >
-            تأكيد وإرسال الطلب
+            {t("cashier.adjustment.submit")}
           </Button>
         </DialogFooter>
       </DialogContent>

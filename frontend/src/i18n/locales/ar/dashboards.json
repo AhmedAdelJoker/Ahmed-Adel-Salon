@@ -1,0 +1,218 @@
+{
+  "shared": {
+    "retry": "إعادة المحاولة",
+    "refreshData": "تحديث البيانات",
+    "exportSnapshot": "تصدير لقطة"
+  },
+  "cashier": {
+    "loadingPrepare": "جاري تحضير مصفوفة الكاشير...",
+    "welcome": "أهلاً بك، {{name}}",
+    "welcomeFallback": "زميلنا",
+    "lastUpdate": "آخر تحديث: {{time}}",
+    "badge": "لوحة الكاشير",
+    "shiftActive": "الوردية نشطة",
+    "shiftClosed": "الوردية مغلقة",
+    "startShift": "بدء وردية العمل",
+    "loadFailed": "تعذر تحميل بيانات لوحة التحكم",
+    "todayCollection": "تحصيل اليوم",
+    "totalCashCard": "إجمالي النقدية والشبكة",
+    "invoices": "الفواتير",
+    "customers": "العملاء",
+    "shift": "الوردية",
+    "lowStockTitle": "تنبيهات المخزون",
+    "lowStockMessage": "هناك {{count}} أصناف وصلت للحد الأدنى.",
+    "lowStockReview": "مراجعة النواقص الآن",
+    "stockStable": "المخزون مستقر",
+    "stats": {
+      "todaySales": "مبيعات اليوم",
+      "todayExpenses": "مصاريف اليوم",
+      "presentEmployees": "الموظفون الحاضرون",
+      "waitingService": "بانتظار الخدمة",
+      "bookings": "الحجوزات",
+      "cancellationsToday": "إلغاءات اليوم",
+      "cancellationRate": "معدل الإلغاء"
+    },
+    "quickActions": {
+      "posTitle": "نقطة البيع",
+      "posDesc": "فتح واجهة الكاشير",
+      "newBookingTitle": "حجز جديد",
+      "newBookingDesc": "تسجيل موعد",
+      "customersTitle": "العملاء",
+      "customersDesc": "إدارة البيانات",
+      "inventoryTitle": "المخزن",
+      "inventoryDesc": "متابعة المنتجات",
+      "expensesTitle": "المصروفات",
+      "expensesDesc": "تسجيل نثريات"
+    },
+    "invoicesList": {
+      "title": "إدارة مبيعات اليوم",
+      "description": "متابعة وتعديل فواتير اليوم بشكل سريع",
+      "searchPlaceholder": "بحث برقم الفاتورة أو العميل...",
+      "archive": "الأرشيف",
+      "invoiceNo": "رقم الفاتورة",
+      "customer": "العميل",
+      "value": "القيمة",
+      "payment": "الدفع",
+      "actions": "إجراءات",
+      "generalCustomer": "عميل عام",
+      "cash": "نقدي",
+      "card": "شبكة",
+      "empty": "لا توجد فواتير مطابقة",
+      "view": "عرض الفاتورة",
+      "print": "طباعة الفاتورة",
+      "adjustment": "طلب تعديل"
+    },
+    "invoiceDetails": {
+      "title": "تفاصيل الفاتورة #{{no}}",
+      "customer": "العميل",
+      "paymentMethod": "وسيلة الدفع",
+      "total": "الإجمالي",
+      "includingTax": "شامل ضريبة {{rate}}% ({{amount}})",
+      "items": "البنود",
+      "item": "البند",
+      "quantity": "الكمية",
+      "price": "السعر",
+      "close": "إغلاق",
+      "printReceipt": "طباعة إيصال"
+    },
+    "paymentMethods": {
+      "cash": "نقدي",
+      "card": "شبكة",
+      "wallet": "محفظة",
+      "bank_transfer": "تحويل بنكي",
+      "split": "دفع مقسم"
+    },
+    "adjustment": {
+      "title": "طلب تعديل مالي",
+      "description": "سيتم إرسال هذا الطلب للمراجعة والاعتماد من قبل الإدارة.",
+      "typeLabel": "نوع التعديل",
+      "typeDiscount": "تعديل الخصم",
+      "typePaymentMethod": "تغيير طريقة الدفع",
+      "typeVoid": "إلغاء الفاتورة بالكامل",
+      "reasonLabel": "سبب التعديل",
+      "reasonPlaceholder": "يرجى كتابة تفاصيل السبب...",
+      "newValueLabel": "القيمة الجديدة",
+      "newValuePlaceholder": "أدخل المبلغ الجديد...",
+      "cancel": "تراجع",
+      "submit": "تأكيد وإرسال الطلب"
+    },
+    "toasts": {
+      "printSent": "تم إرسال الفاتورة للطابعة",
+      "printFailed": "فشل في طباعة الفاتورة",
+      "reasonRequired": "يرجى ذكر سبب التعديل",
+      "adjustmentSent": "تم إرسال طلب التعديل بنجاح",
+      "adjustmentFailed": "فشل في إرسال الطلب"
+    }
+  },
+  "barber": {
+    "loadFailedTitle": "تعذر تحميل لوحة الحلاق",
+    "welcome": "مرحباً، {{name}}",
+    "welcomeFallback": "حلاق",
+    "subtitle": "لوحة التحكم الخاصة بك - تابع أداءك وإدارة عملك",
+    "presenceCheckedIn": "حاضر الآن",
+    "presenceBreak": "في استراحة",
+    "presenceEnded": "انتهت الوردية",
+    "presenceNotCheckedIn": "لم يُسجّل حضور اليوم",
+    "tabs": {
+      "queue": "قائمة الانتظار",
+      "performance": "الأداء",
+      "schedule": "الجدول"
+    },
+    "stats": {
+      "todayCommission": "عمولة اليوم",
+      "weeklyProduction": "إنتاجية الأسبوع",
+      "todayCustomers": "عملاء اليوم",
+      "todayServices": "خدمات اليوم",
+      "pendingCommission": "عمولة غير محصّلة",
+      "advancesHint": "سلف مسحوبة: {{amount}}"
+    },
+    "salary": {
+      "title": "الراتب المتوقع هذا الشهر",
+      "subtitle": "بناءً على انضباطك وعمولاتك",
+      "attendance": "نسبة الحضور: {{percent}}%"
+    },
+    "queue": {
+      "waiting": "في الانتظار",
+      "completed": "مكتمل",
+      "total": "الإجمالي",
+      "liveTitle": "قائمة العمليات المباشرة",
+      "walkInCustomer": "عميل نقدي",
+      "salonService": "خدمة صالون",
+      "emptyTitle": "لا توجد حجوزات",
+      "emptyDesc": "لم يتم إسناد أي عملاء لقائمتك حالياً",
+      "refresh": "تحديث القائمة"
+    },
+    "performance": {
+      "weekRevenue": "إيرادات الأسبوع",
+      "weekServices": "خدمات الأسبوع",
+      "avgService": "متوسط الخدمة",
+      "weekPerformance": "أداء الأسبوع",
+      "dailyServices": "الخدمات اليومية",
+      "revenue": "الإيرادات",
+      "services": "الخدمات",
+      "serviceUnit": "خدمة"
+    },
+    "schedule": {
+      "today": "اليوم",
+      "workingHours": "ساعات العمل: {{open}} - {{close}}",
+      "holiday": "عطلة",
+      "appointmentsForDay": "مواعيد يوم {{date}}",
+      "loading": "جاري التحميل...",
+      "emptyTitle": "لا توجد مواعيد",
+      "emptyDesc": "لا توجد مواعيد في هذا اليوم",
+      "dateLabel": "اختر التاريخ"
+    }
+  },
+  "accountant": {
+    "welcome": "مرحباً، {{name}}",
+    "welcomeFallback": "المحاسب",
+    "subtitle": "نظام التحليل المالي والتدقيق المحاسبي الموحد.",
+    "badge": "مركز الرقابة المالية والإدارية",
+    "periods": {
+      "today": "اليوم",
+      "week": "آخر 7 أيام",
+      "month": "الشهر الحالي",
+      "year": "السنة الحالية"
+    },
+    "periodLabel": "فترة التحليل المالي",
+    "periodPlaceholder": "الفترة",
+    "financialReports": "التقارير المالية",
+    "refreshNumbers": "تحديث الأرقام",
+    "loading": "جاري تحليل المؤشرات المالية...",
+    "loadFailed": "تعذر تحميل البيانات المالية. تحقق من الاتصال بالخادم ثم أعد المحاولة.",
+    "kpis": {
+      "revenue": "إيرادات الفترة",
+      "expenses": "مصروفات الفترة",
+      "netProfit": "صافي الربح",
+      "avgInvoice": "متوسط الفاتورة",
+      "pendingRevenue": "إيرادات معلقة",
+      "monthlyGrowth": "نمو الشهر الحالي"
+    },
+    "chart": {
+      "title": "منحنى النمو المالي",
+      "subtitle": "مقارنة الإيرادات اليومية والاتجاه العام للسيولة."
+    },
+    "cashflow": {
+      "title": "مؤشر صحة التدفق النقدي",
+      "efficiency": "كفاءة التحصيل",
+      "noRevenue": "لا توجد إيرادات في الفترة بعد",
+      "collected": "تحصيل",
+      "pending": "معلق"
+    },
+    "computedBadge": "مؤشر محسوب",
+    "expenseInsight": {
+      "noRevenue": "لا توجد إيرادات في الفترة الحالية بعد، فلا يمكن حساب حصة المصروفات من الإيرادات.",
+      "high": "المصروفات المعتمدة تمثل {{percent}}% من إيرادات الفترة الحالية — أعلى من النصف. يُفضّل مراجعة بنود المشتريات الاستهلاكية.",
+      "ok": "المصروفات المعتمدة تمثل {{percent}}% من إيرادات الفترة الحالية. لا يوجد انحراف يستدعي التدقيق الآن."
+    },
+    "reviewExpenses": "مراجعة المصروفات",
+    "quickLinks": {
+      "financialReports": "التقارير المالية",
+      "payroll": "كشف الرواتب",
+      "cashbox": "خزينة المحل",
+      "expenses": "المصروفات",
+      "employeeReports": "تقارير الموظفين",
+      "dailySummary": "الملخص اليومي"
+    }
+  }
+}

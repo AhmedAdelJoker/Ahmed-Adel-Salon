@@ -52,7 +52,14 @@
     "loadFailed": "تعذر تحميل البيانات",
     "noComparison": "لا مقارنة",
     "countInvoice": "فاتورة",
-    "countTime": "مرة"
+    "countTime": "مرة",
+    "revenuePeriod": "إيرادات الفترة",
+    "appointmentsPeriod": "مواعيد الفترة",
+    "lastUpdated": "آخر تحديث",
+    "emptyHomeTitle": "صالونك جاهز للبدء",
+    "emptyHomeDesc": "لا نشاط مسجّل بعد. ابدأ بحجز جديد أو افتح نقطة البيع أو أضف عملاء لتبدأ لوحة القيادة في الامتلاء بالبيانات.",
+    "emptyHomeBookings": "إنشاء حجز",
+    "emptyHomePos": "فتح نقطة البيع"
   },
   "dayStatus": {
     "unavailable": "تعذّر تحديد حالة الوردية",
@@ -88,6 +95,7 @@
     "reviewCancelled": "مراجعة الحجوزات الملغاة",
     "bestDayTitle": "أفضل يوم في الفترة",
     "bestDayValue": "{{date}} — {{revenue}} عبر {{appointments}} حجزًا.",
+    "bestDayValueNoAppointments": "{{date}} — {{revenue}} من مبيعات مباشرة، دون حجوزات مسجّلة.",
     "bestDayNoData": "لم تُسجَّل مبيعات في الفترة الحالية.",
     "viewOperationalReports": "عرض التقارير التشغيلية",
     "newCustomersTitle": "عملاء جدد هذا الأسبوع",
@@ -96,7 +104,7 @@
   },
   "revenueChart": {
     "title": "تحليل تدفق الإيرادات",
-    "subtitle": "مقارنة الإيرادات التشغيلية للفترة المختارة.",
+    "subtitle": "إيرادات آخر سبعة أيام وحجوزاتها.",
     "chartTypePlaceholder": "نوع الرسم",
     "area": "مناطق",
     "bar": "أعمدة",

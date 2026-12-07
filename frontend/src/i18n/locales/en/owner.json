@@ -52,7 +52,14 @@
     "loadFailed": "Failed to load data",
     "noComparison": "No comparison",
     "countInvoice": "invoice",
-    "countTime": "time"
+    "countTime": "time",
+    "revenuePeriod": "Period revenue",
+    "appointmentsPeriod": "Period appointments",
+    "lastUpdated": "Last updated",
+    "emptyHomeTitle": "Your salon is ready to get started",
+    "emptyHomeDesc": "No activity recorded yet. Start by creating a booking, opening POS, or adding customers to see your dashboard come alive.",
+    "emptyHomeBookings": "Create booking",
+    "emptyHomePos": "Open POS"
   },
   "dayStatus": {
     "unavailable": "Could not determine shift status",
@@ -88,6 +95,7 @@
     "reviewCancelled": "Review cancelled bookings",
     "bestDayTitle": "Best day in the period",
     "bestDayValue": "{{date}} — {{revenue}} across {{appointments}} bookings.",
+    "bestDayValueNoAppointments": "{{date}} — {{revenue}} from walk-in sales, with no recorded bookings.",
     "bestDayNoData": "No sales recorded in the current period.",
     "viewOperationalReports": "View operational reports",
     "newCustomersTitle": "New customers this week",
@@ -96,7 +104,7 @@
   },
   "revenueChart": {
     "title": "Revenue flow analysis",
-    "subtitle": "Comparing operational revenue for the selected period.",
+    "subtitle": "Revenue and appointments over the last 7 days.",
     "chartTypePlaceholder": "Chart type",
     "area": "Area",
     "bar": "Bars",

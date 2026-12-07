@@ -23,6 +23,8 @@ import arInvoices from "@/i18n/locales/ar/invoices.json";
 import enInvoices from "@/i18n/locales/en/invoices.json";
 import arDaily from "@/i18n/locales/ar/daily.json";
 import enDaily from "@/i18n/locales/en/daily.json";
+import arDashboards from "@/i18n/locales/ar/dashboards.json";
+import enDashboards from "@/i18n/locales/en/dashboards.json";
 
 /**
  * Translation namespaces.
@@ -45,6 +47,7 @@ export const NAMESPACES = [
   "routes",
   "invoices",
   "daily",
+  "dashboards",
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
@@ -105,6 +108,7 @@ i18n
         routes: arRoutes,
         invoices: arInvoices,
         daily: arDaily,
+        dashboards: arDashboards,
       },
       en: {
         common: enCommon,
@@ -118,6 +122,7 @@ i18n
         routes: enRoutes,
         invoices: enInvoices,
         daily: enDaily,
+        dashboards: enDashboards,
       },
     },
     ns: [...NAMESPACES],

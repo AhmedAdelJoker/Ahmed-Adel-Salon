@@ -8,7 +8,7 @@
 
 ## 1) Platform & Users
 
-- **Platform**: Web (Vite 8 + React 19 + TypeScript). Optional Electron wrapper around the same web build (not a native design language). Public site deploys separately (Netlify/Vercel).
+- **Platform**: Web (Vite 8 + React 18 + TypeScript). Optional Electron wrapper around the same web build (not a native design language). Public site deploys separately (Netlify/Vercel).
 - **Primary language**: Arabic (RTL) — default; English (LTR) fully supported. Every screen must work in both directions.
 - **Users**: Salon staff (owner, manager, cashier/front desk, barbers, accountant) + customer-facing public site.
 - **WCAG target**: 2.1 AA.

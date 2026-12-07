@@ -1,7 +1,9 @@
 import { ArrowDown, Trophy } from "lucide-react";
 
 import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import { cn, formatCurrency } from "@/lib/core/utils";
+import { getIntlLocale } from "@/lib/format/locale";
 
 export interface RankRow {
   name: string;
@@ -9,6 +11,8 @@ export interface RankRow {
   /** The second measure: invoices for staff, units sold for services. */
   count: number;
   countLabel: string;
+  /** Staff id for drill-downs (owner cockpit scopes the dashboard to them). */
+  id?: number;
 }
 
 export interface RankingTableProps {
@@ -17,6 +21,8 @@ export interface RankingTableProps {
   unavailable?: boolean;
   emptyMessage?: string;
   className?: string;
+  /** Row drill-down; the name cell becomes a button when provided. */
+  onRowClick?: (row: RankRow) => void;
 }
 
 const money = (value: number) => formatCurrency(value);
@@ -43,6 +49,7 @@ export function RankingTable({
   unavailable = false,
   emptyMessage,
   className,
+  onRowClick,
 }: RankingTableProps) {
   const { t } = useTranslation("owner");
   const leader = rows?.[0]?.revenue ?? 0;
@@ -60,16 +67,16 @@ export function RankingTable({
           {title}
         </h4>
         {rows && rows.length > 0 && (
-          <span className="text-[9px] font-black text-content-secondary">{rows.length}</span>
+          <span className="text-xs font-black text-content-secondary">{rows.length}</span>
         )}
       </div>
 
       {unavailable ? (
-        <p className="px-4 py-6 text-center text-[10px] font-bold text-content-secondary">
+        <p className="px-4 py-6 text-center text-xs font-bold text-content-secondary">
           {t("rankingTable.loadFailed")}
         </p>
       ) : !rows || rows.length === 0 ? (
-        <p className="px-4 py-6 text-center text-[10px] font-bold text-content-secondary">
+        <p className="px-4 py-6 text-center text-xs font-bold text-content-secondary">
           {resolvedEmpty}
         </p>
       ) : (
@@ -79,19 +86,19 @@ export function RankingTable({
             <tr className="border-b border-line">
               <th
                 scope="col"
-                className="px-4 py-2 text-[9px] font-black text-content-secondary"
+                className="px-4 py-2 text-xs font-black text-content-secondary"
               >
                 #
               </th>
               <th
                 scope="col"
-                className="px-2 py-2 text-[9px] font-black text-content-secondary"
+                className="px-2 py-2 text-xs font-black text-content-secondary"
               >
                 {t("rankingTable.name")}
               </th>
               <th
                 scope="col"
-                className="px-4 py-2 text-[9px] font-black text-content-secondary"
+                className="px-4 py-2 text-xs font-black text-content-secondary"
               >
                 {t("rankingTable.revenue")}
               </th>
@@ -112,7 +119,7 @@ export function RankingTable({
                       {isLeader ? (
                         <Trophy size={12} className="text-accent" aria-label={t("rankingTable.top")} />
                       ) : (
-                        <span className="text-[10px] font-black tabular-nums text-content-secondary">
+                        <span className="text-xs font-black tabular-nums text-content-secondary">
                           {index + 1}
                         </span>
                       )}
@@ -122,11 +129,21 @@ export function RankingTable({
                   <td className="py-1.5 pe-4 ps-2 align-middle">
                     <div className="flex min-w-0 flex-col gap-1">
                       <span className="flex items-baseline gap-2">
-                        <span className="truncate text-[11px] font-black text-content">
-                          {row.name}
-                        </span>
-                        <span className="shrink-0 text-[9px] font-bold text-content-secondary">
-                          {row.count.toLocaleString("ar-EG-u-nu-latn")} {row.countLabel}
+                        {onRowClick ? (
+                          <button
+                            type="button"
+                            onClick={() => onRowClick(row)}
+                            className="truncate text-xs font-black text-content text-start underline-offset-2 transition-colors hover:text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 rounded-sm"
+                          >
+                            {row.name}
+                          </button>
+                        ) : (
+                          <span className="truncate text-xs font-black text-content">
+                            {row.name}
+                          </span>
+                        )}
+                        <span className="shrink-0 text-xs font-bold text-content-secondary">
+                          {row.count.toLocaleString(getIntlLocale(i18n.language))} {row.countLabel}
                         </span>
                       </span>
                       <span className="h-1 w-full overflow-hidden rounded-full bg-sunken">
@@ -139,7 +156,7 @@ export function RankingTable({
                   </td>
 
                   <td className="py-1.5 pe-4 ps-2 text-end align-middle">
-                    <span className="text-[11px] font-black tabular-nums text-content">
+                    <span className="text-xs font-black tabular-nums text-content">
                       {money(row.revenue)}
                     </span>
                   </td>
@@ -168,7 +185,7 @@ export function Delta({
   // never measured is the single most misleading thing a delta can do.
   if (value === null) {
     return (
-      <span className={cn("text-[9px] font-black text-content-secondary", className)}>
+      <span className={cn("text-xs font-black text-content-secondary", className)}>
         {t("rankingTable.noComparison")}
       </span>
     );
@@ -180,7 +197,7 @@ export function Delta({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-0.5 text-[9px] font-black tabular-nums",
+        "inline-flex items-center gap-0.5 text-[10px] font-black tabular-nums",
         flat ? "text-content-secondary" : up ? "text-success" : "text-danger",
         className,
       )}

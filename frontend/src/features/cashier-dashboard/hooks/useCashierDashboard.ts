@@ -1,6 +1,9 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
+import { useTranslation } from "react-i18next";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/services/api";
 import { dashboardService } from "@/services/dashboardService";
+import { dashboardQueryKeys, LIVE_STALE_MS } from "@/lib/dashboardQueryKeys";
 import { useAuth } from "@/context/AuthContext";
 import { useSocket } from "@/context/SocketContext";
 import { useSalon } from "@/context/SalonContext";
@@ -8,17 +11,13 @@ import { printThermalReceipt } from "@/lib/print/receipt";
 import { toast } from "react-hot-toast";
 
 export function useCashierDashboard() {
+  const { t } = useTranslation("dashboards");
   const { user } = useAuth();
   const { settings } = useSalon();
   const { socket } = (useSocket() as any);
+  const queryClient = useQueryClient();
 
-  const [summary, setSummary] = useState<any>(null);
-  const [recentInvoices, setRecentInvoices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
-  const [lastRefresh, setLastRefresh] = useState(new Date());
 
   const [viewInvoice, setViewInvoice] = useState<any>({ open: false, data: null });
   const [adjInvoice, setAdjInvoice] = useState<any>({ open: false, data: null });
@@ -29,36 +28,35 @@ export function useCashierDashboard() {
   });
   const [submittingAdj, setSubmittingAdj] = useState(false);
 
-  const loadData = useCallback(async (isRefresh = false) => {
-    try {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
-      const [summaryData, todayInvoicesRes] = await Promise.all([
-        dashboardService.cashierSummary(),
-        api.get("/invoices/today"),
-      ]);
-      setSummary(summaryData);
-      setRecentInvoices(todayInvoicesRes.data || []);
-      setLastRefresh(new Date());
-      setError("");
-    } catch (err) {
-      console.error(err);
-      // Surface refresh failures too: a failed poll that silently keeps the
-      // previous numbers looks exactly like a quiet till.
-      setError("تعذر تحميل بيانات لوحة التحكم");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const summaryQuery = useQuery<any>({
+    queryKey: dashboardQueryKeys.cashierSummary,
+    queryFn: () => dashboardService.cashierSummary(),
+    staleTime: LIVE_STALE_MS,
+    refetchInterval: 30_000,
+  });
 
-  useEffect(() => {
-    loadData();
-    const interval = setInterval(() => {
-      loadData(true);
-    }, 30000);
-    return () => clearInterval(interval);
-  }, [loadData]);
+  const invoicesQuery = useQuery<any[]>({
+    queryKey: dashboardQueryKeys.todayInvoices,
+    queryFn: async () => (await api.get("/invoices/today")).data || [],
+    staleTime: LIVE_STALE_MS,
+    refetchInterval: 30_000,
+  });
+
+  const loadData = useCallback(
+    async (_isRefresh = false) => {
+      await Promise.all([
+        queryClient.refetchQueries({
+          queryKey: dashboardQueryKeys.cashierSummary,
+          exact: true,
+        }),
+        queryClient.refetchQueries({
+          queryKey: dashboardQueryKeys.todayInvoices,
+          exact: true,
+        }),
+      ]);
+    },
+    [queryClient],
+  );
 
   useEffect(() => {
     if (!socket) return;
@@ -70,7 +68,7 @@ export function useCashierDashboard() {
           msg.event === "appointment_ready_for_payment" ||
           msg.event === "appointment_status_changed"
         ) {
-          loadData(true);
+          void loadData(true);
         }
       } catch (err) {
         console.error("WS parse error:", err);
@@ -79,6 +77,25 @@ export function useCashierDashboard() {
     socket.addEventListener("message", handleMessage);
     return () => socket.removeEventListener("message", handleMessage);
   }, [socket, loadData]);
+
+  const summary = summaryQuery.data ?? null;
+  const recentInvoices = invoicesQuery.data ?? [];
+  const loading = summaryQuery.isLoading || invoicesQuery.isLoading;
+  const refreshing =
+    (summaryQuery.isFetching || invoicesQuery.isFetching) && !loading;
+  // A failed poll keeps the previous numbers on screen (React Query retains
+  // data on background-refetch errors); the banner is what tells the cashier
+  // those numbers are stale rather than a quiet till. Boolean by design: the
+  // message itself is localized by the page.
+  const error = Boolean(summaryQuery.error || invoicesQuery.error);
+  const lastRefresh = useMemo(
+    () =>
+      new Date(
+        Math.max(summaryQuery.dataUpdatedAt, invoicesQuery.dataUpdatedAt) ||
+          Date.now(),
+      ),
+    [summaryQuery.dataUpdatedAt, invoicesQuery.dataUpdatedAt],
+  );
 
   const filteredTodayInvoices = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
@@ -98,10 +115,10 @@ export function useCashierDashboard() {
   const handlePrintInvoice = async (invoice) => {
     try {
       await printThermalReceipt(invoice, settings);
-      toast.success("تم إرسال الفاتورة للطابعة");
+      toast.success(t("cashier.toasts.printSent"));
     } catch (err) {
       console.error(err);
-      toast.error("فشل في طباعة الفاتورة");
+      toast.error(t("cashier.toasts.printFailed"));
     }
   };
 
@@ -111,7 +128,7 @@ export function useCashierDashboard() {
   };
 
   const submitAdjustment = async () => {
-    if (!adjForm.reason) return toast.error("يرجى ذكر سبب التعديل");
+    if (!adjForm.reason) return toast.error(t("cashier.toasts.reasonRequired"));
     setSubmittingAdj(true);
     try {
       const payload = {
@@ -127,11 +144,11 @@ export function useCashierDashboard() {
         `/invoices/${adjInvoice.data.id}/adjustment-requests`,
         payload,
       );
-      toast.success("تم إرسال طلب التعديل بنجاح");
+      toast.success(t("cashier.toasts.adjustmentSent"));
       setAdjInvoice({ open: false, data: null });
-      loadData();
+      void loadData();
     } catch (_err) {
-      toast.error("فشل في إرسال الطلب");
+      toast.error(t("cashier.toasts.adjustmentFailed"));
     } finally {
       setSubmittingAdj(false);
     }
