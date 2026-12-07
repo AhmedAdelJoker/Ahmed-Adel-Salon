@@ -172,7 +172,7 @@ export default function ReceptionDetailsDrawer({
                   </a>
                 ) : null}
                 {appt.booking_source === "online" && (
-                  <Badge className="bg-info-bg text-info-content border border-info-line text-[10px] font-black">
+                  <Badge className="bg-info-bg text-info-content border border-info-line text-[11px] font-black">
                     {t("card.online_badge")}
                   </Badge>
                 )}
@@ -180,13 +180,13 @@ export default function ReceptionDetailsDrawer({
                   <Badge
                     className={
                       waitMins > 20
-                        ? "bg-danger-bg text-danger border-danger-line text-[10px] font-black"
+                        ? "bg-danger-bg text-danger border-danger-line text-[11px] font-black"
                         : waitMins > 10
-                          ? "bg-warning-bg text-warning-content border-warning-line text-[10px] font-black"
-                          : "bg-success-bg text-success-content border-success-line text-[10px] font-black"
+                          ? "bg-warning-bg text-warning-content border-warning-line text-[11px] font-black"
+                          : "bg-success-bg text-success-content border-success-line text-[11px] font-black"
                     }
                   >
-                    <Timer size={11} className="ms-1" />
+                    <Timer size={13} className="ms-1" />
                     {t("details.waiting_for", { mins: waitMins })}
                   </Badge>
                 )}

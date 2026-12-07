@@ -299,7 +299,7 @@ const POSLayout = () => {
           <CalendarClock size={15} aria-hidden="true" className="text-accent" />
           {t("sessions.title")}
           {readyAppointments.length > 0 && (
-            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-black tabular-nums text-primary-foreground">
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-black tabular-nums text-primary-foreground">
               {readyAppointments.length}
             </span>
           )}

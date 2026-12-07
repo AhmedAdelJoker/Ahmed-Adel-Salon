@@ -260,7 +260,7 @@ const ItemSelection = () => {
             <LayoutGrid size={16} className="text-accent" aria-hidden="true" />
             {isProductsMode ? t("catalog.products_title") : t("catalog.title")}
           </h2>
-          <p className="mt-0.5 text-[10px] font-bold leading-relaxed text-content-secondary">
+          <p className="mt-0.5 text-[11px] font-bold leading-relaxed text-content-secondary">
             {isProductsMode
               ? t("catalog.products_subtitle")
               : t("catalog.subtitle")}
@@ -283,7 +283,7 @@ const ItemSelection = () => {
             className="mt-0.5 shrink-0 text-info"
             aria-hidden="true"
           />
-          <p className="text-[10px] font-bold leading-relaxed text-content-secondary">
+          <p className="text-[11px] font-bold leading-relaxed text-content-secondary">
             {t("products_sale.no_barber_hint")}
           </p>
         </div>
@@ -329,7 +329,7 @@ const ItemSelection = () => {
                       : "border-line/60 bg-sunken/40 text-content-secondary hover:border-accent/30 hover:text-content",
                   )}
                 >
-                  <Icon size={11} aria-hidden="true" />
+                  <Icon size={13} aria-hidden="true" />
                   {t(tab.labelKey)}
                   <span
                     className={cn(
@@ -391,7 +391,7 @@ const ItemSelection = () => {
               className="mx-auto mb-2 text-content-secondary"
               aria-hidden="true"
             />
-            <p className="text-[10px] font-black text-content-secondary">
+            <p className="text-[11px] font-black text-content-secondary">
               {t("items.no_results")}
             </p>
           </div>

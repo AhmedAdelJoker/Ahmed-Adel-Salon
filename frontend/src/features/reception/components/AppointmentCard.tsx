@@ -145,7 +145,7 @@ function AppointmentCard({
   );
 
   const onlineBadge = isOnline ? (
-    <Badge className="bg-info-bg text-info-content text-[9px] font-black h-5 px-2 rounded-lg border border-info-line">
+    <Badge className="bg-info-bg text-info-content text-[11px] font-black h-5 px-2 rounded-lg border border-info-line">
       {t("card.online_badge")}
     </Badge>
   ) : null;
@@ -154,7 +154,7 @@ function AppointmentCard({
     waitLabel && (col.key === "waiting" || col.key === "in_service") ? (
       <Badge
         className={cn(
-          "text-[9px] font-black h-5 px-2 rounded-lg border",
+          "text-[11px] font-black h-5 px-2 rounded-lg border",
           (waitMins ?? 0) > 20
             ? "bg-danger-bg text-danger border-danger-line"
             : (waitMins ?? 0) > 10
@@ -162,7 +162,7 @@ function AppointmentCard({
               : "bg-success-bg text-success border-success-line",
         )}
       >
-        <Timer size={10} className="ms-1" />
+        <Timer size={13} className="ms-1" />
         {waitLabel}
       </Badge>
     ) : null;
@@ -173,17 +173,17 @@ function AppointmentCard({
         <Badge
           key={i}
           variant="outline"
-          className="text-[10px] font-black text-content-secondary flex items-center gap-1.5 uppercase tracking-tighter bg-sunken border-line/40 px-2 py-0.5 rounded-lg"
+          className="text-[11px] font-black text-content-secondary flex items-center gap-1.5 uppercase tracking-tighter bg-sunken border-line/40 px-2 py-0.5 rounded-lg"
           title={s.service_name_snapshot || t("card.service_general")}
         >
-          <Zap size={10} className="text-accent" />{" "}
+          <Zap size={13} className="text-accent" />{" "}
           {s.service_name_snapshot || t("card.service_general")}
         </Badge>
       ))}
       {(appt.services?.length ?? 0) > limit && (
         <Badge
           variant="outline"
-          className="text-[10px] font-black text-content-secondary bg-sunken border-line/40 px-2 py-0.5 rounded-lg"
+          className="text-[11px] font-black text-content-secondary bg-sunken border-line/40 px-2 py-0.5 rounded-lg"
         >
           {t("card.more_services", { count: (appt.services?.length ?? 0) - limit })}
         </Badge>
@@ -198,13 +198,13 @@ function AppointmentCard({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold text-content-secondary">
         {metaDuration > 0 && (
           <span className="flex items-center gap-1 tabular-nums" title={t("details.duration")}>
-            <Timer size={11} className="text-content-tertiary" />
+            <Timer size={13} className="text-content-tertiary" />
             {metaDuration} {t("details.minutes")}
           </span>
         )}
         {metaPrice > 0 && (
           <span className="flex items-center gap-1 tabular-nums" title={t("details.total_estimated")}>
-            <Wallet size={11} className="text-content-tertiary" />
+            <Wallet size={13} className="text-content-tertiary" />
             {formatCurrency(metaPrice)}
           </span>
         )}
@@ -268,15 +268,15 @@ function AppointmentCard({
                 truncated long Arabic names at equal column width. */}
             {nameNode}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line/40 bg-sunken px-2 py-1 text-[10px] font-black text-content-secondary">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line/40 bg-sunken px-2 py-1 text-[11px] font-black text-content-secondary">
                 <span
                   className={cn("h-2 w-2 shrink-0 rounded-full", col.theme.dot)}
                   aria-hidden="true"
                 />
                 {statusLabel}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line/40 bg-sunken px-2 py-1 text-[10px] font-black tabular-nums text-content">
-                <Clock size={11} className="text-accent" />
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line/40 bg-sunken px-2 py-1 text-[11px] font-black tabular-nums text-content">
+                <Clock size={13} className="text-accent" />
                 {timeLabel}
               </span>
               {onlineBadge}
@@ -303,7 +303,7 @@ function AppointmentCard({
                 imageUrl={undefined}
                 role={undefined}
               />
-              <span className="shrink-0 text-[10px] font-bold text-content-secondary">
+              <span className="shrink-0 text-[11px] font-bold text-content-secondary">
                 {t("card.barber_label")}
               </span>
               <p
@@ -350,7 +350,7 @@ function AppointmentCard({
           imageUrl={undefined}
           role={undefined}
         />
-        <span className="shrink-0 text-[10px] font-bold text-content-secondary">
+        <span className="shrink-0 text-[11px] font-bold text-content-secondary">
           {t("card.barber_label")}
         </span>
         <p
@@ -434,7 +434,7 @@ function AppointmentCard({
         {col.key === "cashier" && (
           <div className="w-full h-11 rounded-xl bg-info-bg border border-info-line flex items-center justify-center gap-3">
             <div className="w-2 h-2 rounded-full bg-info animate-pulse" />
-            <span className="text-[10px] font-black text-info-content">
+            <span className="text-[11px] font-black text-info-content">
               {t("card.status_collecting")}
             </span>
           </div>

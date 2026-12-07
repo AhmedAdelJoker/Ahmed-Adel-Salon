@@ -298,7 +298,7 @@ const ShiftSidebar = () => {
         {hasOpenShift && (
           <div className="mb-3 sm:mb-4 p-2 sm:p-2.5 rounded-xl bg-sunken/50 border border-line/50 relative z-10">
             <div className="flex items-center gap-1.5 text-label-sm sm:text-label-sm font-black text-content-secondary mb-0.5 pe-1">
-              <User size={10} className="text-accent" /> {t("shift_sidebar.responsible")}
+              <User size={13} className="text-accent" /> {t("shift_sidebar.responsible")}
             </div>
             <div className="text-[11px] sm:text-xs font-black text-content truncate">
               {currentShift?.user?.full_name ||

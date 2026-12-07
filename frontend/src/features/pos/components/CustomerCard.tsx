@@ -54,17 +54,17 @@ export const CustomerCard = () => {
 
   const badge = isCustomerLocked ? (
     <Badge variant="secondary" size="sm" className="gap-1">
-      <Lock size={9} />
+      <Lock size={13} />
       {t("customer.badge_session")}
     </Badge>
   ) : customerMatch ? (
     <Badge variant="success" size="sm" className="gap-1">
-      <UserCheck size={9} />
+      <UserCheck size={13} />
       {t("customer.badge_registered")}
     </Badge>
   ) : (
     <Badge variant="outline" size="sm" className="gap-1">
-      <UserPlus size={9} />
+      <UserPlus size={13} />
       {t("customer.badge_new")}
     </Badge>
   );
@@ -163,12 +163,12 @@ export const CustomerCard = () => {
       <div id="pos-customer-hint" className="mt-2 space-y-1">
         {isCustomerLocked ? (
           <p className="flex items-start gap-1 text-label-sm font-bold leading-relaxed text-content-secondary">
-            <Lock size={10} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <Lock size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
             {t("customer.locked_hint")}
           </p>
         ) : customerMatch ? (
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-label-sm font-bold leading-relaxed text-success">
-            <UserCheck size={11} aria-hidden="true" />
+            <UserCheck size={13} aria-hidden="true" />
             <span>
               {t("customer.registered_hint", { name: matchName || "—" })}
             </span>

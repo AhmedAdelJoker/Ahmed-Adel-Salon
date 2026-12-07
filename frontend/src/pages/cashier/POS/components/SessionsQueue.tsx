@@ -255,7 +255,7 @@ const SessionCard = React.memo(
 
             <div className="flex items-center gap-1 rounded-md border border-accent/10 bg-accent/5 px-1.5 py-0.5">
               <Zap
-                size={9}
+                size={13}
                 className="shrink-0 text-accent"
                 aria-hidden="true"
               />
@@ -277,7 +277,7 @@ const SessionCard = React.memo(
             </div>
             <div className="flex items-center gap-0.5 text-label-sm font-black text-accent opacity-0 transition-all group-hover:opacity-100">
               {t("sessions.review")}
-              <ChevronLeft size={9} strokeWidth={3} aria-hidden="true" />
+              <ChevronLeft size={13} strokeWidth={3} aria-hidden="true" />
             </div>
           </div>
         </div>

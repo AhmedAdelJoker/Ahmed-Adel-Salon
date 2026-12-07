@@ -174,9 +174,9 @@ const POSHeader = ({
             className="hidden gap-1 sm:inline-flex"
           >
             {isOffline ? (
-              <WifiOff size={10} aria-hidden="true" />
+              <WifiOff size={13} aria-hidden="true" />
             ) : (
-              <Wifi size={10} aria-hidden="true" />
+              <Wifi size={13} aria-hidden="true" />
             )}
             {isOffline ? t("header.offline") : t("header.online")}
           </Badge>

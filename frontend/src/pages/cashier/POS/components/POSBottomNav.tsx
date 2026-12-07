@@ -80,13 +80,13 @@ const POSBottomNav = ({
                       strokeWidth={isActive ? 2.5 : 2}
                       aria-hidden="true"
                     />
-                    <span className="text-[10px] font-black leading-none">
+                    <span className="text-[11px] font-black leading-none">
                       {label}
                     </span>
                     {showBadge && (
                       <Badge
                         variant={isActive ? "primary" : "outline"}
-                        className="absolute -top-1 -end-1 h-5 min-w-5 rounded-full px-1.5 text-[10px] font-black"
+                        className="absolute -top-1 -end-1 h-5 min-w-5 rounded-full px-1.5 text-[11px] font-black"
                       >
                         {badgeCount > 9 ? "9+" : badgeCount}
                       </Badge>

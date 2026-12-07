@@ -65,7 +65,7 @@ const CartItemsListInner = ({
           <ShoppingCart size={14} className="text-accent" />
           {t("cart.title")}
         </h2>
-        <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-black">
+        <Badge variant="outline" className="h-5 px-1.5 text-[11px] font-black">
           {t("cart.header", { items: cart.length, pieces: totalPieces })}
         </Badge>
       </div>
@@ -74,7 +74,7 @@ const CartItemsListInner = ({
         {cart.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center py-8 text-center opacity-50">
             <ShoppingBag size={30} className="mb-2 text-accent opacity-30" />
-            <p className="text-[10px] font-black text-content">
+            <p className="text-[11px] font-black text-content">
               {t("cart.empty")}
             </p>
           </div>
@@ -202,7 +202,7 @@ const CartItemsListInner = ({
                     }`}
                   >
                     <User
-                      size={10}
+                      size={13}
                       className={missingBarber ? "text-danger" : "text-accent"}
                       aria-hidden="true"
                     />
@@ -214,7 +214,7 @@ const CartItemsListInner = ({
                     >
                       <SelectTrigger
                         aria-label={t("cart.pick_expert_for", { name: item.name })}
-                        className="h-8 flex-1 border-none bg-transparent px-1 text-[10px] font-black text-content"
+                        className="h-8 flex-1 border-none bg-transparent px-1 text-[11px] font-black text-content"
                       >
                         <SelectValue
                           placeholder={

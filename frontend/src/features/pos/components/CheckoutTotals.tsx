@@ -188,7 +188,7 @@ const CheckoutTotalsInner = ({
               aria-label={t("totals.discount_amount")}
               className="h-8 w-14 bg-transparent text-end text-xs font-black tabular-nums text-content outline-none touch-target"
             />
-            <span className="text-[9px] font-black text-content-secondary">
+            <span className="text-[11px] font-black text-content-secondary">
               {currencyLabel()}
             </span>
           </div>
@@ -219,7 +219,7 @@ const CheckoutTotalsInner = ({
         {Number(loyaltyDiscount) > 0 && (
           <div className="flex items-center justify-between text-success">
             <span className="flex items-center gap-1 text-label-sm font-black">
-              <Star size={10} className="fill-success" aria-hidden="true" />
+              <Star size={13} className="fill-success" aria-hidden="true" />
               {t("totals.loyalty")}
             </span>
             <span className="text-xs font-black tabular-nums">
@@ -452,7 +452,7 @@ const CheckoutTotalsInner = ({
                         label: meta ? methodLabel(meta.id) : "",
                       })}
                     />
-                    <span className="absolute start-2 top-1/2 -translate-y-1/2 text-[9px] font-black text-content-secondary">
+                    <span className="absolute start-2 top-1/2 -translate-y-1/2 text-[11px] font-black text-content-secondary">
                       {currencyLabel()}
                     </span>
                   </div>

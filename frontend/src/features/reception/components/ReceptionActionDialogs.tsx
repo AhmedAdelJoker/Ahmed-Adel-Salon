@@ -53,7 +53,7 @@ export default function ReceptionActionDialogs({
                   <div className="text-start flex-1">
                     <p className="font-black text-sm">{b.display_name}</p>
                     {b.job_title && (
-                      <p className="text-[10px] font-bold text-content-secondary uppercase mt-0.5">
+                      <p className="text-[11px] font-bold text-content-secondary uppercase mt-0.5">
                         {b.job_title}
                       </p>
                     )}

@@ -111,7 +111,7 @@ export default function BoardColumn({
             <h3 className="text-xs sm:text-sm font-black text-content truncate">
               {t(`columns.${col.key}.title`, { defaultValue: col.title })}
             </h3>
-            <p className="hidden sm:block text-[10px] font-bold text-content-secondary truncate">
+            <p className="hidden sm:block text-[11px] font-bold text-content-secondary truncate">
               {t(`columns.${col.key}.desc`, { defaultValue: col.desc })}
             </p>
           </div>
