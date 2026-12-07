@@ -52,7 +52,7 @@ export interface MonthInvoice {
   total_amount: number;
   subtotal_amount?: number;
   discount_amount?: number;
-  is_closed?: boolean;
+  is_voided?: boolean;
   status?: string;
   items?: unknown[];
   [key: string]: unknown;

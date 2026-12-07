@@ -115,7 +115,7 @@ def shift_window_totals(
         Invoice.is_draft == False,  # noqa: E712  (SQLAlchemy needs the literal)
         # A voided invoice is money the salon never took. Stamping it into a
         # shift's totals would make the drawer disagree with the ledger.
-        Invoice.is_closed == False,  # noqa: E712
+        Invoice.is_voided == False,  # noqa: E712
     ]
     if shift_id is not None:
         invoice_conditions.append(
@@ -276,7 +276,7 @@ def shift_window_totals_batch(db: Session, windows: list[dict]) -> list[dict]:
             Invoice.created_at >= union_lower,
             Invoice.created_at <= union_upper,
             Invoice.is_draft == False,  # noqa: E712
-            Invoice.is_closed == False,  # noqa: E712
+            Invoice.is_voided == False,  # noqa: E712
             or_(*invoice_candidate_conditions),
         )
         .all()

@@ -135,11 +135,11 @@ export function getStatusConfig(status) {
 
 /**
  * Invoices have no status column — real state comes from the closed/draft
- * flags on the row itself. `is_closed` marks an invoice that was voided on
+ * flags on the row itself. `is_voided` marks an invoice that was voided on
  * its own (a month lock lives in its own table and never touches the row).
  */
 export function getInvoiceStatusConfig(invoice) {
-  const key = invoice?.is_closed ? "CLOSED" : invoice?.is_draft ? "DRAFT" : "OPEN";
+  const key = invoice?.is_voided ? "CLOSED" : invoice?.is_draft ? "DRAFT" : "OPEN";
   const map: Record<string, { label: string; color: string; bg: string }> = {
     CLOSED: {
       label: "invoices.statusClosed",

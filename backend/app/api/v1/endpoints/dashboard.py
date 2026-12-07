@@ -44,7 +44,7 @@ def _invoices_revenue_count(db: Session, extra_filters=None):
     """SQL-side revenue + count (drafts and voids excluded).
 
     Revenue vocabulary is the one `financial_summary.invoice_scope` owns:
-    `is_draft` false AND `is_closed` false (`is_closed` is the void flag set
+    `is_draft` false AND `is_voided` false (`is_voided` is the void flag set
     when an adjustment voids an invoice, not a "paid" flag). The dashboard
     summaries previously filtered drafts only, so a voided invoice still
     counted as today's sales here while every financial report excluded it.
@@ -52,7 +52,7 @@ def _invoices_revenue_count(db: Session, extra_filters=None):
     q = db.query(
         sql_func.coalesce(sql_func.sum(Invoice.total_amount), 0),
         sql_func.count(Invoice.id),
-    ).filter(Invoice.is_draft == False, Invoice.is_closed == False)
+    ).filter(Invoice.is_draft == False, Invoice.is_voided == False)
     if extra_filters is not None:
         for f in extra_filters:
             q = q.filter(f)

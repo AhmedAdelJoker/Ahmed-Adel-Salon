@@ -76,7 +76,7 @@ def _previous_month():
 
 
 # ---------------------------------------------------------------------------
-# 1. Commission must exclude drafts and voids (is_closed is the void flag).
+# 1. Commission must exclude drafts and voids (is_voided is the void flag).
 # ---------------------------------------------------------------------------
 
 def test_commission_excludes_draft_and_void_invoices(db_session):
@@ -115,7 +115,7 @@ def test_commission_excludes_draft_and_void_invoices(db_session):
 
     _invoice("INV-P0-OK", "100")
     _invoice("INV-P0-DRAFT", "500", is_draft=True)
-    _invoice("INV-P0-VOID", "700", is_closed=True)
+    _invoice("INV-P0-VOID", "700", is_voided=True)
 
     calc = calculate_expected_net_salary(db_session, employee.id, 11, 2026)
     assert calc["commission_amount"] == Decimal("100")

@@ -296,7 +296,7 @@ def data_quality(
         db.query(func.count(Invoice.id))
         .filter(
             Invoice.is_draft.is_(False),
-            Invoice.is_closed.is_(False),
+            Invoice.is_voided.is_(False),
             Invoice.created_at >= window_start,
             Invoice.barber_id.is_(None),
         )
@@ -394,7 +394,7 @@ def demand_heatmap(
         db.query(Invoice.created_at)
         .filter(
             Invoice.is_draft.is_(False),
-            Invoice.is_closed.is_(False),
+            Invoice.is_voided.is_(False),
             Invoice.created_at >= start_utc,
             Invoice.created_at <= end_utc,
         )
@@ -435,7 +435,7 @@ def customer_cohorts(
         db.query(Invoice.customer_id, Invoice.created_at)
         .filter(
             Invoice.is_draft.is_(False),
-            Invoice.is_closed.is_(False),
+            Invoice.is_voided.is_(False),
             Invoice.customer_id.isnot(None),
         )
         .all()
@@ -602,7 +602,7 @@ def reports_overview(
         # A voided invoice is not revenue: the ledger, the POS commission and
         # the adjustment dialog all exclude it, so an overview that kept it
         # stated money the salon never earned.
-        Invoice.is_closed.is_(False),
+        Invoice.is_voided.is_(False),
     ]
     start_day = as_day(from_date)
     end_day = as_day(to_date)
@@ -655,7 +655,7 @@ def reports_overview(
     # Drafts are excluded via CASE so zero-rows are preserved.
     realistic = and_(
         Invoice.is_draft.is_(False),
-        Invoice.is_closed.is_(False),
+        Invoice.is_voided.is_(False),
         *invoice_date_scope,
     )
     item_revenue = case((realistic, InvoiceItem.total_price), else_=0)
@@ -767,7 +767,7 @@ def _employee_performance_results(db: Session, start_dt, end_dt) -> list[dict]:
     from decimal import Decimal
 
     non_draft = Invoice.is_draft == False  # noqa: E712
-    not_voided = Invoice.is_closed == False  # noqa: E712
+    not_voided = Invoice.is_voided == False  # noqa: E712
     date_filter = Invoice.created_at.between(start_dt, end_dt)
 
     qty = case((InvoiceItem.quantity > 0, InvoiceItem.quantity), else_=1)
@@ -985,13 +985,13 @@ def employee_performance(
 
     # Base query: real invoices in date range.
     #
-    # `is_closed` is the cancel/void flag on the invoice model — "closed" here
+    # `is_voided` is the cancel/void flag on the invoice model — "closed" here
     # does NOT mean "paid". Every other money path in the product excludes
     # those rows (`/invoices` sums the non-voided rows only, and the POS pays
     # no commission for a voided invoice), so a report that kept them counted
     # money the salon never earned.
     non_draft = Invoice.is_draft == False
-    not_voided = Invoice.is_closed == False
+    not_voided = Invoice.is_voided == False
     date_filter = Invoice.created_at.between(start_dt, end_dt)
 
     # The window aggregation is cached as PLAIN ROWS (search/sort/page are

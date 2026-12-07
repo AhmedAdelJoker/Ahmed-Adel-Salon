@@ -162,14 +162,14 @@ def calculate_expected_net_salary(
         # none of it. Attribution is now per line (InvoiceItem.employee_id);
         # lines written before the link keep falling back to Invoice.barber_id.
         # Revenue scope only: drafts never rang up a sale and closed invoices
-        # are voids (is_closed is the void flag, matching financial_summary).
+        # are voids (is_voided is the void flag, matching financial_summary).
         # Counting either paid commission on money the salon never took.
         comm_sum = (
             db.query(func.sum(InvoiceItem.commission_amount))
             .join(Invoice)
             .filter(
                 Invoice.is_draft.is_(False),
-                Invoice.is_closed.is_(False),
+                Invoice.is_voided.is_(False),
                 Invoice.created_at >= start_date,
                 Invoice.created_at < end_date,
                 or_(
@@ -189,7 +189,7 @@ def calculate_expected_net_salary(
                 Invoice.barber_id == emp.assistant_of_barber_id,
                 InvoiceItem.service_id.isnot(None),
                 Invoice.is_draft.is_(False),
-                Invoice.is_closed.is_(False),
+                Invoice.is_voided.is_(False),
                 Invoice.created_at >= start_date,
                 Invoice.created_at < end_date
             ).scalar()

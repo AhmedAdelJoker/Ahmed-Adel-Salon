@@ -107,7 +107,7 @@ def _seed_period(db_session):
     )
     # Draft and void must not count as sales.
     _invoice(db_session, customer, emp_a, "INV-OP-DRAFT", "5000", [], nov10, is_draft=True)
-    _invoice(db_session, customer, emp_a, "INV-OP-VOID", "700", [], nov10, is_closed=True)
+    _invoice(db_session, customer, emp_a, "INV-OP-VOID", "700", [], nov10, is_voided=True)
     # Previous window (equal length before Nov 1-30 is Oct 2-31).
     _invoice(
         db_session, customer, emp_a, "INV-OP-PREV", "400",

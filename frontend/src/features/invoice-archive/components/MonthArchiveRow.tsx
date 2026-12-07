@@ -129,7 +129,7 @@ export function MonthInvoiceRow({
           <CreditCard size={8} />
           {payment}
         </span>
-        {invoice.is_closed && (
+        {invoice.is_voided && (
           <span className="inline-flex items-center gap-1 rounded-md bg-red-50 px-1.5 py-0.5 text-[9px] font-black text-red-600 dark:bg-red-900/20 dark:text-red-300">
             ملغاة
           </span>

@@ -20,15 +20,15 @@ class Invoice(Base):
         Index("ix_invoices_customer_created", "customer_id", "created_at"),
         Index("ix_invoices_customer", "customer_id"),
         # Report ledger shape: every money aggregate filters
-        # is_draft=false AND is_closed=false AND created_at in range.
+        # is_draft=false AND is_voided=false AND created_at in range.
         # Equality columns first, then the range column, for both the
         # whole-ledger and per-barber variants.
-        Index("ix_invoices_draft_closed_created", "is_draft", "is_closed", "created_at"),
+        Index("ix_invoices_draft_voided_created", "is_draft", "is_voided", "created_at"),
         Index(
-            "ix_invoices_barber_draft_closed_created",
+            "ix_invoices_barber_draft_voided_created",
             "barber_id",
             "is_draft",
-            "is_closed",
+            "is_voided",
             "created_at",
         ),
         UniqueConstraint(
@@ -112,7 +112,11 @@ class Invoice(Base):
     request_hash = Column(String(64), nullable=True)
     pdf_path = Column(String(500), nullable=True)
 
-    is_closed = Column(Boolean, default=False, nullable=False, index=True)
+    # `is_voided` is the void flag (set when an approved adjustment voids
+    # the invoice) -- it does NOT mean "paid" or "reconciled". It was named
+    # `is_closed` until the 2026-12 rename; `closed_at`/`closed_by_user_id`
+    # keep their historical column names and stamp that same voiding.
+    is_voided = Column(Boolean, default=False, nullable=False, index=True)
     closed_at = Column(DateTime(timezone=True), nullable=True)
     closed_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     is_draft = Column(Boolean, default=False, nullable=False, index=True)

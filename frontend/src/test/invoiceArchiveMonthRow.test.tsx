@@ -8,7 +8,7 @@ import type { ArchiveMonth, MonthInvoice } from "@/features/invoice-archive";
 
 /**
  * قفل الشهر living في جدول مستقل (`month_closures`) يعني أن حالة الشهر لم تعد
- * مشتقة من `invoices.is_closed`، وأن إلغاء فاتورة منفردة لا يُمسح بفتح
+ * مشتقة من `invoices.is_voided`، وأن إلغاء فاتورة منفردة لا يُمسح بفتح
  * الشهر. هذه الاختبارات تثبت العقد اللي بيشوفه المستخدم: شارة حالة الشهر،
  * زر القفل معطّل عند وجود مسودات، وإجراءات المسودات (إتمام/حذف) في الشهر
  * المنتهي.
@@ -60,7 +60,7 @@ function invoice(overrides: Partial<MonthInvoice> = {}): MonthInvoice {
     created_at: "2026-08-27T09:47:00",
     payment_method: "cash",
     total_amount: 442,
-    is_closed: false,
+    is_voided: false,
     items: [],
     ...overrides,
   };

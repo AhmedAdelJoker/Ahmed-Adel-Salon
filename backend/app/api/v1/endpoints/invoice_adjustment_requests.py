@@ -124,9 +124,9 @@ def _validate_requested_change(
             {"payment_method": invoice.payment_method},
         )
 
-    if invoice.is_closed:
+    if invoice.is_voided:
         raise HTTPException(status_code=400, detail="الفاتورة مغلقة بالفعل")
-    return ({"void": True}, {"is_closed": invoice.is_closed})
+    return ({"void": True}, {"is_voided": invoice.is_voided})
 
 
 def _apply_approved_request(
@@ -158,7 +158,7 @@ def _apply_approved_request(
             raise HTTPException(status_code=400, detail="طريقة الدفع غير مدعومة")
         invoice.payment_method = payment_method
     elif request_type == "void":
-        invoice.is_closed = True
+        invoice.is_voided = True
         invoice.closed_at = datetime.now(timezone.utc)
         invoice.closed_by_user_id = reviewer.id
     else:

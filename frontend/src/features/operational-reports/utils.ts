@@ -83,15 +83,15 @@ export function isVoidedTxn(row: Record<string, unknown>): boolean {
 /**
  * A voided invoice.
  *
- * `is_closed` is the cancel/void flag on the invoice model — the backend
- * excludes `is_closed == True` from its own sales summary for exactly this
+ * `is_voided` is the cancel/void flag on the invoice model — the backend
+ * excludes `is_voided == True` from its own sales summary for exactly this
  * reason, so a report that counts them is inconsistent with the rest of the
  * product.
  */
 export function isVoidedInvoice(row: Record<string, unknown>): boolean {
   if (row == null) return false;
-  if (row.is_closed === true) return true;
-  if (Number(row.is_closed) === 1) return true;
+  if (row.is_voided === true) return true;
+  if (Number(row.is_voided) === 1) return true;
   const status = String(row.status ?? "").toLowerCase();
   return status === "closed" || status === "voided" || status === "cancelled" || status === "canceled";
 }

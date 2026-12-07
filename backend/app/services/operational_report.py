@@ -396,7 +396,7 @@ def _invoices_section(db: Session, start: date, end: date) -> dict[str, Any]:
             continue
         invoice_total = _dec(invoice.total_amount)
 
-        if invoice.is_closed:
+        if invoice.is_voided:
             voided += 1
             voided_value += invoice_total
             continue

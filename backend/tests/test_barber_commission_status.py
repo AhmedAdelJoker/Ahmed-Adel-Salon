@@ -1,9 +1,9 @@
 """The commission list must not call a voided invoice "paid".
 
-`invoices.is_closed` used to mean two things at once: the month was locked,
+`invoices.is_voided` used to mean two things at once: the month was locked,
 and this single invoice was cancelled. With the month lock in its own table
 (`month_closures`), the flag means exactly one thing now: the invoice was
-voided on its own. A commission row that reads `paid = is_closed` therefore
+voided on its own. A commission row that reads `paid = is_voided` therefore
 marked the cancelled invoice as paid and every real sale as pending.
 """
 from datetime import datetime
@@ -36,7 +36,7 @@ def _barber(db_session, username):
     return user, employee
 
 
-def _invoice(db_session, customer, employee, invoice_no, total, is_closed=False, on=None):
+def _invoice(db_session, customer, employee, invoice_no, total, is_voided=False, on=None):
     now = salon_now()
     invoice = Invoice(
         invoice_no=invoice_no,
@@ -46,7 +46,7 @@ def _invoice(db_session, customer, employee, invoice_no, total, is_closed=False,
         subtotal_amount=Decimal(str(total)),
         total_amount=Decimal(str(total)),
         is_draft=False,
-        is_closed=is_closed,
+        is_voided=is_voided,
         # The first of the month by default, so the invoice is always inside the
         # current month's window no matter which day the suite runs on.
         # The column holds naive UTC; the test helper works in salon wall
@@ -68,8 +68,8 @@ def test_commission_rows_mark_voided_invoices_as_voided_not_paid(client, db_sess
     db_session.commit()
     db_session.refresh(customer)
 
-    _invoice(db_session, customer, employee, "INV-COM-PAID", 200, is_closed=False)
-    _invoice(db_session, customer, employee, "INV-COM-VOIDED", 300, is_closed=True)
+    _invoice(db_session, customer, employee, "INV-COM-PAID", 200, is_voided=False)
+    _invoice(db_session, customer, employee, "INV-COM-VOIDED", 300, is_voided=True)
 
     resp = client.get("/api/v1/barber/commissions?period=month", headers=headers)
     assert resp.status_code == 200, resp.text
@@ -89,8 +89,8 @@ def test_pending_commission_excludes_a_voided_invoice(client, db_session):
     db_session.commit()
     db_session.refresh(customer)
 
-    _invoice(db_session, customer, employee, "INV-PEND-KEPT", 1000, is_closed=False)
-    _invoice(db_session, customer, employee, "INV-PEND-VOIDED", 1000, is_closed=True)
+    _invoice(db_session, customer, employee, "INV-PEND-KEPT", 1000, is_voided=False)
+    _invoice(db_session, customer, employee, "INV-PEND-VOIDED", 1000, is_voided=True)
 
     resp = client.get("/api/v1/barber/earnings-summary", headers=headers)
     assert resp.status_code == 200, resp.text
@@ -109,13 +109,13 @@ def test_voided_invoice_is_excluded_from_the_month_figure(client, db_session):
     db_session.commit()
     db_session.refresh(customer)
 
-    _invoice(db_session, customer, employee, "INV-MONTH-KEPT", 1000, is_closed=False)
-    _invoice(db_session, customer, employee, "INV-MONTH-VOIDED", 1000, is_closed=True)
+    _invoice(db_session, customer, employee, "INV-MONTH-KEPT", 1000, is_voided=False)
+    _invoice(db_session, customer, employee, "INV-MONTH-VOIDED", 1000, is_voided=True)
     # Two more dated today, so the payment breakdown (a today-only figure) can
     # be checked as well.
     now = salon_now()
     _invoice(db_session, customer, employee, "INV-TODAY-KEPT", 500, on=now)
-    _invoice(db_session, customer, employee, "INV-TODAY-VOIDED", 700, is_closed=True, on=now)
+    _invoice(db_session, customer, employee, "INV-TODAY-VOIDED", 700, is_voided=True, on=now)
 
     resp = client.get("/api/v1/barber/earnings-summary", headers=headers)
     assert resp.status_code == 200, resp.text
@@ -139,8 +139,8 @@ def test_a_voided_commission_row_carries_no_commission(client, db_session):
     db_session.commit()
     db_session.refresh(customer)
 
-    _invoice(db_session, customer, employee, "INV-ROW-KEPT", 1000, is_closed=False)
-    _invoice(db_session, customer, employee, "INV-ROW-VOIDED", 1000, is_closed=True)
+    _invoice(db_session, customer, employee, "INV-ROW-KEPT", 1000, is_voided=False)
+    _invoice(db_session, customer, employee, "INV-ROW-VOIDED", 1000, is_voided=True)
 
     resp = client.get("/api/v1/barber/commissions?period=month", headers=headers)
     assert resp.status_code == 200, resp.text
@@ -158,7 +158,7 @@ def test_pending_drops_to_zero_once_the_month_is_locked(client, db_session):
     db_session.commit()
     db_session.refresh(customer)
 
-    _invoice(db_session, customer, employee, "INV-LOCKED-KEPT", 1000, is_closed=False)
+    _invoice(db_session, customer, employee, "INV-LOCKED-KEPT", 1000, is_voided=False)
 
     now = salon_now()
     db_session.add(

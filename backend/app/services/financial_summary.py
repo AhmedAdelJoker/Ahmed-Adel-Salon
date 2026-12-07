@@ -8,8 +8,8 @@ SQL aggregate over exactly one scope, so the page, the print-out and the
 WhatsApp summary describe the same money.
 
 Vocabulary (shared with the endpoints that had drifted):
-- a revenue invoice: ``is_draft`` is False and ``is_closed`` is False
-  (``is_closed`` is the void flag, not "paid").
+- a revenue invoice: ``is_draft`` is False and ``is_voided`` is False
+  (``is_voided`` is the void flag, not "paid").
 - moved money out: ``Expense.status == "approved"``. Pending is still a
   decision; rejected never was money.
 - a day is the *salon's* calendar day, expressed on the columns that carry it:
@@ -114,7 +114,7 @@ def _salon_day(value: datetime | None) -> date | None:
 # --------------------------------------------------------------------------- #
 def invoice_scope(query: Query, start: datetime | None = None, end: datetime | None = None) -> Query:
     """Revenue invoices only: no drafts, no voids, inside the window."""
-    scoped = query.filter(Invoice.is_draft.is_(False), Invoice.is_closed.is_(False))
+    scoped = query.filter(Invoice.is_draft.is_(False), Invoice.is_voided.is_(False))
     if start is not None:
         scoped = scoped.filter(Invoice.created_at >= start)
     if end is not None:

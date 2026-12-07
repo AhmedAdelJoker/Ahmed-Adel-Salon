@@ -346,7 +346,7 @@ def test_daily_summary_excludes_voided_invoice_from_shift_rows(client, db_sessio
         tax_amount=Decimal("0"),
         created_by_user_id=owner.id,
         is_draft=False,
-        is_closed=True,
+        is_voided=True,
         shift_id=shift.id,
         created_at=_salon_today_at(13),
     )

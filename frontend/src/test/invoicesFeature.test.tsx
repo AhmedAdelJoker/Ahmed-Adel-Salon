@@ -31,11 +31,11 @@ describe("invoice utils", () => {
       id: 1,
       invoice_no: "INV-1",
       payment_method: "card",
-      is_closed: false,
+      is_voided: false,
       ...overrides,
     });
     expect(invoicePaymentLabel(invoice())).toBe("شبكة");
-    expect(invoiceStatusLabel(invoice({ is_closed: true }))).toBe("ملغاة");
+    expect(invoiceStatusLabel(invoice({ is_voided: true }))).toBe("ملغاة");
     expect(invoiceStatusLabel(invoice())).toBe("مكتملة");
   });
 
@@ -53,7 +53,7 @@ describe("invoice utils", () => {
 
   it("blocks edits on voided invoices and outside the 1-hour window", () => {
     expect(isInvoiceEditable(null)).toBe(false);
-    expect(isInvoiceEditable({ is_closed: true, created_at: nowIso() })).toBe(
+    expect(isInvoiceEditable({ is_voided: true, created_at: nowIso() })).toBe(
       false,
     );
     expect(isInvoiceEditable({ created_at: nowIso() })).toBe(true);
@@ -70,7 +70,7 @@ const invoice: InvoiceRecord = {
   barber_name: "احمد",
   payment_method: "cash",
   total_amount: 200,
-  is_closed: false,
+  is_voided: false,
   created_at: nowIso(),
   items: [{ id: 1, service_name: "حلاقة", quantity: 1, unit_price: 200, total_price: 200 }],
 };

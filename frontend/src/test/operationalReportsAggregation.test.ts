@@ -107,7 +107,7 @@ describe("operational report — invoice revenue", () => {
         {
           id: 2,
           created_at: DAY,
-          is_closed: true,
+          is_voided: true,
           total_amount: 500,
           items: [{ service_id: 11, service_name: "قص", total_price: 500 }],
         },

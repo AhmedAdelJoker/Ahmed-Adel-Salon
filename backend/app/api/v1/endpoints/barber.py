@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import func, or_
 from datetime import date, datetime, timedelta
@@ -22,6 +22,8 @@ from app.models.employee_presence_log import EmployeePresenceLog
 from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive
 from app.core.pos import normalize_payment_method
 from app.services.loyalty_service import sweep_expired_points
+from app.schemas.dashboard import BarberStatsRead
+from app.services import report_cache
 from pydantic import BaseModel, ConfigDict
 
 
@@ -235,8 +237,10 @@ def _assert_appointment_access(appointment: Appointment, current_user) -> None:
         if barber_id != appointment.barber_id:
             raise HTTPException(status_code=403, detail="ليس لديك صلاحية لهذا الحجز")
 
-@router.get("/stats")
+@router.get("/stats", response_model=BarberStatsRead)
 def get_barber_stats(
+    request: Request,
+    response: Response,
     db: Session = Depends(deps.get_db),
     current_user: Any = Depends(deps.require_barber_or_manager),
     period: str = "today" # today, week, month
@@ -255,6 +259,14 @@ def get_barber_stats(
     barber = db.query(Employee).filter(Employee.id == barber_id).first()
     if not barber:
         raise HTTPException(status_code=404, detail="Barber profile not found")
+
+    cache_key = report_cache.make_key(
+        "barber-stats", barber.id, period, salon_now().date().isoformat()
+    )
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        response.headers["ETag"] = report_cache.etag_for(cached)
+        return cached
 
     today = salon_now().date()
 
@@ -289,7 +301,7 @@ def get_barber_stats(
     total_sales = db.query(func.sum(Invoice.subtotal_amount)).filter(
         Invoice.barber_id == barber.id,
         Invoice.is_draft == False,  # noqa: E712 — SQL, not Python
-        Invoice.is_closed == False,  # noqa: E712 — SQL, not Python
+        Invoice.is_voided == False,  # noqa: E712 — SQL, not Python
         Invoice.created_at >= _day_start(today),
         Invoice.created_at < _day_start(today + timedelta(days=1)),
     ).scalar() or 0
@@ -332,7 +344,7 @@ def get_barber_stats(
     presence_status = str(latest_presence.status).strip().lower() if latest_presence else None
     is_checked_in = presence_status in {"in", "break_end", "present", "checked_in", "active"}
 
-    return {
+    payload = {
         "services_today": service_count,
         "total_customers": distinct_customers,
         "commission_rate": f"{_dec(barber.commission_rate or 15):.0f}%",
@@ -349,6 +361,9 @@ def get_barber_stats(
             "late_hours": 0
         }
     }
+    report_cache.set(cache_key, payload, ttl_seconds=10)
+    response.headers["ETag"] = report_cache.etag_for(payload)
+    return payload
 
 @router.get("/queue")
 def get_barber_queue(
@@ -1303,7 +1318,7 @@ def get_barber_earnings_summary(
     def _sales(start: date, end: date) -> Decimal:
         """Sum of non-draft invoices in the closed window `[start, end)`.
 
-        Voided invoices are excluded: `invoices.is_closed` now means exactly
+        Voided invoices are excluded: `invoices.is_voided` now means exactly
         "this invoice was cancelled on its own", and a cancelled invoice earns
         no commission and must not inflate the day, the week or the month.
         """
@@ -1312,7 +1327,7 @@ def get_barber_earnings_summary(
             .filter(
                 Invoice.barber_id == barber_id,
                 Invoice.is_draft == False,  # noqa: E712 — SQL, not Python
-                Invoice.is_closed == False,  # noqa: E712 — SQL, not Python
+                Invoice.is_voided == False,  # noqa: E712 — SQL, not Python
                 Invoice.created_at >= _day_start(start),
                 Invoice.created_at < _day_start(end),
             )
@@ -1332,11 +1347,11 @@ def get_barber_earnings_summary(
     #
     # Two things decide that, and neither of them is a plain invoice row any
     # more:
-    #   * a voided invoice (`invoices.is_closed`) is never owed anything;
+    #   * a voided invoice (`invoices.is_voided`) is never owed anything;
     #   * a month locked in the archive (`month_closures`) has been finalised,
     #     so its invoices are settled and no longer pending.
-    # The month lock used to be marked by setting `invoices.is_closed` on every
-    # row of that month, so `is_closed == False` meant "neither locked nor
+    # The month lock used to be marked by setting `invoices.is_voided` on every
+    # row of that month, so `is_voided == False` meant "neither locked nor
     # voided". The lock now lives in its own table, so the pending figure has
     # to ask that table — reading the invoice rows alone would count a locked
     # month as still owed.
@@ -1345,7 +1360,7 @@ def get_barber_earnings_summary(
         .filter(
             Invoice.barber_id == barber_id,
             Invoice.is_draft == False,  # noqa: E712
-            Invoice.is_closed == False,  # noqa: E712
+            Invoice.is_voided == False,  # noqa: E712
             Invoice.created_at >= _day_start(month_start),
             Invoice.created_at < _day_start(month_end),
         )
@@ -1372,7 +1387,7 @@ def get_barber_earnings_summary(
         .filter(
             Invoice.barber_id == barber_id,
             Invoice.is_draft == False,  # noqa: E712
-            Invoice.is_closed == False,  # noqa: E712
+            Invoice.is_voided == False,  # noqa: E712
             Invoice.created_at >= _day_start(today_start),
             Invoice.created_at < _day_start(today_end),
         )
@@ -1453,16 +1468,16 @@ def get_barber_commissions(
             # not add commission the summary does not report.
             "commission": _money(
                 Decimal("0")
-                if inv.is_closed
+                if inv.is_voided
                 else _commission(inv.subtotal_amount, rate)
             ),
             "customer_name": customer_name,
             "service_name": ", ".join(item_names[:2]) or "خدمة",
             # The customer paid at the till when the invoice was issued, so an
-            # issued invoice is paid. `is_closed` now means the invoice was
+            # issued invoice is paid. `is_voided` now means the invoice was
             # voided on its own — which is the opposite of paid.
-            "paid": not bool(inv.is_closed),
-            "voided": bool(inv.is_closed),
+            "paid": not bool(inv.is_voided),
+            "voided": bool(inv.is_voided),
         })
     return items
 
@@ -1486,7 +1501,7 @@ def get_barber_earnings_chart(
             Invoice.created_at >= _day_start(start),
             Invoice.created_at <= chart_end,
             Invoice.is_draft == False,
-            Invoice.is_closed == False,
+            Invoice.is_voided == False,
         )
         .all()
     )

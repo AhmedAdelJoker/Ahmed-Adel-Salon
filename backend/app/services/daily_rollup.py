@@ -49,7 +49,7 @@ def compute_day_aggregates(db: Session, day: date) -> dict:
             Invoice.created_at >= start_utc,
             Invoice.created_at <= end_utc,
             Invoice.is_draft.is_(False),
-            Invoice.is_closed.is_(False),
+            Invoice.is_voided.is_(False),
         )
         .one()
     )
@@ -60,7 +60,7 @@ def compute_day_aggregates(db: Session, day: date) -> dict:
             Invoice.created_at >= start_utc,
             Invoice.created_at <= end_utc,
             Invoice.is_draft.is_(False),
-            Invoice.is_closed.is_(False),
+            Invoice.is_voided.is_(False),
         )
         .group_by(Invoice.payment_method)
         .all()

@@ -86,7 +86,7 @@ def test_invoice_scope_excludes_drafts_and_voids(db_session):
     live = _seed_invoice(db_session, customer.customer_id, 100, "INV-SCOPE-1")
     draft = _seed_invoice(db_session, customer.customer_id, 900, "INV-SCOPE-2", is_draft=True)
     voided = _seed_invoice(db_session, customer.customer_id, 700, "INV-SCOPE-3")
-    voided.is_closed = True
+    voided.is_voided = True
     db_session.commit()
 
     amount, count = invoice_scope(
@@ -143,7 +143,7 @@ def test_summary_totals_agree_with_the_scopes(client, db_session):
     customer = _seed_customer(db_session, phone="01000000002")
     _seed_invoice(db_session, customer.customer_id, 200, "INV-SUM-1")
     voided = _seed_invoice(db_session, customer.customer_id, 999, "INV-SUM-2")
-    voided.is_closed = True
+    voided.is_voided = True
     _seed_invoice(db_session, customer.customer_id, 999, "INV-SUM-3", is_draft=True)
     _seed_expense(db_session, amount=30)
     _seed_expense(db_session, amount=20, status="pending_audit")
@@ -196,7 +196,7 @@ def test_financial_summary_endpoint(client, db_session):
     customer = _seed_customer(db_session, phone="01000000004")
     _seed_invoice(db_session, customer.customer_id, 150, "INV-ENDPOINT-1")
     voided = _seed_invoice(db_session, customer.customer_id, 400, "INV-ENDPOINT-2")
-    voided.is_closed = True
+    voided.is_voided = True
     _seed_expense(db_session, amount=50, category="صيانة")
     db_session.commit()
 
@@ -233,7 +233,7 @@ def test_revenue_export_counts_the_same_money_as_the_page(db_session):
     customer = _seed_customer(db_session, phone="01000000009")
     _seed_invoice(db_session, customer.customer_id, 200, "INV-EXP-1")
     voided = _seed_invoice(db_session, customer.customer_id, 999, "INV-EXP-2")
-    voided.is_closed = True
+    voided.is_voided = True
     _seed_invoice(db_session, customer.customer_id, 777, "INV-EXP-3", is_draft=True)
     _seed_expense(db_session, amount=30, business_date=today)
     _seed_expense(db_session, amount=50, status="pending_audit", business_date=today)

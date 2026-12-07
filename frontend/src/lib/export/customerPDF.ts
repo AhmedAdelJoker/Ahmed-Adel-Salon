@@ -284,7 +284,7 @@ export function exportCustomerPDF(params: ExportCustomerPDFParams): void {
             <td>${inv.invoice_no || `#${inv.id}`}</td>
             <td>${new Date(inv.created_at).toLocaleDateString("ar-EG")}</td>
             <td>${formatCurrency(inv.total_amount || inv.amount || 0)}</td>
-            <td><span class="badge ${inv.is_closed ? "badge-rose" : "badge-success"}">${inv.is_closed ? "ملغاة" : "صادرة"}</span></td>
+            <td><span class="badge ${inv.is_voided ? "badge-rose" : "badge-success"}">${inv.is_voided ? "ملغاة" : "صادرة"}</span></td>
           </tr>
         `).join("")}
       </tbody>

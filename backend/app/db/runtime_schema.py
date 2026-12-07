@@ -188,11 +188,23 @@ def ensure_runtime_schema() -> None:
             "ALTER TABLE business_settings ADD COLUMN penalty_cancel_pin_hash VARCHAR(255)",
         )
 
+        # `invoices.is_closed` was renamed to `is_voided` (it is the void
+        # flag, not "paid"). On an unmigrated database rename the existing
+        # column -- with its data -- instead of adding an empty `is_voided`
+        # beside an orphaned `is_closed`. Alembic-managed databases take
+        # the migration instead (this repair path is skipped at head).
+        if _has_column(connection, "invoices", "is_closed") and not _has_column(
+            connection, "invoices", "is_voided"
+        ):
+            connection.execute(
+                text("ALTER TABLE invoices RENAME COLUMN is_closed TO is_voided")
+            )
+
         _ensure_column(
             connection,
             "invoices",
-            "is_closed",
-            "ALTER TABLE invoices ADD COLUMN is_closed BOOLEAN DEFAULT 0",
+            "is_voided",
+            "ALTER TABLE invoices ADD COLUMN is_voided BOOLEAN DEFAULT 0",
         )
         _ensure_column(
             connection,

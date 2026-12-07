@@ -77,7 +77,7 @@ export interface InvoiceRecord {
   total?: number | string | null;
   net_total?: number | string | null;
   netTotal?: number | string | null;
-  is_closed?: boolean | null;
+  is_voided?: boolean | null;
   isClosed?: boolean | null;
   status?: string | null;
   invoice_status?: string | null;
@@ -204,7 +204,7 @@ export function invoicePaymentLabel(invoice: InvoiceRecord | null | undefined): 
 
 export function invoiceIsClosed(invoice: InvoiceRecord | null | undefined): boolean {
   if (!invoice) return false;
-  if (typeof invoice.is_closed === "boolean") return invoice.is_closed;
+  if (typeof invoice.is_voided === "boolean") return invoice.is_voided;
   if (typeof invoice.isClosed === "boolean") return invoice.isClosed;
   const status = String(
     invoice?.status ??

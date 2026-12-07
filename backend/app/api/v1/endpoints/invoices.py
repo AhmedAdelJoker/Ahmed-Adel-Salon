@@ -1034,9 +1034,9 @@ def _serialize_invoice(invoice: Invoice, customer: Customer | None, barber: Empl
             for p in (invoice.payments or [])
         ],
         "pdf_path": invoice.pdf_path,
-        "is_closed": bool(invoice.is_closed),
+        "is_voided": bool(invoice.is_voided),
         "closed_at": invoice.closed_at,
-        "status": "closed" if invoice.is_closed else "open",
+        "status": "closed" if invoice.is_voided else "open",
         "created_at": invoice.created_at,
         "items": [
             {
@@ -1118,11 +1118,11 @@ def get_monthly_archive(
 ):
     """تجميع الفواتير النهائية حسب الشهر مع الإحصائيات.
 
-    قفل الشهر مصدره جدول `month_closures` وحده، و`invoices.is_closed` يبقى
+    قفل الشهر مصدره جدول `month_closures` وحده، و`invoices.is_voided` يبقى
     لعنصر واحد: فاتورة أُلغيت أو أُقفلت منفردة. لذلك لا يمكن خلط الاثنين.
     """
     finalized = Invoice.is_draft.is_(False)
-    voided_finalized = finalized & Invoice.is_closed.is_(True)
+    voided_finalized = finalized & Invoice.is_voided.is_(True)
 
     # Salon-local month bucketing: `created_at` is stored in UTC, so the
     # old extract(year/month) UTC grouping counted invoices from the first
@@ -1286,7 +1286,7 @@ def close_month(
 ):
     """قفل شهر منتهٍ ومنع التعديل على فواتيره.
 
-    القفل صف في `month_closures`، لا تعديل على `invoices.is_closed`. فواتير
+    القفل صف في `month_closures`، لا تعديل على `invoices.is_voided`. فواتير
     الشهر الملغاة منفردة تبقى ملغاة بعد إعادة الفتح.
     """
     year, month = _parse_year_month(year_month)
@@ -1499,10 +1499,10 @@ def list_invoices(
 
     status_key = (status or "").strip().lower()
     if status_key in {"closed", "cancelled", "canceled", "voided", "void"}:
-        query = query.filter(Invoice.is_closed.is_(True))
+        query = query.filter(Invoice.is_voided.is_(True))
     elif status_key and status_key != "all":
         # "open", "paid" and "completed" all mean a normal, non-voided invoice.
-        query = query.filter(Invoice.is_closed.is_(False))
+        query = query.filter(Invoice.is_voided.is_(False))
 
     if q:
         # Escape % and _ for LIKE
@@ -1523,12 +1523,12 @@ def list_invoices(
     # revenue, the barber commission math already excludes them, and the
     # adjustment dialog tells the user a void "will not count towards
     # period sales". The cancelled count is reported separately.
-    active = Invoice.is_closed.is_(False)
+    active = Invoice.is_voided.is_(False)
     summary_count, summary_total, summary_closed = query.with_entities(
         func.coalesce(func.sum(case((active, 1), else_=0)), 0),
         func.coalesce(func.sum(case((active, Invoice.total_amount), else_=0)), 0),
         func.coalesce(
-            func.sum(case((Invoice.is_closed.is_(True), 1), else_=0)), 0
+            func.sum(case((Invoice.is_voided.is_(True), 1), else_=0)), 0
         ),
     ).one()
     summary_count = int(summary_count or 0)

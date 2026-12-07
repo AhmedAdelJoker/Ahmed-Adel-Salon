@@ -28,7 +28,7 @@ def _seed_invoice(
     invoice_no,
     offset,
     is_draft=False,
-    is_closed=False,
+    is_voided=False,
 ):
     year, month = _month_parts(offset)
     invoice = Invoice(
@@ -38,8 +38,8 @@ def _seed_invoice(
         subtotal_amount=Decimal(str(total)),
         total_amount=Decimal(str(total)),
         is_draft=is_draft,
-        is_closed=is_closed,
-        closed_at=datetime(year, month, 15, 12) if is_closed else None,
+        is_voided=is_voided,
+        closed_at=datetime(year, month, 15, 12) if is_voided else None,
         created_at=datetime(year, month, 15, 12),
     )
     db_session.add(invoice)
@@ -113,7 +113,7 @@ def test_month_lock_is_separate_from_voided_invoices(client, db_session):
         200,
         "INV-AR-B",
         -2,
-        is_closed=True,
+        is_voided=True,
     )
 
     resp = client.get("/api/v1/invoices/archive/monthly", headers=headers)
@@ -131,8 +131,8 @@ def test_month_lock_is_separate_from_voided_invoices(client, db_session):
 
     db_session.refresh(open_invoice)
     db_session.refresh(voided_invoice)
-    assert open_invoice.is_closed is False
-    assert voided_invoice.is_closed is True
+    assert open_invoice.is_voided is False
+    assert voided_invoice.is_voided is True
     assert db_session.query(MonthClosure).count() == 1
 
     resp = client.get("/api/v1/invoices/archive/monthly", headers=headers)
@@ -158,7 +158,7 @@ def test_month_lock_is_separate_from_voided_invoices(client, db_session):
     assert db_session.query(MonthClosure).count() == 0
 
     db_session.refresh(voided_invoice)
-    assert voided_invoice.is_closed is True
+    assert voided_invoice.is_voided is True
 
     resp = client.get("/api/v1/invoices/archive/monthly", headers=headers)
     month = next(row for row in resp.json() if row["key"] == _month_key(-2))
@@ -198,9 +198,9 @@ def test_close_month_rejects_drafts_and_leaves_final_invoices_open(client, db_se
 
     db_session.refresh(final)
     db_session.refresh(draft)
-    assert final.is_closed is False
+    assert final.is_voided is False
     assert draft.is_draft is True
-    assert draft.is_closed is False
+    assert draft.is_voided is False
 
 
 def test_close_month_requires_manager_role(client, db_session):

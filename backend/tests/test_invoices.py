@@ -62,7 +62,7 @@ def test_list_invoices_summary_covers_full_period_not_page(client, db_session):
 
 def test_list_invoices_summary_excludes_closed(client, db_session):
     invoices = _seed_three_invoices(client, db_session)
-    invoices[0].is_closed = True
+    invoices[0].is_voided = True
     db_session.commit()
 
     resp = client.get("/api/v1/invoices", headers=auth_headers(client))
@@ -80,12 +80,12 @@ def test_list_invoices_summary_excludes_closed(client, db_session):
     assert body["total"] == 3
     rows = {row["invoice_no"]: row for row in body["items"]}
     assert rows["INV-TEST-1"]["status"] == "closed"
-    assert rows["INV-TEST-1"]["is_closed"] is True
+    assert rows["INV-TEST-1"]["is_voided"] is True
 
 
-def test_list_invoices_status_filter_uses_is_closed(client, db_session):
+def test_list_invoices_status_filter_uses_is_voided(client, db_session):
     invoices = _seed_three_invoices(client, db_session)
-    invoices[0].is_closed = True
+    invoices[0].is_voided = True
     db_session.commit()
 
     closed = client.get(
@@ -98,7 +98,7 @@ def test_list_invoices_status_filter_uses_is_closed(client, db_session):
     assert closed_body["total"] == 1
     assert closed_body["summary"]["closed"] == 1
     assert closed_body["items"][0]["status"] == "closed"
-    assert closed_body["items"][0]["is_closed"] is True
+    assert closed_body["items"][0]["is_voided"] is True
 
     open_rows = client.get(
         "/api/v1/invoices",

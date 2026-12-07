@@ -640,7 +640,7 @@ def get_daily_summary(
             Invoice.created_at <= end_of_day,
             Invoice.is_draft == False,
             # A voided invoice is money the salon never took.
-            Invoice.is_closed == False,
+            Invoice.is_voided == False,
         )
         .one()
     )
@@ -662,7 +662,7 @@ def get_daily_summary(
             Invoice.created_at >= start_of_day,
             Invoice.created_at <= end_of_day,
             Invoice.is_draft == False,
-            Invoice.is_closed == False,
+            Invoice.is_voided == False,
         )
         .group_by(Invoice.payment_method)
         .all()
@@ -1235,7 +1235,7 @@ def get_cash_settlement(
         .options(joinedload(Invoice.created_by_user))
         .filter(
             Invoice.is_draft == False,  # noqa: E712
-            Invoice.is_closed == False,  # noqa: E712
+            Invoice.is_voided == False,  # noqa: E712
             or_(
                 Invoice.shift_id.in_(shift_ids),
                 and_(

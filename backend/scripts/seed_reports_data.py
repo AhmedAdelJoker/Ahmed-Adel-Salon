@@ -292,7 +292,7 @@ def main() -> None:
                     tax_amount=Decimal("0.00"),
                     total_amount=total,
                     created_by_user_id=owner.id,
-                    is_closed=is_voided,
+                    is_voided=is_voided,
                     is_draft=is_draft,
                     created_at=created_at,
                 )
@@ -536,10 +536,10 @@ def main() -> None:
         db.add_all(expenses)
         db.commit()
 
-        voided_invoices = sum(1 for i in invoices if i.is_closed)
+        voided_invoices = sum(1 for i in invoices if i.is_voided)
         draft_invoices = sum(1 for i in invoices if i.is_draft)
         revenue = sum(
-            (i.total_amount for i in invoices if not i.is_closed and not i.is_draft),
+            (i.total_amount for i in invoices if not i.is_voided and not i.is_draft),
             Decimal("0.00"),
         )
         print(
