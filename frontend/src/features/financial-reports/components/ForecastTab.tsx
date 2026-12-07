@@ -133,7 +133,7 @@ export function ForecastTab({
                   <CartesianGrid
                     strokeDasharray="8 8"
                     vertical={false}
-                    stroke="var(--border)"
+                    stroke="var(--line-subtle)"
                     opacity={0.5}
                   />
 
@@ -163,7 +163,7 @@ export function ForecastTab({
 
                   <ReTooltip
                     content={<FinanceTooltip />}
-                    cursor={{ stroke: "var(--border)" }}
+                    cursor={{ stroke: "var(--line-subtle)" }}
                   />
 
                   <Legend wrapperStyle={{ fontSize: 11, fontWeight: 800 }} />
@@ -304,7 +304,7 @@ export function ForecastTab({
                   <CartesianGrid
                     strokeDasharray="8 8"
                     vertical={false}
-                    stroke="var(--border)"
+                    stroke="var(--line-subtle)"
                     opacity={0.5}
                   />
 
@@ -334,7 +334,7 @@ export function ForecastTab({
 
                   <ReTooltip
                     content={<FinanceTooltip />}
-                    cursor={{ stroke: "var(--border)" }}
+                    cursor={{ stroke: "var(--line-subtle)" }}
                   />
 
                   <Area

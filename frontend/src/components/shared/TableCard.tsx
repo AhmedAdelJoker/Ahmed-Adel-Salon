@@ -69,7 +69,7 @@ export function TableCard({
   return (
     <section
       className={cn(
-        "flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-raised shadow-sm",
+        "flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-raised",
         className,
       )}
     >
@@ -129,7 +129,7 @@ export function TableCard({
 /** Skeleton that mirrors the table card shape. */
 export function TableCardSkeleton({ rows = TABLE_PAGE_SIZE, cols = 5 }: { rows?: number; cols?: number }) {
   return (
-    <div className="w-full" aria-busy="true" aria-live="polite">
+    <div className="w-full" aria-busy="true">
       {/* header bar */}
       <div className="flex items-center gap-4 border-b border-line bg-raised px-4 py-3">
         {Array.from({ length: cols }).map((_, i) => (
@@ -164,7 +164,7 @@ export function TableCardEmpty({
 }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-accent/5 text-content-tertiary">
+      <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-sunken text-content-tertiary">
         <Inbox className="h-6 w-6" aria-hidden="true" />
       </span>
       {title && <p className="text-sm font-bold text-content">{title}</p>}

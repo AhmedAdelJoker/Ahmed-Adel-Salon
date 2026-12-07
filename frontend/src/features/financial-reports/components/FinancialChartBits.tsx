@@ -23,14 +23,14 @@ export function FinanceTooltip({
   const available = payload.filter((entry) => entry.value != null);
   if (available.length === 0) {
     return (
-      <div className="min-w-[180px] rounded-2xl border border-line bg-raised/95 p-4 text-label-sm font-bold text-content-secondary shadow-premium backdrop-blur-md">
+      <div className="min-w-[180px] rounded-xl border border-line bg-raised p-4 text-label-sm font-bold text-content-secondary shadow-elev2">
         <p>{title}</p>
         <p className="mt-1 text-content-tertiary">{t("finRep.forecast.monthlyUnavailable")}</p>
       </div>
     );
   }
   return (
-    <div className="min-w-[180px] rounded-2xl border border-line bg-raised/95 p-4 shadow-premium backdrop-blur-md">
+    <div className="min-w-[180px] rounded-xl border border-line bg-raised p-4 shadow-elev2">
       <p className="mb-2 text-label-sm font-bold text-content-secondary">{title}</p>
       <div className="space-y-1.5">
         {available.map((entry, index) => (

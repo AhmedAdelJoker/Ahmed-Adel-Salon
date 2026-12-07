@@ -32,6 +32,7 @@ import {
   Users,
   Calendar,
   Clock,
+  Inbox,
 } from "lucide-react";
 
 type TabId = "adjustments" | "expenses" | "payroll" | "expenseEdits";
@@ -520,7 +521,7 @@ export default function ApprovalsPage() {
             : "inline-flex items-center gap-1 text-[11px] font-semibold text-content-tertiary"
         }
       >
-        <Clock size={11} aria-hidden="true" />
+        <Clock size={13} aria-hidden="true" />
         {age.text}
       </span>
     );
@@ -567,11 +568,16 @@ export default function ApprovalsPage() {
 
   const emptyRow = (tab: TabId, colSpan: number) => (
     <tr>
-      <td colSpan={colSpan} className="px-5 py-16 text-center text-sm font-bold text-content-tertiary">
-        {tab === "adjustments" && t("approvals.noPendingAdjustments")}
-        {tab === "expenses" && t("approvals.noPendingExpenses")}
-        {tab === "payroll" && t("approvals.noPendingPayroll")}
-        {tab === "expenseEdits" && t("approvals.noPendingExpenseEdits")}
+      <td colSpan={colSpan} className="px-5 py-14">
+        <div className="flex flex-col items-center justify-center gap-2 text-center">
+          <Inbox size={28} className="text-content-tertiary" aria-hidden="true" />
+          <p className="text-sm font-bold text-content-secondary">
+            {tab === "adjustments" && t("approvals.noPendingAdjustments")}
+            {tab === "expenses" && t("approvals.noPendingExpenses")}
+            {tab === "payroll" && t("approvals.noPendingPayroll")}
+            {tab === "expenseEdits" && t("approvals.noPendingExpenseEdits")}
+          </p>
+        </div>
       </td>
     </tr>
   );

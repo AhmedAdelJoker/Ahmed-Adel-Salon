@@ -109,7 +109,7 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
                   <stop offset="95%" stopColor="var(--chart-7)" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="8 8" vertical={false} stroke="var(--border)" opacity={0.5} />
+              <CartesianGrid strokeDasharray="8 8" vertical={false} stroke="var(--line-subtle)" opacity={0.5} />
               <XAxis
                 dataKey="label"
                 axisLine={false}
@@ -125,7 +125,7 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
                 tickFormatter={compactTick}
                 tick={{ fontSize: 10, fontWeight: 800, fill: "var(--color-content-secondary)" }}
               />
-              <ReTooltip content={<FinanceTooltip />} cursor={{ stroke: "var(--border)" }} />
+              <ReTooltip content={<FinanceTooltip />} cursor={{ stroke: "var(--line-subtle)" }} />
 
               {showPrev && hasPrevious && (
                 <>

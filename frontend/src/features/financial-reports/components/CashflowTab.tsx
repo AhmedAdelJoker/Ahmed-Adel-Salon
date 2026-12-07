@@ -365,7 +365,7 @@ export function CashflowTab({
 
 
 
-              <CartesianGrid strokeDasharray="8 8" vertical={false} stroke="var(--border)" opacity={0.5} />
+              <CartesianGrid strokeDasharray="8 8" vertical={false} stroke="var(--line-subtle)" opacity={0.5} />
 
 
 
@@ -429,7 +429,7 @@ export function CashflowTab({
 
 
 
-              <ReTooltip content={<FinanceTooltip />} cursor={{ stroke: "var(--border)" }} />
+              <ReTooltip content={<FinanceTooltip />} cursor={{ stroke: "var(--line-subtle)" }} />
 
 
 
