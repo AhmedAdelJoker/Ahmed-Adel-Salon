@@ -109,12 +109,15 @@ class OwnerDashboardStatsFields(BaseModel):
     unconfirmedRevenue: float = 0
     collectionEfficiency: float | None = None
     occupancy: int | None = None
-    todayRevenueTrend: int = 0
-    todayExpensesTrend: int = 0
-    netProfitTrend: int = 0
-    todayAppointmentsTrend: int = 0
-    avgInvoiceTrend: int = 0
-    occupancyTrend: int = 0
+    # Trends are `null` when there is no measurable previous window (zero
+    # baseline or a failed comparison). `0` would render as "flat", which
+    # is a measurement this endpoint did not make.
+    todayRevenueTrend: int | None = None
+    todayExpensesTrend: int | None = None
+    netProfitTrend: int | None = None
+    todayAppointmentsTrend: int | None = None
+    avgInvoiceTrend: int | None = None
+    occupancyTrend: int | None = None
     newCustomersThisWeek: int = 0
 
 
@@ -143,6 +146,7 @@ class OperatingDailyPointRead(BaseModel):
 
 
 class OperatingTopBarberRead(BaseModel):
+    id: int = 0
     name: str = ""
     invoices: int = 0
     revenue: float = 0

@@ -59,7 +59,7 @@ from app.models.pos_shift import PosShift
 from app.models.product import Product
 from app.models.user import User
 
-from app.core.clock import coerce_naive, salon_now, to_salon
+from app.core.clock import coerce_naive, salon_now, to_salon, to_salon_wallclock
 
 router = APIRouter(prefix="/owner", tags=["Owner Reports"])
 
@@ -70,6 +70,30 @@ DOCUMENT_WARNING_DAYS = 30
 # finding is about how long it has been open rather than drifting as the clock
 # moves.
 SHIFT_GRACE_HOURS = 12
+
+
+class OwnerAlertRead(BaseModel):
+    key: str
+    source: str
+    title: str
+    message: str = ""
+    priority: str
+    occurred_at: str | None = None
+    destination: str
+
+
+class OwnerAlertCountsRead(BaseModel):
+    total: int = 0
+    high: int = 0
+    medium: int = 0
+    low: int = 0
+
+
+class OwnerAlertsRead(BaseModel):
+    alerts: list[OwnerAlertRead] = []
+    counts: OwnerAlertCountsRead = OwnerAlertCountsRead()
+    generated_at: str = ""
+    sources: list[str] = []
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -112,7 +136,9 @@ def _document_alerts(db: Session, now: datetime) -> list[dict[str, Any]]:
                 # A document that already expired is worse than one about to.
                 "priority": "high" if days < 0 else "medium",
                 "occurred_at": _iso(doc.created_at), "_sort_at": doc.created_at,
-                "destination": "/owner/hr",
+                # The HR surface lives at /manager/hr; "/owner/hr" was never
+                # a declared route and landed the owner back home.
+                "destination": "/manager/hr",
             }
         )
     return alerts
@@ -149,16 +175,20 @@ def _low_stock_alerts(db: Session) -> list[dict[str, Any]]:
 def _open_shift_alerts(db: Session, now: datetime) -> list[dict[str, Any]]:
     """Shifts still open well past the end of the working day.
 
-    Compares in salon wall-clock via `coerce_naive`, so a SQLite row stored
-    naive and a PostgreSQL row stored aware are judged against the same
-    cutoff instead of one of them always looking stale.
+    Compares in salon wall-clock via `to_salon_wallclock` (stored stamps
+    are UTC), so a SQLite row stored naive-UTC and a PostgreSQL row stored
+    aware are judged against the same cutoff instead of one of them always
+    looking stale by the UTC offset.
     """
     cutoff = to_salon(now) - timedelta(hours=SHIFT_GRACE_HOURS)
     rows = db.query(PosShift).filter(PosShift.status == "open").all()
 
     alerts = []
     for shift in rows:
-        opened = coerce_naive(shift.opened_at)
+        # Stored UTC; the cutoff is salon wall-clock. Reading the naive
+        # stored value as salon time (the old `coerce_naive`) flagged shifts
+        # overdue a full UTC offset early.
+        opened = to_salon_wallclock(shift.opened_at)
         if opened is not None and opened > cutoff:
             continue
         alerts.append(
@@ -178,7 +208,7 @@ def _open_shift_alerts(db: Session, now: datetime) -> list[dict[str, Any]]:
     return alerts
 
 
-@router.get("/alerts")
+@router.get("/alerts", response_model=OwnerAlertsRead)
 def list_owner_alerts(
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
@@ -268,7 +298,10 @@ def list_owner_alerts(
             "message": n.message or "",
             "priority": "low",
             "occurred_at": _iso(n.created_at), "_sort_at": n.created_at,
-            "destination": "/notifications",
+            # There is no standalone notifications route; the alerts centre
+            # is where the owner triages them. "/notifications" was a dead
+            # destination that silently bounced to the role home page.
+            "destination": "/owner/alerts",
         }
         for n in unread
     ]

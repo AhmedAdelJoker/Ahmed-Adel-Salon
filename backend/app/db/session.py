@@ -1,5 +1,6 @@
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.pool import NullPool
 import os
 from pathlib import Path
 
@@ -22,18 +23,22 @@ except Exception:
 def _pool_kwargs() -> dict:
     """Connection pool sizing.
 
-    Postgres/MySQL already get a real pool (these were tuned in Phase 2).
-    SQLite needs one too: SQLAlchemy defaults a file-backed SQLite engine to
-    `QueuePool` in 2.0, but the default `pool_size=5` starves the FastAPI
-    threadpool on a busy shift, and every extra connection competes for the
-    single writer lock. A small pool + WAL beats a large one here.
+    Postgres/MySQL get a real pool (tuned in Phase 2). SQLite gets
+    `NullPool`: a pooled connection is just a file handle here, and the
+    QueuePool ceiling (5 + 10) was reached in production logs
+    (`QueuePool limit of size 5 overflow 10 reached`) whenever the morning
+    poll burst and POS traffic landed together -- every waiter then burned
+    its full 30s timeout before answering. With NullPool each checkout opens
+    its own connection and closes it on return, so there is no ceiling to
+    exhaust; WAL + `busy_timeout` still serialize writers, which is the
+    actual SQLite bottleneck. In-memory databases keep the default
+    SingletonThreadPool (a NullPool would hand each checkout a fresh, empty
+    database).
     """
     if settings.DATABASE_URL.startswith("sqlite"):
-        return {
-            "pool_size": int(os.getenv("DB_SQLITE_POOL_SIZE", "5")),
-            "max_overflow": int(os.getenv("DB_SQLITE_MAX_OVERFLOW", "10")),
-            "pool_timeout": int(os.getenv("DB_SQLITE_POOL_TIMEOUT", "30")),
-        }
+        if ":memory:" in settings.DATABASE_URL or "mode=memory" in settings.DATABASE_URL:
+            return {}
+        return {"poolclass": NullPool}
     return {
         "pool_size": int(os.getenv("DB_POOL_SIZE", "10")),
         "max_overflow": int(os.getenv("DB_MAX_OVERFLOW", "20")),

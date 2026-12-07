@@ -17,7 +17,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.core.clock import salon_now
+from app.core.clock import salon_now, utc_now_naive
 from app.models.customer import Customer
 from app.models.employee import Employee
 from app.models.invoice import Invoice
@@ -221,7 +221,10 @@ def test_an_overdue_open_shift_is_flagged(client, db_session):
     headers = _owner(client, db_session)
     user = db_session.query(User).filter(User.username == "ops_owner").first()
 
-    stale = salon_now() - timedelta(hours=20)
+    # Stored stamps are UTC (`CURRENT_TIMESTAMP`); seed them that way, the
+    # way production writes them, or the hours assertion measures the
+    # timezone conversion instead of the shift age.
+    stale = utc_now_naive() - timedelta(hours=20)
     db_session.add(
         PosShift(
             user_id=user.id,
@@ -247,7 +250,7 @@ def test_a_fresh_shift_is_not_overdue(client, db_session):
         PosShift(
             user_id=user.id,
             status="open",
-            opened_at=salon_now() - timedelta(hours=1),
+            opened_at=utc_now_naive() - timedelta(hours=1),
             opening_cash=Decimal("500"),
         )
     )

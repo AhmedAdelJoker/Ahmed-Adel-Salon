@@ -39,17 +39,17 @@ def test_occupancy_is_a_real_number_when_the_query_works(client, db_session):
 def test_occupancy_is_null_when_the_count_cannot_be_computed(client, db_session, monkeypatch):
     """The regression itself.
 
-    `db.query` belongs to this test's session; the endpoint builds its own from
+    `db.query` belongs to this test's session; the service builds its own from
     `get_db`, so patching it here would not reach the code under test. Instead
-    the `Employee` symbol inside the endpoint module is replaced with something
-    that raises on attribute access, which is exactly the shape of failure the
-    `except` clause was there to catch.
+    the `Employee` symbol inside the dashboard service module is replaced with
+    something that raises on attribute access, which is exactly the shape of
+    failure the `except` clause was there to catch.
 
     The rest of the dashboard keeps reporting real figures throughout. That
     isolation is the point: the old handler produced 72 while everything else
     looked healthy, so nothing on the page indicated a failure had occurred.
     """
-    from app.api.v1.endpoints import owner as owner_module
+    from app.services import owner_dashboard as dashboard_service
 
     headers = _owner_headers(client, db_session)
 
@@ -58,7 +58,7 @@ def test_occupancy_is_null_when_the_count_cannot_be_computed(client, db_session,
         def id(self):
             raise RuntimeError("simulated database failure")
 
-    monkeypatch.setattr(owner_module, "Employee", _ExplodingEmployee)
+    monkeypatch.setattr(dashboard_service, "Employee", _ExplodingEmployee)
 
     resp = client.get("/api/v1/owner/dashboard-stats", headers=headers)
 

@@ -234,6 +234,24 @@ def coerce_naive(moment: datetime | None) -> datetime | None:
     return to_salon(moment) if moment.tzinfo is not None else moment
 
 
+def to_salon_wallclock(moment: datetime | None) -> datetime | None:
+    """Salon wall-clock reading of a *stored* timestamp.
+
+    Stored stamps follow the storage convention: naive values are UTC
+    (SQLite's ``CURRENT_TIMESTAMP`` and ``utc_now_naive``), aware values
+    carry their own zone. This is the conversion reporting code must use
+    when it compares a stored stamp against ``salon_now()`` -- passing a
+    naive stored UTC stamp through ``coerce_naive``/``to_salon`` unchanged
+    silently shifts it by the salon offset (2-3 hours in Cairo), which is
+    how a 01:00 sale lands on yesterday and a 2-hour-old shift reads as
+    5 hours old. ``coerce_naive`` stays for values that are already salon
+    wall-clock (attendance punches written by salon-time writers).
+    """
+    if moment is None:
+        return None
+    return to_salon(moment) if moment.tzinfo is not None else utc_to_salon_naive(moment)
+
+
 def is_same_instant(a: datetime, b: datetime) -> bool:
     left = a if a.tzinfo is not None else a.replace(tzinfo=timezone.utc)
     right = b if b.tzinfo is not None else b.replace(tzinfo=timezone.utc)

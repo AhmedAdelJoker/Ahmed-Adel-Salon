@@ -5,7 +5,7 @@ Each test pins a defect found in the pre-execution audit:
 - `/dashboard/manager-summary` returned all-time camelCase totals while the
   manager page read today-scoped snake_case fields, so every KPI rendered its
   zero fallback (efficiency a hard-coded "95%").
-- Voided invoices (`is_closed`, the void flag) counted as revenue on the
+- Voided invoices (`is_voided`, the void flag) counted as revenue on the
   owner/cashier summaries while the financial reports excluded them.
 - `/owner/dashboard-stats` carried no collections figure, so the accountant
   page typed "88%" into the JSX.
@@ -40,7 +40,7 @@ def _customer(db_session, phone):
     return customer
 
 
-def _invoice(db_session, customer, number, total, *, is_closed=False, created_at=None):
+def _invoice(db_session, customer, number, total, *, is_voided=False, created_at=None):
     row = Invoice(
         invoice_no=number,
         customer_id=customer.customer_id,
@@ -48,7 +48,7 @@ def _invoice(db_session, customer, number, total, *, is_closed=False, created_at
         subtotal_amount=Decimal(str(total)),
         total_amount=Decimal(str(total)),
         is_draft=False,
-        is_closed=is_closed,
+        is_voided=is_voided,
         created_at=created_at or utc_now_naive(),
     )
     db_session.add(row)
@@ -127,7 +127,7 @@ def test_manager_summary_contract(client, db_session):
 def test_voided_invoice_is_not_revenue(client, db_session):
     headers = _headers(client, db_session, "own_phase0", "owner")
     customer = _customer(db_session, "01090000011")
-    _invoice(db_session, customer, "PH0-VOID", 500, is_closed=True)
+    _invoice(db_session, customer, "PH0-VOID", 500, is_voided=True)
     _invoice(db_session, customer, "PH0-OPEN", 100)
     db_session.commit()
 
