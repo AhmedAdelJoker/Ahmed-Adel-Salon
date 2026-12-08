@@ -5,7 +5,8 @@ title = "Ahmed-Adel-Salon secret scan configuration"
 [extend]
 useDefault = true
 
-# Six findings, all from the `generic-api-key` rule, all triaged by hand.
+# Seven findings, all triaged by hand (see the rotation note at the end for
+# the seventh, which is a real credential handled by rotation, not by hiding).
 #
 # The reason this file exists at all is that the gate now runs. `Fail on any
 # Gitleaks finding` was skipped on every run until 6fbf2b8, so the first time it
@@ -52,6 +53,20 @@ useDefault = true
 # rule-based scanner cannot distinguish from secrets. The alternative -- removing
 # the literals from the tests -- would mean generating a random password per run,
 # which changes what the tests assert for no security benefit.
+#
+# 7. `backend/tok.txt` (commit 97e9b20) — a real dev JWT, subject = admin.
+#    This one is NOT a false positive and must not be allowlisted. The file
+#    was untracked (aad9e16) so it stops accruing exposure, but the value
+#    remains in git history forever; the only remedy is rotating
+#    SECRET_KEY (which invalidates every JWT it signed — see
+#    backend/app/core/security.py). Rotation is an operator action at each
+#    deployment (local dev, packaged installs, production) and is
+#    deliberately not automated here: silently rotating on a shared
+#    database would log everyone out with no explanation.
+#    The regeneration helper scripts/rotate_secret_key.py exists so the
+#    rotation itself is one auditable, backup-first step instead of a
+#    hand edit. Run it, then re-run this scan: a clean scan with the old
+#    key still in history means the rotation did not happen.
 [allowlist]
 description = "Triaged false positives: a localStorage key name, and pytest fixture passwords."
 regexes = [
