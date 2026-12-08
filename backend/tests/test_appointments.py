@@ -98,12 +98,8 @@ def test_create_appointment_past_date(client, db_session):
     assert resp.status_code == 400
 
 
-def test_issue_invoice_sets_totals_and_deducts_stock(client, db_session, monkeypatch):
+def test_issue_invoice_sets_totals_and_deducts_stock(client, db_session):
     headers, customer, barber, service = _setup(client, db_session)
-    monkeypatch.setattr(
-        "app.api.v1.endpoints.appointments.upload_and_send_pdf",
-        lambda *args, **kwargs: None,
-    )
     product = Product(name="Shampoo", quantity=Decimal("10"), sell_price=Decimal("20"))
     db_session.add(product)
     db_session.flush()
@@ -177,8 +173,9 @@ def test_the_unique_violation_is_translated_to_a_409(client, db_session, monkeyp
     """Whatever the index raises becomes a 409, checked by reading the source.
 
     This is a source-level assertion and it is here because the behaviour cannot
-    be reached honestly from a test client. The endpoint's pre-check returns 400
-    for a second request, so the unique-index path is only reachable when two
+    be reached honestly from a test client. The endpoint's pre-check already
+    answers the structured 409 for a second request, so the unique-index path
+    is only reachable when two
     requests pass that SELECT at the same moment -- which needs two real
     transactions, which SQLite will not provide because it serialises every
     writer. Forcing it here would mean stubbing `flush` and the pre-check both,
@@ -201,27 +198,35 @@ def test_the_unique_violation_is_translated_to_a_409(client, db_session, monkeyp
     assert "except IntegrityError" in source, (
         "the unique violation is unhandled, so a concurrent second issue is a 500"
     )
-    assert "status_code=status.HTTP_409_CONFLICT" in source, (
-        "the handler exists but does not answer 409"
+    assert "raise_appointment_already_invoiced(existing)" in source, (
+        "the handler exists but does not delegate to the structured 409 raiser"
     )
-    # The `raise` that re-raises anything else must come after the 409 branch and
-    # before the rest of the endpoint. Anything that is not this particular
-    # violation has to keep propagating, or a genuine data fault reaches the
-    # cashier as "this appointment is already billed", which is worse than a
-    # 500 because it is confidently wrong.
+    # The bare `raise` that re-raises anything else must come after the 409
+    # delegation. Anything that is not this particular violation has to keep
+    # propagating, or a genuine data fault reaches the cashier as "this
+    # appointment is already billed", which is worse than a 500 because it is
+    # confidently wrong.
     handler = source.split("except IntegrityError", 1)[1]
-    conflict_at = handler.find("HTTP_409_CONFLICT")
-    # Eight spaces, and the `raise` alone on its line. `raise HTTPException(` is
-    # the 409 branch, not the re-raise; matching on the substring "raise" finds
-    # the wrong one and the test passes for a reason that has nothing to do with
-    # what it claims to check.
+    conflict_at = handler.find("raise_appointment_already_invoiced(existing)")
+    # Eight spaces, and the `raise` alone on its line. Matching on the bare
+    # substring "raise" would find the delegation call first and the test
+    # would pass for a reason that has nothing to do with what it claims.
     reraise_at = handler.find("\n        raise\n", conflict_at)
-    assert conflict_at != -1, "the 409 branch is missing"
+    assert conflict_at != -1, "the 409 delegation is missing"
     assert reraise_at > conflict_at > -1, (
         "the handler does not re-raise IntegrityErrors that are not about "
         "appointment_id, so unrelated data faults would be reported to the "
         "cashier as an already-billed appointment"
     )
+    # And the delegate itself is the structured 409 the manual-invoice path
+    # raises for the same condition, so both paths answer identically.
+    from app.services import pos_checkout_service
+
+    helper_source = inspect.getsource(
+        pos_checkout_service.raise_appointment_already_invoiced
+    )
+    assert "409" in helper_source
+    assert "APPOINTMENT_ALREADY_INVOICED" in helper_source
 
 
 def test_create_appointment_requires_auth(client):

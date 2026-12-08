@@ -18,6 +18,8 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db.session import get_db
 from app.core.booking_status import holds_barber_time
+from app.core.errors import http_error
+from app.core.locking import lock_one
 from app.models.user import User
 from app.models.employee import Employee
 from app.models.customer import Customer
@@ -26,7 +28,6 @@ from app.models.appointment import Appointment
 from app.models.appointment_service import AppointmentService
 from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
-from app.models.invoice_payment import InvoicePayment
 from app.models.invoice_counter import InvoiceCounter
 from app.models.business_settings import BusinessSettings
 from app.core.clock import salon_now
@@ -49,7 +50,11 @@ from app.schemas.appointment import (
     BarberAppointmentsResponse,
     BarberAppointmentStats,
 )
-from app.schemas.invoice import IssueInvoiceResponse
+from app.schemas.invoice import (
+    InvoiceItemManualCreate,
+    InvoiceManualCreate,
+    IssueInvoiceResponse,
+)
 
 from app.api.deps import (
     require_any_staff,
@@ -63,13 +68,26 @@ from app.services.meta_whatsapp_service import (
     send_appointment_reminder_24h_template,
     send_appointment_reminder_2h_template,
     send_text_message,
-    upload_and_send_pdf,
 )
 from app.services.pdf_service import generate_invoice_pdf
 from app.services.inventory_service import deduct_stock_for_invoice
 from app.services.loyalty_service import update_customer_loyalty
-from app.crud.core_business import create_cash_transaction
 from app.services.websocket import manager
+from app.core.roles import normalize_role
+from app.services.expense_governance import ensure_month_open
+from app.services.financial_policy import get_financial_policy
+from app.services.manager_approval_service import (
+    PURPOSE_INVOICE_CREATE,
+    consume_manager_approval,
+)
+from app.services.pos_checkout_service import (
+    PosCheckoutService,
+    current_shift_for,
+    ensure_appointment_not_invoiced,
+    existing_invoice_for_appointment,
+    line_commission_amount,
+    raise_appointment_already_invoiced,
+)
 
 import json
 
@@ -264,6 +282,65 @@ def _parse_patch_time(value) -> time:
         ) from None
 
 
+def _coerce_slot_time(value) -> time:
+    """Explicit time parsing for slot checks.
+
+    The slot helpers used to swallow parse failures (`except: pass`) and hand
+    the raw string to ``datetime.combine`` — a malformed time became a 500
+    TypeError instead of a validation answer. Unparseable input is a client
+    error, so say so: 422, never a silent pass-through.
+    """
+    if isinstance(value, time):
+        return value
+    if isinstance(value, str):
+        parts = value.strip().split(":")
+        if len(parts) in (2, 3) and all(part.isdigit() for part in parts):
+            try:
+                hour = int(parts[0])
+                minute = int(parts[1])
+                second = int(parts[2]) if len(parts) == 3 else 0
+                return time(hour, minute, second)
+            except ValueError:
+                pass
+    raise HTTPException(
+        status_code=422,
+        detail="صيغة وقت الموعد غير صحيحة. يرجى استخدام صيغة HH:MM.",
+    )
+
+
+def _is_slot_unique_violation(exc: IntegrityError) -> bool:
+    """True when the failure is the partial unique index on the slot itself.
+
+    The app-level overlap check + barber row lock close the race on engines
+    with row locks; where they cannot (SQLite), this index is the backstop
+    and its violation must surface as a 409 the cashier can act on, not a 500.
+    Other integrity failures (FK, check constraints) are not slot conflicts
+    and keep their original error.
+    """
+    text = f"{exc} {getattr(exc, 'orig', '')}"
+    return "uq_appointments_barber_slot" in text
+
+
+def _translate_slot_integrity_error(db: Session, exc: IntegrityError) -> None:
+    """Rollback, then translate a slot unique-violation to a structured 409."""
+    db.rollback()
+    if _is_slot_unique_violation(exc):
+        raise http_error(
+            409,
+            "APPOINTMENT_SLOT_CONFLICT",
+            "يوجد تضارب في المواعيد: تم حجز هذا التوقيت مع الخبير للتو. يرجى اختيار وقت آخر.",
+        ) from exc
+    raise exc
+
+
+def _commit_or_slot_conflict(db: Session) -> None:
+    """Commit, translating a slot unique-violation into a structured 409."""
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        _translate_slot_integrity_error(db, exc)
+
+
 def appointment_eager_options() -> tuple:
     """Eager-load options for any query whose rows go through `_appointment_to_read`.
 
@@ -380,11 +457,7 @@ def _rebuild_appointment_services(db: Session, appointment: Appointment, items: 
     appointment.total_estimated_duration_minutes = total_duration
 
 def _is_within_shop_hours(db: Session, appt_date: date, appt_time: time, duration_minutes: int) -> bool:
-    if isinstance(appt_time, str):
-        try:
-            appt_time = time.fromisoformat(appt_time[:5])
-        except Exception:
-            pass
+    appt_time = _coerce_slot_time(appt_time)
 
     settings = db.query(BusinessSettings).first()
     if not settings or not settings.working_hours:
@@ -401,11 +474,7 @@ def _is_within_shop_hours(db: Session, appt_date: date, appt_time: time, duratio
     return appt_start_dt >= shop_open_dt and appt_end_dt <= shop_close_dt
 
 def _validate_future_datetime(appt_date: date, appt_time: time):
-    if isinstance(appt_time, str):
-        try:
-            appt_time = time.fromisoformat(appt_time[:5])
-        except Exception:
-            pass
+    appt_time = _coerce_slot_time(appt_time)
             
     now = salon_now()
     today = salon_now().date()
@@ -444,11 +513,18 @@ def _ensure_available_slot(
     duration_minutes: int,
     exclude_appointment_id: int | None = None,
 ) -> None:
-    if isinstance(appointment_time, str):
-        try:
-            appointment_time = time.fromisoformat(appointment_time[:5])
-        except Exception:
-            pass
+    appointment_time = _coerce_slot_time(appointment_time)
+
+    # Serialize slot allocation on the barber's row before the overlap query.
+    # Without this, two concurrent creates both read "free" and both insert:
+    # the partial unique index only rejects an identical start time, not an
+    # overlapping interval. `lock_one` takes SELECT ... FOR UPDATE on engines
+    # that support it (held until the caller's transaction commits, so the
+    # loser re-checks against the winner's committed row) and degrades to a
+    # plain read on SQLite, where the unique index + the 409 translation at
+    # commit time are the backstop. This function is only called from write
+    # paths; the read-only GET /check-conflict keeps its own lock-free query.
+    lock_one(db, Employee, barber_id)
 
     # 1. Check shop hours first
     if not _is_within_shop_hours(db, appointment_date, appointment_time, duration_minutes):
@@ -480,9 +556,14 @@ def _ensure_available_slot(
         if new_start_dt < exist_end_dt and new_end_dt > exist_start_dt:
             barber = db.query(Employee).filter(Employee.id == barber_id).first()
             barber_name = barber.display_name if barber else "الخبير"
-            raise HTTPException(
-                status_code=409,
-                detail=f"يوجد تضارب في المواعيد: الخبير {barber_name} لديه حجز آخر في هذا التوقيت ({exist_start_dt.strftime('%H:%M')} - {exist_end_dt.strftime('%H:%M')}).",
+            raise http_error(
+                409,
+                "APPOINTMENT_SLOT_CONFLICT",
+                f"يوجد تضارب في المواعيد: الخبير {barber_name} لديه حجز آخر في هذا التوقيت ({exist_start_dt.strftime('%H:%M')} - {exist_end_dt.strftime('%H:%M')}).",
+                barber_id=barber_id,
+                conflicting_appointment_id=appt.id,
+                conflicting_start=exist_start_dt.isoformat(),
+                conflicting_end=exist_end_dt.isoformat(),
             )
 
 def _get_manageable_appointment(
@@ -1057,48 +1138,51 @@ def create_appointment(payload: AppointmentCreate, db: Session = Depends(get_db)
             detail="عذراً، هذا الموعد خارج ساعات عمل المحل الرسمية. يرجى اختيار موعد آخر."
         )
 
-    if not _ensure_available_slot(
+    _ensure_available_slot(
         db,
         barber_id=payload.barber_id,
         appointment_date=payload.appointment_date,
         appointment_time=payload.appointment_time,
         duration_minutes=total_duration,
-    ):
-        pass # _ensure_available_slot raises HTTPException on conflict
+    )
 
     appointment = Appointment(
-        customer_id=payload.customer_id, 
-        barber_id=payload.barber_id, 
-        appointment_date=payload.appointment_date, 
-        appointment_time=payload.appointment_time, 
-        status="pending", 
+        customer_id=payload.customer_id,
+        barber_id=payload.barber_id,
+        appointment_date=payload.appointment_date,
+        appointment_time=payload.appointment_time,
+        status="pending",
         notes=payload.notes,
         booking_source=payload.booking_source or "shop",
-        created_by_user_id=getattr(current_user, "id", None), 
+        created_by_user_id=getattr(current_user, "id", None),
         updated_by_user_id=getattr(current_user, "id", None)
     )
     db.add(appointment)
-    db.flush()
-    _rebuild_appointment_services(db, appointment, payload.services)
-    db.commit()
+    # One transaction for the booking and its audit row: previously the
+    # appointment committed first and the CREATE log in a second commit, so a
+    # failure in between left a booking with no trail. The barber row lock
+    # taken in _ensure_available_slot is held until this commit.
+    try:
+        db.flush()
+        _rebuild_appointment_services(db, appointment, payload.services)
+        log_booking_change(
+            db,
+            appointment.id,
+            getattr(current_user, "id", None),
+            "CREATE",
+            new_val={
+                "customer_id": appointment.customer_id,
+                "barber_id": appointment.barber_id,
+                "date": str(appointment.appointment_date),
+                "time": str(appointment.appointment_time),
+                "status": appointment.status
+            }
+        )
+        db.commit()
+    except IntegrityError as exc:
+        _translate_slot_integrity_error(db, exc)
     db.refresh(appointment)
     appointment = db.query(Appointment).options(*appointment_eager_options()).filter(Appointment.id == appointment.id).first()
-    
-    # Log the creation
-    log_booking_change(
-        db, 
-        appointment.id, 
-        getattr(current_user, "id", None), 
-        "CREATE", 
-        new_val={
-            "customer_id": appointment.customer_id,
-            "barber_id": appointment.barber_id,
-            "date": str(appointment.appointment_date),
-            "time": str(appointment.appointment_time),
-            "status": appointment.status
-        }
-    )
-    db.commit()
 
     _publish_appointment_event(
         "appointment_created",
@@ -1131,21 +1215,22 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
             db.add(customer)
             db.flush()
     
-    # Parse date and time
+    # Parse date and time explicitly: a malformed value is a 422, never a
+    # silent fallback to today/now — that booked a slot the cashier did not
+    # ask for.
     if payload.appointment_date:
         try:
-            appt_date = datetime.strptime(payload.appointment_date, "%Y-%m-%d").date()
+            appt_date = date.fromisoformat(payload.appointment_date.strip())
         except ValueError:
-            appt_date = salon_now().date()
+            raise HTTPException(
+                status_code=422,
+                detail="صيغة تاريخ الموعد غير صحيحة. يرجى استخدام صيغة YYYY-MM-DD.",
+            ) from None
     else:
         appt_date = salon_now().date()
-    
+
     if payload.appointment_time:
-        try:
-            time_parts = payload.appointment_time.split(":")
-            appt_time = time(int(time_parts[0]), int(time_parts[1]))
-        except (ValueError, IndexError):
-            appt_time = salon_now().time()
+        appt_time = _coerce_slot_time(payload.appointment_time)
     else:
         appt_time = salon_now().time()
     
@@ -1172,10 +1257,13 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
         # Only staff who actually deliver services (or their assistants) may
         # take a walk-in. "Any active employee" could hand a haircut to
         # whoever happens to be first in the roster (cashier, accountant...).
+        # Deterministic order: the auto-assign loop locks each candidate's row
+        # while checking it, and a fixed order keeps concurrent walk-ins from
+        # locking the same barbers in opposite orders.
         present_barbers = db.query(Employee).filter(
             Employee.is_active == True,
             Employee.job_title.in_(list(SERVICE_PROVIDER_JOB_TITLES) + ["barber_assistant"]),
-        ).all()
+        ).order_by(Employee.id.asc()).all()
         
         if not present_barbers:
             raise HTTPException(
@@ -1235,38 +1323,41 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
     target_status, auto_note = _handle_shop_hours_and_status(db, appt_date, appt_time, total_duration, "waiting")
 
     appointment = Appointment(
-        customer_id=customer.customer_id, 
-        barber_id=assigned_barber_id, 
-        appointment_date=appt_date, 
-        appointment_time=appt_time, 
-        status=target_status, 
+        customer_id=customer.customer_id,
+        barber_id=assigned_barber_id,
+        appointment_date=appt_date,
+        appointment_time=appt_time,
+        status=target_status,
         notes=(f"{payload.notes or ''}\n{auto_note}" if auto_note else payload.notes),
         booking_source=payload.booking_source or "shop",
         created_by_user_id=getattr(current_user, "id", None)
     )
     db.add(appointment)
-    db.flush()
-    
-    for sid in walkin_service_ids:
-        srv = db.query(Service).filter(Service.id == sid).first()
-        if srv:
-            db.add(AppointmentService(appointment_id=appointment.id, service_id=srv.id, service_name_snapshot=srv.name, price_snapshot=srv.price, duration_snapshot_minutes=getattr(srv, "duration_minutes", 30), quantity=1, is_active=True))
+    try:
+        db.flush()
 
-    # SessionLocal runs with autoflush=False, so the rows above are still
-    # pending in the identity map. Without this flush the query below reads an
-    # empty table and the new session is born with total_estimated_price=0.00
-    # and no services -- a card that looks payable but has nothing on it.
-    db.flush()
+        for sid in walkin_service_ids:
+            srv = db.query(Service).filter(Service.id == sid).first()
+            if srv:
+                db.add(AppointmentService(appointment_id=appointment.id, service_id=srv.id, service_name_snapshot=srv.name, price_snapshot=srv.price, duration_snapshot_minutes=getattr(srv, "duration_minutes", 30), quantity=1, is_active=True))
 
-    # Compute totals so the session card / queue shows the right amount.
-    total_price = Decimal("0.00")
-    total_duration = 0
-    for asvc in db.query(AppointmentService).filter(AppointmentService.appointment_id == appointment.id).all():
-        total_price += Decimal(str(asvc.price_snapshot or 0)) * (asvc.quantity or 1)
-        total_duration += (asvc.duration_snapshot_minutes or 0) * (asvc.quantity or 1)
-    appointment.total_estimated_price = total_price
-    appointment.total_estimated_duration_minutes = total_duration if total_duration > 0 else 30
-    db.commit()
+        # SessionLocal runs with autoflush=False, so the rows above are still
+        # pending in the identity map. Without this flush the query below reads an
+        # empty table and the new session is born with total_estimated_price=0.00
+        # and no services -- a card that looks payable but has nothing on it.
+        db.flush()
+
+        # Compute totals so the session card / queue shows the right amount.
+        total_price = Decimal("0.00")
+        total_duration = 0
+        for asvc in db.query(AppointmentService).filter(AppointmentService.appointment_id == appointment.id).all():
+            total_price += Decimal(str(asvc.price_snapshot or 0)) * (asvc.quantity or 1)
+            total_duration += (asvc.duration_snapshot_minutes or 0) * (asvc.quantity or 1)
+        appointment.total_estimated_price = total_price
+        appointment.total_estimated_duration_minutes = total_duration if total_duration > 0 else 30
+        db.commit()
+    except IntegrityError as exc:
+        _translate_slot_integrity_error(db, exc)
     db.refresh(appointment)
     _publish_appointment_event(
         "appointment_created",
@@ -1352,7 +1443,7 @@ def update_appointment(
         changed_by_user_id=getattr(current_user, "id", None),
         source="appointments_api",
     )
-    db.commit()
+    _commit_or_slot_conflict(db)
     db.refresh(appointment)
     appointment = db.query(Appointment).options(*appointment_eager_options()).filter(Appointment.id == appointment.id).first()
     _publish_appointment_event(
@@ -1446,6 +1537,28 @@ async def patch_appointment(
                 exclude_appointment_id=appointment.id
             )
 
+    # A status-only patch can also reactivate a released booking (cancelled ->
+    # waiting) without carrying any slot fields; that path skipped the slot
+    # check entirely and could double-book the chair. When slot fields are
+    # present the block above already checked with the new values, so this
+    # covers only the status-only case, against the stored slot.
+    slot_fields_present = bool(p_date or p_time or p_barber or "services" in payload)
+    if (
+        not slot_fields_present
+        and p_status is not None
+        and (original_status or "").strip().lower() in _RELEASED_STATUSES
+        and _canonical_status(p_status) not in _RELEASED_STATUSES
+        and appointment.barber_id
+    ):
+        _ensure_available_slot(
+            db,
+            barber_id=appointment.barber_id,
+            appointment_date=appointment.appointment_date,
+            appointment_time=appointment.appointment_time,
+            duration_minutes=_appointment_duration_minutes(appointment),
+            exclude_appointment_id=appointment.id,
+        )
+
     allowed_fields = {
         "customer_id",
         "barber_id",
@@ -1488,7 +1601,7 @@ async def patch_appointment(
         changed_by_user_id=getattr(current_user, "id", None),
         source="appointments_api",
     )
-    db.commit()
+    _commit_or_slot_conflict(db)
     db.refresh(appointment)
     await _broadcast_appointment_event(
         "appointment_updated",
@@ -1567,7 +1680,7 @@ async def update_appointment_status(appointment_id: int, payload: AppointmentSta
         source="reception_board",
         reason=getattr(payload, "cancellation_reason", None),
     )
-    db.commit()
+    _commit_or_slot_conflict(db)
     db.refresh(appointment)
 
     await _broadcast_appointment_event(
@@ -1657,7 +1770,7 @@ async def assign_barber_to_appointment(
 
     appointment.barber_id = payload.employee_id
     appointment.updated_by_user_id = getattr(current_user, "id", None)
-    db.commit()
+    _commit_or_slot_conflict(db)
     db.refresh(appointment)
     await _broadcast_appointment_event(
         "appointment_updated",
@@ -1700,26 +1813,105 @@ def delete_appointment(
         customer_id=deleted_customer_id,
     )
 
+
+def _appointment_checkout_payload(
+    appointment: Appointment,
+    appointment_services: list,
+    canonical_method: str,
+) -> InvoiceManualCreate:
+    """Carrier payload for the shared checkout steps.
+
+    `calculate_totals`/`record_payments` read discount and payment fields off
+    an InvoiceManualCreate. The appointment's own lines are priced from the
+    booking snapshots by the endpoint, so the payload's items only need to
+    satisfy the schema; a snapshot row whose catalogue service is gone keeps
+    its line on the invoice but carries no catalogue reference here.
+    """
+    items = [
+        InvoiceItemManualCreate(
+            item_type="service",
+            service_id=item.service_id,
+            quantity=item.quantity or 1,
+            employee_id=appointment.barber_id,
+        )
+        for item in appointment_services
+        if item.service_id
+    ]
+    if items:
+        return InvoiceManualCreate(
+            customer_id=appointment.customer_id,
+            payment_method=canonical_method,
+            appointment_id=appointment.id,
+            items=items,
+        )
+    return InvoiceManualCreate.model_construct(
+        customer_id=appointment.customer_id,
+        payment_method=canonical_method,
+        appointment_id=appointment.id,
+        items=[],
+        discount_amount=Decimal("0.00"),
+        points_redeemed=Decimal("0.00"),
+        discount_reason=None,
+        split_payments=None,
+        approval_token=None,
+    )
+
+
 @router.post("/{appointment_id}/issue-invoice", response_model=IssueInvoiceResponse, status_code=status.HTTP_201_CREATED)
-def issue_invoice_from_appointment(appointment_id: int, payment_method: str = "cash", db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner_write)):
+def issue_invoice_from_appointment(
+    appointment_id: int,
+    payment_method: str = "cash",
+    approval_token: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_cashier_manager_owner_write),
+):
+    """Issue the invoice for a finished appointment through the SAME money
+    rules as POST /invoices/manual.
+
+    This endpoint used to be a second, divergent checkout: snapshot prices
+    went in untaxed, no shift was stamped on the invoice or its payment, the
+    stock deduction was skipped whenever a service session existed, and the
+    follow-up work (PDF, WhatsApp) happened inline. It now runs the shared
+    PosCheckoutService steps — totals with VAT/service charge/loyalty,
+    shift-stamped payments, stock, loyalty, status history — keeping the one
+    appointment-specific trait: lines are priced from the prices snapshotted
+    at booking time, because a booking is a price commitment. WhatsApp
+    delivery is deliberately not done here; POST /invoices/{id}/send-whatsapp-pdf
+    is the one explicit path for that, exactly as after a manual sale.
+
+    One invoice per appointment is enforced by the DB unique index, which is
+    also this endpoint's idempotency story: a retry after a timeout answers
+    the structured APPOINTMENT_ALREADY_INVOICED 409 naming the invoice that
+    was created, instead of billing twice. Above the owner's approval limit a
+    cashier passes `approval_token` (POST /auth/manager-approval), like the
+    manual sale.
+    """
     appointment = db.query(Appointment).options(*appointment_eager_options()).filter(Appointment.id == appointment_id).first()
     if not appointment:
         raise HTTPException(status_code=404, detail="الحجز غير موجود")
-    existing_invoice = db.query(Invoice).filter(Invoice.appointment_id == appointment_id).first()
-    if existing_invoice:
-        raise HTTPException(status_code=400, detail="تم إصدار فاتورة لهذا الحجز بالفعل")
-    
+    ensure_appointment_not_invoiced(db, appointment.id)
+
     appointment_services = [item for item in (appointment.services or []) if item.is_active]
     if not appointment_services:
         raise HTTPException(status_code=400, detail="لا توجد خدمات فعالة داخل هذا الحجز لإصدار الفاتورة")
-    
+
     try:
-        payment_method = normalize_payment_instrument(payment_method).value
+        canonical_method = normalize_payment_instrument(payment_method).value
     except ValueError:
         raise HTTPException(status_code=400, detail="طريقة الدفع غير صحيحة")
+    if canonical_method == "split":
+        raise HTTPException(status_code=400, detail="الدفع المقسوم متاح من نقطة البيع فقط")
 
-    invoice_no = _generate_invoice_no(db)
-    total_amount = Decimal("0.00")
+    # Same gates as the manual sale: closed month, financial policy, channel.
+    ensure_month_open(db, salon_now().date(), "إنشاء فواتير جديدة")
+    business_settings = db.query(BusinessSettings).first()
+    policy = get_financial_policy(db)
+    canonical_method = PosCheckoutService.validate_payment_channel(
+        policy, business_settings, canonical_method
+    )
+
+    # Snapshot subtotal, with the line validations this path always had.
+    subtotal = Decimal("0.00")
     for item in appointment_services:
         qty = item.quantity or 0
         if qty <= 0:
@@ -1727,43 +1919,74 @@ def issue_invoice_from_appointment(appointment_id: int, payment_method: str = "c
         unit_price = Decimal(str(item.price_snapshot or 0))
         if unit_price < 0:
             raise HTTPException(status_code=400, detail="سعر الخدمة في الموعد غير صالح")
-        total_amount += unit_price * qty
-    total_amount = total_amount.quantize(Decimal("0.01"))
+        subtotal += unit_price * qty
+    subtotal = subtotal.quantize(Decimal("0.01"))
+
+    payload = _appointment_checkout_payload(appointment, appointment_services, canonical_method)
+    totals = PosCheckoutService.calculate_totals(
+        db,
+        payload=payload,
+        current_user=current_user,
+        customer_id=appointment.customer_id,
+        subtotal=subtotal,
+        business_settings=business_settings,
+        policy=policy,
+    )
+
+    # Manager approval above the owner limit, same gate as the manual sale.
+    approval_limit = Decimal(str(policy.get("maxInvoiceWithoutApproval", 0) or 0))
+    approver_user_id: int | None = None
+    if (
+        policy.get("requireManagerApprovalAboveLimit")
+        and approval_limit > 0
+        and totals.final_amount > approval_limit
+        and normalize_role(current_user.role) == "cashier"
+    ):
+        approver = consume_manager_approval(
+            db,
+            approval_token,
+            purpose=PURPOSE_INVOICE_CREATE,
+            requester_id=int(current_user.id),
+        )
+        approver_user_id = approver.id
+
+    shift = current_shift_for(db, current_user)
+    customer = db.query(Customer).filter(Customer.customer_id == appointment.customer_id).first()
+    barber = db.query(Employee).filter(Employee.id == appointment.barber_id).first()
 
     invoice = Invoice(
-        invoice_no=invoice_no,
+        invoice_no=_generate_invoice_no(db),
         appointment_id=appointment.id,
         customer_id=appointment.customer_id,
+        customer_name_snapshot=(f"{customer.first_name or ''} {customer.last_name or ''}".strip() if customer else None),
         barber_id=appointment.barber_id,
-        payment_method=payment_method,
-        subtotal_amount=total_amount,
-        discount_amount=Decimal("0.00"),
-        total_amount=total_amount,
+        payment_method=canonical_method,
+        subtotal_amount=subtotal,
+        discount_amount=totals.total_discount,
+        points_redeemed=totals.points_redeemed,
+        redemption_discount_amount=totals.redemption_discount,
+        tax_rate=totals.tax_rate,
+        tax_amount=totals.tax_amount,
+        service_charge_amount=totals.service_charge_amount,
+        total_amount=totals.final_amount,
+        shift_id=shift.id if shift else None,
         created_by_user_id=getattr(current_user, "id", None),
     )
+    if approver_user_id and hasattr(Invoice, "approver_user_id"):
+        invoice.approver_user_id = approver_user_id
     db.add(invoice)
     try:
-        # The flush is where the `uq_invoices_appointment_id` unique index
-        # actually fires, because that is the first moment this row exists in
-        # the transaction. Everything above -- the services walk, the totals, the
-        # PDF -- is wasted work if the constraint is going to reject the row, so
-        # the constraint is asked here rather than left to fail at `db.commit()`
-        # after the PDF has been generated and the cash leg created.
-        #
-        # Without this, the loser of the race gets a 500 from a unique
-        # violation. With it, the cashier who double-tapped gets the same 409
-        # the pre-check above would have given had the timing been different,
-        # and the message is the one they already know.
+        # The flush is where the one-invoice-per-appointment unique index
+        # fires; asking here (not at commit) keeps the loser of a double-issue
+        # race on the same structured 409 the pre-check above returns.
         db.flush()
-    except IntegrityError as exc:
+    except IntegrityError:
         db.rollback()
-        if "uq_invoices_appointment_id" in str(exc.orig) or "appointment_id" in str(exc.orig):
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="تم إصدار فاتورة لهذا الحجز بالفعل",
-            ) from exc
+        existing = existing_invoice_for_appointment(db, appointment.id)
+        if existing is not None:
+            raise_appointment_already_invoiced(existing)
         raise
-    
+
     invoice_items = []
     for item in appointment_services:
         qty = item.quantity or 0
@@ -1777,80 +2000,76 @@ def issue_invoice_from_appointment(appointment_id: int, payment_method: str = "c
                 quantity=qty,
                 unit_price=unit_price,
                 total_price=line_total,
+                employee_id=appointment.barber_id,
+                commission_amount=line_commission_amount(barber, line_total),
             )
         )
     db.add_all(invoice_items)
     db.flush()
 
-    customer = db.query(Customer).filter(Customer.customer_id == appointment.customer_id).first()
-    barber = db.query(Employee).filter(Employee.id == appointment.barber_id).first()
-    settings_row = db.query(BusinessSettings).first()
+    update_customer_loyalty(db, appointment.customer_id, totals.final_amount, invoice_id=invoice.id)
+    # Always deduct: the old `session is None` gate silently skipped stock for
+    # session-based appointments; remove_stock's per-(source, product) guard
+    # makes a repeat call a no-op (same reasoning as the manual sale).
+    deduct_stock_for_invoice(db, invoice_id=invoice.id, created_by_user_id=getattr(current_user, "id", None))
 
-    pdf_path = generate_invoice_pdf(
+    PosCheckoutService.record_payments(
+        db,
         invoice=invoice,
+        shift=shift,
+        current_user=current_user,
+        customer_id=appointment.customer_id,
+        main_barber_id=appointment.barber_id,
         items=invoice_items,
-        customer=customer,
-        barber=barber,
-        shop_name=settings_row.salon_name if settings_row else "SalonPro",
-        shop_phone=settings_row.shop_phone if settings_row else None,
+        payload=payload,
+        final_amount=totals.final_amount,
     )
-    invoice.pdf_path = pdf_path
-
-    appointment.status = "done"
 
     session = db.query(ServiceSession).filter(ServiceSession.appointment_id == appointment.id).first()
     if session:
         session.status = "completed"
         db.add(session)
 
-    update_customer_loyalty(db, appointment.customer_id, total_amount)
-    if session is None:
-        deduct_stock_for_invoice(db, invoice_id=invoice.id, created_by_user_id=getattr(current_user, "id", None))
+    old_status = appointment.status
+    appointment.status = "done"
+    from app.services.appointment_status_history import record_status_change
 
-    if total_amount > 0:
-        db.add(
-            InvoicePayment(
-                invoice_id=invoice.id,
-                payment_method=payment_method,
-                amount=total_amount,
-                reference_no=invoice.invoice_no,
-                received_by_user_id=getattr(current_user, "id", None),
-            )
+    record_status_change(
+        db,
+        appointment,
+        from_status=old_status,
+        to_status="done",
+        changed_by_user_id=getattr(current_user, "id", None),
+        source="invoice_payment",
+        reason=f"invoice {invoice.id}",
+    )
+
+    # PDF is best-effort, as on the manual path: a rendering failure must not
+    # fail a committed sale.
+    try:
+        pdf_path = generate_invoice_pdf(
+            invoice=invoice,
+            items=invoice_items,
+            customer=customer,
+            barber=barber,
+            shop_name=business_settings.salon_name if business_settings else "SalonPro",
+            shop_phone=business_settings.shop_phone if business_settings else None,
         )
-        create_cash_transaction(
-            db,
-            direction="in",
-            amount=float(total_amount),
-            transaction_type="invoice_payment",
-            payment_method=payment_method,
-            notes=f"تحصيل فاتورة {invoice.invoice_no}",
-            user_id=getattr(current_user, "id", None),
-            reference_type="invoice",
-            reference_id=invoice.id,
-            reference_no=invoice.invoice_no,
-            customer_id=appointment.customer_id,
-            employee_id=appointment.barber_id,
-            commit=False,
-        )
+        invoice.pdf_path = pdf_path
+    except Exception:
+        logger.exception("Error generating invoice PDF for appointment %s", appointment.id)
 
     db.commit()
     db.refresh(invoice)
 
-    if customer and customer.phone and pdf_path:
-        customer_name = f"{customer.first_name or ''} {customer.last_name or ''}".strip() or "عميلنا"
-        try:
-            upload_and_send_pdf(
-                db,
-                to_phone=customer.phone,
-                pdf_path=pdf_path,
-                filename=Path(pdf_path).name,
-                caption=f"مرحبًا {customer_name}، مرفق فاتورتك رقم {invoice_no}",
-                appointment_id=appointment.id,
-                invoice_id=invoice.id,
-                created_by_user_id=getattr(current_user, "id", None),
-            )
-        except Exception as exc:
-            logger.exception("WhatsApp invoice send failed: %s", exc)
+    _publish_appointment_event(
+        "appointment_status_changed",
+        appointment.id,
+        status="done",
+        old_status=old_status,
+        barber_id=appointment.barber_id,
+        customer_id=appointment.customer_id,
+    )
 
     return IssueInvoiceResponse(
         message="تم إصدار الفاتورة بنجاح",
