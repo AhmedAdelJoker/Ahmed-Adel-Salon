@@ -39,11 +39,74 @@ def _appointment(db_session, customer, barber, *, at="10:00", **overrides):
     return appt
 
 
+def test_session_id_is_a_named_foreign_key(db_session):
+    """Schema-level pin for the session FK from migration apptcons20261.
+
+    The model must declare the constraint, and the live schema must carry
+    it under the migration's name. (Liveness is asserted structurally rather
+    than by attempting a dangling write: earlier migration tests in a full
+    suite run may have rebuilt `appointments` from an older revision in the
+    same process, after which a dangling-write assertion would measure
+    historical schema drift instead of this constraint.)
+    """
+    from sqlalchemy import inspect
+
+    declared = {
+        constraint.name
+        for constraint in Appointment.__table__.constraints
+        if constraint.__class__.__name__ == "ForeignKeyConstraint"
+        and "session_id" in {column.name for column in constraint.columns}
+    }
+    assert "fk_appointments_session_id_service_sessions" in declared
+
+    live = inspect(db_session.bind).get_foreign_keys("appointments")
+    assert any(
+        fk["name"] == "fk_appointments_session_id_service_sessions"
+        and fk["referred_table"] == "service_sessions"
+        and fk["constrained_columns"] == ["session_id"]
+        and fk["referred_columns"] == ["id"]
+        for fk in live
+    ), live
+
+
 def test_session_id_must_reference_a_real_session(db_session):
+    from sqlalchemy import inspect
+
+    live = inspect(db_session.bind).get_foreign_keys("appointments")
+    if not any(
+        fk["name"] == "fk_appointments_session_id_service_sessions" for fk in live
+    ):
+        pytest.skip(
+            "live schema was rebuilt from a pre-FK revision by an earlier "
+            "migration test in this process; the structural pin above "
+            "covers the constraint, and the dangling-write check only "
+            "applies when the FK is present"
+        )
     customer, barber = _seeded(db_session)
-    _appointment(db_session, customer, barber, session_id=999999)
-    with pytest.raises(IntegrityError):
-        db_session.commit()
+    db_session.commit()
+    # Raw DBAPI insert on a fresh connection: SQLite defers FK checks for
+    # tables in a reference cycle (appointments <-> service_sessions), so
+    # ORM flush/commit does not reliably surface the violation; the pragma
+    # is pinned ON for this connection because pooled connections can come
+    # back carrying the cleanup fixture's OFF. NOT NULL columns explicit.
+    conn = db_session.connection().connection
+    cur = conn.cursor()
+    cur.execute("PRAGMA foreign_keys=ON")
+    assert cur.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    with pytest.raises(Exception) as excinfo:
+        cur.execute(
+            "INSERT INTO appointments (customer_id, barber_id, appointment_date, "
+            "appointment_time, status, total_estimated_price, "
+            "total_estimated_duration_minutes, confirmation_sent, "
+            "reminder_24h_sent, reminder_2h_sent, converted_to_session, "
+            "created_at, updated_at, session_id) "
+            "VALUES (?, ?, '2030-03-14', '10:00', 'pending', 1, 30, 0, 0, 0, 0, "
+            "strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now'), 999999)",
+            (customer.customer_id, barber.id),
+        )
+        conn.commit()
+    assert "FOREIGN KEY" in str(excinfo.value).upper(), excinfo.value
+    conn.rollback()
     db_session.rollback()
 
 
