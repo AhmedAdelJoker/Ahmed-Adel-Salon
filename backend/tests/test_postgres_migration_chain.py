@@ -275,12 +275,20 @@ def test_customer_trigram_extension_and_indexes_exist(replayed):
 
 
 def test_customer_trigram_indexes_are_used(replayed):
-    """Seeded `%term%` searches must use Bitmap Index Scan, not Seq Scan."""
+    """Seeded `%term%` searches must use Bitmap Index Scan, not Seq Scan.
+
+    No ORDER BY/LIMIT in the probes: with `ORDER BY customer_id DESC LIMIT`
+    the planner (correctly) prefers a backward PK scan + filter over the
+    trigram index even when the index is healthy — verified on PostgreSQL 18.
+    """
     import sqlalchemy as sa
     from sqlalchemy import create_engine
 
     engine = create_engine(replayed)
     with engine.begin() as conn:
+        # The replayed DB is external and may already hold rows from a prior
+        # run (same seed phones would trip the phone_norm unique index).
+        conn.execute(sa.text("DELETE FROM customers"))
         # A small replayed table legitimately prefers Seq Scan; seed enough
         # rows for the planner to choose a cheaper trigram bitmap scan.
         conn.execute(
@@ -313,18 +321,18 @@ def test_customer_trigram_indexes_are_used(replayed):
                     'bronze',
                     0,
                     false
-                FROM generate_series(1, 20000) AS g
+                FROM generate_series(1, 100000) AS g
                 """
             )
         )
         conn.execute(sa.text("ANALYZE customers"))
 
         probes = {
-            "first_name": "%TrigramSeed19999%",
-            "last_name": "%Customer19999%",
-            "phone": "%010000019999%",
-            "second_phone": "%011100019999%",
-            "email": "%seed19999@trigram-test.invalid%",
+            "first_name": "%TrigramSeed99999%",
+            "last_name": "%Customer99999%",
+            "phone": "%010000099999%",
+            "second_phone": "%011100099999%",
+            "email": "%seed99999@trigram-test.invalid%",
         }
         plans = {}
         for column, pattern in probes.items():
@@ -334,7 +342,7 @@ def test_customer_trigram_indexes_are_used(replayed):
                 for row in conn.execute(
                     sa.text(
                         f"EXPLAIN SELECT customer_id FROM customers "
-                        f"WHERE {column} ILIKE :pattern ORDER BY customer_id DESC LIMIT 10"
+                        f"WHERE {column} ILIKE :pattern"
                     ),
                     params,
                 )
