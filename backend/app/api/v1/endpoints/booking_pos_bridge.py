@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.api.deps import require_cashier_manager_owner
 from app.db.session import get_db
 from app.models.appointment import Appointment
+from app.core.booking_status import bump_appointment_version
 from app.models.appointment_service import AppointmentService
 from app.models.invoice import Invoice
 from app.models.invoice_payment import InvoicePayment
@@ -124,6 +125,7 @@ def start_service(
         raise HTTPException(status_code=409, detail="الحجز لا يمكن بدء خدمته في الحالة الحالية")
     old_status = appointment.status
     appointment.status = "in_progress"
+    bump_appointment_version(appointment)
     db.commit()
     _publish_status_changed(appointment, old_status)
     return {"status": "success"}
@@ -156,6 +158,7 @@ def complete_service(
         )
     old_status = appointment.status
     appointment.status = "ready_for_payment"
+    bump_appointment_version(appointment)
     db.commit()
     _publish_status_changed(appointment, old_status)
     return {"status": "success"}
@@ -189,6 +192,7 @@ def mark_paid(
     # Align with the appointment invoice path (issue-invoice sets `done`);
     # boards count both spellings as finished, but one is enough.
     appointment.status = "done"
+    bump_appointment_version(appointment)
     db.commit()
     _publish_status_changed(appointment, old_status)
     return {"status": "success", "invoice_id": invoice.id}

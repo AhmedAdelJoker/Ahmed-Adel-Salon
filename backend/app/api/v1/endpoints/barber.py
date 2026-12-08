@@ -14,6 +14,7 @@ from app.models.employee import Employee
 from app.models.employee_working_hour import EmployeeWorkingHour
 from app.models.employee_time_off import EmployeeTimeOff
 from app.models.appointment import Appointment
+from app.core.booking_status import bump_appointment_version
 from app.models.appointment_service import AppointmentService
 from app.models.customer import Customer
 from app.models.month_closure import MonthClosure
@@ -662,6 +663,7 @@ async def update_service_status(
         appointment.started_at = utc_now_naive()
 
     appointment.status = new_status
+    bump_appointment_version(appointment)
     db.add(appointment)
     db.commit()
 

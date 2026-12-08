@@ -35,3 +35,14 @@ def holds_barber_time():
     from app.models.appointment import Appointment
 
     return Appointment.status.notin_(RELEASED_BOOKING_STATUSES)
+
+
+def bump_appointment_version(appointment) -> None:
+    """Advance the optimistic-locking counter after a mutation.
+
+    Every writer of an appointment row (staff endpoints, POS bridge,
+    invoicing, expiry sweep, public flows) calls this next to its change
+    so the version clients read stays truthful. Enforcement lives in the
+    staff endpoints (`_ensure_appointment_version` in appointments.py).
+    """
+    appointment.version = int(getattr(appointment, "version", 1) or 1) + 1

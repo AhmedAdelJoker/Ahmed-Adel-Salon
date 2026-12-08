@@ -114,6 +114,11 @@ class Appointment(Base):
     # minutes at 10:25, not 25. Set on the transition into `waiting`.
     checked_in_at = Column(DateTime(timezone=True), nullable=True)
 
+    # Optimistic-locking counter: starts at 1, incremented by every
+    # mutation path. Staff endpoints optionally require the version the
+    # client read and 409 on a mismatch (APPOINTMENT_VERSION_CONFLICT).
+    version = Column(Integer, nullable=False, default=1, server_default="1")
+
     total_estimated_price = Column(Numeric(10, 2), nullable=False, default=0)
     total_estimated_duration_minutes = Column(Integer, nullable=False, default=0)
 

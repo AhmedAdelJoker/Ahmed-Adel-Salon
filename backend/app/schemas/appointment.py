@@ -52,6 +52,10 @@ class AppointmentUpdate(BaseModel):
     notes: Optional[str] = None
     booking_source: Optional[str] = "shop"
     services: List[AppointmentServiceItemCreate]
+    # Optimistic-locking expectation: the version the client read. When
+    # provided and stale, the update is rejected with 409
+    # APPOINTMENT_VERSION_CONFLICT instead of overwriting a concurrent edit.
+    version: Optional[int] = None
 
     @field_validator("appointment_time", mode="before")
     @classmethod
@@ -72,6 +76,8 @@ class AppointmentMovePayload(BaseModel):
 class AppointmentStatusUpdate(BaseModel):
     status: str
     cancellation_reason: Optional[str] = None
+    # Optimistic-locking expectation (see AppointmentUpdate.version).
+    version: Optional[int] = None
 
 
 class AppointmentStatusHistoryRead(BaseModel):
@@ -92,6 +98,8 @@ class AppointmentStatusHistoryRead(BaseModel):
 
 class AppointmentAssignBarberPayload(BaseModel):
     employee_id: int
+    # Optimistic-locking expectation (see AppointmentUpdate.version).
+    version: Optional[int] = None
 
 
 class AppointmentFastWalkinCreate(BaseModel):
@@ -119,6 +127,7 @@ class AppointmentRead(BaseModel):
     booking_source: Optional[str] = "shop"
     total_estimated_price: Decimal
     total_estimated_duration_minutes: int
+    version: int = 1
     confirmation_sent: bool
     reminder_24h_sent: bool
     reminder_2h_sent: bool

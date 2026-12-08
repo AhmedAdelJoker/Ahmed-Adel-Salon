@@ -31,6 +31,7 @@ from app.models.offer import Offer
 from app.models.invoice_payment import InvoicePayment
 from app.models.pos_shift import PosShift
 from app.models.appointment import Appointment
+from app.core.booking_status import bump_appointment_version
 from app.schemas.invoice import DraftFinalizePayload, InvoiceItemManualCreate, InvoiceQuoteRead, InvoiceRead, InvoiceManualCreate
 from app.services.activity_service import log_activity
 from app.services.invoice_number_service import generate_invoice_no
@@ -523,6 +524,7 @@ def create_manual_invoice(
         if appointment:
             _old_status = appointment.status
             appointment.status = "done"
+            bump_appointment_version(appointment)
             from app.services.appointment_status_history import record_status_change
 
             record_status_change(

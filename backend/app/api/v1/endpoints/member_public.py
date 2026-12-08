@@ -23,6 +23,7 @@ from app.core.security import (
     verify_and_maybe_rehash,
 )
 from app.models.appointment import Appointment
+from app.core.booking_status import bump_appointment_version
 from app.models.customer import Customer
 from app.models.customer_cancellation_log import CustomerCancellationLog
 from app.models.member_account import MemberAccount
@@ -457,6 +458,7 @@ def cancel_member_booking(
     # Recorded so the salon can see why a slot opened up and whether the client
     # is a habitual canceller.
     appointment.cancellation_reason = payload.reason or "إلغاء بواسطة العميل"
+    bump_appointment_version(appointment)
     logger.info(
         "Member %s cancelled appointment %s (%s -> cancelled)",
         customer.customer_id,
@@ -554,6 +556,7 @@ def reschedule_member_booking(
     # Back to pending: the slot changed, so staff need to reconfirm rather than
     # inherit the old confirmation.
     appointment.status = "pending"
+    bump_appointment_version(appointment)
     db.add(appointment)
     db.commit()
 

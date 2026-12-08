@@ -11,6 +11,7 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
+from app.core.booking_status import bump_appointment_version
 from app.core.clock import salon_now
 from app.models.appointment import Appointment
 from app.models.customer import Customer
@@ -57,6 +58,7 @@ def auto_cancel_expired_appointments(db: Session) -> list[int]:
     cancelled_ids: list[int] = []
     for appt in all_expired:
         appt.status = "auto_cancelled"
+        bump_appointment_version(appt)
         customer = customers_by_id.get(appt.customer_id)
         if customer:
             current_count = getattr(customer, "cancellation_count", 0) or 0

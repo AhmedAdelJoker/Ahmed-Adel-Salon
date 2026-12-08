@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db.session import get_db
-from app.core.booking_status import holds_barber_time
+from app.core.booking_status import bump_appointment_version, holds_barber_time
 from app.core.errors import http_error
 from app.core.locking import lock_one
 from app.models.user import User
@@ -341,6 +341,53 @@ def _commit_or_slot_conflict(db: Session) -> None:
         _translate_slot_integrity_error(db, exc)
 
 
+def _ensure_appointment_version(
+    db: Session, appointment: Appointment, expected_version: int | None
+) -> None:
+    """Optimistic-locking gate for staff mutation endpoints.
+
+    When the client sends the version it read, take the appointment row
+    lock (serializing concurrent editors on engines with row locks),
+    refresh to the latest committed state, and compare. A mismatch means
+    someone else changed the booking since the client's screen loaded —
+    reject with a structured 409 instead of silently overwriting their
+    edit. No expected version = legacy behaviour (the counter still
+    advances via `bump_appointment_version` at each mutation site).
+    """
+    if expected_version is None:
+        return
+    lock_one(db, Appointment, appointment.id)
+    db.refresh(appointment)
+    current_version = int(getattr(appointment, "version", 1) or 1)
+    if current_version != int(expected_version):
+        raise http_error(
+            409,
+            "APPOINTMENT_VERSION_CONFLICT",
+            "تم تعديل هذا الحجز من مكان آخر — حدّث الصفحة ثم أعد المحاولة",
+            appointment_id=appointment.id,
+            current_version=current_version,
+        )
+
+
+def _parse_expected_version(payload: dict) -> int | None:
+    """Expected-version extraction for the free-form PATCH payload.
+
+    Accepts `version` (canonical) or `expectedVersion` (camelCase clients);
+    a non-integer value is a client bug, answered 422 rather than silently
+    skipping the optimistic-lock check.
+    """
+    raw = payload.get("version", payload.get("expectedVersion"))
+    if raw is None:
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=422,
+            detail="صيغة رقم نسخة الحجز غير صحيحة.",
+        ) from None
+
+
 def appointment_eager_options() -> tuple:
     """Eager-load options for any query whose rows go through `_appointment_to_read`.
 
@@ -393,6 +440,7 @@ def _appointment_to_read(db: Session, appointment: Appointment) -> AppointmentRe
         appointment_date=appointment.appointment_date,
         appointment_time=appointment.appointment_time,
         status=appointment.status,
+        version=getattr(appointment, "version", 1) or 1,
         notes=appointment.notes,
         booking_source=appointment.booking_source or "shop",
         total_estimated_price=appointment.total_estimated_price,
@@ -1359,6 +1407,7 @@ def update_appointment(
     current_user: User = Depends(require_cashier_manager_owner),
 ):
     appointment = _get_manageable_appointment(db, appointment_id)
+    _ensure_appointment_version(db, appointment, payload.version)
     old_status = appointment.status
     if not db.query(Customer).filter(Customer.customer_id == payload.customer_id).first():
         raise HTTPException(status_code=404, detail="العميل غير موجود")
@@ -1396,6 +1445,7 @@ def update_appointment(
     appointment.status = target_status
     appointment.booking_source = payload.booking_source or appointment.booking_source
     appointment.updated_by_user_id = getattr(current_user, "id", None)
+    bump_appointment_version(appointment)
     _rebuild_appointment_services(db, appointment, payload.services)
 
     # Log the update
@@ -1448,6 +1498,11 @@ async def patch_appointment(
     appointment = _get_manageable_appointment(db, appointment_id)
     if current_user.role == "accountant":
         raise HTTPException(status_code=403, detail="ليس لديك صلاحية تعديل الحجز")
+    _ensure_appointment_version(
+        db,
+        appointment,
+        _parse_expected_version(payload),
+    )
     # Captured before any mutation below (the shop-hours branch overwrites
     # appointment.status) so the explicit-status transition check compares
     # against the stored state, like PATCH /{id}/status does.
@@ -1557,7 +1612,7 @@ async def patch_appointment(
         appointment.status = _canonical_status(p_status)
 
     for key, value in payload.items():
-        if key in {"status", "services"}:
+        if key in {"status", "services", "version", "expectedVersion"}:
             continue
         db_key = field_map.get(key, key)
         if db_key not in allowed_fields:
@@ -1574,6 +1629,7 @@ async def patch_appointment(
         _rebuild_appointment_services(db, appointment, payload["services"])
         
     appointment.updated_by_user_id = getattr(current_user, "id", None)
+    bump_appointment_version(appointment)
     from app.services.appointment_status_history import record_status_change
 
     record_status_change(
@@ -1605,6 +1661,7 @@ async def update_appointment_status(appointment_id: int, payload: AppointmentSta
     if current_user.role == "barber" and barber_id != appointment.barber_id:
         raise HTTPException(status_code=403, detail="ليس لديك صلاحية لهذا الحجز")
     
+    _ensure_appointment_version(db, appointment, payload.version)
     old_status = appointment.status
     new_status = _canonical_status(payload.status)
     if new_status not in APPOINTMENT_STATUSES:
@@ -1651,6 +1708,7 @@ async def update_appointment_status(appointment_id: int, payload: AppointmentSta
 
     appointment.status = new_status
     appointment.updated_by_user_id = getattr(current_user, "id", None)
+    bump_appointment_version(appointment)
     # Audit trail + arrival/service-start stamps, same transaction.
     from app.services.appointment_status_history import record_status_change
 
@@ -1733,6 +1791,7 @@ async def assign_barber_to_appointment(
 ):
     appointment = _get_manageable_appointment(db, appointment_id)
     _ensure_existing_barber(db, payload.employee_id)
+    _ensure_appointment_version(db, appointment, payload.version)
     old_barber_id = appointment.barber_id
 
     # Full slot integrity, same as create: working hours + overlap against
@@ -1753,6 +1812,7 @@ async def assign_barber_to_appointment(
 
     appointment.barber_id = payload.employee_id
     appointment.updated_by_user_id = getattr(current_user, "id", None)
+    bump_appointment_version(appointment)
     _commit_or_slot_conflict(db)
     db.refresh(appointment)
     await _broadcast_appointment_event(
@@ -1784,6 +1844,7 @@ def delete_appointment(
     deleted_customer_id = appointment.customer_id
     appointment.status = "cancelled"
     appointment.cancellation_reason = "Deleted via API/UI"
+    bump_appointment_version(appointment)
     customer = db.query(Customer).filter(Customer.customer_id == appointment.customer_id).first()
     if customer:
         customer.cancellation_count += 1
@@ -2015,6 +2076,7 @@ def issue_invoice_from_appointment(
 
     old_status = appointment.status
     appointment.status = "done"
+    bump_appointment_version(appointment)
     from app.services.appointment_status_history import record_status_change
 
     record_status_change(
