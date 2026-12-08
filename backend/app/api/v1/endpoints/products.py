@@ -5,6 +5,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import case, desc, func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.db.session import get_db
@@ -23,6 +24,7 @@ from app.schemas.product import (
 from app.schemas.inventory import (
     InventoryAddStockPayload,
     InventoryAdjustPayload,
+    InventoryAdjustStockPayload,
     InventoryLogListResponse,
     InventoryLogRead,
     InventoryLogSummary,
@@ -56,6 +58,44 @@ def _require_management(current_user: User) -> None:
 
 def _has_stock(product: Product) -> bool:
     return float(product.quantity or 0) > 0
+
+
+def _sync_shelf_state(product: Product) -> None:
+    """Keep the archive flag equal to what is actually on the shelf.
+
+    Every stock-moving path (supply, issue, physical-count adjustment) has to
+    agree: a line with stock is on the shelf (active, not archived), and a line
+    at zero is not. Before this, adjusting a count never touched the flags, so
+    an emptied product stayed "active" at zero and a refilled archived one
+    stayed hidden from the active tab.
+    """
+    if _has_stock(product):
+        product.is_archived = False
+        product.is_active = True
+    else:
+        product.is_archived = True
+        product.is_active = False
+
+
+def _commit_or_sku_conflict(db: Session) -> None:
+    """Commit, translating the unique-SKU violation into a 409.
+
+    The unique index is the only real guard against two concurrent creates
+    picking the same SKU; without this the loser got a raw 500.
+    """
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if "sku" in str(getattr(exc, "orig", exc)).lower():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="رمز الصنف (SKU) مستخدم بالفعل",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="تعذر حفظ المنتج: بيانات مكررة أو غير صالحة",
+        )
 
 
 def _unit_cost_of(
@@ -134,13 +174,20 @@ def list_products(
             Product.quantity <= Product.min_quantity_alert,
         )
 
-    # Phase 2: optional explicit sort
+    # Phase 2: optional explicit sort.
+    #
+    # Only real table columns are sortable. `getattr(Product, field)` also
+    # resolves relationships and ORM internals (`metadata`, `inventory_logs`),
+    # which have no `.asc()` -- a stray `?sort=metadata` used to be a 500.
     if sort:
         sort_field = sort.lstrip("-")
-        desc = sort.startswith("-")
-        column = getattr(Product, sort_field, None)
-        if column is not None:
-            query = query.order_by(column.desc() if desc else column.asc())
+        column = Product.__table__.columns.get(sort_field)
+        if column is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"حقل الترتيب غير معروف: {sort_field}",
+            )
+        query = query.order_by(column.desc() if sort.startswith("-") else column.asc())
     else:
         query = query.order_by(Product.id.desc())
 
@@ -798,7 +845,7 @@ def create_product(
     product.quantity = 0
     product.is_active = not bool(getattr(product, "is_archived", False))
     db.add(product)
-    db.commit()
+    _commit_or_sku_conflict(db)
     db.refresh(product)
     return product
 
@@ -832,13 +879,21 @@ def update_product(
     if "quantity" in data:
         del data["quantity"]
 
+    # Archiving is a management decision everywhere else (the dedicated
+    # toggle endpoint checks it); the generic edit must not be the bypass.
+    if (
+        "is_archived" in data
+        and bool(data["is_archived"]) != bool(product.is_archived)
+    ):
+        _require_management(current_user)
+
     for field, value in data.items():
         setattr(product, field, value)
     if "is_archived" in data:
         product.is_active = not bool(product.is_archived)
 
     db.add(product)
-    db.commit()
+    _commit_or_sku_conflict(db)
     db.refresh(product)
     return product
 
@@ -885,9 +940,8 @@ def add_product_stock(
         created_by_user_id=current_user.id,
     )
     
-    # Auto-unarchive when adding stock
-    product.is_archived = False
-    product.is_active = True
+    # The shelf and its flags move together.
+    _sync_shelf_state(product)
 
     pending_expense = None
     if payload.create_expense:
@@ -1011,10 +1065,8 @@ def remove_product_stock(
         created_by_user_id=current_user.id,
     )
     
-    # Auto-archive if quantity hits zero
-    if product.quantity <= 0:
-        product.is_archived = True
-        product.is_active = False
+    # The shelf and its flags move together (a line at zero is archived).
+    _sync_shelf_state(product)
 
     db.commit()
     db.refresh(product)
@@ -1078,7 +1130,7 @@ def bulk_toggle_product_archive(
 @router.post("/{product_id}/adjust-stock", response_model=ProductRead)
 def adjust_product_stock(
     product_id: int,
-    payload: InventoryAdjustPayload,
+    payload: InventoryAdjustStockPayload,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
@@ -1095,6 +1147,9 @@ def adjust_product_stock(
         note=payload.note,
         created_by_user_id=current_user.id,
     )
+    # A counted shelf of zero is off the shelf (and a restocked archived line
+    # is back on it) -- the same rule supply and issue follow.
+    _sync_shelf_state(product)
 
     db.commit()
     db.refresh(product)

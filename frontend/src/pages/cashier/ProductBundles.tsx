@@ -286,14 +286,14 @@ export default function ProductBundles() {
               {t("productBundles.searchAria")}
             </label>
             <div className="relative">
-              <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-content-secondary" />
+              <Search className="absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-content-secondary" />
               <Input
                 id="bundle-search"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder={t("productBundles.searchPlaceholder")}
                 aria-label={t("productBundles.searchAria")}
-                className="h-11 pe-10 rounded-xl bg-sunken border-line font-bold"
+                className="h-11 ps-10 rounded-xl bg-sunken border-line font-bold"
               />
             </div>
           </div>
@@ -357,7 +357,7 @@ export default function ProductBundles() {
                     </div>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent pointer-events-none" />
-                  <div className="absolute top-3 left-3 flex gap-1.5 flex-wrap justify-end max-w-[60%]">
+                  <div className="absolute top-3 start-3 flex gap-1.5 flex-wrap justify-start max-w-[60%]">
                     <Badge
                       variant={isOffActive ? "success" : "secondary"}
                       size="sm"
@@ -417,7 +417,7 @@ export default function ProductBundles() {
                       <div className="text-[9px] font-black text-content-secondary uppercase tracking-[0.18em]">{t("productBundles.offerPrice")}</div>
                       <div className="text-2xl font-black text-success tabular-nums truncate">{formatCurrency(offer.offer_price)}</div>
                     </div>
-                    <div className="text-left space-y-1 shrink-0">
+                    <div className="text-end space-y-1 shrink-0">
                       <div className="text-[10px] font-black text-content-secondary line-through tabular-nums opacity-60">
                         {formatCurrency(offer.original_price)}
                       </div>
@@ -678,12 +678,12 @@ export default function ProductBundles() {
                       value={formData.offer_price}
                       onChange={(e) => setFormData((p) => ({ ...p, offer_price: e.target.value }))}
                       className={cn(
-                        "h-14 rounded-xl font-black text-xl tabular-nums ps-14 pe-4 bg-raised",
+                        "h-14 rounded-xl font-black text-xl tabular-nums ps-4 pe-14 bg-raised",
                         isPriceInvalid ? "border-danger focus:border-danger text-danger" : "border-line focus:border-accent",
                       )}
                       placeholder="0.00"
                     />
-                    <div className={cn("absolute left-4 top-1/2 -translate-y-1/2 font-black text-sm", isPriceInvalid ? "text-danger" : "text-content-secondary")}>{currencyLabel()}</div>
+                    <div className={cn("absolute end-4 top-1/2 -translate-y-1/2 font-black text-sm", isPriceInvalid ? "text-danger" : "text-content-secondary")}>{currencyLabel()}</div>
                   </div>
                   {isPriceInvalid && <p className="text-[11px] font-bold text-danger">{t("productBundles.priceExceedsMsg", { total: formatCurrency(totalPrice) })}</p>}
                   {!isPriceInvalid && !isPriceEmpty && totalPrice === 0 && (
@@ -880,7 +880,7 @@ export default function ProductBundles() {
                           whileTap={{ scale: 0.98 }}
                           key={p.id}
                           onClick={() => handleAddProductToBundle(p)}
-                          className="p-3.5 text-right rounded-2xl border border-line bg-raised hover:bg-sunken hover:border-accent/20 transition-all shadow-sm hover:shadow-md group flex flex-col gap-2 min-h-[84px]"
+                          className="p-3.5 text-start rounded-2xl border border-line bg-raised hover:bg-sunken hover:border-accent/20 transition-all shadow-sm hover:shadow-md group flex flex-col gap-2 min-h-[84px]"
                         >
                           <div className="text-[11px] font-black text-content line-clamp-2 leading-tight group-hover:text-accent transition-colors min-h-[28px]">
                             {p.name}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Package } from "lucide-react";
 import { staticURL } from "@/services/api";
 import { cn } from "@/lib/core/utils";
-import type { InventoryProductAny } from "@/features/inventory";
+import type { InventoryProduct } from "@/features/inventory";
 
 /**
  * Product thumbnail: the uploaded image when one exists and loads, otherwise
@@ -14,7 +14,7 @@ export function ProductThumb({
   className,
   fallbackClassName,
 }: {
-  product: InventoryProductAny;
+  product: InventoryProduct;
   className?: string;
   fallbackClassName?: string;
 }) {

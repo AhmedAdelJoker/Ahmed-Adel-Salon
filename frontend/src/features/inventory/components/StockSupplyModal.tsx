@@ -20,14 +20,14 @@ import {
   getAvailablePacks,
 } from "@/features/inventory";
 import type {
-  InventoryProductAny,
+  InventoryProduct,
   StockFormData,
 } from "@/features/inventory";
 
 export interface StockSupplyModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  editingProduct: InventoryProductAny | null;
+  editingProduct: InventoryProduct | null;
   stockUnitValue: string;
   stockUnitShortLabel: string;
   stockFormData: StockFormData;

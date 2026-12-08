@@ -25,18 +25,18 @@ import {
   getUnitMeta,
   isLowStock,
 } from "@/features/inventory";
-import type { InventoryProductAny } from "@/features/inventory";
+import type { InventoryProduct } from "@/features/inventory";
 import type { ReactNode } from "react";
 
 export interface InventoryCardProps {
-  product: InventoryProductAny;
+  product: InventoryProduct;
   /** Whether the row is in the current bulk-selection set. */
   selected: boolean;
   onToggleSelected: (id: number) => void;
-  onView: (product: InventoryProductAny) => void;
-  onSupply: (product: InventoryProductAny) => void;
-  onEdit: (product: InventoryProductAny) => void;
-  onHistory: (product: InventoryProductAny) => void;
+  onView: (product: InventoryProduct) => void;
+  onSupply: (product: InventoryProduct) => void;
+  onEdit: (product: InventoryProduct) => void;
+  onHistory: (product: InventoryProduct) => void;
 }
 
 function VitalStat({

@@ -26,10 +26,10 @@ export type {
 } from "@/features/inventory/design-tokens";
 export * from "@/features/inventory/insights";
 export { useInventoryData } from "@/features/inventory/hooks/useInventoryData";
-export type { InventoryProduct, InventoryStats } from "@/features/inventory/hooks/useInventoryData";
+export type { InventoryStats } from "@/features/inventory/hooks/useInventoryData";
+export type { InventoryLogRow, InventoryProduct } from "@/features/inventory/types";
 export { useInventoryForm } from "@/features/inventory/hooks/useInventoryForm";
 export type {
-  InventoryProductAny,
   ProductFormData,
   StockFormData,
 } from "@/features/inventory/hooks/useInventoryForm";

@@ -10,6 +10,13 @@ class InventoryAdjustPayload(BaseModel):
     note: Optional[str] = None
 
 
+class InventoryAdjustStockPayload(BaseModel):
+    """Absolute physical count: zero is a real answer (an empty shelf)."""
+
+    amount: Decimal = Field(..., ge=0)
+    note: Optional[str] = None
+
+
 class InventoryAddStockPayload(InventoryAdjustPayload):
     create_expense: bool = True
     purchase_price: Optional[Decimal] = Field(default=None, ge=0)

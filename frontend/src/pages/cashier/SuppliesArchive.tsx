@@ -29,6 +29,7 @@ import {
   ArchiveTable,
   StockAdjustDialog,
   printArchiveDocument,
+  presetRange,
   useInventoryArchiveData,
   type InventoryLog,
   type ArchiveTypeValue,
@@ -36,25 +37,6 @@ import {
 } from "@/features/inventory-archive";
 
 const PAGE_SIZE = 25;
-
-function presetRange(preset: Exclude<ArchivePreset, null>): { from: string; to: string } {
-  const today = new Date();
-  const toISO = (d: Date) => d.toISOString().slice(0, 10);
-  if (preset === "today") return { from: toISO(today), to: toISO(today) };
-  if (preset === "week") {
-    const start = new Date(today);
-    start.setDate(start.getDate() - 6);
-    return { from: toISO(start), to: toISO(today) };
-  }
-  if (preset === "month") {
-    const start = new Date(today.getFullYear(), today.getMonth(), 1);
-    return { from: toISO(start), to: toISO(today) };
-  }
-  // "lastMonth" — a full previous month, day 1 through its last day.
-  const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  const end = new Date(today.getFullYear(), today.getMonth(), 0);
-  return { from: toISO(start), to: toISO(end) };
-}
 
 export default function SuppliesArchive() {
   const { t } = useTranslation("owner");

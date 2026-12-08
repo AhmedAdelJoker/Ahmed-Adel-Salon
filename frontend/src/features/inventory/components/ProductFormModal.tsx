@@ -21,14 +21,14 @@ import {
 } from "@/features/inventory";
 import { currencyLabel } from "@/lib/core/currency";
 import type {
-  InventoryProductAny,
+  InventoryProduct,
   ProductFormData,
 } from "@/features/inventory";
 
 export interface ProductFormModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  editingProduct: InventoryProductAny | null;
+  editingProduct: InventoryProduct | null;
   formData: ProductFormData;
   setFormData: React.Dispatch<React.SetStateAction<ProductFormData>>;
   uniqueCategories: string[];

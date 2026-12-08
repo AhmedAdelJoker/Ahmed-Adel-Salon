@@ -7,9 +7,8 @@ import { normalizeListResponse } from "@/services/apiAdapter";
 import { exportService } from "@/services/exportService";
 import { salonDayKey } from "@/lib/format/salonTime";
 import type { CategoryAggregate } from "@/features/inventory";
+import type { InventoryProduct } from "@/features/inventory/types";
 import { TABLE_DENSE_PAGE_SIZE } from "@/lib/ui/tablePagination";
-
-export type InventoryProduct = Record<string, any>;
 
 export interface InventoryStats {
   total: number;

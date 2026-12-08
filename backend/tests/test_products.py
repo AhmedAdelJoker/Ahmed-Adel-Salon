@@ -402,3 +402,140 @@ def test_insights_empty_database(client, db_session):
     assert body["stagnant"] == []
     assert body["categories"] == []
     assert body["low_stock"] == []
+
+
+def test_blank_skus_do_not_collide(client, db_session):
+    """No code is NULL, not "": the unique index must not treat blanks as one."""
+    headers = _owner_headers(client, db_session)
+
+    first = client.post(
+        "/api/v1/products",
+        json={"name": "NoCode A", "unit": "piece", "cost_price": "5", "sku": ""},
+        headers=headers,
+    )
+    second = client.post(
+        "/api/v1/products",
+        json={"name": "NoCode B", "unit": "piece", "cost_price": "5", "sku": "   "},
+        headers=headers,
+    )
+
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201, second.text
+    assert first.json()["sku"] is None
+    assert second.json()["sku"] is None
+
+
+def test_duplicate_sku_is_a_conflict_not_a_server_error(client, db_session):
+    headers = _owner_headers(client, db_session)
+
+    first = client.post(
+        "/api/v1/products",
+        json={"name": "Coded", "unit": "piece", "cost_price": "5", "sku": "SKU-1"},
+        headers=headers,
+    )
+    assert first.status_code == 201, first.text
+
+    duplicate = client.post(
+        "/api/v1/products",
+        json={"name": "Same code", "unit": "piece", "cost_price": "5", "sku": "SKU-1"},
+        headers=headers,
+    )
+    assert duplicate.status_code == 409, duplicate.text
+    assert "SKU" in duplicate.json()["detail"]
+
+    plain = client.post(
+        "/api/v1/products",
+        json={"name": "Plain", "unit": "piece", "cost_price": "5"},
+        headers=headers,
+    )
+    assert plain.status_code == 201, plain.text
+
+    update = client.put(
+        f"/api/v1/products/{plain.json()['id']}",
+        json={"name": "Plain", "sku": "SKU-1"},
+        headers=headers,
+    )
+    assert update.status_code == 409, update.text
+
+
+def test_sort_only_accepts_real_columns(client, db_session):
+    headers = _owner_headers(client, db_session)
+
+    # `getattr(Product, ...)` also resolves relationships and ORM internals,
+    # which have no .asc() -- those used to be a 500.
+    for bad in ("metadata", "inventory_logs", "nope"):
+        resp = client.get("/api/v1/products", params={"sort": bad}, headers=headers)
+        assert resp.status_code == 400, (bad, resp.text)
+
+    ok = client.get("/api/v1/products", params={"sort": "-quantity"}, headers=headers)
+    assert ok.status_code == 200, ok.text
+
+
+def test_adjust_stock_keeps_the_shelf_flags_in_sync(client, db_session):
+    headers = _owner_headers(client, db_session)
+    product = _add_product(
+        db_session,
+        name="Counted",
+        unit="piece",
+        quantity=Decimal("5"),
+        is_archived=False,
+        is_active=True,
+    )
+
+    emptied = client.post(
+        f"/api/v1/products/{product.id}/adjust-stock",
+        json={"amount": 0, "note": "الجرد وجد الرف فارغًا"},
+        headers=headers,
+    )
+    assert emptied.status_code == 200, emptied.text
+    assert emptied.json()["is_archived"] is True
+    assert emptied.json()["is_active"] is False
+    db_session.expire_all()
+    assert Decimal(str(db_session.get(Product, product.id).quantity)) == Decimal("0")
+    logs_after_empty = db_session.query(InventoryLog).count()
+
+    # Counting the same number again is not a movement.
+    same = client.post(
+        f"/api/v1/products/{product.id}/adjust-stock",
+        json={"amount": 0},
+        headers=headers,
+    )
+    assert same.status_code == 200, same.text
+    assert db_session.query(InventoryLog).count() == logs_after_empty
+
+    restocked = client.post(
+        f"/api/v1/products/{product.id}/adjust-stock",
+        json={"amount": 3},
+        headers=headers,
+    )
+    assert restocked.status_code == 200, restocked.text
+    assert restocked.json()["is_archived"] is False
+    assert restocked.json()["is_active"] is True
+
+    negative = client.post(
+        f"/api/v1/products/{product.id}/adjust-stock",
+        json={"amount": -1},
+        headers=headers,
+    )
+    assert negative.status_code == 422, negative.text
+
+
+def test_cashier_cannot_archive_through_the_generic_update(client, db_session):
+    make_user(db_session, username="cashier-archive", role="cashier")
+    product = _add_product(db_session, name="Zero stock", unit="piece", quantity=0)
+    headers = auth_headers(client, username="cashier-archive", password="Cashier123")
+
+    resp = client.put(
+        f"/api/v1/products/{product.id}",
+        json={"name": "Zero stock", "is_archived": True},
+        headers=headers,
+    )
+    assert resp.status_code == 403, resp.text
+
+    # A plain edit of the same row still works for the front desk.
+    edit = client.put(
+        f"/api/v1/products/{product.id}",
+        json={"name": "Renamed by desk"},
+        headers=headers,
+    )
+    assert edit.status_code == 200, edit.text

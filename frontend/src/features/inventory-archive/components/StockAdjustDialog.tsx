@@ -38,8 +38,8 @@ interface ProductRow {
  *
  * The backend keeps `adjust-stock` as an absolute set (the counted quantity
  * becomes the new balance, the delta is logged as an `adjust` movement).
- * Zero is rejected by the API contract (`amount > 0`), so the form validates
- * against it instead of silently coercing an empty shelf to `1`.
+ * Zero is a legitimate count -- an empty shelf is archived by the same rule
+ * that supply and issue follow -- so it is accepted, not coerced to 1.
  */
 export function StockAdjustDialog({
   open,
@@ -97,7 +97,7 @@ export function StockAdjustDialog({
     hasSelection &&
     quantity.trim() !== "" &&
     Number.isFinite(newQty) &&
-    newQty > 0;
+    newQty >= 0;
   const isNoop = isValid && newQty === currentQty;
 
   const handleSave = useCallback(async () => {

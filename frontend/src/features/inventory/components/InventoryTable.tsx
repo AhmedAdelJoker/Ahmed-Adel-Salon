@@ -23,19 +23,19 @@ import {
   getUnitMeta,
   isLowStock,
 } from "@/features/inventory";
-import type { InventoryProductAny } from "@/features/inventory";
+import type { InventoryProduct } from "@/features/inventory";
 
 export interface InventoryTableProps {
-  products: InventoryProductAny[];
+  products: InventoryProduct[];
   selection: ReadonlySet<number>;
   onToggleOne: (id: number) => void;
   onToggleAll: (checked: boolean) => void;
   sort: string;
   onSortChange: (sort: string) => void;
-  onView: (product: InventoryProductAny) => void;
-  onSupply: (product: InventoryProductAny) => void;
-  onEdit: (product: InventoryProductAny) => void;
-  onHistory: (product: InventoryProductAny) => void;
+  onView: (product: InventoryProduct) => void;
+  onSupply: (product: InventoryProduct) => void;
+  onEdit: (product: InventoryProduct) => void;
+  onHistory: (product: InventoryProduct) => void;
 }
 
 /**

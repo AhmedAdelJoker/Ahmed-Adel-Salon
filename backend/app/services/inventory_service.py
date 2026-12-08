@@ -206,6 +206,10 @@ def adjust_stock(
     if new_quantity < 0:
         raise HTTPException(status_code=400, detail="لا يمكن أن يكون رصيد المخزون سالبًا")
     delta = new_quantity - current_qty
+    if delta == 0:
+        # A physical count that matches the shelf is information, not a
+        # movement: writing a zero row would pollute the audit trail.
+        return product
     product.quantity = new_quantity
     log = InventoryLog(
         product_id=product.id,

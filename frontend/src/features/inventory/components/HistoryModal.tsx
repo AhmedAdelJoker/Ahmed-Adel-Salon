@@ -12,14 +12,14 @@ import {
 import { EmptyState } from "@/components/shared/EmptyState";
 import { cn, formatDateTime } from "@/lib/core/utils";
 import { formatCount } from "@/features/inventory";
-import type { InventoryProductAny } from "@/features/inventory";
+import type { InventoryLogRow } from "@/features/inventory";
 
 export interface HistoryModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   productName: string | undefined;
   historyLoading: boolean;
-  historyLogs: InventoryProductAny[];
+  historyLogs: InventoryLogRow[];
   /** How many movements the product has in total (server count). */
   historyTotal?: number | null;
   unitShortLabel: string;

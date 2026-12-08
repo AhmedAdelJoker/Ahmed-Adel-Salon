@@ -17,7 +17,7 @@ import {
   getEstimatedUnitPrice,
   getUnitMeta,
 } from "@/features/inventory";
-import type { InventoryProductAny } from "@/features/inventory";
+import type { InventoryProduct } from "@/features/inventory";
 
 /** The dot grid painted over the gradient, built from the brand token. */
 const DOT_GRID_IMAGE =
@@ -26,11 +26,11 @@ const DOT_GRID_IMAGE =
 export interface ProductDetailsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  product: InventoryProductAny | null;
+  product: InventoryProduct | null;
   staticBaseUrl: string;
-  onOpenHistory: (product: InventoryProductAny) => void;
+  onOpenHistory: (product: InventoryProduct) => void;
   /** Optional: jump straight into edit mode (wires the details panel to the form). */
-  onEdit?: (product: InventoryProductAny) => void;
+  onEdit?: (product: InventoryProduct) => void;
 }
 
 /** Full read-only breakdown of a product — value, margin, alert status —

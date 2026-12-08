@@ -58,6 +58,7 @@ import {
   InventoryTable,
   BulkActionBar,
 } from "@/features/inventory";
+import type { InventoryProduct } from "@/features/inventory";
 import { PageHeader } from "@/components/shared/PremiumUI";
 
 type ViewMode = "cards" | "table";
@@ -331,7 +332,7 @@ export default function Inventory() {
       if (!trimmed) return;
       try {
         const res = await api.get("/products", { params: { q: trimmed, limit: 20 } });
-        const items = normalizeListResponse<any>(res).items;
+        const items = normalizeListResponse<InventoryProduct>(res).items;
         const exact = items.find(
           (item) => String(item?.sku || "").toLowerCase() === trimmed.toLowerCase(),
         );

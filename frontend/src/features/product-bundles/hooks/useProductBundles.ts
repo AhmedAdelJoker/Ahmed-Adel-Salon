@@ -62,6 +62,7 @@ export interface CatalogProduct {
   cost_price?: number | string;
   quantity?: number | string;
   min_quantity_alert?: number | string;
+  is_archived?: boolean;
   [key: string]: unknown;
 }
 
@@ -120,9 +121,20 @@ export function useProductBundles() {
         api.get("/products", listParams),
         api.get("/services", listParams),
       ]);
-      setOffers(offersRes.data || []);
-      setProducts(productsRes.data?.items || productsRes.data || []);
-      setServices(servicesRes.data?.items || servicesRes.data || []);
+      // The offers endpoint answers with a plain list today; keep the
+      // paginated shape readable too so a future server change cannot turn
+      // `offers.filter` into a crash.
+      const offerRows = Array.isArray(offersRes.data)
+        ? offersRes.data
+        : offersRes.data?.items ?? [];
+      const productRows: CatalogProduct[] =
+        productsRes.data?.items || productsRes.data || [];
+      const serviceRows: CatalogService[] =
+        servicesRes.data?.items || servicesRes.data || [];
+      setOffers(offerRows);
+      // An archived product is not on the shelf, so it cannot be bundled.
+      setProducts(productRows.filter((product) => !product.is_archived));
+      setServices(serviceRows);
     } catch (err) {
       toast.error(getErrMsg(err, t("productBundles.toastLoadFailed")));
     } finally {

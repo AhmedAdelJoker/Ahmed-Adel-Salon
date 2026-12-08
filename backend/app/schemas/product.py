@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ProductBase(BaseModel):
@@ -23,6 +23,21 @@ class ProductBase(BaseModel):
     image_url: Optional[str] = None
     is_active: bool = True
     is_archived: bool = False
+
+    @field_validator("sku", mode="before")
+    @classmethod
+    def _blank_sku_is_none(cls, value):
+        """A blank SKU means "no SKU", not the literal "".
+
+        The inventory form always sends the field, empty by default, and the
+        unique index treats every "" as the same value -- so the second product
+        created without a code collided with the first. NULLs are exempt, and
+        that is exactly the semantics an optional code wants.
+        """
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value
 
 
 class ProductCreate(ProductBase):

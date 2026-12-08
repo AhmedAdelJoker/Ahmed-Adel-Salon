@@ -11,6 +11,7 @@ import {
   getUnitMeta,
   normalizeUnit,
 } from "@/features/inventory";
+import type { InventoryLogRow, InventoryProduct } from "@/features/inventory/types";
 
 const ft = (key: string, fallback: string) =>
   i18n.t(`owner:inventory.form.${key}`, { defaultValue: fallback });
@@ -20,9 +21,6 @@ const LOG_PAGE_SIZE = 200;
 
 /** Hard stop: the modal never walks an unbounded history. */
 const MAX_LOG_ROWS = 1000;
-
- 
-export type InventoryProductAny = Record<string, any>;
 
 export interface ProductFormData {
   name: string;
@@ -69,18 +67,18 @@ export function useInventoryForm(options: {
   const [isStockModalOpen, setIsStockModalOpen] = useState(false);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] =
-    useState<InventoryProductAny | null>(null);
+    useState<InventoryProduct | null>(null);
   const [formData, setFormData] = useState<ProductFormData>({ ...DEFAULT_FORM });
   const [stockFormData, setStockFormData] = useState<StockFormData>({
     ...DEFAULT_STOCK_FORM,
   });
-  const [historyLogs, setHistoryLogs] = useState<InventoryProductAny[]>([]);
+  const [historyLogs, setHistoryLogs] = useState<InventoryLogRow[]>([]);
   const [historyTotal, setHistoryTotal] = useState<number | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [productImage, setProductImage] = useState<string | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [viewProduct, setViewProduct] = useState<InventoryProductAny | null>(
+  const [viewProduct, setViewProduct] = useState<InventoryProduct | null>(
     null,
   );
   const [isViewOpen, setIsViewOpen] = useState(false);
@@ -111,7 +109,7 @@ export function useInventoryForm(options: {
     setIsModalOpen(true);
   }
 
-  function openEdit(product: InventoryProductAny) {
+  function openEdit(product: InventoryProduct) {
     if (Number(product.quantity) > 0 && !isManagement) {
       toast.error(ft("editBlockedOwner","لا يمكن تعديل المنتج بعد تسجيل توريد. تواصل مع المالك."));
       return;
@@ -122,10 +120,10 @@ export function useInventoryForm(options: {
       sku: product.sku || "",
       company_name: product.company_name || "",
       description: product.description || "",
-      sell_price: product.sell_price ?? "",
-      cost_price: product.cost_price ?? "",
-      weight: product.weight ?? "",
-      min_quantity_alert: product.min_quantity_alert ?? 5,
+      sell_price: product.sell_price != null ? String(product.sell_price) : "",
+      cost_price: product.cost_price != null ? String(product.cost_price) : "",
+      weight: product.weight != null ? String(product.weight) : "",
+      min_quantity_alert: Number(product.min_quantity_alert ?? 5),
       category: product.category || "زيوت",
       unit: normalizeUnit(product.unit || "g"),
     });
@@ -134,13 +132,13 @@ export function useInventoryForm(options: {
     setIsModalOpen(true);
   }
 
-  function openStockModal(product: InventoryProductAny) {
+  function openStockModal(product: InventoryProduct) {
     setEditingProduct(product);
     setStockFormData({ ...DEFAULT_STOCK_FORM });
     setIsStockModalOpen(true);
   }
 
-  function openView(product: InventoryProductAny) {
+  function openView(product: InventoryProduct) {
     setViewProduct(product);
     setIsViewOpen(true);
   }
@@ -154,13 +152,13 @@ export function useInventoryForm(options: {
    * reported to the user by the modal -- a truncated history that looks
    * complete is how an audit trail lies.
    */
-  async function openHistory(product: InventoryProductAny) {
+  async function openHistory(product: InventoryProduct) {
     setEditingProduct(product);
     setHistoryLoading(true);
     setHistoryTotal(null);
     setIsHistoryModalOpen(true);
     try {
-      const collected: InventoryProductAny[] = [];
+      const collected: InventoryLogRow[] = [];
       let total = 0;
       let page = 1;
       while (page <= Math.ceil(MAX_LOG_ROWS / LOG_PAGE_SIZE)) {
