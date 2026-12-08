@@ -4,7 +4,6 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
-from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
@@ -17,7 +16,7 @@ from app.models.customer import Customer, normalize_phone
 from app.models.member_account import MemberAccount
 from app.models.user import User
 from app.schemas.customer import CustomerRead
-from app.services.customer_archive_service import RELATED_COUNT_SOURCES
+from app.services.customer_archive_service import RELATED_COUNT_SOURCES, find_active_phone_conflict
 from app.core.locking import lock_many
 from app.services.loyalty_service import refresh_customer_tier
 
@@ -93,31 +92,25 @@ def merge_customer(
 
     # Check the chosen phone before touching related rows. The source itself
     # will be inactive and excluded; another active customer is a real conflict.
+    # Reuses find_active_phone_conflict's variant set so legacy rows with a
+    # raw +20 spelling and NULL phone_norm are caught by the precheck (the
+    # commit-time index still backstops it, just with a plainer message).
     if pick("phone"):
         chosen_phone = source.phone or ""
-        chosen_phone_norm = normalize_phone(chosen_phone)
-        if chosen_phone_norm:
-            conflict = (
-                db.query(Customer)
-                .filter(
-                    Customer.is_deleted == False,
-                    Customer.customer_id != source.customer_id,
-                    Customer.customer_id != target.customer_id,
-                    or_(
-                        Customer.phone == chosen_phone,
-                        Customer.phone_norm == chosen_phone_norm,
-                    ),
-                )
-                .first()
+        conflict = find_active_phone_conflict(
+            db,
+            phone=chosen_phone,
+            normalized_phone=normalize_phone(chosen_phone),
+            exclude_ids=(source.customer_id, target.customer_id),
+        )
+        if conflict:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "رقم الهاتف المختار مسجل بالفعل للعميل "
+                    f"{conflict.first_name} {conflict.last_name}"
+                ),
             )
-            if conflict:
-                raise HTTPException(
-                    status_code=409,
-                    detail=(
-                        "رقم الهاتف المختار مسجل بالفعل للعميل "
-                        f"{conflict.first_name} {conflict.last_name}"
-                    ),
-                )
 
     source_name = f"{source.first_name} {source.last_name}".strip()
     moved = {}
