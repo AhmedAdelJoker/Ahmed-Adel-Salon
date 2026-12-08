@@ -19,7 +19,8 @@ from app.core.booking_status import (
     transition_permission_denied,
 )
 from app.models.appointment_service import AppointmentService
-from app.models.customer import Customer
+from app.models.customer import Customer, normalize_phone
+from app.services.customer_archive_service import find_active_phone_conflict
 from app.models.month_closure import MonthClosure
 from app.models.salary_advance import SalaryAdvance
 from app.models.employee_presence_log import EmployeePresenceLog
@@ -1039,6 +1040,23 @@ def create_barber_client(
     current_user: Any = Depends(deps.require_barber_or_manager),
 ) -> Any:
     """Create a new customer record."""
+    phone = (payload.phone or "").strip()
+    if phone:
+        # Canonical normalized identity, same precheck as the customers
+        # endpoints: without it a spelling variant of an existing number
+        # inserted a duplicate and collided with the phone_norm unique
+        # index at commit as an opaque 500.
+        conflict = find_active_phone_conflict(
+            db, phone=phone, normalized_phone=normalize_phone(phone)
+        )
+        if conflict:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "رقم الهاتف مسجل بالفعل للعميل "
+                    f"{conflict.first_name} {conflict.last_name}"
+                ),
+            )
     parts = (payload.name or "").strip().split(maxsplit=1)
     first_name = parts[0] if parts else payload.name or "عميل"
     last_name = parts[1] if len(parts) > 1 else ""
@@ -1114,6 +1132,25 @@ def update_barber_client(
             customer.last_name = parts[1]
 
     if payload.phone is not None:
+        new_phone = payload.phone.strip()
+        if new_phone:
+            # Same canonical precheck as create: renaming onto a taken
+            # number used to surface as an unhandled IntegrityError (500)
+            # instead of the customers endpoint's 409.
+            conflict = find_active_phone_conflict(
+                db,
+                phone=new_phone,
+                normalized_phone=normalize_phone(new_phone),
+                exclude_ids=(customer.customer_id,),
+            )
+            if conflict:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        "رقم الهاتف مسجل بالفعل للعميل "
+                        f"{conflict.first_name} {conflict.last_name}"
+                    ),
+                )
         customer.phone = payload.phone
     if payload.email is not None:
         customer.email = payload.email

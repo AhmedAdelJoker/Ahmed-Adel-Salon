@@ -9,7 +9,7 @@ from pydantic import AliasChoices, BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import require_cashier_manager_owner, require_roles
-from app.core.clock import coerce_naive, utc_now_naive
+from app.core.clock import as_utc_naive, utc_now_naive
 from app.crud.core_business import create_audit_log, create_cash_transaction, void_cash_transactions_by_reference
 from app.core.pos import normalize_payment_instrument
 from app.db.session import get_db
@@ -439,10 +439,12 @@ def _apply_approved_request(
 def _request_is_within_edit_window(invoice: Invoice) -> bool:
     if invoice.created_at is None:
         return True
-    # Stored stamps are UTC (see app.core.clock); comparing them against
-    # the salon-local wall clock made every invoice look 3 hours old in
-    # Egypt, so adjustment requests were always refused as "over an hour".
-    created = coerce_naive(invoice.created_at)
+    # Stored stamps follow the storage convention (naive UTC on SQLite,
+    # aware on PostgreSQL). as_utc_naive normalizes both to naive UTC so
+    # the one-hour window measures the real elapsed time on either engine;
+    # coerce_naive would convert an aware readback to salon wall-clock and
+    # stretch the window by the salon offset.
+    created = as_utc_naive(invoice.created_at) if invoice.created_at else None
     if created is None:
         return True
     return utc_now_naive() <= created + timedelta(hours=1)

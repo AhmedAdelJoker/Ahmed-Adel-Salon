@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session, selectinload
 from app.api.deps import require_cashier_manager_owner, get_current_active_shift
 from app.core.customer_names import compose_customer_name
 from app.db.session import get_db
-from app.models.customer import Customer
+from app.models.customer import Customer, normalize_phone
+from app.services.customer_archive_service import find_active_phone_conflict
 from app.models.user import User
 from app.models.walk_in_counter import WalkInCounter
 from app.models.walk_in_queue import WalkInQueue
@@ -107,10 +108,9 @@ def _ensure_queue_customer(db: Session, payload: WalkInQueueCreate) -> Customer:
             detail="الاسم ورقم الهاتف مطلوبان لإضافة عميل جديد إلى الطابور",
         )
 
-    customer = (
-        db.query(Customer)
-        .filter(Customer.phone == payload.customer_phone.strip())
-        .first()
+    raw_phone = payload.customer_phone.strip()
+    customer = find_active_phone_conflict(
+        db, phone=raw_phone, normalized_phone=normalize_phone(raw_phone)
     )
     if customer:
         customer.first_name = payload.customer_first_name.strip()

@@ -25,7 +25,8 @@ from app.core.security import (
 )
 from app.models.appointment import Appointment
 from app.core.booking_status import bump_appointment_version
-from app.models.customer import Customer
+from app.models.customer import Customer, normalize_phone
+from app.services.customer_archive_service import find_active_phone_conflict
 from app.models.customer_cancellation_log import CustomerCancellationLog
 from app.models.member_account import MemberAccount
 from app.models.user import User
@@ -255,11 +256,11 @@ def register_member(
         .first()
     )
     if customer is None:
-        customer = (
-            db.query(Customer)
-            .filter(Customer.phone == payload.phone)
-            .order_by(Customer.customer_id.asc())
-            .first()
+        # Same canonical normalized identity as the upfront conflict check:
+        # raw equality missed the same number in another spelling, and the
+        # insert below then failed on the phone_norm unique index.
+        customer = find_active_phone_conflict(
+            db, phone=payload.phone, normalized_phone=normalize_phone(payload.phone)
         )
 
     if customer is not None:

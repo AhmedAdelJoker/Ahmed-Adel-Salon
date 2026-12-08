@@ -9,7 +9,7 @@ from app.models.invoice_payment import InvoicePayment
 from app.models.expense import Expense
 from app.models.business_settings import BusinessSettings
 from app.models.user import User
-from app.core.clock import coerce_naive, salon_now, utc_now_naive, utc_to_salon_naive
+from app.core.clock import as_utc_naive, salon_now, utc_now_naive, utc_to_salon_naive
 from app.core.working_hours import current_window
 from app.services.activity_log_service import log_activity
 from app.services.notification_service import create_notification
@@ -445,7 +445,7 @@ def shift_window_totals_batch(db: Session, windows: list[dict]) -> list[dict]:
         service_count = 0
         product_count = 0
         for row in invoice_rows:
-            created = coerce_naive(row.created_at)
+            created = as_utc_naive(row.created_at) if row.created_at else None
             if created is None or not (window["lower"] <= created <= window["upper"]):
                 continue
             if not _belongs(row.shift_id, row.created_by_user_id, window):
@@ -469,7 +469,7 @@ def shift_window_totals_batch(db: Session, windows: list[dict]) -> list[dict]:
         total_expenses = Decimal("0")
         cash_expenses = Decimal("0")
         for row in expense_rows:
-            created = coerce_naive(row.created_at)
+            created = as_utc_naive(row.created_at) if row.created_at else None
             if created is None or not (window["lower"] <= created <= window["upper"]):
                 continue
             if not _belongs(row.shift_id, row.created_by_user_id, window):
@@ -508,8 +508,8 @@ def _shift_totals(db: Session, shift: PosShift, closed_at: datetime) -> dict:
     no upper bound, so invoices raised after the auto-close silently fell outside
     every shift report. Bounding both ends is what makes the money reconcile.
     """
-    opened_at = coerce_naive(shift.opened_at)
-    upper = coerce_naive(closed_at) or opened_at
+    opened_at = as_utc_naive(shift.opened_at) if shift.opened_at else None
+    upper = (as_utc_naive(closed_at) if closed_at else None) or opened_at
 
     totals = shift_window_totals(
         db,
@@ -526,7 +526,7 @@ def recompute_shift_totals(db: Session, shift: PosShift) -> dict:
     """Re-derive a closed shift's figures from its bounded window."""
     # A closed shift missing closed_at is a data repair case; "now" is the only
     # sane bound, and it must be the same clock the stamps hold.
-    totals = _shift_totals(db, shift, coerce_naive(shift.closed_at) or utc_now_naive())
+    totals = _shift_totals(db, shift, (as_utc_naive(shift.closed_at) if shift.closed_at else None) or utc_now_naive())
     shift.total_sales = totals["total_sales"]
     shift.invoice_count = totals["invoice_count"]
     shift.discount_total = totals["discount_total"]
@@ -659,7 +659,7 @@ def auto_close_expired_shifts(db: Session):
     )
 
     for shift in open_shifts:
-        opened_at_utc = coerce_naive(shift.opened_at)
+        opened_at_utc = as_utc_naive(shift.opened_at) if shift.opened_at else None
         if opened_at_utc is None:
             continue
 

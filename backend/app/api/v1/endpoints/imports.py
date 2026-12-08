@@ -7,7 +7,8 @@ import io
 from app.db.session import get_db
 from app.api.deps import require_owner_or_manager
 from app.models.user import User
-from app.models.customer import Customer
+from app.models.customer import Customer, normalize_phone
+from app.services.customer_archive_service import find_active_phone_conflict
 from app.models.product import Product
 from app.services.activity_service import log_activity
 from app.services.inventory_service import add_stock
@@ -68,8 +69,13 @@ async def import_customers(
                 if not first_name or not phone:
                     continue
                 
-                # Check if customer already exists by phone
-                existing = db.query(Customer).filter(Customer.phone == phone).first()
+                # Check if customer already exists by phone. Normalized
+                # identity: raw spelling equality let the same number in
+                # +20/0 form insert twice and collide with the partial
+                # unique index at commit (failing the whole import).
+                existing = find_active_phone_conflict(
+                    db, phone=phone, normalized_phone=normalize_phone(phone)
+                )
                 if existing:
                     continue
                 

@@ -10,7 +10,8 @@ from sqlalchemy import or_
 
 from app.db.session import get_db
 from app.api.v1.endpoints.member_public import get_optional_member
-from app.models.customer import Customer
+from app.models.customer import Customer, normalize_phone
+from app.services.customer_archive_service import find_active_phone_conflict
 from app.models.employee import Employee
 from app.models.service import Service
 from app.models.service_category import ServiceCategory
@@ -84,7 +85,12 @@ def _get_or_create_customer(
         db.flush()
         return member
 
-    customer = db.query(Customer).filter(Customer.phone == payload.phone).first()
+    # Resolve through the canonical normalized phone (+20 folding), the same
+    # identity the customers endpoints use. Raw equality missed existing
+    # customers stored in a different spelling and then collided with the
+    # partial unique index on insert.
+    normalized_phone = normalize_phone(payload.phone)
+    customer = find_active_phone_conflict(db, phone=payload.phone, normalized_phone=normalized_phone)
     last_name = payload.last_name or ""
 
     if customer:

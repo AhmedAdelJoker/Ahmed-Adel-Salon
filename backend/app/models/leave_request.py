@@ -1,9 +1,18 @@
-from datetime import datetime
 from sqlalchemy import Column, Integer, String, Date, Text, ForeignKey, Enum as SQLEnum, CheckConstraint, Index
 from sqlalchemy.orm import relationship
 import enum
 
+from app.core.clock import utc_now_naive
 from app.db.base_class import Base
+
+
+def _today_utc() -> object:
+    """Date default: UTC today, matching the naive-UTC storage convention.
+
+    Was ``datetime.utcnow``: a deprecated callable handing a *datetime* to a
+    ``Date`` column, relying on the session timezone to truncate it.
+    """
+    return utc_now_naive().date()
 
 
 class LeaveStatus(str, enum.Enum):
@@ -32,6 +41,6 @@ class LeaveRequest(Base):
     end_date = Column(Date, nullable=False)
     reason = Column(Text, nullable=True)
     status = Column(String(20), nullable=False, default="pending")
-    created_at = Column(Date, nullable=False, default=datetime.utcnow)
+    created_at = Column(Date, nullable=False, default=_today_utc)
 
     employee = relationship("Employee")
