@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import require_cashier_manager_owner, require_roles
 from app.core.clock import as_utc_naive, utc_now_naive
+from app.core.locking import supports_row_lock
 from app.crud.core_business import create_audit_log, create_cash_transaction, void_cash_transactions_by_reference
 from app.core.pos import normalize_payment_instrument
 from app.db.session import get_db
@@ -325,7 +326,20 @@ def _apply_approved_request(
     row: InvoiceAdjustmentRequest,
     reviewer: User,
 ) -> None:
-    invoice = row.invoice
+    # Lock the invoice row before mutating it. The request row is claimed
+    # atomically in _decide_request, but two DIFFERENT pending requests for
+    # the same invoice both pass that claim; without this lock they apply
+    # against stale totals and can double-reverse cash/stock/loyalty.
+    # populate_existing re-reads the committed row under the lock so the
+    # second approval sees the first one's effects. The relationship
+    # back-reference is kept pointed at the locked instance.
+    locked_invoice = db.query(Invoice).filter(Invoice.id == row.invoice_id)
+    if supports_row_lock(db):
+        locked_invoice = locked_invoice.with_for_update()
+    invoice = locked_invoice.populate_existing().first()
+    if invoice is None:
+        raise HTTPException(status_code=404, detail="الفاتورة غير موجودة")
+    row.invoice = invoice
     request_type = row.request_type
     values = row.requested_values or {}
 
