@@ -142,6 +142,9 @@
 .sk-trust-item .ic { width: 2rem; height: 2rem; border-radius: 10px; background: var(--sk-wash); color: var(--sk-accent); display: grid; place-items: center; flex: none; }
 .sk-badges { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 1rem 0 0; padding: 0; }
 .sk-badges li { border: 1px solid var(--sk-line); border-radius: 999px; padding: 0.3rem 0.8rem; font-size: 0.75rem; font-weight: 600; color: var(--sk-ink-2); background: var(--sk-card); }
+.sk-hero-video { position: relative; margin-top: 2.5rem; }
+.sk-hero-video-media { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 440px; object-fit: cover; border-radius: var(--sk-r-lg); border: 1px solid var(--sk-line); background: var(--sk-soft); }
+.sk-hero-video-sound { position: absolute; bottom: 1rem; inset-inline-start: 1rem; border-radius: var(--sk-r-sm); border: 1px solid var(--sk-line-2); background: color-mix(in srgb, var(--sk-bg) 82%, transparent); color: var(--sk-ink); padding: 0.45rem 0.8rem; font-size: 0.72rem; font-weight: 700; backdrop-filter: blur(6px); cursor: pointer; }
 @media (max-width: 860px) { .sk-hero-grid { grid-template-columns: 1fr; } }
 
 /* quick booking card */

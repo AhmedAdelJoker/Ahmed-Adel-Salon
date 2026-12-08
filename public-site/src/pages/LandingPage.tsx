@@ -117,6 +117,7 @@ export default function LandingPage() {
   const [reviews, setReviews] = useState<PublicReview[]>([]);
   const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [heroSoundOn, setHeroSoundOn] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [quickService, setQuickService] = useState("");
   const [quickBarber, setQuickBarber] = useState("");
@@ -875,6 +876,50 @@ export default function LandingPage() {
               <p className="hint">{t("sk.noCardNeeded")}</p>
             </aside>
           </div>
+
+          {/* Owner hero clip. Only offered with a poster to fall back to (see
+              publicSiteContent), so a salon that never uploaded one renders
+              the hero exactly as before. Autoplay starts muted — browsers
+              refuse unmuted autoplay — and the sound toggle only appears when
+              the owner asked for sound. */}
+          {content.heroVideo ? (
+            <figure className="sk-shell sk-hero-video">
+              {content.heroVideo.autoplay ? (
+                /* eslint-disable-next-line jsx-a11y/media-has-caption -- decorative loop, silent until the visitor opts in */
+                <video
+                  className="sk-hero-video-media"
+                  poster={content.heroVideo.poster}
+                  autoPlay
+                  muted={!heroSoundOn}
+                  loop
+                  playsInline
+                  preload="metadata"
+                  aria-hidden="true"
+                  tabIndex={-1}
+                >
+                  <source src={content.heroVideo.src} />
+                </video>
+              ) : (
+                <img
+                  src={content.heroVideo.poster}
+                  alt={t("landing.heroImageAlt", { salon: salonName })}
+                  className="sk-hero-video-media"
+                  loading="lazy"
+                  decoding="async"
+                />
+              )}
+              {content.heroVideo.autoplay && !content.heroVideo.muted ? (
+                <button
+                  type="button"
+                  onClick={() => setHeroSoundOn((on) => !on)}
+                  aria-pressed={heroSoundOn}
+                  className="sk-hero-video-sound"
+                >
+                  {heroSoundOn ? t("landing.videoMute") : t("landing.videoUnmute")}
+                </button>
+              ) : null}
+            </figure>
+          ) : null}
         </section>
 
         <section className="sk-sec" id="services">
