@@ -6,10 +6,13 @@ import { useTranslation } from "react-i18next";
 export default function DuplicatesAlert({
   groupCount,
   customerCount,
+  truncated = false,
   onMerge,
 }: {
   groupCount: number;
   customerCount: number;
+  /** More duplicates may exist beyond what was scanned/counted. */
+  truncated?: boolean;
   onMerge?: () => void;
 }) {
   const { t } = useTranslation("customers");
@@ -30,6 +33,11 @@ export default function DuplicatesAlert({
               <p className="text-[11px] font-bold text-content-secondary">
                 {t("duplicatesAlert.hint")}
               </p>
+              {truncated && (
+                <p className="mt-1 text-[11px] font-bold text-warning">
+                  {t("duplicatesAlert.truncated")}
+                </p>
+              )}
             </div>
             <span className="text-xs font-black tabular-nums text-warning bg-warning/10 px-3 py-1 rounded-lg">
               {t("duplicatesAlert.count", { customerCount })}

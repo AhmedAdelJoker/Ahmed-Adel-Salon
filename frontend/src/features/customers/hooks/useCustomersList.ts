@@ -31,6 +31,7 @@ export interface CustomerStats {
   avg_spend: number;
   duplicate_group_count: number;
   duplicate_customer_count: number;
+  duplicates_truncated: boolean;
 }
 
 export const EMPTY_CUSTOMER_STATS: CustomerStats = {
@@ -41,6 +42,7 @@ export const EMPTY_CUSTOMER_STATS: CustomerStats = {
   avg_spend: 0,
   duplicate_group_count: 0,
   duplicate_customer_count: 0,
+  duplicates_truncated: false,
 };
 
 function readTotal(res: unknown, fallback: number): number {
@@ -64,6 +66,7 @@ function readStats(res: unknown): CustomerStats {
     avg_spend: num(data.avg_spend),
     duplicate_group_count: num(data.duplicate_group_count),
     duplicate_customer_count: num(data.duplicate_customer_count),
+    duplicates_truncated: data.duplicates_truncated === true,
   };
 }
 

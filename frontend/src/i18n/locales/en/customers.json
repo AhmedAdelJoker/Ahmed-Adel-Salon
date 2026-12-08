@@ -304,12 +304,13 @@
   "duplicatesAlert": {
     "title": "Found {{groupCount}} duplicate customer groups",
     "hint": "Customers who are likely the same person (matching phone or name) — merging keeps records in one place",
+    "truncated": "The shown results are part of a larger scan; more groups may exist.",
     "count": "{{customerCount}} customers",
     "merge": "Start merge"
   },
   "mergeDialog": {
     "title": "Merge duplicate customers",
-    "subtitle": "Customer groups sharing the same phone number — choose which record to keep from each group",
+    "subtitle": "Customer groups who are likely the same person (matching phone or name) — choose which record to keep from each group",
     "mergeWith": "Merge rest into selected",
     "refresh": "Refresh",
     "close": "Close",

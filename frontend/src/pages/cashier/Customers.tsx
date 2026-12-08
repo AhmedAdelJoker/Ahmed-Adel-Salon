@@ -256,6 +256,7 @@ function CustomersInner() {
       <DuplicatesAlert
         groupCount={stats.duplicate_group_count}
         customerCount={stats.duplicate_customer_count}
+        truncated={stats.duplicates_truncated}
         onMerge={isOwner ? () => setIsMergeOpen(true) : undefined}
       />
 
