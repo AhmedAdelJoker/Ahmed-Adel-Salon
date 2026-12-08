@@ -51,6 +51,13 @@ class Appointment(Base):
             "'auto_cancelled', 'no_show')",
             name="ck_appointments_status",
         ),
+        # Booking origin vocabulary: every writer stores one of these
+        # (shop = desk-created, online = public booking, walk_in = queue
+        # conversion); anything else is a typo that reports would miss.
+        CheckConstraint(
+            "booking_source IS NULL OR booking_source IN ('shop', 'online', 'walk_in')",
+            name="ck_appointments_booking_source",
+        ),
         # Day view / auto-cancel sweep and per-customer history. Created by
         # migration c4d7e9f1a3b5 on migrated databases; declared here for
         # `create_all` parity.
@@ -115,7 +122,14 @@ class Appointment(Base):
     reminder_2h_sent = Column(Boolean, nullable=False, default=False)
 
     converted_to_session = Column(Boolean, nullable=False, default=False)
-    session_id = Column(Integer, nullable=True)
+    session_id = Column(
+        Integer,
+        ForeignKey(
+            "service_sessions.id",
+            name="fk_appointments_session_id_service_sessions",
+        ),
+        nullable=True,
+    )
 
     created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     updated_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
@@ -144,4 +158,8 @@ class Appointment(Base):
 
     invoices = relationship("Invoice", back_populates="appointment")
 
-    sessions = relationship("ServiceSession", back_populates="appointment")
+    # Two FK paths join appointments/service_sessions (this side's
+    # session_id and the session's appointment_id); name ours explicitly.
+    sessions = relationship(
+        "ServiceSession", back_populates="appointment", foreign_keys=[session_id]
+    )

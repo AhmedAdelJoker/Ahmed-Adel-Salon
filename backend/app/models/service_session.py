@@ -40,7 +40,7 @@ class ServiceSession(Base):
         nullable=True,
     )
 
-    appointment = relationship("Appointment")
+    appointment = relationship("Appointment", foreign_keys=[appointment_id])
     customer = relationship("Customer", back_populates="sessions")
     barber = relationship("Employee", back_populates="sessions")
     created_by_user = relationship("User")
