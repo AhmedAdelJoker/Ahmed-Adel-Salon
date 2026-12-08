@@ -5,7 +5,8 @@ from app.models.loyalty_ledger import LoyaltyLedgerEntry
 from decimal import Decimal
 from datetime import datetime, timedelta
 import json
-from app.core.clock import utc_now_naive
+from app.core.clock import as_utc_naive, utc_now_naive
+from app.core.locking import lock_one
 
 
 # `current_tier` stores the owner-editable display name, so legacy rows mix
@@ -112,11 +113,10 @@ def _expire_stale_points(db: Session, customer: Customer, cutoff: datetime) -> b
     """
     if not customer.loyalty_points or not customer.loyalty_points_earned_at:
         return False
-    try:
-        stale = customer.loyalty_points_earned_at < cutoff
-    except TypeError:
-        # خلط تواريخ naive/aware — نتجنب التصفير احتياطاً
-        return False
+    # PostgreSQL returns timestamptz values aware; SQLite returns them
+    # naive. Normalizing keeps the comparison working on both engines
+    # instead of raising TypeError and silently skipping the expiry.
+    stale = as_utc_naive(customer.loyalty_points_earned_at) < as_utc_naive(cutoff)
     if stale:
         expired = Decimal(str(customer.loyalty_points or 0))
         customer.loyalty_points = 0
@@ -175,7 +175,7 @@ def update_customer_loyalty(
     amount_paid: Decimal,
     invoice_id: int | None = None,
 ):
-    customer = db.query(Customer).filter(Customer.customer_id == customer_id).first()
+    customer = lock_one(db, Customer, customer_id, id_column=Customer.customer_id)
     if not customer:
         return
 
@@ -346,7 +346,7 @@ def redeem_customer_points(
     if amount <= 0:
         return False
 
-    customer = db.query(Customer).filter(Customer.customer_id == customer_id).first()
+    customer = lock_one(db, Customer, customer_id, id_column=Customer.customer_id)
     if not customer:
         return False
 
@@ -382,11 +382,7 @@ def reverse_invoice_loyalty(db: Session, invoice) -> None:
     (points already spent elsewhere stay spent, and the clamp is what the
     ledger's `balance_after` records).
     """
-    customer = (
-        db.query(Customer)
-        .filter(Customer.customer_id == invoice.customer_id)
-        .first()
-    )
+    customer = lock_one(db, Customer, invoice.customer_id, id_column=Customer.customer_id)
     if customer is None:
         return
 
@@ -455,11 +451,7 @@ def reverse_partial_invoice_loyalty(
     fraction = Decimal(str(fraction_returned or 0))
     if fraction <= 0:
         return
-    customer = (
-        db.query(Customer)
-        .filter(Customer.customer_id == invoice.customer_id)
-        .first()
-    )
+    customer = lock_one(db, Customer, invoice.customer_id, id_column=Customer.customer_id)
     if customer is None:
         return
 

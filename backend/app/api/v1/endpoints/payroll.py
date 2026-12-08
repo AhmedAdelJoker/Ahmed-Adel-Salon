@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_any_staff, require_owner_or_manager, require_owner_or_admin, require_roles
 from app.core.audit import audit_log, audit_log_atomic
 from app.core.clock import salon_now, utc_now_naive
+from app.core.locking import lock_many, lock_one, supports_row_lock
 from app.db.session import get_db
 from app.models.employee import Employee
 from app.models.expense import Expense
@@ -294,6 +295,9 @@ def calculate_payroll(
     employees = db.query(Employee).filter(Employee.is_active == True).all()  # noqa: E712
 
     for emp in employees:
+        # Lock the existing record so a concurrent pay cannot land between
+        # this status check and the field writes below (pay claims the row
+        # atomically; calculate must not then overwrite a paid record).
         existing = (
             db.query(PayrollRecord)
             .filter(
@@ -301,8 +305,10 @@ def calculate_payroll(
                 PayrollRecord.period_month == req.month,
                 PayrollRecord.period_year == req.year,
             )
-            .first()
         )
+        if supports_row_lock(db):
+            existing = existing.with_for_update()
+        existing = existing.first()
 
         # Paid/audited records are a closed book: recalculating them would
         # rewrite a figure that has already left the cashbox.
@@ -812,7 +818,7 @@ def audit_payroll(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager),
 ):
-    record = db.query(PayrollRecord).filter(PayrollRecord.id == payroll_id).first()
+    record = lock_one(db, PayrollRecord, payroll_id)
     if not record:
         raise HTTPException(status_code=404, detail="Payroll record not found")
 
@@ -861,8 +867,13 @@ def _settle_covered_advances(db: Session, record: PayrollRecord) -> None:
         return
 
     end_date = _period_end(record.period_year, record.period_month)
-    advances = (
-        db.query(SalaryAdvance)
+    # Lock the candidate advances first: two different payslips for the same
+    # employee paying concurrently must not allocate against the same
+    # advance and double-settle it (the record's own atomic pay-claim only
+    # serializes payslips for the SAME record).
+    candidate_ids = [
+        row.id
+        for row in db.query(SalaryAdvance.id)
         .filter(
             SalaryAdvance.employee_id == record.employee_id,
             SalaryAdvance.is_deducted == False,  # noqa: E712
@@ -870,7 +881,14 @@ def _settle_covered_advances(db: Session, record: PayrollRecord) -> None:
         )
         .order_by(SalaryAdvance.advance_date.asc(), SalaryAdvance.id.asc())
         .all()
-    )
+    ]
+    advances = [
+        a
+        for a in lock_many(db, SalaryAdvance, candidate_ids)
+        if not a.is_deducted and a.advance_date < end_date
+    ]
+    # lock_many returns rows in id order; restore the FIFO allocation order.
+    advances.sort(key=lambda a: (a.advance_date, a.id))
 
     # FIFO with partial settlement: allocate the covered amount across the
     # oldest outstanding balances. An advance larger than what is left is
@@ -1218,7 +1236,7 @@ def cancel_payroll(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager),
 ):
-    record = db.query(PayrollRecord).filter(PayrollRecord.id == payroll_id).first()
+    record = lock_one(db, PayrollRecord, payroll_id)
     if not record:
         raise HTTPException(status_code=404, detail="Payroll record not found")
 
@@ -1252,7 +1270,7 @@ def delete_payroll(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_admin),
 ):
-    record = db.query(PayrollRecord).filter(PayrollRecord.id == payroll_id).first()
+    record = lock_one(db, PayrollRecord, payroll_id)
     if not record:
         raise HTTPException(status_code=404, detail="Payroll record not found")
 

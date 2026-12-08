@@ -18,6 +18,7 @@ from app.models.member_account import MemberAccount
 from app.models.user import User
 from app.schemas.customer import CustomerRead
 from app.services.customer_archive_service import RELATED_COUNT_SOURCES
+from app.core.locking import lock_many
 from app.services.loyalty_service import refresh_customer_tier
 
 router = APIRouter(prefix="/customers", tags=["Customers"])
@@ -72,8 +73,18 @@ def merge_customer(
             detail="قيمة اختيار الحقل يجب أن تكون source أو target",
         )
 
-    source = db.query(Customer).filter(Customer.customer_id == customer_id).first()
-    target = db.query(Customer).filter(Customer.customer_id == target_customer_id).first()
+    # Stable lock order (lower id first) so two concurrent merges touching
+    # the same pair cannot deadlock on PostgreSQL.
+    first_id, second_id = sorted({customer_id, target_customer_id})
+    # Sort in Python as well: SQLite takes no row locks, so lock_many does
+    # not ORDER BY there; the lock order must still be deterministic.
+    locked_rows = sorted(
+        lock_many(db, Customer, [first_id, second_id], id_column=Customer.customer_id),
+        key=lambda c: c.customer_id,
+    )
+    locked = {c.customer_id: c for c in locked_rows}
+    source = locked.get(customer_id)
+    target = locked.get(target_customer_id)
     if not source or not target or source.is_deleted or target.is_deleted:
         raise HTTPException(status_code=404, detail="العميل المصدر أو المستهدف غير موجود")
 

@@ -1378,8 +1378,13 @@ def update_draft_invoice(
     current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     """تحديث مسودة الفاتورة"""
-    draft = db.query(Invoice).filter(Invoice.id == draft_id, Invoice.is_draft == True).first()
-    if not draft:
+    # Same row lock as finalize, so an update cannot block on the finalize
+    # lock and then overwrite the just-finalized invoice's items/totals.
+    draft_query = db.query(Invoice).filter(Invoice.id == draft_id)
+    if supports_row_lock(db):
+        draft_query = draft_query.with_for_update()
+    draft = draft_query.populate_existing().first()
+    if not draft or not draft.is_draft:
         raise HTTPException(status_code=404, detail="المسودة غير موجودة")
 
     if _invoice_month_closure(db, draft) is not None:
@@ -1676,8 +1681,15 @@ def delete_draft(
     current_user: User = Depends(require_cashier_manager_owner_write),
 ):
     """حذف مسودة"""
-    draft = db.query(Invoice).filter(Invoice.id == draft_id, Invoice.is_draft == True).first()
-    if not draft:
+    # Lock + re-check under the lock (same shape as finalize) so a delete
+    # racing a finalize cannot remove an invoice that just stopped being
+    # a draft — on PostgreSQL the delete would wait for the finalize lock
+    # and then delete the finalized row by primary key.
+    draft_query = db.query(Invoice).filter(Invoice.id == draft_id)
+    if supports_row_lock(db):
+        draft_query = draft_query.with_for_update()
+    draft = draft_query.populate_existing().first()
+    if not draft or not draft.is_draft:
         raise HTTPException(status_code=404, detail="المسودة غير موجودة")
 
     if _invoice_month_closure(db, draft) is not None:

@@ -619,7 +619,7 @@ def _query_invoices(
 
         customer_name = _invoice_customer_name(invoice)
         employee_name = (
-            _clean_text(getattr(invoice.employee, "display_name", ""))
+            _clean_text(getattr(invoice.barber, "display_name", ""))
             or _clean_text(getattr(invoice.created_by_user, "full_name", ""))
             or _clean_text(getattr(invoice.created_by_user, "username", ""))
         )
@@ -641,7 +641,7 @@ def _invoice_rows(invoices: list[Invoice]) -> list[list]:
     for invoice in invoices:
         customer_name = _invoice_customer_name(invoice)
         employee_name = (
-            _clean_text(getattr(invoice.employee, "display_name", ""))
+            _clean_text(getattr(invoice.barber, "display_name", ""))
             or _clean_text(getattr(invoice.created_by_user, "full_name", ""))
             or _clean_text(getattr(invoice.created_by_user, "username", ""))
         )
@@ -682,7 +682,7 @@ def _service_rows(services: list[Service]) -> list[list]:
     return [
         [
             _clean_text(service.name),
-            "",
+            _clean_text(service.category),
             _safe_float(service.price),
             service.duration_minutes or 0,
             _active_label(service.is_active),
@@ -797,7 +797,7 @@ def _query_bookings(
             if booking.customer
             else ""
         )
-        employee_name = _clean_text(getattr(booking.employee, "display_name", ""))
+        employee_name = _clean_text(getattr(booking.barber, "display_name", ""))
         if not _matches_term(
             term, customer_name, employee_name, booking.status, booking.notes
         ):
@@ -814,7 +814,7 @@ def _booking_rows(bookings: list[Appointment]) -> list[list]:
             if booking.customer
             else ""
         )
-        employee_name = _clean_text(getattr(booking.employee, "display_name", ""))
+        employee_name = _clean_text(getattr(booking.barber, "display_name", ""))
         services = ", ".join(
             _clean_text(item.service_name_snapshot) for item in (booking.services or [])
         )
@@ -1503,6 +1503,7 @@ def export_invoices_excel(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
+    _enforce_export_permission(db, current_user)
     rows = _invoice_rows(
         _query_invoices(
             db,
@@ -1534,6 +1535,7 @@ def export_invoices_csv(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_cashier_manager_owner),
 ):
+    _enforce_export_permission(db, current_user)
     rows = _invoice_rows(
         _query_invoices(
             db,

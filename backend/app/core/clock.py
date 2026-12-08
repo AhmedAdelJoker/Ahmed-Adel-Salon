@@ -77,6 +77,22 @@ def utc_now_naive() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def as_utc_naive(value: datetime) -> datetime:
+    """Normalize a stored timestamp to the naive-UTC convention.
+
+    PostgreSQL returns timezone-aware datetimes for ``timestamptz`` columns
+    while SQLite returns naive ones. Comparisons written against the naive
+    convention (loyalty expiry, edit windows) raise ``TypeError`` on the
+    aware value — and the handlers that guard against it silentlyskip the
+    operation instead. Converting here keeps one convention on both
+    engines: naive values pass through unchanged, aware values are
+    converted to UTC and stripped.
+    """
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
 def _salon_boundary_utc(day: _date) -> datetime:
     """Naive UTC instant of local midnight starting `day`."""
     tz = salon_timezone()
