@@ -652,7 +652,7 @@ export default function LandingPage() {
   const hasHighlight = Boolean(heroHighlightTitle || heroHighlightSubtitle || heroHighlightBadge);
 
   return (
-    <div className="sk sk-has-mcta">
+    <div className={`sk sk-has-mcta${content.motionEnabled ? "" : " sk-motion-off"}`}>
       <header className={`sk-head${scrolled ? " is-scrolled" : ""}`}>
         <div className="sk-shell sk-head-inner">
           <a href="#home" className="sk-brand" onClick={() => setMenuOpen(false)}>

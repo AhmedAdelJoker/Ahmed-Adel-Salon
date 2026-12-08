@@ -385,3 +385,8 @@
 @media (prefers-reduced-motion: reduce) {
   .sk *, .sk *::before, .sk *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Owner motion switch (`landingMotionEnabled`, applied by LandingPage as
+   `.sk-motion-off`): the salon's editorial "still site" choice, independent
+   of the visitor's OS setting above. Same flattening, scoped to this page. */
+.sk-motion-off *, .sk-motion-off *::before, .sk-motion-off *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

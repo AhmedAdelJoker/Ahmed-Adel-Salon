@@ -835,6 +835,20 @@ test("dark mode follows the salon palette, not the operating system", async () =
   }
 });
 
+test("the owner's motion switch actually stills the landing page", async () => {
+  const landing = await readSource("src/pages/LandingPage.tsx");
+  const css = await readSource("src/styles/salon-2026.css");
+
+  // `content.motionEnabled` is normalized from landingMotionEnabled; the
+  // landing page used to consume it through JS animation hooks that are now
+  // gone, leaving the admin toggle wired to nothing.
+  assert.ok(
+    /motionEnabled \? "" : " sk-motion-off"/.test(landing),
+    "LandingPage never applies the owner's motion switch",
+  );
+  assert.ok(/\.sk-motion-off/.test(css), "salon-2026.css has no .sk-motion-off rule");
+});
+
 /* ──────────────────────────────────────────────────────────────────────────
    Owner settings must actually reach the page
    Five fields had labelled inputs in `WebsiteSettingsPanel`, a type in
