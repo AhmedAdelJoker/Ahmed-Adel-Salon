@@ -19,8 +19,13 @@ from app.models.member_account import MemberAccount
 from app.models.user import User
 from app.schemas.customer import CustomerRead
 from app.services.customer_archive_service import (
+    PHONE_PLACEHOLDER,
     RELATED_COUNT_SOURCES,
     counts_by_customer,
+    customer_full_name,
+    find_active_phone_conflict,
+    normalized_customer_phone,
+    restore_phone_conflict_message,
 )
 
 router = APIRouter(prefix="/customers", tags=["Customers"])
@@ -159,6 +164,47 @@ def bulk_restore_customers(
     if not customers:
         raise HTTPException(status_code=404, detail="لا يوجد عملاء في الأرشيف بالمعرفات المحددة")
 
+    # Precheck every restore before mutating anything: the partial unique
+    # index on phone_norm would otherwise fail the whole commit with an opaque
+    # IntegrityError — including for two archived rows in this same batch
+    # that share one normalized number.
+    selected_ids = {c.customer_id for c in customers}
+    first_by_norm: dict[str, Customer] = {}
+    internal_duplicate_ids: set[int] = set()
+    for candidate in customers:
+        normalized = normalized_customer_phone(candidate)
+        if not normalized or normalized == PHONE_PLACEHOLDER:
+            continue
+        existing = first_by_norm.get(normalized)
+        if existing is None:
+            first_by_norm[normalized] = candidate
+        else:
+            internal_duplicate_ids.add(existing.customer_id)
+            internal_duplicate_ids.add(candidate.customer_id)
+
+    conflict_details: list[str] = []
+    for candidate in customers:
+        if candidate.customer_id in internal_duplicate_ids:
+            conflict_details.append(
+                f"{customer_full_name(candidate) or 'عميل'} #{candidate.customer_id}: "
+                f"رقم الهاتف ({candidate.phone}) مكرر داخل العملاء المحددين."
+            )
+            continue
+        conflict = find_active_phone_conflict(
+            db,
+            phone=candidate.phone,
+            normalized_phone=normalized_customer_phone(candidate),
+            exclude_ids=selected_ids,
+        )
+        if conflict is not None:
+            conflict_details.append(restore_phone_conflict_message(candidate, conflict))
+
+    if conflict_details:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="تعذّرت الاستعادة الجماعية؛ " + "؛ ".join(conflict_details),
+        )
+
     accounts_by_customer = {
         a.customer_id: a
         for a in db.query(MemberAccount)
@@ -200,7 +246,14 @@ def bulk_restore_customers(
         db.add(log)
         restored.append(customer)
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="تعذّرت الاستعادة الجماعية — أحد أرقام الهواتف مسجل بالفعل لعميل نشط آخر.",
+        )
     for c in restored:
         db.refresh(c)
     return restored

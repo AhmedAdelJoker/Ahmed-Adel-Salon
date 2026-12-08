@@ -21,6 +21,8 @@ from app.schemas.customer import (
 from app.services.customer_archive_service import (
     RELATED_COUNT_SOURCES,
     counts_by_customer,
+    customer_full_name,
+    find_active_phone_conflict,
 )
 from app.services.loyalty_service import sweep_expired_points
 from app.core.pagination import PageParams, paginate
@@ -223,6 +225,24 @@ def create_customer(
     # the same number (the partial unique index on phone_norm is the
     # database backstop when this check races).
     phone_norm = normalize_phone(payload.phone)
+
+    # An active owner of this number wins deterministically, even if an
+    # archived row with the same normalized phone also exists. Without this,
+    # the unordered `.first()` below could pick the archived row and turn a
+    # clear duplicate into an IntegrityError on reactivation.
+    active_conflict = find_active_phone_conflict(
+        db, phone=payload.phone, normalized_phone=phone_norm
+    )
+    if active_conflict is not None:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "رقم الهاتف مسجل بالفعل للعميل النشط "
+                f"{customer_full_name(active_conflict) or 'غير معروف'} "
+                f"#{active_conflict.customer_id}"
+            ),
+        )
+
     existing_customer = (
         db.query(Customer)
         .filter(
@@ -238,6 +258,25 @@ def create_customer(
         if not existing_customer.is_deleted:
             raise HTTPException(status_code=400, detail="رقم الهاتف مسجل بالفعل لعميل نشط")
         
+        # Race safeguard: another active row may have claimed the number
+        # between the check above and this reactivation.
+        conflict = find_active_phone_conflict(
+            db,
+            phone=payload.phone,
+            normalized_phone=phone_norm,
+            exclude_ids={existing_customer.customer_id},
+        )
+        if conflict is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "لا يمكن إعادة تنشيط العميل — رقم الهاتف "
+                    f"({payload.phone}) مسجل بالفعل للعميل النشط "
+                    f"{customer_full_name(conflict) or 'غير معروف'} "
+                    f"#{conflict.customer_id}."
+                ),
+            )
+
         # Reactivate deleted customer. Archive metadata is cleared too:
         # otherwise a live customer keeps a stale reason/“deleted by”.
         existing_customer.is_deleted = False

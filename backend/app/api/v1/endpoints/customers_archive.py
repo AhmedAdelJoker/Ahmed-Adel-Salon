@@ -17,6 +17,11 @@ from app.models.customer import Customer
 from app.models.member_account import MemberAccount
 from app.models.user import User
 from app.schemas.customer import CustomerArchiveRead, CustomerRead
+from app.services.customer_archive_service import (
+    find_active_phone_conflict,
+    normalized_customer_phone,
+    restore_phone_conflict_message,
+)
 
 router = APIRouter(prefix="/customers", tags=["Customers"])
 
@@ -73,7 +78,23 @@ def restore_customer(
     
     if not customer.is_deleted:
         raise HTTPException(status_code=400, detail="العميل نشط بالفعل وليس في الأرشيف")
-    
+
+    # An archived row may keep a phone that has since been registered to a
+    # newer active customer. Restoring it then violates the partial unique
+    # index on phone_norm; report the owner of the number instead of a 500.
+    restore_phone = customer.phone
+    conflict = find_active_phone_conflict(
+        db,
+        phone=restore_phone,
+        normalized_phone=normalized_customer_phone(customer),
+        exclude_ids={customer.customer_id},
+    )
+    if conflict is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=restore_phone_conflict_message(customer, conflict),
+        )
+
     customer.is_deleted = False
     customer.deleted_at = None
     customer.deleted_by_user_id = None
@@ -106,8 +127,18 @@ def restore_customer(
         description=f"استعادة العميل من الأرشيف: {customer.first_name} {customer.last_name} (رقم: {customer.phone})"
     )
     db.add(log)
-    
-    db.commit()
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "لا يمكن استعادة العميل — رقم الهاتف "
+                f"({restore_phone}) مسجل بالفعل لعميل نشط آخر."
+            ),
+        )
     db.refresh(customer)
     return customer
 
