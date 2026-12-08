@@ -39,3 +39,34 @@ export function patchAppointmentInCacheData(
 
   return data;
 }
+
+/**
+ * Read one appointment's optimistic-locking version out of a cache entry
+ * (list or detail shape). Used by drag-and-drop, which knows only the
+ * appointment id, to send the version the server last handed us.
+ */
+export function findAppointmentVersion(
+  data: unknown,
+  appointmentId: string | number,
+): number | undefined {
+  const match = (item: unknown): number | undefined => {
+    if (item && typeof item === "object") {
+      const record = item as Record<string, unknown>;
+      if (
+        String(record.id) === String(appointmentId) &&
+        typeof record.version === "number"
+      ) {
+        return record.version;
+      }
+    }
+    return undefined;
+  };
+  if (Array.isArray(data)) {
+    for (const item of data) {
+      const version = match(item);
+      if (version !== undefined) return version;
+    }
+    return undefined;
+  }
+  return match(data);
+}

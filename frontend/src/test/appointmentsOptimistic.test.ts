@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { patchAppointmentInCacheData } from "@/features/bookings/utils/optimistic";
+import {
+  findAppointmentVersion,
+  patchAppointmentInCacheData,
+} from "@/features/bookings/utils/optimistic";
 
 const LIST = [
   { id: 1, status: "pending", barber_id: 7 },
@@ -28,6 +31,19 @@ describe("patchAppointmentInCacheData", () => {
     const detail = { id: 5, status: "pending" };
     const next = patchAppointmentInCacheData(detail, 5, { status: "done" });
     expect(next).toEqual({ id: 5, status: "done" });
+  });
+
+  it("finds the version inside list and detail shapes", () => {
+    const versioned = [
+      { id: 1, version: 3 },
+      { id: 2, version: 7 },
+    ];
+    expect(findAppointmentVersion(versioned, 2)).toBe(7);
+    expect(findAppointmentVersion(versioned, "1")).toBe(3);
+    expect(findAppointmentVersion({ id: 2, version: 7 }, 2)).toBe(7);
+    expect(findAppointmentVersion(versioned, 999)).toBeUndefined();
+    expect(findAppointmentVersion([{ id: 1 }], 1)).toBeUndefined();
+    expect(findAppointmentVersion(undefined, 1)).toBeUndefined();
   });
 
   it("leaves detail objects for other appointments and foreign shapes alone", () => {

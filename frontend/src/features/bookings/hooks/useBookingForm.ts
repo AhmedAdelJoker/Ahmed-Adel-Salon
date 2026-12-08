@@ -305,6 +305,9 @@ export function useBookingForm(deps: {
           service_id: s.serviceId,
           quantity: s.quantity,
         })),
+        // Optimistic-lock expectation on edits: the version this form was
+        // opened with. Creates carry no version (nothing read yet).
+        ...(editingBooking ? { version: editingBooking.version } : {}),
       };
 
       queuedMutation = editingBooking
@@ -323,6 +326,17 @@ export function useBookingForm(deps: {
       setIsModalOpen(false);
       invalidateAppointments();
     } catch (err) {
+      if (
+        (err as { code?: string } | null)?.code ===
+        "APPOINTMENT_VERSION_CONFLICT"
+      ) {
+        // Someone else saved over this booking while the form was open.
+        // Keep the form open (their edits are not lost; ours are not
+        // applied) and refresh the board underneath.
+        toast.error(t("toasts.versionConflict"));
+        invalidateAppointments();
+        return;
+      }
       const queuedEntry =
         queuedMutation && isRecoverableNetworkError(err)
           ? enqueueOfflineAppointment(queuedMutation, userId)

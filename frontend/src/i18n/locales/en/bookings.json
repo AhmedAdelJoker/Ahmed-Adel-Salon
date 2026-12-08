@@ -210,7 +210,8 @@
     "pastEditForbidden": "Past-day bookings cannot be edited. Please create a new booking.",
     "queuedOffline": "No server connection — change saved locally and will be sent when the connection returns ({{count}} pending)",
     "offlineReplayed": "{{count}} queued change(s) sent to the server",
-    "offlineReplayFailed": "{{count}} queued change(s) were rejected by the server — review the pending queue"
+    "offlineReplayFailed": "{{count}} queued change(s) were rejected by the server — review the pending queue",
+    "versionConflict": "This booking was changed elsewhere — the page was refreshed; review the latest version and try again"
   },
   "offlineQueue": {
     "title": "Offline changes — waiting to send",

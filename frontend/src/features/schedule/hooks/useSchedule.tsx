@@ -386,7 +386,10 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
     };
 
     try {
-      await scheduleService.moveAppointment(id, payload);
+      await scheduleService.moveAppointment(id, {
+        ...payload,
+        version: appt.version,
+      });
       lastMoveRef.current = { id: String(id), before };
       const targetLabel =
         payload.appointment_time && !payload.appointment_date

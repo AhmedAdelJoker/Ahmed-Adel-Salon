@@ -74,6 +74,7 @@ const ScheduleModal = memo(function ScheduleModal({
       await api.patch(`/appointments/${appointment.id}/status`, {
         status: "cancelled",
         cancellation_reason: t("toasts.noReasonGiven"),
+        version: appointment.version,
       });
       toast.success(t("toasts.cancelled"));
       onClose?.();
@@ -89,6 +90,7 @@ const ScheduleModal = memo(function ScheduleModal({
     try {
       await api.patch(`/appointments/${appointment.id}/status`, {
         status: newStatus,
+        version: appointment.version,
       });
       toast.success(t("toasts.statusUpdated"));
       onClose?.();

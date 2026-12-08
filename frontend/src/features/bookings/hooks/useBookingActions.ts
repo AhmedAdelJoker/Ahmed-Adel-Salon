@@ -5,7 +5,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import { QUERY_KEYS } from "@/hooks/useAppointments";
-import { patchAppointmentInCacheData } from "@/features/bookings/utils/optimistic";
+import {
+  findAppointmentVersion,
+  patchAppointmentInCacheData,
+} from "@/features/bookings/utils/optimistic";
 import { isRecoverableNetworkError } from "@/lib/offline/invoiceQueue";
 import {
   enqueueOfflineAppointment,
@@ -80,6 +83,28 @@ export function useBookingActions(deps: {
     [userId, t],
   );
 
+  // The API interceptor lifts the structured error code onto `error.code`.
+  const isVersionConflict = useCallback(
+    (err: unknown): boolean =>
+      (err as { code?: string } | null)?.code ===
+      "APPOINTMENT_VERSION_CONFLICT",
+    [],
+  );
+
+  const findCachedVersion = useCallback(
+    (bookingId: string | number): number | undefined => {
+      const entries = queryClient.getQueriesData({
+        queryKey: QUERY_KEYS.appointments,
+      });
+      for (const [, data] of entries) {
+        const version = findAppointmentVersion(data, bookingId);
+        if (version !== undefined) return version;
+      }
+      return undefined;
+    },
+    [queryClient],
+  );
+
   const handleTransferToPOS = useCallback(
     (booking: BookingRecord) => {
       toast.success(t("toasts.goingToPos"));
@@ -105,18 +130,29 @@ export function useBookingActions(deps: {
 
   const handleActivateBooking = useCallback(
     async (booking: BookingRecord) => {
-      const rollback = applyOptimisticPatch(booking.id, { status: "waiting" });
+      const rollback = applyOptimisticPatch(booking.id, {
+        status: "waiting",
+        version: (booking.version || 1) + 1,
+      });
       try {
         setActionLoading(`${booking.id}-activate`);
         await api.patch(`/appointments/${booking.id}/status`, {
           status: "waiting",
+          version: booking.version,
         });
         toast.success(t("toasts.activated"));
         invalidateAppointments();
       } catch (err) {
-        if (
+        if (isVersionConflict(err)) {
+          rollback();
+          toast.error(t("toasts.versionConflict"));
+          invalidateAppointments();
+        } else if (
           !isRecoverableNetworkError(err) ||
-          !queuePatch(`/appointments/${booking.id}/status`, { status: "waiting" })
+          !queuePatch(`/appointments/${booking.id}/status`, {
+            status: "waiting",
+            version: booking.version,
+          })
         ) {
           rollback();
           toast.error(
@@ -127,7 +163,7 @@ export function useBookingActions(deps: {
         setActionLoading(null);
       }
     },
-    [invalidateAppointments, t, applyOptimisticPatch, queuePatch],
+    [invalidateAppointments, t, applyOptimisticPatch, queuePatch, isVersionConflict],
   );
 
   const handleRescheduleBooking = useCallback(
@@ -135,21 +171,28 @@ export function useBookingActions(deps: {
       const rollback = applyOptimisticPatch(booking.id, {
         appointment_date: newDate,
         appointment_time: newTime,
+        version: (booking.version || 1) + 1,
       });
       try {
         setActionLoading(`${booking.id}-reschedule`);
         await api.patch(`/appointments/${booking.id}`, {
           appointment_date: newDate,
           appointment_time: newTime,
+          version: booking.version,
         });
         toast.success(t("toasts.rescheduled"));
         invalidateAppointments();
       } catch (err) {
-        if (
+        if (isVersionConflict(err)) {
+          rollback();
+          toast.error(t("toasts.versionConflict"));
+          invalidateAppointments();
+        } else if (
           !isRecoverableNetworkError(err) ||
           !queuePatch(`/appointments/${booking.id}`, {
             appointment_date: newDate,
             appointment_time: newTime,
+            version: booking.version,
           })
         ) {
           rollback();
@@ -161,7 +204,7 @@ export function useBookingActions(deps: {
         setActionLoading(null);
       }
     },
-    [invalidateAppointments, t, applyOptimisticPatch, queuePatch],
+    [invalidateAppointments, t, applyOptimisticPatch, queuePatch, isVersionConflict],
   );
 
   const canEditBooking = useCallback(
@@ -205,21 +248,29 @@ export function useBookingActions(deps: {
         e.dataTransfer.getData("text/plain");
       if (!bookingId || !targetBarberId) return;
 
+      const cachedVersion = findCachedVersion(bookingId);
       const rollback = applyOptimisticPatch(bookingId, {
         barber_id: Number(targetBarberId),
+        ...(cachedVersion != null ? { version: cachedVersion + 1 } : {}),
       });
       try {
         setActionLoading(`move-${bookingId}`);
         await api.patch(`/appointments/${bookingId}/assign-barber`, {
           employee_id: targetBarberId,
+          ...(cachedVersion != null ? { version: cachedVersion } : {}),
         });
         toast.success(t("toasts.barberChanged"));
         invalidateAppointments();
       } catch (err) {
-        if (
+        if (isVersionConflict(err)) {
+          rollback();
+          toast.error(t("toasts.versionConflict"));
+          invalidateAppointments();
+        } else if (
           !isRecoverableNetworkError(err) ||
           !queuePatch(`/appointments/${bookingId}/assign-barber`, {
             employee_id: targetBarberId,
+            ...(cachedVersion != null ? { version: cachedVersion } : {}),
           })
         ) {
           rollback();
@@ -231,7 +282,7 @@ export function useBookingActions(deps: {
         setActionLoading(null);
       }
     },
-    [invalidateAppointments, applyOptimisticPatch, queuePatch],
+    [invalidateAppointments, applyOptimisticPatch, queuePatch, isVersionConflict, findCachedVersion],
   );
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -249,11 +300,13 @@ export function useBookingActions(deps: {
       const previousStatus = String(booking.status || "pending").toLowerCase();
       const rollback = applyOptimisticPatch(booking.id, {
         status: newStatus.toLowerCase(),
+        version: (booking.version || 1) + 1,
       });
       try {
         setActionLoading(`${booking.id}-${newStatus}`);
         await api.patch(`/appointments/${booking.id}/status`, {
           status: newStatus.toLowerCase(),
+          version: booking.version,
         });
         invalidateAppointments();
         showUndoToast(t("toasts.statusUpdated"), async () => {
@@ -269,10 +322,15 @@ export function useBookingActions(deps: {
           }
         });
       } catch (err) {
-        if (
+        if (isVersionConflict(err)) {
+          rollback();
+          toast.error(t("toasts.versionConflict"));
+          invalidateAppointments();
+        } else if (
           !isRecoverableNetworkError(err) ||
           !queuePatch(`/appointments/${booking.id}/status`, {
             status: newStatus.toLowerCase(),
+            version: booking.version,
           })
         ) {
           rollback();
@@ -284,19 +342,23 @@ export function useBookingActions(deps: {
         setActionLoading(null);
       }
     },
-    [invalidateAppointments, applyOptimisticPatch, queuePatch],
+    [invalidateAppointments, applyOptimisticPatch, queuePatch, isVersionConflict],
   );
 
   const confirmCancellation = useCallback(async () => {
     if (!bookingToCancel) return;
     const targetId = bookingToCancel.id;
     const previousStatus = String(bookingToCancel.status || "pending").toLowerCase();
-    const rollback = applyOptimisticPatch(targetId, { status: "cancelled" });
+    const rollback = applyOptimisticPatch(targetId, {
+      status: "cancelled",
+      version: (bookingToCancel.version || 1) + 1,
+    });
     try {
       setSaving(true);
       await api.patch(`/appointments/${bookingToCancel.id}/status`, {
         status: "cancelled",
         cancellation_reason: cancellationReason || t("toasts.noReasonGiven"),
+        version: bookingToCancel.version,
       });
       setIsCancelDialogOpen(false);
       setCancellationReason("");
@@ -314,11 +376,18 @@ export function useBookingActions(deps: {
         }
       });
     } catch (err) {
-      if (
+      if (isVersionConflict(err)) {
+        rollback();
+        toast.error(t("toasts.versionConflict"));
+        invalidateAppointments();
+        setIsCancelDialogOpen(false);
+        setCancellationReason("");
+      } else if (
         isRecoverableNetworkError(err) &&
         queuePatch(`/appointments/${targetId}/status`, {
           status: "cancelled",
           cancellation_reason: cancellationReason || t("toasts.noReasonGiven"),
+          version: bookingToCancel.version,
         })
       ) {
         setIsCancelDialogOpen(false);
@@ -340,6 +409,7 @@ export function useBookingActions(deps: {
     t,
     applyOptimisticPatch,
     queuePatch,
+    isVersionConflict,
   ]);
 
   return {
