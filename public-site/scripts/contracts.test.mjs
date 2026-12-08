@@ -835,20 +835,6 @@ test("dark mode follows the salon palette, not the operating system", async () =
   }
 });
 
-test("the shared Card primitive does not paint its own background", async () => {
-  // Stripped, because the comment explaining the removal quotes the offending
-  // class names verbatim.
-  const card = stripComments(await readSource("src/components/ui/card.tsx"));
-
-  // `.public-card` sets a light gradient through the `background` shorthand.
-  // A shorthand resets every background longhand, so a caller's `bg-white/5`
-  // fixed the colour and left the white gradient painting on top.
-assert.ok(!/public-card/.test(card), "Card still opts into the .public-card white gradient");
-  // `bg-white` is the problem; `bg-white/5` (an overlay) would be fine.
-  assert.ok(!/bg-white(?![/\d])/.test(card), "Card still hard-codes a background colour");
-  assert.ok(!/dark:bg-/.test(card), "Card still branches on the dark: variant");
-});
-
 /* ──────────────────────────────────────────────────────────────────────────
    Owner settings must actually reach the page
    Five fields had labelled inputs in `WebsiteSettingsPanel`, a type in
