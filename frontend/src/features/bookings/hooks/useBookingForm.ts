@@ -135,7 +135,11 @@ export function useBookingForm(deps: {
           setDuplicateBooking(null);
         }
       } catch (e) {
-        console.error("Duplicate check error:", e);
+        // A failed duplicate check must not read as "no duplicate": the
+        // cashier would save a second same-day booking unknowingly.
+        console.error(e);
+        setDuplicateBooking({ has_duplicate: true, message: t("toasts.duplicateCheckFailed") });
+        toast.error(t("toasts.duplicateCheckFailed"));
       }
     },
     [],
@@ -198,8 +202,11 @@ export function useBookingForm(deps: {
           selectSuggestedCustomer(matched);
         }
       } catch (err) {
-        console.error("Search error:", err);
+        // Keep the failure visible instead of an empty suggestion list that
+        // reads as "no such customer".
+        console.error(err);
         setCustomerSuggestions([]);
+        toast.error(t("toasts.customerSearchFailed"));
       }
     },
     [],

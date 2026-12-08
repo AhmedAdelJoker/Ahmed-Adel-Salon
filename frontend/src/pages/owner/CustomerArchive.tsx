@@ -304,7 +304,7 @@ const CustomerArchive = () => {
   const isSearching = debouncedSearch.trim() !== "";
 
   return (
-    <PageShell className="space-y-6">
+    <PageShell>
       <ConfirmDialog
         open={!!confirmTarget && confirmAction === "restore"}
         onOpenChange={(open) => {

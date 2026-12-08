@@ -195,6 +195,8 @@
     "cancelFailed": "Failed to cancel the booking",
     "conflictCheckFailed": "Could not verify appointment conflicts. Review times manually before saving.",
     "slotsLoadFailed": "Could not load available times. Retry before choosing the appointment.",
+    "duplicateCheckFailed": "Could not check for a duplicate booking today. Review the customer's bookings before saving.",
+    "customerSearchFailed": "Customer search failed. Check the connection and try again.",
     "pickedCustomer": "Selected: {{name}}",
     "phoneRequiredSearch": "Enter the customer's phone number to search",
     "nameRequired": "Enter the new customer's name",
