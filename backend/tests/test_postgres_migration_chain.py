@@ -32,7 +32,7 @@ import pytest
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
-HEAD = "d9e0f1a2b3c4"
+HEAD = "custtrgm20261"
 
 # Revisions that create indexes, and so depend on `statement_timeout` and on the
 # raw-connection autocommit dance in c4d7e9f1a3b5. Used to decide whether a
@@ -223,6 +223,135 @@ def test_no_legacy_barber_constraint_survives(replayed, table):
     assert any("REFERENCES employees" in d for d in definitions), (
         f"{table} lost its employees constraint: {definitions}"
     )
+
+
+CUSTOMER_TRIGRAM_COLUMNS = (
+    "first_name",
+    "last_name",
+    "phone",
+    "second_phone",
+    "email",
+)
+
+
+def test_customer_trigram_extension_and_indexes_exist(replayed):
+    """custtrgm20261 must leave usable pg_trgm indexes on customer search columns."""
+    import sqlalchemy as sa
+    from sqlalchemy import create_engine
+
+    engine = create_engine(replayed)
+    with engine.connect() as conn:
+        extensions = {
+            row[0]
+            for row in conn.execute(
+                sa.text("SELECT extname FROM pg_extension WHERE extname = 'pg_trgm'")
+            )
+        }
+        assert extensions == {
+            "pg_trgm"
+        }, "custtrgm20261 did not install the pg_trgm extension"
+
+        rows = conn.execute(
+            sa.text(
+                """
+                SELECT indexname, tablename, indexdef
+                FROM pg_indexes
+                WHERE schemaname = 'public' AND tablename = 'customers'
+                """
+            )
+        ).fetchall()
+    engine.dispose()
+
+    by_index = {row[0]: row for row in rows}
+    for column in CUSTOMER_TRIGRAM_COLUMNS:
+        index_name = f"ix_customers_{column}_trgm"
+        assert index_name in by_index, f"{index_name} is missing"
+        _name, _table, indexdef = by_index[index_name]
+        normalized_def = " ".join(indexdef.split()).lower()
+        assert "using gin" in normalized_def, index_name + ": " + indexdef
+        assert f"({column} gin_trgm_ops)" in normalized_def, (
+            index_name + ": " + indexdef
+        )
+
+
+def test_customer_trigram_indexes_are_used(replayed):
+    """Seeded `%term%` searches must use Bitmap Index Scan, not Seq Scan."""
+    import sqlalchemy as sa
+    from sqlalchemy import create_engine
+
+    engine = create_engine(replayed)
+    with engine.begin() as conn:
+        # A small replayed table legitimately prefers Seq Scan; seed enough
+        # rows for the planner to choose a cheaper trigram bitmap scan.
+        conn.execute(
+            sa.text(
+                """
+                INSERT INTO customers (
+                    first_name,
+                    last_name,
+                    phone,
+                    phone_norm,
+                    second_phone,
+                    email,
+                    loyalty_points,
+                    lifetime_spend,
+                    visits_count,
+                    current_tier,
+                    cancellation_count,
+                    is_deleted
+                )
+                SELECT
+                    'TrigramSeed' || g,
+                    'Customer' || g,
+                    '0100' || lpad(g::text, 8, '0'),
+                    '0100' || lpad(g::text, 8, '0'),
+                    '0111' || lpad(g::text, 8, '0'),
+                    'seed' || g || '@trigram-test.invalid',
+                    0,
+                    0,
+                    0,
+                    'bronze',
+                    0,
+                    false
+                FROM generate_series(1, 20000) AS g
+                """
+            )
+        )
+        conn.execute(sa.text("ANALYZE customers"))
+
+        probes = {
+            "first_name": "%TrigramSeed19999%",
+            "last_name": "%Customer19999%",
+            "phone": "%010000019999%",
+            "second_phone": "%011100019999%",
+            "email": "%seed19999@trigram-test.invalid%",
+        }
+        plans = {}
+        for column, pattern in probes.items():
+            params = {"pattern": pattern}
+            plan = "\n".join(
+                row[0]
+                for row in conn.execute(
+                    sa.text(
+                        f"EXPLAIN SELECT customer_id FROM customers "
+                        f"WHERE {column} ILIKE :pattern ORDER BY customer_id DESC LIMIT 10"
+                    ),
+                    params,
+                )
+            )
+            plans[column] = plan
+
+    engine.dispose()
+
+    for column, plan in plans.items():
+        index_name = f"ix_customers_{column}_trgm"
+        assert "Bitmap Index Scan" in plan, (
+            f"{column} did not use a bitmap index scan:\n{plan}"
+        )
+        assert index_name in plan, f"{column} did not use {index_name}:\n{plan}"
+        assert "Seq Scan on customers" not in plan, (
+            f"{column} fell back to a sequential scan:\n{plan}"
+        )
 
 
 def test_no_boolean_column_has_an_integer_default(replayed):
