@@ -1,6 +1,8 @@
 import logging
 from fastapi.middleware.cors import CORSMiddleware
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
+
+from app.core.clock import salon_now
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 
@@ -50,7 +52,7 @@ def run_automated_reminders(db: Session):
     settings = db.query(BusinessSettings).first()
     # Assume we have settings for automation later, for now we proceed if configured
     
-    now = datetime.now()
+    now = salon_now()
     
     # 1. 24h Reminders
     # Target appointments between 23h and 25h from now

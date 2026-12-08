@@ -9,6 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.api.deps import require_owner_or_manager
+from app.core.clock import salon_now
 from app.db.session import get_db
 from app.core.rate_limit import rate_limit
 from app.core.security import (
@@ -202,8 +203,8 @@ def _member_user(
     streak = 0
     if bookings_count > 0:
         # Count completed appointments in the last 60 days as a simple activity metric
-        from datetime import datetime, timedelta
-        cutoff = datetime.now() - timedelta(days=60)
+        from datetime import timedelta
+        cutoff = salon_now() - timedelta(days=60)
         recent_completed = (
             db.query(func.count(Appointment.id))
             .filter(
@@ -447,7 +448,7 @@ def cancel_member_booking(
     scheduled = datetime.combine(
         appointment.appointment_date, appointment.appointment_time
     )
-    if scheduled <= datetime.now():
+    if scheduled <= salon_now():
         raise HTTPException(
             status_code=400,
             detail="لا يمكن إلغاء موعد في الماضي",
@@ -528,7 +529,7 @@ def reschedule_member_booking(
     )
 
     slot_start = datetime.combine(payload.appointment_date, payload.appointment_time)
-    if slot_start <= datetime.now():
+    if slot_start <= salon_now():
         raise HTTPException(status_code=400, detail="الوقت الجديد في الماضي")
 
     # Only the appointment's current barber is re-checked, and the conflict

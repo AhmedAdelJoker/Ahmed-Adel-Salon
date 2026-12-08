@@ -36,7 +36,7 @@ export function InvoicesPagination({
       }),
     // The shared component mutates nothing; its props keep React the single
     // owner of page numbers, so recreating on change is cheap.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
     [],
   );
   paginator.total = totalCount;

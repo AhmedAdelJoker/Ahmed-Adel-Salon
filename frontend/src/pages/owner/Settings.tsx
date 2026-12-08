@@ -334,7 +334,7 @@ const Settings = () => {
     ];
     return [...tabs, ...shopFields];
     // ot/t identities change with the active language.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [isOwnerLike, visibleTabs, i18n.language]);
 
   const filteredDestinations = useMemo(() => {

@@ -238,7 +238,7 @@ export function useWebsiteSettings({ onSaved, onChangeDraft }: UseWebsiteSetting
     loadedRef.current = true;
     void fetchData();
     // fetchData closes over settingsQuery.data at call time.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [settingsQuery.data]);
 
   useEffect(() => {

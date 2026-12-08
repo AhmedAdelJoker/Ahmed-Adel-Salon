@@ -67,6 +67,7 @@ from app.core.clock import (
     salon_month_start_utc as _salon_month_start_utc,
     salon_now,
     salon_year_start_utc as _salon_year_start_utc,
+    utc_now,
     utc_to_salon_naive,
 )
 
@@ -1246,7 +1247,7 @@ def create_expense(
     if payload.category in requiring and not (payload.recipient_name and str(payload.recipient_name).strip()):
         raise HTTPException(status_code=400, detail="اسم المستفيد/المورد مطلوب لفئة الإيجار والمشتريات")
     role = str(current_user.role or "").strip().lower()
-    expense_date = payload.expense_date or datetime.now()
+    expense_date = payload.expense_date or utc_now()
     # `business_date` is the calendar day the expense belongs to (reports filter
     # on it). When the caller doesn't send one, it's the salon's today — never
     # the write instant, so a negative-offset timezone can't slip a row into

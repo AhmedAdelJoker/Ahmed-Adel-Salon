@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FileText, Clock, Calendar, Wallet, ShieldCheck, ArrowUpRight, Eye, Printer, History, Loader2, ChevronDown } from "lucide-react";
+import { FileText, Clock, Calendar, Wallet, ShieldCheck, ArrowUpRight, Eye, Printer } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn, formatCurrency } from "@/lib/core/utils";
@@ -10,7 +10,7 @@ import { CurrencyText, DateText } from "@/components/shared/DisplayComponents";
 import { categoryColor, categoryLabel, expenseStatusLabel, paymentMethodLabel, printExpenseVoucher } from "@/features/expenses";
 import { useExpenseReceipt } from "@/features/expenses/hooks/useExpenseReceipt";
 import { getIntlLocale, isRTL } from "@/lib/format/locale";
-import type { ExpenseHistory, ExpenseHistoryRequest, ExpenseRecord } from "@/types/expenses";
+import type { ExpenseHistory, ExpenseRecord } from "@/types/expenses";
 import {
   DialogDescription,
   DialogTitle,

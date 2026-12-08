@@ -339,7 +339,7 @@ def _build_table_pdf(
 def _build_note_pdf(*, title: str, note: str) -> BytesIO:
     return _build_table_pdf(
         title=title,
-        subtitle=datetime.now().strftime("%Y-%m-%d %H:%M"),
+        subtitle=salon_now().strftime("%Y-%m-%d %H:%M"),
         columns=["ملاحظة"],
         rows=[[note]],
     )
@@ -2933,7 +2933,7 @@ def _build_payslip_pdf(record: PayrollRecord) -> BytesIO:
         pdf.setFont(font_name, 18)
         pdf.drawRightString(page_width - 20 * mm, page_height - 25 * mm, "كشف مفردات المرتب (Payslip)")
         pdf.setFont(font_name, 10)
-        pdf.drawRightString(page_width - 20 * mm, page_height - 32 * mm, f"تاريخ الإصدار: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+        pdf.drawRightString(page_width - 20 * mm, page_height - 32 * mm, f"تاريخ الإصدار: {salon_now().strftime('%Y-%m-%d %H:%M')}")
         pdf.line(15 * mm, page_height - 35 * mm, page_width - 15 * mm, page_height - 35 * mm)
 
     draw_header()

@@ -176,6 +176,12 @@ export default {
 
         // -- 3. v1 names, kept alive for the 365 unmigrated files -----
         background: 'var(--bg-main)',
+        // Doubled `bg-bg-*` stacks the `bg-` utility prefix on these aliases.
+        // The classes are in use (header, sidebar, login, inputs) and
+        // generated nothing while the names were undeclared here.
+        'bg-main': 'var(--bg-main)',
+        'bg-card': 'var(--bg-card)',
+        'bg-soft': 'var(--bg-soft)',
         foreground: 'var(--text-main)',
         card: 'var(--bg-card)',
         soft: 'var(--bg-soft)',

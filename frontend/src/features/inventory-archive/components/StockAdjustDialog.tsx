@@ -82,7 +82,7 @@ export function StockAdjustDialog({
         setProducts([]);
       })
       .finally(() => setLoadingProducts(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [open]);
 
   const selected = useMemo(

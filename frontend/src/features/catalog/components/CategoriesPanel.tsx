@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TableCard } from "@/components/shared/TableCard";
-import { ContentPanel } from "@/components/shared/PremiumUI";
 import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import {
   Table,

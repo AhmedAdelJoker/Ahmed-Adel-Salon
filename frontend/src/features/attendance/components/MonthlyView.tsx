@@ -1,4 +1,4 @@
-import { BarChart3, Receipt } from "lucide-react";
+import { Receipt } from "lucide-react";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
 import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";

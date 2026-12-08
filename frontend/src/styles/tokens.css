@@ -629,6 +629,12 @@
 [data-theme="dark"] {
   /* ---- Surfaces ---- */
   --bg-main: var(--surface-canvas);
+  /* Referenced by tailwind.config's v1 block (card/soft) but never defined
+     here, so `bg-card`/`bg-soft` (and the `bg-bg-*` stacks) painted
+     transparent. Card = the raised surface cards sit on; soft = the
+     translucent inset used by the header/sidebar glass pills. */
+  --bg-card: var(--surface-raised);
+  --bg-soft: var(--surface-inset);
   --bg-sunken: var(--surface-sunken);
   --bg-raised: var(--surface-glass);
   --bg-elevated: var(--surface-raised);
@@ -637,6 +643,8 @@
   --inverse: var(--content-inverse);
 
   /* ---- Content ---- */
+  --text-main: var(--content-primary);
+  --text-muted: var(--content-secondary);
   --text-content: var(--content-primary);
   --text-content-secondary: var(--content-secondary);
   --text-soft: var(--content-tertiary);

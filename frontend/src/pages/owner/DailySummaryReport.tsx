@@ -141,7 +141,7 @@ const DailySummaryReport = () => {
     if (date) next.set("date", date);
     setSearchParams(next, { replace: true });
     if (typeof window !== "undefined") window.localStorage.setItem(LS_DATE, date);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [date]);
 
   useEffect(() => {

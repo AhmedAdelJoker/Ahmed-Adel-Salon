@@ -27,7 +27,7 @@ def safe_json(value):
 
 
 def generate_cash_transaction_no():
-    return f"CASH-{datetime.now().strftime('%y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+    return f"CASH-{salon_now().strftime('%y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
 
 
 def get_shop_settings(db: Session, *, commit: bool = True):

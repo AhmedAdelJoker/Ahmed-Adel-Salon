@@ -582,7 +582,7 @@ def create_public_booking(
             raise e
 
     appointment_dt = datetime.combine(payload.appointment_date, payload.appointment_time)
-    if appointment_dt <= datetime.now():
+    if appointment_dt <= salon_now():
         raise HTTPException(
             status_code=400,
             detail="لا يمكن إنشاء حجز في وقت ماضٍ",

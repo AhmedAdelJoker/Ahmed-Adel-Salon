@@ -9,7 +9,7 @@ and as the no-session fallback for helper code paths that have no `db`.
 Callers that hold a session should pass it (`db=...`) so they always see the
 canonical rows; `db=None` preserves the historical file behavior.
 """
-from datetime import datetime
+from app.core.clock import utc_now
 from fastapi.middleware.cors import CORSMiddleware
 import json
 from pathlib import Path
@@ -119,7 +119,7 @@ def update_runtime_settings(
             if legacy is not None:
                 current = legacy
         merged = {**defaults, **current, **payload}
-        now = datetime.now()
+        now = utc_now()
         if row is None:
             db.add(
                 RuntimeSetting(

@@ -1,7 +1,7 @@
 from __future__ import annotations
 from fastapi.middleware.cors import CORSMiddleware
 
-from datetime import datetime
+from app.core.clock import salon_now
 from decimal import Decimal
 from typing import Any
 
@@ -61,7 +61,7 @@ def get_employee_report_summary(
     if not employee:
         raise HTTPException(status_code=404, detail="الموظف غير موجود")
 
-    now = datetime.now()
+    now = salon_now()
     month = month or now.month
     year = year or now.year
     params = {"employee_id": employee_id, "month": month, "year": year}
