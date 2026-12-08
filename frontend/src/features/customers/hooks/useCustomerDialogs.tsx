@@ -60,7 +60,7 @@ export function useCustomerDialogs(
     setCustomerForm({
       name: customerName(customer),
       phone: customer.phone || "",
-      phone2: secondPhone(customer),
+      phone2: secondPhone(customer) || "",
     });
     setIsCustomerFormOpen(true);
     setIsDetailsOpen(false);
@@ -109,6 +109,7 @@ export function useCustomerDialogs(
   async function handleDelete(reason?: string) {
     if (!deleteTarget) return;
     const deletedId = customerId(deleteTarget);
+    if (deletedId == null) return;
     const archiveReason = reason?.trim() || t("delete.defaultReason");
     setDeleteTarget(null);
     removeCustomer(deletedId);

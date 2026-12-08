@@ -9,6 +9,7 @@ import {
   getInitials,
   getTierInfo,
 } from "@/features/customers/utils/customer";
+import type { Customer } from "@/features/customers/types";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { useTranslation } from "react-i18next";
 
@@ -24,10 +25,10 @@ export default function CustomerCards({
   selectedIds = new Set(),
   onSelect,
 }: {
-  rows: any[];
+  rows: Customer[];
   isOwner: boolean;
-  onOpenDetails: (customer: any) => void;
-  onDelete: (customer: any) => void;
+  onOpenDetails: (customer: Customer) => void;
+  onDelete: (customer: Customer) => void;
   emptyTitle?: string;
   emptyHint?: string;
   showClearFilter?: boolean;
@@ -36,12 +37,13 @@ export default function CustomerCards({
   onSelect?: (id: number | string) => void;
 }) {
   const { t } = useTranslation("customers");
-  const visitsOf = (customer: any) =>
+  const visitsOf = (customer: Customer) =>
     Number(customer.visits_count || customer.visits || 0);
   return (
           <div className="p-3 sm:p-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {rows.map((customer, index) => {
+                const rowId = customerId(customer);
                 const tier = getTierInfo(customer.current_tier);
                 const visits = visitsOf(customer);
                 const visitsVariant: "warning" | "info" | "outline" =
@@ -51,7 +53,7 @@ export default function CustomerCards({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0 }}
-                  key={customerId(customer) || index}
+                  key={rowId || index}
                   onClick={() => onOpenDetails(customer)}
                   role="button"
                   tabIndex={0}
@@ -64,17 +66,17 @@ export default function CustomerCards({
                   }}
                   className={cn(
                     "group flex flex-col rounded-2xl border border-line/60 bg-raised p-4 hover:border-accent/40 hover:shadow-premium transition-all cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-                    selectedIds.has(customerId(customer)) &&
+                    rowId != null && selectedIds.has(rowId) &&
                       "ring-2 ring-accent",
                   )}
                 >
                   <div className="flex items-start justify-between mb-3">
                     <input
                       type="checkbox"
-                      checked={selectedIds.has(customerId(customer))}
+                      checked={rowId != null && selectedIds.has(rowId)}
                       onChange={(e) => {
                         e.stopPropagation();
-                        onSelect?.(customerId(customer));
+                        if (rowId != null) onSelect?.(rowId);
                       }}
                       aria-label={t("cards.record")}
                       className="mt-0.5"

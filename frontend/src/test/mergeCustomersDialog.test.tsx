@@ -53,7 +53,6 @@ describe("MergeCustomersDialog side-by-side field comparison", () => {
       data: { groups: [group], truncated: false },
     });
     api.post = vi.fn().mockResolvedValue({ data: {} });
-    window.confirm = vi.fn().mockReturnValue(true);
   });
 
   it("shows every field per record and sends per-field source/target choices", async () => {
@@ -75,6 +74,14 @@ describe("MergeCustomersDialog side-by-side field comparison", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Ahmad/ }));
     fireEvent.click(screen.getByRole("radio", { name: /source@example.com/ }));
     fireEvent.click(screen.getByRole("button", { name: /دمج الباقي مع المحدد/ }));
+
+    // Shared ConfirmDialog opens first; nothing merges before confirmation.
+    expect(api.post).not.toHaveBeenCalled();
+    expect(screen.getByText(/سيتم دمج/)).toBeTruthy();
+    const confirmButtons = screen.getAllByRole("button", {
+      name: /دمج الباقي مع المحدد/,
+    });
+    fireEvent.click(confirmButtons[confirmButtons.length - 1]);
 
     await waitFor(() => expect(api.post).toHaveBeenCalled());
     const [url, payload] = vi.mocked(api.post).mock.calls[0];

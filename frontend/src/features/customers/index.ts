@@ -14,6 +14,14 @@ export {
   getTierInfo,
   normalizeTier,
 } from "@/features/customers/utils/customer";
+export type {
+  Customer,
+  CustomerActivityLog,
+  CustomerAppointmentLike,
+  CustomerDeletedBy,
+  CustomerInvoiceSummary,
+  CustomerRecordLike,
+} from "@/features/customers/types";
 export { useCustomersList } from "@/features/customers/hooks/useCustomersList";
 export { useCustomerDialogs } from "@/features/customers/hooks/useCustomerDialogs";
 export { useCustomerDetailPage } from "@/features/customers/hooks/useCustomerDetailPage";

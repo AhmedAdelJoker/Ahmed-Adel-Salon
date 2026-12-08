@@ -128,6 +128,19 @@ jobs:
           alembic upgrade head
           python scripts/verify_migration_head.py
 
+      # Alembic drift gate. `alembic check` compares the migrated schema
+      # against the models. Informational for now (`|| true`, same pattern
+      # as the dialect audit above): five pre-existing drifts in unrelated
+      # tables (activity_logs / cashbox_accounts / daily_rollups /
+      # invoice_adjustment_requests / revoked_tokens) must be fixed or
+      # baselined in env.py first; remove `|| true` to enforce.
+      # Customers-table drift is already zero (custidx20261) and is covered
+      # by the hard clean-room + verify_migration_head steps above.
+      - name: Check Alembic model drift
+        run: |
+          cd backend
+          alembic check || true
+
   frontend-lint:
     runs-on: ubuntu-latest
     steps:

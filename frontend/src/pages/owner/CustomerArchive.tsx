@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import type { Customer } from "@/features/customers/types";
 import {
   CustomerDetailsDialog,
   CustomerPagination,
@@ -57,7 +58,7 @@ const CustomerArchive = () => {
   const canPermanentDelete = ["owner", "admin"].includes(role);
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [customers, setCustomers] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -73,9 +74,9 @@ const CustomerArchive = () => {
   });
   const [totalCount, setTotalCount] = useState(0);
 
-  const [confirmTarget, setConfirmTarget] = useState<any | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<Customer | null>(null);
   const [confirmAction, setConfirmAction] = useState<string | null>(null);
-  const [detailsTarget, setDetailsTarget] = useState<any | null>(null);
+  const [detailsTarget, setDetailsTarget] = useState<Customer | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
 
   const fetchArchive = useCallback(async () => {
@@ -247,7 +248,7 @@ const CustomerArchive = () => {
     }
   };
 
-  const openConfirm = (customer: any, action: string) => {
+  const openConfirm = (customer: Customer, action: string) => {
     setConfirmTarget(customer);
     setConfirmAction(action);
   };

@@ -1,11 +1,13 @@
 /** Customer helpers (moved from Customers page, no logic changes). */
 import { Award, BadgeDollarSign, CheckCircle2, Clock, Crown, Loader2, Star, XCircle } from "lucide-react";
 import i18n from "@/i18n";
-export function customerId(customer) {
+import type { CustomerRecordLike } from "@/features/customers/types";
+
+export function customerId(customer: CustomerRecordLike | null | undefined) {
     return customer?.customer_id || customer?.id || customer?.invoiceId;
   }
 
-export function getInitials(name) {
+export function getInitials(name: string | null | undefined) {
     if (!name) return "?";
     const parts = String(name).trim().split(/\s+/);
     if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
@@ -14,7 +16,7 @@ export function getInitials(name) {
     ).toUpperCase();
   }
 
-export function customerName(customer) {
+export function customerName(customer: CustomerRecordLike | null | undefined) {
     return (
       `${customer?.first_name || ""} ${customer?.last_name || ""}`.trim() ||
       customer?.name ||
@@ -22,7 +24,7 @@ export function customerName(customer) {
     );
   }
 
-export function secondPhone(customer) {
+export function secondPhone(customer: CustomerRecordLike | null | undefined) {
     return customer?.second_phone || null;
   }
 
@@ -56,14 +58,14 @@ export const TIER_CONFIG = {
  * normalize before building an i18n key, otherwise `t("tier.Bronze")`
  * misses the lowercase key and renders the raw key to the user.
  */
-export function normalizeTier(tier): "bronze" | "silver" | "gold" {
+export function normalizeTier(tier: unknown): "bronze" | "silver" | "gold" {
   const key = String(tier ?? "").trim().toLowerCase();
   if (key.includes("gold") || key.includes("ذهبي")) return "gold";
   if (key.includes("silver") || key.includes("فضي")) return "silver";
   return "bronze";
 }
 
-export function getTierInfo(tier) {
+export function getTierInfo(tier: unknown) {
   const key = normalizeTier(tier);
   if (key === "gold") return TIER_CONFIG.gold;
   if (key === "silver") return TIER_CONFIG.silver;

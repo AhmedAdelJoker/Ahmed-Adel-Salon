@@ -18,6 +18,7 @@ import {
 } from "@/features/customers/utils/customer";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { TableCard } from "@/components/shared/TableCard";
+import type { Customer } from "@/features/customers/types";
 import { useTranslation } from "react-i18next";
 
 export default function CustomerTable({
@@ -39,12 +40,12 @@ export default function CustomerTable({
   sortDir = "asc",
   onSort,
 }: {
-  rows: any[];
+  rows: Customer[];
   loading: boolean;
   isOwner: boolean;
-  onOpenDetails: (customer: any) => void;
+  onOpenDetails: (customer: Customer) => void;
   onNavigate: (id: number | string) => void;
-  onDelete: (customer: any) => void;
+  onDelete: (customer: Customer) => void;
   emptyTitle?: string;
   emptyHint?: string;
   showClearFilter?: boolean;
@@ -121,12 +122,13 @@ export default function CustomerTable({
               <tbody className="divide-y divide-border/40">
                 {rows.map((customer, index) => {
                   const tier = getTierInfo(customer.current_tier);
+                    const rowId = customerId(customer);
                     const visits = Number(customer.visits_count || customer.visits || 0);
                     const visitsVariant: "warning" | "info" | "outline" =
                       visits > 10 ? "warning" : visits >= 2 ? "info" : "outline";
                   return (
                   <tr
-                    key={customerId(customer) || index}
+                    key={rowId || index}
                     className={cn(
                       "cursor-pointer transition hover:bg-sunken/60",
                       loading && "pointer-events-none opacity-50",
@@ -144,10 +146,10 @@ export default function CustomerTable({
                     <td className="px-4 py-3 text-center">
                       <input
                         type="checkbox"
-                        checked={selectedIds.has(customerId(customer))}
+                        checked={rowId != null && selectedIds.has(rowId)}
                         onChange={(e) => {
                           e.stopPropagation();
-                          onSelect?.(customerId(customer));
+                          if (rowId != null) onSelect?.(rowId);
                         }}
                         aria-label={t("table.viewProfile")}
                       />
@@ -208,7 +210,7 @@ export default function CustomerTable({
                           aria-label={t("table.viewProfile")}
                           onClick={(event) => {
                             event.stopPropagation();
-                            onNavigate(customerId(customer));
+                            if (rowId != null) onNavigate(rowId);
                           }}
                         >
                           <Eye size={16} />

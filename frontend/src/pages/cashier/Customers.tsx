@@ -135,7 +135,13 @@ function CustomersInner() {
     if (selectedIds.size === customers.length) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(customers.map((c) => customerId(c)).filter(Boolean)));
+      setSelectedIds(
+        new Set<number | string>(
+          customers
+            .map((c) => customerId(c))
+            .filter((id): id is number => id != null),
+        ),
+      );
     }
   };
   const isAllSelected = customers.length > 0 && selectedIds.size === customers.length;

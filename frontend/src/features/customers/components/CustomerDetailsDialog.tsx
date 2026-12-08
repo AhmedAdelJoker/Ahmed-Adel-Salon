@@ -20,6 +20,12 @@ import {
   secondPhone,
 } from "@/features/customers/utils/customer";
 import { TABLE_MAX_ROWS } from "@/lib/ui/tablePagination";
+import type {
+  Customer,
+  CustomerActivityLog,
+  CustomerAppointmentLike,
+  CustomerInvoiceSummary,
+} from "@/features/customers/types";
 
 export default function CustomerDetailsDialog({
   open,
@@ -36,7 +42,7 @@ export default function CustomerDetailsDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  customer: any;
+  customer: Customer | null;
   loading: boolean;
   onEdit?: () => void;
   onClose: () => void;
@@ -46,9 +52,9 @@ export default function CustomerDetailsDialog({
   /** Pre-computed last visit date string (from appointments), if available. */
   lastVisit?: string | null;
   /** Activity logs for tier change history extraction. */
-  activityLogs?: any[];
+  activityLogs?: CustomerActivityLog[];
   /** Invoices for extracting applied discounts/coupons. */
-  invoices?: any[];
+  invoices?: CustomerInvoiceSummary[];
 }) {
   const { t, i18n } = useTranslation("customers");
   const dateLocale = i18n.language.startsWith("ar") ? "ar-EG" : "en-GB";
@@ -61,14 +67,14 @@ export default function CustomerDetailsDialog({
     if (customer.last_visit) return customer.last_visit;
     if (customer.last_visit_at) return customer.last_visit_at;
     if (customer.appointments && customer.appointments.length > 0) {
-      const completed = customer.appointments.filter((a: any) =>
+      const completed = customer.appointments.filter((a: CustomerAppointmentLike) =>
         ["completed", "done", "checked_out", "paid"].includes(
           String(a.status || "").toLowerCase(),
         ),
       );
       if (completed.length > 0) {
         const sorted = [...completed].sort(
-          (a: any, b: any) =>
+          (a: CustomerAppointmentLike, b: CustomerAppointmentLike) =>
             new Date(b.appointment_date || b.created_at || 0).getTime() -
             new Date(a.appointment_date || a.created_at || 0).getTime(),
         );
@@ -76,7 +82,7 @@ export default function CustomerDetailsDialog({
       }
       // Fallback: most recent appointment regardless of status
       const sorted = [...customer.appointments].sort(
-        (a: any, b: any) =>
+        (a: CustomerAppointmentLike, b: CustomerAppointmentLike) =>
           new Date(b.appointment_date || b.created_at || 0).getTime() -
           new Date(a.appointment_date || a.created_at || 0).getTime(),
       );
@@ -87,11 +93,11 @@ export default function CustomerDetailsDialog({
 
   // Extract tier change history from activity logs
   const tierChangeHistory = (activityLogs || [])
-    .filter((log: any) => {
+    .filter((log: CustomerActivityLog) => {
       const action = String(log.action || log.description || "").toLowerCase();
       return /tier|loyalty|rank|category|vip|bronze|silver|gold/.test(action);
     })
-    .map((log: any) => {
+    .map((log: CustomerActivityLog) => {
       const action = String(log.action || log.description || "");
       const tierMatch = action.match(/(bronze|silver|gold|vip)/i);
       return {
@@ -100,20 +106,20 @@ export default function CustomerDetailsDialog({
         changedBy: log.user_name || "النظام",
       };
     })
-    .sort((a: any, b: any) =>
+    .sort((a, b) =>
       new Date(b.date).getTime() - new Date(a.date).getTime()
     );
 
   // Extract applied discounts from invoices
   const appliedDiscounts = (invoices || [])
-    .filter((inv: any) => Number(inv.discount_amount || inv.discount || 0) > 0)
-    .map((inv: any) => ({
+    .filter((inv: CustomerInvoiceSummary) => Number(inv.discount_amount || inv.discount || 0) > 0)
+    .map((inv: CustomerInvoiceSummary) => ({
       date: inv.created_at || inv.date || "",
       amount: Number(inv.discount_amount || inv.discount || 0),
       type: inv.discount_type || "percentage",
       invoiceNo: inv.invoice_no || `#${inv.id}`,
     }))
-    .sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   // Dialog tables are capped at the screen policy: the full history belongs to
   // the customer's activity page, not to a 100-row scroll inside a modal.
@@ -338,7 +344,7 @@ export default function CustomerDetailsDialog({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/30">
-                  {visibleDiscounts.map((d: any) => (
+                  {visibleDiscounts.map((d) => (
                     <tr key={d.invoiceNo}>
                       <td className="px-3 py-2 text-xs font-bold text-content-secondary">
                         {d.invoiceNo}

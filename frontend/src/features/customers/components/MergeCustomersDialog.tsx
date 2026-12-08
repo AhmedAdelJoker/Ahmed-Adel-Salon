@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn, formatCurrency } from "@/lib/core/utils";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { getInitials, getTierInfo } from "@/features/customers/utils/customer";
 import { useTranslation } from "react-i18next";
 
@@ -87,6 +88,7 @@ export default function MergeCustomersDialog({
   const [selected, setSelected] = useState<Record<string, number>>({});
   // `${group.key}:${field}` -> customer_id whose value should win.
   const [mergeWinners, setMergeWinners] = useState<Record<string, number>>({});
+  const [confirmGroupKey, setConfirmGroupKey] = useState<string | null>(null);
   const { t } = useTranslation("customers");
 
   const loadGroups = useCallback(async () => {
@@ -141,19 +143,27 @@ export default function MergeCustomersDialog({
     }));
   };
 
-  const handleMergeGroup = async (group: DuplicateGroup) => {
+  const getMergePlan = (group: DuplicateGroup) => {
     const targetId = selected[group.key];
     const target = group.customers.find((c) => c.customer_id === targetId);
-    if (!target) return;
+    if (!target || targetId == null) return null;
+    return {
+      group,
+      targetId,
+      target,
+      sources: group.customers.filter((c) => c.customer_id !== targetId),
+    };
+  };
 
-    const sources = group.customers.filter((c) => c.customer_id !== targetId);
-    const confirmed = window.confirm(
-      t("mergeDialog.confirm", {
-        count: sources.length,
-        name: displayName(target),
-      }),
-    );
-    if (!confirmed) return;
+  const handleMergeGroup = (group: DuplicateGroup) => {
+    if (!getMergePlan(group)) return;
+    setConfirmGroupKey(group.key);
+  };
+
+  const performMergeGroup = async (group: DuplicateGroup) => {
+    const plan = getMergePlan(group);
+    if (!plan) return;
+    const { targetId, target, sources } = plan;
 
     try {
       setMerging(true);
@@ -172,14 +182,16 @@ export default function MergeCustomersDialog({
         });
       }
       toast.success(t("mergeDialog.success"));
-      await loadGroups();
+      setConfirmGroupKey(null);
+      void loadGroups();
       onMerged();
     } catch (error: any) {
       console.error("Customer merge failed:", error);
       toast.error(error?.response?.data?.detail || t("mergeDialog.failed"), {
         duration: 6000,
       });
-      await loadGroups();
+      setConfirmGroupKey(null);
+      void loadGroups();
     } finally {
       setMerging(false);
     }
@@ -398,6 +410,43 @@ export default function MergeCustomersDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+
+      {/* Shared confirmation replaces the blocking window.confirm. */}
+      <ConfirmDialog
+        open={confirmGroupKey != null}
+        onOpenChange={(open) => {
+          if (!open && !merging) setConfirmGroupKey(null);
+        }}
+        title={t("mergeDialog.title")}
+        description={
+          confirmGroupKey
+            ? t("mergeDialog.confirm", {
+                count:
+                  groups
+                    .find((g) => g.key === confirmGroupKey)
+                    ?.customers.filter(
+                      (c) => c.customer_id !== selected[confirmGroupKey],
+                    ).length ?? 0,
+                name: (() => {
+                  const plan = groups
+                    .find((g) => g.key === confirmGroupKey)
+                    ? getMergePlan(groups.find((g) => g.key === confirmGroupKey)!)
+                    : null;
+                  return plan ? displayName(plan.target) : "";
+                })(),
+              })
+            : undefined
+        }
+        confirmText={t("mergeDialog.mergeWith")}
+        cancelText={t("mergeDialog.close")}
+        variant="danger"
+        loading={merging}
+        onConfirm={() => {
+          if (!confirmGroupKey) return;
+          const group = groups.find((g) => g.key === confirmGroupKey);
+          if (group) void performMergeGroup(group);
+        }}
+      />
     </Dialog>
   );
 }

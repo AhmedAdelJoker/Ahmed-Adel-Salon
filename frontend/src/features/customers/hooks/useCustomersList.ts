@@ -13,6 +13,7 @@ import api from "@/services/api";
 import { normalizeListResponse } from "@/services/apiAdapter";
 import { exportService } from "@/services/exportService";
 import { CUSTOMERS_PAGE_SIZE } from "@/features/customers/constants";
+import type { Customer } from "@/features/customers/types";
 import { customerId } from "@/features/customers/utils/customer";
 import { useTranslation } from "react-i18next";
 
@@ -97,7 +98,7 @@ export function useCustomersList() {
     (searchParams.get("sort") ?? "").startsWith("-") ? "desc" : "asc",
   );
 
-  const [customers, setCustomers] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(() => {
     const page = Number(searchParams.get("page"));
