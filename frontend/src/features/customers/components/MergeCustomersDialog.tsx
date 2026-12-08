@@ -1,7 +1,8 @@
 /**
- * Merge duplicated customers (same phone) into one surviving record.
+ * Merge likely-duplicate customers into one surviving record.
  *
- * Backend: GET /customers/duplicates groups customers by phone and
+ * Backend: GET /customers/duplicates groups customers by the strongest
+ * identity signal (normalized phone, phone tail or exact name) and
  * POST /customers/{source}/merge archives the source and repoints every
  * related row to the target.
  */
@@ -35,7 +36,10 @@ type GroupCustomer = {
 };
 
 type DuplicateGroup = {
+  key: string;
+  match_reason: "phone" | "phone_tail" | "name";
   phone: string;
+  truncated?: boolean;
   customers: GroupCustomer[];
 };
 
@@ -66,7 +70,7 @@ export default function MergeCustomersDialog({
         const target = [...group.customers].sort(
           (a, b) => b.visits_count - a.visits_count || a.customer_id - b.customer_id,
         )[0];
-        defaults[group.phone] = target.customer_id;
+        defaults[group.key] = target.customer_id;
       }
       setSelected(defaults);
     } catch (error) {
@@ -84,7 +88,7 @@ export default function MergeCustomersDialog({
   }, [open, loadGroups]);
 
   const handleMergeGroup = async (group: DuplicateGroup) => {
-    const targetId = selected[group.phone];
+    const targetId = selected[group.key];
     const target = group.customers.find((c) => c.customer_id === targetId);
     if (!target) return;
 
@@ -147,15 +151,19 @@ export default function MergeCustomersDialog({
           ) : (
             groups.map((group) => (
               <div
-                key={group.phone}
+                key={group.key}
                 className="rounded-xl border border-line bg-sunken/40 p-3"
               >
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-2 gap-2">
                   <span
-                    className="text-[10px] font-black text-content-secondary"
+                    className="min-w-0 truncate text-[10px] font-black text-content-secondary"
                     dir="ltr"
                   >
-                    {group.phone}
+                    {group.phone ||
+                      `${group.customers[0]?.first_name ?? ""} ${group.customers[0]?.last_name ?? ""}`}
+                  </span>
+                  <span className="shrink-0 rounded-md bg-accent/10 px-2 py-0.5 text-[10px] font-black text-accent">
+                    {t(`mergeDialog.reason.${group.match_reason}`)}
                   </span>
                   <Button
                     variant="primary"
@@ -175,7 +183,7 @@ export default function MergeCustomersDialog({
                   {group.customers.map((customer) => {
                     const tier = getTierInfo(customer.current_tier);
                     const isTarget =
-                      selected[group.phone] === customer.customer_id;
+                      selected[group.key] === customer.customer_id;
                     return (
                       <label
                         key={customer.customer_id}
@@ -188,12 +196,12 @@ export default function MergeCustomersDialog({
                       >
                         <input
                           type="radio"
-                          name={`merge-target-${group.phone}`}
+                          name={`merge-target-${group.key}`}
                           checked={isTarget}
                           onChange={() =>
                             setSelected((prev) => ({
                               ...prev,
-                              [group.phone]: customer.customer_id,
+                              [group.key]: customer.customer_id,
                             }))
                           }
                           className="accent-primary"

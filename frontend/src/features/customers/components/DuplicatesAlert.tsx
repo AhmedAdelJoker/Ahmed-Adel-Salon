@@ -27,7 +27,7 @@ export default function DuplicatesAlert({
               <p className="text-sm font-black text-content">
                 {t("duplicatesAlert.title", { groupCount })}
               </p>
-              <p className="text-[10px] font-bold text-content-secondary">
+              <p className="text-[11px] font-bold text-content-secondary">
                 {t("duplicatesAlert.hint")}
               </p>
             </div>
@@ -38,7 +38,7 @@ export default function DuplicatesAlert({
               <Button
                 variant="outline"
                 onClick={onMerge}
-                className="h-9 rounded-xl px-3 text-[10px] shrink-0"
+                className="h-9 rounded-xl px-3 text-[11px] shrink-0"
               >
                 {t("duplicatesAlert.merge")}
               </Button>

@@ -26,6 +26,7 @@ import {
   CustomerKpis,
   DuplicatesAlert,
   MergeCustomersDialog,
+  CustomerScopeTabs,
   CustomerToolbar,
   CustomerTable,
   CustomerCards,
@@ -73,6 +74,10 @@ function CustomersInner() {
     currentPage,
     setCurrentPage,
     totalPages,
+    totalCount,
+    sortKey,
+    sortDir,
+    changeSort,
     stats,
     refreshAll,
     removeCustomer,
@@ -172,6 +177,8 @@ function CustomersInner() {
     <PageShell>
       <CustomerHeader
         isManagerOrOwner={isManagerOrOwner}
+        canImport={isManagerOrOwner}
+        canExport={isManagerOrOwner}
         onExport={handleExport}
         onArchive={() => navigate("/owner/customers/archive")}
         onCreate={openCreateCustomer}
@@ -223,7 +230,8 @@ function CustomersInner() {
           </InlineNotice>
         )}
 
-      <div className="mb-3 flex justify-end">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <CustomerScopeTabs scope="active" />
         <SavedViewsMenu
           kind="customers"
           current={{
@@ -248,7 +256,7 @@ function CustomersInner() {
       <DuplicatesAlert
         groupCount={stats.duplicate_group_count}
         customerCount={stats.duplicate_customer_count}
-        onMerge={() => setIsMergeOpen(true)}
+        onMerge={isOwner ? () => setIsMergeOpen(true) : undefined}
       />
 
       <CustomerToolbar
@@ -288,6 +296,9 @@ function CustomersInner() {
             onSelect={toggleSelect}
             onSelectAll={toggleSelectAll}
             isAllSelected={isAllSelected}
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onSort={changeSort}
           />
         )}
 
@@ -313,7 +324,7 @@ function CustomersInner() {
           <CustomerPagination
             currentPage={currentPage}
             totalPages={totalPages}
-            totalCount={stats.total}
+            totalCount={totalCount}
             filteredCount={customers.length}
             onPage={setCurrentPage}
           />

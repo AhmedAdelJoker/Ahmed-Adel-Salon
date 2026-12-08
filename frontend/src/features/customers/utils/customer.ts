@@ -50,10 +50,23 @@ export const TIER_CONFIG = {
   },
 };
 
+/**
+ * The DB stores tier names in mixed shapes ("Bronze", "برونزي", "ذهبي"…)
+ * because tier rows were seeded in different eras. Every display path must
+ * normalize before building an i18n key, otherwise `t("tier.Bronze")`
+ * misses the lowercase key and renders the raw key to the user.
+ */
+export function normalizeTier(tier): "bronze" | "silver" | "gold" {
+  const key = String(tier ?? "").trim().toLowerCase();
+  if (key.includes("gold") || key.includes("ذهبي")) return "gold";
+  if (key.includes("silver") || key.includes("فضي")) return "silver";
+  return "bronze";
+}
+
 export function getTierInfo(tier) {
-  const key = String(tier || "").toLowerCase();
-  if (key.includes("gold") || key.includes("ذهبي")) return TIER_CONFIG.gold;
-  if (key.includes("silver") || key.includes("فضي")) return TIER_CONFIG.silver;
+  const key = normalizeTier(tier);
+  if (key === "gold") return TIER_CONFIG.gold;
+  if (key === "silver") return TIER_CONFIG.silver;
   return TIER_CONFIG.bronze;
 }
 

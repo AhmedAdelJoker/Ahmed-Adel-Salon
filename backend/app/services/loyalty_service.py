@@ -8,6 +8,27 @@ import json
 from app.core.clock import utc_now_naive
 
 
+# `current_tier` stores the owner-editable display name, so legacy rows mix
+# "Bronze", "برونزي", "ذهبي"... The UI normalizes for display, but writes
+# should stop producing new variants for the built-in ladder. Unknown custom
+# names (e.g. "Platinum") are preserved verbatim.
+_TIER_NAME_ALIASES = {
+    "bronze": "bronze",
+    "برونزي": "bronze",
+    "silver": "silver",
+    "فضي": "silver",
+    "gold": "gold",
+    "ذهبي": "gold",
+}
+
+
+def canonical_tier_name(name) -> str:
+    raw = str(name or "").strip()
+    if not raw:
+        return "bronze"
+    return _TIER_NAME_ALIASES.get(raw.lower(), raw)
+
+
 def _normalize_loyalty_settings(raw):
     """يوحّد مفاتيح snake/camel المحفوظة في عمود JSON ويؤمّن القيم قبل الحساب.
 
@@ -193,7 +214,7 @@ def update_customer_loyalty(
     tiers = settings.get("tiers", [])
     tier = _tier_for_visits(tiers, int(customer.visits_count or 0))
     if tier is not None:
-        customer.current_tier = tier.get("name", "Bronze")
+        customer.current_tier = canonical_tier_name(tier.get("name"))
 
     db.add(customer)
     # Note: We don't commit here, the caller should commit
@@ -212,7 +233,7 @@ def refresh_customer_tier(db: Session, customer: Customer) -> None:
         settings.get("tiers", []), int(customer.visits_count or 0)
     )
     if tier is not None:
-        customer.current_tier = tier.get("name", "Bronze")
+        customer.current_tier = canonical_tier_name(tier.get("name"))
 
 
 def calculate_loyalty_discount(db: Session, customer_id: int, current_total: Decimal) -> Decimal:

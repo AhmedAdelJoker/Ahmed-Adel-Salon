@@ -7,6 +7,10 @@
     "subtitle": "Manage customer database and build lasting loyalty relationships",
     "loading": "Loading customers..."
   },
+  "scope": {
+    "active": "Active",
+    "archived": "Archived"
+  },
   "header": {
     "import": "Import",
     "export": "Export",
@@ -122,6 +126,8 @@
     "lastVisit": "Last visit",
     "archivedAt": "Archived at",
     "tier": "Tier",
+    "archiveReason": "Archive reason",
+    "deletedBy": "Deleted by",
     "restore": "Restore"
   },
   "tabs": {
@@ -133,7 +139,11 @@
     "title": "Archive customer",
     "description": "Are you sure you want to archive {{name}}? They will be moved to the archive and can be restored later by the owner from the archive page.",
     "confirm": "Yes, archive",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "reasonLabel": "Archive reason (optional)",
+    "reasonPlaceholder": "e.g. duplicate customer / customer requested deletion / inactive account...",
+    "reasonHint": "Stored in the archive record and shown when restoring or permanently deleting.",
+    "defaultReason": "Manual archive from the customer records"
   },
   "toasts": {
     "loadFailed": "Failed to load customer data",
@@ -147,6 +157,9 @@
     "importSuccess": "Customers imported successfully",
     "importFailed": "Failed to import customers",
     "viewArchive": "View archive",
+    "undo": "Undo",
+    "restoreSuccess": "Customer restored",
+    "restoreFailed": "Failed to restore customer",
     "namePhoneRequired": "Name and phone number are required"
   },
   "search": {
@@ -290,7 +303,7 @@
   },
   "duplicatesAlert": {
     "title": "Found {{groupCount}} duplicate customer groups",
-    "hint": "Customers sharing the same phone number — merging keeps records in one place",
+    "hint": "Customers who are likely the same person (matching phone or name) — merging keeps records in one place",
     "count": "{{customerCount}} customers",
     "merge": "Start merge"
   },
@@ -305,6 +318,11 @@
     "confirm": "Will merge {{count}} customers into «{{name}}».\nAll appointments, invoices, and sessions will be moved to the kept customer, and the rest archived with a merge reason recorded.\nProceed?",
     "success": "Group merged successfully",
     "failed": "Failed to merge group",
+    "reason": {
+      "phone": "Same phone",
+      "phone_tail": "Same last 9 digits",
+      "name": "Same name"
+    },
     "keep": "Keep"
   },
   "bookingModal": {

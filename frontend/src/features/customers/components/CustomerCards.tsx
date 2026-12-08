@@ -90,7 +90,7 @@ export default function CustomerCards({
                           </h3>
                           <span
                             className={cn(
-                              "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[8px] font-black",
+                              "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-black",
                               tier.bg,
                               tier.color,
                             )}
@@ -98,14 +98,14 @@ export default function CustomerCards({
                             <tier.icon size={9} /> {t(tier.label)}
                           </span>
                         </div>
-                        <p className="text-[9px] font-bold text-content-secondary">
+                        <p className="text-[11px] font-bold text-content-secondary">
                           #{customerId(customer) || "---"}
                         </p>
                       </div>
                     </div>
                     <Badge
                       variant={visitsVariant}
-                      className="rounded-md px-2 py-0.5 text-[8px] font-black shrink-0"
+                      className="rounded-md px-2 py-0.5 text-[10px] font-black shrink-0"
                     >
                       {t("table.visitBadge", { count: visits })}
                     </Badge>
@@ -132,7 +132,7 @@ export default function CustomerCards({
                   <div className="flex items-center gap-2 pt-3 border-t border-line/40 mt-auto">
                     <Button
                       variant="secondary"
-                      className="flex-1 h-9 rounded-xl text-[10px] font-black"
+                      className="flex-1 h-9 rounded-xl text-[11px] font-black"
                       onClick={(e) => {
                         e.stopPropagation();
                         onOpenDetails(customer);

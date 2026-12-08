@@ -42,6 +42,10 @@ export const ROLES = Object.freeze({
   FINANCE_MGMT: ["OWNER", "ADMIN", "MANAGER", "ACCOUNTANT"],
   FRONT_DESK: ["OWNER", "ADMIN", "MANAGER", "CASHIER"],
   FRONT_DESK_ACC: ["OWNER", "ADMIN", "MANAGER", "CASHIER", "ACCOUNTANT"],
+  // Mirrors GET /customers/archive (owner/admin/manager/accountant): the
+  // archive exposes deleted customers' data, which front-desk cashiers do
+  // not need, while accountants audit it.
+  CUSTOMERS_ARCHIVE: ["OWNER", "ADMIN", "MANAGER", "ACCOUNTANT"],
   OPERATIONS: ["OWNER", "ADMIN", "MANAGER", "CASHIER", "BARBER"],
   BARBER_ONLY: ["BARBER"],
   EVERYONE: [
@@ -862,7 +866,7 @@ export const APP_ROUTES: readonly AppRoute[] = [
   {
     path: "/owner/customers/archive",
     component: CustomerArchive,
-    roles: ROLES.FRONT_DESK_ACC,
+    roles: ROLES.CUSTOMERS_ARCHIVE,
     title: "أرشيف العملاء",
     subtitle: "العملاء المؤرشفون واستعادتهم.",
     permissionCategory: "تشغيل",

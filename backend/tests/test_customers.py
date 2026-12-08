@@ -123,3 +123,176 @@ def test_customers_stats(client, db_session):
 def test_customers_stats_requires_auth(client):
     resp = client.get("/api/v1/customers/stats")
     assert resp.status_code in (401, 403)
+
+
+def _seed_archived_customers(db_session):
+    from datetime import datetime
+
+    db_session.add_all([
+        Customer(
+            first_name="Archived", last_name="One", phone="01000000011",
+            is_deleted=True, deleted_at=datetime(2026, 1, 1, 10, 0),
+        ),
+        Customer(
+            first_name="Archived", last_name="Two", phone="01000000012",
+            is_deleted=True, deleted_at=datetime(2026, 2, 1, 10, 0),
+        ),
+        Customer(
+            first_name="Archived", last_name="Three", phone="01000000013",
+            is_deleted=True, deleted_at=datetime(2026, 3, 1, 10, 0),
+        ),
+        Customer(first_name="Active", last_name="Only", phone="01000000014"),
+    ])
+    db_session.commit()
+
+
+def test_archive_list_pagination_search_and_total(client, db_session):
+    make_user(db_session, username="owner1", role="owner")
+    _seed_archived_customers(db_session)
+    headers = auth_headers(client, username="owner1")
+
+    page1 = client.get(
+        "/api/v1/customers/archive", params={"limit": 2}, headers=headers
+    )
+    assert page1.status_code == 200, page1.text
+    assert page1.headers.get("x-total-count") == "3"
+    # Newest deletion first, and the active customer never appears.
+    assert [c["last_name"] for c in page1.json()] == ["Three", "Two"]
+    assert "archive_reason" in page1.json()[0]
+
+    page2 = client.get(
+        "/api/v1/customers/archive",
+        params={"limit": 2, "offset": 2},
+        headers=headers,
+    )
+    assert [c["last_name"] for c in page2.json()] == ["One"]
+
+    by_phone = client.get(
+        "/api/v1/customers/archive",
+        params={"q": "01000000012"},
+        headers=headers,
+    )
+    assert by_phone.status_code == 200, by_phone.text
+    assert by_phone.headers.get("x-total-count") == "1"
+    assert [c["last_name"] for c in by_phone.json()] == ["Two"]
+
+
+def test_archive_list_denies_cashier(client, db_session):
+    make_user(db_session)  # cashier
+    resp = client.get(
+        "/api/v1/customers/archive", headers=auth_headers(client)
+    )
+    assert resp.status_code == 403
+
+
+def test_list_customers_server_sort(client, db_session):
+    make_user(db_session)
+    _seed_customers(db_session)
+    headers = auth_headers(client)
+
+    by_name = client.get(
+        "/api/v1/customers", params={"sort": "name"}, headers=headers
+    )
+    assert [c["first_name"] for c in by_name.json()] == [
+        "Dup", "New", "Regular", "VIP",
+    ]
+
+    by_visits_desc = client.get(
+        "/api/v1/customers",
+        params={"sort": "-visits_count"},
+        headers=headers,
+    )
+    assert [c["first_name"] for c in by_visits_desc.json()] == [
+        "VIP", "Regular", "Dup", "New",
+    ]
+
+
+def test_duplicates_group_by_name_and_phone_tail(client, db_session):
+    make_user(db_session)
+    db_session.add_all([
+        Customer(first_name="Ahmed", last_name="Adel", phone="01000000041"),
+        Customer(first_name="Ahmed", last_name="Adel", phone="01000000042"),
+        Customer(first_name="Nour", last_name="Hassan", phone="01012345678"),
+        # Same last 9 digits, different name and a missing leading zero.
+        Customer(first_name="Mona", last_name="Saleh", phone="1012345678"),
+        Customer(first_name="Other", last_name="Person", phone="01000000043"),
+    ])
+    db_session.commit()
+    headers = auth_headers(client)
+
+    resp = client.get("/api/v1/customers/duplicates", headers=headers)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["truncated"] is False
+    assert {g["match_reason"] for g in body["groups"]} == {"name", "phone_tail"}
+    keys = [g["key"] for g in body["groups"]]
+    assert len(keys) == len(set(keys))
+    assert all(len(g["customers"]) >= 2 for g in body["groups"])
+
+    # The alert counts come from /stats; they must match the dialog groups or
+    # the alert shows 0 and the dialog can never be opened.
+    stats = client.get("/api/v1/customers/stats", headers=headers).json()
+    assert stats["duplicate_group_count"] == 2
+    assert stats["duplicate_customer_count"] == 4
+
+
+def test_canonical_tier_name():
+    from app.services.loyalty_service import canonical_tier_name
+
+    assert canonical_tier_name("Bronze") == "bronze"
+    assert canonical_tier_name("برونزي") == "bronze"
+    assert canonical_tier_name("ذهبي") == "gold"
+    assert canonical_tier_name("فضي") == "silver"
+    assert canonical_tier_name("Platinum") == "Platinum"
+    assert canonical_tier_name(None) == "bronze"
+
+
+def test_restore_clears_archive_metadata(client, db_session):
+    from datetime import datetime
+
+    owner = make_user(db_session, username="owner1", role="owner")
+    customer = Customer(
+        first_name="Back", last_name="Again", phone="01000000031",
+        is_deleted=True, deleted_at=datetime(2026, 1, 1, 10, 0),
+        deleted_by_user_id=owner.id, archive_reason="اختبار استعادة",
+    )
+    db_session.add(customer)
+    db_session.commit()
+
+    resp = client.post(
+        f"/api/v1/customers/{customer.customer_id}/restore",
+        headers=auth_headers(client, username="owner1"),
+    )
+    assert resp.status_code == 200, resp.text
+    db_session.refresh(customer)
+    assert customer.is_deleted is False
+    assert customer.deleted_at is None
+    assert customer.deleted_by_user_id is None
+    assert customer.archive_reason is None
+
+
+def test_archive_export_exports_archived_not_active(client, db_session):
+    from datetime import datetime
+
+    make_user(db_session, username="owner1", role="owner")
+    headers = auth_headers(client, username="owner1")
+    db_session.add(Customer(first_name="Active", last_name="Only", phone="01000000021"))
+    db_session.commit()
+
+    empty = client.get("/api/v1/exports/customers/archive/excel", headers=headers)
+    assert empty.status_code == 200, empty.text
+    # Only an active customer exists: the archive export must be empty.
+    assert empty.headers.get("x-export-empty") == "1"
+
+    db_session.add(
+        Customer(
+            first_name="Gone", last_name="Two", phone="01000000022",
+            is_deleted=True, deleted_at=datetime(2026, 2, 1, 10, 0),
+            archive_reason="اختبار",
+        )
+    )
+    db_session.commit()
+
+    filled = client.get("/api/v1/exports/customers/archive/excel", headers=headers)
+    assert filled.status_code == 200, filled.text
+    assert filled.headers.get("x-export-empty") == "0"

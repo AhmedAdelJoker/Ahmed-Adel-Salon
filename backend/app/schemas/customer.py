@@ -35,7 +35,7 @@ class CustomerRead(BaseModel):
     loyalty_points: Decimal = Decimal("0.0")
     lifetime_spend: Decimal = Decimal("0.0")
     visits_count: int = 0
-    current_tier: str = "Bronze"
+    current_tier: str = "bronze"
     cancellation_count: int = 0
     
     created_at: datetime

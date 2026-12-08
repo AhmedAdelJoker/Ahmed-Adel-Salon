@@ -25,7 +25,10 @@ _KIND_ROLES = {
     # and the schedule timeline: operations, barber included).
     "invoices": {"admin", "manager", "owner", "accountant", "cashier"},
     "bookings": {"admin", "manager", "owner", "cashier", "barber"},
-    "customers": {"admin", "manager", "owner", "cashier"},
+    # The customers page is open to accountants too (route FRONT_DESK_ACC).
+    "customers": {"admin", "manager", "owner", "cashier", "accountant"},
+    # The archive mirrors GET /customers/archive.
+    "customers_archive": {"admin", "manager", "owner", "accountant"},
     "appointments": {"admin", "manager", "owner", "cashier", "barber"},
 }
 

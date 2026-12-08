@@ -522,6 +522,58 @@ def _query_customers(
     return rows
 
 
+def _query_archived_customers(db: Session, *, q: str | None) -> list[list]:
+    """Archived (soft-deleted) customers for the archive export.
+
+    Deliberately separate from `_query_customers`, which hard-filters
+    `is_deleted == False`: pointing the archive's export button at the active
+    export silently produced a file of active customers.
+    """
+    term = _optional_text(q)
+    customers = (
+        db.query(Customer)
+        .options(joinedload(Customer.deleted_by))
+        .filter(Customer.is_deleted == True)
+        .order_by(Customer.deleted_at.desc().nullslast())
+        .all()
+    )
+
+    rows = []
+    for customer in customers:
+        if not _matches_term(
+            term,
+            customer.first_name,
+            customer.last_name,
+            customer.phone,
+            customer.second_phone,
+            customer.email,
+        ):
+            continue
+
+        deleted_by = ""
+        if customer.deleted_by is not None:
+            deleted_by = (
+                _clean_text(getattr(customer.deleted_by, "full_name", None))
+                or _clean_text(customer.deleted_by.username)
+            )
+
+        rows.append([
+            customer.customer_id,
+            f"{customer.first_name} {customer.last_name}".strip(),
+            _clean_text(customer.phone),
+            _clean_text(customer.second_phone),
+            _clean_text(customer.email),
+            _clean_text(customer.current_tier),
+            _safe_float(customer.loyalty_points),
+            int(customer.visits_count or 0),
+            _safe_float(customer.lifetime_spend),
+            customer.deleted_at.strftime("%Y-%m-%d %H:%M") if customer.deleted_at else "",
+            _clean_text(customer.archive_reason),
+            deleted_by,
+        ])
+    return rows
+
+
 def _query_invoices(
     db: Session,
     *,
@@ -1192,6 +1244,23 @@ CUSTOMER_COLUMNS = [
     "إجمالي الإنفاق",
     "الحالة",
 ]
+# The archive is a different dataset with different questions: when and why
+# was the customer removed, and by whom. Reusing CUSTOMER_COLUMNS would have
+# exported active-customer fields for deleted rows and lost the audit trail.
+CUSTOMER_ARCHIVE_COLUMNS = [
+    "كود العميل",
+    "الاسم",
+    "الهاتف",
+    "هاتف إضافي",
+    "البريد الإلكتروني",
+    "فئة الولاء",
+    "نقاط الولاء",
+    "عدد الزيارات",
+    "إجمالي الإنفاق",
+    "تاريخ الأرشفة",
+    "سبب الأرشفة",
+    "حذف بواسطة",
+]
 INVOICE_COLUMNS = [
     "رقم الفاتورة",
     "التاريخ",
@@ -1338,6 +1407,34 @@ def export_customers_csv(
     )
     log_activity(db, user_id=current_user.id, action="export", entity_type="customer", description="تصدير قائمة العملاء (CSV)")
     return _make_csv_response(columns=CUSTOMER_COLUMNS, rows=rows, base_name="customers")
+
+
+@router.get("/customers/archive/excel")
+def export_archived_customers_excel(
+    q: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    """Export the customer archive (deleted rows + archive metadata).
+
+    Same viewer gate as `GET /customers/archive`; the export-restriction
+    policy still applies on top.
+    """
+    _enforce_export_permission(db, current_user)
+    rows = _query_archived_customers(db, q=q)
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="export",
+        entity_type="customer",
+        description="تصدير أرشيف العملاء (Excel)",
+    )
+    return _make_excel_response(
+        sheet_name="Archived Customers",
+        columns=CUSTOMER_ARCHIVE_COLUMNS,
+        rows=rows,
+        base_name="customers_archive",
+    )
 
 
 @router.get("/bookings/excel")

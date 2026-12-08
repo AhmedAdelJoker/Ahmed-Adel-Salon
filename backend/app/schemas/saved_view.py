@@ -13,6 +13,7 @@ VALID_KINDS = (
     "invoices",
     "bookings",
     "customers",
+    "customers_archive",
     "appointments",
 )
 

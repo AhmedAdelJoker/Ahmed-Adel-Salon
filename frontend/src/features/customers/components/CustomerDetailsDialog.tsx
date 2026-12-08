@@ -12,7 +12,13 @@ import {
 import { formatCurrency, formatDateTime, cn } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
 import CustomerMiniStat from "@/features/customers/components/CustomerMiniStat";
-import { customerName, getInitials, secondPhone } from "@/features/customers/utils/customer";
+import {
+  customerName,
+  getInitials,
+  getTierInfo,
+  normalizeTier,
+  secondPhone,
+} from "@/features/customers/utils/customer";
 import { TABLE_MAX_ROWS } from "@/lib/ui/tablePagination";
 
 export default function CustomerDetailsDialog({
@@ -127,20 +133,20 @@ export default function CustomerDetailsDialog({
           </DialogHeader>
           {customer ? (
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6">
-              <div className="flex items-center gap-4 rounded-2xl bg-gray-50 p-5 bg-sunken">
+              <div className="flex items-center gap-4 rounded-2xl bg-sunken p-5">
                 <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-accent text-2xl font-black text-primary-foreground">
                   {getInitials(customerName(customer))}
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-gray-950 dark:text-gray-50">
+                  <h3 className="text-2xl font-black text-content">
                     {customerName(customer)}
                   </h3>
-                  <p className="mt-1 text-sm font-bold text-gray-500" dir="ltr">
+                  <p className="mt-1 text-sm font-bold text-content-secondary" dir="ltr">
                     {customer.phone || t("table.idFallback")}
                   </p>
                   {secondPhone(customer) ? (
                     <p
-                      className="mt-1 text-xs font-bold text-gray-400"
+                      className="mt-1 text-xs font-bold text-content-secondary"
                       dir="ltr"
                     >
                       {t("details.secondPhone")}: {secondPhone(customer)}
@@ -189,7 +195,7 @@ export default function CustomerDetailsDialog({
                   />
                   <CustomerMiniStat
                     label={t("details.tier")}
-                    value={t("tier." + (customer.current_tier || "bronze"))}
+                    value={t("tier." + normalizeTier(customer.current_tier))}
                   icon={ShieldCheck}
                   />
                   <CustomerMiniStat
@@ -197,6 +203,22 @@ export default function CustomerDetailsDialog({
                     value={`${customer.loyalty_points || 0}`}
                     icon={History}
                   />
+                </div>
+              ) : null}
+              {archived && (customer.archive_reason || customer.deleted_by) ? (
+                <div className="space-y-1.5 rounded-2xl border border-line/60 bg-raised p-4 text-xs font-bold text-content-secondary">
+                  {customer.archive_reason ? (
+                    <p>
+                      <span className="text-content">{t("details.archiveReason")}:</span>{" "}
+                      {customer.archive_reason}
+                    </p>
+                  ) : null}
+                  {customer.deleted_by ? (
+                    <p>
+                      <span className="text-content">{t("details.deletedBy")}:</span>{" "}
+                      {customer.deleted_by.full_name || customer.deleted_by.username}
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
               {customer.email || customer.address || customer.notes ? (
@@ -217,7 +239,8 @@ export default function CustomerDetailsDialog({
                 </div>
               ) : null}
 
-              {/* Tier Change History */}
+              {/* Tier Change History — only when the caller has logs. */}
+              {activityLogs.length > 0 && (
               <div className="rounded-xl border border-line bg-raised p-4 shadow-soft">
                 <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
                   <ShieldCheck size={14} className="text-warning" /> {t("tierHistory.title")}
@@ -227,7 +250,7 @@ export default function CustomerDetailsDialog({
                     {t("tierHistory.noHistory")}
                   </p>
                 ) : (
-                  <table className="w-full text-left">
+                  <table className="w-full text-start">
                     <thead>
                       <tr className="border-b border-line bg-sunken/50">
                         <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary w-1/3">
@@ -242,30 +265,34 @@ export default function CustomerDetailsDialog({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/30">
-                      {visibleTierChanges.map((change) => (
-                        <tr key={change.date}>
-                          <td className="px-3 py-2 text-xs font-bold text-content-secondary">
-                            {new Date(change.date).toLocaleString(dateLocale, {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            })}
-                          </td>
-                          <td className="px-3 py-2 text-xs font-bold text-content">
-                            <span className={cn(
-                              "inline-flex items-center gap-1 rounded-md px-2 py-0.5",
-                              change.tier === "gold" ? "bg-warning text-warning" :
-                              change.tier === "silver" ? "bg-slate-100 text-slate-700" :
-                              "bg-orange-100 text-orange-700"
-                            )}>
-                              {change.tier}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2 text-xs font-bold text-content-secondary">
-                            {change.changedBy || "—"}
-                          </td>
-                        </tr>
-                      ))}
+                      {visibleTierChanges.map((change) => {
+                        const tierCfg = getTierInfo(change.tier);
+                        return (
+                          <tr key={change.date}>
+                            <td className="px-3 py-2 text-xs font-bold text-content-secondary">
+                              {new Date(change.date).toLocaleString(dateLocale, {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </td>
+                            <td className="px-3 py-2 text-xs font-bold text-content">
+                              <span
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-md px-2 py-0.5",
+                                  tierCfg.bg,
+                                  tierCfg.color,
+                                )}
+                              >
+                                {t(tierCfg.label)}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-xs font-bold text-content-secondary">
+                              {change.changedBy || "—"}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 )}
@@ -278,10 +305,12 @@ export default function CustomerDetailsDialog({
                   </p>
                 )}
               </div>
+              )}
             </div>
           ) : null}
 
-          {/* Applied Discounts / Coupons */}
+          {/* Applied Discounts / Coupons — only when the caller passes invoices. */}
+          {invoices.length > 0 && (
           <div className="rounded-xl border border-line bg-raised p-4 shadow-soft">
             <h3 className="text-sm font-black text-content mb-3 flex items-center gap-2">
               <FileText size={14} className="text-success" /> {t("coupons.title")}
@@ -291,7 +320,7 @@ export default function CustomerDetailsDialog({
                 {t("coupons.noCoupons")}
               </p>
             ) : (
-              <table className="w-full text-left">
+              <table className="w-full text-start">
                 <thead>
                   <tr className="border-b border-line bg-sunken/50">
                     <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary w-1/4">
@@ -303,7 +332,7 @@ export default function CustomerDetailsDialog({
                     <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary w-1/4">
                       {t("coupons.type")}
                     </th>
-                    <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary w-1/4 text-right">
+                    <th className="px-3 py-2 text-[10px] font-black uppercase text-content-secondary w-1/4 text-end">
                       {t("coupons.amount")}
                     </th>
                   </tr>
@@ -324,7 +353,7 @@ export default function CustomerDetailsDialog({
                       <td className="px-3 py-2 text-xs font-bold text-content-secondary">
                         {t(`coupons.discountType.${d.type}`, { defaultValue: d.type })}
                       </td>
-                      <td className="px-3 py-2 text-xs font-bold text-success text-right">
+                      <td className="px-3 py-2 text-xs font-bold text-success text-end">
                         -{formatCurrency(d.amount)}
                       </td>
                     </tr>
@@ -341,16 +370,19 @@ export default function CustomerDetailsDialog({
               </p>
             )}
           </div>
+          )}
           <DialogFooter>
             {archived ? (
-              <Button
-                disabled={loading}
-                onClick={() => onRestore?.()}
-                className="gap-1.5"
-                aria-label={t("details.restore")}
-              >
-                <RotateCcw size={16} aria-hidden="true" /> {t("details.restore")}
-              </Button>
+              onRestore ? (
+                <Button
+                  disabled={loading}
+                  onClick={() => onRestore()}
+                  className="gap-1.5"
+                  aria-label={t("details.restore")}
+                >
+                  <RotateCcw size={16} aria-hidden="true" /> {t("details.restore")}
+                </Button>
+              ) : null
             ) : (
               <Button
                 variant="outline"

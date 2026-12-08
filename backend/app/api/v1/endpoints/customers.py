@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status, Body
 from fastapi.responses import JSONResponse
 from sqlalchemy import or_
@@ -13,21 +15,17 @@ from app.api.deps import require_any_staff, require_owner, require_owner_or_mana
 from app.models.user import User
 from app.models.customer import Customer, normalize_phone
 from app.models.member_account import MemberAccount
-from app.models.appointment import Appointment
 from app.models.activity_log import ActivityLog
-from app.models.invoice import Invoice
-from app.models.service_session import ServiceSession
-from app.models.customer_cancellation_log import CustomerCancellationLog
-from app.models.waitlist_entry import WaitlistEntry
-from app.models.walk_in_queue import WalkInQueue
-from app.models.loyalty_ledger import LoyaltyLedgerEntry
-from app.models.cash_transaction import CashTransaction
 from app.schemas.customer import (
     CustomerCreate,
     CustomerRead,
     CustomerSearchRead,
     CustomerUpdate,
     CustomerArchiveRead,
+)
+from app.services.customer_archive_service import (
+    RELATED_COUNT_SOURCES,
+    counts_by_customer,
 )
 from app.services.loyalty_service import refresh_customer_tier, sweep_expired_points
 from app.core.pagination import PageParams, paginate
@@ -73,6 +71,22 @@ def list_customers(
     elif seg == "new":
         query = query.filter(Customer.visits_count <= 1)
 
+    # One sort map for both pagination paths. The legacy `limit/offset` path
+    # used to ignore `sort` entirely, so the customers table only reordered
+    # the ten rows it already had.
+    sort_columns = {
+        "id": Customer.customer_id,
+        "name": Customer.first_name,
+        "created_at": Customer.created_at,
+        "visits_count": Customer.visits_count,
+        "visits": Customer.visits_count,
+        "spend": Customer.lifetime_spend,
+        "lifetime_spend": Customer.lifetime_spend,
+    }
+    sort_field = (sort or "").strip()
+    sort_column = sort_columns.get(sort_field.lstrip("-")) if sort_field else None
+    sort_desc = sort_field.startswith("-")
+
     # Phase 2: use PageParams for consistent envelope, but preserve legacy
     # `limit`/`offset`/`skip` behavior for callers that still use them.
     if page > 1 or size != 25:
@@ -80,12 +94,7 @@ def list_customers(
         params = PageParams(page=page, size=size, sort=sort)
         result = paginate(
             query, params,
-            sort_columns={
-                "id": Customer.customer_id,
-                "name": Customer.first_name,
-                "created_at": Customer.created_at,
-                "visits_count": Customer.visits_count,
-            },
+            sort_columns=sort_columns,
         )
         if sweep_expired_points(db, list(result.items)):
             db.commit()
@@ -103,17 +112,108 @@ def list_customers(
     total = query.with_entities(func.count()).order_by(None).scalar() or 0
     eff_offset = skip if skip is not None else max(offset, 0)
     eff_limit = max(1, min(limit, 1000))
-    customers = (
-        query.order_by(Customer.customer_id.desc())
-        .offset(eff_offset)
-        .limit(eff_limit)
-        .all()
-    )
+    if sort_column is not None:
+        ordered = query.order_by(
+            sort_column.desc() if sort_desc else sort_column.asc(),
+            Customer.customer_id.desc(),
+        )
+    else:
+        ordered = query.order_by(Customer.customer_id.desc())
+    customers = ordered.offset(eff_offset).limit(eff_limit).all()
     if sweep_expired_points(db, customers):
         db.commit()
     if response is not None:
         response.headers["X-Total-Count"] = str(total)
     return customers
+
+
+# ---------------------------------------------------------------------------
+# Duplicate detection
+# ---------------------------------------------------------------------------
+# A duplicate is not only "same raw phone string": the data routinely holds
+# the same person as "+2015...", "015...", a number missing its leading zero,
+# or the same full name entered twice with different numbers. Grouping on the
+# raw phone column found almost none of those (and the phone_norm unique index
+# means active rows with an identical normalized phone cannot coexist anyway).
+DUPLICATE_SCAN_LIMIT = 50_000
+_PHONE_PLACEHOLDER = "0000000000"
+
+
+def normalize_customer_name(first_name, last_name) -> str:
+    """Lowercase, diacritic-free, alef/ya-unified name for exact grouping."""
+    raw = f"{first_name or ''} {last_name or ''}".strip().lower()
+    raw = re.sub(r"[\u064B-\u065F\u0670\u0640]", "", raw)  # tashkeel + tatweel
+    raw = raw.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+    raw = raw.replace("ى", "ي")
+    return re.sub(r"\s+", " ", raw).strip()
+
+
+def _customer_identity_rows(db: Session):
+    """Lightweight identity columns for every active customer (bounded)."""
+    rows = (
+        db.query(
+            Customer.customer_id,
+            Customer.first_name,
+            Customer.last_name,
+            Customer.phone,
+            Customer.phone_norm,
+        )
+        .filter(Customer.is_deleted == False)
+        .order_by(Customer.customer_id.asc())
+        .limit(DUPLICATE_SCAN_LIMIT + 1)
+        .all()
+    )
+    return rows[:DUPLICATE_SCAN_LIMIT], len(rows) > DUPLICATE_SCAN_LIMIT
+
+
+def group_duplicate_customers(rows) -> list[tuple[str, str, list[int]]]:
+    """Group active customers by strongest identity signal.
+
+    Each customer lands in at most one group, in priority order:
+    full normalized phone -> last 9 digits -> exact normalized full name.
+    Groups of one are dropped; the caller decides how many to show.
+    """
+    assigned: set[int] = set()
+    groups: list[tuple[str, str, list[int]]] = []
+
+    def collect(match_reason: str, prefix: str, key_for) -> None:
+        buckets: dict[str, list[int]] = {}
+        for row in rows:
+            if row.customer_id in assigned:
+                continue
+            key = key_for(row)
+            if key:
+                buckets.setdefault(key, []).append(row.customer_id)
+        for key, ids in buckets.items():
+            if len(ids) < 2:
+                continue
+            assigned.update(ids)
+            groups.append((f"{prefix}:{key}", match_reason, ids))
+
+    def phone_of(row) -> str:
+        return row.phone_norm or normalize_phone(row.phone)
+
+    def full_phone(row):
+        value = phone_of(row)
+        return value if value and value != _PHONE_PLACEHOLDER else None
+
+    def phone_tail(row):
+        value = phone_of(row)
+        if not value or value == _PHONE_PLACEHOLDER or len(value) < 9:
+            return None
+        return value[-9:]
+
+    def full_name(row):
+        value = normalize_customer_name(row.first_name, row.last_name)
+        # Single common names ("محمد", "Ali") are too weak to suggest a merge.
+        if len(value.split()) < 2 or len(value) < 6:
+            return None
+        return value
+
+    collect("phone", "phone", full_phone)
+    collect("phone_tail", "phone_tail", phone_tail)
+    collect("name", "name", full_name)
+    return groups
 
 
 @router.get("/stats")
@@ -122,31 +222,33 @@ def customers_stats(
     current_user: User = Depends(require_any_staff),
 ):
     """Aggregated customer stats (scales: no row fetching)."""
-    base = db.query(Customer).filter(Customer.is_deleted == False)
-    total = base.count()
-    vip_count = base.filter(Customer.visits_count > 10).count()
-    regular_count = base.filter(Customer.visits_count.between(2, 10)).count()
-    new_count = base.filter(Customer.visits_count <= 1).count()
-    avg_spend = base.with_entities(func.avg(Customer.lifetime_spend)).scalar()
-    dup_rows = (
-        db.query(Customer.phone, func.count(Customer.customer_id).label("cnt"))
+    # One aggregate query instead of four counts + one avg.
+    total, vip_count, regular_count, new_count, avg_spend = (
+        db.query(
+            func.count(Customer.customer_id),
+            func.count(Customer.customer_id).filter(Customer.visits_count > 10),
+            func.count(Customer.customer_id).filter(Customer.visits_count.between(2, 10)),
+            func.count(Customer.customer_id).filter(Customer.visits_count <= 1),
+            func.avg(Customer.lifetime_spend),
+        )
         .filter(Customer.is_deleted == False)
-        .filter(Customer.phone.isnot(None))
-        .group_by(Customer.phone)
-        .having(func.count(Customer.customer_id) > 1)
-        .order_by(func.count(Customer.customer_id).desc())
-        .limit(5000)
-        .all()
+        .one()
     )
+
+    # Duplicate counts must use the same grouping the merge dialog shows,
+    # otherwise the alert says "0" and the dialog is unreachable.
+    identity_rows, scan_truncated = _customer_identity_rows(db)
+    duplicate_groups = group_duplicate_customers(identity_rows)
+
     return {
         "total": total,
         "vip_count": vip_count,
         "regular_count": regular_count,
         "new_count": new_count,
         "avg_spend": round(float(avg_spend or 0), 2),
-        "duplicate_group_count": len(dup_rows),
-        "duplicate_customer_count": sum(int(r.cnt) for r in dup_rows),
-        "duplicates_truncated": len(dup_rows) >= 5000,
+        "duplicate_group_count": len(duplicate_groups),
+        "duplicate_customer_count": sum(len(ids) for _, _, ids in duplicate_groups),
+        "duplicates_truncated": scan_truncated,
     }
 
 
@@ -157,39 +259,41 @@ def duplicate_customer_groups(
     max_groups: int = Query(50, ge=1, le=200),
     max_group_size: int = Query(6, ge=2, le=20),
 ):
-    """Active customers sharing one phone number, grouped for the merge UI."""
-    phones = [
-        row[0]
-        for row in (
-            db.query(Customer.phone)
-            .filter(Customer.is_deleted == False, Customer.phone.isnot(None))
-            .group_by(Customer.phone)
-            .having(func.count(Customer.customer_id) > 1)
-            .order_by(func.count(Customer.customer_id).desc())
-            .limit(max_groups)
-            .all()
-        )
-    ]
-    if not phones:
-        return {"groups": [], "truncated": False}
+    """Likely duplicate customers grouped for the merge UI.
 
-    members = (
-        db.query(Customer)
-        .filter(Customer.is_deleted == False, Customer.phone.in_(phones))
-        .order_by(Customer.phone.asc(), Customer.customer_id.asc())
-        .all()
+    Matching is by normalized phone, phone tail or exact normalized name;
+    every group carries the reason so the user reviews before merging.
+    """
+    identity_rows, scan_truncated = _customer_identity_rows(db)
+    all_groups = group_duplicate_customers(identity_rows)
+    shown = all_groups[:max_groups]
+
+    wanted_ids = [
+        customer_id
+        for _key, _reason, ids in shown
+        for customer_id in ids[:max_group_size]
+    ]
+    by_id = (
+        {
+            c.customer_id: c
+            for c in db.query(Customer)
+            .filter(Customer.customer_id.in_(wanted_ids))
+            .all()
+        }
+        if wanted_ids
+        else {}
     )
-    by_phone: dict[str, list] = {}
-    for member in members:
-        by_phone.setdefault(member.phone, []).append(member)
 
     groups = []
-    for phone in phones:
-        rows = by_phone.get(phone, [])
-        if len(rows) < 2:
+    for key, match_reason, ids in shown:
+        members = [by_id[cid] for cid in ids[:max_group_size] if cid in by_id]
+        if len(members) < 2:
             continue
         groups.append({
-            "phone": phone,
+            "key": key,
+            "match_reason": match_reason,
+            "phone": members[0].phone or "",
+            "truncated": len(ids) > max_group_size,
             "customers": [
                 {
                     "customer_id": c.customer_id,
@@ -202,13 +306,14 @@ def duplicate_customer_groups(
                     "current_tier": c.current_tier,
                     "created_at": c.created_at,
                 }
-                for c in rows[:max_group_size]
+                for c in members
             ],
         })
-        if len(groups) >= max_groups:
-            break
 
-    return {"groups": groups, "truncated": len(groups) >= max_groups}
+    return {
+        "groups": groups,
+        "truncated": scan_truncated or len(all_groups) > max_groups,
+    }
 
 
 @router.post("/{customer_id}/merge", response_model=CustomerRead)
@@ -347,16 +452,36 @@ def search_customers_by_phone(
 
 @router.get("/archive", response_model=list[CustomerArchiveRead])
 def list_archived_customers(
-    limit: int = 100,
-    offset: int = 0,
+    response: Response,
+    q: Optional[str] = Query(None, max_length=100),
+    limit: int = Query(100, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager),
 ):
-    """List all soft-deleted (archived) customers. Owner and Manager can view."""
+    """List soft-deleted (archived) customers with search + pagination.
+
+    Mirrors the active list: `q` searches name/phone/email and the filtered
+    total comes back in `X-Total-Count`, so the archive UI can paginate
+    instead of silently stopping at the first page.
+    """
+    query = db.query(Customer).filter(Customer.is_deleted == True)
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                Customer.first_name.ilike(like),
+                Customer.last_name.ilike(like),
+                Customer.phone.ilike(like),
+                Customer.second_phone.ilike(like),
+                Customer.email.ilike(like),
+            )
+        )
+    total = query.with_entities(func.count()).order_by(None).scalar() or 0
+    if response is not None:
+        response.headers["X-Total-Count"] = str(total)
     return (
-        db.query(Customer)
-        .options(joinedload(Customer.deleted_by))
-        .filter(Customer.is_deleted == True)
+        query.options(joinedload(Customer.deleted_by))
         .order_by(Customer.deleted_at.desc().nullslast())
         .offset(offset)
         .limit(limit)
@@ -404,9 +529,12 @@ def create_customer(
         if not existing_customer.is_deleted:
             raise HTTPException(status_code=400, detail="رقم الهاتف مسجل بالفعل لعميل نشط")
         
-        # Reactivate deleted customer
+        # Reactivate deleted customer. Archive metadata is cleared too:
+        # otherwise a live customer keeps a stale reason/“deleted by”.
         existing_customer.is_deleted = False
         existing_customer.deleted_at = None
+        existing_customer.deleted_by_user_id = None
+        existing_customer.archive_reason = None
         existing_customer.first_name = payload.first_name
         existing_customer.last_name = payload.last_name
         existing_customer.second_phone = payload.second_phone
@@ -576,6 +704,8 @@ def restore_customer(
     
     customer.is_deleted = False
     customer.deleted_at = None
+    customer.deleted_by_user_id = None
+    customer.archive_reason = None
 
     # Restoring is an explicit owner decision, so the public login comes back too.
     account = db.query(MemberAccount).filter(
@@ -802,6 +932,8 @@ def bulk_restore_customers(
     for customer in customers:
         customer.is_deleted = False
         customer.deleted_at = None
+        customer.deleted_by_user_id = None
+        customer.archive_reason = None
 
         # Align with single restore: bringing the customer back also brings
         # back the public-booking login (with a fresh token_version).
@@ -834,42 +966,6 @@ def bulk_restore_customers(
     for c in restored:
         db.refresh(c)
     return restored
-
-
-# Every table that keeps a customer alive. A customer with a row in any of them
-# cannot be hard-deleted, so the bulk delete has to count all eight. The merge
-# endpoint repoints the same set — loyalty ledger and cash transactions were
-# missing until the frontdesk wave, leaving a merged customer's points history
-# and cash movements attached to the archived source row.
-RELATED_COUNT_SOURCES = (
-    (Appointment, Appointment.customer_id),
-    (Invoice, Invoice.customer_id),
-    (ServiceSession, ServiceSession.customer_id),
-    (CustomerCancellationLog, CustomerCancellationLog.customer_id),
-    (WaitlistEntry, WaitlistEntry.customer_id),
-    (WalkInQueue, WalkInQueue.customer_id),
-    (LoyaltyLedgerEntry, LoyaltyLedgerEntry.customer_id),
-    (CashTransaction, CashTransaction.customer_id),
-)
-
-
-def counts_by_customer(db, model, column, customer_ids: list[int]) -> dict[int, int]:
-    """One grouped query for a whole set of customers.
-
-    The alternative is a `count()` per customer per table, which is six times
-    the number of customers. Deleting fifty customers meant three hundred round
-    trips before the delete began — and the answer was the same shape of
-    question every time.
-    """
-    if not customer_ids:
-        return {}
-    rows = (
-        db.query(column, func.count(model.id))
-        .filter(column.in_(customer_ids))
-        .group_by(column)
-        .all()
-    )
-    return {key: count for key, count in rows}
 
 
 @router.delete("/archive/bulk-permanent", status_code=status.HTTP_204_NO_CONTENT)

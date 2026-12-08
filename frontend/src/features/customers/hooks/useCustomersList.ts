@@ -84,7 +84,15 @@ export function useCustomersList() {
   const [activeFilter, setActiveFilterState] = useState(
     () => FILTER_BY_SEGMENT[searchParams.get("segment") ?? ""] ?? "الكل",
   );
-  const [viewMode, setViewMode] = useState("cards"); // 'cards' or 'table'
+  const [viewMode, setViewMode] = useState(() =>
+    searchParams.get("view") === "table" ? "table" : "cards",
+  ); // 'cards' or 'table'
+  const [sortKey, setSortKey] = useState(() =>
+    (searchParams.get("sort") ?? "").replace(/^-/, ""),
+  );
+  const [sortDir, setSortDir] = useState<"asc" | "desc">(() =>
+    (searchParams.get("sort") ?? "").startsWith("-") ? "desc" : "asc",
+  );
 
   const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -127,15 +135,41 @@ export function useCustomersList() {
     const segment = SEGMENT_BY_FILTER[activeFilter] ?? "all";
     if (segment !== "all") next.set("segment", segment);
     if (currentPage > 1) next.set("page", String(currentPage));
+    if (sortKey) {
+      next.set("sort", `${sortDir === "desc" ? "-" : ""}${sortKey}`);
+    }
+    if (viewMode === "table") next.set("view", "table");
     if (next.toString() !== searchParams.toString()) {
       setSearchParams(next, { replace: true });
     }
-  }, [debouncedSearch, activeFilter, currentPage, searchParams, setSearchParams]);
+  }, [
+    debouncedSearch,
+    activeFilter,
+    currentPage,
+    sortKey,
+    sortDir,
+    viewMode,
+    searchParams,
+    setSearchParams,
+  ]);
 
   const changeFilter = useCallback((filter: string) => {
     setActiveFilterState(filter);
     setCurrentPage(1);
   }, []);
+
+  const changeSort = useCallback(
+    (key: string) => {
+      if (sortKey === key) {
+        setSortDir((dir) => (dir === "asc" ? "desc" : "asc"));
+      } else {
+        setSortKey(key);
+        setSortDir("asc");
+      }
+      setCurrentPage(1);
+    },
+    [sortKey],
+  );
 
   const removeCustomer = useCallback((id) => {
     setCustomers((prev) => prev.filter((c) => customerId(c) !== id));
@@ -152,7 +186,7 @@ export function useCustomersList() {
       console.error("Customers stats error:", error);
       setStatsError(loadErrorMessage(error, t("toasts.statsFailed")));
     }
-  }, []);
+  }, [t]);
 
   const fetchCustomers = useCallback(async () => {
     try {
@@ -165,6 +199,9 @@ export function useCustomersList() {
           offset,
           q: debouncedSearch.trim() || undefined,
           segment: SEGMENT_BY_FILTER[activeFilter] ?? "all",
+          sort: sortKey
+            ? `${sortDir === "desc" ? "-" : ""}${sortKey}`
+            : undefined,
         },
       });
       const { items } = normalizeListResponse(response);
@@ -179,7 +216,7 @@ export function useCustomersList() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, debouncedSearch, activeFilter]);
+  }, [currentPage, debouncedSearch, activeFilter, sortKey, sortDir]);
 
   // Global stats are query-independent: fetch once on mount, then refresh
   // explicitly after data mutations — never on pagination/drill-down.
@@ -204,10 +241,15 @@ export function useCustomersList() {
     setActiveFilter: changeFilter,
     viewMode,
     setViewMode,
+    sortKey,
+    sortDir,
+    changeSort,
     customers,
     loading,
     currentPage,
     setCurrentPage,
+    // Filtered server total (not the global stats total): pagination must use
+    // it or the footer contradicts the visible rows.
     totalCount,
     totalPages,
     stats,

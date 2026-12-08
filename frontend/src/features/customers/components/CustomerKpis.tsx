@@ -14,13 +14,15 @@ export default function CustomerKpis({
   return (
     <StatStrip
       items={[
-        { label: t("stats.total"), value: stats.total || "", icon: Users, tone: "default" },
-        { label: t("stats.vip"), value: stats.vip_count || "", icon: Star, tone: "warning" },
-        { label: t("stats.regular"), value: stats.regular_count || "", icon: UserCheck, tone: "info" },
-        { label: t("stats.new"), value: stats.new_count || "", icon: UserPlus, tone: "success" },
+        // A zero is information ("none yet"), not an absent value: coercing it
+        // to "" rendered the whole KPI as blank.
+        { label: t("stats.total"), value: stats.total, icon: Users, tone: "default" },
+        { label: t("stats.vip"), value: stats.vip_count, icon: Star, tone: "warning" },
+        { label: t("stats.regular"), value: stats.regular_count, icon: UserCheck, tone: "info" },
+        { label: t("stats.new"), value: stats.new_count, icon: UserPlus, tone: "success" },
         {
           label: t("stats.avgSpend"),
-          value: formatCurrency(stats.avg_spend) || "",
+          value: formatCurrency(stats.avg_spend),
           icon: TrendingUp,
           tone: "danger",
         },

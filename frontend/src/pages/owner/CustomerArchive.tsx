@@ -1,6 +1,6 @@
 import { EmptyState } from "@/components/shared/EmptyState";
-import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Archive,
   Search,
@@ -12,6 +12,8 @@ import {
   Calendar,
   ShieldCheck,
   Download,
+  FileText,
+  User,
   X,
   Check,
   ChevronRight,
@@ -19,51 +21,110 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import { CustomerDetailsDialog } from "@/features/customers";
+import {
+  CustomerDetailsDialog,
+  CustomerPagination,
+  CustomerScopeTabs,
+  getTierInfo,
+} from "@/features/customers";
+import { SavedViewsMenu } from "@/features/operational-reports";
 import { exportService } from "@/services/exportService";
 import { cn, formatDateTime } from "@/lib/core/utils";
 import api from "@/services/api";
 import { normalizeListResponse } from "@/services/apiAdapter";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { getIntlLocale } from "@/lib/format/locale";
 import { PageHeader, SkeletonCard } from "@/components/shared/PremiumUI";
+import { PageShell } from "@/components/shared/PageShell";
 import { StatCard } from "@/components/shared/DisplayComponents";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { useAuth } from "@/context/AuthContext";
+
+const ARCHIVE_PAGE_SIZE = 12;
 
 const CustomerArchive = () => {
-  const { t, i18n } = useTranslation("owner");
-  const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
+  const { t } = useTranslation("owner");
+  const { t: tCustomers } = useTranslation("customers");
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const role = user?.role ?? "";
+  // The archive read endpoint admits owner/admin/manager/accountant; the
+  // destructive actions are narrower still. Buttons follow the API gates
+  // instead of showing every action to every viewer and letting it 403.
+  const canRestoreSingle = ["owner", "admin"].includes(role);
+  const canBulkRestore = ["owner", "admin", "manager", "cashier"].includes(role);
+  const canPermanentDelete = ["owner", "admin"].includes(role);
 
+  const [searchParams, setSearchParams] = useSearchParams();
   const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState(
+    () => searchParams.get("q") ?? "",
+  );
+  const [debouncedSearch, setDebouncedSearch] = useState(
+    () => searchParams.get("q") ?? "",
+  );
+  const [currentPage, setCurrentPage] = useState(() => {
+    const page = Number(searchParams.get("page"));
+    return Number.isInteger(page) && page > 0 ? page : 1;
+  });
+  const [totalCount, setTotalCount] = useState(0);
 
   const [confirmTarget, setConfirmTarget] = useState<any | null>(null);
   const [confirmAction, setConfirmAction] = useState<string | null>(null);
   const [detailsTarget, setDetailsTarget] = useState<any | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
 
-  const fetchArchive = async () => {
+  const fetchArchive = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await api.get("/customers/archive");
+      const res = await api.get("/customers/archive", {
+        params: {
+          q: debouncedSearch.trim() || undefined,
+          limit: ARCHIVE_PAGE_SIZE,
+          offset: (currentPage - 1) * ARCHIVE_PAGE_SIZE,
+        },
+      });
       const data = normalizeListResponse(res);
-      setCustomers(data.items || data);
+      const items = data.items || data;
+      setCustomers(items);
+      const rawTotal =
+        res?.headers?.["x-total-count"] ?? res?.headers?.["X-Total-Count"];
+      const parsed = Number(rawTotal);
+      setTotalCount(
+        Number.isFinite(parsed) && parsed >= 0 ? parsed : items.length,
+      );
     } catch (err) {
       toast.error(t("custArch.loadFailed"));
     } finally {
       setLoading(false);
     }
-  };
+  }, [debouncedSearch, currentPage, t]);
 
   useEffect(() => {
-    fetchArchive();
-  }, []);
+    void fetchArchive();
+  }, [fetchArchive]);
+
+  // Search runs on the server; debounce so every keystroke is not a request.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 400);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  // Keep q/page in the URL so back/forward and shared links reproduce the view.
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (debouncedSearch.trim()) next.set("q", debouncedSearch.trim());
+    if (currentPage > 1) next.set("page", String(currentPage));
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [debouncedSearch, currentPage, searchParams, setSearchParams]);
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / ARCHIVE_PAGE_SIZE));
 
   const handleRestore = async () => {
     if (!confirmTarget) return;
@@ -73,7 +134,11 @@ const CustomerArchive = () => {
       toast.success(t("custArch.restoreSuccess"));
       setConfirmTarget(null);
       setConfirmAction(null);
-      fetchArchive();
+      if (currentPage > 1 && customers.length === 1) {
+        setCurrentPage((page) => page - 1);
+      } else {
+        fetchArchive();
+      }
     } catch (err) {
       toast.error(t("custArch.restoreFailed"));
     } finally {
@@ -89,7 +154,11 @@ const CustomerArchive = () => {
       toast.success(t("custArch.deleteSuccess"));
       setConfirmTarget(null);
       setConfirmAction(null);
-      fetchArchive();
+      if (currentPage > 1 && customers.length === 1) {
+        setCurrentPage((page) => page - 1);
+      } else {
+        fetchArchive();
+      }
     } catch (error) {
 
       const msg = (error as any)?.response?.data?.detail || t("custArch.deleteFailed");
@@ -103,25 +172,18 @@ const CustomerArchive = () => {
     if (selectedIds.size === 0) return;
     try {
       setIsActionLoading(true);
-      const res = await api.post("/customers/archive/bulk-restore", {
+      // The endpoint returns the restored list (no 207 partial state), so the
+      // old multi-status branch was unreachable.
+      await api.post("/customers/archive/bulk-restore", {
         customer_ids: Array.from(selectedIds),
       });
-      // 207 Multi-Status: some restored, some blocked (related records)
-      if (res.status === 207 && res.data) {
-        const { restored, blocked, detail } = res.data;
-        toast.success(
-          t("custArch.bulkRestorePartial", {
-            restored: restored?.length ?? selectedIds.size,
-            failed: blocked?.length ?? 0,
-          }),
-          { duration: 5000 },
-        );
-        if (detail) console.warn("Bulk restore partial:", detail);
-      } else {
-        toast.success(t("custArch.bulkRestoreSuccess", { count: selectedIds.size }));
-      }
+      toast.success(t("custArch.bulkRestoreSuccess", { count: selectedIds.size }));
       setSelectedIds(new Set());
-      fetchArchive();
+      if (currentPage > 1 && selectedIds.size >= customers.length) {
+        setCurrentPage((page) => page - 1);
+      } else {
+        fetchArchive();
+      }
     } catch (err) {
       const msg = (err as any)?.response?.data?.detail || t("custArch.bulkRestoreFailed");
       toast.error(msg, { duration: 5000 });
@@ -152,7 +214,11 @@ const CustomerArchive = () => {
         toast.success(t("custArch.bulkDeleteSuccess", { count: selectedIds.size }));
       }
       setSelectedIds(new Set());
-      fetchArchive();
+      if (currentPage > 1 && selectedIds.size >= customers.length) {
+        setCurrentPage((page) => page - 1);
+      } else {
+        fetchArchive();
+      }
     } catch (error) {
 
       const msg = (error as any)?.response?.data?.detail || t("custArch.bulkDeleteFailed");
@@ -167,12 +233,13 @@ const CustomerArchive = () => {
     try {
       setIsExporting(true);
       const filename = `customers_archive_${new Date().toISOString().split("T")[0]}`;
+      // Dedicated archive export: the active-customers export hard-filters
+      // `is_deleted == False`, so it never contained what this button promises.
       await exportService.downloadExcel(
-        "/exports/customers/excel",
+        "/exports/customers/archive/excel",
         filename,
-        {},
+        { q: debouncedSearch.trim() || undefined },
       );
-      toast.success(t("custArch.exportSuccess"));
     } catch (err) {
       toast.error(t("custArch.exportFailed"));
     } finally {
@@ -202,31 +269,18 @@ const CustomerArchive = () => {
     });
   };
 
-  const filteredCustomers = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-    if (!query) return customers;
-    return customers.filter(
-      (c) =>
-        `${c.first_name || ""} ${c.last_name || ""}`
-          .toLowerCase()
-          .includes(query) ||
-        c.phone?.includes(query) ||
-        c.email?.toLowerCase().includes(query),
-    );
-  }, [customers, searchTerm]);
-
-  // Derived selection state — always in sync with the visible list.
+  // The server already applied the search; this page is exactly that page.
   const allVisibleSelected =
-    filteredCustomers.length > 0 &&
-    filteredCustomers.every((c) => selectedIds.has(c.customer_id));
+    customers.length > 0 &&
+    customers.every((c) => selectedIds.has(c.customer_id));
 
   const toggleSelectVisible = () => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (allVisibleSelected) {
-        filteredCustomers.forEach((c) => next.delete(c.customer_id));
+        customers.forEach((c) => next.delete(c.customer_id));
       } else {
-        filteredCustomers.forEach((c) => next.add(c.customer_id));
+        customers.forEach((c) => next.add(c.customer_id));
       }
       return next;
     });
@@ -236,12 +290,21 @@ const CustomerArchive = () => {
 
   const handleSearchChange = (value: string) => {
     setSearchTerm(value);
-    // Selections belong to the previous filter — reset to avoid acting on hidden rows.
+    setCurrentPage(1);
+    // Selections belong to the previous filter/page — reset to avoid acting
+    // on rows that are no longer visible.
     setSelectedIds(new Set());
   };
 
+  const changePage = (page: number) => {
+    setCurrentPage(page);
+    setSelectedIds(new Set());
+  };
+
+  const isSearching = debouncedSearch.trim() !== "";
+
   return (
-    <div className="erp-page-container space-y-6 pb-16">
+    <PageShell className="space-y-6">
       <ConfirmDialog
         open={!!confirmTarget && confirmAction === "restore"}
         onOpenChange={(open) => {
@@ -301,11 +364,15 @@ const CustomerArchive = () => {
         loading={isActionLoading}
         onClose={() => setDetailsTarget(null)}
         archived
-        onRestore={() => {
-          if (!detailsTarget) return;
-          openConfirm(detailsTarget, "restore");
-          setDetailsTarget(null);
-        }}
+        onRestore={
+          canRestoreSingle
+            ? () => {
+                if (!detailsTarget) return;
+                openConfirm(detailsTarget, "restore");
+                setDetailsTarget(null);
+              }
+            : undefined
+        }
       />
 
       <PageHeader
@@ -316,7 +383,7 @@ const CustomerArchive = () => {
         actions={
           <>
             <Badge className="shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-black tabular-nums">
-              {customers.length} {t("custArch.statResigned")}
+              {totalCount} {t("custArch.statResigned")}
             </Badge>
             <Button
               variant="outline"
@@ -332,10 +399,25 @@ const CustomerArchive = () => {
         }
       />
 
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CustomerScopeTabs scope="archived" />
+        <SavedViewsMenu
+          kind="customers_archive"
+          current={{ q: searchTerm, page: currentPage }}
+          onApply={(payload) => {
+            if (typeof payload.q === "string") setSearchTerm(payload.q);
+            if (typeof payload.page === "number" && payload.page > 0) {
+              setCurrentPage(payload.page);
+            }
+            setSelectedIds(new Set());
+          }}
+        />
+      </div>
+
       <div data-stats-grid="true">
         <StatCard
           label={t("custArch.statTotal")}
-          value={customers.length}
+          value={totalCount}
           icon={Archive}
           variant="primary"
           hint={t("custArch.statResigned")}
@@ -349,7 +431,7 @@ const CustomerArchive = () => {
         />
         <StatCard
           label={t("custArch.statSearchResults")}
-          value={filteredCustomers.length}
+          value={totalCount}
           icon={Search}
           variant="secondary"
           hint={searchTerm.trim() ? t("custArch.statSearchHint", { query: searchTerm.trim() }) : t("custArch.statSearchHintAll")}
@@ -360,7 +442,7 @@ const CustomerArchive = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-content-secondary/60"
+            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-content-secondary/60"
             size={16}
           />
           <Input
@@ -368,7 +450,7 @@ const CustomerArchive = () => {
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder={t("custArch.searchPlaceholder")}
             aria-label={t("custArch.searchAria")}
-            className="h-11 w-full rounded-xl pe-9 text-sm font-bold shadow-sm"
+            className="h-11 w-full rounded-xl ps-9 text-sm font-bold shadow-sm"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -376,7 +458,7 @@ const CustomerArchive = () => {
             variant="outline"
             onClick={handleExport}
             loading={isExporting}
-            disabled={loading || customers.length === 0}
+            disabled={loading || totalCount === 0}
             className="h-11 gap-1.5 rounded-xl px-4 text-xs font-black"
           >
             <Download size={14} />
@@ -386,7 +468,7 @@ const CustomerArchive = () => {
       </div>
 
       {/* Select visible / Bulk Actions */}
-      {filteredCustomers.length > 0 && (
+      {customers.length > 0 && (
         <div className="flex items-center justify-between rounded-xl border border-line bg-raised px-3 py-2 shadow-soft">
           <button
             type="button"
@@ -411,24 +493,28 @@ const CustomerArchive = () => {
               <span className="text-[11px] font-bold tabular-nums text-content-secondary">
                 {t("custArch.selectedCount", { count: selectedIds.size })}
               </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 rounded-lg px-2 text-[11px] text-success hover:bg-success-soft"
-                onClick={() => setConfirmAction("bulk_restore")}
-                disabled={isActionLoading}
-              >
-                <RotateCcw size={13} className="ms-1" /> {t("custArch.restoreButton")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 rounded-lg px-2 text-[11px] text-danger hover:bg-danger-soft"
-                onClick={() => setConfirmAction("bulk_permanent_delete")}
-                disabled={isActionLoading}
-              >
-                <Trash2 size={13} className="ms-1" /> {t("custArch.deleteButton")}
-              </Button>
+              {canBulkRestore && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 rounded-lg px-2 text-[11px] text-success hover:bg-success-soft"
+                  onClick={() => setConfirmAction("bulk_restore")}
+                  disabled={isActionLoading}
+                >
+                  <RotateCcw size={13} className="ms-1" /> {t("custArch.restoreButton")}
+                </Button>
+              )}
+              {canPermanentDelete && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 rounded-lg px-2 text-[11px] text-danger hover:bg-danger-soft"
+                  onClick={() => setConfirmAction("bulk_permanent_delete")}
+                  disabled={isActionLoading}
+                >
+                  <Trash2 size={13} className="ms-1" /> {t("custArch.deleteButton")}
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon"
@@ -451,20 +537,18 @@ const CustomerArchive = () => {
             <SkeletonCard key={i} variant="content" />
           ))}
         </div>
-      ) : filteredCustomers.length === 0 ? (
+      ) : customers.length === 0 ? (
         <EmptyState
           variant="page"
           icon={Archive}
-          title={
-            customers.length === 0 ? t("custArch.emptyTitle") : t("custArch.noResults")
-          }
+          title={isSearching ? t("custArch.noResults") : t("custArch.emptyTitle")}
           message={
-            customers.length === 0
-              ? t("custArch.emptyMessage")
-              : t("custArch.noResultsHint")
+            isSearching
+              ? t("custArch.noResultsHint")
+              : t("custArch.emptyMessage")
           }
           action={
-            customers.length > 0 ? (
+            isSearching ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -478,8 +562,9 @@ const CustomerArchive = () => {
         />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredCustomers.map((customer) => {
+          {customers.map((customer) => {
             const isSelected = selectedIds.has(customer.customer_id);
+            const tier = getTierInfo(customer.current_tier);
             return (
               <div
                 key={customer.customer_id}
@@ -516,7 +601,7 @@ const CustomerArchive = () => {
                     >
                       {customer.first_name} {customer.last_name}
                     </h3>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-content-secondary">
+                    <div className="mt-0.5 flex items-center gap-1.5 text-xs text-content-secondary">
                       <Calendar size={13} />
                       <span>{t("custArch.deletedAt", { date: customer.deleted_at ? formatDateTime(customer.deleted_at) : "---" })}</span>
                     </div>
@@ -524,37 +609,54 @@ const CustomerArchive = () => {
                 </div>
 
                 <div className="mt-3 space-y-1.5 rounded-lg bg-sunken p-2 sm:p-2.5">
-                  <div className="flex items-center gap-2 text-[11px] font-bold text-content-secondary">
+                  <div className="flex items-center gap-2 text-xs font-bold text-content-secondary">
                     <Phone size={13} className="shrink-0" />
                     <span dir="ltr" className="truncate">
                       {customer.phone || "---"}
                     </span>
                   </div>
                   {customer.email && (
-                    <div className="flex items-center gap-2 text-[11px] font-bold text-content-secondary">
+                    <div className="flex items-center gap-2 text-xs font-bold text-content-secondary">
                       <Mail size={13} className="shrink-0" />
                       <span dir="ltr" className="truncate">
                         {customer.email}
                       </span>
                     </div>
                   )}
-                  <div className="flex items-center gap-2 text-[11px] font-bold text-content-secondary">
+                  <div className="flex items-center gap-2 text-xs font-bold text-content-secondary">
                     <ShieldCheck size={13} className="shrink-0" />
                     <span>
-                      {customer.current_tier || "Bronze"} •{" "}
+                      {tCustomers(tier.label)} •{" "}
                       {t("custArch.loyaltyPoints", { points: customer.loyalty_points || 0 })}
                     </span>
                   </div>
+                  {customer.archive_reason && (
+                    <div className="flex items-start gap-2 text-xs font-bold text-content-secondary">
+                      <FileText size={13} className="mt-0.5 shrink-0" />
+                      <span className="min-w-0 break-words">{customer.archive_reason}</span>
+                    </div>
+                  )}
+                  {customer.deleted_by && (
+                    <div className="flex items-center gap-2 text-xs font-bold text-content-secondary">
+                      <User size={13} className="shrink-0" />
+                      <span className="truncate">
+                        {tCustomers("details.deletedBy")}:{" "}
+                        {customer.deleted_by.full_name || customer.deleted_by.username}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-3 flex gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => openConfirm(customer, "restore")}
-                    className="h-8 flex-1 rounded-lg border-success/30 text-[11px] font-black text-success hover:bg-success-soft sm:text-xs"
-                  >
-                    <RotateCcw size={13} className="ms-1" /> {t("custArch.restoreButton")}
-                  </Button>
+                  {canRestoreSingle && (
+                    <Button
+                      variant="outline"
+                      onClick={() => openConfirm(customer, "restore")}
+                      className="h-8 flex-1 rounded-lg border-success/30 text-[11px] font-black text-success hover:bg-success-soft sm:text-xs"
+                    >
+                      <RotateCcw size={13} className="ms-1" /> {t("custArch.restoreButton")}
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     onClick={() => setDetailsTarget(customer)}
@@ -564,22 +666,34 @@ const CustomerArchive = () => {
                   >
                     <Eye size={14} />
                   </Button>
-                  <Button
-                    variant="ghost"
-                    onClick={() => openConfirm(customer, "permanent_delete")}
-                    className="h-8 w-8 shrink-0 rounded-lg text-danger hover:bg-danger-soft"
-                    title={t("custArch.deleteFinal")}
-                    aria-label={t("custArch.deleteCustomer", { firstName: customer.first_name || "", lastName: customer.last_name || "" })}
-                  >
-                    <Trash2 size={13} />
-                  </Button>
+                  {canPermanentDelete && (
+                    <Button
+                      variant="ghost"
+                      onClick={() => openConfirm(customer, "permanent_delete")}
+                      className="h-8 w-8 shrink-0 rounded-lg text-danger hover:bg-danger-soft"
+                      title={t("custArch.deleteFinal")}
+                      aria-label={t("custArch.deleteCustomer", { firstName: customer.first_name || "", lastName: customer.last_name || "" })}
+                    >
+                      <Trash2 size={13} />
+                    </Button>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
       )}
-    </div>
+
+      {totalPages > 1 && (
+        <CustomerPagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          filteredCount={customers.length}
+          onPage={changePage}
+        />
+      )}
+    </PageShell>
   );
 };
 

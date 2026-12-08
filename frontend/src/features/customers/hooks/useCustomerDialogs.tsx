@@ -2,7 +2,6 @@
  * Customers dialogs + form state (moved from Customers page, no logic changes).
  */
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import { normalizeItemResponse } from "@/services/apiAdapter";
@@ -14,7 +13,6 @@ export function useCustomerDialogs(
   fetchCustomers: () => Promise<void>,
   removeCustomer: (id: number | string) => void,
 ) {
-  const navigate = useNavigate();
   const { t } = useTranslation("customers");
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
@@ -108,10 +106,10 @@ export function useCustomerDialogs(
       setIsSavingCustomer(false);
     }
   }
-  async function handleDelete() {
+  async function handleDelete(reason?: string) {
     if (!deleteTarget) return;
     const deletedId = customerId(deleteTarget);
-    const archiveReason = `${customerName(deleteTarget)} — ${t("toasts.deleteSuccess")}`;
+    const archiveReason = reason?.trim() || t("delete.defaultReason");
     setDeleteTarget(null);
     removeCustomer(deletedId);
     try {
@@ -124,13 +122,19 @@ export function useCustomerDialogs(
             <span>{t("toasts.deleteSuccess")}</span>
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 toast.dismiss(toastObj.id);
-                navigate("/owner/customers/archive");
+                try {
+                  await api.post(`/customers/${deletedId}/restore`);
+                  toast.success(t("toasts.restoreSuccess"));
+                } catch {
+                  toast.error(t("toasts.restoreFailed"));
+                }
+                fetchCustomers();
               }}
               className="shrink-0 font-black underline underline-offset-2"
             >
-              {t("toasts.viewArchive")}
+              {t("toasts.undo")}
             </button>
           </span>
         ),
