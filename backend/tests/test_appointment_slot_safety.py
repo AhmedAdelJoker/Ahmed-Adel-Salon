@@ -189,6 +189,30 @@ def _direct_booking(db_session, customer, barber, *, status, at="10:00"):
     return appt
 
 
+def test_check_conflict_probe_matches_enforcement_semantics(client, db_session):
+    """GET /check-conflict now shares `_find_slot_conflict` with the write
+    paths: same overlap rule, same released-status blindness, same
+    adjacency boundary — the probe and the save can no longer disagree."""
+    headers, customer, barber, service = _setup(client, db_session)
+    live = _direct_booking(db_session, customer, barber, status="pending")
+    _direct_booking(db_session, customer, barber, status="cancelled", at="12:00")
+    day = (date.today() + timedelta(days=1)).isoformat()
+
+    def probe(at, **extra):
+        resp = client.get(
+            "/api/v1/appointments/check-conflict",
+            params={"barber_id": barber.id, "date": day, "time": at, **extra},
+            headers=headers,
+        )
+        assert resp.status_code == 200, resp.text
+        return resp.json()
+
+    assert probe("10:15")["has_conflict"] is True
+    assert probe("10:30")["has_conflict"] is False  # adjacent, not overlapping
+    assert probe("12:00")["has_conflict"] is False  # cancelled holds no chair time
+    assert probe("10:15", exclude_id=live.id)["has_conflict"] is False
+
+
 def test_patch_reactivating_cancelled_into_occupied_slot_is_409(client, db_session):
     """Status-only PATCH (no slot fields) must still slot-check a released
     booking coming back onto a chair someone else now owns."""

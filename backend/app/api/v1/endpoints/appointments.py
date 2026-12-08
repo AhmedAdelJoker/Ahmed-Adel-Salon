@@ -17,7 +17,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db.session import get_db
-from app.core.booking_status import bump_appointment_version, holds_barber_time
+from app.core.booking_status import (
+    bump_appointment_version,
+    holds_barber_time,
+    transition_permission_denied,
+)
 from app.core.errors import http_error
 from app.core.locking import lock_one
 from app.models.user import User
@@ -195,6 +199,26 @@ def _allowed_status_transitions(current: str | None) -> set[str] | None:
         # reachable from every non-final state.
         return set(APPOINTMENT_STATUSES)
     return None
+
+
+def _ensure_transition_permission(
+    current_user: User, old_status: str | None, new_status: str
+) -> None:
+    """Granular transition gate (P2-10): the matrix itself lives in
+    `app.core.booking_status.transition_permission_denied` so the barber
+    board endpoint applies the identical rules."""
+    if transition_permission_denied(
+        getattr(current_user, "role", None),
+        _canonical_status(old_status),
+        _canonical_status(new_status),
+    ):
+        raise http_error(
+            403,
+            "APPOINTMENT_TRANSITION_FORBIDDEN",
+            "ليس لديك صلاحية لتنفيذ هذا الانتقال — يتطلب صلاحية مدير",
+            from_status=_canonical_status(old_status),
+            to_status=_canonical_status(new_status),
+        )
 
 
 def _ensure_status_transition(old_status: str | None, new_status: str) -> None:
@@ -552,6 +576,37 @@ def _handle_shop_hours_and_status(db: Session, appt_date: date, appt_time: time,
         return "cancelled", "تم الإلغاء آلياً لتجاوزه ساعات عمل المحل الرسمية"
     return current_status, None
 
+def _find_slot_conflict(
+    db: Session,
+    *,
+    barber_id: int,
+    appointment_date: date,
+    start_dt: datetime,
+    end_dt: datetime,
+    exclude_appointment_id: int | None = None,
+) -> tuple[Appointment, datetime, datetime] | None:
+    """The one overlap scan shared by slot enforcement and the read-only
+    conflict probe. Returns the first overlapping appointment and its
+    window, or None. `holds_barber_time()` alone decides what occupies the
+    chair, so the probe and the write paths can never disagree on busy."""
+    query = db.query(Appointment).filter(
+        Appointment.barber_id == barber_id,
+        Appointment.appointment_date == appointment_date,
+        holds_barber_time(),
+    )
+    if exclude_appointment_id is not None:
+        query = query.filter(Appointment.id != exclude_appointment_id)
+
+    for appt in query.all():
+        duration = appt.total_estimated_duration_minutes or 30
+        exist_start_dt = datetime.combine(appt.appointment_date, appt.appointment_time)
+        exist_end_dt = exist_start_dt + timedelta(minutes=duration)
+        # Overlap logic: (StartA < EndB) and (EndA > StartB)
+        if start_dt < exist_end_dt and end_dt > exist_start_dt:
+            return appt, exist_start_dt, exist_end_dt
+    return None
+
+
 def _ensure_available_slot(
     db: Session,
     *,
@@ -571,7 +626,8 @@ def _ensure_available_slot(
     # loser re-checks against the winner's committed row) and degrades to a
     # plain read on SQLite, where the unique index + the 409 translation at
     # commit time are the backstop. This function is only called from write
-    # paths; the read-only GET /check-conflict keeps its own lock-free query.
+    # paths; the read-only GET /check-conflict shares `_find_slot_conflict`
+    # without the lock (it is advisory — the save re-checks under lock).
     lock_one(db, Employee, barber_id)
 
     # 1. Check shop hours first
@@ -585,34 +641,27 @@ def _ensure_available_slot(
     new_start_dt = datetime.combine(appointment_date, appointment_time)
     new_end_dt = new_start_dt + timedelta(minutes=duration_minutes)
 
-    query = db.query(Appointment).filter(
-        Appointment.barber_id == barber_id,
-        Appointment.appointment_date == appointment_date,
-        holds_barber_time(),
+    conflict = _find_slot_conflict(
+        db,
+        barber_id=barber_id,
+        appointment_date=appointment_date,
+        start_dt=new_start_dt,
+        end_dt=new_end_dt,
+        exclude_appointment_id=exclude_appointment_id,
     )
-    if exclude_appointment_id is not None:
-        query = query.filter(Appointment.id != exclude_appointment_id)
-
-    existing_appointments = query.all()
-    for appt in existing_appointments:
-        # Calculate existing appt end time
-        duration = appt.total_estimated_duration_minutes or 30
-        exist_start_dt = datetime.combine(appt.appointment_date, appt.appointment_time)
-        exist_end_dt = exist_start_dt + timedelta(minutes=duration)
-        
-        # Check overlap logic: (StartA < EndB) and (EndA > StartB)
-        if new_start_dt < exist_end_dt and new_end_dt > exist_start_dt:
-            barber = db.query(Employee).filter(Employee.id == barber_id).first()
-            barber_name = barber.display_name if barber else "الخبير"
-            raise http_error(
-                409,
-                "APPOINTMENT_SLOT_CONFLICT",
-                f"يوجد تضارب في المواعيد: الخبير {barber_name} لديه حجز آخر في هذا التوقيت ({exist_start_dt.strftime('%H:%M')} - {exist_end_dt.strftime('%H:%M')}).",
-                barber_id=barber_id,
-                conflicting_appointment_id=appt.id,
-                conflicting_start=exist_start_dt.isoformat(),
-                conflicting_end=exist_end_dt.isoformat(),
-            )
+    if conflict is not None:
+        appt, exist_start_dt, exist_end_dt = conflict
+        barber = db.query(Employee).filter(Employee.id == barber_id).first()
+        barber_name = barber.display_name if barber else "الخبير"
+        raise http_error(
+            409,
+            "APPOINTMENT_SLOT_CONFLICT",
+            f"يوجد تضارب في المواعيد: الخبير {barber_name} لديه حجز آخر في هذا التوقيت ({exist_start_dt.strftime('%H:%M')} - {exist_end_dt.strftime('%H:%M')}).",
+            barber_id=barber_id,
+            conflicting_appointment_id=appt.id,
+            conflicting_start=exist_start_dt.isoformat(),
+            conflicting_end=exist_end_dt.isoformat(),
+        )
 
 def _get_manageable_appointment(
     db: Session,
@@ -1005,37 +1054,30 @@ def check_appointment_conflict(
         if employee_id != barber_id:
             raise HTTPException(status_code=403, detail="ليس لديك صلاحية لعرض هذا الجدول")
 
-    if isinstance(time, str):
-        try:
-            time = time.fromisoformat(time[:5])
-        except Exception:
-            pass
+    # Read-only probe over the same overlap scan the write paths enforce
+    # (`_find_slot_conflict`) — no lock, no shop-hours gate: the form asks
+    # "is this chair busy then?" while picking, and the save re-checks with
+    # full enforcement (lock + hours + overlap) anyway.
+    start_dt = datetime.combine(date, _coerce_slot_time(time))
+    end_dt = start_dt + timedelta(minutes=duration_minutes)
 
-    new_start_dt = datetime.combine(date, time)
-    new_end_dt = new_start_dt + timedelta(minutes=duration_minutes)
-
-    query = db.query(Appointment).filter(
-        Appointment.barber_id == barber_id,
-        Appointment.appointment_date == date,
-        holds_barber_time(),
+    conflict = _find_slot_conflict(
+        db,
+        barber_id=barber_id,
+        appointment_date=date,
+        start_dt=start_dt,
+        end_dt=end_dt,
+        exclude_appointment_id=exclude_id,
     )
-    if exclude_id:
-        query = query.filter(Appointment.id != exclude_id)
+    if conflict is not None:
+        _appt, exist_start_dt, exist_end_dt = conflict
+        barber = db.query(Employee).filter(Employee.id == barber_id).first()
+        barber_name = barber.display_name if barber else "الخبير"
+        return {
+            "has_conflict": True,
+            "message": f"يوجد تضارب: الخبير {barber_name} لديه حجز آخر ({exist_start_dt.strftime('%H:%M')} - {exist_end_dt.strftime('%H:%M')})"
+        }
 
-    existing_appointments = query.all()
-    for appt in existing_appointments:
-        duration = appt.total_estimated_duration_minutes or 30
-        exist_start_dt = datetime.combine(appt.appointment_date, appt.appointment_time)
-        exist_end_dt = exist_start_dt + timedelta(minutes=duration)
-        
-        if new_start_dt < exist_end_dt and new_end_dt > exist_start_dt:
-            barber = db.query(Employee).filter(Employee.id == barber_id).first()
-            barber_name = barber.display_name if barber else "الخبير"
-            return {
-                "has_conflict": True, 
-                "message": f"يوجد تضارب: الخبير {barber_name} لديه حجز آخر ({exist_start_dt.strftime('%H:%M')} - {exist_end_dt.strftime('%H:%M')})"
-            }
-    
     return {"has_conflict": False}
 
 @router.get("/check-customer-duplicate")
@@ -1531,6 +1573,7 @@ async def patch_appointment(
     if p_status is not None:
         payload["status"] = _canonical_status(p_status)
         _ensure_status_transition(original_status, payload["status"])
+        _ensure_transition_permission(current_user, original_status, payload["status"])
     p_date = payload.get("appointmentDate") or payload.get("appointment_date")
     p_time = payload.get("appointmentTime") or payload.get("appointment_time")
     p_barber = payload.get("employeeId") or payload.get("barber_id")
@@ -1668,6 +1711,7 @@ async def update_appointment_status(appointment_id: int, payload: AppointmentSta
         raise HTTPException(status_code=400, detail="حالة الحجز غير صالحة")
 
     _ensure_status_transition(old_status, new_status)
+    _ensure_transition_permission(current_user, old_status, new_status)
 
     # Reactivating a released booking puts it back on a barber's chair: the
     # slot must be re-checked (working hours + overlap, 409 on conflict)
@@ -1837,6 +1881,9 @@ def delete_appointment(
             status_code=400,
             detail="لا يمكن حذف الحجز بعد إصدار فاتورة عليه",
         )
+    # Soft-delete is a cancel: aborting a service under way needs elevation,
+    # same matrix as PATCH /{id}/status.
+    _ensure_transition_permission(current_user, appointment.status, "cancelled")
 
     # We implement "Soft Delete" by changing status to cancelled
     deleted_appointment_id = appointment.id

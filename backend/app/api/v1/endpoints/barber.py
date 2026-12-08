@@ -14,7 +14,10 @@ from app.models.employee import Employee
 from app.models.employee_working_hour import EmployeeWorkingHour
 from app.models.employee_time_off import EmployeeTimeOff
 from app.models.appointment import Appointment
-from app.core.booking_status import bump_appointment_version
+from app.core.booking_status import (
+    bump_appointment_version,
+    transition_permission_denied,
+)
 from app.models.appointment_service import AppointmentService
 from app.models.customer import Customer
 from app.models.month_closure import MonthClosure
@@ -649,6 +652,16 @@ async def update_service_status(
                     f"المسموح: {', '.join(sorted(allowed)) or 'لا شيء'}"
                 ),
             )
+
+    # Shared transition matrix (same rules as the appointments endpoints):
+    # aborting a service under way is a manager decision even on this board.
+    if transition_permission_denied(
+        getattr(current_user, "role", None), current, new_status
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="ليس لديك صلاحية لتنفيذ هذا الانتقال — يتطلب صلاحية مدير",
+        )
 
     # Stamp the moment work actually began, so the workstation timer can be
     # rebuilt after a refresh. Only on the first transition into service: a
