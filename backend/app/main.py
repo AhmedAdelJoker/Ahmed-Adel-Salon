@@ -21,7 +21,7 @@ from app.core.scheduler_lock import job_lock
 
 from app.api.v1.api import api_router
 from app.core.config import settings
-from app.db.runtime_schema import ensure_runtime_schema
+from app.db.migrate_on_startup import migrate_on_startup
 from app.db.seed import seed_data
 
 logger = logging.getLogger("app.main")
@@ -32,7 +32,11 @@ scheduler = BackgroundScheduler()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    ensure_runtime_schema()
+    # Alembic is the single schema source on every path (dev, CI,
+    # packaged). migrate_on_startup upgrades to head -- including the
+    # legacy unstamped packaged shape -- and raises if the database
+    # still does not match head, so we never serve a wrong schema.
+    migrate_on_startup()
     seed_data(include_demo_data=not _is_prod or settings.SEED_DEMO_DATA)
 
     # Bind the loop that owns the WebSocket objects before anything can publish

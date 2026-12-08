@@ -471,16 +471,7 @@ def test_invoices_invalid_month_returns_422(client, db_session):
     assert resp.status_code == 422, resp.text
 
 
-# --- runtime schema gate ---------------------------------------------------
-
-
-def test_runtime_schema_skips_when_at_alembic_head(monkeypatch):
-    import app.db.runtime_schema as runtime_schema
-
-    monkeypatch.setattr(runtime_schema, "_alembic_head_matches", lambda: True)
-
-    def _fail(*args, **kwargs):  # pragma: no cover - must never run
-        raise AssertionError("create_all must not run on a migrated database")
-
-    monkeypatch.setattr(runtime_schema.Base.metadata, "create_all", _fail)
-    assert runtime_schema.ensure_runtime_schema() is None
+# --- startup migration gate -------------------------------------------------
+# ensure_runtime_schema (the boot-time create_all + SQLite repair) is gone;
+# migrate_on_startup is the single provisioner now. Its three-branch
+# coverage lives in tests/test_migrate_on_startup.py (real temp DBs).
