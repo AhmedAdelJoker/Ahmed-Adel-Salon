@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import {
   Phone,
   Clock3,
@@ -54,6 +54,12 @@ const ScheduleModal = memo(function ScheduleModal({
 }: any) {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation("schedule");
+  // Hooks must run unconditionally — this state used to sit below the
+  // early return, so opening/closing the modal changed the hook order.
+  const [statusOpen, setStatusOpen] = useState(false);
+  useEffect(() => {
+    setStatusOpen(false);
+  }, [appointment?.id]);
   if (!appointment) return null;
 
   const status = getStatusConfig(appointment.status);
@@ -62,7 +68,6 @@ const ScheduleModal = memo(function ScheduleModal({
   const phone = appointment.customer_phone || appointment.phone || "";
   const barberName =
     appointment.barber_name || appointment.employee_name || "—";
-  const [statusOpen, setStatusOpen] = useState(false);
 
   const handleCancel = async () => {
     try {
@@ -118,8 +123,8 @@ const ScheduleModal = memo(function ScheduleModal({
   };
 
   const statusOptions = [
-    { key: "waiting", label: t("scheduleModal.statusWaiting"), color: "text-blue-500" },
-    { key: "in_progress", label: t("scheduleModal.statusInProgress"), color: "text-indigo-500" },
+    { key: "waiting", label: t("scheduleModal.statusWaiting"), color: "text-info-content" },
+    { key: "in_progress", label: t("scheduleModal.statusInProgress"), color: "text-accent" },
     { key: "done", label: t("scheduleModal.statusDone"), color: "text-success" },
     { key: "cancelled", label: t("scheduleModal.statusCancelled"), color: "text-danger" },
   ];
@@ -139,7 +144,7 @@ const ScheduleModal = memo(function ScheduleModal({
           </div>
           <Badge
             className={cn(
-              "text-[10px] px-3 h-7 font-black rounded-xl shadow-sm border-none",
+              "text-label-sm px-3 h-7 font-black rounded-xl shadow-sm border-none",
               status.color,
               status.bg,
             )}
@@ -155,7 +160,7 @@ const ScheduleModal = memo(function ScheduleModal({
                 <Clock3 size={18} />
               </div>
               <div>
-                <p className="text-[9px] font-black text-content-secondary uppercase">
+                <p className="text-label-sm font-black text-content-secondary uppercase">
                   {t("scheduleModal.time")}
                 </p>
                 <p className="text-sm font-black text-content tabular-nums">
@@ -175,7 +180,7 @@ const ScheduleModal = memo(function ScheduleModal({
                 <CalendarDays size={18} />
               </div>
               <div>
-                <p className="text-[9px] font-black text-content-secondary uppercase">
+                <p className="text-label-sm font-black text-content-secondary uppercase">
                   {t("scheduleModal.date")}
                 </p>
                 <p className="text-sm font-black text-content tabular-nums">
@@ -198,7 +203,7 @@ const ScheduleModal = memo(function ScheduleModal({
                 <Scissors size={18} />
               </div>
               <div>
-                <p className="text-[9px] font-black text-content-secondary uppercase">
+                <p className="text-label-sm font-black text-content-secondary uppercase">
                   {t("scheduleModal.barber")}
                 </p>
                 <p className="text-sm font-black text-content truncate">
@@ -212,7 +217,7 @@ const ScheduleModal = memo(function ScheduleModal({
                 <Phone size={18} />
               </div>
               <div className="min-w-0">
-                <p className="text-[9px] font-black text-content-secondary uppercase">
+                <p className="text-label-sm font-black text-content-secondary uppercase">
                   {t("scheduleModal.phone")}
                 </p>
                 <p className="text-sm font-black text-content truncate" dir="ltr">
@@ -226,7 +231,7 @@ const ScheduleModal = memo(function ScheduleModal({
             <div className="bg-sunken rounded-2xl border border-line/60 overflow-hidden">
               <div className="flex items-center gap-2 px-4 py-3 bg-raised/60 border-b border-line/60">
                 <Scissors size={14} className="text-accent" />
-                <p className="text-[10px] font-black text-content">
+                <p className="text-label-sm font-black text-content">
                   {t("scheduleModal.servicesRequired")}
                 </p>
               </div>
@@ -240,7 +245,7 @@ const ScheduleModal = memo(function ScheduleModal({
                       {s.name}
                     </span>
                     {s.price != null && (
-                      <span className="text-[10px] font-black text-accent tabular-nums">
+                      <span className="text-label-sm font-black text-accent tabular-nums">
                         {formatCurrency(s.price)}
                       </span>
                     )}
@@ -253,7 +258,7 @@ const ScheduleModal = memo(function ScheduleModal({
           <div className="flex items-start gap-3 bg-sunken rounded-2xl p-4 border border-line/60">
             <StickyNote size={16} className="text-accent mt-0.5 shrink-0" />
             <div className="min-w-0">
-              <p className="text-[9px] font-black text-content-secondary uppercase mb-1">
+              <p className="text-label-sm font-black text-content-secondary uppercase mb-1">
                 {t("scheduleModal.notes")}
               </p>
               <p className="text-xs font-bold text-content leading-relaxed">
@@ -266,7 +271,7 @@ const ScheduleModal = memo(function ScheduleModal({
             {isOnline ? (
               <Badge
                 variant="outline"
-                className="text-sky-600 bg-sky-500/10 border-none gap-1.5"
+                className="text-info-content bg-info-bg border-none gap-1.5"
               >
                 <Globe size={11} /> {t("scheduleModal.bookingSourceOnline")}
               </Badge>
@@ -279,7 +284,7 @@ const ScheduleModal = memo(function ScheduleModal({
               </Badge>
             )}
             {appointment.created_at && (
-              <span className="text-[9px] font-bold text-content-secondary">
+              <span className="text-label-sm font-bold text-content-secondary">
                 {t("scheduleModal.createdAt")}{" "}
                 {new Date(appointment.created_at).toLocaleDateString(
                   i18n.language === "ar" ? "ar-EG" : "en-US",
@@ -357,7 +362,7 @@ const ScheduleModal = memo(function ScheduleModal({
               >
                 <span className={`font-bold ${opt.color}`}>{opt.label}</span>
                 {status.key === opt.key.toUpperCase() && (
-                  <span className="text-[10px]">✓</span>
+                  <span className="text-label-sm">✓</span>
                 )}
               </Button>
             ))}

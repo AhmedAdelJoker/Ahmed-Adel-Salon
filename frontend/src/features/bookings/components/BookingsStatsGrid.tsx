@@ -1,24 +1,10 @@
 import { Activity, Clock, Globe, Sparkles, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { StatStrip } from "@/components/shared/StatStrip";
+import { useBookings } from "@/features/bookings/state/BookingsContext";
 
-interface StatsShape {
-  total: number;
-  online: number;
-  waiting: number;
-  reception: number;
-  cancelled: number;
-}
-
-export default function BookingsStatsGrid({
-  stats,
-  setActiveTab,
-  setQuickFilter,
-}: {
-  stats: StatsShape;
-  setActiveTab: (v: string) => void;
-  setQuickFilter: (v: string) => void;
-}) {
+export default function BookingsStatsGrid() {
+  const { stats, setActiveTab, setQuickFilter } = useBookings();
   const { t } = useTranslation("bookings");
   const go = (tab: string) => () => {
     setActiveTab(tab);

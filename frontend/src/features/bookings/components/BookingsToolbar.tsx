@@ -1,4 +1,5 @@
-import { Filter, RefreshCw, Search, Wifi, WifiOff, X } from "lucide-react";
+import { useState } from "react";
+import { CloudOff, Filter, RefreshCw, Search, Wifi, WifiOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -12,6 +13,8 @@ import { cn } from "@/lib/core/utils";
 import LiveUpdatedBadge from "@/components/shared/LiveUpdatedBadge";
 import { useTranslation } from "react-i18next";
 import { DATE_FILTERS, TAB_CATEGORIES, TODAY } from "@/features/bookings";
+import { useBookings } from "@/features/bookings/state/BookingsContext";
+import AppointmentOfflineQueueDialog from "@/features/bookings/components/AppointmentOfflineQueueDialog";
 
 /** Tab IDs are stable English keys; labels resolve via i18n. */
 const TAB_LABEL_KEYS: Record<string, string> = {
@@ -23,30 +26,33 @@ const TAB_LABEL_KEYS: Record<string, string> = {
   cancelled: "tabs.cancelled",
 };
 
-export default function BookingsToolbar({
-  searchTerm,
-  setSearchTerm,
-  selectedEmployeeId,
-  setSelectedEmployeeId,
-  employees,
-  dateFilter,
-  setDateFilter,
-  startDate,
-  setStartDate,
-  endDate,
-  setEndDate,
-  activeTab,
-  setActiveTab,
-  quickFilter,
-  setQuickFilter,
-  tabCounts,
-  connected,
-  lastUpdated,
-  refreshing,
-  refreshBookings,
-  searchInputRef,
-}: any) {
+export default function BookingsToolbar() {
+  const {
+    searchTerm,
+    setSearchTerm,
+    selectedEmployeeId,
+    setSelectedEmployeeId,
+    employees,
+    dateFilter,
+    setDateFilter,
+    startDate,
+    setStartDate,
+    endDate,
+    setEndDate,
+    activeTab,
+    setActiveTab,
+    quickFilter,
+    setQuickFilter,
+    tabCounts,
+    connected,
+    lastUpdated,
+    refreshing,
+    refreshBookings,
+    searchInputRef,
+    offlineQueueCount,
+  } = useBookings();
   const { t } = useTranslation("bookings");
+  const [offlineQueueOpen, setOfflineQueueOpen] = useState(false);
   return (
     <div className="p-4 sm:p-6 border-b border-line space-y-4">
       <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4">
@@ -158,7 +164,7 @@ export default function BookingsToolbar({
             <span>{t(TAB_LABEL_KEYS[tab.id] ?? tab.id)}</span>
             <span
               className={cn(
-                "text-[10px] font-black px-1.5 py-0.5 rounded-md leading-none tabular-nums",
+                "text-label-sm font-black px-1.5 py-0.5 rounded-md leading-none tabular-nums",
                 activeTab === tab.id
                   ? "bg-accent/10 text-accent"
                   : "bg-sunken/80 text-content-secondary",
@@ -172,7 +178,7 @@ export default function BookingsToolbar({
 
       {/* SMART QUICK CHIPS FILTER ROW (wrap so all chips stay visible) */}
       <div className="flex items-center flex-wrap gap-2 pt-2 border-t border-line/40">
-        <span className="text-[10px] font-black text-content-secondary uppercase flex items-center gap-1 shrink-0">
+        <span className="text-label-sm font-black text-content-secondary uppercase flex items-center gap-1 shrink-0">
           <Filter size={12} /> {t("toolbar.quickFilter")}
         </span>
 
@@ -187,7 +193,7 @@ export default function BookingsToolbar({
               setStartDate(TODAY);
               setEndDate(TODAY);
             }}
-            className="px-3 py-1 rounded-full text-[10px] font-black transition-all whitespace-nowrap border bg-danger-bg text-danger border-danger-line hover:bg-danger-bg flex items-center gap-1"
+            className="px-3 py-1 rounded-full text-label-sm font-black transition-all whitespace-nowrap border bg-danger-bg text-danger border-danger-line hover:bg-danger-bg flex items-center gap-1"
           >
             <X size={12} /> {t("toolbar.clearFilters")}
           </button>
@@ -204,7 +210,7 @@ export default function BookingsToolbar({
             key={chip.id}
             onClick={() => setQuickFilter(chip.id)}
             className={cn(
-              "px-3 py-1 rounded-full text-[10px] font-black transition-all whitespace-nowrap border",
+              "px-3 py-1 rounded-full text-label-sm font-black transition-all whitespace-nowrap border",
               quickFilter === chip.id
                 ? "bg-accent text-white border-accent shadow-sm"
                 : "bg-sunken/60 text-content-secondary border-line hover:border-accent/40 hover:text-content",
@@ -217,7 +223,7 @@ export default function BookingsToolbar({
 
       {/* Live status strip: connection + last update + manual refresh */}
       <div className="flex items-center justify-between gap-3 pt-1 border-t border-line/40">
-        <div className="flex items-center gap-2 text-[11px] font-bold text-content-secondary min-w-0">
+        <div className="flex items-center gap-2 text-label-sm font-bold text-content-secondary min-w-0">
           <span
             className={cn(
               "flex items-center gap-1.5 px-2.5 py-1 rounded-full border",
@@ -237,18 +243,36 @@ export default function BookingsToolbar({
             )}
           </span>
         </div>
-        <Button
-          variant="ghost"
-          onClick={refreshBookings}
-          disabled={refreshing}
-          aria-label={t("toolbar.refreshAria")}
-          aria-busy={refreshing}
-          className="h-8 px-3 rounded-lg text-[11px] font-black text-content-secondary hover:text-accent gap-1.5 shrink-0"
-        >
-          <RefreshCw size={13} className={cn(refreshing && "animate-spin")} />
-          {t("toolbar.refresh")}
-        </Button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {offlineQueueCount > 0 && (
+            <Button
+              variant="ghost"
+              onClick={() => setOfflineQueueOpen(true)}
+              aria-label={t("offlineQueue.title")}
+              className="h-8 px-3 rounded-lg text-label-sm font-black text-warning hover:text-warning gap-1.5"
+            >
+              <CloudOff size={13} />
+              {offlineQueueCount}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            onClick={refreshBookings}
+            disabled={refreshing}
+            aria-label={t("toolbar.refreshAria")}
+            aria-busy={refreshing}
+            className="h-8 px-3 rounded-lg text-label-sm font-black text-content-secondary hover:text-accent gap-1.5"
+          >
+            <RefreshCw size={13} className={cn(refreshing && "animate-spin")} />
+            {t("toolbar.refresh")}
+          </Button>
+        </div>
       </div>
+
+      <AppointmentOfflineQueueDialog
+        open={offlineQueueOpen}
+        onOpenChange={setOfflineQueueOpen}
+      />
     </div>
   );
 }

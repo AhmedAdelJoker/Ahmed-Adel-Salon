@@ -118,7 +118,7 @@ const AppointmentCard = memo(function AppointmentCard({
           "absolute top-0 left-0 rounded-br-[2rem] flex items-center justify-center transition-all duration-500 opacity-20 group-hover/card:opacity-100",
           ultraCompact ? "w-9 h-9" : "w-12 h-12",
           isOnline
-            ? "bg-sky-500/10 text-sky-600"
+            ? "bg-info-bg text-info-content"
             : "bg-warning-bg text-warning",
         )}
       >
@@ -135,7 +135,7 @@ const AppointmentCard = memo(function AppointmentCard({
         <Badge
           className={cn(
             "font-black rounded-lg shadow-sm border-none shrink-0 min-w-0",
-            ultraCompact ? "text-[8px] px-1.5 h-4" : "text-[9px] px-2.5 h-5",
+            ultraCompact ? "text-label-sm px-1.5 h-4" : "text-label-sm px-2.5 h-5",
             status.color,
             status.bg,
           )}
@@ -146,8 +146,8 @@ const AppointmentCard = memo(function AppointmentCard({
           className={cn(
             "flex items-center gap-1.5 font-black text-content bg-raised/80 backdrop-blur-md rounded-lg border border-line/40 tabular-nums shadow-sm shrink-0",
             ultraCompact
-              ? "text-[9px] px-1.5 py-0.5"
-              : "text-[10px] px-2.5 py-1",
+              ? "text-label-sm px-1.5 py-0.5"
+              : "text-label-sm px-2.5 py-1",
           )}
         >
           <Clock3 size={11} className="text-accent shrink-0" />
@@ -157,7 +157,7 @@ const AppointmentCard = memo(function AppointmentCard({
             ).slice(0, 5),
           )}
           {!ultraCompact && duration != null && (
-            <span className="text-[8px] text-content-secondary font-bold">
+            <span className="text-label-sm text-content-secondary font-bold">
               ({duration} {t("listView.minuteShort")})
             </span>
           )}
@@ -176,7 +176,7 @@ const AppointmentCard = memo(function AppointmentCard({
       </div>
 
       {!compact && !ultraCompact && serviceSummary && (
-        <div className="relative z-10 mt-1.5 flex items-center gap-1.5 text-[9px] font-bold text-content-secondary bg-raised/60 backdrop-blur-sm px-2 py-1 rounded-lg border border-line/40 truncate">
+        <div className="relative z-10 mt-1.5 flex items-center gap-1.5 text-label-sm font-bold text-content-secondary bg-raised/60 backdrop-blur-sm px-2 py-1 rounded-lg border border-line/40 truncate">
           <Scissors size={10} className="text-accent shrink-0" />
           <span className="truncate">{serviceSummary}</span>
         </div>
@@ -186,7 +186,7 @@ const AppointmentCard = memo(function AppointmentCard({
         <div className="relative z-10 mt-auto pt-1.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 overflow-hidden flex-1">
             <GripVertical size={12} className="text-content-secondary/20 shrink-0" />
-            <p className="text-[9px] font-black text-content-secondary/60 truncate italic">
+            <p className="text-label-sm font-black text-content-secondary/60 truncate italic">
               {appointment.notes ||
                 (compact ? "" : t("appointmentCard.details"))}
             </p>

@@ -78,8 +78,8 @@ export const statusConfig = (status) => {
       PENDING: {
         label: "status.PENDING",
         variant: "info",
-        color: "text-sky-600 dark:text-sky-400",
-        bg: "bg-sky-500/10 border-sky-500/20",
+        color: "text-info-content",
+        bg: "bg-info-bg border-info-line",
       },
       CONFIRMED: {
         label: "status.CONFIRMED",
@@ -90,8 +90,8 @@ export const statusConfig = (status) => {
       ACTIVE_BOARD: {
         label: "status.ACTIVE_BOARD",
         variant: ("accent" as any),
-        color: "text-indigo-600 dark:text-indigo-400",
-        bg: "bg-indigo-500/10 border-indigo-500/20",
+        color: "text-accent",
+        bg: "bg-accent/10 border-accent-200",
       },
       DONE: {
         label: "status.DONE",
@@ -108,8 +108,8 @@ export const statusConfig = (status) => {
     }[normalized] || {
       label: normalized,
       variant: "outline",
-      color: "text-slate-500",
-      bg: "bg-slate-500/10 border-slate-500/20",
+      color: "text-neutral-content",
+      bg: "bg-neutral-bg border-neutral-line",
     }
   );
 };

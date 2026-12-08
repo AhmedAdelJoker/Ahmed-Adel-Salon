@@ -207,7 +207,22 @@
     "updated": "Booking updated successfully",
     "created": "Booking created successfully",
     "saveFailed": "An error occurred while saving",
-    "pastEditForbidden": "Past-day bookings cannot be edited. Please create a new booking."
+    "pastEditForbidden": "Past-day bookings cannot be edited. Please create a new booking.",
+    "queuedOffline": "No server connection — change saved locally and will be sent when the connection returns ({{count}} pending)",
+    "offlineReplayed": "{{count}} queued change(s) sent to the server",
+    "offlineReplayFailed": "{{count}} queued change(s) were rejected by the server — review the pending queue"
+  },
+  "offlineQueue": {
+    "title": "Offline changes — waiting to send",
+    "empty": "No pending changes right now",
+    "retryAll": "Retry sending now",
+    "close": "Close",
+    "discard": "Discard",
+    "discardConfirm": "Confirm discard",
+    "createBooking": "New booking",
+    "patchBooking": "Booking change",
+    "queuedAt": "Saved at {{time}}",
+    "lastError": "Last server error: {{error}}"
   },
   "status": {
     "PENDING": "Under review",

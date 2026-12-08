@@ -63,7 +63,7 @@ function QuickDateChip({ label, date, selectedDate, setSelectedDate }: any) {
     <button
       onClick={() => setSelectedDate(date)}
       className={cn(
-        "h-9 px-3.5 rounded-xl text-[10px] font-black transition-all border",
+        "h-9 px-3.5 rounded-xl text-label-sm font-black transition-all border",
         active
           ? "bg-accent text-white border-accent shadow-md shadow-accent/25"
           : "bg-raised text-content-secondary border-line/70 hover:border-accent/40 hover:text-accent",
@@ -261,7 +261,7 @@ const Toolbar = ({
               key={key}
               onClick={() => setViewMode(key)}
               className={cn(
-                "flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[10px] font-black transition-all",
+                "flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-label-sm font-black transition-all",
                 viewMode === key
                   ? "bg-accent text-white shadow-lg"
                   : "text-content-secondary hover:text-accent hover:bg-white",
@@ -281,7 +281,7 @@ const Toolbar = ({
 
         <div
           className={cn(
-            "flex items-center gap-2 px-3 h-11 rounded-xl border text-[10px] font-black transition-all",
+            "flex items-center gap-2 px-3 h-11 rounded-xl border text-label-sm font-black transition-all",
             live
               ? "bg-success-bg border-success-line text-success"
               : "bg-danger-bg border-danger-line text-danger",

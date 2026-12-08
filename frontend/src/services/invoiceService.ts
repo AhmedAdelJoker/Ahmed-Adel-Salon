@@ -41,19 +41,4 @@ export const invoiceService = {
     const response = await api.post(`/invoices/${invoiceId}/send-whatsapp-pdf`);
     return normalizeItemResponse(response);
   },
-
-  issueFromAppointment: async (
-    appointmentId,
-    paymentMethod = "cash",
-    payload = null,
-  ) => {
-    const response = await api.post(
-      `/appointments/${appointmentId}/issue-invoice`,
-      payload,
-      {
-        params: { payment_method: paymentMethod },
-      },
-    );
-    return normalizeItemResponse(response);
-  },
 };

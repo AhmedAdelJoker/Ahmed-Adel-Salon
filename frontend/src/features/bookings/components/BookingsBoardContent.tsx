@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { formatCurrency } from "@/lib/core/utils";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Calendar, Clock, Edit3 } from "lucide-react";
@@ -14,26 +14,29 @@ import {
 } from "@/features/bookings";
 import BookingCardFull from "@/features/bookings/components/BookingCardFull";
 import RescheduleBookingDialog from "@/features/bookings/components/RescheduleBookingDialog";
+import { useBookings } from "@/features/bookings/state/BookingsContext";
 
-export default function BookingsBoardContent({
-  isLoading,
-  isError = false,
-  onRetry,
-  viewMode,
-  filteredBookings,
-  employees,
-  openEdit,
-  handleChangeBookingStatus,
-  handleActivateBooking,
-  handleTransferToPOS,
-  handleOpenCustomerProfile,
-  handleRescheduleBooking,
-  canEditBooking,
-  actionLoading,
-  handleDragStart,
-  handleDrop,
-  handleDragOver,
-}: any) {
+export default function BookingsBoardContent() {
+  const {
+    appointmentsQuery,
+    viewMode,
+    filteredBookings,
+    employees,
+    openEdit,
+    handleChangeBookingStatus,
+    handleActivateBooking,
+    handleTransferToPOS,
+    handleOpenCustomerProfile,
+    handleRescheduleBooking,
+    canEditBooking,
+    actionLoading,
+    handleDragStart,
+    handleDrop,
+    handleDragOver,
+  } = useBookings();
+  const isLoading = appointmentsQuery.isLoading;
+  const isError = appointmentsQuery.isError;
+  const onRetry = () => void appointmentsQuery.refetch();
   const { t } = useTranslation("bookings");
   const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
   const [rescheduleBooking, setRescheduleBooking] = useState<any>(null);
@@ -51,7 +54,6 @@ export default function BookingsBoardContent({
 
   return (
     <div className="p-4 sm:p-6">
-      <AnimatePresence>
         {isError ? (
           <EmptyState
             variant="section"
@@ -178,7 +180,7 @@ export default function BookingsBoardContent({
                             <span className="text-xs font-black text-content truncate">
                               {emp.display_name || emp.full_name}
                             </span>
-                            <span className="text-[11px] font-bold text-content-secondary">
+                            <span className="text-label-sm font-bold text-content-secondary">
                               {t("board.bookingsCount", {
                                 count: empBookings.length,
                               })}
@@ -187,7 +189,7 @@ export default function BookingsBoardContent({
                         </div>
                         <Badge
                           variant="outline"
-                          className="bg-raised text-[11px] font-black shrink-0"
+                          className="bg-raised text-label-sm font-black shrink-0"
                         >
                           {empBookings.length}
                         </Badge>
@@ -208,12 +210,12 @@ export default function BookingsBoardContent({
                                 <span className="text-xs font-black text-content break-words min-w-0">
                                   {getBookingCustomerName(b)}
                                 </span>
-                                <Badge className="text-[11px] font-black h-5 px-2 bg-accent text-white border-none shrink-0 dir-ltr">
+                                <Badge className="text-label-sm font-black h-5 px-2 bg-accent text-white border-none shrink-0 dir-ltr">
                                   {formatTime12h(timeOnly(b.appointment_time))}
                                 </Badge>
                               </div>
 
-                              <div className="flex items-center justify-between text-content-secondary text-[11px] font-bold border-t border-b border-line/30 py-2 gap-2">
+                              <div className="flex items-center justify-between text-content-secondary text-label-sm font-bold border-t border-b border-line/30 py-2 gap-2">
                                 <span className="flex items-center gap-1 min-w-0 truncate">
                                   <Calendar size={12} /> {b.appointment_date}
                                 </span>
@@ -229,7 +231,7 @@ export default function BookingsBoardContent({
                                   {b.services?.map((s: any, i: number) => (
                                     <span
                                       key={i}
-                                      className="text-[10px] font-bold px-2 py-0.5 bg-sunken rounded-md text-content-secondary"
+                                      className="text-label-sm font-bold px-2 py-0.5 bg-sunken rounded-md text-content-secondary"
                                     >
                                       {s.service_name_snapshot ||
                                         t("card.service")}
@@ -250,7 +252,7 @@ export default function BookingsBoardContent({
                         )}
                       </div>
 
-                      <div className="pt-3 mt-1 border-t border-line/40 flex items-center justify-between text-[11px] font-black text-content-secondary shrink-0">
+                      <div className="pt-3 mt-1 border-t border-line/40 flex items-center justify-between text-label-sm font-black text-content-secondary shrink-0">
                         <span>{t("board.expectedRevenue")}</span>
                         <span className="text-accent tabular-nums">
                           {formatCurrency(empRevenue)}
@@ -263,7 +265,6 @@ export default function BookingsBoardContent({
             )}
           </motion.div>
         )}
-      </AnimatePresence>
 
       <RescheduleBookingDialog
         open={isRescheduleOpen}

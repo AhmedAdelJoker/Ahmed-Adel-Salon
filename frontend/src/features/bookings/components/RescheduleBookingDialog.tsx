@@ -1,6 +1,5 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { motion, AnimatePresence } from "framer-motion";
 import { Calendar, Clock, RefreshCw, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +18,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
 import { cn, formatTime12h } from "@/lib/core/utils";
 import { timeOnly } from "@/features/bookings";
 
@@ -174,7 +172,7 @@ export default function RescheduleBookingDialog({
 
             {slotsError && (
               <div
-                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-danger-bg border border-danger-line text-[11px] font-black text-danger"
+                className="flex items-center gap-2 px-3 py-2 rounded-xl bg-danger-bg border border-danger-line text-label-sm font-black text-danger"
               >
                 {slotsError}
               </div>
@@ -213,7 +211,7 @@ export default function RescheduleBookingDialog({
               newDate &&
               newBarberId && (
                 <div
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl bg-warning-bg border border-warning-line text-[11px] font-black text-warning"
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl bg-warning-bg border border-warning-line text-label-sm font-black text-warning"
                 >
                   <RefreshCw size={14} className="animate-spin shrink-0" />
                   {t("reschedule.noSlots")}
@@ -235,7 +233,7 @@ export default function RescheduleBookingDialog({
                 <Clock size={24} className="text-accent shrink-0" />
                 <div>
                   <p
-                    className="text-[11px] font-black text-content-secondary uppercase"
+                    className="text-label-sm font-black text-content-secondary uppercase"
                   >
                     {t("reschedule.appointmentTime")}
                   </p>
@@ -248,7 +246,7 @@ export default function RescheduleBookingDialog({
 
             <div className="bg-accent/5 border border-accent/10 rounded-2xl p-4">
               <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-black text-content-secondary">
+                <span className="text-label-sm font-black text-content-secondary">
                   {t("reschedule.currentAppointment")}
                 </span>
                 <span className="text-xs font-bold text-content-secondary dir-ltr">
@@ -256,7 +254,7 @@ export default function RescheduleBookingDialog({
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black text-content-secondary">
+                <span className="text-label-sm font-black text-content-secondary">
                   {t("reschedule.newAppointment")}
                 </span>
                 <span className="text-xs font-bold text-accent dir-ltr">

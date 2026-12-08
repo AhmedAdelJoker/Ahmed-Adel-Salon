@@ -89,7 +89,7 @@ function DayCell({
         <>
           <span
             className={cn(
-              "text-[11px] font-black leading-none",
+              "text-label-sm font-black leading-none",
               selected ? "text-white" : "",
             )}
           >
@@ -100,10 +100,10 @@ function DayCell({
               <span className="w-1 h-1 rounded-full bg-warning" />
             )}
             {counts.pending > 0 && (
-              <span className="w-1 h-1 rounded-full bg-blue-500" />
+              <span className="w-1 h-1 rounded-full bg-info" />
             )}
             {counts.progress > 0 && (
-              <span className="w-1 h-1 rounded-full bg-indigo-500" />
+              <span className="w-1 h-1 rounded-full bg-accent" />
             )}
             {counts.total > 0 &&
               counts.confirmed === 0 &&
@@ -200,7 +200,7 @@ const MiniCalendar = memo(function MiniCalendar({
         {DAY_LABELS.map((label) => (
           <div
             key={label}
-            className="text-center text-[9px] font-black text-content-secondary py-1"
+            className="text-center text-label-sm font-black text-content-secondary py-1"
           >
             {label}
           </div>

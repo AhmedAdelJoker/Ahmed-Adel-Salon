@@ -9,38 +9,37 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { useBookings } from "@/features/bookings/state/BookingsContext";
 
+/**
+ * Header actions. Booking/navigation state comes from the BookingsContext;
+ * only the URL-driven surface view (list ⇄ timeline) stays a prop, because
+ * it lives in the page's search params, not in the bookings store.
+ */
 export default function BookingsHeaderActions({
-  viewMode,
-  setViewMode,
-  onNavigate,
-  onCreate,
   surfaceView = "list",
   onSurfaceViewChange,
 }: {
-  viewMode: string;
-  setViewMode: (v: string) => void;
-  onNavigate: (path: string) => void;
-  onCreate: () => void;
   surfaceView?: string;
   onSurfaceViewChange?: (v: string) => void;
 }) {
+  const { viewMode, setViewMode, navigate, openCreate } = useBookings();
   const { t } = useTranslation("bookings");
   return (
     <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto overflow-x-auto no-scrollbar pb-1">
       <Button
         variant="outline"
-        onClick={() => onNavigate("/reception-board")}
+        onClick={() => navigate("/reception-board")}
         className="h-10 sm:h-11 px-3 text-xs font-black shadow-sm flex items-center gap-1.5 shrink-0"
         title={t("header.goReceptionAria")}
       >
-        <Users size={16} className="text-indigo-500 shrink-0" />
+        <Users size={16} className="text-accent shrink-0" />
         <span className="whitespace-nowrap">{t("header.reception")}</span>
       </Button>
 
       <Button
         variant="outline"
-        onClick={() => onNavigate("/pos")}
+        onClick={() => navigate("/pos")}
         className="h-10 sm:h-11 px-3 text-xs font-black shadow-sm flex items-center gap-1.5 shrink-0"
         title={t("header.goPosAria")}
       >
@@ -98,7 +97,7 @@ export default function BookingsHeaderActions({
       )}
 
       <Button
-        onClick={onCreate}
+        onClick={() => openCreate()}
         className="h-10 sm:h-11 px-5 sm:px-8 text-xs font-black shadow-accent flex items-center gap-2 shrink-0"
       >
         <Plus size={18} />

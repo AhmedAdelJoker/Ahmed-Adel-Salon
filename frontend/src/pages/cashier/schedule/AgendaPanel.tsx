@@ -74,7 +74,7 @@ const AgendaPanel = memo(function AgendaPanel({
         <div className="absolute top-0 right-0 left-0 h-1 bg-gradient-to-l from-accent via-accent/50 to-transparent" />
         <div className="flex items-center justify-between mb-4">
           <div>
-            <p className="text-[10px] font-black text-content-secondary">
+            <p className="text-label-sm font-black text-content-secondary">
               {t("agenda.quickNav")}
             </p>
             <p className="text-sm font-black text-content mt-0.5">{dateLabel}</p>
@@ -102,7 +102,7 @@ const AgendaPanel = memo(function AgendaPanel({
             <p className="text-xl font-black text-content tabular-nums">
               {summary.total}
             </p>
-            <p className="text-[8px] font-black text-content-secondary mt-0.5">
+            <p className="text-label-sm font-black text-content-secondary mt-0.5">
               {t("agenda.total")}
             </p>
           </div>
@@ -110,13 +110,13 @@ const AgendaPanel = memo(function AgendaPanel({
             <p className="text-xl font-black text-accent tabular-nums">
               {summary.active}
             </p>
-            <p className="text-[8px] font-black text-content-secondary mt-0.5">{t("agenda.active")}</p>
+            <p className="text-label-sm font-black text-content-secondary mt-0.5">{t("agenda.active")}</p>
           </div>
           <div className="rounded-2xl bg-sunken p-3 text-center">
             <p className="text-xl font-black text-success tabular-nums">
               {summary.done}
             </p>
-            <p className="text-[8px] font-black text-content-secondary mt-0.5">{t("agenda.done")}</p>
+            <p className="text-label-sm font-black text-content-secondary mt-0.5">{t("agenda.done")}</p>
           </div>
         </div>
       </div>
@@ -131,7 +131,7 @@ const AgendaPanel = memo(function AgendaPanel({
           </div>
           <Badge
             variant="outline"
-            className="text-[9px] font-black bg-sunken border-line/60"
+            className="text-label-sm font-black bg-sunken border-line/60"
           >
             {t("agenda.coming", { count: upcoming.length })}
           </Badge>
@@ -142,7 +142,7 @@ const AgendaPanel = memo(function AgendaPanel({
             {upcoming.length === 0 ? (
               <div className="py-8 flex flex-col items-center gap-3 opacity-40">
                 <CalendarDays size={28} className="text-content-secondary" />
-                <p className="text-[10px] font-bold text-content-secondary">
+                <p className="text-label-sm font-bold text-content-secondary">
                   {t("agenda.noUpcoming")}
                 </p>
               </div>
@@ -162,7 +162,7 @@ const AgendaPanel = memo(function AgendaPanel({
                     className="w-full text-right flex items-center gap-3 p-3 rounded-2xl bg-sunken/70 hover:bg-raised hover:shadow-md border border-line/50 hover:border-accent/30 transition-all group cursor-pointer"
                   >
                     <div className="w-14 shrink-0 text-center rounded-xl py-2 border border-line/60 bg-raised">
-                      <p className="text-[11px] font-black text-content tabular-nums">
+                      <p className="text-label-sm font-black text-content tabular-nums">
                         {
                           formatTime12h(
                             String(
@@ -185,7 +185,7 @@ const AgendaPanel = memo(function AgendaPanel({
                       <p className="text-xs font-black text-content truncate">
                         {appt.customer_name || t("appointmentCard.unknownCustomer")}
                       </p>
-                      <p className="text-[9px] font-bold text-content-secondary truncate mt-0.5">
+                      <p className="text-label-sm font-bold text-content-secondary truncate mt-0.5">
                         {barber?.display_name ||
                           barber?.full_name ||
                           appt.barber_name ||

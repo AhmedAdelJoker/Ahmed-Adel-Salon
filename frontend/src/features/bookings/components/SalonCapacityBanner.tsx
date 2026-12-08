@@ -2,18 +2,10 @@ import { TrendingUp } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/core/utils";
+import { useBookings } from "@/features/bookings/state/BookingsContext";
 
-interface SalonCapacity {
-  percentage: number;
-  activeCount: number;
-  isBusy: boolean;
-}
-
-export default function SalonCapacityBanner({
-  salonCapacity,
-}: {
-  salonCapacity: SalonCapacity;
-}) {
+export default function SalonCapacityBanner() {
+  const { salonCapacity } = useBookings();
   // Clamping keeps the bar and ARIA values sane even if the backend sends a
   // percentage that temporarily exceeds 100.
   const percentage = Math.min(
@@ -47,7 +39,7 @@ export default function SalonCapacityBanner({
             </h3>
             <Badge
               className={cn(
-                "text-[10px] font-black border-none px-2 h-5",
+                "text-label-sm font-black border-none px-2 h-5",
                 salonCapacity.isBusy
                   ? "bg-danger text-white animate-pulse"
                   : "bg-success text-white",

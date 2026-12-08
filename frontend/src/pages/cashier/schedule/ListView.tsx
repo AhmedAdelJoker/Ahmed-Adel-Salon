@@ -68,7 +68,7 @@ const ListView = memo(function ListView({
               <Badge
                 key={key}
                 className={cn(
-                  "text-[10px] px-3 py-1 font-black rounded-xl border-none gap-1.5",
+                  "text-label-sm px-3 py-1 font-black rounded-xl border-none gap-1.5",
                   cfg.color,
                   cfg.bg,
                 )}
@@ -81,7 +81,7 @@ const ListView = memo(function ListView({
       </div>
 
       <div className="bg-raised rounded-3xl border border-line shadow-sm overflow-hidden">
-        <div className="grid grid-cols-12 gap-3 px-5 py-3.5 bg-sunken/70 border-b border-line/60 text-[9px] font-black text-content-secondary">
+        <div className="grid grid-cols-12 gap-3 px-5 py-3.5 bg-sunken/70 border-b border-line/60 text-label-sm font-black text-content-secondary">
           <div className="col-span-3">{t("listView.time")}</div>
           <div className="col-span-3">{t("listView.customer")}</div>
           <div className="col-span-2 hidden md:block">{t("listView.barber")}</div>
@@ -123,7 +123,7 @@ const ListView = memo(function ListView({
                       )}
                     </p>
                     {dur != null && (
-                      <p className="text-[8px] font-bold text-content-secondary">
+                      <p className="text-label-sm font-bold text-content-secondary">
                         {dur} {t("listView.minuteShort")}
                       </p>
                     )}
@@ -134,26 +134,26 @@ const ListView = memo(function ListView({
                     {appt.customer_name || t("appointmentCard.unknownCustomer")}
                   </p>
                   {appt.booking_source === "online" && (
-                    <p className="text-[8px] font-bold text-sky-500">
+                    <p className="text-label-sm font-bold text-info-content">
                       {t("scheduleModal.bookingSourceOnline")}
                     </p>
                   )}
                 </div>
                 <div className="col-span-2 hidden md:block">
-                  <p className="text-[10px] font-bold text-content-secondary truncate">
+                  <p className="text-label-sm font-bold text-content-secondary truncate">
                     {appt.barber_name || appt.employee_name || "—"}
                   </p>
                 </div>
                 <div className="col-span-2 hidden lg:flex items-center gap-1.5 min-w-0">
                   <Scissors size={11} className="text-accent shrink-0" />
-                  <p className="text-[10px] font-bold text-content-secondary truncate">
+                  <p className="text-label-sm font-bold text-content-secondary truncate">
                     {service}
                   </p>
                 </div>
                 <div className="col-span-2 hidden sm:flex items-center gap-1.5 min-w-0">
                   <Phone size={11} className="text-content-secondary shrink-0" />
                   <p
-                    className="text-[10px] font-bold text-content-secondary truncate"
+                    className="text-label-sm font-bold text-content-secondary truncate"
                     dir="ltr"
                   >
                     {appt.customer_phone || "—"}
@@ -162,7 +162,7 @@ const ListView = memo(function ListView({
                 <div className="col-span-2 flex justify-end">
                   <Badge
                     className={cn(
-                      "text-[9px] px-2.5 py-1 font-black rounded-lg border-none",
+                      "text-label-sm px-2.5 py-1 font-black rounded-lg border-none",
                       status.color,
                       status.bg,
                     )}

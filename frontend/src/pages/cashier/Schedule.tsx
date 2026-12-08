@@ -130,7 +130,7 @@ function SchedulePage({ embedded = false }: { embedded?: boolean }) {
             <button
               type="button"
               onClick={() => void loadData()}
-              className="inline-flex h-9 shrink-0 items-center rounded-lg border border-danger/30 bg-raised px-3 text-[11px] font-black text-danger transition-colors hover:bg-danger/10"
+              className="inline-flex h-9 shrink-0 items-center rounded-lg border border-danger/30 bg-raised px-3 text-label-sm font-black text-danger transition-colors hover:bg-danger/10"
             >
               {t("toasts.retry")}
             </button>

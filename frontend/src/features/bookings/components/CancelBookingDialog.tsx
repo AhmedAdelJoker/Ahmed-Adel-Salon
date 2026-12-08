@@ -13,16 +13,18 @@ import {
   getBookingCustomerName,
   timeOnly,
 } from "@/features/bookings";
+import { useBookings } from "@/features/bookings/state/BookingsContext";
 
-export default function CancelBookingDialog({
-  open,
-  onOpenChange,
-  bookingToCancel,
-  cancellationReason,
-  setCancellationReason,
-  onConfirm,
-  saving,
-}: any) {
+export default function CancelBookingDialog() {
+  const {
+    isCancelDialogOpen: open,
+    setIsCancelDialogOpen: onOpenChange,
+    bookingToCancel,
+    cancellationReason,
+    setCancellationReason,
+    confirmCancellation: onConfirm,
+    saving,
+  } = useBookings();
   const { t } = useTranslation("bookings");
   // Reasons are stored by their (translated) label — same shape the API
   // received before i18n, while the bilingual UI stays fully translatable.
@@ -54,7 +56,7 @@ export default function CancelBookingDialog({
 
         <div className="p-6 space-y-4">
           <div className="p-3.5 rounded-xl bg-sunken border border-line/50">
-            <p className="text-[11px] font-black text-content-secondary uppercase mb-0.5">
+            <p className="text-label-sm font-black text-content-secondary uppercase mb-0.5">
               {t("cancel.customer")}
             </p>
             <p className="font-bold text-xs text-content break-words">
@@ -64,7 +66,7 @@ export default function CancelBookingDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="p-3 rounded-xl bg-sunken border border-line/50">
-              <p className="text-[11px] font-black text-content-secondary uppercase mb-0.5">
+              <p className="text-label-sm font-black text-content-secondary uppercase mb-0.5">
                 {t("cancel.date")}
               </p>
               <p className="font-bold text-xs text-content">
@@ -72,7 +74,7 @@ export default function CancelBookingDialog({
               </p>
             </div>
             <div className="p-3 rounded-xl bg-sunken border border-line/50">
-              <p className="text-[11px] font-black text-content-secondary uppercase mb-0.5">
+              <p className="text-label-sm font-black text-content-secondary uppercase mb-0.5">
                 {t("cancel.time")}
               </p>
               <p className="font-bold text-xs text-content dir-ltr text-right">

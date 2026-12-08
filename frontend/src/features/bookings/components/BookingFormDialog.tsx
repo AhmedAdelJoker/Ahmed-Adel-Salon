@@ -34,36 +34,38 @@ import {
   formatCurrency,
 } from "@/lib/core/utils";
 import { TODAY } from "@/features/bookings";
+import { useBookings } from "@/features/bookings/state/BookingsContext";
 
-export default function BookingFormDialog({
-  open,
-  onOpenChange,
-  editingBooking,
-  formData,
-  setFormData,
-  customerMode,
-  foundCustomer,
-  customerSuggestions,
-  duplicateBooking,
-  conflictMsg,
-  availableSlots,
-  slotsError,
-  employees,
-  services,
-  categories,
-  groupedServices,
-  selectedServiceCategory,
-  setSelectedServiceCategory,
-  onPhoneChange,
-  selectSuggestedCustomer,
-  checkConflict,
-  checkCustomerDuplicate,
-  fetchAvailableSlots,
-  calculateEndTime,
-  onSave,
-  saving,
-  phoneInputRef,
-}: any) {
+export default function BookingFormDialog() {
+  const {
+    isModalOpen: open,
+    setIsModalOpen: onOpenChange,
+    editingBooking,
+    formData,
+    setFormData,
+    customerMode,
+    foundCustomer,
+    customerSuggestions,
+    duplicateBooking,
+    conflictMsg,
+    availableSlots,
+    slotsError,
+    employees,
+    services,
+    categories,
+    groupedServices,
+    selectedServiceCategory,
+    setSelectedServiceCategory,
+    onPhoneChange,
+    selectSuggestedCustomer,
+    checkConflict,
+    checkCustomerDuplicate,
+    fetchAvailableSlots,
+    calculateEndTime,
+    handleSaveBooking: onSave,
+    saving,
+    phoneInputRef,
+  } = useBookings();
   const { t } = useTranslation("bookings");
   // End-of-slot label under each available time (start + chosen services).
   const slotEndTime = (start: string) => {
@@ -145,7 +147,7 @@ export default function BookingFormDialog({
                           <span className="text-xs font-black text-content truncate">
                             {cus.first_name} {cus.last_name}
                           </span>
-                          <span className="text-[11px] font-bold text-content-secondary dir-ltr">
+                          <span className="text-label-sm font-bold text-content-secondary dir-ltr">
                             {cus.phone}
                           </span>
                         </div>
@@ -173,11 +175,11 @@ export default function BookingFormDialog({
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-0.5">
-                        <p className="text-[11px] font-black text-success">
+                        <p className="text-label-sm font-black text-success">
                           {t("form.registeredCustomer")}
                         </p>
                         {foundCustomer.visit_count > 10 && (
-                          <Badge className="bg-warning text-white text-[10px] font-black px-1.5 h-4 border-none">
+                          <Badge className="bg-warning text-white text-label-sm font-black px-1.5 h-4 border-none">
                             VIP
                           </Badge>
                         )}
@@ -295,7 +297,7 @@ export default function BookingFormDialog({
                               newTime,
                             );
                           }}
-                          className="h-6 px-2 rounded-md bg-sunken text-content hover:text-accent text-[11px] font-black border border-line"
+                          className="h-6 px-2 rounded-md bg-sunken text-content hover:text-accent text-label-sm font-black border border-line"
                         >
                           {t("form.minus15")}
                         </button>
@@ -318,7 +320,7 @@ export default function BookingFormDialog({
                               newTime,
                             );
                           }}
-                          className="h-6 px-2 rounded-md bg-sunken text-content hover:text-accent text-[11px] font-black border border-line"
+                          className="h-6 px-2 rounded-md bg-sunken text-content hover:text-accent text-label-sm font-black border border-line"
                         >
                           {t("form.plus15")}
                         </button>
@@ -327,7 +329,7 @@ export default function BookingFormDialog({
                   </div>
 
                   {slotsError && (
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-danger-bg border border-danger-line text-[11px] font-black text-danger">
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-danger-bg border border-danger-line text-label-sm font-black text-danger">
                       {slotsError}
                     </div>
                   )}
@@ -372,7 +374,7 @@ export default function BookingFormDialog({
                         >
                           <div>{slot.time}</div>
                           {end && (
-                            <div className="text-[9px] font-bold opacity-70">
+                            <div className="text-label-sm font-bold opacity-70">
                               {t("form.slotUntil", { time: end })}
                             </div>
                           )}
@@ -546,7 +548,7 @@ export default function BookingFormDialog({
                   {/* Cost Summary Box */}
                   <div className="pt-3 border-t border-line/40 flex justify-between items-center">
                     <div>
-                      <p className="text-[11px] font-black text-content-secondary uppercase">
+                      <p className="text-label-sm font-black text-content-secondary uppercase">
                         {t("form.expectedAmount")}
                       </p>
                       <p className="text-2xl font-black text-accent tabular-nums">
