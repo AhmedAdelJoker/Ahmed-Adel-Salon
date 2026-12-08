@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import api from "@/services/api";
 import {
   useEmployees,
   useServices,
@@ -65,14 +64,9 @@ export function useBookingsBoard() {
     [categoriesQuery.data],
   );
 
+  // Pure refetch: expiry is scheduler-owned now (scheduled_appointment_expiry),
+  // so refreshing the board no longer mutates bookings as a side effect.
   const refreshBookings = useCallback(async () => {
-    if (dateFilter === "today") {
-      try {
-        await api.post("/appointments/auto-cancel-expired");
-      } catch (e) {
-        console.debug("auto-cancel-expired failed:", e);
-      }
-    }
     setRefreshing(true);
     try {
       await appointmentsQuery.refetch();
@@ -80,8 +74,7 @@ export function useBookingsBoard() {
     } finally {
       setRefreshing(false);
     }
-     
-  }, [dateFilter, appointmentsQuery.refetch]);
+  }, [appointmentsQuery.refetch]);
 
   // Salon Capacity & Busyness Gauge Stats
   const salonCapacity = useMemo(() => {

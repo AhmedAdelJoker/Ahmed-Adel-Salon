@@ -1,21 +1,18 @@
 import { api } from "@/services/api";
+import { fetchAllAppointments } from "@/hooks/useAppointments";
 
 export const scheduleService = {
+  // Page-by-page fetch of the whole range (X-Total-Count driven): the old
+  // single limit:1000 silently truncated a busy week at the cap.
   listAppointments: async (params?: {
     startDate?: string;
     endDate?: string;
   }) => {
-    const response = await api.get("/appointments", {
-      params: {
-        date_filter: params ? "custom" : undefined,
-        start_date: params?.startDate,
-        end_date: params?.endDate,
-        // Explicit range-sized limit: the backend default (100) silently
-        // truncated a busy week. 1000 covers a salon week with headroom.
-        limit: 1000,
-      },
-    });
-    return Array.isArray(response.data) ? response.data : [];
+    return fetchAllAppointments(
+      params
+        ? { dateFilter: "custom", startDate: params.startDate, endDate: params.endDate }
+        : {},
+    );
   },
 
   listBarbers: async () => {

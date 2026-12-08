@@ -50,7 +50,6 @@ export function useBookingsData() {
   });
 
   const {
-    dateFilter,
     appointmentsQuery,
     setLastUpdated,
     bookings,
@@ -61,12 +60,10 @@ export function useBookingsData() {
   const { searchInputRef, setIsModalOpen, setIsCancelDialogOpen } = ui;
   const { openCreate, openEdit } = form;
 
-  useEffect(() => {
-    if (dateFilter !== "today") return;
-    api
-      .post("/appointments/auto-cancel-expired")
-      .catch(() => console.debug("auto-cancel-expired failed"));
-  }, [dateFilter]);
+  // No auto-cancel sweep on view anymore: the scheduler owns expiry
+  // (scheduled_appointment_expiry in the backend). Opening/filtering the
+  // board must not mutate data; the manual refresh button stays a pure
+  // refetch.
 
   useEffect(() => {
     if (!appointmentsQuery.isFetching) {
