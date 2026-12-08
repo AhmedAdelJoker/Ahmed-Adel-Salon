@@ -22,7 +22,7 @@ from app.core.errors import http_error
 from app.core.locking import lock_one
 from app.models.user import User
 from app.models.employee import Employee
-from app.models.customer import Customer
+from app.models.customer import Customer, normalize_phone as normalize_customer_phone
 from app.models.service import Service
 from app.models.appointment import Appointment
 from app.models.appointment_service import AppointmentService
@@ -32,7 +32,7 @@ from app.models.invoice_counter import InvoiceCounter
 from app.models.business_settings import BusinessSettings
 from app.core.clock import salon_now
 from app.core.pos import normalize_payment_instrument
-from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES
+from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES, normalize_phone
 from app.core.working_hours import resolve_window
 from app.models.service_session import ServiceSession
 from app.utils.arabic_pdf import fix_arabic, ensure_pdf_font
@@ -1048,57 +1048,21 @@ def auto_cancel_expired_appointments(
     # operator out with 403 on every board load.
     current_user: User = Depends(require_cashier_manager_owner),
 ):
-    """Auto-cancel expired bookings:
-    - Bookings from previous days with status pending/confirmed/waiting
-    - Bookings today that are > 1 hour past scheduled time
+    """Manual trigger for the expiry sweep.
+
+    The scheduler owns the sweep now (`scheduled_appointment_expiry` in
+    app/main.py, every 15 minutes); the board no longer mutates data merely
+    by being opened. This endpoint stays for an explicit manual run.
     """
-    from datetime import datetime, timedelta
-    
-    today = salon_now().date()
-    now = salon_now()
-    one_hour_ago = now - timedelta(hours=1)
-    
-    # Cancel previous days' bookings
-    expired_previous = db.query(Appointment).filter(
-        Appointment.appointment_date < today,
-        Appointment.status.in_(["pending", "confirmed", "waiting"])
-    ).all()
-    
-    # Cancel today's bookings that are > 1 hour late
-    expired_today = db.query(Appointment).filter(
-        Appointment.appointment_date == today,
-        Appointment.status.in_(["pending", "confirmed"]),
-        Appointment.appointment_time < one_hour_ago.strftime("%H:%M:%S")
-    ).all()
-    
-    all_expired = expired_previous + expired_today
-    count = 0
+    from app.services.appointment_expiry_service import (
+        auto_cancel_expired_appointments as sweep_expired_bookings,
+    )
 
-    # Phase 2: this loop queried Customer once per expired appointment. On a
-    # stale database (a shop that was closed for a week) that is 1 query per
-    # un-cancelled booking. Now the distinct customer set is fetched once.
-    #
-    # Correctness note: `cancellation_count` is incremented below, so the
-    # identity map must hand back the same Customer instance for repeated
-    # ids — which it does, since every row came from this one session.
-    customer_ids = {a.customer_id for a in all_expired if a.customer_id is not None}
-    customers_by_id = {}
-    if customer_ids:
-        customers_by_id = {
-            c.customer_id: c
-            for c in db.query(Customer).filter(Customer.customer_id.in_(customer_ids)).all()
-        }
-
-    for appt in all_expired:
-        appt.status = "auto_cancelled"
-        customer = customers_by_id.get(appt.customer_id)
-        if customer:
-            current_count = getattr(customer, "cancellation_count", 0) or 0
-            customer.cancellation_count = current_count + 1
-        count += 1
-    
-    db.commit()
-    return {"message": f"تم إلغاء {count} حجز متأخر تلقائياً", "cancelled_count": count}
+    cancelled_ids = sweep_expired_bookings(db)
+    return {
+        "message": f"تم إلغاء {len(cancelled_ids)} حجز متأخر تلقائياً",
+        "cancelled_count": len(cancelled_ids),
+    }
 
 @router.get("/{appointment_id}", response_model=AppointmentRead)
 def get_appointment(appointment_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_any_staff)):
@@ -1198,11 +1162,30 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
     # Handle existing customer or create new one
     customer = None
     if payload.customer_id:
-        customer = db.query(Customer).filter(Customer.customer_id == payload.customer_id).first()
-    
+        customer = db.query(Customer).filter(
+            Customer.customer_id == payload.customer_id,
+            Customer.is_deleted.is_(False),
+        ).first()
+
     if not customer:
+        # Same identity resolution as POS checkout: normalized phone
+        # (+20 folding) against phone_norm and both stored spellings,
+        # second phone included, deleted rows excluded. Raw equality
+        # missed returning customers typed with another prefix and
+        # minted duplicate records for the same person.
+        clean_phone = normalize_phone(payload.phone) if payload.phone else None
+        folded_phone = normalize_customer_phone(payload.phone) if payload.phone else None
         if payload.phone:
-            customer = db.query(Customer).filter(Customer.phone == payload.phone).first()
+            customer = db.query(Customer).filter(
+                Customer.is_deleted.is_(False),
+                or_(
+                    Customer.phone_norm == folded_phone,
+                    Customer.phone == clean_phone,
+                    Customer.phone == folded_phone,
+                    Customer.second_phone == clean_phone,
+                    Customer.second_phone == folded_phone,
+                ),
+            ).first()
         if not customer:
             if not payload.first_name or not payload.phone:
                 raise HTTPException(status_code=422, detail="يرجى توفير بيانات العميل (الاسم والهاتف) أو معرف العميل")
@@ -1210,7 +1193,7 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
             customer = Customer(
                 first_name=payload.first_name,
                 last_name="",
-                phone=payload.phone,
+                phone=clean_phone or payload.phone,
             )
             db.add(customer)
             db.flush()

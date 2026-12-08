@@ -218,6 +218,51 @@ def send_due_reminders():
             db.close()
 
 
+def scheduled_appointment_expiry():
+    """Auto-cancel expired bookings every 15 minutes.
+
+    Scheduler-owned counterpart of POST /appointments/auto-cancel-expired:
+    the bookings board used to fire the sweep merely by being opened
+    (viewing mutated data); the sweep runs here now and broadcasts so open
+    boards refresh.
+    """
+    with job_lock("auto_cancel_expired_appointments", ttl_seconds=300) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from app.services.appointment_expiry_service import (
+                auto_cancel_expired_appointments,
+            )
+
+            cancelled_ids = auto_cancel_expired_appointments(db)
+            if cancelled_ids:
+                logger.info(
+                    "[Scheduler] Auto-cancelled %d expired appointment(s).",
+                    len(cancelled_ids),
+                )
+                try:
+                    from app.services.websocket import manager
+
+                    for appointment_id in cancelled_ids:
+                        manager.publish(
+                            {
+                                "event": "appointment_updated",
+                                "appointment_id": appointment_id,
+                                "status": "auto_cancelled",
+                            }
+                        )
+                except Exception:
+                    logger.warning(
+                        "Expired-appointment realtime events could not be published",
+                        exc_info=True,
+                    )
+        except Exception:
+            logger.exception("[Scheduler] Error during appointment expiry sweep")
+        finally:
+            db.close()
+
+
 def scheduled_approval_sla_escalation():
     """Remind reviewers about approval requests pending beyond the SLA.
 
@@ -403,6 +448,16 @@ def _register_jobs() -> None:
         coalesce=True,
         misfire_grace_time=300,
         id="send_due_reminders",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        scheduled_appointment_expiry,
+        "interval",
+        minutes=15,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=300,
+        id="auto_cancel_expired_appointments",
         replace_existing=True,
     )
 
