@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { CalendarCheck2, Menu, Scissors, X } from "lucide-react";
+import { CalendarCheck2, Menu, X } from "lucide-react";
 
 import api from "../services/api";
 import { useI18n } from "../context/I18nContext";
@@ -32,24 +32,10 @@ import {
   salonClock,
 } from "../lib/workingHours";
 
-import { Button } from "../components/ui/button";
 import LanguageSwitcher from "../components/landing/LanguageSwitcher";
 import CurrencySwitcher from "../components/landing/CurrencySwitcher";
 import MemberPortal from "../components/landing/MemberPortal";
-import SiteFooter from "../components/landing/SiteFooter";
 import ThemeToggle from "../components/landing/ThemeToggle";
-import Hero from "../components/landing/Hero";
-import ServicesList from "../components/landing/ServicesList";
-import TeamSection from "../components/landing/TeamSection";
-import OffersSection from "../components/landing/OffersSection";
-import AboutSection from "../components/landing/AboutSection";
-import FaqSection from "../components/landing/FaqSection";
-import OwnerSections from "../components/landing/OwnerSections";
-import ScrollProgress from "../components/landing/ScrollProgress";
-import ScrollReveal from "../components/landing/ScrollReveal";
-import ContactSection from "../components/landing/ContactSection";
-
-import { useMotionEnabled } from "../hooks/useMotionEnabled";
 import { ServiceRowSkeleton } from "../components/landing/Skeleton";
 
 /**
@@ -132,6 +118,10 @@ export default function LandingPage() {
   const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [quickService, setQuickService] = useState("");
+  const [quickBarber, setQuickBarber] = useState("");
+  const [quickSlot, setQuickSlot] = useState("");
+  const [activeCategory, setActiveCategory] = useState("");
 
   /** `?livePreview=1` renders an unsaved draft from the admin settings panel. */
   const livePreview = useMemo(
@@ -226,10 +216,7 @@ export default function LandingPage() {
   const salonSlug = resolvePublicSlug(settings);
   const currency = settings.currency || "ج.م";
   const content = useMemo(() => buildLandingSiteContent(settings), [settings]);
-  // Owner's motion switch AND-ed with the visitor's OS preference — see
-  // `useMotionEnabled`. Gates the scroll-reveal observer, not individual
-  // components, so there is a single place that decides.
-  const motionEnabled = useMotionEnabled(content.motionEnabled);
+
 
   /*
     No stock photograph.
@@ -246,10 +233,7 @@ export default function LandingPage() {
   /* The social card still needs an absolute image, so it falls back to the
      site's own OG asset rather than to a remote photo. */
   const seoImage = heroImage || absoluteUrl("/og-image.png");
-  const heroImageAlt =
-    settings.landingHeroImageAlt ||
-    settings.landing_hero_image_alt ||
-    t("landing.heroImageAlt", { salon: salonName });
+
 
   const bookingPath = buildPublicBookingPath(settings);
   const salonPath = buildPublicSalonPath(settings);
@@ -401,9 +385,9 @@ export default function LandingPage() {
           price: Number(service.price || 0),
           featured: Boolean(service.is_featured),
           /*
-            Carried through so `ServicesList` can filter without a second lookup.
-            The category's own name is resolved lazily in that component from the
-            list it was given, so a category the owner renamed still labels
+            Carried through so the services section can filter without a
+            second lookup. The category's own name is resolved from the
+            category list, so a category the owner renamed still labels
             correctly instead of showing a stale id.
           */
           categoryId: service.category_id ?? service.categoryId ?? null,
@@ -606,19 +590,7 @@ export default function LandingPage() {
     label: link.label,
   }));
 
-  /** Salon photos for the footer strip. */
-  const portfolioPhotos = useMemo(
-    () =>
-      (Array.isArray(settings.landing_portfolio)
-        ? settings.landing_portfolio
-        : [])
-        .map((entry: any) =>
-          resolveAssetUrl(typeof entry === "string" ? entry : entry?.url),
-        )
-        .filter((url: string | null): url is string => Boolean(url))
-        .slice(0, 6),
-    [settings],
-  );
+
 
   /** Social rows for the footer, with only the links the salon actually set. */
   const socialLinks = [
@@ -630,400 +602,792 @@ export default function LandingPage() {
     .filter((item) => Boolean(settings[item.key]))
     .map((item) => ({ ...item, href: String(settings[item.key]) }));
 
-  if (loading) return <ServiceRowSkeleton rows={6} />;
+
+  if (loading)
+    return (
+      <div className="sk">
+        <ServiceRowSkeleton rows={6} />
+      </div>
+    );
 
   const logoImage = resolveAssetUrl(settings.logoUrl || settings.logo_url);
+  const coverImageUrl = settings.landingCoverImageUrl || settings.landing_cover_image_url;
+  const heroServices = serviceItems.slice(0, 12);
+  const activeQuickService =
+    heroServices.find((service) => String(service.id) === quickService) ?? heroServices[0];
+  const suggestedSlots = buildSuggestedSlots(workingHours, isOpenNow);
+  const activeQuickSlot = quickSlot || suggestedSlots[0] || "";
+  const aboutTitle = settings.landingAboutTitle || settings.landing_about_title || "";
+  const aboutContent = settings.landingAboutContent || settings.landing_about_content || "";
+  const aboutImage = resolveAssetUrl(
+    content.copy.landingAboutImageUrl ||
+      settings.landing_about_image_url ||
+      settings.landingAboutImageUrl,
+  );
+  const aboutYears =
+    content.copy.landingAboutYearsExperience ||
+    settings.landing_about_years_experience ||
+    "";
+  const visibleServices = serviceItems.filter(
+    (service) => !activeCategory || String(service.categoryId) === activeCategory,
+  );
+
+  const goBook = (extra: Record<string, string> = {}) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(extra)) {
+      if (value) params.set(key, value);
+    }
+    const query = params.toString();
+    navigate(query ? `${bookingPath}?${query}` : bookingPath);
+  };
+
+  const monogram = (name: string | undefined) => (name || "✂").trim().charAt(0);
+
+  // Owner hero highlight — every field optional, so an unfilled field omits
+  // its line rather than rendering an empty shell.
+  const heroHighlightBadge = content.copy.landingHeroHighlightBadge?.trim();
+  const heroHighlightTitle = content.copy.landingHeroHighlightTitle?.trim();
+  const heroHighlightSubtitle = content.copy.landingHeroHighlightSubtitle?.trim();
+  const hasHighlight = Boolean(heroHighlightTitle || heroHighlightSubtitle || heroHighlightBadge);
 
   return (
-    <div className="grain relative min-h-screen overflow-x-hidden pb-20">
-      <ScrollProgress />
-      {/* Mounted only when motion is on; the component returns null otherwise,
-          and unmounting removes the `js-reveal-ready` class that gates the
-          hidden state, so the page is static rather than stuck invisible. */}
-      {motionEnabled ? <ScrollReveal /> : null}
-
-      {/* ── Header ───────────────────────────────────────────────────── */}
-      {/*
-        The announcement strip above the header.
-
-        It answers the question every first-time visitor has — are you open, and
-        can I get a slot today — before they scroll, and it is derived from the
-        salon's own `workingHours` rather than typed in. Nothing is rendered
-        when there are no hours on file: a strip that says nothing is a strip
-        that costs a line of vertical space for nothing.
-      */}
-      {hoursSummary ? (
-        <div
-          className="mk-topbar"
-          role="status"
-          // Announced once on load rather than on every change: the same text
-          // appears in the hero pill, and a screen reader meeting both is
-          // hearing it twice.
-          aria-live="off"
-        >
-          {hoursSummary}
-        </div>
-      ) : null}
-
-      <header className="mk-site-header sticky top-0 z-50" data-scrolled={scrolled}>
-        <div className="mk-shell flex items-center gap-8 py-4">
-          <a
-            href="#home"
-            onClick={() => setMenuOpen(false)}
-            className="flex min-w-0 items-center gap-3"
-          >
-            <span
-              className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-[length:var(--r-md)] font-black"
-              style={{
-                background: `linear-gradient(135deg, ${theme.accent}, ${theme.accent2})`,
-                color: theme.onAccent,
-              }}
-            >
-              {logoImage ? (
-                <img src={logoImage} alt={salonName} className="h-full w-full object-cover" />
-              ) : (
-                <Scissors size={18} aria-hidden="true" />
-              )}
+    <div className="sk sk-has-mcta">
+      <header className={`sk-head${scrolled ? " is-scrolled" : ""}`}>
+        <div className="sk-shell sk-head-inner">
+          <a href="#home" className="sk-brand" onClick={() => setMenuOpen(false)}>
+            <span className="sk-logo" aria-hidden="true">
+              {logoImage ? <img src={logoImage} alt="" /> : "SP"}
             </span>
-            <span className="min-w-0">
-              <span className="block truncate text-[length:var(--step-0)] font-black">
-                {salonName}
-              </span>
-              <span
-                className="block text-[length:var(--step--2)] font-semibold text-ink-faint"
-                style={{ letterSpacing: "var(--tracking-eyebrow)" }}
-              >
-                {t("landing.professionalSalon")}
-              </span>
+            <span>
+              <span className="sk-brand-name">{salonName}</span>
+              <span className="sk-brand-sub">{content.copy.landingPublicHeaderBadge || "SALON PRO · CAIRO"}</span>
             </span>
           </a>
-
-          {/*
-            `landingPublicHeaderBadge`. It had a labelled input in
-            `WebsiteSettingsPanel` and was read into the content builder, but
-            nothing rendered it: the value reached the page and was dropped.
-            Rendered only when the owner actually filled it in.
-          */}
-          {content.copy.landingPublicHeaderBadge ? (
-            <span className="chip chip--accent hidden lg:inline-flex">
-              {content.copy.landingPublicHeaderBadge}
-            </span>
-          ) : null}
-
-          <nav className="ms-auto hidden items-center gap-1 lg:flex">
+          <nav className="sk-nav" aria-label={t("nav.skipLabel")}>
             {navLinks.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="rounded-[length:var(--r-sm)] px-3 py-2 text-[length:var(--step--1)] font-semibold text-ink-soft transition-colors duration-200 hover:bg-accent-wash hover:text-accent"
-              >
+              <a key={link.href} href={link.href}>
                 {link.label}
               </a>
             ))}
           </nav>
-
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="hidden items-center gap-1 md:flex">
-              <ThemeToggle />
-              <LanguageSwitcher />
-              <CurrencySwitcher />
-              <MemberPortal salonName={salonName} coverImageUrl={settings.landingCoverImageUrl || settings.landing_cover_image_url} />
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate(bookingPath)}
-              className="mk-btn mk-btn-primary mk-btn-sm hidden sm:inline-flex"
-              style={{ backgroundColor: theme.accent, color: theme.onAccent }}
-            >
-              {t("nav.bookNow")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMenuOpen((open) => !open)}
-              aria-expanded={menuOpen}
-              aria-label={menuOpen ? t("nav.closeMenu") : t("nav.openMenu")}
-              className="grid size-10 place-items-center rounded-[length:var(--r-sm)] border border-line text-ink lg:hidden"
-            >
-              {menuOpen ? (
-                <X size={20} aria-hidden="true" />
-              ) : (
-                <Menu size={20} aria-hidden="true" />
-              )}
-            </button>
+          <div className="sk-head-tools">
+            <ThemeToggle />
+            <LanguageSwitcher />
+            <CurrencySwitcher />
+            <MemberPortal salonName={salonName} coverImageUrl={coverImageUrl} />
           </div>
+          <button type="button" className="sk-btn sk-btn-primary sk-btn-sm" onClick={() => goBook()}>
+            {t("nav.bookNow")}
+          </button>
+          <button
+            type="button"
+            className="sk-btn sk-btn-line sk-btn-sm sk-menu-btn"
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? t("nav.closeMenu") : t("nav.openMenu")}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+          </button>
         </div>
-
         {menuOpen ? (
-          <div className="relative z-10 border-t border-line lg:hidden">
-            <div className="shell flex flex-col gap-1 py-4">
+          <div className="sk-mobile-menu">
+            <div className="sk-shell" style={{ paddingBlock: "0.8rem", display: "grid", gap: "0.2rem" }}>
               {navLinks.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
                   onClick={() => setMenuOpen(false)}
-                  className="rounded-[length:var(--r-sm)] px-3 py-3 text-[length:var(--step-0)] font-medium"
+                  style={{ padding: "0.6rem 0.4rem", borderBottom: "1px solid var(--sk-line)" }}
                 >
                   {link.label}
                 </a>
               ))}
-              <div className="mt-2 flex items-center gap-1 border-t border-line pt-4 md:hidden">
+              <div style={{ display: "flex", gap: "0.4rem", alignItems: "center", paddingTop: "0.8rem" }}>
                 <ThemeToggle />
                 <LanguageSwitcher />
                 <CurrencySwitcher />
-                <MemberPortal salonName={salonName} coverImageUrl={settings.landingCoverImageUrl || settings.landing_cover_image_url} />
+                <MemberPortal salonName={salonName} coverImageUrl={coverImageUrl} />
               </div>
-              <Button onClick={() => navigate(bookingPath)} className="mt-3">
-                {t("landing.bookYourAppointment")}
-              </Button>
             </div>
           </div>
         ) : null}
       </header>
 
-      <main id="main-content" className="relative z-10" tabIndex={-1}>
-        {/* ── Hero ───────────────────────────────────────────────────── */}
-        <div>
-          <Hero
-            theme={theme}
-            t={t}
-            heroImage={heroImage}
-            heroImageAlt={heroImageAlt}
-            salonName={salonName}
-            heroVideo={content.heroVideo}
-            badge={
-              content.copy.landingHeroBadge || t("landing.professionalSalon")
-            }
-            headline={
-              content.copy.landingHeroTitle ||
-              t("landing.heroFallbackTitle", { salon: salonName })
-            }
-            subhead={
-              content.copy.landingHeroSubtitle ||
-              t("landing.heroFallbackSubtitle")
-            }
-            ctaLabel={t("landing.bookAppointment")}
-            secondaryCtaLabel={t("landing.browseServices")}
-            onBook={() => navigate(bookingPath)}
-            onJumpToServices={() =>
-              document.getElementById("services")?.scrollIntoView({ behavior: "smooth" })
-            }
-            isOpenNow={isOpenNow}
-            location={address}
-            phone={phone}
-            highlight={
-              content.copy.landingHeroHighlightTitle
-                ? {
-                    badge: content.copy.landingHeroHighlightBadge,
-                    title: content.copy.landingHeroHighlightTitle,
-                    subtitle: content.copy.landingHeroHighlightSubtitle,
-                  }
-                : undefined
-            }
-            trustStats={content.stats}
-            motionEnabled={content.motionEnabled}
-            booking={
-              serviceItems.length > 0
-                ? {
-                    services: serviceItems.slice(0, 12).map((service) => ({
-                      id: String(service.id ?? service.name),
-                      name: service.name,
-                      price: service.price,
-                      duration: service.duration,
-                    })),
-                    barbers: showStaff
-                      ? teamMembers.map((member) => ({
-                          id: String(member.id ?? member.name),
-                          name: member.name,
-                        }))
-                      : [],
-                    /*
-                      Slots are generated from the salon's own working hours, not
-                      fetched: `GET /public/availability` is a per-barber, per-day
-                      query and firing it from the hero would put a blocking call
-                      in front of the LCP. These are *suggestions* — the real
-                      check happens in the booking flow, which is why the confirm
-                      button hands the visitor there instead of claiming a slot.
-                    */
-                    slots: buildSuggestedSlots(workingHours, isOpenNow),
-                    currency,
-                  }
-                : undefined
-            }
-            onInlineConfirm={(choice) => {
-              const params = new URLSearchParams({
-                service: choice.serviceId,
-                slot: choice.slot,
-              });
-              if (choice.barberId) params.set("barber", choice.barberId);
-              navigate(`${buildPublicBookingPath(settings)}?${params.toString()}`);
-            }}
-          />
-        </div>
+      <main id="main-content" tabIndex={-1}>
+        <section className="sk-hero" id="home">
+          <div className="sk-shell sk-hero-grid">
+            <div>
+              <span className={`sk-eyebrow${isOpenNow ? " is-ok" : ""}`}>
+                <span className="dot" />
+                {hoursSummary || (isOpenNow ? t("landing.openNow") : t("landing.closedNow"))}
+              </span>
+              {content.copy.landingHeroBadge ? (
+                <span className="sk-eyebrow" style={{ marginInlineStart: "0.5rem" }}>
+                  {content.copy.landingHeroBadge}
+                </span>
+              ) : null}
+              <h1 className="sk-display">
+                {content.copy.landingHeroTitle ||
+                  t("landing.heroFallbackTitle", { salon: salonName })}
+              </h1>
+              <p className="sk-lead">
+                {content.copy.landingHeroSubtitle || t("landing.heroFallbackSubtitle")}
+              </p>
+              <div className="sk-hero-actions">
+                <button type="button" className="sk-btn sk-btn-primary sk-btn-lg" onClick={() => goBook()}>
+                  {t("landing.bookAppointment")}
+                </button>
+                <a className="sk-btn sk-btn-line sk-btn-lg" href="#services">
+                  {t("landing.browseServices")}
+                </a>
+              </div>
+              <div className="sk-trust">
+                <div className="sk-trust-item">
+                  <span className="ic" aria-hidden="true">✂</span>
+                  <span>
+                    <b>{serviceItems.length}</b>
+                    {t("landing.statServices")}
+                  </span>
+                </div>
+                <div className="sk-trust-item">
+                  <span className="ic" aria-hidden="true">◷</span>
+                  <span>
+                    <b>{workingHours.filter((day) => day.isOpen).length}</b>
+                    {t("landing.statHours")}
+                  </span>
+                </div>
+                {teamMembers.length > 0 ? (
+                  <div className="sk-trust-item">
+                    <span className="ic" aria-hidden="true">☺</span>
+                    <span>
+                      <b>{teamMembers.length}</b>
+                      {t("landing.statBarbers")}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+              {hasHighlight ? (
+                <div className="sk-card" style={{ marginTop: "1.2rem", padding: "1rem 1.2rem" }}>
+                  {heroHighlightBadge ? (
+                    <span className="sk-eyebrow">{heroHighlightBadge}</span>
+                  ) : null}
+                  {heroHighlightTitle ? (
+                    <h2 style={{ margin: "0.4rem 0 0", fontSize: "1.15rem", fontWeight: 800 }}>
+                      {heroHighlightTitle}
+                    </h2>
+                  ) : null}
+                  {heroHighlightSubtitle ? (
+                    <p className="sk-muted" style={{ margin: "0.3rem 0 0", fontSize: "0.85rem" }}>
+                      {heroHighlightSubtitle}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+              {content.trustBadges.length > 0 ? (
+                <ul className="sk-badges" aria-label={t("landing.trustBadges")}>
+                  {content.trustBadges.map((badge, index) => (
+                    <li key={`${badge.label}-${index}`}>{badge.label}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
 
-        {/* ── Services ───────────────────────────────────────────────── */}
-        <ServicesList
-          theme={theme}
-          t={t}
-          eyebrow={content.copy.landingServicesEyebrow}
-          title={content.copy.landingServicesTitle || t("landing.servicesTitle")}
-          subtitle={
-            content.copy.landingServicesSubtitle || t("landing.servicesSubtitle")
-          }
-          services={serviceItems}
-          currency={currency}
-          onBook={() => navigate(bookingPath)}
-          salonSlug={salonSlug}
-          categories={serviceCategories}
-        />
+            <aside
+              className="sk-bookcard"
+              aria-label={content.copy.landingBookingTitle || t("landing.inlineBookingTitle")}
+            >
+              {content.copy.landingBookingEyebrow ? (
+                <span className="sk-eyebrow">{content.copy.landingBookingEyebrow}</span>
+              ) : null}
+              <h2>{content.copy.landingBookingTitle || t("sk.bookInSeconds")}</h2>
+              <p className="sub">
+                {content.copy.landingBookingSubtitle ||
+                  t("sk.availableToday", { count: serviceItems.length })}
+              </p>
+              {heroServices.length > 0 ? (
+                <>
+                  <div className="sk-field">
+                    <label htmlFor="quick-service">{t("landing.inlineBookingService")}</label>
+                    <select
+                      id="quick-service"
+                      value={activeQuickService ? String(activeQuickService.id) : ""}
+                      onChange={(event) => setQuickService(event.target.value)}
+                    >
+                      {heroServices.map((service) => (
+                        <option key={service.id} value={String(service.id)}>
+                          {service.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sk-field">
+                    <label htmlFor="quick-barber">{t("landing.inlineBookingBarber")}</label>
+                    <select
+                      id="quick-barber"
+                      value={quickBarber}
+                      onChange={(event) => setQuickBarber(event.target.value)}
+                    >
+                      <option value="">{t("landing.inlineBookingAnyBarber")}</option>
+                      {teamMembers.map((member) => (
+                        <option key={member.id} value={String(member.id)}>
+                          {member.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {suggestedSlots.length > 0 ? (
+                    <div className="sk-field">
+                      <label>{t("landing.inlineBookingSlot")}</label>
+                      <div className="sk-slots">
+                        {suggestedSlots.map((slot) => (
+                          <button
+                            key={slot}
+                            type="button"
+                            className="sk-slot"
+                            aria-pressed={activeQuickSlot === slot}
+                            onClick={() => setQuickSlot(slot)}
+                          >
+                            {slot}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="sk-btn sk-btn-primary sk-btn-block"
+                    onClick={() =>
+                      goBook({
+                        service: activeQuickService ? String(activeQuickService.id) : "",
+                        barber: quickBarber,
+                        slot: activeQuickSlot,
+                      })
+                    }
+                  >
+                    {t("landing.inlineBookingConfirm")}
+                  </button>
+                </>
+              ) : (
+                <p className="sk-muted" style={{ fontSize: "0.85rem" }}>
+                  {t("landing.noServices")}
+                </p>
+              )}
+              <p className="hint">{t("sk.noCardNeeded")}</p>
+            </aside>
+          </div>
+        </section>
 
-        <AboutSection
-          t={t}
-          eyebrow={content.copy.landingAboutEyebrow}
-          title={settings.landingAboutTitle || settings.landing_about_title}
-          content={settings.landingAboutContent || settings.landing_about_content}
-          image={resolveAssetUrl(
-            content.copy.landingAboutImageUrl ||
-              settings.landing_about_image_url ||
-              settings.landingAboutImageUrl,
-          )}
-          imageAlt={
-            content.copy.landingAboutImageAlt ||
-            settings.landing_about_image_alt ||
-            ""
-          }
-          yearsExperience={
-            content.copy.landingAboutYearsExperience ||
-            settings.landing_about_years_experience ||
-            ""
-          }
-          ownerMotionEnabled={content.motionEnabled}
-        />
+        <section className="sk-sec" id="services">
+          <div className="sk-shell">
+            <div className="sk-sec-head">
+              <div>
+                <span className="sk-eyebrow">{content.copy.landingServicesEyebrow || t("nav.services")}</span>
+                <h2 className="sk-display">
+                  {content.copy.landingServicesTitle || t("landing.servicesTitle")}
+                </h2>
+              </div>
+              <p className="side">
+                {content.copy.landingServicesSubtitle || t("landing.servicesSubtitle")}
+              </p>
+            </div>
+            {serviceCategories.length > 0 ? (
+              <div className="sk-filters" role="group" aria-label={t("landing.filtersTitle")}>
+                <button
+                  type="button"
+                  className="sk-chip"
+                  aria-pressed={!activeCategory}
+                  onClick={() => setActiveCategory("")}
+                >
+                  {t("landing.filtersAll")}
+                </button>
+                {serviceCategories.map((category) => (
+                  <button
+                    key={category.id}
+                    type="button"
+                    className="sk-chip"
+                    aria-pressed={activeCategory === category.id}
+                    onClick={() =>
+                      setActiveCategory(activeCategory === category.id ? "" : category.id)
+                    }
+                  >
+                    {category.name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div className="sk-svc-grid">
+              {visibleServices.map((service) => (
+                <article key={service.id} className="sk-svc">
+                  <span className="sk-svc-media" aria-hidden="true">
+                    {service.image ? (
+                      <img src={service.image} alt="" loading="lazy" />
+                    ) : (
+                      monogram(service.name)
+                    )}
+                  </span>
+                  <div className="sk-svc-body">
+                    <h3>{service.name}</h3>
+                    <p>
+                      {service.description ||
+                        (service.duration
+                          ? `${service.duration}`
+                          : t("landing.serviceFallbackName"))}
+                    </p>
+                  </div>
+                  <div className="sk-svc-end">
+                    <span className="sk-price">
+                      {service.price} <small>{currency}</small>
+                    </span>
+                    <button
+                      type="button"
+                      className="sk-link-mini"
+                      onClick={() => goBook({ service: String(service.id) })}
+                    >
+                      {t("landing.bookService")}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {visibleServices.length === 0 ? (
+              <p className="sk-muted">{t("landing.noMatches")}</p>
+            ) : null}
+          </div>
+        </section>
 
-        {/* ── Offers ─────────────────────────────────────────────────── */}
+        {(aboutTitle || aboutContent || content.stats.length > 0) ? (
+          <section className="sk-sec">
+            <div className="sk-shell">
+              <div
+                className="sk-bento"
+                style={content.stats.length === 0 ? { gridTemplateColumns: "1fr" } : undefined}
+              >
+                <div className="sk-card sk-card-dark">
+                  <h3>{aboutTitle || t("landing.professionalSalon")}</h3>
+                  {aboutContent ? <p className="whitespace-pre-line">{aboutContent}</p> : null}
+                  {aboutYears ? (
+                    <p style={{ marginTop: "0.7rem", fontWeight: 700 }}>
+                      {aboutYears} {t("landing.yearsExperience")}
+                    </p>
+                  ) : null}
+                  {teamMembers.length > 0 ? (
+                    <div className="sk-avatars">
+                      {teamMembers.map((member) => (
+                        <span key={member.id} className="sk-av" title={member.name}>
+                          {member.image ? <img src={member.image} alt={member.name} /> : monogram(member.name)}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  {aboutImage ? (
+                    <img
+                      src={aboutImage}
+                      alt={content.copy.landingAboutImageAlt || aboutTitle}
+                      loading="lazy"
+                      style={{ marginTop: "1rem", borderRadius: "12px", maxHeight: "220px", objectFit: "cover", width: "100%" }}
+                    />
+                  ) : null}
+                </div>
+                {content.stats.slice(0, 2).map((stat, index) => (
+                  <div key={`${stat.label}-${index}`} className="sk-card">
+                    <div className="sk-big">{stat.value}</div>
+                    <div className="sk-lbl">{stat.label}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {content.features.length > 0 ? (
+          <section className="sk-sec">
+            <div className="sk-shell">
+              <div className="sk-sec-head">
+                <div>
+                  <span className="sk-eyebrow">
+                    {content.copy.landingFeaturesEyebrow || t("landing.featuresEyebrow")}
+                  </span>
+                  <h2 className="sk-display">{t("landing.featuresTitle")}</h2>
+                </div>
+              </div>
+              <ol
+                className="sk-bento"
+                style={{ listStyle: "none", margin: 0, padding: 0 }}
+              >
+                {content.features.map((feature, index) => (
+                  <li key={`${feature.title}-${index}`} className="sk-card">
+                    <h3 style={{ marginTop: 0 }}>{feature.title}</h3>
+                    {feature.description ? <p className="sk-muted">{feature.description}</p> : null}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+        ) : null}
+
         {offerItems.length ? (
-          <OffersSection
-            theme={theme}
-            offers={offerItems}
-            title={content.copy.landingOffersTitle || t("landing.offersTitle")}
-            subtitle={
-              content.copy.landingOffersSubtitle || t("landing.offersSubtitle")
-            }
-            onBook={() => navigate(bookingPath)}
-            salonSlug={salonSlug}
-            t={t}
-          />
+          <section className="sk-sec" id="offers">
+            <div className="sk-shell">
+              <div className="sk-sec-head">
+                <div>
+                  <span className="sk-eyebrow">{t("landing.monthlyOffer")}</span>
+                  <h2 className="sk-display">
+                    {content.copy.landingOffersTitle || t("landing.offersTitle")}
+                  </h2>
+                </div>
+                <p className="side">
+                  {content.copy.landingOffersSubtitle || t("landing.offersSubtitle")}
+                </p>
+              </div>
+              <div className="sk-offer-grid">
+                {offerItems.map((offer) => (
+                  <article key={offer.id} className="sk-offer">
+                    <div className="sk-offer-media" aria-hidden="true">
+                      {offer.image ? <img src={offer.image} alt="" loading="lazy" /> : "★"}
+                    </div>
+                    <div className="sk-offer-body">
+                      <h3>{offer.name}</h3>
+                      {offer.description ? <p>{offer.description}</p> : null}
+                      <div className="sk-offer-price">
+                        <b>
+                          {offer.price} {offer.currency}
+                        </b>
+                        {offer.originalPrice ? <s>{offer.originalPrice}</s> : null}
+                        {offer.discountPercent ? (
+                          <span className="sk-eyebrow" style={{ padding: "0.1rem 0.5rem", fontSize: "0.62rem" }}>
+                            {t("landing.discount", { percent: offer.discountPercent })}
+                          </span>
+                        ) : null}
+                      </div>
+                      <button type="button" className="sk-btn sk-btn-soft sk-btn-sm" onClick={() => goBook()}>
+                        {t("landing.bookOffer")}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </section>
         ) : null}
 
-        {/* ── Team ───────────────────────────────────────────────────── */}
-        {showStaff && teamMembers.length ? (
-          <TeamSection
-            theme={theme}
-            members={teamMembers}
-            title={content.copy.landingTeamTitle || t("landing.teamTitle")}
-            subtitle={
-              content.copy.landingTeamSubtitle || t("landing.teamSubtitle")
-            }
-            showBios={showStaffBios}
-salonSlug={salonSlug}
-            t={t}
-            onBook={(member) => {
-              // Pre-select the stylist on the booking page. The id is only a
-              // hint: the booking flow re-reads the catalogue, so a stale id
-              // leaves the visitor on step 1 rather than booking the wrong
-              // person.
-              const params = new URLSearchParams();
-              if (member.id) params.set("barber", String(member.id));
-              const qs = params.toString();
-              navigate(qs ? `${bookingPath}?${qs}` : bookingPath);
-            }}
-            ownerMotionEnabled={content.motionEnabled}
-          />
+        {showStaff && teamMembers.length > 0 ? (
+          <section className="sk-sec" id="team">
+            <div className="sk-shell">
+              <div className="sk-sec-head">
+                <div>
+                  <span className="sk-eyebrow">{content.copy.landingTeamEyebrow || t("landing.teamEyebrow")}</span>
+                  <h2 className="sk-display">
+                    {content.copy.landingTeamTitle || t("landing.teamTitle")}
+                  </h2>
+                </div>
+                <p className="side">
+                  {content.copy.landingTeamSubtitle || t("landing.teamSubtitle")}
+                </p>
+              </div>
+              <div className="sk-bento" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
+                {teamMembers.map((member) => (
+                  <article
+                    key={member.id}
+                    className="sk-card"
+                    style={{ display: "flex", gap: "1rem", alignItems: "center" }}
+                  >
+                    <span className="sk-av" style={{ width: "4rem", height: "4rem", fontSize: "1.2rem" }}>
+                      {member.image ? <img src={member.image} alt={member.name} /> : monogram(member.name)}
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <h3 style={{ margin: 0 }}>{member.name}</h3>
+                      <p>
+                        {showStaffBios && member.bio
+                          ? member.bio
+                          : member.role || t("landing.teamFallbackTitle")}
+                      </p>
+                      <button
+                        type="button"
+                        className="sk-link-mini"
+                        onClick={() => goBook(member.id ? { barber: String(member.id) } : {})}
+                      >
+                        {t("landing.bookWith", { name: member.name })}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </section>
         ) : null}
 
-        {/* ── Owner-configured sections ──────────────────────────────── */}
-        <OwnerSections
-          content={content}
-          theme={theme}
-          contactLinks={{ phone, whatsapp: whatsappUrl ?? undefined, maps: mapsUrl ?? undefined }}
-          address={address}
-          workingHours={workingHours}
-          isOpenNow={isOpenNow}
-          onBook={() => navigate(bookingPath)}
-          t={t}
-          locale={locale}
-          reviews={reviews}
-        />
+        {content.portfolio.length > 0 ? (
+          <section className="sk-sec">
+            <div className="sk-shell">
+              <div className="sk-sec-head">
+                <div>
+                  <span className="sk-eyebrow">{content.copy.landingPortfolioEyebrow || t("landing.galleryEyebrow")}</span>
+                  <h2 className="sk-display">
+                    {content.copy.landingPortfolioTitle || t("landing.galleryTitle")}
+                  </h2>
+                </div>
+              </div>
+              <div className="sk-gallery">
+                {content.portfolio.map((src, index) => (
+                  <figure key={`${src}-${index}`} className="sk-tile" style={{ margin: 0 }}>
+                    <img
+                      src={src}
+                      alt={`${t("landing.galleryTitle")} ${index + 1}`}
+                      loading="lazy"
+                    />
+                  </figure>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
 
-        {/*
-          The FAQ. Placed after the owner's sections and before the contact
-          block so it answers the objections that come up while reading the
-          team and the reviews, and so it sits directly above the two things a
-          visitor decides between: call the salon or book.
-        */}
-        <FaqSection
-          theme={theme}
-          t={t}
-          items={FAQ_KEYS.map(({ q, a }) => ({ q: t(q), a: t(a) }))}
-          title={t("landing.faqTitle")}
-          subtitle={t("landing.faqSubtitle")}
-          eyebrow={t("landing.faqEyebrow")}
-        />
+        {reviews.length > 0 || content.testimonials.length > 0 ? (
+          <section className="sk-sec">
+            <div className="sk-shell">
+              <div className="sk-sec-head">
+                <div>
+                  <span className="sk-eyebrow">
+                    {content.copy.landingTestimonialsEyebrow || t("landing.reviewsEyebrow")}
+                  </span>
+                  <h2 className="sk-display">
+                    {content.copy.landingTestimonialsTitle ||
+                      t("landing.testimonialsFallbackTitle")}
+                  </h2>
+                </div>
+                {content.copy.landingTestimonialsSubtitle ? (
+                  <p className="side">{content.copy.landingTestimonialsSubtitle}</p>
+                ) : null}
+              </div>
+              <div className="sk-review-grid">
+                {reviews.map((review) => (
+                  <figure key={review.id} className="sk-review" style={{ margin: 0 }}>
+                    <span className="sk-stars" aria-hidden="true">
+                      {"★".repeat(Math.max(1, Math.round(review.rating)))}
+                    </span>
+                    <blockquote>{review.comment}</blockquote>
+                    <figcaption>
+                      {review.customer_name_snapshot}
+                      {review.is_verified_visit ? (
+                        <span className="sk-faint" style={{ fontWeight: 400 }}>
+                          {" "}
+                          · {t("sk.verifiedVisit")}
+                        </span>
+                      ) : null}
+                    </figcaption>
+                  </figure>
+                ))}
+                {content.testimonials.map((testimonial, index) => (
+                  <figure key={`testimonial-${index}`} className="sk-review" style={{ margin: 0 }}>
+                    <blockquote>«{testimonial.quote}»</blockquote>
+                    <figcaption>
+                      {testimonial.name}
+                      {testimonial.role ? ` · ${testimonial.role}` : ""}
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </div>
+          </section>
+        ) : null}
 
-        {/* ── Contact ──────────────────────────────── */}
-        {/*
-          The closing band: contact rows on the left, the map link on the
-          right. Hours are not repeated here — `OwnerSections` already draws
-          them together with the open/closed label.
-        */}
-        <ContactSection
-          t={t}
-          eyebrow={content.copy.landingContactEyebrow || t("nav.contact")}
-          title={content.copy.landingContactTitle || salonName}
-          subtitle={content.copy.landingContactSubtitle || undefined}
-          address={address ?? undefined}
-          phone={phone ?? undefined}
-          whatsappUrl={whatsappUrl ?? undefined}
-          mapsUrl={mapsUrl ?? undefined}
-        />
+        <section className="sk-sec" id="contact">
+          <div className="sk-shell">
+            <div className="sk-sec-head">
+              <div>
+                <span className="sk-eyebrow">{content.copy.landingContactEyebrow || t("landing.contactEyebrow")}</span>
+                <h2 className="sk-display">
+                  {content.copy.landingContactTitle || t("landing.contactTitle")}
+                </h2>
+              </div>
+              <p className="side">
+                {content.copy.landingContactSubtitle || t("landing.contactSubtitle")}
+              </p>
+            </div>
+            <div className="sk-visit">
+              <div
+                className="sk-hours"
+                aria-label={content.copy.landingLocationTitle || t("landing.workingHours")}
+              >
+                {content.copy.landingLocationEyebrow ? (
+                  <span className="sk-eyebrow" style={{ marginBottom: "0.6rem" }}>
+                    {content.copy.landingLocationEyebrow}
+                  </span>
+                ) : null}
+                {workingHours.map((day) => (
+                  <div
+                    key={day.dayLabel}
+                    className={`sk-hrow${day.isToday ? " is-today" : ""}`}
+                  >
+                    <span>
+                      {day.dayLabel}
+                      {day.isToday ? ` · ${t("common.today")}` : ""}
+                    </span>
+                    <b>{day.range}</b>
+                  </div>
+                ))}
+                {content.copy.landingLocationDescription ? (
+                  <p className="sk-muted" style={{ fontSize: "0.8rem", marginTop: "0.7rem" }}>
+                    {content.copy.landingLocationDescription}
+                  </p>
+                ) : null}
+                {content.copy.landingLocationStatusText ? (
+                  <p style={{ fontSize: "0.8rem", fontWeight: 600, marginTop: "0.4rem" }}>
+                    {content.copy.landingLocationStatusText}
+                  </p>
+                ) : null}
+              </div>
+              <div className="sk-contact">
+                {content.copy.landingQuickActionsTitle ||
+                content.copy.landingQuickActionsSubtitle ||
+                content.copy.landingQuickActionsEyebrow ? (
+                  <div style={{ marginBottom: "0.9rem" }}>
+                    {content.copy.landingQuickActionsEyebrow ? (
+                      <span className="sk-eyebrow">{content.copy.landingQuickActionsEyebrow}</span>
+                    ) : null}
+                    {content.copy.landingQuickActionsTitle ? (
+                      <h3 style={{ margin: "0.4rem 0 0" }}>{content.copy.landingQuickActionsTitle}</h3>
+                    ) : null}
+                    {content.copy.landingQuickActionsSubtitle ? (
+                      <p className="sk-muted" style={{ fontSize: "0.82rem", marginTop: "0.25rem" }}>
+                        {content.copy.landingQuickActionsSubtitle}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+                {phone ? (
+                  <a className="sk-cline" href={`tel:${phone}`}>
+                    <span className="ic" aria-hidden="true">☎</span>
+                    <span>
+                      <small>{t("landing.contactEyebrow")}</small>
+                      <span dir="ltr">{phone}</span>
+                    </span>
+                  </a>
+                ) : null}
+                {whatsappUrl ? (
+                  <a
+                    className="sk-cline"
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span className="ic" aria-hidden="true">✆</span>
+                    <span>
+                      <small>WhatsApp</small>
+                      <span dir="ltr">{phone || "WhatsApp"}</span>
+                    </span>
+                  </a>
+                ) : null}
+                {address ? (
+                  <a
+                    className="sk-cline"
+                    href={mapsUrl || "#contact"}
+                    {...(mapsUrl ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                  >
+                    <span className="ic" aria-hidden="true">⌖</span>
+                    <span>
+                      <small>{t("landing.visitUs")}</small>
+                      <span>{address}</span>
+                    </span>
+                  </a>
+                ) : null}
+                <div className="sk-cline">
+                  <span className="ic" aria-hidden="true">◷</span>
+                  <span>
+                    <small>{t("landing.statusLabel")}</small>
+                    <span>
+                      {isOpenNow
+                        ? content.copy.landingLocationOpenLabel || t("landing.openNow")
+                        : content.copy.landingLocationClosedLabel || t("landing.closedNow")}
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="sk-sec" id="faq">
+          <div className="sk-shell">
+            <div className="sk-sec-head" style={{ justifyContent: "center", textAlign: "center" }}>
+              <div>
+                <span className="sk-eyebrow">{t("landing.faqEyebrow")}</span>
+                <h2 className="sk-display">{t("landing.faqTitle")}</h2>
+                <p className="side" style={{ margin: "0.5rem auto 0" }}>
+                  {t("landing.faqSubtitle")}
+                </p>
+              </div>
+            </div>
+            <div className="sk-faq">
+              {FAQ_KEYS.map(({ q, a }) => (
+                <details key={q}>
+                  <summary>{t(q)}</summary>
+                  <p>{t(a)}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="sk-sec">
+          <div className="sk-shell">
+            <div className="sk-cta">
+              <div>
+                <h2 className="sk-display">
+                  {content.copy.landingFinalTitle || t("landing.bookYourAppointment")}
+                </h2>
+                {content.copy.landingFinalSubtitle ? (
+                  <p>{content.copy.landingFinalSubtitle}</p>
+                ) : null}
+              </div>
+              <button type="button" className="sk-btn sk-btn-primary sk-btn-lg" onClick={() => goBook()}>
+                {content.copy.landingFinalButtonLabel || t("landing.bookAppointment")}
+              </button>
+            </div>
+          </div>
+        </section>
       </main>
 
-      {/* ── Footer ───────────────────────────────────────────────────── */}
-      <SiteFooter
-        salonName={salonName}
-        salonSlug={salonSlug}
-        logoImage={logoImage}
-        tagline={content.copy.landingFinalSubtitle}
-        phone={phone}
-        whatsappUrl={whatsappUrl ?? undefined}
-        mapsUrl={mapsUrl ?? undefined}
-        address={address}
-        socialLinks={socialLinks}
-        navLinks={footerNavLinks}
-        bookingPath={bookingPath}
-        photos={portfolioPhotos}
-        hasPortfolio={portfolioPhotos.length > 0}
-        t={t}
-      />
+      <footer className="sk-footer">
+        <div className="sk-shell">
+          <div className="sk-foot-grid">
+            <div>
+              <div className="sk-foot-brand">{salonName}</div>
+              <div className="sk-foot-sub">{content.copy.landingPublicHeaderBadge || "SALON PRO · CAIRO"}</div>
+              <p style={{ maxWidth: "32ch", fontSize: "0.8rem", color: "var(--sk-ink-2)", marginTop: "0.9rem" }}>
+                {t("landing.metaDescription")}
+              </p>
+            </div>
+            <div className="sk-foot-col">
+              <h2>{t("nav.home")}</h2>
+              {footerNavLinks.map((link) => (
+                <a key={link.id} href={`#${link.id}`}>
+                  {link.label}
+                </a>
+              ))}
+            </div>
+            <div className="sk-foot-col">
+              <h2>{t("nav.bookNow")}</h2>
+              <a href={bookingPath} onClick={(event) => { event.preventDefault(); goBook(); }}>
+                {t("landing.bookYourAppointment")}
+              </a>
+              {phone ? <a href={`tel:${phone}`} dir="ltr">{phone}</a> : null}
+              {socialLinks.map((social) => (
+                <a key={social.key} href={social.href} target="_blank" rel="noopener noreferrer">
+                  {social.label}
+                </a>
+              ))}
+            </div>
+          </div>
+          <div className="sk-foot-bottom">
+            <span>© 2026 {salonName} · {t("sk.rights")}</span>
+            <span>{t("landing.professionalSalon")}</span>
+          </div>
+        </div>
+      </footer>
 
-      {/* ── Mobile CTA ───────────────────────────────────────────────── */}
-      {/*
-        The design's `mcta` is a full-width bar pinned to the bottom edge, not a
-        floating pill inset from it. A pill leaves the page's own background
-        visible on both sides and beside the safe-area inset, which reads as a
-        widget dropped on top of the page rather than part of it; and an inset
-        pill sits *above* the home indicator's inset on iOS, so the tap target
-        is partly under the gesture area.
-
-        `padding-bottom: env(safe-area-inset-bottom)` is in the stylesheet for
-        that reason, and `footer { padding-bottom }` is raised to clear the bar.
-      */}
-      <div className="mk-mcta lg:hidden print-hide">
-        <button
-          type="button"
-          onClick={() => navigate(bookingPath)}
-          className="mk-btn mk-btn-primary mk-btn-lg w-full"
-          style={{ backgroundColor: theme.accent, color: theme.onAccent }}
-        >
+      <div className="sk-mcta print-hide">
+        <button type="button" className="sk-btn sk-btn-primary sk-btn-block" onClick={() => goBook()}>
           <CalendarCheck2 size={17} aria-hidden="true" />
           {t("landing.bookYourAppointment")}
         </button>

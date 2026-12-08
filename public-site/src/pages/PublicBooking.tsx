@@ -34,8 +34,6 @@ import { useSEO } from "../hooks/useSEO";
 import { trackEvent } from "../components/landing/Analytics";
 import { BRAND } from "../lib/site";
 
-import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
 import BookingConfirmation, {
   type ConfirmationDetails,
 } from "../components/booking/BookingConfirmation";
@@ -533,18 +531,21 @@ export default function PublicBooking() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
-        <div className="flex flex-col items-center gap-5 text-center">
-          <div className="grid h-16 w-16 place-items-center rounded-[length:var(--r-lg)] border border-line bg-panel text-accent">
-            <Scissors size={28} aria-hidden="true" />
+      <div className="sk">
+        <div className="sk-shell" style={{ paddingBlock: "5rem" }} aria-busy="true" aria-live="polite">
+          <p className="sk-sr-only">{t("booking.loading")}</p>
+          <div className="sk-progress">
+            {STEPS.map((item) => (
+              <div key={item.id} className="sk-pstep">
+                <b>{item.id}</b> {t(item.key)}
+              </div>
+            ))}
           </div>
-          <p
-            role="status"
-            className="text-[length:var(--step--1)] font-medium uppercase text-ink-faint"
-            style={{ letterSpacing: "var(--tracking-eyebrow)" }}
-          >
-            {t("booking.loading")}
-          </p>
+          <div className="sk-svc-grid">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div key={index} className="sk-svc" style={{ minHeight: "5rem", opacity: 0.5 }} />
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -556,501 +557,478 @@ export default function PublicBooking() {
   );
 
   return (
-    <div className="grain relative min-h-screen">
-      <header className="topbar">
-        <div className="shell relative z-10 flex items-center justify-between gap-4 py-3.5">
+    <div className="sk">
+      <header className="sk-bhead">
+        <div className="sk-shell sk-bhead-inner">
           <button
             type="button"
             onClick={() => navigate(homePath)}
-            className="flex min-w-0 items-center gap-3 text-start"
+            className="sk-brand"
+            style={{ border: 0, background: "transparent", padding: 0 }}
           >
-            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-[length:var(--r-sm)] border border-line bg-panel text-accent">
+            <span className="sk-logo">
               {logoImage ? (
-                <img src={logoImage} alt={salonName} className="h-full w-full object-cover" />
+                <img src={logoImage} alt={salonName} />
               ) : (
                 <Scissors size={20} aria-hidden="true" />
               )}
             </span>
-            <span className="min-w-0">
-              <span className="block truncate text-[length:var(--step-0)] font-bold">
-                {salonName}
-              </span>
-              <span
-                className="block text-[length:var(--step--2)] font-medium uppercase text-ink-faint"
-                style={{ letterSpacing: "var(--tracking-eyebrow)" }}
-              >
-                {t("booking.secure")}
-              </span>
+            <span>
+              <span className="sk-brand-name">{salonName}</span>
+              <span className="sk-brand-sub">{t("booking.secure")}</span>
             </span>
           </button>
-
-          <Button size="sm" onClick={() => navigate(homePath)} variant="outline">
+          <button
+            type="button"
+            className="sk-btn sk-btn-line sk-btn-sm"
+            onClick={() => navigate(homePath)}
+          >
             <ArrowLeft size={15} aria-hidden="true" className="rtl-flip" />
             {t("nav.home")}
-          </Button>
+          </button>
         </div>
       </header>
 
-      <main id="main-content" className="relative z-10 shell pb-24 pt-12" tabIndex={-1}>
-        {step === CONFIRMED && receipt ? (
-          <BookingConfirmation
-            details={receipt}
-            t={t}
-            locale={locale}
-            onDone={() => navigate(homePath)}
-            doneLabel={t("booking.backHomeCta")}
-          />
-        ) : step === CONFIRMED ? (
-          <div className="mx-auto max-w-xl py-10 text-center">
-            <div className="mx-auto grid h-24 w-24 place-items-center rounded-full border border-accent-line bg-accent-wash text-accent">
-              <CheckCircle2 size={44} strokeWidth={1.5} aria-hidden="true" />
-            </div>
-            <h1 className="mt-8 text-[length:var(--step-4)] font-bold leading-tight text-balance">
-              {t("booking.success")}
-            </h1>
-            <p className="mx-auto mt-4 text-[length:var(--step-0)] leading-relaxed text-ink-soft">
-              {t("booking.successBody", { salon: salonName })}
-            </p>
-            <Button onClick={() => navigate(homePath)} className="mt-10 w-full sm:w-auto">
-              <CalendarDays size={17} aria-hidden="true" />
-              {t("booking.backHomeCta")}
-            </Button>
-          </div>
-        ) : (
-          <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
-            {/* ── The form ─────────────────────────────────────────── */}
-            <div className="lg:col-span-7 xl:col-span-8">
-              <header className="mb-8">
-                <p
-                  className="text-[length:var(--step--2)] font-semibold uppercase text-accent"
-                  style={{ letterSpacing: "var(--tracking-eyebrow)" }}
-                >
-                  {t("booking.stepOf", { current: Math.min(step, 4), total: 4 })}
-                </p>
-                <h1 className="mt-2 text-[length:var(--step-4)] font-bold leading-tight text-balance">
-                  {t(currentStep.key)}
-                </h1>
-                <p className="mt-2 text-[length:var(--step-0)] text-ink-soft">
-                  {t(currentStep.hintKey)}
-                </p>
-              </header>
-
-              {/* Progress: a hairline rail with four notches, rather than the
-                  previous glowing gold bar. The notch for a completed step
-                  fills; the current one is ringed. */}
-              <ol className="mb-10 flex items-center gap-2" aria-hidden="true">
-                {STEPS.map((item) => (
-                  <li key={item.id} className="flex-1">
-                    <span
-                      className={`block h-1 rounded-full transition-colors duration-300 ${
-                        step >= item.id ? "bg-accent" : "bg-[color:var(--c-border)]"
-                      }`}
-                    />
-                  </li>
-                ))}
-              </ol>
-
-              {/* ── Step 1: services ─────────────────────────────── */}
-              {step === 1 ? (
-                <section aria-labelledby="step-services">
-                  <div className="mb-6 flex gap-2 overflow-x-auto pb-1 scrollbar-hidden">
-                    <CategoryChip
-                      active={category === "all"}
-                      onClick={() => setCategory("all")}
-                    >
-                      {t("booking.allCategories")}
-                    </CategoryChip>
-                    {(catalog.categories ?? []).map((item: any) => (
-                      <CategoryChip
-                        key={item.id}
-                        active={category === item.id}
-                        onClick={() => setCategory(item.id)}
-                      >
-                        {item.name_ar || item.name}
-                      </CategoryChip>
-                    ))}
-                  </div>
-
-                  {visibleCategories.length ? (
-                    <div className="space-y-9">
-                      {visibleCategories.map((group: any) => {
-                        const groupServices = (catalog.services ?? []).filter(
-                          (service: any) => service.category_id === group.id,
-                        );
-                        if (!groupServices.length) return null;
-
-                        return (
-                          <div key={group.id}>
-                            <h2
-                              id="step-services"
-                              className="mb-3 text-[length:var(--step--1)] font-semibold uppercase text-ink-faint"
-                              style={{ letterSpacing: "var(--tracking-eyebrow)" }}
-                            >
-                              {group.name_ar || group.name}
-                            </h2>
-                            <ul className="rule-grid border-t border-line">
-                              {groupServices.map((service: any) => {
-                                const selected = form.services.some(
-                                  (item) => item.service_id === service.id,
-                                );
-                                return (
-                                  <li key={service.id}>
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleService(service.id)}
-                                      aria-pressed={selected}
-                                      className={`flex w-full items-center justify-between gap-4 border-b border-line px-1 py-4 text-start transition-colors duration-200 ${
-                                        selected
-                                          ? "bg-accent-wash"
-                                          : "hover:bg-[color:var(--c-inset)]"
-                                      }`}
-                                    >
-                                      <span className="flex min-w-0 items-center gap-4">
-                                        <span
-                                          aria-hidden="true"
-                                          className={`grid h-10 w-10 shrink-0 place-items-center rounded-[length:var(--r-sm)] border transition-colors duration-200 ${
-                                            selected
-                                              ? "border-accent bg-accent text-on-accent"
-                                              : "border-line bg-panel text-ink-faint"
-                                          }`}
-                                        >
-                                          {selected ? (
-                                            <CheckCircle2 size={18} />
-                                          ) : (
-                                            <Scissors size={17} />
-                                          )}
-                                        </span>
-                                        <span className="min-w-0">
-                                          <span className="block truncate text-[length:var(--step-0)] font-semibold">
-                                            {service.name_ar || service.name}
-                                          </span>
-                                          <span className="mt-0.5 flex items-center gap-1.5 text-[length:var(--step--2)] text-ink-faint">
-                                            <Clock3 size={11} aria-hidden="true" />
-                                            <span className="numeric">
-                                              {service.duration_minutes ?? service.duration}
-                                            </span>
-                                            {t("common.minutes")}
-                                          </span>
-                                        </span>
-                                      </span>
-                                      <span className="numeric shrink-0 text-[length:var(--step-1)] font-bold text-accent">
-                                        {formatPrice(Number(service.price || 0))}
-                                      </span>
-                                    </button>
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="well px-6 py-12 text-center text-[length:var(--step-0)] text-ink-soft">
-                      {t("booking.noServicesInCategory")}
-                    </p>
-                  )}
-                </section>
-              ) : null}
-
-              {/* ── Step 2: barber ──────────────────────────────── */}
-              {step === 2 ? (
-                <section aria-labelledby="step-barber">
-                  <h2 id="step-barber" className="sr-only">
-                    {t("booking.step.barber")}
-                  </h2>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <BarberCard
-                      selected={form.barber_id === null}
-                      onClick={() => onBarberChange(null)}
-                      label={t("booking.anyBarber")}
-                      caption={t("booking.anyBarberCaption")}
-                      fallback={<User size={26} aria-hidden="true" />}
-                    />
-                    {(catalog.barbers ?? []).map((barber: any) => (
-                      <BarberCard
-                        key={barber.id}
-                        selected={form.barber_id === barber.id}
-                        onClick={() => onBarberChange(barber.id)}
-                        label={barber.display_name || t("booking.anyBarber")}
-                        caption={barber.job_title || undefined}
-                        fallback={<User size={26} aria-hidden="true" />}
-                        image={resolveAssetUrl(barber.profile_image_url)}
-                      />
-                    ))}
-                  </div>
-                </section>
-              ) : null}
-
-              {/* ── Step 3: slot ────────────────────────────────── */}
-              {step === 3 ? (
-                <section aria-labelledby="step-slot" className="space-y-8">
-                  <h2 id="step-slot" className="sr-only">
-                    {t("booking.step.schedule")}
-                  </h2>
-
-                  <div className="max-w-xs">
-                    <label
-                      htmlFor="booking-date"
-                      className="mb-2 block text-[length:var(--step--1)] font-semibold"
-                    >
-                      {t("booking.pickDate")}
-                    </label>
-                    <input
-                      id="booking-date"
-                      type="date"
-                      value={form.appointment_date}
-                      min={new Date().toISOString().slice(0, 10)}
-                      max={new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10)}
-                      onChange={(event) => onDateChange(event.target.value)}
-                      className="input h-12 px-4 text-[length:var(--step--1)]"
-                      style={{ colorScheme: theme.isDark ? "dark" : "light" }}
-                    />
-                  </div>
-
-                  {!form.appointment_date ? (
-                    <p className="well px-6 py-16 text-center text-[length:var(--step-0)] text-ink-soft">
-                      {t("booking.pickDateFirst")}
-                    </p>
-                  ) : slotsLoading ? (
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                      {Array.from({ length: 8 }, (_, index) => (
-                        <div key={index} className="skeleton-shimmer h-12 rounded-[length:var(--r-sm)]" />
-                      ))}
-                    </div>
-                  ) : !slots.length ? (
-                    <p className="well border-[color:var(--c-stop)] px-6 py-16 text-center text-[length:var(--step-0)] text-[color:var(--c-stop)]">
-                      {t("booking.noSlots")}
-                    </p>
-                  ) : (
-                    <div className="space-y-7">
-                      {(
-                        [
-                          ["booking.slots.morning", slotBands.morning],
-                          ["booking.slots.afternoon", slotBands.afternoon],
-                          ["booking.slots.evening", slotBands.evening],
-                        ] as const
-                      )
-                        .filter(([, list]) => list.length)
-                        .map(([labelKey, list]) => (
-                          <div key={labelKey}>
-                            <h3
-                              className="mb-3 text-[length:var(--step--2)] font-semibold uppercase text-ink-faint"
-                              style={{ letterSpacing: "var(--tracking-eyebrow)" }}
-                            >
-                              {t(labelKey)}
-                            </h3>
-                            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                              {list.map((slot) => (
-                                <button
-                                  key={slot}
-                                  type="button"
-                                  onClick={() => patch({ appointment_time: slot })}
-                                  aria-pressed={form.appointment_time === slot}
-                                  className={`h-12 rounded-[length:var(--r-sm)] border text-[length:var(--step--1)] font-semibold transition-colors duration-200 ${
-                                    form.appointment_time === slot
-                                      ? "border-accent bg-accent text-on-accent"
-                                      : "border-line bg-panel text-ink-soft hover:border-accent-line hover:text-accent"
-                                  }`}
-                                >
-                                  {time12(slot)}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        ))}
-                    </div>
-                  )}
-                </section>
-              ) : null}
-
-              {/* ── Step 4: details ─────────────────────────────── */}
-              {step === 4 ? (
-                <section aria-labelledby="step-details">
-                  <h2 id="step-details" className="sr-only">
-                    {t("booking.step.details")}
-                  </h2>
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    <Field
-                      id="first-name"
-                      label={t("booking.field.firstName")}
-                      value={form.first_name}
-                      onChange={(value) => patch({ first_name: value })}
-                    />
-                    <Field
-                      id="last-name"
-                      label={t("booking.field.lastName")}
-                      value={form.last_name}
-                      onChange={(value) => patch({ last_name: value })}
-                    />
-                    <Field
-                      id="phone"
-                      label={t("booking.field.phone")}
-                      value={form.phone}
-                      onChange={(value) => patch({ phone: value })}
-                      type="tel"
-                      inputMode="tel"
-                      ltr
-                      required
-                    />
-                    <Field
-                      id="email"
-                      label={t("booking.field.email")}
-                      hint={t("common.optional")}
-                      value={form.email}
-                      onChange={(value) => patch({ email: value })}
-                      type="email"
-                      inputMode="email"
-                      ltr
-                    />
-                  </div>
-
-                  <div className="mt-5">
-                    <label
-                      htmlFor="notes"
-                      className="mb-2 block text-[length:var(--step--1)] font-semibold"
-                    >
-                      {t("booking.field.notes")}{" "}
-                      <span className="font-normal text-ink-faint">
-                        ({t("common.optional")})
-                      </span>
-                    </label>
-                    <textarea
-                      id="notes"
-                      value={form.notes}
-                      onChange={(event) => patch({ notes: event.target.value })}
-                      rows={4}
-                      className="input min-h-28 resize-y p-4 text-[length:var(--step--1)]"
-                    />
-                  </div>
-                </section>
-              ) : null}
-
-              {/* ── Nav ────────────────────────────────────────── */}
-              <div className="mt-10 flex items-center justify-between gap-3 border-t border-line pt-6">
-                {step > 1 ? (
-                  <Button variant="ghost" onClick={back}>
-                    {t("common.back")}
-                  </Button>
-                ) : (
-                  <span />
-                )}
-
-                {step < 4 ? (
-                  <Button onClick={next}>
-                    {/* The button names where it is going, not "next": on a
-                        four-step form a visitor who has not read the header
-                        still knows where they are. */}
-                    {t(
-                      step === 1
-                        ? "booking.nextToBarber"
-                        : step === 2
-                          ? "booking.nextToSchedule"
-                          : "booking.nextToDetails",
-                    )}
-                    <ChevronLeft size={16} aria-hidden="true" className="rtl-flip" />
-                  </Button>
-                ) : (
-                  <Button onClick={submit} loading={submitting}>
-                    {submitting ? t("booking.submitting") : t("booking.submit")}
-                  </Button>
-                )}
+      <main id="main-content" className="sk-bwrap" tabIndex={-1}>
+        <div className="sk-shell">
+          {step === CONFIRMED && receipt ? (
+            <BookingConfirmation
+              details={receipt}
+              t={t}
+              locale={locale}
+              onDone={() => navigate(homePath)}
+              doneLabel={t("booking.backHomeCta")}
+            />
+          ) : step === CONFIRMED ? (
+            <div className="sk-confirm">
+              <div className="sk-confirm-icon">
+                <CheckCircle2 size={44} strokeWidth={1.5} aria-hidden="true" />
               </div>
+              <h1 className="sk-display" style={{ fontSize: "clamp(1.8rem,4vw,2.6rem)" }}>
+                {t("booking.success")}
+              </h1>
+              <p className="sk-muted" style={{ maxWidth: "46ch", margin: "1rem auto" }}>
+                {t("booking.successBody", { salon: salonName })}
+              </p>
+              <button
+                type="button"
+                className="sk-btn sk-btn-primary"
+                onClick={() => navigate(homePath)}
+                style={{ marginTop: "1.5rem" }}
+              >
+                <CalendarDays size={17} aria-hidden="true" />
+                {t("booking.backHomeCta")}
+              </button>
             </div>
-
-            {/* ── Summary ───────────────────────────────────────── */}
-            <aside className="lg:col-span-5 xl:col-span-4">
-              <div className="well p-6 lg:sticky lg:top-24">
-                <h2 className="text-[length:var(--step-1)] font-bold">
-                  {t("booking.summaryHeading")}
-                </h2>
-
-                <dl className="mt-5 space-y-3 text-[length:var(--step--1)]">
-                  <SummaryRow
-                    label={t("common.services")}
-                    value={String(selectedServices.length)}
-                  />
-                  <SummaryRow label={t("booking.summary.barber")} value={barberName} />
-                  <SummaryRow
-                    label={t("booking.summary.date")}
-                    value={form.appointment_date || "—"}
-                  />
-                  <SummaryRow
-                    label={t("booking.summary.time")}
-                    value={form.appointment_time ? time12(form.appointment_time) : "—"}
-                  />
-                  <SummaryRow
-                    label={t("booking.durationEstimate")}
-                    value={
-                      duration ? `${duration} ${t("common.minutes")}` : "—"
-                    }
-                  />
-                </dl>
-
-                <div className="mt-6 border-t border-line pt-5">
-                  <p
-                    className="text-[length:var(--step--2)] font-semibold uppercase text-ink-faint"
-                    style={{ letterSpacing: "var(--tracking-eyebrow)" }}
-                  >
-                    {t("booking.selectedServices")}
+          ) : (
+            <>
+              <div className="sk-btop">
+                <div>
+                  <span className="sk-eyebrow">
+                    {t("booking.stepOf", { current: Math.min(step, 4), total: 4 })}
+                  </span>
+                  <h1 className="sk-display">{t(currentStep.key)}</h1>
+                  <p className="sk-muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+                    {t(currentStep.hintKey)}
                   </p>
-                  {selectedServices.length ? (
-                    <ul className="mt-3 space-y-2">
-                      {selectedServices.map((service: any) => (
-                        <li
-                          key={service.id}
-                          className="flex items-center justify-between gap-3 text-[length:var(--step--1)]"
-                        >
-                          <span className="truncate text-ink-soft">
-                            {service.name_ar || service.name}
-                          </span>
-                          <span className="numeric shrink-0 font-semibold">
-                            {formatPrice(Number(service.price || 0))}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-3 text-[length:var(--step--1)] text-ink-faint">
-                      {t("booking.cartEmpty")}
-                    </p>
-                  )}
                 </div>
-
-                <div className="mt-6 flex items-baseline justify-between gap-3 border-t border-line pt-5">
-                  <span
-                    className="text-[length:var(--step--1)] font-semibold uppercase text-ink-faint"
-                    style={{ letterSpacing: "var(--tracking-eyebrow)" }}
-                  >
-                    {t("booking.summary.total")}
-                  </span>
-                  <span className="numeric text-[length:var(--step-2)] font-bold text-accent">
-                    {formatPrice(total)} {currency}
-                  </span>
-                </div>
-
-                {business.address || business.shop_phone || business.shopPhone ? (
-                  <ul className="mt-6 space-y-2.5 border-t border-line pt-5 text-[length:var(--step--1)] text-ink-soft">
-                    {business.address ? (
-                      <li className="flex items-start gap-2.5">
-                        <MapPin size={14} aria-hidden="true" className="mt-1 shrink-0 text-accent" />
-                        <span>{business.address}</span>
-                      </li>
-                    ) : null}
-                    {business.shop_phone || business.shopPhone ? (
-                      <li className="flex items-start gap-2.5">
-                        <Phone size={14} aria-hidden="true" className="mt-1 shrink-0 text-accent" />
-                        <span className="numeric">
-                          {business.shop_phone || business.shopPhone}
-                        </span>
-                      </li>
-                    ) : null}
-                  </ul>
-                ) : null}
+                <button
+                  type="button"
+                  className="sk-btn sk-btn-line sk-btn-sm"
+                  onClick={() => navigate(homePath)}
+                >
+                  ← {t("nav.home")}
+                </button>
               </div>
-            </aside>
-          </div>
-        )}
+
+              <div className="sk-progress">
+                {STEPS.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`sk-pstep${step === item.id ? " is-active" : step > item.id ? " is-done" : ""}`}
+                  >
+                    <b>{step > item.id ? "✓" : item.id}</b> {t(item.key)}
+                  </div>
+                ))}
+              </div>
+
+              <div className="sk-bgrid">
+                <div className="sk-panel" style={{ padding: "1.2rem" }}>
+                  {/* ── Step 1: services ─────────────────────────────── */}
+                  {step === 1 ? (
+                    <section aria-labelledby="step-services">
+                      <div className="sk-filters" style={{ marginBottom: "1rem" }}>
+                        <CategoryChip active={category === "all"} onClick={() => setCategory("all")}>
+                          {t("booking.allCategories")}
+                        </CategoryChip>
+                        {(catalog.categories ?? []).map((item: any) => (
+                          <CategoryChip
+                            key={item.id}
+                            active={category === item.id}
+                            onClick={() => setCategory(item.id)}
+                          >
+                            {item.name_ar || item.name}
+                          </CategoryChip>
+                        ))}
+                      </div>
+
+                      {visibleCategories.length ? (
+                        <div style={{ display: "grid", gap: "1.5rem" }}>
+                          {visibleCategories.map((group: any) => {
+                            const groupServices = (catalog.services ?? []).filter(
+                              (service: any) => service.category_id === group.id,
+                            );
+                            if (!groupServices.length) return null;
+
+                            return (
+                              <div key={group.id}>
+                                <h2
+                                  id="step-services"
+                                  className="sk-faint"
+                                  style={{ fontSize: "0.76rem", letterSpacing: "0.08em", margin: "0 0 0.6rem" }}
+                                >
+                                  {group.name_ar || group.name}
+                                </h2>
+                                <div style={{ display: "grid", gap: "0.5rem" }}>
+                                  {groupServices.map((service: any) => {
+                                    const selected = form.services.some(
+                                      (item) => item.service_id === service.id,
+                                    );
+                                    return (
+                                      <button
+                                        key={service.id}
+                                        type="button"
+                                        onClick={() => toggleService(service.id)}
+                                        aria-pressed={selected}
+                                        className="sk-pitem"
+                                      >
+                                        <span className="sk-check" aria-hidden="true">
+                                          {selected ? "✓" : ""}
+                                        </span>
+                                        <span>
+                                          <span className="nm">{service.name_ar || service.name}</span>
+                                          <span className="sub" style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
+                                            <Clock3 size={11} aria-hidden="true" />
+                                            {service.duration_minutes ?? service.duration} {t("common.minutes")}
+                                          </span>
+                                        </span>
+                                        <span className="pr">{formatPrice(Number(service.price || 0))}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="sk-muted">{t("booking.noServicesInCategory")}</p>
+                      )}
+                    </section>
+                  ) : null}
+
+                  {/* ── Step 2: barber ──────────────────────────────── */}
+                  {step === 2 ? (
+                    <section aria-labelledby="step-barber">
+                      <h2 id="step-barber" className="sk-sr-only">
+                        {t("booking.step.barber")}
+                      </h2>
+                      <div
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))",
+                          gap: "0.7rem",
+                        }}
+                      >
+                        <BarberCard
+                          selected={form.barber_id === null}
+                          onClick={() => onBarberChange(null)}
+                          label={t("booking.anyBarber")}
+                          caption={t("booking.anyBarberCaption")}
+                          fallback={<User size={26} aria-hidden="true" />}
+                        />
+                        {(catalog.barbers ?? []).map((barber: any) => (
+                          <BarberCard
+                            key={barber.id}
+                            selected={form.barber_id === barber.id}
+                            onClick={() => onBarberChange(barber.id)}
+                            label={barber.display_name || t("booking.anyBarber")}
+                            caption={barber.job_title || undefined}
+                            fallback={<User size={26} aria-hidden="true" />}
+                            image={resolveAssetUrl(barber.profile_image_url)}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  ) : null}
+
+                  {/* ── Step 3: slot ────────────────────────────────── */}
+                  {step === 3 ? (
+                    <section aria-labelledby="step-slot" style={{ display: "grid", gap: "1.5rem" }}>
+                      <h2 id="step-slot" className="sk-sr-only">
+                        {t("booking.step.schedule")}
+                      </h2>
+
+                      <div className="sk-field" style={{ maxWidth: "20rem" }}>
+                        <label htmlFor="booking-date">{t("booking.pickDate")}</label>
+                        <input
+                          id="booking-date"
+                          type="date"
+                          value={form.appointment_date}
+                          min={new Date().toISOString().slice(0, 10)}
+                          max={new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10)}
+                          onChange={(event) => onDateChange(event.target.value)}
+                          style={{ colorScheme: theme.isDark ? "dark" : "light" }}
+                        />
+                      </div>
+
+                      {!form.appointment_date ? (
+                        <p className="sk-muted">{t("booking.pickDateFirst")}</p>
+                      ) : slotsLoading ? (
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(90px, 1fr))", gap: "0.5rem" }}>
+                          {Array.from({ length: 8 }, (_, index) => (
+                            <div key={index} className="skeleton-shimmer" style={{ height: "2.8rem", borderRadius: "var(--sk-r-sm)" }} />
+                          ))}
+                        </div>
+                      ) : !slots.length ? (
+                        <p style={{ color: "var(--sk-stop)" }}>{t("booking.noSlots")}</p>
+                      ) : (
+                        <div style={{ display: "grid", gap: "1.2rem" }}>
+                          {(
+                            [
+                              ["booking.slots.morning", slotBands.morning],
+                              ["booking.slots.afternoon", slotBands.afternoon],
+                              ["booking.slots.evening", slotBands.evening],
+                            ] as const
+                          )
+                            .filter(([, list]) => list.length)
+                            .map(([labelKey, list]) => (
+                              <div key={labelKey}>
+                                <h3
+                                  className="sk-faint"
+                                  style={{ fontSize: "0.72rem", letterSpacing: "0.08em", margin: "0 0 0.5rem" }}
+                                >
+                                  {t(labelKey)}
+                                </h3>
+                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(90px, 1fr))", gap: "0.5rem" }}>
+                                  {list.map((slot) => (
+                                    <button
+                                      key={slot}
+                                      type="button"
+                                      onClick={() => patch({ appointment_time: slot })}
+                                      aria-pressed={form.appointment_time === slot}
+                                      className="sk-slot"
+                                      style={{ padding: "0.7rem", borderRadius: "var(--sk-r-sm)", fontSize: "0.82rem" }}
+                                    >
+                                      {time12(slot)}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                        </div>
+                      )}
+                    </section>
+                  ) : null}
+
+                  {/* ── Step 4: details ─────────────────────────────── */}
+                  {step === 4 ? (
+                    <section aria-labelledby="step-details">
+                      <h2 id="step-details" className="sk-sr-only">
+                        {t("booking.step.details")}
+                      </h2>
+                      <div
+                        style={{
+                          display: "grid",
+                          gap: "1rem",
+                          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                        }}
+                      >
+                        <Field
+                          id="first-name"
+                          label={t("booking.field.firstName")}
+                          value={form.first_name}
+                          onChange={(value) => patch({ first_name: value })}
+                        />
+                        <Field
+                          id="last-name"
+                          label={t("booking.field.lastName")}
+                          value={form.last_name}
+                          onChange={(value) => patch({ last_name: value })}
+                        />
+                        <Field
+                          id="phone"
+                          label={t("booking.field.phone")}
+                          value={form.phone}
+                          onChange={(value) => patch({ phone: value })}
+                          type="tel"
+                          inputMode="tel"
+                          ltr
+                          required
+                        />
+                        <Field
+                          id="email"
+                          label={t("booking.field.email")}
+                          hint={t("common.optional")}
+                          value={form.email}
+                          onChange={(value) => patch({ email: value })}
+                          type="email"
+                          inputMode="email"
+                          ltr
+                        />
+                      </div>
+
+                      <div className="sk-field" style={{ marginTop: "1rem" }}>
+                        <label htmlFor="notes">
+                          {t("booking.field.notes")}{" "}
+                          <span style={{ fontWeight: 400 }}>({t("common.optional")})</span>
+                        </label>
+                        <textarea
+                          id="notes"
+                          value={form.notes}
+                          onChange={(event) => patch({ notes: event.target.value })}
+                          rows={4}
+                        />
+                      </div>
+                    </section>
+                  ) : null}
+
+                  {/* ── Nav ────────────────────────────────────────── */}
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: "0.75rem",
+                      borderTop: "1px solid var(--sk-line)",
+                      marginTop: "1.6rem",
+                      paddingTop: "1.2rem",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    {step > 1 ? (
+                      <button type="button" className="sk-btn sk-btn-soft" onClick={back}>
+                        {t("common.back")}
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+
+                    {step < 4 ? (
+                      <button type="button" className="sk-btn sk-btn-primary" onClick={next}>
+                        {t(
+                          step === 1
+                            ? "booking.nextToBarber"
+                            : step === 2
+                              ? "booking.nextToSchedule"
+                              : "booking.nextToDetails",
+                        )}
+                        <ChevronLeft size={16} aria-hidden="true" className="rtl-flip" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="sk-btn sk-btn-primary"
+                        onClick={submit}
+                        disabled={submitting}
+                      >
+                        {submitting ? t("booking.submitting") : t("booking.submit")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* ── Summary ───────────────────────────────────────── */}
+                <aside>
+                  <div className="sk-panel" style={{ position: "sticky", top: "1rem" }}>
+                    <div className="sk-panel-head">
+                      <h2>{t("booking.summaryHeading")}</h2>
+                      <span>
+                        {selectedServices.length} {t("common.services")}
+                      </span>
+                    </div>
+                    <div className="sk-summary">
+                      <SummaryRow label={t("booking.summary.barber")} value={barberName} />
+                      <SummaryRow
+                        label={t("booking.summary.date")}
+                        value={form.appointment_date || "—"}
+                      />
+                      <SummaryRow
+                        label={t("booking.summary.time")}
+                        value={form.appointment_time ? time12(form.appointment_time) : "—"}
+                      />
+                      <SummaryRow
+                        label={t("booking.durationEstimate")}
+                        value={duration ? `${duration} ${t("common.minutes")}` : "—"}
+                      />
+
+                      <div style={{ borderTop: "1px dashed var(--sk-line)", paddingTop: "0.7rem" }}>
+                        {selectedServices.length ? (
+                          selectedServices.map((service: any) => (
+                            <div
+                              key={service.id}
+                              className="sk-srow"
+                              style={{ border: 0, padding: "0.15rem 0" }}
+                            >
+                              <span
+                                style={{
+                                  maxWidth: "65%",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {service.name_ar || service.name}
+                              </span>
+                              <b>{formatPrice(Number(service.price || 0))}</b>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="sk-faint" style={{ fontSize: "0.78rem", margin: 0 }}>
+                            {t("booking.cartEmpty")}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="sk-stot">
+                        <span>{t("booking.summary.total")}</span>
+                        <b>
+                          {formatPrice(total)} {currency}
+                        </b>
+                      </div>
+
+                      {business.address || business.shop_phone || business.shopPhone ? (
+                        <div
+                          style={{
+                            display: "grid",
+                            gap: "0.4rem",
+                            fontSize: "0.78rem",
+                            color: "var(--sk-ink-2)",
+                            borderTop: "1px solid var(--sk-line)",
+                            paddingTop: "0.7rem",
+                          }}
+                        >
+                          {business.address ? (
+                            <span style={{ display: "flex", gap: "0.4rem", alignItems: "flex-start" }}>
+                              <MapPin size={14} aria-hidden="true" /> {business.address}
+                            </span>
+                          ) : null}
+                          {business.shop_phone || business.shopPhone ? (
+                            <span style={{ display: "flex", gap: "0.4rem", alignItems: "flex-start" }}>
+                              <Phone size={14} aria-hidden="true" />
+                              <span dir="ltr">{business.shop_phone || business.shopPhone}</span>
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      <span className="sk-snote">✓ {t("sk.noCardNeeded")}</span>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+            </>
+          )}
+        </div>
       </main>
     </div>
   );
@@ -1068,16 +1046,7 @@ function CategoryChip({
   children: React.ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`shrink-0 rounded-[length:var(--r-sm)] border px-4 py-2 text-[length:var(--step--1)] font-medium transition-colors duration-200 ${
-        active
-          ? "border-accent bg-accent text-on-accent"
-          : "border-line bg-panel text-ink-soft hover:border-accent-line hover:text-accent"
-      }`}
-    >
+    <button type="button" onClick={onClick} aria-pressed={active} className="sk-chip">
       {children}
     </button>
   );
@@ -1108,36 +1077,49 @@ function BarberCard({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`flex flex-col items-center gap-3 rounded-[length:var(--r-lg)] border p-5 text-center transition-colors duration-200 ${
-        selected
-          ? "border-accent bg-accent-wash"
-          : "border-line bg-panel hover:border-accent-line"
-      }`}
+      className="sk-card"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: "0.75rem",
+        textAlign: "center",
+        borderColor: selected ? "var(--sk-accent)" : undefined,
+        background: selected ? "var(--sk-wash)" : undefined,
+        boxShadow: selected ? "0 0 0 1px var(--sk-accent) inset" : undefined,
+      }}
     >
       <span
-        className={`grid h-20 w-20 place-items-center overflow-hidden rounded-[length:var(--r-md)] border ${
-          selected ? "border-accent" : "border-line"
-        }`}
+        style={{
+          width: "5rem",
+          height: "5rem",
+          borderRadius: "50%",
+          overflow: "hidden",
+          display: "grid",
+          placeItems: "center",
+          border: `1px solid ${selected ? "var(--sk-accent)" : "var(--sk-line)"}`,
+          color: selected ? "var(--sk-accent)" : "var(--sk-faint)",
+          background: "var(--sk-card)",
+          flex: "none",
+        }}
       >
         {showPhoto ? (
           <img
             src={image as string}
             alt=""
-            className="h-full w-full object-cover"
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
             loading="lazy"
             decoding="async"
             onError={() => setPhotoBroken(true)}
           />
         ) : (
-          <span className={selected ? "text-accent" : "text-ink-faint"}>{fallback}</span>
+          fallback
         )}
       </span>
-      <span className="min-w-0">
-        <span className="block truncate text-[length:var(--step--1)] font-semibold">
-          {label}
-        </span>
+      <span style={{ minWidth: 0 }}>
+        <span style={{ display: "block", fontWeight: 700, fontSize: "0.85rem" }}>{label}</span>
         {caption ? (
-          <span className="mt-0.5 block truncate text-[length:var(--step--2)] text-ink-faint">
+          <span className="sk-faint" style={{ fontSize: "0.7rem" }}>
             {caption}
           </span>
         ) : null}
@@ -1168,13 +1150,13 @@ function Field({
   required?: boolean;
 }) {
   return (
-    <div>
-      <label htmlFor={id} className="mb-2 block text-[length:var(--step--1)] font-semibold">
+    <div className="sk-field">
+      <label htmlFor={id}>
         {label}
-        {required ? <span className="text-accent"> *</span> : null}
-        {hint ? <span className="font-normal text-ink-faint"> — {hint}</span> : null}
+        {required ? <span style={{ color: "var(--sk-accent)" }}> *</span> : null}
+        {hint ? <span style={{ fontWeight: 400 }}> — {hint}</span> : null}
       </label>
-      <Input
+      <input
         id={id}
         type={type}
         inputMode={inputMode}
@@ -1191,9 +1173,9 @@ function Field({
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <dt className="text-ink-faint">{label}</dt>
-      <dd className="truncate text-end font-semibold">{value}</dd>
+    <div className="sk-srow">
+      <span>{label}</span>
+      <b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</b>
     </div>
   );
 }

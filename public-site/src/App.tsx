@@ -1,6 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { motion } from "framer-motion";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { Toaster } from "react-hot-toast";
 import { Scissors } from "lucide-react";
@@ -60,7 +59,6 @@ function SalonIndex() {
 }
 
 function RouteLoader() {
-  const prefersReducedMotion = usePrefersReducedMotion();
   const { t } = useI18n();
 
   return (
@@ -91,26 +89,13 @@ function RouteLoader() {
           className="h-0.5 w-40 overflow-hidden rounded-full bg-[color:var(--c-border)]"
           aria-hidden="true"
         >
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: "100%" }}
-            transition={
-              prefersReducedMotion
-                ? { duration: 0 }
-                : { duration: 1.4, repeat: Infinity, ease: "easeInOut" }
-            }
-            className="h-full bg-accent"
-          />
+          {/* CSS loop (`.loader-bar-fill`); the reduced-motion reset flattens
+              it to a static full bar. */}
+          <div className="loader-bar-fill h-full w-full bg-accent" />
         </div>
       </div>
     </div>
   );
-}
-
-/** Shared reduced-motion probe, so JS animations respect the OS setting. */
-function usePrefersReducedMotion() {
-  if (typeof window === "undefined" || !window.matchMedia) return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 export default function App() {

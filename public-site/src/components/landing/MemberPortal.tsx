@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { createPortal } from "react-dom";
+
 import {
   User,
   LogIn,
@@ -156,7 +157,7 @@ export default function MemberPortal({
         <button
           onClick={() => setIsOpen(true)}
           className={`flex items-center gap-2 rounded-2xl border border-accent-line bg-accent-wash px-3 py-2 transition-colors duration-200 hover:border-accent ${className}`}
-          aria-label={t("member.trigger")}
+          aria-label={`${t("member.trigger")}: ${tier.label} ${number(loyaltyPoints)} ${t("member.pointsUnit")}`}
         >
           <div
             className="h-7 w-7 rounded-full flex items-center justify-center font-bold text-xs"
@@ -177,7 +178,7 @@ export default function MemberPortal({
         <button
           onClick={() => setIsOpen(true)}
           id="member-portal-trigger"
-          aria-label={t("member.loginRegister")}
+          aria-label={`${t("member.trigger")}: ${t("member.loginRegister")}`}
           // Disabled until the stored session has been validated, so the modal
           // never opens on top of a half-restored auth state.
           disabled={isLoading}
@@ -189,15 +190,13 @@ export default function MemberPortal({
         </button>
       )}
 
-      {/* Modal */}
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm"
-            onClick={() => setIsOpen(false)}
+      {/* Modal — portalled to <body>: rendered inside the sticky header, whose
+          backdrop-filter would otherwise become the containing block for this
+          fixed overlay and push the panel off-centre (and partly off-screen). */}
+      {isOpen &&
+        createPortal(
+          <div
+            className="dialog-overlay-in fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm"
             role="dialog"
             aria-modal="true"
             aria-labelledby="member-portal-title"
@@ -224,14 +223,18 @@ export default function MemberPortal({
               register form ran off the bottom of the window with no way to
               reach the submit button.
             */}
-            <motion.div
+            {/* Backdrop as a real button: click-to-close for pointer users and
+                a native tab stop, instead of a click handler on the overlay
+                div (Escape and the ✕ button remain the keyboard paths). */}
+            <button
+              type="button"
+              aria-label={t("common.close")}
+              onClick={() => setIsOpen(false)}
+              className="absolute inset-0 cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--c-accent-line)]"
+            />
+            <div
               ref={modalRef}
-              initial={{ scale: 0.96, y: 16 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.96, y: 16 }}
-              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-              className="relative grid w-full max-w-lg lg:max-w-5xl lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] max-h-[92dvh] overflow-hidden rounded-3xl border bg-panel border-line"
-              onClick={(e) => e.stopPropagation()}
+              className="dialog-panel-in relative grid w-full max-w-lg lg:max-w-5xl lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)] max-h-[92dvh] overflow-hidden rounded-3xl border bg-panel border-line"
             >
               {/* Close button */}
               <button
@@ -615,10 +618,10 @@ export default function MemberPortal({
                 </div>
               )}
               </div>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>,
+          document.body,
         )}
-      </AnimatePresence>
     </>
   );
 }

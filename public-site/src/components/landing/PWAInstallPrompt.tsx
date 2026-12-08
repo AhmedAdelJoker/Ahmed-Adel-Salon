@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+
 import { Download, X, Smartphone } from "lucide-react";
 import { useI18n } from "../../context/I18nContext";
 
@@ -109,27 +109,19 @@ export default function PWAInstallPrompt() {
   // Don't show if already installed
   if (isStandalone) return null;
 
-  return (
-    <AnimatePresence>
-      {showPrompt ? (
-        <motion.div
-          initial={{ y: 100, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 100, opacity: 0 }}
-          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-          /*
-            Anchored bottom-centre and fully opaque.
+  return showPrompt ? (
+    /*
+      Anchored bottom-centre and fully opaque.
 
-            It used to sit at `bottom-24` with a translucent
-            `rgba(23,23,26,0.95)` + `backdrop-blur-xl` panel. Over the hero's
-            stat cards that read as a rendering glitch rather than a toast —
-            the card's text showed through the backdrop filter and looked like
-            overlapping type. An opaque surface cannot be mistaken for broken
-            layout, and `bottom-24` keeps it clear of the sticky mobile CTA at
-            `bottom-3`.
-          */
-          className="fixed bottom-24 start-1/2 z-40 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rtl:translate-x-1/2"
-        >
+      It used to sit at `bottom-24` with a translucent
+      `rgba(23,23,26,0.95)` + `backdrop-blur-xl` panel. Over the hero's
+      stat cards that read as a rendering glitch rather than a toast —
+      the card's text showed through the backdrop filter and looked like
+      overlapping type. An opaque surface cannot be mistaken for broken
+      layout, and `bottom-24` keeps it clear of the sticky mobile CTA at
+      `bottom-3`.
+    */
+    <div className="pwa-prompt-in fixed bottom-24 start-1/2 z-40 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rtl:translate-x-1/2">
           <div
             role="dialog"
             aria-label={t("pwa.title")}
@@ -170,9 +162,6 @@ export default function PWAInstallPrompt() {
               <X size={16} aria-hidden="true" />
             </button>
           </div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
-
-  );
+    </div>
+  ) : null;
 }

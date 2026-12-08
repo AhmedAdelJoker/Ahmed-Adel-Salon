@@ -611,9 +611,13 @@ test("every form control in the booking flow has a real label", async () => {
   // The shared field component must not spread unknown props onto the input:
   // the a11y rule treats an element carrying a spread as opaque and skips it.
   assert.ok(!/\{\.\.\.rest\}/.test(booking), "LabelledInput still spreads unknown props");
+  // Either association is accepted: a wrapping <label> (implicit) or
+  // htmlFor + id (explicit). What is not accepted is a label that names
+  // nothing, which is what this test exists to catch.
   assert.ok(
-    /<label[^>]*>\s*\{label\}[\s\S]*?<Input/.test(booking),
-    "LabelledInput must wrap its Input in a <label> (implicit association)",
+    /<label[^>]*htmlFor=\{id\}[^>]*>/.test(booking) ||
+      /<label[^>]*>\s*\{label\}[\s\S]*?<(Input|input)/.test(booking),
+    "the booking field must associate its label with the control (htmlFor+id or wrapping)",
   );
 
   // Placeholder-only labelling fails WCAG 3.3.2 / 4.1.2.
@@ -751,14 +755,13 @@ test("whatsapp links are built once, not twice", async () => {
 
 test("every navigation anchor resolves to a section", async () => {
   const landing = await readSource("src/pages/LandingPage.tsx");
-  const offers = await readSource("src/components/landing/OffersSection.tsx");
-  const team = await readSource("src/components/landing/TeamSection.tsx");
 
-  // Anchors are derived from the same conditionals that gate the sections.
+  // Anchors are derived from the same conditionals that gate the sections,
+  // and both sections now render inline in the landing page.
   assert.ok(/offerItems\.length \?/.test(landing), "#offers is shown unconditionally");
   assert.ok(/showStaff && teamMembers\.length/.test(landing), "#team is shown unconditionally");
-  assert.ok(/id="offers"/.test(offers), "OffersSection has no #offers element");
-  assert.ok(/id="team"/.test(team), "TeamSection has no #team element");
+  assert.ok(/id="offers"/.test(landing), "the landing page has no #offers element");
+  assert.ok(/id="team"/.test(landing), "the landing page has no #team element");
 });
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -878,12 +881,6 @@ test("every setting the owner can edit is consumed by the public site", async (t
   for (const file of [
     "src/pages/LandingPage.tsx",
     "src/pages/PublicBooking.tsx",
-    "src/components/landing/Hero.tsx",
-    "src/components/landing/ServicesList.tsx",
-    "src/components/landing/OwnerSections.tsx",
-    "src/components/landing/TeamSection.tsx",
-    "src/components/landing/OffersSection.tsx",
-    "src/components/landing/AboutSection.tsx",
     "src/lib/publicSiteContent.ts",
     "src/lib/theme.ts",
   ]) {
@@ -902,34 +899,34 @@ test("every setting the owner can edit is consumed by the public site", async (t
 });
 
 test("the about block preserves the owner's own line breaks", async () => {
-  const about = await readSource("src/components/landing/AboutSection.tsx");
+  const landing = await readSource("src/pages/LandingPage.tsx");
 
   // The admin field is a textarea, so newlines are expected input; collapsing
   // them silently discards the owner's formatting.
-  assert.ok(/whitespace-pre-line/.test(about), "the about body collapses newlines");
+  assert.ok(/whitespace-pre-line/.test(landing), "the about body collapses newlines");
 });
 
 test("the header badge and hero highlight are optional, not required", async () => {
-  const hero = await readSource("src/components/landing/Hero.tsx");
-  const about = await readSource("src/components/landing/AboutSection.tsx");
+  const landing = await readSource("src/pages/LandingPage.tsx");
 
   // Every one of these is optional, so an unfilled field must omit the block
   // rather than render an empty shell.
-  assert.ok(/hasHighlight/.test(hero), "the hero renders its callout unconditionally");
-  assert.ok(/highlight\?\.badge\?\.trim\(\)/.test(hero), "hero highlight fields are not trimmed");
-
-  // The guard is `!heading && !hasImage`, not `!heading`: a salon that uploaded
-  // an about photograph and left the title blank still has something to show,
-  // and dropping the section would delete that photograph from the page. What
-  // must never render is the section with *nothing* in it, or a heading shell
-  // with no text — hence both checks.
+  assert.ok(/hasHighlight/.test(landing), "the hero renders its highlight unconditionally");
   assert.ok(
-    /!heading\s*&&\s*!hasImage\s*\)\s*return null/.test(about),
-    "an about section with neither a title nor a photo still renders",
+    /landingHeroHighlightBadge\?\.trim\(\)/.test(landing),
+    "hero highlight fields are not trimmed",
+  );
+
+  // The about block only renders when the salon gave it something — a title,
+  // body copy, or a stat — and the heading falls back instead of printing an
+  // empty shell. What must never render is the section with *nothing* in it.
+  assert.ok(
+    /aboutTitle \|\| aboutContent \|\| content\.stats\.length > 0/.test(landing),
+    "an about block with no title, copy or stat still renders",
   );
   assert.ok(
-    /\{heading\s*\?/.test(about),
-    "the about heading renders unconditionally, so a blank title prints an empty shell",
+    /\{aboutTitle \|\|/.test(landing),
+    "the about heading has no fallback, so a blank title prints an empty shell",
   );
 });
 
@@ -937,7 +934,7 @@ test("the header badge and hero highlight are optional, not required", async () 
    The publish snapshot
    `snapshot_fields` in the publish endpoint is the single list deciding what the
    public site can ever receive. Three location fields were on the model, in the
-   pydantic schema, and rendered by OwnerSections — and missing from that list,
+   pydantic schema, and rendered by the landing page — and missing from that list,
    so an owner could set them and watch nothing change.
  ────────────────────────────────────────────────────────────────────────── */
 
