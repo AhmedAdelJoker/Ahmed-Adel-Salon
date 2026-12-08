@@ -174,7 +174,7 @@ const CustomerArchive = () => {
       setIsActionLoading(true);
       // The endpoint returns the restored list (no 207 partial state), so the
       // old multi-status branch was unreachable.
-      await api.post("/customers/archive/bulk-restore", {
+      await api.post("/customers/bulk/restore", {
         customer_ids: Array.from(selectedIds),
       });
       toast.success(t("custArch.bulkRestoreSuccess", { count: selectedIds.size }));
@@ -196,7 +196,7 @@ const CustomerArchive = () => {
     if (selectedIds.size === 0) return;
     try {
       setIsActionLoading(true);
-      const res = await api.delete("/customers/archive/bulk-permanent", {
+      const res = await api.delete("/customers/bulk/permanent", {
         data: { customer_ids: Array.from(selectedIds) },
       });
       // 207 Multi-Status: some deleted, some blocked (related records)

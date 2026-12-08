@@ -93,6 +93,19 @@ def _include_object(object, name, type_, reflected, compare_to):
     if type_ == "index":
         if name and name.startswith("uq_"):
             return False
+        # PostgreSQL-only trigram indexes (migration custtrgm20261). They are
+        # intentionally not SQLAlchemy-model indexes: SQLite has no pg_trgm
+        # and a plain GIN/trgm index would prevent fresh `create_all`, while
+        # production relies on `alembic upgrade head`. The same migration can
+        # create them on PostgreSQL, so reflected DB-only indexes are not drift.
+        if name in (
+            "ix_customers_first_name_trgm",
+            "ix_customers_last_name_trgm",
+            "ix_customers_phone_trgm",
+            "ix_customers_second_phone_trgm",
+            "ix_customers_email_trgm",
+        ):
+            return False
         if name in (
             "ix_pos_shifts_one_open_per_user",
             "ix_pos_shifts_one_open_global",

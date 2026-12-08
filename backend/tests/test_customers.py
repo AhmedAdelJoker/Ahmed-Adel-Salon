@@ -207,6 +207,25 @@ def test_list_customers_server_sort(client, db_session):
     ]
 
 
+def test_duplicates_include_conservative_fuzzy_names(client, db_session):
+    make_user(db_session)
+    db_session.add_all([
+        Customer(first_name="Ahmad", last_name="Adel", phone="01000000061"),
+        Customer(first_name="Ahmed", last_name="Adel", phone="01000000062"),
+        Customer(first_name="Ahmed", last_name="Mohamed", phone="01000000064"),
+    ])
+    db_session.commit()
+
+    resp = client.get("/api/v1/customers/duplicates", headers=auth_headers(client))
+    assert resp.status_code == 200, resp.text
+    fuzzy = [
+        g for g in resp.json()["groups"] if g["match_reason"] == "name_fuzzy"
+    ]
+    assert len(fuzzy) == 1
+    assert len(fuzzy[0]["customers"]) == 2
+    assert {c["first_name"] for c in fuzzy[0]["customers"]} == {"Ahmad", "Ahmed"}
+
+
 def test_duplicates_group_by_name_and_phone_tail(client, db_session):
     make_user(db_session)
     db_session.add_all([

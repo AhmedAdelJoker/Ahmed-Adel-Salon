@@ -54,7 +54,7 @@ function CustomersInner() {
   const isManagerOrOwner =
     isOwner || user?.role === "manager" || user?.role === "accountant";
   // Archiving money-adjacent records is a write: accountant/barber are
-  // read-only here (the bulk-archive endpoint enforces the same gate).
+  // read-only here (the bulk/archive endpoint enforces the same gate).
   const canWrite = ["cashier", "manager", "owner", "admin"].includes(
     user?.role ?? "",
   );

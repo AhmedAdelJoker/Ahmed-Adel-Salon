@@ -1,10 +1,10 @@
 /**
  * Merge likely-duplicate customers into one surviving record.
  *
- * Backend: GET /customers/duplicates groups customers by the strongest
- * identity signal (normalized phone, phone tail or exact name) and
- * POST /customers/{source}/merge archives the source and repoints every
- * related row to the target.
+ * Side-by-side field comparison: every supported profile field has one row,
+ * every duplicate has a column, and a radio choice picks which value to keep.
+ * Loyalty/relationship aggregates are shown for comparison; backend merging
+ * adds them so no history or balance is discarded.
  */
 import { useCallback, useEffect, useState } from "react";
 import { GitMerge, Loader2, RefreshCw } from "lucide-react";
@@ -29,19 +29,48 @@ type GroupCustomer = {
   last_name: string;
   phone: string;
   second_phone?: string | null;
+  email?: string | null;
+  notes?: string | null;
   visits_count: number;
   lifetime_spend: number;
+  loyalty_points?: number;
   current_tier: string;
   created_at: string;
 };
 
+type MergeField =
+  | "first_name"
+  | "last_name"
+  | "phone"
+  | "second_phone"
+  | "email"
+  | "notes";
+
 type DuplicateGroup = {
   key: string;
-  match_reason: "phone" | "phone_tail" | "name";
+  match_reason: "phone" | "phone_tail" | "name" | "name_fuzzy";
   phone: string;
   truncated?: boolean;
   customers: GroupCustomer[];
 };
+
+const MERGE_FIELDS: MergeField[] = [
+  "first_name",
+  "last_name",
+  "phone",
+  "second_phone",
+  "email",
+  "notes",
+];
+
+function displayName(customer: GroupCustomer) {
+  return `${customer.first_name || ""} ${customer.last_name || ""}`.trim();
+}
+
+function fieldValue(field: MergeField, customer: GroupCustomer): string {
+  const value = customer[field];
+  return value == null ? "" : String(value);
+}
 
 export default function MergeCustomersDialog({
   open,
@@ -56,6 +85,8 @@ export default function MergeCustomersDialog({
   const [loading, setLoading] = useState(false);
   const [merging, setMerging] = useState(false);
   const [selected, setSelected] = useState<Record<string, number>>({});
+  // `${group.key}:${field}` -> customer_id whose value should win.
+  const [mergeWinners, setMergeWinners] = useState<Record<string, number>>({});
   const { t } = useTranslation("customers");
 
   const loadGroups = useCallback(async () => {
@@ -64,48 +95,80 @@ export default function MergeCustomersDialog({
       const res = await api.get("/customers/duplicates");
       const nextGroups: DuplicateGroup[] = res.data?.groups || [];
       setGroups(nextGroups);
-      const defaults: Record<string, number> = {};
+      const nextSelected: Record<string, number> = {};
+      const nextWinners: Record<string, number> = {};
       for (const group of nextGroups) {
-        // Keep the customer with the longest history by default.
         const target = [...group.customers].sort(
-          (a, b) => b.visits_count - a.visits_count || a.customer_id - b.customer_id,
+          (a, b) =>
+            b.visits_count - a.visits_count || a.customer_id - b.customer_id,
         )[0];
-        defaults[group.key] = target.customer_id;
+        if (!target) continue;
+        nextSelected[group.key] = target.customer_id;
+        for (const field of MERGE_FIELDS) {
+          nextWinners[`${group.key}:${field}`] = target.customer_id;
+        }
       }
-      setSelected(defaults);
+      setSelected(nextSelected);
+      setMergeWinners(nextWinners);
     } catch (error) {
       console.error("Duplicate groups load failed:", error);
       toast.error(t("toasts.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
-    if (open) {
-      loadGroups();
-    }
+    if (open) void loadGroups();
   }, [open, loadGroups]);
+
+  const winnerFor = (group: DuplicateGroup, field: MergeField, targetId: number) =>
+    mergeWinners[`${group.key}:${field}`] ?? targetId;
+
+  const chooseTarget = (group: DuplicateGroup, targetId: number) => {
+    setSelected((prev) => ({ ...prev, [group.key]: targetId }));
+    setMergeWinners((prev) => {
+      const next = { ...prev };
+      for (const field of MERGE_FIELDS) next[`${group.key}:${field}`] = targetId;
+      return next;
+    });
+  };
+
+  const chooseValue = (group: DuplicateGroup, field: MergeField, customerId: number) => {
+    setMergeWinners((prev) => ({
+      ...prev,
+      [`${group.key}:${field}`]: customerId,
+    }));
+  };
 
   const handleMergeGroup = async (group: DuplicateGroup) => {
     const targetId = selected[group.key];
     const target = group.customers.find((c) => c.customer_id === targetId);
     if (!target) return;
 
-    const duplicates = group.customers.filter((c) => c.customer_id !== targetId);
+    const sources = group.customers.filter((c) => c.customer_id !== targetId);
     const confirmed = window.confirm(
       t("mergeDialog.confirm", {
-        count: duplicates.length,
-        name: target.first_name + " " + target.last_name,
+        count: sources.length,
+        name: displayName(target),
       }),
     );
     if (!confirmed) return;
 
     try {
       setMerging(true);
-      for (const source of duplicates) {
+      for (const source of sources) {
+        const fieldChoices = Object.fromEntries(
+          MERGE_FIELDS.map((field) => [
+            field,
+            winnerFor(group, field, targetId) === source.customer_id
+              ? "source"
+              : "target",
+          ]),
+        );
         await api.post(`/customers/${source.customer_id}/merge`, {
           target_customer_id: targetId,
+          field_choices: fieldChoices,
         });
       }
       toast.success(t("mergeDialog.success"));
@@ -113,10 +176,9 @@ export default function MergeCustomersDialog({
       onMerged();
     } catch (error: any) {
       console.error("Customer merge failed:", error);
-      toast.error(
-        error?.response?.data?.detail || t("mergeDialog.failed"),
-        { duration: 6000 },
-      );
+      toast.error(error?.response?.data?.detail || t("mergeDialog.failed"), {
+        duration: 6000,
+      });
       await loadGroups();
     } finally {
       setMerging(false);
@@ -125,7 +187,7 @@ export default function MergeCustomersDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl rounded-2xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-5xl rounded-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader className="p-5 pb-3 border-b border-line/40">
           <DialogTitle className="text-base font-black flex items-center gap-2">
             <div className="h-8 w-8 rounded-lg bg-accent/10 flex items-center justify-center">
@@ -133,12 +195,12 @@ export default function MergeCustomersDialog({
             </div>
             {t("mergeDialog.title")}
           </DialogTitle>
-          <DialogDescription className="text-[10px] text-content-secondary">
+          <DialogDescription className="text-xs text-content-secondary">
             {t("mergeDialog.subtitle")}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="p-5 space-y-3">
+        <div className="p-5 space-y-4">
           {loading ? (
             <div className="flex items-center justify-center py-10 gap-2 text-content-secondary">
               <Loader2 size={16} className="animate-spin" />
@@ -149,107 +211,179 @@ export default function MergeCustomersDialog({
               {t("mergeDialog.noDuplicates")}
             </p>
           ) : (
-            groups.map((group) => (
-              <div
-                key={group.key}
-                className="rounded-xl border border-line bg-sunken/40 p-3"
-              >
-                <div className="flex items-center justify-between mb-2 gap-2">
-                  <span
-                    className="min-w-0 truncate text-[10px] font-black text-content-secondary"
-                    dir="ltr"
-                  >
-                    {group.phone ||
-                      `${group.customers[0]?.first_name ?? ""} ${group.customers[0]?.last_name ?? ""}`}
-                  </span>
-                  <span className="shrink-0 rounded-md bg-accent/10 px-2 py-0.5 text-[10px] font-black text-accent">
-                    {t(`mergeDialog.reason.${group.match_reason}`)}
-                  </span>
-                  <Button
-                    variant="primary"
-                    className="h-8 rounded-lg px-3 text-[10px]"
-                    disabled={merging}
-                    onClick={() => handleMergeGroup(group)}
-                  >
-                    {merging ? (
-                      <Loader2 size={12} className="animate-spin" />
-                    ) : (
-                      <GitMerge size={12} />
-                    )}
-                    <span className="ms-1.5">{t("mergeDialog.mergeWith")}</span>
-                  </Button>
-                </div>
-                <div className="space-y-1.5">
-                  {group.customers.map((customer) => {
-                    const tier = getTierInfo(customer.current_tier);
-                    const isTarget =
-                      selected[group.key] === customer.customer_id;
-                    return (
-                      <label
-                        key={customer.customer_id}
-                        className={cn(
-                          "flex items-center gap-3 rounded-lg border bg-raised p-2.5 cursor-pointer transition-colors",
-                          isTarget
-                            ? "border-accent/50"
-                            : "border-line/60 hover:border-accent/30",
-                        )}
+            groups.map((group) => {
+              const targetId = selected[group.key];
+              const customers = group.customers;
+              return (
+                <div
+                  key={group.key}
+                  className="rounded-xl border border-line bg-sunken/40 p-3"
+                >
+                  <div className="flex items-center justify-between mb-3 gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[11px] font-black text-content-secondary" dir="ltr">
+                        {group.phone || displayName(customers[0])}
+                      </p>
+                      {group.truncated && (
+                        <p className="mt-1 text-[10px] font-bold text-warning">
+                          {t("mergeDialog.groupTruncated")}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[10px] font-black text-accent">
+                        {t(`mergeDialog.reason.${group.match_reason}`)}
+                      </span>
+                      <Button
+                        variant="primary"
+                        className="h-8 rounded-lg px-3 text-[11px]"
+                        disabled={merging || !targetId || customers.length < 2}
+                        onClick={() => handleMergeGroup(group)}
                       >
-                        <input
-                          type="radio"
-                          name={`merge-target-${group.key}`}
-                          checked={isTarget}
-                          onChange={() =>
-                            setSelected((prev) => ({
-                              ...prev,
-                              [group.key]: customer.customer_id,
-                            }))
-                          }
-                          className="accent-primary"
-                        />
-                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-[10px] font-black text-accent shrink-0">
-                          {getInitials(
-                            `${customer.first_name} ${customer.last_name}`,
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-black text-content truncate">
-                              {customer.first_name} {customer.last_name}
-                            </span>
-                            <span
-                              className={cn(
-                                "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[8px] font-black",
-                                tier.bg,
-                                tier.color,
-                              )}
-                            >
-                              <tier.icon size={9} /> {t(tier.label)}
-                            </span>
-                          </div>
-                          <p className="text-[9px] font-bold text-content-secondary">
-                            #{customer.customer_id} • {customer.visits_count}{" "}
-                            {t("overview.visits")} •{" "}
-                            {formatCurrency(customer.lifetime_spend)}
-                          </p>
-                        </div>
-                        {isTarget && (
-                          <span className="text-[8px] font-black text-accent shrink-0">
-                            {t("mergeDialog.keep")}
-                          </span>
+                        {merging ? (
+                          <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                          <GitMerge size={12} />
                         )}
-                      </label>
-                    );
-                  })}
+                        <span className="ms-1.5">{t("mergeDialog.mergeWith")}</span>
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Choose which record stays; per-field choices below choose which value survives. */}
+                  <div className="mb-3 flex flex-wrap gap-1.5">
+                    {customers.map((customer) => {
+                      const isTarget = targetId === customer.customer_id;
+                      return (
+                        <button
+                          key={customer.customer_id}
+                          type="button"
+                          onClick={() => chooseTarget(group, customer.customer_id)}
+                          className={cn(
+                            "rounded-lg border bg-raised px-2.5 py-1.5 text-[11px] font-bold transition-colors",
+                            isTarget
+                              ? "border-accent/50 text-accent"
+                              : "border-line/60 text-content-secondary hover:border-accent/30",
+                          )}
+                          aria-pressed={isTarget}
+                        >
+                          #{customer.customer_id} {displayName(customer)}
+                          {isTarget && <span className="ms-1.5 text-[9px]">{t("mergeDialog.keep")}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="overflow-x-auto rounded-lg border border-line/60 bg-raised">
+                    <table className="min-w-[44rem] w-full text-start">
+                      <thead>
+                        <tr className="border-b border-line bg-sunken/60">
+                          <th className="px-3 py-2 text-[10px] font-black text-content-secondary">
+                            {t("mergeDialog.comparisonField")}
+                          </th>
+                          {customers.map((customer) => (
+                            <th key={customer.customer_id} className="min-w-[10rem] px-3 py-2 text-[10px] font-black text-content-secondary">
+                              <div className="flex items-center gap-2">
+                                <span className="flex h-6 w-6 items-center justify-center rounded bg-accent/10 text-[9px] text-accent">
+                                  {getInitials(displayName(customer))}
+                                </span>
+                                <span className="truncate">{displayName(customer)}</span>
+                              </div>
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line/30">
+                        {MERGE_FIELDS.map((field) => (
+                          <tr key={field}>
+                            <th scope="row" className="px-3 py-2 text-[11px] font-black text-content-secondary">
+                              {t(`mergeDialog.fields.${field}`)}
+                            </th>
+                            {customers.map((customer) => {
+                              const checked = winnerFor(group, field, targetId) === customer.customer_id;
+                              const value = fieldValue(field, customer);
+                              return (
+                                <td key={customer.customer_id} className="px-3 py-2 align-top">
+                                  <label className="flex cursor-pointer items-start gap-2 text-xs">
+                                    <input
+                                      type="radio"
+                                      name={`merge-field-${group.key}-${field}`}
+                                      checked={checked}
+                                      onChange={() => chooseValue(group, field, customer.customer_id)}
+                                      className="accent-primary mt-0.5"
+                                    />
+                                    <span className={cn("min-w-0 break-words", !value && "text-content-secondary")}>
+                                      {value || t("mergeDialog.emptyValue")}
+                                    </span>
+                                  </label>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+
+                        {/* Read-only loyalty/relationship comparison. */}
+                        <tr>
+                          <th scope="row" className="px-3 py-2 text-[11px] font-black text-content-secondary">
+                            {t("mergeDialog.fields.loyalty_points")}
+                          </th>
+                          {customers.map((customer) => (
+                            <td key={customer.customer_id} className="px-3 py-2 text-xs font-bold tabular-nums">
+                              {Number(customer.loyalty_points || 0).toLocaleString()}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <th scope="row" className="px-3 py-2 text-[11px] font-black text-content-secondary">
+                            {t("mergeDialog.fields.visits_count")}
+                          </th>
+                          {customers.map((customer) => (
+                            <td key={customer.customer_id} className="px-3 py-2 text-xs font-bold tabular-nums">
+                              {customer.visits_count || 0}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <th scope="row" className="px-3 py-2 text-[11px] font-black text-content-secondary">
+                            {t("mergeDialog.fields.lifetime_spend")}
+                          </th>
+                          {customers.map((customer) => (
+                            <td key={customer.customer_id} className="px-3 py-2 text-xs font-bold tabular-nums">
+                              {formatCurrency(customer.lifetime_spend || 0)}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <th scope="row" className="px-3 py-2 text-[11px] font-black text-content-secondary">
+                            {t("mergeDialog.fields.current_tier")}
+                          </th>
+                          {customers.map((customer) => {
+                            const tier = getTierInfo(customer.current_tier);
+                            return (
+                              <td key={customer.customer_id} className="px-3 py-2 text-xs">
+                                <span className={cn("inline-flex rounded px-1.5 py-0.5", tier.bg, tier.color)}>
+                                  {t(tier.label)}
+                                </span>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="mt-2 text-[10px] font-bold text-content-secondary">
+                    {t("mergeDialog.aggregateNote")}
+                  </p>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
         <DialogFooter className="p-5 pt-3 border-t border-line/40">
           <Button
             variant="outline"
-            onClick={() => loadGroups()}
+            onClick={() => void loadGroups()}
             disabled={loading}
             className="h-9 rounded-xl text-xs"
           >
@@ -259,7 +393,9 @@ export default function MergeCustomersDialog({
             variant="outline"
             onClick={() => onOpenChange(false)}
             className="h-9 rounded-xl text-xs"
-          >{t("mergeDialog.close")}</Button>
+          >
+            {t("mergeDialog.close")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

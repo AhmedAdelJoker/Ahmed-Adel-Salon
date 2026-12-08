@@ -7,6 +7,10 @@ from app.api.v1.endpoints.auth import router as auth_router
 from app.api.v1.endpoints.profile import router as profile_router
 from app.api.v1.endpoints.employees import router as employees_router
 from app.api.v1.endpoints.customers import router as customers_router
+from app.api.v1.endpoints.customers_archive import router as customers_archive_router
+from app.api.v1.endpoints.customers_bulk import router as customers_bulk_router
+from app.api.v1.endpoints.customers_duplicates import router as customers_duplicates_router
+from app.api.v1.endpoints.customers_merge import router as customers_merge_router
 from app.api.v1.endpoints.services import router as services_router
 from app.api.v1.endpoints.barbers import router as barbers_router
 from app.api.v1.endpoints.appointments import router as appointments_router
@@ -74,6 +78,12 @@ api_router.include_router(auth_router)
 api_router.include_router(search_router)
 api_router.include_router(employees_router)
 api_router.include_router(profile_router)
+# Customer child routers must precede `/customers/{customer_id}` and keep
+# named bulk/archive routes ahead of dynamic matching.
+api_router.include_router(customers_bulk_router)
+api_router.include_router(customers_duplicates_router)
+api_router.include_router(customers_merge_router)
+api_router.include_router(customers_archive_router)
 api_router.include_router(customers_router)
 api_router.include_router(services_router)
 api_router.include_router(barbers_router)

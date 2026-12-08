@@ -312,6 +312,22 @@
     "title": "Merge duplicate customers",
     "subtitle": "Customer groups who are likely the same person (matching phone or name) — choose which record to keep from each group",
     "mergeWith": "Merge rest into selected",
+    "comparisonField": "Field",
+    "emptyValue": "—",
+    "aggregateNote": "Loyalty points, visits and spend are added during merge; no history or balance is lost. Tier is recalculated.",
+    "groupTruncated": "This group is shortened; remaining records are in the scan.",
+    "fields": {
+      "first_name": "First name",
+      "last_name": "Last name",
+      "phone": "Phone",
+      "second_phone": "Additional phone",
+      "email": "Email",
+      "notes": "Notes",
+      "loyalty_points": "Loyalty points",
+      "visits_count": "Visits",
+      "lifetime_spend": "Lifetime spend",
+      "current_tier": "Loyalty tier"
+    },
     "refresh": "Refresh",
     "close": "Close",
     "noDuplicates": "No duplicate groups currently",
@@ -322,7 +338,8 @@
     "reason": {
       "phone": "Same phone",
       "phone_tail": "Same last 9 digits",
-      "name": "Same name"
+      "name": "Same name",
+      "name_fuzzy": "Similar name"
     },
     "keep": "Keep"
   },

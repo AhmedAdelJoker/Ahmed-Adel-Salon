@@ -1,0 +1,93 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import "@/i18n";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import i18n from "@/i18n";
+import api from "@/services/api";
+import { MergeCustomersDialog } from "@/features/customers";
+
+vi.mock("react-hot-toast", () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+const group = {
+  key: "name:ahmed adel",
+  match_reason: "name_fuzzy",
+  phone: "01000000001",
+  customers: [
+    {
+      customer_id: 1,
+      first_name: "Ahmed",
+      last_name: "Adel",
+      phone: "01000000001",
+      second_phone: null,
+      email: "target@example.com",
+      notes: "target notes",
+      visits_count: 3,
+      lifetime_spend: 300,
+      loyalty_points: 30,
+      current_tier: "Bronze",
+      created_at: "2026-01-01T10:00:00",
+    },
+    {
+      customer_id: 2,
+      first_name: "Ahmad",
+      last_name: "Adel",
+      phone: "01000000002",
+      second_phone: "01000000003",
+      email: "source@example.com",
+      notes: "source notes",
+      visits_count: 1,
+      lifetime_spend: 100,
+      loyalty_points: 10,
+      current_tier: "Gold",
+      created_at: "2026-02-01T10:00:00",
+    },
+  ],
+};
+
+describe("MergeCustomersDialog side-by-side field comparison", () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await i18n.changeLanguage("ar");
+    api.get = vi.fn().mockResolvedValue({
+      data: { groups: [group], truncated: false },
+    });
+    api.post = vi.fn().mockResolvedValue({ data: {} });
+    window.confirm = vi.fn().mockReturnValue(true);
+  });
+
+  it("shows every field per record and sends per-field source/target choices", async () => {
+    const onMerged = vi.fn();
+    render(
+      <MergeCustomersDialog open onOpenChange={vi.fn()} onMerged={onMerged} />,
+    );
+
+    expect(await screen.findByText("target@example.com")).toBeTruthy();
+    expect(screen.getByText("source@example.com")).toBeTruthy();
+    expect(screen.getByText("target notes")).toBeTruthy();
+    expect(screen.getByText("source notes")).toBeTruthy();
+    expect(screen.getByText("نقاط الولاء")).toBeTruthy();
+    expect(screen.getByText("ذهبي")).toBeTruthy();
+    expect(screen.getByText("برونزي")).toBeTruthy();
+    expect(screen.getByText(/اسم مشابه/)).toBeTruthy();
+
+    // Choose source only for first_name + email; every other field keeps target.
+    fireEvent.click(screen.getByRole("radio", { name: /Ahmad/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /source@example.com/ }));
+    fireEvent.click(screen.getByRole("button", { name: /دمج الباقي مع المحدد/ }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    const [url, payload] = vi.mocked(api.post).mock.calls[0];
+    expect(url).toBe("/customers/2/merge");
+    expect(payload).toMatchObject({ target_customer_id: 1 });
+    const fieldChoices = (payload as { field_choices: Record<string, string> })
+      .field_choices;
+    expect(fieldChoices.email).toBe("source");
+    expect(fieldChoices.first_name).toBe("source"); // from attempted per-field click when available
+    expect(fieldChoices.last_name).toBe("target");
+    expect(fieldChoices.phone).toBe("target");
+    expect(fieldChoices.second_phone).toBe("target");
+    expect(fieldChoices.notes).toBe("target");
+    expect(onMerged).toHaveBeenCalled();
+  });
+});
