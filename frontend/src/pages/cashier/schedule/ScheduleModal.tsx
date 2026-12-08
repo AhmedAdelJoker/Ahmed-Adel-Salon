@@ -28,6 +28,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import { Badge } from "@/components/ui/badge";
+import type { BookingRecord } from "@/features/bookings/types";
 
 function getServiceList(appointment, t) {
   if (Array.isArray(appointment.services) && appointment.services.length > 0) {
@@ -44,6 +45,15 @@ function getServiceList(appointment, t) {
   return [];
 }
 
+interface ScheduleModalProps {
+  appointment: BookingRecord | null;
+  onClose: () => void;
+  onEdit?: () => void;
+  onCancel?: () => void;
+  onTransferPOS?: () => void;
+  onStatusChange?: (status: string) => void;
+}
+
 const ScheduleModal = memo(function ScheduleModal({
   appointment,
   onClose,
@@ -51,7 +61,7 @@ const ScheduleModal = memo(function ScheduleModal({
   onCancel,
   onTransferPOS,
   onStatusChange,
-}: any) {
+}: ScheduleModalProps) {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation("schedule");
   // Hooks must run unconditionally — this state used to sit below the
@@ -79,10 +89,11 @@ const ScheduleModal = memo(function ScheduleModal({
       toast.success(t("toasts.cancelled"));
       onClose?.();
       onCancel?.();
-    } catch (err: any) {
-      toast.error(
-        err?.response?.data?.detail || t("toasts.cancelFailed"),
-      );
+    } catch (err) {
+      const detail = (
+        err as { response?: { data?: { detail?: string } } }
+      )?.response?.data?.detail;
+      toast.error(detail || t("toasts.cancelFailed"));
     }
   };
 
@@ -95,10 +106,11 @@ const ScheduleModal = memo(function ScheduleModal({
       toast.success(t("toasts.statusUpdated"));
       onClose?.();
       onStatusChange?.(newStatus);
-    } catch (err: any) {
-      toast.error(
-        err?.response?.data?.detail || t("toasts.statusUpdateFailed"),
-      );
+    } catch (err) {
+      const detail = (
+        err as { response?: { data?: { detail?: string } } }
+      )?.response?.data?.detail;
+      toast.error(detail || t("toasts.statusUpdateFailed"));
     }
   };
 

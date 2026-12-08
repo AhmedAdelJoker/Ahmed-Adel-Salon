@@ -1,4 +1,7 @@
 import { memo, useMemo } from "react";
+import type { ReactNode } from "react";
+import type { BookingRecord } from "@/features/bookings/types";
+import type { ScheduleBarber } from "@/pages/cashier/schedule/scheduleUtils";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
 import { cn, formatTime12h } from "@/lib/core/utils";
@@ -8,6 +11,16 @@ import { motion } from "framer-motion";
 import { AnimatePresence } from "framer-motion";
 import { Activity, CalendarDays } from "lucide-react";
 
+interface AgendaPanelProps {
+  selectedDate: string;
+  onSelectDay: (date: string) => void;
+  appointments: BookingRecord[];
+  barbers: ScheduleBarber[];
+  onOpenDetails: (appointment: BookingRecord) => void;
+  isDragActive: boolean;
+  onClose: () => void;
+}
+
 const AgendaPanel = memo(function AgendaPanel({
   selectedDate,
   onSelectDay,
@@ -16,7 +29,7 @@ const AgendaPanel = memo(function AgendaPanel({
   onOpenDetails,
   isDragActive,
   onClose,
-}: any) {
+}: AgendaPanelProps) {
   const { t, i18n } = useTranslation("schedule");
   const dayAppts = useMemo(
     () =>
@@ -211,7 +224,15 @@ const AgendaPanel = memo(function AgendaPanel({
   );
 });
 
-function Badge({ children, variant, className }: any) {
+function Badge({
+  children,
+  variant,
+  className,
+}: {
+  children: ReactNode;
+  variant?: string;
+  className?: string;
+}) {
   return (
     <span
       className={cn(

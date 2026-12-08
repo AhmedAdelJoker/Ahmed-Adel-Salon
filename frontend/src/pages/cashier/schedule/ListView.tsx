@@ -1,4 +1,5 @@
 import { memo, useMemo } from "react";
+import type { BookingRecord } from "@/features/bookings/types";
 import { useTranslation } from "react-i18next";
 import { Clock3 } from "lucide-react";
 import { cn, formatTime12h } from "@/lib/core/utils";
@@ -6,11 +7,17 @@ import { getStatusConfig, getStatusLabel, getAppointmentDuration } from "@/pages
 import { Badge } from "@/components/ui/badge";
 import { CalendarDays, Phone, Scissors } from "lucide-react";
 
+interface ListViewProps {
+  appointments: BookingRecord[];
+  selectedDate: string;
+  onOpenDetails: (appointment: BookingRecord) => void;
+}
+
 const ListView = memo(function ListView({
   appointments,
   selectedDate,
   onOpenDetails,
-}: any) {
+}: ListViewProps) {
   const { t } = useTranslation("schedule");
   const sorted = useMemo(
     () =>

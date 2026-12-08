@@ -31,8 +31,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/core/utils";
 import { statusMap } from "@/pages/cashier/schedule/scheduleUtils";
+import type { ScheduleBarber } from "@/pages/cashier/schedule/scheduleUtils";
 import LiveUpdatedBadge from "@/components/shared/LiveUpdatedBadge";
 
 export function useDebounce(value, delay = 300) {
@@ -57,7 +59,17 @@ export function shiftDate(dateStr, offsetDays) {
   return formatDateInput(d);
 }
 
-function QuickDateChip({ label, date, selectedDate, setSelectedDate }: any) {
+function QuickDateChip({
+  label,
+  date,
+  selectedDate,
+  setSelectedDate,
+}: {
+  label: string;
+  date: string;
+  selectedDate: string;
+  setSelectedDate: (date: string) => void;
+}) {
   const active = date === selectedDate;
   return (
     <button
@@ -73,6 +85,31 @@ function QuickDateChip({ label, date, selectedDate, setSelectedDate }: any) {
       {label}
     </button>
   );
+}
+
+interface ToolbarProps {
+  search: string;
+  setSearch: (value: string) => void;
+  barberFilter: string;
+  setBarberFilter: (value: string) => void;
+  statusFilter: string;
+  setStatusFilter: (value: string) => void;
+  barbers: ScheduleBarber[];
+  selectedDate: string;
+  setSelectedDate: (value: string) => void;
+  viewMode: string;
+  setViewMode: (value: string) => void;
+  hasActiveFilters: boolean;
+  onClearFilters: () => void;
+  onExport: (format: "pdf" | "csv") => void;
+  live: boolean;
+  lastUpdated?: number | null;
+  onRefresh: () => void;
+  range: string;
+  setRange: (value: string) => void;
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
+  savedViews?: React.ReactNode;
 }
 
 const Toolbar = ({
@@ -98,7 +135,7 @@ const Toolbar = ({
   sidebarOpen,
   onToggleSidebar,
   savedViews,
-}: any) => {
+}: ToolbarProps) => {
   const { t, i18n } = useTranslation("schedule");
   const today = formatDateInput(new Date());
 
@@ -108,7 +145,7 @@ const Toolbar = ({
     { label: t("dateFilters.after_tomorrow"), date: shiftDate(today, 2) },
   ];
 
-  const viewButtons = [
+  const viewButtons: Array<{ key: string; label: string; icon: LucideIcon }> = [
     { key: "day", label: t("toolbar.viewDay"), icon: LayoutGrid },
     { key: "week", label: t("toolbar.viewWeek"), icon: ListTree },
     { key: "list", label: t("toolbar.viewList"), icon: ListOrdered },
@@ -256,7 +293,7 @@ const Toolbar = ({
         </div>
 
         <div className="flex items-center bg-sunken p-1 rounded-xl border border-line gap-1 shadow-sm">
-          {viewButtons.map(({ key, label, icon: Icon }: any) => (
+          {viewButtons.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               onClick={() => setViewMode(key)}

@@ -13,6 +13,9 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
+import type { BookingRecord } from "@/features/bookings/types";
+import type { ScheduleBarber } from "@/pages/cashier/schedule/scheduleUtils";
 import { toast } from "react-hot-toast";
 import { scheduleService } from "@/features/bookings";
 import { useAppointmentsBoardData } from "@/features/appointments/useAppointmentsBoard";
@@ -46,6 +49,23 @@ import {
   parseDateInput,
 } from "@/features/schedule/utils";
 
+interface ScheduleSettings {
+  working_hours?: Record<
+    string,
+    { is_open?: boolean; open_time?: string; close_time?: string }
+  >;
+  [key: string]: unknown;
+}
+
+interface LastMove {
+  id: string;
+  before: {
+    barber_id: number;
+    appointment_time: string;
+    appointment_date: string;
+  };
+}
+
 export function useSchedule() {
   const socketContext = useSocket?.();
   const socket = socketContext?.socket || null;
@@ -53,9 +73,9 @@ export function useSchedule() {
 
   const [selectedDate, setSelectedDate] = useState(formatDateInput(new Date()));
 
-  const [barbers, setBarbers] = useState<any[]>([]);
+  const [barbers, setBarbers] = useState<ScheduleBarber[]>([]);
 
-  const [settings, setSettings] = useState<any>(null);
+  const [settings, setSettings] = useState<ScheduleSettings | null>(null);
   const [refLoading, setRefLoading] = useState(true);
 const [refLoadError, setRefLoadError] = useState<string | null>(null);
 
@@ -88,16 +108,17 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
   const [range, setRange] = useState("all");
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
-  const [draggingId, setDraggingId] = useState<any>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
 
-  const [selectedAppointment, setSelectedAppointment] = useState<any>(null);
+  const [selectedAppointment, setSelectedAppointment] =
+    useState<BookingRecord | null>(null);
 
-  const [lastUpdated, setLastUpdated] = useState<any>(null);
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
 
   const draggingRef = useRef(false);
   const loadPendingRef = useRef(false);
 
-  const lastMoveRef = useRef<any>(null);
+  const lastMoveRef = useRef<LastMove | null>(null);
 
   const operatingHours = useMemo(() => {
     if (!settings?.working_hours)
@@ -109,9 +130,9 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
       return { start: DEFAULT_START_HOUR, end: DEFAULT_END_HOUR };
 
     const startHour =
-      parseInt(config.open_time?.split(":")[0]) || DEFAULT_START_HOUR;
+      parseInt(config.open_time?.split(":")[0] ?? "", 10) || DEFAULT_START_HOUR;
     const endHour =
-      parseInt(config.close_time?.split(":")[0]) || DEFAULT_END_HOUR;
+      parseInt(config.close_time?.split(":")[0] ?? "", 10) || DEFAULT_END_HOUR;
     return { start: startHour, end: endHour };
   }, [settings, selectedDate]);
 
@@ -133,7 +154,7 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
           businessSettingsService.get(),
         ]);
         setBarbers(barbersData);
-        setSettings(settingsData);
+        setSettings(settingsData as ScheduleSettings | null);
         setRefLoadError(null);
         if (includeAppointments) {
           await invalidateAppointments();
@@ -175,7 +196,7 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
   }, [loadData]);
 
   useEffect(() => {
-    const handleMessage = (event: any) => {
+    const handleMessage = (event: MessageEvent) => {
       try {
         const msg = JSON.parse(event.data);
         if (msg.event?.startsWith("appointment_")) {
@@ -340,7 +361,14 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
     }
   }, [loadData]);
 
-  async function moveAppointment(id: any, payload: any) {
+  async function moveAppointment(
+    id: string | number,
+    payload: {
+      barber_id?: number;
+      appointment_time?: string;
+      appointment_date?: string;
+    },
+  ) {
     const appt = appointments.find((a) => String(a.id) === String(id));
     if (!appt) return;
 
@@ -426,7 +454,7 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
     }
   }
 
-  const handleDragStart = useCallback((event: any) => {
+  const handleDragStart = useCallback((event: DragStartEvent) => {
     const appt = event.active?.data?.current?.appointment;
     if (appt) {
       draggingRef.current = true;
@@ -434,11 +462,11 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
     }
   }, []);
 
-  function handleDragEnd(event: any) {
+  function handleDragEnd(event: DragEndEvent) {
     const over = event.over;
     const data = over?.data?.current;
     if (data) {
-      if (data.type === "day") {
+      if (data.type === "day" && draggingId) {
         moveAppointment(draggingId, { appointment_date: data.date });
       } else if (data.type === "slot" && draggingId) {
         moveAppointment(draggingId, {
@@ -470,7 +498,7 @@ const [refLoadError, setRefLoadError] = useState<string | null>(null);
   );
 
   const handleExport = useCallback(
-    (format: any) => {
+    (format: "pdf" | "csv") => {
       try {
         if (format === "pdf") {
           void exportSchedulePDF({ appointments: dayAppointments, selectedDate });

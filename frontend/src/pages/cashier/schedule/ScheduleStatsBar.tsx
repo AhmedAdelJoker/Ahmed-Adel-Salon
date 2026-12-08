@@ -10,7 +10,18 @@ import {
   Ban,
 } from "lucide-react";
 
-const ScheduleStatsBar = memo(({ stats }: any) => {
+interface ScheduleStatsBarProps {
+  stats: {
+    total: number;
+    confirmed: number;
+    inProgress: number;
+    reception: number;
+    done: number;
+    cancelled: number;
+  };
+}
+
+const ScheduleStatsBar = memo(({ stats }: ScheduleStatsBarProps) => {
   const { t } = useTranslation("schedule");
   return (
     <StatStrip

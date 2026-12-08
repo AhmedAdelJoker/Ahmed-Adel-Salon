@@ -4,15 +4,16 @@ import { cn } from "@/lib/core/utils";
 import { normalizeStatus } from "@/pages/cashier/schedule/scheduleUtils";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import i18n from "@/i18n";
+import type { BookingRecord } from "@/features/bookings/types";
 
-function formatDateInput(date) {
+function formatDateInput(date: Date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
 
-function shiftMonth(date, offset) {
+function shiftMonth(date: Date, offset: number) {
   return new Date(date.getFullYear(), date.getMonth() + offset, 1);
 }
 
@@ -26,6 +27,23 @@ const DAY_LABELS = [
   i18n.t("schedule:miniCalendar.days.friday"),
 ];
 
+interface DayCounts {
+  total: number;
+  confirmed: number;
+  pending: number;
+  progress: number;
+}
+
+interface DayCellProps {
+  day: number | null;
+  dateStr: string;
+  counts: DayCounts;
+  selected: boolean;
+  isToday: boolean;
+  isDropTarget: boolean;
+  onSelectDay?: (dateStr: string) => void;
+}
+
 function DayCell({
   day,
   dateStr,
@@ -34,7 +52,7 @@ function DayCell({
   isToday,
   isDropTarget,
   onSelectDay,
-}: any) {
+}: DayCellProps) {
   const { setNodeRef, isOver } = useDroppable({
     id: `day-${dateStr}`,
     data: { type: "day", date: dateStr },
@@ -118,12 +136,19 @@ function DayCell({
   );
 }
 
+interface MiniCalendarProps {
+  selectedDate: string;
+  onSelectDay: (dateStr: string) => void;
+  appointments: BookingRecord[];
+  isDragActive: boolean;
+}
+
 const MiniCalendar = memo(function MiniCalendar({
   selectedDate,
   onSelectDay,
   appointments,
   isDragActive,
-}: any) {
+}: MiniCalendarProps) {
   const todayStr = formatDateInput(new Date());
   const [viewMonth, setViewMonth] = useState(() => {
     const [y, m] = selectedDate.split("-").map(Number);
@@ -132,7 +157,7 @@ const MiniCalendar = memo(function MiniCalendar({
 
   const countsByDate = useMemo(() => {
      
-    const map: Record<string, any> = {};
+    const map: Record<string, DayCounts> = {};
     for (const appt of appointments) {
       const date = appt.appointment_date || appt.appointmentDate;
       if (!date) continue;
@@ -154,7 +179,7 @@ const MiniCalendar = memo(function MiniCalendar({
     const first = new Date(year, month, 1);
     const satOffset = (first.getDay() + 1) % 7; // Saturday-first week
      
-    const cells: any[] = [];
+    const cells: Array<{ day: number; dateStr: string } | null> = [];
     const daysInMonth = new Date(year, month + 1, 0).getDate();
 
     for (let i = 0; i < satOffset; i++) cells.push(null);

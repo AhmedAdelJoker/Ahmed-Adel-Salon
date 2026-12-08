@@ -17,6 +17,7 @@ import {
   dirIsRtl,
 } from "@/features/schedule";
 import { slotTo24 } from "@/features/schedule";
+import type { BookingRecordWithId } from "@/features/bookings/types";
 
 type DayBoardBarber = {
   id: string | number;
@@ -25,6 +26,7 @@ type DayBoardBarber = {
   full_name?: string | null;
   profile_image_url?: string | null;
   profileImageUrl?: string | null;
+  occupancyPercent?: number;
   [key: string]: unknown;
 };
 
@@ -33,7 +35,7 @@ interface DayBoardProps {
   barbers: DayBoardBarber[];
   operatingHours?: { start?: number; end?: number; slots?: string[] } | null;
   onDrop: (barberId: string | number, slot: string) => void;
-  onOpenDetails: (appointment: unknown) => void;
+  onOpenDetails: (appointment: BookingRecordWithId) => void;
   isDraggingAny: boolean;
   draggingId?: unknown;
 }
@@ -93,8 +95,8 @@ const DayBoard = memo(function DayBoard({
 
           {barbers.map((barber) => {
             const loadPercent =
-              typeof (barber as any).occupancyPercent === "number"
-                ? (barber as any).occupancyPercent
+              typeof barber.occupancyPercent === "number"
+                ? barber.occupancyPercent
                 : Math.min(
                     100,
                     Math.round(

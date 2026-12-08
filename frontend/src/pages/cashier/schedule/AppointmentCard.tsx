@@ -1,4 +1,9 @@
 import { memo } from "react";
+import type { CSSProperties } from "react";
+import type {
+  BookingRecord,
+  BookingRecordWithId,
+} from "@/features/bookings/types";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import {
@@ -14,7 +19,7 @@ import { cn, formatTime12h } from "@/lib/core/utils";
 import { getStatusConfig, getStatusLabel, getAppointmentDuration } from "@/pages/cashier/schedule/scheduleUtils";
 import { Badge } from "@/components/ui/badge";
 
-function getServiceSummary(appointment) {
+function getServiceSummary(appointment: BookingRecord) {
   if (Array.isArray(appointment.services) && appointment.services.length > 0) {
     const names = appointment.services
       .map((s) => s.service_name || s.name)
@@ -27,6 +32,16 @@ function getServiceSummary(appointment) {
   return appointment.service_name || appointment.service || null;
 }
 
+interface AppointmentCardProps {
+  appointment: BookingRecordWithId;
+  onOpenDetails: (appointment: BookingRecordWithId) => void;
+  isDragging?: boolean;
+  style?: CSSProperties;
+  className?: string;
+  compact?: boolean;
+  ultraCompact?: boolean;
+}
+
 const AppointmentCard = memo(function AppointmentCard({
   appointment,
   onOpenDetails,
@@ -35,7 +50,7 @@ const AppointmentCard = memo(function AppointmentCard({
   className,
   compact,
   ultraCompact,
-}: any) {
+}: AppointmentCardProps) {
   const { t, i18n } = useTranslation("schedule");
   const status = getStatusConfig(appointment.status);
   const isOnline = appointment.booking_source === "online";

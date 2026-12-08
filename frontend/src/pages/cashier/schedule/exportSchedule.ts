@@ -2,6 +2,12 @@ import { formatTime12h } from "@/lib/core/utils";
 import { getStatusConfig, getStatusLabel } from "@/pages/cashier/schedule/scheduleUtils";
 import i18n from "@/i18n";
 import api from "@/services/api";
+import type { BookingRecord } from "@/features/bookings/types";
+
+interface ExportScheduleParams {
+  appointments: BookingRecord[];
+  selectedDate: string;
+}
 
 const translateBookingSource = (src: string | undefined) => {
   if (!src) return "—";
@@ -9,7 +15,7 @@ const translateBookingSource = (src: string | undefined) => {
   return translated === `export.bookingSource.${src}` ? src : translated;
 };
 
-export async function exportSchedulePDF({ appointments, selectedDate }: any): Promise<void> {
+export async function exportSchedulePDF({ appointments, selectedDate }: ExportScheduleParams): Promise<void> {
   // Prefer backend endpoint for proper Arabic PDF (reportlab + Arabic font).
   try {
     const res = await api.get("/appointments/export/pdf", {
@@ -122,7 +128,7 @@ export async function exportSchedulePDF({ appointments, selectedDate }: any): Pr
   doc.save(`schedule-${selectedDate}.pdf`);
 }
 
-export function exportScheduleCSV({ appointments, selectedDate }: any) {
+export function exportScheduleCSV({ appointments, selectedDate }: ExportScheduleParams) {
   const dayAppts = appointments.filter(
     (a) => (a.appointment_date || a.appointmentDate) === selectedDate,
   );

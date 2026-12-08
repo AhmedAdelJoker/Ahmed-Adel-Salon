@@ -5,6 +5,18 @@ import {
   timeStringToMinutes,
 } from "@/features/appointments/conflicts";
 
+/** Barber shape as the schedule surfaces consume it (list endpoint rows
+ *  enriched with their day appointments and occupancy by useSchedule). */
+export interface ScheduleBarber {
+  id: string | number;
+  display_name?: string | null;
+  full_name?: string | null;
+  name?: string | null;
+  occupancyPercent?: number;
+  appointments?: Array<Record<string, unknown>>;
+  [key: string]: unknown;
+}
+
 export const statusMap = {
   WAITING: {
     key: "WAITING",
@@ -27,7 +39,7 @@ export const statusMap = {
   IN_PROGRESS: {
     key: "IN_PROGRESS",
     label: "status.IN_PROGRESS",
-    variant: ("accent" as any),
+    variant: "accent" as const,
     color: "text-accent",
     bg: "bg-accent/10",
     border: "border-accent-300",
@@ -36,7 +48,7 @@ export const statusMap = {
   AT_RECEPTION: {
     key: "AT_RECEPTION",
     label: "status.AT_RECEPTION",
-    variant: ("successSoft" as any),
+    variant: "successSoft" as const,
     color: "text-success",
     bg: "bg-success-bg",
     border: "border-success-line",
@@ -131,9 +143,8 @@ export function formatTimeLabel24(date) {
   return `${h12}:${m} ${ampm}`;
 }
 
-export function buildSlots(startHour, endHour) {
-   
-  const slots: any[] = [];
+export function buildSlots(startHour: number, endHour: number) {
+  const slots: string[] = [];
   const start = new Date();
   start.setHours(startHour, 0, 0, 0);
   const totalSlots = ((endHour - startHour) * 60) / SLOT_MINUTES;

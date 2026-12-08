@@ -1,28 +1,35 @@
 import { memo, useMemo } from "react";
+import type { BookingRecord } from "@/features/bookings/types";
 import { useTranslation } from "react-i18next";
 import { cn, formatTime12h } from "@/lib/core/utils";
 import { getStatusConfig } from "@/pages/cashier/schedule/scheduleUtils";
 import { Badge } from "@/components/ui/badge";
 import { CalendarDays } from "lucide-react";
 
-function formatDateInput(date) {
+function formatDateInput(date: Date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
 
-function parseDateInput(value) {
+function parseDateInput(value: string) {
   if (!value) return new Date();
   const [y, m, d] = String(value).split("-").map(Number);
   return new Date(y, (m || 1) - 1, d || 1);
+}
+
+interface WeekBoardProps {
+  appointments: BookingRecord[];
+  selectedDate: string;
+  onOpenDetails: (appointment: BookingRecord) => void;
 }
 
 const WeekBoard = memo(function WeekBoard({
   appointments,
   selectedDate,
   onOpenDetails,
-}: any) {
+}: WeekBoardProps) {
   const { t, i18n } = useTranslation("schedule");
   const weekStart = useMemo(() => {
     const d = parseDateInput(selectedDate);
