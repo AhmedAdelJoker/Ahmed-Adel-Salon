@@ -13,7 +13,7 @@ test.describe('POS Page - Accessibility E2E', () => {
     
     // Wait for page to load (loading spinner to disappear)
     await page.waitForSelector('text=تنشيط محطة الـ POS الآمنة...', { state: 'hidden', timeout: 30000 });
-    await page.waitForSelector('h1', { state: 'visible', timeout: 30000 });
+    await page.waitForSelector('h1', { state: 'visible', timeout: 90000 });
     
     // Ensure RTL direction
     await page.evaluate(() => {
@@ -185,6 +185,13 @@ test.describe('POS Page - Accessibility E2E', () => {
     const width = page.viewportSize()?.width ?? 0;
     if (width >= 1280) {
       await expect(checkoutBtn).toBeVisible();
+    } else {
+      // Small screens reach checkout through the bottom-nav cart tab;
+      // the desktop checkout bar stays hidden at these widths.
+      const cartTab = page.getByRole('tab', { name: /السلة|cart/i });
+      await expect(cartTab).toBeVisible();
+      await cartTab.click();
+      await expect(checkoutBtn).toBeVisible();
     }
   });
 
@@ -195,8 +202,12 @@ test.describe('POS Page - Accessibility E2E', () => {
       await itemsTab.click();
     }
     
+    // Category tabs render in the desktop layout only; below lg the
+    // bottom navigation owns category access instead.
+    const width = page.viewportSize()?.width ?? 0;
+    test.skip(width < 1024, 'category tabs are not rendered at this viewport');
+
     const categoryTabs = page.locator('.touch-target');
-    test.skip((await categoryTabs.count()) === 0, 'category tabs are not rendered at this viewport');
     await expect(categoryTabs.first()).toHaveClass(/touch-target/);
   });
 
@@ -228,7 +239,7 @@ test.describe('POS Page - Responsive Accessibility', () => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto('/pos');
       await page.waitForSelector('text=تنشيط محطة الـ POS الآمنة...', { state: 'hidden', timeout: 30000 });
-    await page.waitForSelector('h1', { state: 'visible', timeout: 30000 });
+    await page.waitForSelector('h1', { state: 'visible', timeout: 90000 });
       
       const accessibilityScanResults = await new AxeBuilder({ page })
         .withTags(['wcag2aa', 'wcag21aa'])
@@ -244,7 +255,7 @@ test.describe('POS Page - High Contrast Mode', () => {
     await page.emulateMedia({ forcedColors: 'active' });
     await page.goto('/pos');
     await page.waitForSelector('text=تنشيط محطة الـ POS الآمنة...', { state: 'hidden', timeout: 30000 });
-    await page.waitForSelector('h1', { state: 'visible', timeout: 30000 });
+    await page.waitForSelector('h1', { state: 'visible', timeout: 90000 });
     
     const accessibilityScanResults = await new AxeBuilder({ page })
       .withTags(['wcag2aa'])
@@ -259,7 +270,7 @@ test.describe('POS Page - Reduced Motion', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/pos');
     await page.waitForSelector('text=تنشيط محطة الـ POS الآمنة...', { state: 'hidden', timeout: 30000 });
-    await page.waitForSelector('h1', { state: 'visible', timeout: 30000 });
+    await page.waitForSelector('h1', { state: 'visible', timeout: 90000 });
     
     const accessibilityScanResults = await new AxeBuilder({ page })
       .withTags(['wcag2aa'])

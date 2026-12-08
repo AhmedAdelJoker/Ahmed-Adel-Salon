@@ -11,7 +11,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // Capped locally: six fully-parallel device projects starve each
+  // other's page loads and turn axe runs into timeout flakes.
+  workers: process.env.CI ? 1 : 2,
   reporter: [
     ['html', { outputFolder: 'playwright-report-a11y' }],
     ['json', { outputFile: 'test-results/a11y-results.json' }],
