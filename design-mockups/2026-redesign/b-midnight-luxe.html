@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>صالون برو — اتجاه B · ليل فاخر</title>
+<style>
+  @font-face { font-family: "Cairo"; src: url("./assets/fonts/cairo-arabic-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Cairo"; src: url("./assets/fonts/cairo-arabic-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Cairo"; src: url("./assets/fonts/cairo-arabic-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Cairo"; src: url("./assets/fonts/cairo-arabic-900-normal.woff2") format("woff2"); font-weight: 900; font-display: swap; }
+  @font-face { font-family: "Amiri"; src: url("./assets/fonts/amiri-arabic-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Amiri"; src: url("./assets/fonts/amiri-arabic-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Cormorant"; src: url("./assets/fonts/cormorant-garamond-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Cormorant"; src: url("./assets/fonts/cormorant-garamond-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+  :root{
+    --night:#0E0C0A; --night-2:#141110; --card:#181413; --inset:#0A0908;
+    --gold:#D6B27C; --gold-2:#E9CD9E; --gold-dim:rgba(214,178,124,.35); --gold-line:rgba(214,178,124,.22);
+    --ivory:#F4EEE4; --muted:#B3A695; --faint:#7E7264;
+    --ok:#8FB894; --ok-wash:rgba(143,184,148,.10);
+    --line:rgba(244,238,228,.10); --line-2:rgba(244,238,228,.18);
+    --font-body:"Cairo",system-ui,sans-serif; --font-display:"Amiri",serif; --font-latin:"Cormorant",serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--night);color:var(--ivory);font-family:var(--font-body);font-size:16px;line-height:1.8;-webkit-font-smoothing:antialiased}
+  body::before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse 110% 60% at 50% -10%,rgba(214,178,124,.10),transparent 60%);pointer-events:none;z-index:0}
+  ::selection{background:var(--gold);color:var(--night)}
+  a{color:inherit;text-decoration:none}
+  button{font-family:inherit;cursor:pointer}
+  .shell{width:100%;max-width:1200px;margin-inline:auto;padding-inline:clamp(1.25rem,4vw,2.5rem);position:relative;z-index:1}
+  .kicker{font-family:var(--font-latin);font-size:.7rem;letter-spacing:.5em;color:var(--gold);text-transform:uppercase}
+  .kicker-ar{font-size:.72rem;letter-spacing:.2em;color:var(--muted)}
+  .display{font-family:var(--font-display);font-weight:700;line-height:1.2;margin:0}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;border:1px solid transparent;padding:.85rem 1.8rem;font-size:.88rem;font-weight:700;letter-spacing:.02em;transition:.25s;border-radius:2px}
+  .btn.gold{background:var(--gold);color:#1A1206}
+  .btn.gold:hover{background:var(--gold-2);transform:translateY(-1px)}
+  .btn.outline{border-color:var(--gold-line);color:var(--ivory);background:transparent}
+  .btn.outline:hover{border-color:var(--gold);color:var(--gold)}
+
+  /* header */
+  .top{font-size:.7rem;border-bottom:1px solid var(--line);color:var(--muted)}
+  .top .shell{display:flex;justify-content:space-between;align-items:center;min-height:2.3rem;gap:1rem}
+  .top .dot{width:.42rem;height:.42rem;border-radius:50%;background:var(--ok);display:inline-block;margin-inline-end:.4rem}
+  .head{position:sticky;top:0;z-index:30;background:rgba(14,12,10,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+  .head .shell{display:flex;align-items:center;gap:2rem;min-height:5.4rem}
+  .brand{display:flex;align-items:center;gap:.9rem}
+  .brand-mark{width:2.9rem;height:2.9rem;border:1px solid var(--gold-line);display:grid;place-items:center;font-family:var(--font-display);font-size:1.5rem;color:var(--gold);position:relative;flex:none}
+  .brand-mark::after{content:"";position:absolute;inset:4px;border:1px solid var(--gold-line)}
+  .brand-name{font-family:var(--font-display);font-size:1.55rem;line-height:1;font-weight:700}
+  .brand-sub{font-family:var(--font-latin);font-size:.6rem;letter-spacing:.4em;color:var(--faint);margin-top:.35rem}
+  .nav{display:flex;gap:1.6rem;margin-inline-start:auto;font-size:.8rem;color:var(--muted)}
+  .nav a:hover{color:var(--gold)}
+  @media (max-width:900px){ .nav{display:none} }
+
+  /* hero */
+  .hero{text-align:center;padding-block:clamp(3.4rem,8vw,6.4rem) clamp(2rem,4vw,3rem);position:relative;overflow:hidden}
+  .hero::before{content:"ص";position:absolute;inset-inline-start:50%;top:-1rem;transform:translateX(50%);font-family:var(--font-display);font-size:clamp(22rem,46vw,38rem);line-height:1;color:rgba(214,178,124,.045);pointer-events:none}
+  .hero-inner{position:relative;max-width:880px;margin-inline:auto}
+  .hero-rule{display:flex;align-items:center;justify-content:center;gap:1rem;margin-bottom:1.6rem}
+  .hero-rule::before,.hero-rule::after{content:"";width:clamp(2rem,8vw,6rem);height:1px;background:var(--gold-line)}
+  .hero h1{font-size:clamp(3.2rem,8vw,6.6rem);margin:1rem 0 1.3rem}
+  .hero h1 em{font-style:normal;color:var(--gold)}
+  .hero p{max-width:46ch;margin:0 auto 2.2rem;color:var(--muted);font-size:1.02rem}
+  .hero-actions{display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap}
+  .hero-meta{margin-top:2.4rem;display:inline-flex;gap:1.6rem;align-items:center;font-size:.75rem;color:var(--faint);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding-block:.7rem}
+  .hero-meta b{color:var(--ivory);font-weight:600}
+  .hero-meta span+span{position:relative;padding-inline-start:1.6rem}
+  .hero-meta span+span::before{content:"";position:absolute;inset-inline-start:0;top:50%;width:1px;height:12px;background:var(--line-2);transform:translateY(-50%)}
+  @media (max-width:560px){ .hero-meta{display:none} }
+
+  /* reserve glass */
+  .reserve{max-width:1000px;margin:0 auto clamp(2rem,5vw,3.4rem);background:rgba(24,20,19,.72);border:1px solid var(--gold-line);backdrop-filter:blur(18px);display:grid;grid-template-columns:1.3fr 1fr 1fr auto;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+  .rf{padding:1rem 1.3rem;border-inline-end:1px solid var(--line);display:grid;gap:.2rem;text-align:start}
+  .rf label{font-size:.63rem;letter-spacing:.18em;color:var(--faint);font-weight:700}
+  .rf select{background:transparent;border:0;color:var(--ivory);font-family:inherit;font-size:.9rem;font-weight:600;outline:none;padding:0}
+  .rf select option{background:var(--card);color:var(--ivory)}
+  .reserve .btn{border-radius:0}
+  @media (max-width:820px){ .reserve{grid-template-columns:1fr 1fr;margin-inline:1.25rem} .reserve .btn{grid-column:1/-1} .rf:nth-child(2){border-inline-end:0} }
+
+  /* sections */
+  .sec{padding-block:clamp(3.4rem,7vw,5.6rem);border-top:1px solid var(--line)}
+  .sec-head{display:flex;justify-content:space-between;align-items:end;gap:2rem;margin-bottom:2.6rem;flex-wrap:wrap}
+  .sec-head h2{font-size:clamp(2rem,4.2vw,3.4rem);margin-top:.6rem}
+  .sec-head .side{font-size:.8rem;color:var(--muted);max-width:34ch}
+  .gold-line{height:1px;background:linear-gradient(90deg,var(--gold-line),transparent)}
+
+  .svc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+  .svc{border:1px solid var(--line);background:linear-gradient(180deg,rgba(24,20,19,.9),rgba(16,13,12,.9));padding:1.6rem;display:grid;grid-template-columns:auto 1fr auto;gap:1.2rem;align-items:center;transition:.3s;position:relative;overflow:hidden}
+  .svc::after{content:"";position:absolute;inset-inline-start:0;bottom:0;width:100%;height:1px;background:var(--gold-line);transform:scaleX(0);transform-origin:right;transition:.4s}
+  .svc:hover{border-color:var(--gold-line);transform:translateY(-2px)}
+  .svc:hover::after{transform:scaleX(1)}
+  .svc-n{font-family:var(--font-latin);font-size:1.05rem;color:var(--gold);border:1px solid var(--gold-line);width:2.6rem;height:2.6rem;display:grid;place-items:center;border-radius:50%}
+  .svc h3{margin:0;font-family:var(--font-display);font-size:1.45rem;font-weight:700}
+  .svc small{display:block;color:var(--faint);font-size:.72rem;margin-top:.15rem}
+  .svc .price{font-family:var(--font-latin);font-size:1.5rem;color:var(--gold);white-space:nowrap}
+  .svc .price span{font-family:var(--font-body);font-size:.66rem;color:var(--faint)}
+  @media (max-width:780px){ .svc-grid{grid-template-columns:1fr} }
+
+  .about{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(2rem,5vw,4rem);align-items:center}
+  .about-plate{border:1px solid var(--gold-line);aspect-ratio:1;display:grid;place-items:center;position:relative;background:radial-gradient(circle at 50% 40%,rgba(214,178,124,.08),transparent 65%)}
+  .about-plate::before{content:"";position:absolute;inset:12px;border:1px solid var(--line)}
+  .about-plate .big{font-family:var(--font-display);font-size:clamp(6rem,14vw,10rem);line-height:1;color:var(--gold)}
+  .about-plate .latin{position:absolute;bottom:1.6rem;font-family:var(--font-latin);letter-spacing:.5em;font-size:.62rem;color:var(--faint)}
+  .about p{color:var(--muted);font-size:.95rem}
+  .about-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:1.8rem}
+  .as{border-top:1px solid var(--gold-line);padding-top:.8rem}
+  .as b{display:block;font-family:var(--font-latin);font-size:1.8rem;color:var(--gold);line-height:1}
+  .as span{font-size:.68rem;color:var(--faint);display:block;margin-top:.3rem}
+  @media (max-width:820px){ .about{grid-template-columns:1fr} .about-plate{max-width:420px;margin-inline:auto;width:100%} }
+
+  .team{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  .member{border:1px solid var(--line);padding:2rem;display:flex;gap:1.4rem;align-items:center;background:var(--night-2);transition:.3s}
+  .member:hover{border-color:var(--gold-line)}
+  .avatar{width:5rem;height:5rem;border-radius:50%;border:1px solid var(--gold-line);display:grid;place-items:center;font-family:var(--font-display);font-size:1.8rem;color:var(--gold);position:relative;flex:none}
+  .avatar::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1px solid var(--line)}
+  .member h3{margin:0;font-family:var(--font-display);font-size:1.35rem}
+  .member p{margin:.2rem 0 0;font-size:.72rem;color:var(--faint);letter-spacing:.08em}
+  @media (max-width:700px){ .team{grid-template-columns:1fr} }
+
+  .visit{display:grid;grid-template-columns:1fr 1fr;gap:clamp(2rem,5vw,4rem)}
+  .hours{border:1px solid var(--line)}
+  .hrow{display:flex;justify-content:space-between;padding:.72rem 1.2rem;border-bottom:1px solid var(--line);font-size:.83rem;color:var(--muted)}
+  .hrow:last-child{border-bottom:0}
+  .hrow b{color:var(--ivory);font-family:var(--font-latin);font-size:.95rem;letter-spacing:.05em}
+  .hrow.now{background:rgba(214,178,124,.06)}
+  .hrow.now b,.hrow.now span{color:var(--gold)}
+  .contact{display:grid;gap:1rem;align-content:start}
+  .cline{display:flex;gap:1rem;align-items:center;border:1px solid var(--line);padding:1rem 1.2rem;transition:.2s}
+  .cline:hover{border-color:var(--gold-line)}
+  .cline .ic{width:2.4rem;height:2.4rem;border:1px solid var(--gold-line);border-radius:50%;display:grid;place-items:center;color:var(--gold);font-size:.9rem;flex:none}
+  .cline small{display:block;font-size:.62rem;letter-spacing:.16em;color:var(--faint)}
+  .cline span{font-size:.9rem;font-weight:600}
+  @media (max-width:820px){ .visit{grid-template-columns:1fr} }
+
+  footer{border-top:1px solid var(--gold-line);padding-block:2.8rem 1.6rem;background:var(--night-2)}
+  .fgrid{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:2rem}
+  .fbrand{font-family:var(--font-display);font-size:2.4rem;line-height:1}
+  .fsub{font-family:var(--font-latin);letter-spacing:.45em;font-size:.6rem;color:var(--faint);margin-top:.5rem}
+  .fcol h4{margin:0 0 .7rem;font-size:.66rem;letter-spacing:.2em;color:var(--gold)}
+  .fcol a{display:block;padding:.22rem 0;font-size:.82rem;color:var(--muted)}
+  .fcol a:hover{color:var(--gold)}
+  .fbottom{display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:2rem;padding-top:1.2rem;font-size:.68rem;color:var(--faint)}
+  @media (max-width:700px){ .fgrid{grid-template-columns:1fr 1fr} .fbrand{grid-column:1/-1} }
+
+  /* booking */
+  .bhead{border-bottom:1px solid var(--line);background:rgba(14,12,10,.8)}
+  .bhead .shell{display:flex;justify-content:space-between;align-items:center;min-height:4.8rem;gap:1rem;font-size:.74rem;color:var(--muted)}
+  .bwrap{padding-block:2.6rem 4.2rem}
+  .btitle{display:flex;justify-content:space-between;align-items:end;gap:1rem;flex-wrap:wrap;margin-bottom:2rem}
+  .btitle h1{font-size:clamp(1.9rem,3.6vw,2.8rem);margin:.5rem 0 0}
+  .bsteps{display:flex;align-items:center;gap:.6rem;margin-bottom:2rem;flex-wrap:wrap}
+  .bstep{display:flex;align-items:center;gap:.55rem;font-size:.78rem;color:var(--faint)}
+  .bstep b{width:1.9rem;height:1.9rem;border-radius:50%;border:1px solid var(--line-2);display:grid;place-items:center;font-family:var(--font-latin);font-size:.8rem;font-weight:600}
+  .bstep.done b{background:var(--gold);color:#1A1206;border-color:var(--gold)}
+  .bstep.active{color:var(--ivory)}
+  .bstep.active b{border-color:var(--gold);color:var(--gold)}
+  .bstep-sep{width:2rem;height:1px;background:var(--line-2)}
+  .bgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:1.4rem;align-items:start}
+  .panel{border:1px solid var(--line);background:var(--night-2)}
+  .phead{padding:1.1rem 1.3rem;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .phead h2{margin:0;font-family:var(--font-display);font-size:1.3rem}
+  .phead span{font-size:.7rem;color:var(--faint)}
+  .chips{display:flex;flex-wrap:wrap;gap:.45rem;padding:1rem 1.3rem;border-bottom:1px solid var(--line)}
+  .chip{border:1px solid var(--line-2);background:transparent;color:var(--muted);border-radius:999px;padding:.32rem .95rem;font-size:.74rem}
+  .chip.on{background:var(--gold);border-color:var(--gold);color:#1A1206;font-weight:700}
+  .plist{padding:.7rem 1.3rem 1.3rem;display:grid;gap:.5rem}
+  .pitem{display:flex;align-items:center;gap:.9rem;border:1px solid var(--line);padding:.9rem 1rem;background:transparent;color:var(--ivory);text-align:start;transition:.2s}
+  .pitem:hover{border-color:var(--gold-line)}
+  .pitem.on{border-color:var(--gold);background:rgba(214,178,124,.07)}
+  .rdo{width:1.05rem;height:1.05rem;border-radius:50%;border:1px solid var(--line-2);display:grid;place-items:center;flex:none;font-size:.55rem}
+  .pitem.on .rdo{border-color:var(--gold);background:var(--gold);color:#1A1206}
+  .pitem .nm{font-weight:700;font-size:.9rem}
+  .pitem .sub{font-size:.7rem;color:var(--faint);display:block}
+  .pitem .pr{margin-inline-start:auto;font-family:var(--font-latin);color:var(--gold);font-size:1.1rem;white-space:nowrap}
+  .pfoot{padding:1rem 1.3rem;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+  .pfoot small{color:var(--faint);font-size:.7rem}
+  .sum{padding:1.2rem 1.3rem;display:grid;gap:.75rem}
+  .srow{display:flex;justify-content:space-between;font-size:.8rem;padding-bottom:.6rem;border-bottom:1px dashed var(--line)}
+  .srow span{color:var(--faint)} .srow b{font-weight:600}
+  .stot{display:flex;justify-content:space-between;align-items:center}
+  .stot b{font-family:var(--font-latin);font-size:1.7rem;color:var(--gold)}
+  .sum .btn{width:100%}
+  .snote{font-size:.68rem;color:var(--faint);text-align:center}
+  @media (max-width:900px){ .bgrid{grid-template-columns:1fr} }
+
+  /* switcher */
+  .mockbar{position:fixed;inset-inline-start:16px;bottom:16px;z-index:100;display:flex;align-items:center;gap:.3rem;background:rgba(24,20,19,.92);border:1px solid var(--gold-line);color:var(--ivory);padding:.4rem .5rem;border-radius:999px;backdrop-filter:blur(10px);font-size:.7rem}
+  .mockbar span{padding-inline:.6rem;opacity:.65}
+  .mockbar button{border:0;background:transparent;color:inherit;padding:.35rem .8rem;border-radius:999px;font-size:.7rem;font-weight:600;opacity:.75}
+  .mockbar button.on{background:var(--gold);color:#1A1206;opacity:1}
+  @media (max-width:600px){ .mockbar span{display:none} }
+  .view[hidden]{display:none}
+</style>
+</head>
+<body>
+
+<!-- ═════════ LANDING ═════════ -->
+<div class="view" id="view-landing">
+  <div class="top"><div class="shell">
+    <span><span class="dot"></span> مفتوح الآن · حتى 22:00</span>
+    <span dir="ltr">01094693361</span>
+  </div></div>
+
+  <header class="head"><div class="shell">
+    <a class="brand" href="#">
+      <span class="brand-mark">ص</span>
+      <span><span class="brand-name">صالون برو</span><span class="brand-sub">SALON PRO · CAIRO</span></span>
+    </a>
+    <nav class="nav"><a href="#services">الخدمات</a><a href="#about">عن الصالون</a><a href="#team">الفريق</a><a href="#visit">زيارتك</a></nav>
+    <button class="btn gold" onclick="showView('booking')">احجز موعدك</button>
+  </div></header>
+
+  <main>
+    <section class="hero"><div class="shell"><div class="hero-inner">
+      <div class="hero-rule"><span class="kicker">Salon Pro · Cairo</span></div>
+      <p class="kicker-ar">حلاقة كلاسيكية · معايير حديثة</p>
+      <h1 class="display">الفن في <em>التفاصيل</em>.</h1>
+      <p>مقص دقيق، موس حاد، ووقت كافٍ لكل تفصيلة. نجلسك، نسمعك، ثم نبدأ — بموعد أو بدونه.</p>
+      <div class="hero-actions">
+        <button class="btn gold" onclick="showView('booking')">احجز موعدك الآن</button>
+        <a class="btn outline" href="#services">تصفّح الخدمات</a>
+      </div>
+      <div class="hero-meta"><span><b>4</b> خدمات</span><span><b>2</b> حلاقين</span><span><b>7</b> أيام أسبوعيًا</span><span><b>10–22</b> ساعات العمل</span></div>
+    </div></div></section>
+
+    <div class="shell">
+      <div class="reserve">
+        <div class="rf"><label>الخدمة</label><select><option>حلاقة شعر</option><option>حلاقة ذقن</option><option>شعر وذقن</option><option>تنظيف بشرة</option></select></div>
+        <div class="rf"><label>الحلاق</label><select><option>أي حلاق متاح</option><option>احمد عادل ابراهيم</option><option>Ahmed adel</option></select></div>
+        <div class="rf"><label>الموعد</label><select><option>اليوم · 12:00</option><option>اليوم · 12:45</option><option>غدًا · 10:00</option></select></div>
+        <button class="btn gold" onclick="showView('booking')">احجز</button>
+      </div>
+    </div>
+
+    <section class="sec" id="services"><div class="shell">
+      <div class="sec-head">
+        <div><p class="kicker">Services</p><h2 class="display">ما نقدّمه لك</h2></div>
+        <p class="side">كل خدمة بوقتها وسعرها المعلن، من غير مفاجآت على الكاشير.</p>
+      </div>
+      <div class="svc-grid">
+        <article class="svc"><span class="svc-n">I</span><div><h3>حلاقة شعر</h3><small>قص · تشطيب · تصفيف</small></div><span class="price">100 <span>ج.م</span></span></article>
+        <article class="svc"><span class="svc-n">II</span><div><h3>حلاقة ذقن</h3><small>موس كلاسيكي · كمادات دافئة</small></div><span class="price">50 <span>ج.م</span></span></article>
+        <article class="svc"><span class="svc-n">III</span><div><h3>شعر وذقن</h3><small>الجلسة الكاملة · 45 دقيقة</small></div><span class="price">130 <span>ج.م</span></span></article>
+        <article class="svc"><span class="svc-n">IV</span><div><h3>تنظيف بشرة</h3><small>تقشير عميق · ترطيب</small></div><span class="price">150 <span>ج.م</span></span></article>
+      </div>
+    </div></section>
+
+    <section class="sec" id="about"><div class="shell"><div class="about">
+      <figure class="about-plate" style="margin:0"><span class="big">ص</span><span class="latin">SALON PRO</span></figure>
+      <div>
+        <p class="kicker">The house</p>
+        <h2 class="display" style="font-size:clamp(1.9rem,3.6vw,2.9rem);margin:.5rem 0 1rem">مقعد واحد، تركيز كامل.</h2>
+        <p>لا نستقبل أكثر مما نستطيع. كل عميل له كرسيه ووقته وحلاقه — ولذلك تخرج من هنا كما تخيّلت بالضبط.</p>
+        <div class="about-stats">
+          <div class="as"><b>02</b><span>حلاقين</span></div>
+          <div class="as"><b>04</b><span>خدمات</span></div>
+          <div class="as"><b>07</b><span>أيام عمل</span></div>
+        </div>
+        <div style="margin-top:1.8rem"><button class="btn outline" onclick="showView('booking')">احجز مقعدك →</button></div>
+      </div>
+    </div></div></section>
+
+    <section class="sec" id="team"><div class="shell">
+      <div class="sec-head">
+        <div><p class="kicker">The hands</p><h2 class="display">اليد التي تحمل المقص</h2></div>
+        <p class="side">اختر حلاقك المفضل عند الحجز، أو اتركها لنا ونوزّعها على الأسرع.</p>
+      </div>
+      <div class="team">
+        <article class="member"><span class="avatar">أ</span><div><h3>احمد عادل ابراهيم</h3><p>حلاق · قص وتشطيب</p></div></article>
+        <article class="member"><span class="avatar">A</span><div><h3>Ahmed adel</h3><p>حلاق · حلاقة وذقن</p></div></article>
+      </div>
+    </div></section>
+
+    <section class="sec" id="visit"><div class="shell">
+      <div class="sec-head">
+        <div><p class="kicker">Visit</p><h2 class="display">زيارتك</h2></div>
+        <p class="side">نفتح أبوابنا سبتًا إلى خميس من العاشرة صباحًا، والجمعة بعد الصلاة.</p>
+      </div>
+      <div class="visit">
+        <div class="hours">
+          <div class="hrow"><span>السبت</span><b>10:00 – 22:00</b></div>
+          <div class="hrow"><span>الأحد</span><b>10:00 – 22:00</b></div>
+          <div class="hrow"><span>الاثنين</span><b>10:00 – 22:00</b></div>
+          <div class="hrow"><span>الثلاثاء</span><b>10:00 – 22:00</b></div>
+          <div class="hrow now"><span>الأربعاء · اليوم</span><b>10:00 – 22:00</b></div>
+          <div class="hrow"><span>الخميس</span><b>10:00 – 22:00</b></div>
+          <div class="hrow"><span>الجمعة</span><b>14:00 – 22:00</b></div>
+        </div>
+        <div class="contact">
+          <a class="cline" href="tel:01094693361"><span class="ic">☎</span><div><small>الهاتف</small><span dir="ltr">01094693361</span></div></a>
+          <a class="cline" href="#"><span class="ic">✆</span><div><small>واتساب</small><span>تواصل عبر واتساب</span></div></a>
+          <a class="cline" href="#"><span class="ic">⌖</span><div><small>الفرع</small><span>القاهرة · صالون برو</span></div></a>
+          <a class="cline" href="#"><span class="ic">◷</span><div><small>الوقت الآن</small><span>الأربعاء · 9:12 مساءً</span></div></a>
+        </div>
+      </div>
+    </div></section>
+  </main>
+
+  <footer><div class="shell">
+    <div class="fgrid">
+      <div>
+        <div class="fbrand">صالون برو</div>
+        <div class="fsub">SALON PRO · CAIRO</div>
+        <p style="max-width:32ch;font-size:.8rem;color:var(--muted);margin-top:1rem">حلاقة كلاسيكية بمعايير حديثة. نستقبلك بموعد أو بدونه.</p>
+      </div>
+      <div class="fcol"><h4>روابط</h4><a href="#services">الخدمات</a><a href="#team">الفريق</a><a href="#visit">زيارتك</a></div>
+      <div class="fcol"><h4>الحجز</h4><a href="#" onclick="showView('booking');return false">احجز موعدك</a><a href="#">حساب العضو</a><a href="#">تسجيل الدخول</a></div>
+    </div>
+    <div class="fbottom"><span>© 2026 صالون برو · جميع الحقوق محفوظة</span><span>صُنع بعناية · القاهرة</span></div>
+  </div></footer>
+</div>
+
+<!-- ═════════ BOOKING ═════════ -->
+<div class="view" id="view-booking" hidden>
+  <header class="bhead"><div class="shell">
+    <a class="brand" href="#" onclick="showView('landing');return false">
+      <span class="brand-mark">ص</span>
+      <span><span class="brand-name" style="font-size:1.25rem">صالون برو</span><span class="brand-sub">SALON PRO · CAIRO</span></span>
+    </a>
+    <span>حجز آمن · دفع عند الوصول</span>
+  </div></header>
+
+  <div class="bwrap"><div class="shell">
+    <div class="btitle">
+      <div><p class="kicker" style="margin:0">Booking · 4 steps</p><h1 class="display">اختر خدمتك الأولى</h1></div>
+      <button class="btn outline" onclick="showView('landing')">← رجوع للرئيسية</button>
+    </div>
+
+    <div class="bsteps">
+      <div class="bstep active"><b>1</b> الخدمات</div><span class="bstep-sep"></span>
+      <div class="bstep"><b>2</b> الحلاق</div><span class="bstep-sep"></span>
+      <div class="bstep"><b>3</b> الموعد</div><span class="bstep-sep"></span>
+      <div class="bstep"><b>4</b> التأكيد</div>
+    </div>
+
+    <div class="bgrid">
+      <section class="panel">
+        <div class="phead"><h2>الخدمات</h2><span>اختر ما يناسبك من القائمة</span></div>
+        <div class="chips">
+          <button class="chip on">الكل</button><button class="chip">شعر</button><button class="chip">ذقن</button><button class="chip">بشرة</button><button class="chip">عناية</button>
+        </div>
+        <div class="plist">
+          <button class="pitem on"><span class="rdo">✓</span><span><span class="nm">حلاقة شعر</span><span class="sub">30 دقيقة · قص وتشطيب</span></span><span class="pr">100 ج.م</span></button>
+          <button class="pitem"><span class="rdo"></span><span><span class="nm">حلاقة ذقن</span><span class="sub">20 دقيقة · موس وكمادات</span></span><span class="pr">50 ج.م</span></button>
+          <button class="pitem"><span class="rdo"></span><span><span class="nm">شعر وذقن</span><span class="sub">45 دقيقة · الجلسة الكاملة</span></span><span class="pr">130 ج.م</span></button>
+          <button class="pitem"><span class="rdo"></span><span><span class="nm">تنظيف بشرة</span><span class="sub">40 دقيقة · تقشير وترطيب</span></span><span class="pr">150 ج.م</span></button>
+        </div>
+        <div class="pfoot"><small>يمكنك اختيار أكثر من خدمة في نفس الحجز</small><button class="btn gold">المتابعة لاختيار الحلاق →</button></div>
+      </section>
+
+      <aside class="panel">
+        <div class="phead"><h2>ملخص الحجز</h2><span>1 خدمة</span></div>
+        <div class="sum">
+          <div class="srow"><span>الخدمة</span><b>حلاقة شعر</b></div>
+          <div class="srow"><span>الحلاق</span><b>أي حلاق متاح</b></div>
+          <div class="srow"><span>التاريخ</span><b>الأربعاء · 8 ديسمبر</b></div>
+          <div class="srow"><span>الوقت</span><b>12:00 ظهرًا</b></div>
+          <div class="srow"><span>المدة التقديرية</span><b>30 دقيقة</b></div>
+          <div class="stot"><span>الإجمالي</span><b>100 ج.م</b></div>
+          <button class="btn gold">المتابعة →</button>
+          <span class="snote">✓ لا يلزم كارت — الدفع في الصالون</span>
+        </div>
+      </aside>
+    </div>
+  </div></div>
+</div>
+
+<div class="mockbar">
+  <span>معاينة B · ليل فاخر</span>
+  <button class="on" data-v="landing">الرئيسية</button>
+  <button data-v="booking">صفحة الحجز</button>
+</div>
+
+<script>
+  function showView(name) {
+    document.getElementById('view-landing').hidden = name !== 'landing';
+    document.getElementById('view-booking').hidden = name !== 'booking';
+    document.querySelectorAll('.mockbar button').forEach(b => b.classList.toggle('on', b.dataset.v === name));
+    window.scrollTo({ top: 0 });
+  }
+  document.querySelectorAll('.mockbar button').forEach(b => b.addEventListener('click', () => showView(b.dataset.v)));
+  document.querySelectorAll('.pitem').forEach(p => p.addEventListener('click', () => {
+    document.querySelectorAll('.pitem').forEach(x => x.classList.remove('on'));
+    p.classList.add('on');
+  }));
+  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+    document.querySelectorAll('.chip').forEach(x => x.classList.remove('on'));
+    c.classList.add('on');
+  }));
+</script>
+</body>
+</html>
