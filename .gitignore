@@ -1,4 +1,5 @@
 backend/.env
+backend/.env.bak-*
 backend/.venv/
 backend/generated_invoices/
 backend/**/__pycache__/
