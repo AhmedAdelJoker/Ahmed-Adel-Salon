@@ -32,7 +32,13 @@ _cache: dict[str, tzinfo] = {}
 
 
 def resolve_timezone(name: str | None) -> tzinfo:
-    """Return a tzinfo for ``name``, degrading to a fixed offset when unknown."""
+    """Return a tzinfo for ``name``, degrading to a fixed offset when unknown.
+
+    The fixed-offset fallback is reachable when the zone truly does not
+    exist (typo in SALON_TIMEZONE) — NOT merely because Windows lacks
+    system tzdata: ``tzdata`` is pinned in requirements.txt for exactly
+    that, and ``zoneinfo`` picks it up automatically via ``TZPATH``.
+    """
     key = (name or DEFAULT_TIMEZONE).strip() or DEFAULT_TIMEZONE
     cached = _cache.get(key)
     if cached is not None:

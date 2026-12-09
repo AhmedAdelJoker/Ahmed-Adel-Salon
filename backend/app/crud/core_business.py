@@ -98,7 +98,12 @@ def _mirror_shop_to_business(db: Session, shop, payload: dict) -> None:
         changed["tax_rate"] = Decimal(str(payload["tax_rate"]))
     if not changed:
         return
-    row = db.query(BusinessSettings).filter(BusinessSettings.id == 1).first()
+    # Lock the canonical row: this mirror write bumps BusinessSettings.version,
+    # and an unlocked read-modify-write here is invisible to (and can be
+    # overwritten by) the optimistic-locking PUT path.
+    from app.core.locking import lock_one
+
+    row = lock_one(db, BusinessSettings, 1, id_column=BusinessSettings.id)
     if row is None:
         row = BusinessSettings(id=1)
         db.add(row)

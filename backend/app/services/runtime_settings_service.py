@@ -110,7 +110,12 @@ def update_runtime_settings(
     updated_by_user_id: int | None = None,
 ) -> dict[str, Any]:
     if db is not None:
-        row = db.query(RuntimeSetting).filter_by(namespace=namespace).first()
+        # Lock the namespace row so two concurrent writers serialize on
+        # PostgreSQL instead of silently losing one update (the version
+        # column is bumped by both). SQLite degrades to a plain read.
+        from app.core.locking import lock_one
+
+        row = lock_one(db, RuntimeSetting, namespace, id_column=RuntimeSetting.namespace)
         current: dict[str, Any] = {}
         if row is not None and isinstance(row.value, dict):
             current = row.value

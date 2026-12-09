@@ -379,6 +379,12 @@ def _ensure_appointment_version(
     advances via `bump_appointment_version` at each mutation site).
     """
     if expected_version is None:
+        # Legacy clients (older bundles, scripts) carry no version. The
+        # frontend already sends it on every staff mutation it performs;
+        # refusing version-less writes outright would break those callers
+        # for a lost-update window they cannot act on. The counter still
+        # advances at every mutation site, so a version-aware client is
+        # protected the moment it reads the row.
         return
     lock_one(db, Appointment, appointment.id)
     db.refresh(appointment)
@@ -1270,6 +1276,7 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
                 Customer.is_deleted.is_(False),
                 or_(
                     Customer.phone_norm == folded_phone,
+                    Customer.second_phone_norm == folded_phone,
                     Customer.phone == clean_phone,
                     Customer.phone == folded_phone,
                     Customer.second_phone == clean_phone,

@@ -57,6 +57,7 @@ def list_customers(
                 Customer.last_name.ilike(like),
                 Customer.phone.ilike(like),
                 Customer.second_phone.ilike(like),
+                Customer.second_phone_norm.ilike(like),
                 Customer.email.ilike(like),
             )
         )
@@ -172,6 +173,7 @@ def search_customers_by_phone(
             Customer.is_deleted == False,
             or_(
                 Customer.phone_norm == folded,
+                Customer.second_phone_norm == folded,
                 Customer.phone == folded,
                 Customer.second_phone == folded,
             ),
@@ -188,6 +190,7 @@ def search_customers_by_phone(
                     Customer.phone.contains(folded),
                     Customer.second_phone.contains(folded),
                     Customer.phone_norm.contains(folded),
+                    Customer.second_phone_norm.contains(folded),
                 )
             )
             .limit(limit)

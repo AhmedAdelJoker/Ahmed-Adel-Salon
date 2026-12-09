@@ -68,6 +68,13 @@ class Customer(Base):
     # check-then-insert races.
     phone_norm = Column(String(30), nullable=True)
     second_phone = Column(String(30), nullable=True, index=True)
+    # Digits-only folded form of second_phone (same normalization as
+    # phone_norm), so the second number resolves identities the same way
+    # the primary does — stored spellings like "+2015..." previously
+    # failed to match in POS/search resolution. Non-unique by design: a
+    # household may legitimately share a number, and duplicates between a
+    # primary and a second phone are a merge suggestion, not a violation.
+    second_phone_norm = Column(String(30), nullable=True, index=True)
     email = Column(String(255), nullable=True, index=True)
     notes = Column(String(1000), nullable=True)
     
@@ -109,9 +116,12 @@ def _customer_phone_norm_on_insert(mapper, connection, target):
     # normalized phone automatically — the partial unique index can only
     # backstop rows that carry phone_norm.
     target.phone_norm = normalize_phone(target.phone)
+    target.second_phone_norm = normalize_phone(target.second_phone)
 
 
 @event.listens_for(Customer, "before_update")
 def _customer_phone_norm_on_update(mapper, connection, target):
     if inspect(target).attrs.phone.history.has_changes():
         target.phone_norm = normalize_phone(target.phone)
+    if inspect(target).attrs.second_phone.history.has_changes():
+        target.second_phone_norm = normalize_phone(target.second_phone)

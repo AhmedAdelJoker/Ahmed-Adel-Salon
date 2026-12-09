@@ -327,6 +327,7 @@ class PosCheckoutService:
                     Customer.is_deleted.is_(False),
                     or_(
                         Customer.phone_norm == folded_phone,
+                        Customer.second_phone_norm == folded_phone,
                         Customer.phone == phone,
                         Customer.phone == folded_phone,
                         Customer.second_phone == phone,
@@ -601,6 +602,7 @@ class PosCheckoutService:
                     Customer.is_deleted.is_(False),
                     or_(
                         Customer.phone_norm == folded_phone,
+                        Customer.second_phone_norm == folded_phone,
                         Customer.phone == phone,
                         Customer.phone == folded_phone,
                         Customer.second_phone == phone,

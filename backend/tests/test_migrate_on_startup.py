@@ -87,7 +87,7 @@ def test_migrate_on_startup_stamps_then_upgrades_legacy(monkeypatch, tmp_path):
         version=None,
     )
     _run(monkeypatch, db)
-    assert _stamped(db) == "rtcut20261"
+    assert _stamped(db) == _head()
     # The pre-existing table survived the stamp+upgrade route.
     assert _has_table(db, "customers")
 
@@ -99,6 +99,6 @@ def test_migrate_on_startup_upgrades_empty_without_stamp(monkeypatch, tmp_path):
     conn.commit()
     conn.close()
     _run(monkeypatch, db)
-    assert _stamped(db) == "rtcut20261"
+    assert _stamped(db) == _head()
     # A from-base upgrade built the real schema.
     assert _has_table(db, "customers")

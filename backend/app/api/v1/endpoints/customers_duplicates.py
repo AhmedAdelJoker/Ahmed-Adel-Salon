@@ -43,6 +43,8 @@ def _customer_identity_rows(db: Session):
             Customer.last_name,
             Customer.phone,
             Customer.phone_norm,
+            Customer.second_phone,
+            Customer.second_phone_norm,
         )
         .filter(Customer.is_deleted == False)
         .order_by(Customer.customer_id.asc())
@@ -67,20 +69,40 @@ def group_duplicate_customers(rows) -> list[tuple[str, str, list[int]]]:
         for row in rows:
             if row.customer_id in assigned:
                 continue
-            key = key_for(row)
-            if key:
-                buckets.setdefault(key, []).append(row.customer_id)
+            keys = key_for(row)
+            if keys is None:
+                keys = ()
+            elif isinstance(keys, str):
+                keys = (keys,)
+            for key in keys:
+                if key:
+                    buckets.setdefault(key, []).append(row.customer_id)
         for key, ids in buckets.items():
-            if len(ids) < 2:
+            distinct = sorted(set(ids))
+            if len(distinct) < 2:
                 continue
-            assigned.update(ids)
-            groups.append((f"{prefix}:{key}", match_reason, ids))
+            assigned.update(distinct)
+            groups.append((f"{prefix}:{key}", match_reason, distinct))
 
     def phone_of(row) -> str:
         return row.phone_norm or normalize_phone(row.phone)
 
+    def second_phone_of(row) -> str:
+        return getattr(row, "second_phone_norm", None) or normalize_phone(
+            getattr(row, "second_phone", None)
+        )
+
+    def phone_numbers(row) -> tuple[str, str]:
+        """(primary, second) normalized — dedup must see the swap case:
+        the same person with primary/second exchanged across two rows."""
+        return phone_of(row), second_phone_of(row)
+
     def full_phone(row):
         value = phone_of(row)
+        return value if value and value != _PHONE_PLACEHOLDER else None
+
+    def second_full_phone(row):
+        value = second_phone_of(row)
         return value if value and value != _PHONE_PLACEHOLDER else None
 
     def phone_tail(row):
@@ -89,6 +111,15 @@ def group_duplicate_customers(rows) -> list[tuple[str, str, list[int]]]:
             return None
         return value[-9:]
 
+    def all_phone_keys(row) -> set[str]:
+        keys = set()
+        for value in phone_numbers(row):
+            if value and value != _PHONE_PLACEHOLDER:
+                keys.add(value)
+                if len(value) >= 9:
+                    keys.add(value[-9:])
+        return keys
+
     def full_name(row):
         value = normalize_customer_name(row.first_name, row.last_name)
         # Single common names ("محمد", "Ali") are too weak to suggest a merge.
@@ -96,8 +127,8 @@ def group_duplicate_customers(rows) -> list[tuple[str, str, list[int]]]:
             return None
         return value
 
-    collect("phone", "phone", full_phone)
-    collect("phone_tail", "phone_tail", phone_tail)
+    collect("phone", "phone", lambda r: (full_phone(r), second_full_phone(r)))
+    collect("phone_tail", "phone_tail", lambda r: tuple(all_phone_keys(r)))
     collect("name", "name", full_name)
 
     # Fuzzy name matching runs only for records not already grouped by phone

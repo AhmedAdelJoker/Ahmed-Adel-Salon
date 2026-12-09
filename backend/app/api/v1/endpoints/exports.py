@@ -51,18 +51,25 @@ router = APIRouter(prefix="/exports", tags=["Exports"])
 
 
 def _enforce_export_permission(db, current_user: User):
-    """Check restrictExportsToManagers setting (DB-backed policies)."""
+    """Check restrictExportsToManagers setting (DB-backed policies).
+
+    Fail-CLOSED: if the policy cannot be read (no db, settings error), the
+    export is refused for non-manager roles instead of silently allowed.
+    The previous fail-open except-pass meant a transient settings read
+    failure quietly widened export access to cashier/barber roles.
+    """
     try:
         from app.services.runtime_settings_service import get_security_settings
 
         sec = get_security_settings(db) if db is not None else {}
-        if sec.get("restrictExportsToManagers", True):
-            if current_user.role not in ("owner", "admin", "manager", "accountant"):
-                raise HTTPException(status_code=403, detail="التصدير متاح للإدارة فقط")
+        restricted = sec.get("restrictExportsToManagers", True)
     except HTTPException:
         raise
     except Exception:
-        pass
+        # Policy unreadable: default to restricted (the schema default).
+        restricted = True
+    if restricted and current_user.role not in ("owner", "admin", "manager", "accountant"):
+        raise HTTPException(status_code=403, detail="التصدير متاح للإدارة فقط")
 
 
 # A single report request must not be able to hold a month's whole ledger in
