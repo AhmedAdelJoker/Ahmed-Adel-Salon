@@ -126,7 +126,7 @@ export function InventoryHero({
         {/* Left: headline number + composition */}
         <div className="flex flex-col justify-between gap-6 lg:col-span-7">
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-white/70">
+            <div className="flex flex-wrap items-center gap-2 text-label-sm font-black uppercase tracking-[0.22em] text-white/70">
               <Package size={13} strokeWidth={2.5} aria-hidden />
               {t("inventory.heroValueLabel")}
               {/*
@@ -135,7 +135,7 @@ export function InventoryHero({
                 exactly like the insights panel next to it. The list below may
                 be filtered, and this pill is what says so.
               */}
-              <span className="rounded-full border border-white/25 bg-black/20 px-2 py-0.5 text-[9px] font-black tracking-normal text-white/80">
+              <span className="rounded-full border border-white/25 bg-black/20 px-2 py-0.5 text-label-sm font-black tracking-normal text-white/80">
                 {t("inventory.scopeCatalogue")}
               </span>
             </div>
@@ -170,7 +170,7 @@ export function InventoryHero({
               </p>
             )}
             {missingPack > 0 && (
-              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[9px] font-bold text-white/90 backdrop-blur-sm">
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-label-sm font-bold text-white/90 backdrop-blur-sm">
                 <AlertTriangle size={11} strokeWidth={2.5} aria-hidden />
                 {t("inventory.heroMissingPack", { count: countOption(missingPack) })}
               </p>
@@ -178,7 +178,7 @@ export function InventoryHero({
           </div>
 
           <div>
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
+            <p className="mb-2 text-label-sm font-bold uppercase tracking-[0.18em] text-white/60">
               {t("inventory.heroDistribution")}
             </p>
             {shares.length > 0 ? (
@@ -206,7 +206,7 @@ export function InventoryHero({
                     />
                   ))}
                 </div>
-                <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-[10px] font-bold text-white/85">
+                <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-label-sm font-bold text-white/85">
                   {shares.map((share, index) => (
                     <li key={share.category} className="flex items-center gap-1.5">
                       <span
@@ -276,7 +276,7 @@ export function InventoryHero({
               <span className="block font-display text-2xl font-black leading-none tabular-nums">
                 {formatCount(lowStock, 0)}
               </span>
-              <span className="mt-1 block text-[9px] font-black uppercase tracking-[0.16em] text-white/70">
+              <span className="mt-1 block text-label-sm font-black uppercase tracking-[0.16em] text-white/70">
                 {t("inventory.needsSupplyInResults")}
               </span>
             </span>
@@ -329,7 +329,7 @@ function HeroStat({
             {value}
           </span>
         )}
-        <span className="mt-1 block text-[9px] font-black uppercase tracking-[0.16em] text-white/60">
+        <span className="mt-1 block text-label-sm font-black uppercase tracking-[0.16em] text-white/60">
           {label}
         </span>
       </span>

@@ -12,9 +12,9 @@ class ProductBase(BaseModel):
     sku: Optional[str] = Field(default=None, max_length=100)
     company_name: Optional[str] = Field(default=None, max_length=255)
     unit: str = Field(default="g", max_length=50, description="Stock unit: g, ml, piece, etc.")
-    cost_price: Decimal = Field(default=0, ge=0)
+    cost_price: Decimal = Field(default=Decimal("0"), ge=0)
     sell_price: Optional[Decimal] = Field(default=None, ge=0)
-    min_quantity_alert: Decimal = Field(default=0, ge=0)
+    min_quantity_alert: Decimal = Field(default=Decimal("0"), ge=0)
     weight: Optional[Decimal] = Field(
         default=None,
         ge=0,
@@ -75,5 +75,27 @@ class ProductRead(BaseModel):
     is_active: bool
     is_archived: bool
     created_at: datetime
+    updated_at: Optional[datetime] = None
+    version: int = 1
 
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator(
+        "quantity",
+        "cost_price",
+        "min_quantity_alert",
+        "sell_price",
+        "weight",
+        mode="before",
+    )
+    @classmethod
+    def _decimal_from_driver_value(cls, value):
+        """Coerce what the driver returned into Decimal.
+
+        SQLite hands whole-number NUMERIC columns back as ints (and the model's
+        Python-side defaults are ints too), which made Pydantic emit
+        serializer warnings for every such row. The wire shape stays Decimal.
+        """
+        if value is None:
+            return None
+        return Decimal(str(value))

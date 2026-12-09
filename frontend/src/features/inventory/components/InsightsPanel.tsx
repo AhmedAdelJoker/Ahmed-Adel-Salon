@@ -55,7 +55,7 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
           </h2>
         </div>
         {insights?.days ? (
-          <span className="rounded-pill border border-line bg-inset px-2.5 py-1 text-[9px] font-black uppercase tracking-wide text-content-secondary tabular-nums">
+          <span className="rounded-pill border border-line bg-inset px-2.5 py-1 text-label-sm font-black uppercase tracking-wide text-content-secondary tabular-nums">
             {t("inventory.insightsDays", { days: insights.days })}
           </span>
         ) : null}
@@ -67,7 +67,7 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
         computed over. The list below may be filtered; saying so here is what
         keeps the two from reading as one number.
       */}
-      <p className="border-b border-line bg-inset/60 px-4 py-2 text-[9px] font-bold leading-tight text-content-tertiary">
+      <p className="border-b border-line bg-inset/60 px-4 py-2 text-label-sm font-bold leading-tight text-content-tertiary">
         {t("inventory.scopeCatalogueNote")}
       </p>
 
@@ -87,7 +87,7 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
               onClick={() => setTab(key)}
               title={t(labelKey)}
               className={cn(
-                "flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl text-[10px] font-black uppercase tracking-wide transition-all duration-fast ease-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 motion-reduce:transition-none",
+                "flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl text-label-sm font-black uppercase tracking-wide transition-all duration-fast ease-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 motion-reduce:transition-none",
                 active
                   ? "bg-raised text-content-accent shadow-elev1"
                   : "text-content-tertiary hover:text-content",
@@ -119,7 +119,7 @@ export function InsightsPanel({ insights, loading }: InsightsPanelProps) {
             emptyTitle={t("inventory.insightsEmptyValue")}
             renderMeta={(row) => (
               <>
-                <span className="text-[10px] font-bold tabular-nums text-content-tertiary">
+                <span className="text-label-sm font-bold tabular-nums text-content-tertiary">
                   {formatQuantity(row.quantity, row.unit)}
                 </span>
                 <span className="text-xs font-black tabular-nums text-success-content" dir="ltr">
@@ -172,7 +172,7 @@ function InsightList<Row extends { id: number; name: string }>({
           <span
             aria-hidden
             className={cn(
-              "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-black tabular-nums text-content-tertiary",
+              "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-label-sm font-black tabular-nums text-content-tertiary",
               index === 0 && "bg-accent/10 text-accent",
             )}
           >
@@ -213,7 +213,7 @@ function StagnantList({
           <span
             aria-hidden
             className={cn(
-              "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-black tabular-nums text-content-tertiary",
+              "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-label-sm font-black tabular-nums text-content-tertiary",
               index === 0 && "bg-accent/10 text-accent",
             )}
           >
@@ -223,7 +223,7 @@ function StagnantList({
             <span className="block truncate text-xs font-bold text-content" title={row.name}>
               {row.name}
             </span>
-            <span className="mt-0.5 flex items-center gap-1 text-[9px] font-bold tabular-nums text-content-tertiary">
+            <span className="mt-0.5 flex items-center gap-1 text-label-sm font-bold tabular-nums text-content-tertiary">
               <TrendingDown size={10} strokeWidth={2.5} aria-hidden />
               {row.last_movement_at
                 ? t("inventory.stagnantLastMove", {

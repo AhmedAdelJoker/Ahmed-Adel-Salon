@@ -72,7 +72,7 @@ export function StockSupplyModal({
               <DialogTitle className="font-display text-base font-bold text-content sm:text-lg">
                 {t("inventory.modal.supplyTitle")}
               </DialogTitle>
-              <DialogDescription className="truncate text-[10px] font-medium text-content-tertiary">
+              <DialogDescription className="truncate text-label-sm font-medium text-content-tertiary">
                 {editingProduct?.name}
               </DialogDescription>
             </div>
@@ -104,7 +104,7 @@ export function StockSupplyModal({
                 <div className="space-y-2 rounded-2xl border border-line bg-sunken/60 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-[10px] font-black text-content">{t("inventory.modal.newPackTitle")}</p>
+                      <p className="text-label-sm font-black text-content">{t("inventory.modal.newPackTitle")}</p>
                       <p className="text-[8px] font-bold leading-snug text-content-tertiary">{t("inventory.modal.newPackHint")}</p>
                     </div>
                     <Switch checked={stockFormData.newPack} onCheckedChange={(v) => setStockFormData((p) => ({ ...p, newPack: v }))} className="data-[state=checked]:bg-accent focus-visible:ring-2 focus-visible:ring-accent/50" aria-label={t("inventory.modal.newPackTitle")} />
@@ -123,7 +123,7 @@ export function StockSupplyModal({
                 <div className="grid grid-cols-2 gap-3">
                   <FormField label={t("inventory.modal.qtyPacks")}>
                     <div className="relative">
-                      <Input type="number" value={stockFormData.amount} onChange={(e) => setStockFormData((p) => ({ ...p, amount: e.target.value }))} className={`${inputClass} ps-10 font-black tabular-nums sm:ps-12`} />
+                      <Input type="number" data-testid="stock-amount" value={stockFormData.amount} onChange={(e) => setStockFormData((p) => ({ ...p, amount: e.target.value }))} className={`${inputClass} ps-10 font-black tabular-nums sm:ps-12`} />
                       <span aria-hidden className="absolute start-3 top-1/2 -translate-y-1/2 text-[8px] font-black text-content-tertiary sm:start-4">{t("inventory.modal.pack")}</span>
                     </div>
                   </FormField>
@@ -135,14 +135,14 @@ export function StockSupplyModal({
                   <div className="flex min-w-0 items-center gap-2">
                     <Database size={16} className="shrink-0 text-success" aria-hidden />
                     <div className="min-w-0">
-                      <div className="text-[10px] font-black text-content">{t("inventory.modal.recordExpense")}</div>
+                      <div className="text-label-sm font-black text-content">{t("inventory.modal.recordExpense")}</div>
                       <div className="text-[8px] font-bold text-content-tertiary">{t("inventory.modal.recordExpenseHint")}</div>
                     </div>
                   </div>
                   {isManagement ? (
                     <Switch checked={stockFormData.create_expense} onCheckedChange={(v) => setStockFormData((p) => ({ ...p, create_expense: v }))} className="data-[state=checked]:bg-success focus-visible:ring-2 focus-visible:ring-accent/50" aria-label={t("inventory.modal.recordExpense")} />
                   ) : (
-                    <span className="max-w-[150px] shrink-0 rounded-lg bg-sunken px-2 py-1.5 text-center text-[9px] font-black leading-tight text-content-tertiary" title={t("inventory.modal.recordExpenseManagementOnly")}>
+                    <span className="max-w-[150px] shrink-0 rounded-lg bg-sunken px-2 py-1.5 text-center text-label-sm font-black leading-tight text-content-tertiary" title={t("inventory.modal.recordExpenseManagementOnly")}>
                       {t("inventory.modal.recordExpenseManagementOnly")}
                     </span>
                   )}
@@ -175,7 +175,7 @@ export function StockSupplyModal({
           {!showPriceAlert ? (
             <>
               <Button variant="secondary" onClick={() => onOpenChange(false)} className="h-11 rounded-2xl px-5 text-sm focus-visible:ring-2 focus-visible:ring-accent/50">{t("inventory.modal.cancel")}</Button>
-              <Button loading={saving} onClick={onConfirmSupply} className="h-11 rounded-2xl px-6 text-sm focus-visible:ring-2 focus-visible:ring-accent/50">{t("inventory.modal.confirmSupply")}</Button>
+              <Button loading={saving} onClick={onConfirmSupply} data-testid="stock-confirm" className="h-11 rounded-2xl px-6 text-sm focus-visible:ring-2 focus-visible:ring-accent/50">{t("inventory.modal.confirmSupply")}</Button>
             </>
           ) : (
             <>

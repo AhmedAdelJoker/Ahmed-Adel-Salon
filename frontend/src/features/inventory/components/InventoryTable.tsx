@@ -86,7 +86,7 @@ export function InventoryTable({
   );
 
   const th =
-    "px-3 py-2.5 text-start text-[10px] font-black text-content-tertiary";
+    "px-3 py-2.5 text-start text-label-sm font-black text-content-tertiary";
 
   return (
     // `sticky` only binds inside a container that scrolls on the vertical axis:
@@ -98,7 +98,7 @@ export function InventoryTable({
     >
       <table className="w-full min-w-[820px] border-collapse text-start">
         <thead className="sticky top-0 z-10">
-          <tr className="border-b border-line bg-inset text-[10px]">
+          <tr className="border-b border-line bg-inset text-label-sm">
             <th scope="col" className="w-12 px-3 py-2.5">
               <label className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-line bg-raised text-transparent transition-colors hover:border-line-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/50">
                 <input
@@ -202,7 +202,7 @@ export function InventoryTable({
                       <p className="truncate font-bold text-content" title={product.name}>
                         {product.name}
                       </p>
-                      <p className="truncate text-[10px] font-medium tabular-nums text-content-tertiary">
+                      <p className="truncate text-label-sm font-medium tabular-nums text-content-tertiary">
                         {product.sku ? `${product.sku}` : "—"}
                         {archived ? ` · ${t("inventory.archived")}` : ""}
                       </p>
@@ -243,11 +243,11 @@ export function InventoryTable({
                 </td>
                 <td className="px-3 py-2.5">
                   {suggestion > 0 && !archived ? (
-                    <span className="inline-flex items-center rounded-pill border border-warning-line bg-warning-bg px-2 py-0.5 text-[9px] font-black tabular-nums text-warning-content">
+                    <span className="inline-flex items-center rounded-pill border border-warning-line bg-warning-bg px-2 py-0.5 text-label-sm font-black tabular-nums text-warning-content">
                       +{formatCount(suggestion, 0)} {unit.shortLabel}
                     </span>
                   ) : (
-                    <span className="text-[10px] font-bold text-content-tertiary">—</span>
+                    <span className="text-label-sm font-bold text-content-tertiary">—</span>
                   )}
                 </td>
                 <td className="px-3 py-2.5">

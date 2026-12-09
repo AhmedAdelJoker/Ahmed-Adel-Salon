@@ -13,7 +13,7 @@ export interface FormFieldProps {
 export function FormField({ label, children }: FormFieldProps) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-[10px] font-black text-content-tertiary">
+      <span className="text-label-sm font-black text-content-tertiary">
         {label}
       </span>
       {children}

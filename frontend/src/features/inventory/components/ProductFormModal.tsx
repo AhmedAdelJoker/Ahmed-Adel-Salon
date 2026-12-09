@@ -88,7 +88,7 @@ export function ProductFormModal({
               <DialogTitle className="font-display text-base font-bold text-content sm:text-lg">
                 {isEditing ? t("inventory.modal.editProduct") : t("inventory.modal.newProduct")}
               </DialogTitle>
-              <DialogDescription className="text-[10px] font-medium text-content-tertiary">
+              <DialogDescription className="text-label-sm font-medium text-content-tertiary">
                 {t("inventory.modal.productInfo")}
               </DialogDescription>
             </div>
@@ -126,7 +126,7 @@ export function ProductFormModal({
               )}
               <div className="flex-1">
                 <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) onImageFile(file); }} />
-                <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl text-[10px] font-black focus-visible:ring-2 focus-visible:ring-accent/50" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl text-label-sm font-black focus-visible:ring-2 focus-visible:ring-accent/50" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                   {uploading ? t("inventory.modal.uploading") : imagePreview ? t("inventory.modal.changeImage") : t("inventory.modal.uploadImage")}
                 </Button>
                 <p className="mt-1 text-[8px] font-bold text-content-tertiary">{t("inventory.modal.imageHint")}</p>

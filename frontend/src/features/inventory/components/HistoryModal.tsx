@@ -49,7 +49,7 @@ export function HistoryModal({
               <DialogTitle className="font-display text-base font-bold text-content sm:text-lg">
                 {t("inventory.modal.historyTitle")}
               </DialogTitle>
-              <DialogDescription className="truncate text-[10px] font-medium text-content-tertiary">
+              <DialogDescription className="truncate text-label-sm font-medium text-content-tertiary">
                 {productName}
               </DialogDescription>
             </div>
@@ -72,7 +72,7 @@ export function HistoryModal({
               {missing > 0 && (
                 <p
                   role="status"
-                  className="flex items-start gap-2 rounded-2xl border border-warning-line bg-warning-bg px-3 py-2 text-[10px] font-bold leading-tight text-warning-content"
+                  className="flex items-start gap-2 rounded-2xl border border-warning-line bg-warning-bg px-3 py-2 text-label-sm font-bold leading-tight text-warning-content"
                 >
                   <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden />
                   {t("inventory.modal.historyTruncated", {
@@ -95,7 +95,7 @@ export function HistoryModal({
                           <p className="truncate text-xs font-black text-content">
                             {log.note || (positive ? t("inventory.modal.supplyIn") : t("inventory.modal.issueOut"))}
                           </p>
-                          <p className="text-[9px] font-bold tabular-nums text-content-tertiary">{formatDateTime(log.created_at)}</p>
+                          <p className="text-label-sm font-bold tabular-nums text-content-tertiary">{formatDateTime(log.created_at)}</p>
                         </div>
                       </div>
                       <div dir="ltr" className={cn("shrink-0 text-sm font-black tabular-nums", positive ? "text-success-content" : "text-danger-content")}>

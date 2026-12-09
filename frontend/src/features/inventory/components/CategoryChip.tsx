@@ -23,7 +23,7 @@ export function CategoryChip({ category, className }: CategoryChipProps) {
   return (
     <span
       className={cn(
-        "inline-flex max-w-[10rem] items-center gap-1 rounded-pill px-1.5 py-0.5 text-[9px] font-black",
+        "inline-flex max-w-[10rem] items-center gap-1 rounded-pill px-1.5 py-0.5 text-label-sm font-black",
         tone.iconClass,
         className,
       )}

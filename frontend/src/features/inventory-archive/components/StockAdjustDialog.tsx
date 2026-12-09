@@ -62,7 +62,7 @@ export function StockAdjustDialog({
     setLoadingProducts(true);
     api
       .get("/products", {
-        params: { is_archived: false, page_size: 100, sort: "name" },
+        params: { is_archived: false, page_size: 1000, sort: "name" },
       })
       .then((res) => {
         const { items } = normalizeListResponse(res);
@@ -140,7 +140,7 @@ export function StockAdjustDialog({
               <DialogTitle className="text-base font-black text-white sm:text-lg">
                 {t("inventoryArchive.adjustTitle")}
               </DialogTitle>
-              <DialogDescription className="text-[10px] font-bold text-white/75">
+              <DialogDescription className="text-label-sm font-bold text-white/75">
                 {t("inventoryArchive.adjustDesc")}
               </DialogDescription>
             </div>
@@ -181,7 +181,7 @@ export function StockAdjustDialog({
           {selected && (
             <div className="flex items-center justify-between rounded-xl border border-line bg-sunken/50 px-4 py-3">
               <div>
-                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-content-secondary">
+                <p className="text-label-sm font-black uppercase tracking-[0.16em] text-content-secondary">
                   {t("inventoryArchive.adjustCurrentQty")}
                 </p>
                 <p className="mt-0.5 text-lg font-black tabular-nums text-content">
@@ -219,7 +219,7 @@ export function StockAdjustDialog({
               autoFocus
             />
             {isNoop && (
-              <p className="text-[10px] font-bold text-warning">
+              <p className="text-label-sm font-bold text-warning">
                 {t("inventoryArchive.adjustNoop")}
               </p>
             )}
@@ -248,6 +248,7 @@ export function StockAdjustDialog({
           </Button>
           <Button
             onClick={() => void handleSave()}
+            data-testid="adjust-submit"
             disabled={!isValid || isNoop || saving}
             className="h-11 rounded-xl px-5 font-black"
           >

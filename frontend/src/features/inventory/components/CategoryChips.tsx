@@ -63,7 +63,7 @@ export function CategoryChips({
       <span className="max-w-[10rem] truncate">{label}</span>
       <span
         className={cn(
-          "rounded-full border px-1.5 py-0.5 text-[9px] font-black tabular-nums leading-none",
+          "rounded-full border px-1.5 py-0.5 text-label-sm font-black tabular-nums leading-none",
           isActive
             ? "border-white/20 bg-white/10 text-white"
             : "border-line bg-inset text-content-tertiary",

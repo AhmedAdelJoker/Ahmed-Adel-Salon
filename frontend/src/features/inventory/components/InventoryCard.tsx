@@ -63,7 +63,7 @@ function VitalStat({
           : "text-content";
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="flex items-center gap-1.5 text-[9px] font-black text-content-tertiary">
+      <div className="flex items-center gap-1.5 text-label-sm font-black text-content-tertiary">
         {icon}
         {label}
       </div>
@@ -104,6 +104,7 @@ export function InventoryCard({
 
   return (
     <article
+      data-testid="inventory-card"
       className={cn(
         "group flex flex-col rounded-2xl border bg-raised p-4 shadow-elev1 transition-all duration-base ease-smooth motion-reduce:transition-none",
         selected
@@ -142,7 +143,7 @@ export function InventoryCard({
             <h3 className="font-display text-base font-bold leading-snug text-content line-clamp-2">
               {product.name}
             </h3>
-            <div className="mt-0.5 flex flex-wrap items-center gap-1 truncate text-[10px] font-medium leading-tight text-content-tertiary">
+            <div className="mt-0.5 flex flex-wrap items-center gap-1 truncate text-label-sm font-medium leading-tight text-content-tertiary">
               {/* The same pill the table shows -- one visual language. */}
               <CategoryChip category={product.category} />
               {product.sku ? `· ${product.sku}` : ""}
@@ -235,6 +236,7 @@ export function InventoryCard({
             type="button"
             variant="primary"
             size="sm"
+            data-testid="inventory-supply"
             className="h-10 rounded-lg px-3 text-[11px] focus-visible:ring-2 focus-visible:ring-accent/50"
             onClick={() => onSupply(product)}
           >
