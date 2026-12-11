@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 from collections import defaultdict
+from html import escape as _html_escape
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from io import BytesIO, StringIO
@@ -28,8 +29,9 @@ from app.api.deps import (
     require_owner_or_manager,
 )
 from app.api.v1.endpoints.invoices import _ensure_invoice_pdf_path
+from app.api.v1.endpoints._inventory_common import _unit_cost_of, business_day_window
 from app.services.inventory_service import stock_balances
-from app.db.session import get_db
+from app.db.session import SessionLocal, get_db
 from app.models.appointment import Appointment
 from app.models.business_settings import BusinessSettings
 from app.models.customer import Customer
@@ -45,7 +47,11 @@ from app.models.user import User
 from app.services.activity_service import log_activity
 from app.utils.arabic_pdf import fix_arabic, ensure_pdf_font
 from app.core.clock import salon_day_bounds_utc, salon_now, utc_to_salon_naive
-from app.services.financial_summary import EXPENSE_MOVED, expense_scope, invoice_scope
+from app.services.financial_summary import (
+    EXPENSE_MOVED,
+    expense_scope,
+    invoice_scope,
+)
 
 router = APIRouter(prefix="/exports", tags=["Exports"])
 
@@ -753,6 +759,14 @@ def _query_products(
             if float(product.quantity or 0) > threshold:
                 continue
         result.append(product)
+    if len(result) > 50000:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"عدد الصفوف ({len(result)}) يتجاوز الحد الأقصى (50000). "
+                "قصّر النطاق (بحث/تصنيف/تبويب) ثم أعد التصدير."
+            ),
+        )
     return result
 
 
@@ -2074,7 +2088,7 @@ INVENTORY_LOG_COLUMNS = [
 ]
 
 
-def _query_inventory_logs(
+def _inventory_logs_query(
     db: Session,
     *,
     type_filter: str | None = None,
@@ -2089,7 +2103,12 @@ def _query_inventory_logs(
         .order_by(InventoryLog.created_at.desc(), InventoryLog.id.desc())
     )
     if type_filter and type_filter not in {"", "all"}:
-        query = query.filter(InventoryLog.type == type_filter)
+        # Keep the export's "remove" scope identical to the archive screen:
+        # manual issues plus legacy session deductions.
+        if type_filter == "remove":
+            query = query.filter(InventoryLog.type.in_(("remove", "auto_from_session")))
+        else:
+            query = query.filter(InventoryLog.type == type_filter)
     if product_id:
         query = query.filter(InventoryLog.product_id == product_id)
     if q and q.strip():
@@ -2112,10 +2131,47 @@ def _query_inventory_logs(
         )
     fd = _parse_optional_date(from_date)
     td = _parse_optional_date(to_date)
-    if fd:
-        query = query.filter(InventoryLog.created_at >= datetime.combine(fd, datetime.min.time()))
-    if td:
-        query = query.filter(InventoryLog.created_at <= datetime.combine(td, datetime.max.time()))
+    # Inventory timestamps are stored in UTC, while the filters are salon
+    # calendar days. Reuse the same salon-day windows as the archive screen
+    # so the CSV cannot silently include/exclude the day's edge hours.
+    if fd or td:
+        query = query.filter(
+            business_day_window(
+                from_day=fd,
+                to_day=td,
+                fallback_from=salon_day_bounds_utc(fd)[0] if fd else None,
+                fallback_to=salon_day_bounds_utc(td)[1] if td else None,
+            )
+        )
+    return query
+
+
+def _query_inventory_logs(
+    db: Session,
+    *,
+    type_filter: str | None = None,
+    q: str | None = None,
+    product_id: int | None = None,
+    from_date: str | None = None,
+    to_date: str | None = None,
+):
+    query = _inventory_logs_query(
+        db,
+        type_filter=type_filter,
+        q=q,
+        product_id=product_id,
+        from_date=from_date,
+        to_date=to_date,
+    )
+    total = query.count()
+    if total > 50000:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"عدد الصفوف ({total}) يتجاوز الحد الأقصى (50000). "
+                "قصّر النطاق الزمني ثم أعد التصدير."
+            ),
+        )
     return query.limit(50000).all()
 
 
@@ -2143,6 +2199,321 @@ def _inventory_log_rows(db, logs):
             _clean_text(log.note),
         ])
     return rows
+
+
+def _print_head(title: str, lang: str, direction: str) -> str:
+    return (
+        "<!DOCTYPE html><html lang=\""
+        + _html_escape(lang)
+        + "\" dir=\""
+        + _html_escape(direction)
+        + "\"><head><meta charset=\"utf-8\"><title>"
+        + _html_escape(title)
+        + "</title><style>"
+        "@page{margin:12mm}"
+        "body{font-family:system-ui,'Segoe UI',Tahoma,sans-serif;font-size:11px;color:#111827}"
+        "h1{font-size:17px;margin:0 0 4px}"
+        ".meta{color:#6b7280;margin-bottom:10px}"
+        "table{width:100%;border-collapse:collapse;font-size:10px}"
+        "thead{display:table-header-group}"
+        "th,td{border:1px solid #e5e7eb;padding:4px 6px;text-align:start}"
+        "th{background:#f3f4f6}"
+        "tbody tr:nth-child(even){background:#f9fafb}"
+        ".totals{margin-top:10px;font-weight:700}"
+        ".sig{display:flex;gap:48px;margin-top:36px}"
+        ".sig-line{border-top:1px solid #9ca3af;min-width:180px;padding-top:4px;color:#6b7280}"
+        "</style></head><body><h1>"
+        + _html_escape(title)
+        + "</h1>"
+    )
+
+
+def _print_stream_products(params):
+    """Yield the inventory ledger as HTML, 500 rows at a time (no row cap)."""
+    labels = (
+        {
+            "name": "Name", "sku": "SKU", "category": "Category", "stock": "Stock",
+            "packs": "Packs", "value": "Value", "status": "Status",
+            "stable": "Stable", "low": "Low", "out": "Out", "archived": "Archived",
+            "total": "Rows", "totalValue": "Total value",
+            "signature": "Signature name", "sign": "Signature",
+        }
+        if str(params.get("lang") or "ar").startswith("en")
+        else {
+            "name": "الصنف", "sku": "SKU", "category": "التصنيف", "stock": "الرصيد",
+            "packs": "عبوة", "value": "القيمة", "status": "الحالة",
+            "stable": "مستقر", "low": "منخفض", "out": "نافد", "archived": "مؤرشف",
+            "total": "الإجمالي", "totalValue": "إجمالي القيمة",
+            "signature": "اسم المسؤول", "sign": "التوقيع",
+        }
+    )
+    db = SessionLocal()
+    try:
+        yield _print_head("Inventory ledger" if str(params.get("lang") or "").startswith("en") else "كشف المخزون", str(params.get("lang") or "ar"), str(params.get("dir") or "rtl"))
+        if params.get("filter"):
+            yield "<div class=\"meta\">" + _html_escape(str(params["filter"])) + "</div>"
+        query = db.query(Product).order_by(Product.id.desc())
+        q = (params.get("q") or "").strip()
+        if q:
+            pattern = f"%{q}%"
+            query = query.filter(
+                or_(
+                    Product.name.ilike(pattern),
+                    Product.sku.ilike(pattern),
+                    Product.category.ilike(pattern),
+                    Product.company_name.ilike(pattern),
+                )
+            )
+        if params.get("category"):
+            query = query.filter(Product.category == params["category"])
+        if params.get("is_archived") is not None:
+            query = query.filter(Product.is_archived.is_(bool(params["is_archived"])))
+        if params.get("low_stock"):
+            query = query.filter(
+                Product.is_archived.is_(False),
+                Product.quantity <= Product.min_quantity_alert,
+            )
+        yield (
+            "<table><thead><tr>"
+            + "".join(
+                f"<th>{_html_escape(labels[k])}</th>"
+                for k in ("name", "sku", "category", "stock", "packs", "value", "status")
+            )
+            + "</tr></thead><tbody>"
+        )
+        count = 0
+        total_value = Decimal("0")
+        parts: list[str] = []
+        for product in query.yield_per(500):
+            quantity = Decimal(str(product.quantity or 0))
+            weight = Decimal(str(product.weight or 0))
+            _, value = _unit_cost_of(
+                product.quantity, product.cost_price, product.sell_price, product.weight
+            )
+            total_value += value
+            count += 1
+            if product.is_archived:
+                status = labels["archived"]
+            elif quantity <= 0:
+                status = labels["out"]
+            elif product.min_quantity_alert is not None and quantity <= Decimal(
+                str(product.min_quantity_alert or 0)
+            ):
+                status = labels["low"]
+            else:
+                status = labels["stable"]
+            packs = (
+                f"{float(quantity / weight):,.2f}"
+                if weight > 0
+                else "—"
+            )
+            parts.append(
+                "<tr><td>"
+                + _html_escape(str(product.name or ""))
+                + "</td><td>"
+                + _html_escape(str(product.sku or ""))
+                + "</td><td>"
+                + _html_escape(str(product.category or ""))
+                + "</td><td>"
+                + f"{float(quantity):,.2f} {_html_escape(str(product.unit or ''))}"
+                + "</td><td>"
+                + packs
+                + "</td><td>"
+                + f"{float(value):,.2f}"
+                + "</td><td>"
+                + _html_escape(status)
+                + "</td></tr>"
+            )
+            if len(parts) >= 500:
+                yield "".join(parts)
+                parts = []
+        if parts:
+            yield "".join(parts)
+        yield (
+            "</tbody></table><div class=\"totals\">"
+            + _html_escape(labels["total"]) + ": " + f"{count:,}"
+            + " · " + _html_escape(labels["totalValue"]) + ": " + f"{float(total_value):,.2f}"
+            + "</div><div class=\"sig\"><div class=\"sig-line\">"
+            + _html_escape(labels["signature"])
+            + "</div><div class=\"sig-line\">"
+            + _html_escape(labels["sign"])
+            + "</div></div></body></html>"
+        )
+    finally:
+        db.close()
+
+
+def _print_stream_logs(params):
+    """Yield the movement archive as HTML, 500 rows at a time (no row cap)."""
+    is_en = str(params.get("lang") or "ar").startswith("en")
+    labels = (
+        {
+            "movement": "Movement", "date": "Date", "type": "Type", "product": "Product",
+            "change": "Change", "balance": "Balance", "user": "User", "note": "Note",
+            "add": "Supply", "remove": "Issue", "adjust": "Adjustment",
+            "auto": "Auto-issued", "system": "System",
+            "total": "Total", "signature": "Reviewed by", "sign": "Signature",
+        }
+        if is_en
+        else {
+            "movement": "الحركة", "date": "التاريخ", "type": "النوع", "product": "الصنف",
+            "change": "التغيير", "balance": "الرصيد", "user": "بواسطة", "note": "الملاحظة",
+            "add": "توريد", "remove": "صرف", "adjust": "تعديل",
+            "auto": "صرف تلقائي من جلسة", "system": "النظام",
+            "total": "الإجمالي", "signature": "اسم المراجع", "sign": "التوقيع",
+        }
+    )
+
+    def type_label(log) -> str:
+        if log.type == "add":
+            return labels["add"]
+        if log.type == "auto_from_session" or getattr(log, "source_type", None) == "session":
+            return labels["auto"]
+        if log.type == "remove":
+            return labels["remove"]
+        return labels["adjust"]
+
+    db = SessionLocal()
+    try:
+        yield _print_head(
+            "Inventory movements report" if is_en else "تقرير حركات المخزون",
+            str(params.get("lang") or "ar"),
+            str(params.get("dir") or "rtl"),
+        )
+        if params.get("filter"):
+            yield "<div class=\"meta\">" + _html_escape(str(params["filter"])) + "</div>"
+        query = _inventory_logs_query(
+            db,
+            type_filter=params.get("type"),
+            q=params.get("q"),
+            product_id=params.get("product_id"),
+            from_date=params.get("from_date"),
+            to_date=params.get("to_date"),
+        )
+        yield (
+            "<table><thead><tr>"
+            + "".join(
+                f"<th>{_html_escape(labels[k])}</th>"
+                for k in ("movement", "date", "type", "product", "change", "balance", "user", "note")
+            )
+            + "</tr></thead><tbody>"
+        )
+        count = 0
+        chunk: list = []
+
+        def flush(rows):
+            balances = stock_balances(db, rows)
+            out = []
+            for log in rows:
+                creator = getattr(log, "created_by_user", None)
+                creator_name = (
+                    (getattr(creator, "full_name", None) or getattr(creator, "username", None))
+                    if creator is not None
+                    else None
+                ) or (f"User #{log.created_by_user_id}" if log.created_by_user_id else labels["system"])
+                before, after = balances.get(
+                    (int(log.product_id), int(log.id)), (None, None)
+                ) if log.product_id is not None else (None, None)
+                balance = (
+                    f"{float(before):,.2f} -> {float(after):,.2f}"
+                    if before is not None and after is not None
+                    else "—"
+                )
+                date_text = (
+                    log.created_at.strftime("%Y-%m-%d %H:%M")
+                    if isinstance(log.created_at, datetime)
+                    else str(log.created_at or "")
+                )
+                out.append(
+                    "<tr><td>#" + str(log.id) + "</td><td>" + _html_escape(date_text)
+                    + "</td><td>" + _html_escape(type_label(log))
+                    + "</td><td>" + _html_escape(str(getattr(log.product, "name", None) or f"#{log.product_id}"))
+                    + "</td><td>" + f"{float(log.change_amount or 0):,.2f}"
+                    + "</td><td>" + balance
+                    + "</td><td>" + _html_escape(str(creator_name))
+                    + "</td><td>" + _html_escape(str(log.note or "")) + "</td></tr>"
+                )
+            return "".join(out)
+
+        for log in query.yield_per(500):
+            chunk.append(log)
+            count += 1
+            if len(chunk) >= 500:
+                yield flush(chunk)
+                chunk = []
+        if chunk:
+            yield flush(chunk)
+        yield (
+            "</tbody></table><div class=\"totals\">"
+            + _html_escape(labels["total"]) + ": " + f"{count:,}"
+            + "</div><div class=\"sig\"><div class=\"sig-line\">"
+            + _html_escape(labels["signature"])
+            + "</div><div class=\"sig-line\">"
+            + _html_escape(labels["sign"])
+            + "</div></div></body></html>"
+        )
+    finally:
+        db.close()
+
+
+@router.get("/inventory-print")
+def print_inventory_ledger(
+    q: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    is_archived: bool | None = Query(default=None),
+    low_stock: bool = Query(default=False),
+    lang: str = Query(default="ar"),
+    dir: str = Query(default="rtl"),
+    filter: str | None = Query(default=None),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """Printable inventory ledger generated server-side as streamed HTML (no row cap)."""
+    return StreamingResponse(
+        _print_stream_products(
+            {
+                "q": q,
+                "category": category,
+                "is_archived": is_archived,
+                "low_stock": low_stock,
+                "lang": lang,
+                "dir": dir,
+                "filter": filter,
+            }
+        ),
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/inventory-logs-print")
+def print_inventory_logs(
+    type: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    product_id: int | None = Query(default=None),
+    from_date: str | None = Query(default=None),
+    to_date: str | None = Query(default=None),
+    lang: str = Query(default="ar"),
+    dir: str = Query(default="rtl"),
+    filter: str | None = Query(default=None),
+    current_user: User = Depends(require_cashier_manager_owner),
+):
+    """Printable movement archive generated server-side as streamed HTML (no row cap)."""
+    return StreamingResponse(
+        _print_stream_logs(
+            {
+                "type": type,
+                "q": q,
+                "product_id": product_id,
+                "from_date": from_date,
+                "to_date": to_date,
+                "lang": lang,
+                "dir": dir,
+                "filter": filter,
+            }
+        ),
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.get("/inventory-logs/excel")

@@ -8,6 +8,8 @@ export interface InventoryLog {
   note?: string | null;
   created_at: string;
   created_by_user_id?: number | null;
+  source_type?: string | null;
+  source_id?: number | null;
   /** Enriched by GET /products/logs/all — falls back to ProductMap when absent. */
   product_name?: string | null;
   product_category?: string | null;
@@ -34,5 +36,6 @@ export interface InventoryLogSummary {
   total: number;
   adds: number;
   removes: number;
+  adjusts: number;
   net: number;
 }

@@ -17,6 +17,8 @@ from app.models.service_product import ServiceProduct
 from app.schemas.inventory import ServiceProductRead
 from app.schemas.service import ServiceCreate, ServiceRead, ServiceUpdate
 from app.services.activity_service import log_activity
+from app.api.v1.endpoints._inventory_common import ensure_entity_version
+from app.core.locking import lock_one
 from app.utils.media import process_image_content, get_upload_path
 from app.core.upload_security import validate_image
 
@@ -71,6 +73,8 @@ def _serialize_service(row: Service) -> ServiceRead:
         duration_minutes=row.duration_minutes,
         is_active=row.is_active,
         created_at=row.created_at,
+        updated_at=getattr(row, "updated_at", None),
+        version=int(getattr(row, "version", None) or 1),
         ingredients=[_serialize_ingredient(item) for item in (row.ingredients or [])],
     )
 
@@ -149,9 +153,12 @@ def list_services(
     # Phase 2: normalize page/page_size → skip/offset, fallback to legacy offset
     eff_offset = offset
     eff_limit = limit
-    if page is not None and page_size is not None:
-        eff_offset = (page - 1) * page_size
+    if page is not None:
+        eff_limit = page_size if page_size is not None else limit
+        eff_offset = (page - 1) * eff_limit
+    elif page_size is not None:
         eff_limit = page_size
+        eff_offset = skip if skip > 0 else offset
     elif skip > 0:
         eff_offset = skip
 
@@ -239,9 +246,10 @@ def update_service(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_manage_catalog),
 ):
-    service = db.query(Service).filter(Service.id == service_id).first()
+    service = lock_one(db, Service, service_id)
     if not service:
         raise HTTPException(status_code=404, detail="الخدمة غير موجودة")
+    ensure_entity_version(service, payload.version, kind="service")
 
     category_id, category_name = _resolve_category(db, payload)
     previous = {
@@ -262,6 +270,7 @@ def update_service(
     service.duration_minutes = payload.duration_minutes
     service.is_active = payload.is_active
     _sync_service_ingredients(db, service, payload.ingredients)
+    service.version = (getattr(service, "version", None) or 1) + 1
 
     db.add(service)
     db.commit()
@@ -296,12 +305,14 @@ def update_service(
 @router.delete("/{service_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_service(
     service_id: int,
+    version: Optional[int] = Query(None, ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_manage_catalog),
 ):
-    service = db.query(Service).filter(Service.id == service_id).first()
+    service = lock_one(db, Service, service_id)
     if not service:
         raise HTTPException(status_code=404, detail="الخدمة غير موجودة")
+    ensure_entity_version(service, version, kind="service")
 
     deleted = {"id": service.id, "name": service.name, "price": float(service.price or 0)}
     db.delete(service)

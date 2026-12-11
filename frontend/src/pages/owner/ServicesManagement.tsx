@@ -137,7 +137,11 @@ const ServicesManagement = ({ hideHeader = false, onDirtyChange }: { hideHeader?
               ? "catalog.confirm.category"
               : "catalog.confirm.offer",
         )}
-        description={t("catalog.confirm.description")}
+        description={t(
+          deleteTarget?.type === "offer"
+            ? "catalog.confirm.offerArchiveDescription"
+            : "catalog.confirm.description",
+        )}
         onConfirm={confirmDelete}
         loading={isActionLoading}
       />
@@ -172,7 +176,9 @@ const ServicesManagement = ({ hideHeader = false, onDirtyChange }: { hideHeader?
                 summary={serviceSummary}
                 rows={filteredServiceRows}
                 onEdit={startEdit}
-                onDelete={(id) => setDeleteTarget({ id, type: "service" })}
+                onDelete={(id, version) =>
+                  setDeleteTarget({ id, type: "service", version: version ?? null })
+                }
                 onDuplicate={duplicateService}
                 onBulkToggle={bulkToggle}
                 isBulkLoading={isActionLoading}
@@ -187,7 +193,9 @@ const ServicesManagement = ({ hideHeader = false, onDirtyChange }: { hideHeader?
             <CategoriesPanel
               rows={filteredCategoryRows}
               onEdit={startCatEdit}
-              onDelete={(id) => setDeleteTarget({ id, type: "category" })}
+              onDelete={(id, version) =>
+                setDeleteTarget({ id, type: "category", version: version ?? null })
+              }
             />
           </div>
         )}
@@ -197,7 +205,9 @@ const ServicesManagement = ({ hideHeader = false, onDirtyChange }: { hideHeader?
             <OffersPanel
               rows={filteredOfferRows}
               onEdit={startOfferEdit}
-              onDelete={(id) => setDeleteTarget({ id, type: "offer" })}
+              onDelete={(id, version) =>
+                setDeleteTarget({ id, type: "offer", version: version ?? null })
+              }
             />
           )}
         </>

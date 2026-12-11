@@ -24,6 +24,7 @@ class Product(Base):
         CheckConstraint(
             "min_quantity_alert >= 0", name="ck_products_min_alert_nonnegative"
         ),
+        CheckConstraint("quantity >= 0", name="ck_products_quantity_nonnegative"),
     )
 
     id = Column(Integer, primary_key=True, index=True)
@@ -42,6 +43,12 @@ class Product(Base):
     is_active = Column(Boolean, nullable=False, default=True)
     is_archived = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=True
+    )
+    # Incremented by the mutation paths; reserved for optimistic locking and
+    # audit/bulk diagnostics (row locks already serialize stock writers).
+    version = Column(Integer, nullable=False, default=1, server_default="1")
 
     inventory_logs = relationship("InventoryLog", back_populates="product", cascade="all, delete-orphan")
     service_products = relationship("ServiceProduct", back_populates="product", cascade="all, delete-orphan")

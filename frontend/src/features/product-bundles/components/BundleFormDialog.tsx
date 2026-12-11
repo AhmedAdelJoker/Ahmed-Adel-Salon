@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Archive,
   CheckCircle2,
@@ -7,6 +7,7 @@ import {
   Image as ImageIcon,
   Package,
   RefreshCw,
+  Search,
   Sparkles,
   Tag,
   Trash2,
@@ -48,6 +49,7 @@ export interface BundleFormDialogProps {
   onImageUpload: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onAddProduct: (product: CatalogProduct) => void;
   onPickerSearch?: (query: string) => void;
+  onServiceSearch?: (query: string) => void;
   onRemoveProduct: (id: number | string) => void;
   onToggleService: (id: number | string) => void;
   onSave: () => void;
@@ -68,12 +70,24 @@ export function BundleFormDialog({
   onImageUpload,
   onAddProduct,
   onPickerSearch,
+  onServiceSearch,
   onRemoveProduct,
   onToggleService,
   onSave,
 }: BundleFormDialogProps) {
   const { t } = useTranslation("owner");
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const [serviceSearch, setServiceSearch] = useState("");
+  const serviceSearchMountedRef = useRef(false);
+
+  useEffect(() => {
+    if (!onServiceSearch) return;
+    if (!serviceSearchMountedRef.current) {
+      serviceSearchMountedRef.current = true;
+      return;
+    }
+    onServiceSearch(serviceSearch);
+  }, [onServiceSearch, serviceSearch]);
 
   const offerPriceNum = Number(formData.offer_price);
   const isPriceInvalid = !!formData.offer_price && totalPrice > 0 && offerPriceNum > totalPrice;
@@ -388,6 +402,19 @@ export function BundleFormDialog({
                 <span className="text-xs font-bold text-content-secondary tabular-nums">
                   {t("productBundles.selectedCount", { count: formData.serviceIds.length })}
                 </span>
+              </div>
+              <div className="relative">
+                <Search
+                  className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-tertiary"
+                  aria-hidden
+                />
+                <Input
+                  value={serviceSearch}
+                  onChange={(e) => setServiceSearch(e.target.value)}
+                  placeholder={t("productBundles.pickerSearchPlaceholder")}
+                  aria-label={t("productBundles.pickerSearchPlaceholder")}
+                  className="h-10 rounded-xl border-line bg-raised ps-9 text-xs font-bold"
+                />
               </div>
               {services.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto custom-scrollbar p-1 border border-line rounded-2xl">

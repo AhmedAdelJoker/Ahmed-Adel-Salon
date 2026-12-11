@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class OfferServiceRead(BaseModel):
@@ -17,6 +17,11 @@ class OfferProductRead(BaseModel):
     quantity: Decimal
     product_name: str
     product_price: Decimal
+
+
+class OfferProductInput(BaseModel):
+    product_id: int = Field(..., gt=0)
+    quantity: Decimal = Field(default=Decimal("1"), gt=0)
 
 
 class OfferBase(BaseModel):
@@ -35,7 +40,23 @@ class OfferBase(BaseModel):
     is_public: bool = True
     is_active: bool = True
     service_ids: list[int] = []
-    products: list[dict] = [] # List of {product_id, quantity}
+    products: list[OfferProductInput] = []
+
+    @model_validator(mode="after")
+    def validate_offer_window_and_explicit_price(self):
+        if (
+            self.start_date is not None
+            and self.end_date is not None
+            and self.end_date < self.start_date
+        ):
+            raise ValueError("end_date must be on or after start_date")
+        if (
+            self.original_price is not None
+            and self.original_price > 0
+            and self.offer_price > self.original_price
+        ):
+            raise ValueError("offer_price cannot exceed original_price")
+        return self
 
 
 class OfferCreate(OfferBase):
@@ -43,7 +64,8 @@ class OfferCreate(OfferBase):
 
 
 class OfferUpdate(OfferBase):
-    pass
+    # Optimistic-locking expectation (see ProductUpdate.version).
+    version: Optional[int] = Field(default=None, ge=1)
 
 
 class OfferRead(BaseModel):
@@ -64,6 +86,8 @@ class OfferRead(BaseModel):
     is_active: bool
     is_archived: bool = False
     created_at: datetime
+    updated_at: Optional[datetime] = None
+    version: int = 1
     services: list[OfferServiceRead] = []
     offer_products: list[OfferProductRead] = []
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { History, Plus, Minus, Settings, TrendingUp, TrendingDown } from "lucide-react";
+import { History, Plus, Minus, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn, formatNumber } from "@/lib/core/utils";
 import { ActivityChart, type ActivitySeriesRow } from "@/features/inventory-archive/components/ActivityChart";
@@ -8,6 +8,7 @@ export interface ArchiveHeroSummary {
   total: number;
   adds: number;
   removes: number;
+  adjusts?: number;
   net: number;
 }
 
@@ -38,8 +39,9 @@ export function ArchiveHero({
   loading,
 }: ArchiveHeroProps) {
   const { t } = useTranslation("owner");
-  const adjusts = Math.max(0, summary.total - summary.adds - summary.removes);
-  const netPositive = summary.net >= 0;
+  const adjusts =
+    summary.adjusts ??
+    Math.max(0, summary.total - summary.adds - summary.removes);
 
   const stat = (
     icon: ReactNode,
@@ -60,7 +62,7 @@ export function ArchiveHero({
         </span>
         <span className="min-w-0 flex-1">
           <span dir="ltr" className="block text-2xl font-black leading-none tabular-nums">{value}</span>
-          <span className="mt-1 block text-[9px] font-black uppercase tracking-[0.16em] text-white/60">
+          <span className="mt-1 block text-xs font-bold text-white/60">
             {label}
           </span>
         </span>
@@ -92,7 +94,7 @@ export function ArchiveHero({
         {/* Left: the headline, tied to the filter */}
         <div className="flex flex-col justify-between gap-6 lg:col-span-5">
           <div>
-            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-white/70">
+            <div className="flex items-center gap-2 text-label-sm font-black uppercase tracking-[0.22em] text-white/70">
               <History size={13} strokeWidth={2.5} />
               {t("inventoryArchive.heroTitle")}
             </div>
@@ -117,29 +119,11 @@ export function ArchiveHero({
                 })}
               </p>
             )}
-            <p className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/50">
+            <p className="mt-1.5 text-xs font-bold text-white/50">
               {rangeLabel}
             </p>
           </div>
 
-          <div>
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">
-              {t("inventoryArchive.statNet")}
-            </p>
-            <div className="inline-flex items-center gap-3 rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 backdrop-blur-sm">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15">
-                {netPositive ? (
-                  <TrendingUp size={16} strokeWidth={2.2} aria-hidden />
-                ) : (
-                  <TrendingDown size={16} strokeWidth={2.2} aria-hidden />
-                )}
-              </span>
-              <span dir="ltr" className="text-xl font-black tabular-nums sm:text-2xl">
-                {summary.net >= 0 ? "+" : ""}
-                {formatNumber(summary.net)}
-              </span>
-            </div>
-          </div>
         </div>
 
         {/* Right: the 30-day shape of the ledger */}
@@ -153,7 +137,7 @@ export function ArchiveHero({
       </div>
 
       {/* Bottom strip: the filter in numbers */}
-      <div className="relative grid grid-cols-2 gap-2 border-t border-white/10 p-3 sm:grid-cols-4 sm:gap-3 sm:p-4">
+      <div className="relative grid grid-cols-1 gap-2 border-t border-white/10 p-3 sm:grid-cols-3 sm:gap-3 sm:p-4">
         {stat(
           <Plus size={16} strokeWidth={2.4} />,
           t("inventoryArchive.statAdds"),
@@ -171,16 +155,6 @@ export function ArchiveHero({
           t("inventoryArchive.statAdjusts"),
           formatNumber(adjusts),
           "info",
-        )}
-        {stat(
-          netPositive ? (
-            <TrendingUp size={16} strokeWidth={2.4} />
-          ) : (
-            <TrendingDown size={16} strokeWidth={2.4} />
-          ),
-          t("inventoryArchive.statNet"),
-          `${summary.net >= 0 ? "+" : ""}${formatNumber(summary.net)}`,
-          netPositive ? "success" : "danger",
         )}
       </div>
     </section>

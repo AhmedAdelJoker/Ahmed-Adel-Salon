@@ -161,7 +161,7 @@ def test_update_product_keeps_archive_state_when_flags_are_omitted(
 
     resp = client.put(
         f"/api/v1/products/{product.id}",
-        json={"name": "Renamed", "unit": "piece"},
+        json={"name": "Renamed", "unit": "piece", "version": product.version},
         headers=headers,
     )
     assert resp.status_code == 200, resp.text
@@ -201,14 +201,19 @@ def test_closed_month_rejects_stock_purchase_without_inventory_mutation(
     )
     db_session.commit()
     monkeypatch.setattr(
-        "app.api.v1.endpoints.products.salon_now",
+        "app.api.v1.endpoints.products_stock.salon_now",
         lambda: datetime(2025, 1, 20, 12),
     )
     balance_before = get_cash_balance(db_session, "cash")
 
     response = client.post(
         f"/api/v1/products/{product.id}/add-stock",
-        json={"amount": 2, "create_expense": True, "purchase_price": 75},
+        json={
+            "amount": 2,
+            "create_expense": True,
+            "purchase_price": 75,
+            "version": product.version,
+        },
         headers=headers,
     )
 
@@ -452,7 +457,7 @@ def test_duplicate_sku_is_a_conflict_not_a_server_error(client, db_session):
 
     update = client.put(
         f"/api/v1/products/{plain.json()['id']}",
-        json={"name": "Plain", "sku": "SKU-1"},
+        json={"name": "Plain", "sku": "SKU-1", "version": plain.json()["version"]},
         headers=headers,
     )
     assert update.status_code == 409, update.text
@@ -484,7 +489,7 @@ def test_adjust_stock_keeps_the_shelf_flags_in_sync(client, db_session):
 
     emptied = client.post(
         f"/api/v1/products/{product.id}/adjust-stock",
-        json={"amount": 0, "note": "الجرد وجد الرف فارغًا"},
+        json={"amount": 0, "note": "الجرد وجد الرف فارغًا", "version": product.version},
         headers=headers,
     )
     assert emptied.status_code == 200, emptied.text
@@ -497,7 +502,7 @@ def test_adjust_stock_keeps_the_shelf_flags_in_sync(client, db_session):
     # Counting the same number again is not a movement.
     same = client.post(
         f"/api/v1/products/{product.id}/adjust-stock",
-        json={"amount": 0},
+        json={"amount": 0, "version": emptied.json()["version"]},
         headers=headers,
     )
     assert same.status_code == 200, same.text
@@ -505,7 +510,7 @@ def test_adjust_stock_keeps_the_shelf_flags_in_sync(client, db_session):
 
     restocked = client.post(
         f"/api/v1/products/{product.id}/adjust-stock",
-        json={"amount": 3},
+        json={"amount": 3, "version": emptied.json()["version"]},
         headers=headers,
     )
     assert restocked.status_code == 200, restocked.text
@@ -514,7 +519,7 @@ def test_adjust_stock_keeps_the_shelf_flags_in_sync(client, db_session):
 
     negative = client.post(
         f"/api/v1/products/{product.id}/adjust-stock",
-        json={"amount": -1},
+        json={"amount": -1, "version": restocked.json()["version"]},
         headers=headers,
     )
     assert negative.status_code == 422, negative.text
@@ -527,7 +532,7 @@ def test_cashier_cannot_archive_through_the_generic_update(client, db_session):
 
     resp = client.put(
         f"/api/v1/products/{product.id}",
-        json={"name": "Zero stock", "is_archived": True},
+        json={"name": "Zero stock", "is_archived": True, "version": product.version},
         headers=headers,
     )
     assert resp.status_code == 403, resp.text
@@ -535,7 +540,7 @@ def test_cashier_cannot_archive_through_the_generic_update(client, db_session):
     # A plain edit of the same row still works for the front desk.
     edit = client.put(
         f"/api/v1/products/{product.id}",
-        json={"name": "Renamed by desk"},
+        json={"name": "Renamed by desk", "version": product.version},
         headers=headers,
     )
     assert edit.status_code == 200, edit.text

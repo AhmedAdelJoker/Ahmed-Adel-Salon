@@ -9,6 +9,7 @@ export interface ArchiveLogSummary {
   total: number;
   adds: number;
   removes: number;
+  adjusts: number;
   net: number;
 }
 
@@ -28,6 +29,7 @@ export const EMPTY_SUMMARY: ArchiveLogSummary = {
   total: 0,
   adds: 0,
   removes: 0,
+  adjusts: 0,
   net: 0,
 };
 
@@ -48,6 +50,7 @@ export function useInventoryArchiveData({
 }) {
   const [logs, setLogs] = useState<InventoryLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [summary, setSummary] = useState<ArchiveLogSummary>(EMPTY_SUMMARY);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -72,10 +75,22 @@ export function useInventoryArchiveData({
       const count =
         Number(data.total ?? res.headers?.["x-total-count"] ?? items.length) || items.length;
       setLogs(items);
+      setError(false);
       setSummary({
         total: Number(data.summary?.total ?? 0),
         adds: Number(data.summary?.adds ?? 0),
         removes: Number(data.summary?.removes ?? 0),
+        // Explicit from the server; the derived fallback only guards older
+        // backends during a rolling deploy.
+        adjusts: Number(
+          data.summary?.adjusts ??
+            Math.max(
+              0,
+              Number(data.summary?.total ?? 0) -
+                Number(data.summary?.adds ?? 0) -
+                Number(data.summary?.removes ?? 0),
+            ),
+        ),
         net: Number(data.summary?.net ?? 0),
       });
       setTotal(count);
@@ -90,6 +105,7 @@ export function useInventoryArchiveData({
           { defaultValue: "تعذر تحميل سجل الحركات" },
         ),
       );
+      setError(true);
       setLogs([]);
       setSummary(EMPTY_SUMMARY);
       setTotal(0);
@@ -123,7 +139,9 @@ export function useInventoryArchiveData({
       collected.push(...items);
       const serverTotal =
         Number(data.total ?? res.headers?.["x-total-count"] ?? items.length) || items.length;
-      if (collected.length >= serverTotal || collected.length >= 5000) break;
+      // Aligned with the server export guard; callers compare against the
+      // server total and warn explicitly when this safety stop truncates.
+      if (collected.length >= serverTotal || collected.length >= 50000) break;
       nextPage += 1;
     }
     return collected;
@@ -164,6 +182,7 @@ export function useInventoryArchiveData({
     totalPages,
     pageSize: PAGE_SIZE,
     loading,
+    error,
     activity,
     activityLoading,
     refresh,

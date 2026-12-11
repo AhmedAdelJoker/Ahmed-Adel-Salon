@@ -45,7 +45,11 @@ def test_cashier_can_create_unstocked_product_and_edit_it(client, db_session):
     # Quantity is 0 — no stock yet, so the cashier may still edit.
     edit = client.put(
         f"/api/v1/products/{pid}",
-        json={"name": "New Item Renamed", "sell_price": "30"},
+        json={
+            "name": "New Item Renamed",
+            "sell_price": "30",
+            "version": create.json()["version"],
+        },
         headers=headers,
     )
     assert edit.status_code == 200, edit.text
@@ -59,7 +63,7 @@ def test_cashier_cannot_edit_stocked_product(client, db_session):
 
     resp = client.put(
         f"/api/v1/products/{product.id}",
-        json={"name": "Hacked Name", "sell_price": "999"},
+        json={"name": "Hacked Name", "sell_price": "999", "version": product.version},
         headers=headers,
     )
     assert resp.status_code == 403
@@ -67,7 +71,7 @@ def test_cashier_cannot_edit_stocked_product(client, db_session):
 
     prices = client.patch(
         f"/api/v1/products/{product.id}/update-prices",
-        params={"sell_price": "999"},
+        params={"sell_price": "999", "version": product.version},
         headers=headers,
     )
     assert prices.status_code == 403
@@ -80,7 +84,7 @@ def test_manager_can_edit_stocked_product(client, db_session):
 
     resp = client.put(
         f"/api/v1/products/{product.id}",
-        json={"name": "Manager Edit", "sell_price": "250"},
+        json={"name": "Manager Edit", "sell_price": "250", "version": product.version},
         headers=headers,
     )
     assert resp.status_code == 200, resp.text
@@ -94,14 +98,19 @@ def test_cashier_cannot_create_expense_via_add_stock(client, db_session):
 
     resp = client.post(
         f"/api/v1/products/{product.id}/add-stock",
-        json={"amount": 2, "create_expense": True, "purchase_price": 50},
+        json={
+            "amount": 2,
+            "create_expense": True,
+            "purchase_price": 50,
+            "version": product.version,
+        },
         headers=headers,
     )
     assert resp.status_code == 403
 
     plain = client.post(
         f"/api/v1/products/{product.id}/add-stock",
-        json={"amount": 2, "create_expense": False},
+        json={"amount": 2, "create_expense": False, "version": product.version},
         headers=headers,
     )
     assert plain.status_code == 201 or plain.status_code == 200, plain.text
@@ -114,14 +123,14 @@ def test_cashier_cannot_adjust_stock_or_remove_stock(client, db_session):
 
     remove = client.post(
         f"/api/v1/products/{product.id}/remove-stock",
-        json={"amount": 1},
+        json={"amount": 1, "version": product.version},
         headers=headers,
     )
     assert remove.status_code == 403
 
     adjust = client.post(
         f"/api/v1/products/{product.id}/adjust-stock",
-        json={"amount": 999},
+        json={"amount": 999, "version": product.version},
         headers=headers,
     )
     assert adjust.status_code == 403
@@ -153,14 +162,14 @@ def test_accountant_is_read_mostly_but_can_receive_stock(client, db_session):
 
     supply = client.post(
         f"/api/v1/products/{product.id}/add-stock",
-        json={"amount": 3, "create_expense": False},
+        json={"amount": 3, "create_expense": False, "version": product.version},
         headers=headers,
     )
     assert supply.status_code in (200, 201), supply.text
 
     adjust = client.post(
         f"/api/v1/products/{product.id}/adjust-stock",
-        json={"amount": 1000},
+        json={"amount": 1000, "version": supply.json()["version"]},
         headers=headers,
     )
     assert adjust.status_code == 403

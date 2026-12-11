@@ -27,7 +27,7 @@ class ServiceCreate(ServiceBase):
 
 
 class ServiceUpdate(ServiceBase):
-    pass
+    version: Optional[int] = Field(default=None, ge=1)
 
 
 class ServiceRead(BaseModel):
@@ -44,6 +44,8 @@ class ServiceRead(BaseModel):
     duration_minutes: int
     is_active: bool
     created_at: datetime
+    updated_at: Optional[datetime] = None
+    version: int = 1
     ingredients: list[ServiceProductRead] = []
 
     model_config = ConfigDict(from_attributes=True)

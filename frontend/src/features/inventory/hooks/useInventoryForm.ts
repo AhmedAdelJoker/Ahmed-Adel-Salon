@@ -213,6 +213,8 @@ export function useInventoryForm(options: {
       min_quantity_alert: Number(formData.min_quantity_alert || 0),
       unit: normalizeUnit(formData.unit || "g"),
       image_url: productImage || null,
+      // Optimistic lock: the version this screen read (undefined on create).
+      version: editingProduct?.version ?? undefined,
     };
     try {
       setSaving(true);
@@ -250,6 +252,7 @@ export function useInventoryForm(options: {
     try {
       setSaving(true);
       let targetId = editingProduct?.id;
+      let targetVersion = editingProduct?.version ?? undefined;
       if (stockFormData.newPack) {
         // Supplier brought a different pack — register a NEW product line
         // with the new pack weight instead of merging unlike capacities.
@@ -271,6 +274,7 @@ export function useInventoryForm(options: {
         });
         const newProduct = createRes.data;
         targetId = newProduct?.id ?? newProduct?.product?.id;
+        targetVersion = newProduct?.version ?? undefined;
         if (!targetId) throw new Error("إنشاء المنتج الجديد فشل");
         toast.success(ft("newPackCreated","تم إنشاء بند جديد للعبوة الجديدة"));
       }
@@ -284,6 +288,7 @@ export function useInventoryForm(options: {
           ? Number(stockFormData.purchase_price)
           : null,
         invoice_image_url: stockFormData.invoice_image_url,
+        version: targetVersion,
       });
       const updatedProduct = res.data;
       const oldCost = Number(editingProduct?.cost_price || 0);
@@ -328,7 +333,7 @@ export function useInventoryForm(options: {
     try {
       setSaving(true);
       await api.patch(`/products/${productId}/update-prices`, null, {
-        params: { sell_price: parsed },
+        params: { sell_price: parsed, version: editingProduct?.version ?? undefined },
       });
       toast.success(ft("sellPriceUpdated","تم تحديث سعر البيع"));
       setShowPriceAlert(false);

@@ -31,6 +31,7 @@ interface ProductRow {
   quantity: number | string;
   unit?: string;
   weight?: number | string | null;
+  version?: number | null;
 }
 
 /**
@@ -111,6 +112,7 @@ export function StockAdjustDialog({
       await api.post(`/products/${selected.id}/adjust-stock`, {
         amount: newQty,
         note: note.trim() || undefined,
+        version: selected.version ?? undefined,
       });
       toast.success(t("inventoryArchive.adjustSuccess"));
       onOpenChange(false);

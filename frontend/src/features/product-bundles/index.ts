@@ -6,6 +6,8 @@ export type {
   CatalogService,
   OfferProductRow,
   OfferRow,
+  OfferSummary,
+  ProductBundlesQuery,
 } from "@/features/product-bundles/hooks/useProductBundles";
 export { BundleCard } from "@/features/product-bundles/components/BundleCard";
 export type { BundleCardProps } from "@/features/product-bundles/components/BundleCard";

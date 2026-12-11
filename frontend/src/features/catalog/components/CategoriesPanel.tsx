@@ -24,7 +24,7 @@ export default function CategoriesPanel({
 }: {
   rows: CategoryRecord[];
   onEdit: (cat: CategoryRecord) => void;
-  onDelete: (id: number | string) => void;
+  onDelete: (id: number | string, version?: number | null) => void;
 }) {
   const { i18n } = useTranslation();
   const { pageRows, page, setPage, total } = usePagedRows(rows, TABLE_PAGE_SIZE);
@@ -109,7 +109,9 @@ export default function CategoriesPanel({
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => onDelete(cat.id as number | string)}
+                                onClick={() =>
+                                  onDelete(cat.id as number | string, cat.version ?? null)
+                                }
                                 className="h-8 w-8 rounded-xl border bg-raised text-content-secondary hover:text-danger"
                                 aria-label="حذف التصنيف"
                               >

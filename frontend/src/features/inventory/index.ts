@@ -41,6 +41,7 @@ export {
   NATIVE_SELECT_CLASS,
   TEXTAREA_CLASS,
 } from "@/features/inventory/components/inventoryClasses";
+export { InventorySubNav } from "@/features/inventory/components/InventorySubNav";
 export { InventoryHero } from "@/features/inventory/components/InventoryHero";
 export { InsightsPanel } from "@/features/inventory/components/InsightsPanel";
 export { CategoryChips } from "@/features/inventory/components/CategoryChips";

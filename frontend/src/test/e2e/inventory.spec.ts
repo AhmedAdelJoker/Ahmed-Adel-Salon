@@ -58,6 +58,7 @@ async function api(
 interface ProductFixture {
   id: number;
   name: string;
+  version?: number;
 }
 
 async function createProduct(page: Page, name: string): Promise<ProductFixture> {
@@ -121,6 +122,7 @@ test('creating a bundle persists it with its product and price', async ({ page }
   const supplied = await api(page, 'POST', `/products/${product.id}/add-stock`, {
     amount: 4,
     create_expense: false,
+    version: product.version,
   });
   expect(supplied.status, JSON.stringify(supplied.json)).toBe(200);
 
@@ -142,4 +144,42 @@ test('creating a bundle persists it with its product and price', async ({ page }
   );
   expect(created, JSON.stringify(offers.json)).toBeTruthy();
   expect(Number(created?.offer_price)).toBe(15);
+});
+
+test('inventory surfaces fit a 390px mobile viewport', async ({ page }, testInfo) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+
+  const surfaces: Array<{ path: string; shot: string }> = [
+    { path: '/inventory', shot: 'mobile-inventory.png' },
+    { path: '/inventory/bundles', shot: 'mobile-bundles.png' },
+    { path: '/inventory/archive', shot: 'mobile-archive.png' },
+  ];
+
+  for (const surface of surfaces) {
+    await page.goto(surface.path);
+    // Wait for real content (not the loading skeleton) before measuring.
+    const ready =
+      surface.path === '/inventory/bundles'
+        ? page.getByTestId('bundle-create')
+        : page.getByRole('textbox').first();
+    await expect(ready).toBeVisible({ timeout: 20000 });
+    // The shared sub-navigation is the mobile wayfinding contract.
+    await expect(page.getByRole('link', { name: 'المخزون' }).first()).toBeVisible({
+      timeout: 20000,
+    });
+    await expect(page.getByRole('link', { name: 'الباقات' }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'سجل الحركة' }).first()).toBeVisible();
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(overflow.scrollWidth, `${surface.path} overflows horizontally`).toBeLessThanOrEqual(
+      overflow.innerWidth + 1,
+    );
+
+    await page.screenshot({ path: testInfo.outputPath(surface.shot) });
+  }
 });

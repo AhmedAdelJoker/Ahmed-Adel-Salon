@@ -45,7 +45,10 @@ class ProductCreate(ProductBase):
 
 
 class ProductUpdate(ProductBase):
-    pass
+    # Optimistic-locking expectation: the version the client read. When
+    # provided and stale, the update is rejected with 409 instead of
+    # overwriting a concurrent edit (same contract as appointments).
+    version: Optional[int] = Field(default=None, ge=1)
 
 
 class ProductSummary(BaseModel):

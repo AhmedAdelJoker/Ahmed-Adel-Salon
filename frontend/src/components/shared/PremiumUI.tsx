@@ -153,7 +153,7 @@ export const StatCard = ({
           {Icon && <Icon size={20} />}
         </div>
         <div className="min-w-0 flex-1 overflow-hidden">
-          <div className="text-[11px] sm:text-[11px] font-bold opacity-60 truncate mb-0.5">
+          <div className="text-xs font-bold leading-snug break-words mb-0.5">
             {label}
           </div>
           <div className="text-lg sm:text-xl lg:text-2xl font-black tracking-tight text-content tabular-nums truncate leading-none">

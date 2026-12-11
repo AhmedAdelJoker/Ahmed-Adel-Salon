@@ -19,6 +19,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.clock import salon_now
 from app.core.locking import lock_one
 from app.models.product import Product
 from app.models.inventory_log import InventoryLog
@@ -30,6 +31,15 @@ SOURCE_SESSION = "session"
 SOURCE_INVOICE_VOID = "invoice_void"
 
 
+def _business_day():
+    """Salon calendar day for a movement (created_at stays the UTC instant)."""
+    return salon_now().date()
+
+
+def _touch_product(product: Product) -> None:
+    product.version = (getattr(product, "version", None) or 1) + 1
+
+
 def add_stock(
     db: Session,
     *,
@@ -39,12 +49,14 @@ def add_stock(
     created_by_user_id: int | None,
 ):
     product.quantity = Decimal(str(product.quantity or 0)) + Decimal(str(amount))
+    _touch_product(product)
     log = InventoryLog(
         product_id=product.id,
         change_amount=Decimal(str(amount)),
         type="add",
         note=note,
         created_by_user_id=created_by_user_id,
+        business_date=_business_day(),
     )
     db.add(log)
     db.add(product)
@@ -102,7 +114,9 @@ def remove_stock(
     if current_qty < amount and not allow_negative:
         raise HTTPException(status_code=400, detail="الكمية غير كافية في المخزون")
 
+    version_before = getattr(product, "version", None)
     product.quantity = current_qty - amount
+    _touch_product(product)
     log = InventoryLog(
         product_id=product.id,
         change_amount=-amount,
@@ -111,6 +125,7 @@ def remove_stock(
         created_by_user_id=created_by_user_id,
         source_type=source_type,
         source_id=source_id,
+        business_date=_business_day(),
     )
     db.add(log)
     db.add(product)
@@ -131,6 +146,7 @@ def remove_stock(
             db.flush()
     except IntegrityError:
         product.quantity = current_qty
+        product.version = version_before
         return None
 
     return product
@@ -211,12 +227,14 @@ def adjust_stock(
         # movement: writing a zero row would pollute the audit trail.
         return product
     product.quantity = new_quantity
+    _touch_product(product)
     log = InventoryLog(
         product_id=product.id,
         change_amount=delta,
         type="adjust",
         note=note,
         created_by_user_id=created_by_user_id,
+        business_date=_business_day(),
     )
     db.add(log)
     db.add(product)
@@ -402,6 +420,7 @@ def restore_stock_for_invoice(
             continue
         locked = lock_one(db, Product, product_id) or products[product_id]
         locked.quantity = Decimal(str(locked.quantity or 0)) + amount
+        _touch_product(locked)
         db.add(locked)
         db.add(
             InventoryLog(
@@ -412,6 +431,7 @@ def restore_stock_for_invoice(
                 created_by_user_id=created_by_user_id,
                 source_type=SOURCE_INVOICE_VOID,
                 source_id=invoice.id,
+                business_date=_business_day(),
             )
         )
     db.flush()

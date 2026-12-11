@@ -23,6 +23,8 @@ export interface InventoryProduct {
   is_active?: boolean | null;
   is_archived?: boolean | null;
   created_at?: string | null;
+  updated_at?: string | null;
+  version?: number | null;
 }
 
 /** One stock movement as shown in the product history modal. */

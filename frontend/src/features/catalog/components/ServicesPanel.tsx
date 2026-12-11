@@ -41,7 +41,7 @@ export default function ServicesPanel({
   summary: CatalogSummary;
   rows: ServiceRecord[];
   onEdit: (service: ServiceRecord) => void;
-  onDelete: (id: number | string) => void;
+  onDelete: (id: number | string, version?: number | null) => void;
   onDuplicate: (service: ServiceRecord) => void;
   onBulkToggle: (services: ServiceRecord[], isActive: boolean) => void;
   isBulkLoading?: boolean;
@@ -420,7 +420,7 @@ export default function ServicesPanel({
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => onDelete(service.id as number | string)}
+                            onClick={() => onDelete(service.id as number | string, service.version ?? null)}
                             className="h-9 w-9 rounded-xl border border-line bg-raised text-content-secondary hover:bg-danger hover:text-white"
                             aria-label={t("catalog.table.delete")}
                             title={t("catalog.table.delete")}
@@ -513,7 +513,7 @@ export default function ServicesPanel({
                         <Pencil size={14} className="ms-1" aria-hidden="true" />
                         {t("catalog.table.edit")}
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => onDelete(service.id as number | string)} className="h-9 w-9 rounded-xl border border-line text-content-secondary hover:text-danger" aria-label={t("catalog.table.delete")}>
+                      <Button variant="ghost" size="sm" onClick={() => onDelete(service.id as number | string, service.version ?? null)} className="h-9 w-9 rounded-xl border border-line text-content-secondary hover:text-danger" aria-label={t("catalog.table.delete")}>
                         <Trash2 size={14} aria-hidden="true" />
                       </Button>
                     </div>

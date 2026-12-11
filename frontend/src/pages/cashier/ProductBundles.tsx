@@ -64,6 +64,7 @@ export default function ProductBundles() {
     handleRestoreOffer,
     handleToggleActive,
     handlePickerSearch,
+    handleServiceSearch,
   } = useProductBundles({ searchTerm, statusFilter, page, pageSize: PAGE_SIZE });
 
   // Keep search/status shareable and restorable via Back, like /inventory.
@@ -275,6 +276,7 @@ export default function ProductBundles() {
         onImageUpload={handleImageUpload}
         onAddProduct={handleAddProductToBundle}
         onPickerSearch={handlePickerSearch}
+        onServiceSearch={handleServiceSearch}
         onRemoveProduct={handleRemoveProduct}
         onToggleService={handleToggleService}
         onSave={handleSave}

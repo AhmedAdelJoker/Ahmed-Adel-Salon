@@ -1,6 +1,6 @@
 /** Catalog OffersPanel (moved from ServicesManagement page, no logic changes). */
 import { useState } from "react";
-import { Gift, Percent, Pencil, Trash2 } from "lucide-react";
+import { Archive, Gift, Percent, Pencil } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { formatCurrency } from "@/lib/core/utils";
 import { resolveAssetUrl } from "@/lib/media/assetUrl";
@@ -75,7 +75,7 @@ export default function OffersPanel({
 }: {
   rows: OfferRecord[];
   onEdit: (offer: OfferRecord) => void;
-  onDelete: (id: number | string) => void;
+  onDelete: (id: number | string, version?: number | null) => void;
 }) {
   const { i18n } = useTranslation();
   const { pageRows, page, setPage, total } = usePagedRows(rows, TABLE_PAGE_SIZE);
@@ -181,11 +181,13 @@ export default function OffersPanel({
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => onDelete(offer.id as number | string)}
+                                onClick={() =>
+                                  onDelete(offer.id as number | string, offer.version ?? null)
+                                }
                                 className="h-8 w-8 rounded-xl border bg-raised text-content-secondary hover:text-danger"
-                                aria-label="حذف العرض"
+                                aria-label="أرشفة العرض"
                               >
-                                <Trash2 size={14} />
+                                <Archive size={14} />
                               </Button>
                             </div>
                           </TableCell>
@@ -235,11 +237,13 @@ export default function OffersPanel({
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => onDelete(offer.id as number | string)}
+                          onClick={() =>
+                            onDelete(offer.id as number | string, offer.version ?? null)
+                          }
                           className="h-9 w-9 rounded-xl border text-content-secondary"
-                          aria-label="حذف العرض"
+                          aria-label="أرشفة العرض"
                         >
-                          <Trash2 size={14} />
+                          <Archive size={14} />
                         </Button>
                       </div>
                     </div>

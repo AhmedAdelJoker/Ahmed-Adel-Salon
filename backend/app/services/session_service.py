@@ -10,6 +10,7 @@ from app.models.service_session import ServiceSession
 from app.models.session_product import SessionProduct
 from app.models.inventory_log import InventoryLog
 from app.models.walk_in_queue import WalkInQueue
+from app.core.clock import salon_now
 from app.core.locking import lock_one
 
 
@@ -82,14 +83,22 @@ def create_session_from_appointment(db: Session, *, appointment: Appointment, cr
             if current_qty < quantity_used:
                 raise HTTPException(status_code=400, detail=f"المخزون غير كافٍ للمنتج {product.name}")
             product.quantity = current_qty - quantity_used
+            product.version = (getattr(product, "version", None) or 1) + 1
             db.add(product)
             db.add(SessionProduct(session_id=session.id, product_id=product.id, quantity_used=quantity_used))
             db.add(InventoryLog(
                 product_id=product.id,
                 change_amount=-quantity_used,
-                type="auto_from_session",
+                # A session consumption is a stock issue. Recording it as a
+                # removal (with the session as its source) keeps every
+                # report's add/remove/adjust vocabulary truthful; legacy
+                # auto_from_session rows are still counted as removals.
+                type="remove",
                 note=f"خصم تلقائي من الجلسة #{session.id}",
                 created_by_user_id=created_by_user_id,
+                source_type="session",
+                source_id=session.id,
+                business_date=salon_now().date(),
             ))
     return session
 

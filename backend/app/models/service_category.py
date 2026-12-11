@@ -18,5 +18,9 @@ class ServiceCategory(Base):
     sort_order = Column(Integer, nullable=False, default=0)
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=True
+    )
+    version = Column(Integer, nullable=False, default=1, server_default="1")
 
     services = relationship("Service", back_populates="category_rel")

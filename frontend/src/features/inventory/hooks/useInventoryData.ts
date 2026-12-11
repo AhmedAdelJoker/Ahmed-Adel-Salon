@@ -20,9 +20,19 @@ export interface InventoryStats {
   uniqueCats: number;
 }
 
-/** Hard stop for the on-demand print walk — the screen never fetches forever. */
-const MAX_ROWS = 5000;
+/**
+ * Safety stop for the on-demand print walk — aligned with the server export
+ * guard (50,000). Beyond this the caller must say so explicitly; the walk
+ * reports `truncated` instead of silently dropping rows.
+ */
+const MAX_ROWS = 50000;
 const PRINT_PAGE_SIZE = 1000;
+
+export interface AllFilteredResult {
+  rows: InventoryProduct[];
+  total: number;
+  truncated: boolean;
+}
 const SEARCH_DEBOUNCE_MS = 300;
 
 const EMPTY_STATS: InventoryStats = {
@@ -218,21 +228,31 @@ export function useInventoryData(
    * Every row the current filters match — fetched on demand (Print), never
    * on page load. Walks the API's 1000-row pages up to a hard cap.
    */
-  const fetchAllFiltered = useCallback(async (): Promise<InventoryProduct[]> => {
+  const fetchAllFilteredMeta = useCallback(async (): Promise<AllFilteredResult> => {
     const collected: InventoryProduct[] = [];
     let nextPage = 1;
+    let serverTotal = 0;
     for (;;) {
       const res = await api.get("/products", {
         params: listParams({ page: nextPage, page_size: PRINT_PAGE_SIZE }),
       });
-      const { items, total: serverTotal } = normalizeListResponse<InventoryProduct>(res);
+      const { items, total } = normalizeListResponse<InventoryProduct>(res);
+      serverTotal = total;
       if (!items.length) break;
       collected.push(...items);
       if (collected.length >= serverTotal || collected.length >= MAX_ROWS) break;
       nextPage += 1;
     }
-    return collected;
+    return {
+      rows: collected,
+      total: serverTotal,
+      truncated: collected.length < serverTotal,
+    };
   }, [listParams]);
+
+  const fetchAllFiltered = useCallback(async (): Promise<InventoryProduct[]> => {
+    return (await fetchAllFilteredMeta()).rows;
+  }, [fetchAllFilteredMeta]);
 
   const refresh = useCallback(async () => {
     await Promise.allSettled([
@@ -291,6 +311,7 @@ export function useInventoryData(
     handleExport,
     /** Whole filtered set, fetched on demand (Print). */
     fetchAllFiltered,
+    fetchAllFilteredMeta,
     fetchData: refresh,
     fetchSummary: useCallback(async () => {
       await summaryQuery.refetch();

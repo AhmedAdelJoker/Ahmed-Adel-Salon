@@ -5,10 +5,9 @@ import {
   ChevronRight,
   Database,
   FileDown,
-  Gift,
-  History,
   LayoutGrid,
   List,
+  MoreHorizontal,
   Plus,
   Printer,
   RefreshCw,
@@ -22,11 +21,16 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/shared/PageShell";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/core/utils";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import api, { baseURL } from "@/services/api";
 import { normalizeListResponse } from "@/services/apiAdapter";
@@ -34,11 +38,9 @@ import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import {
   getUnitMeta,
-  getStockValue,
   useInventoryData,
   useInventoryForm,
   useInventoryInsights,
-  printInventoryDocument,
   printPurchaseOrderDocument,
   computeReorderSuggestion,
   countOption,
@@ -52,6 +54,7 @@ import {
   HistoryModal,
   ProductDetailsModal,
   InventoryHero,
+  InventorySubNav,
   InsightsPanel,
   CategoryChips,
   InventoryCard,
@@ -60,6 +63,7 @@ import {
 } from "@/features/inventory";
 import type { InventoryProduct } from "@/features/inventory";
 import { PageHeader } from "@/components/shared/PremiumUI";
+import { printA4Document } from "@/lib/print/a4";
 
 type ViewMode = "cards" | "table";
 
@@ -71,7 +75,6 @@ const FOCUS_RING =
 
 export default function Inventory() {
   const { t } = useTranslation("owner");
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const role = String(user?.role || "").toLowerCase();
@@ -110,10 +113,16 @@ export default function Inventory() {
 
   const [view, setView] = useState<ViewMode>(() => {
     try {
-      return (localStorage.getItem("inventory:view") as ViewMode) || "cards";
+      const stored = localStorage.getItem("inventory:view");
+      if (stored === "cards" || stored === "table") return stored;
     } catch {
-      return "cards";
+      // Fall through to the width-based default below.
     }
+    // Dense table on wide screens; stacked cards where a table would force
+    // horizontal scrolling. An explicit user choice always wins.
+    return typeof window !== "undefined" && window.innerWidth < 1024
+      ? "cards"
+      : "table";
   });
   const [selection, setSelection] = useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -135,7 +144,7 @@ export default function Inventory() {
     searchedTotal,
     uniqueCategories,
     handleExport,
-    fetchAllFiltered,
+    fetchAllFilteredMeta,
     fetchData,
     page,
     setPage,
@@ -249,9 +258,18 @@ export default function Inventory() {
     }
     setBulkBusy(true);
     try {
+      const selectedRows = filteredProducts.filter((p) =>
+        selection.has(Number(p.id)),
+      );
+      const versions =
+        selectedRows.length === selection.size &&
+        selectedRows.every((p) => p.version != null)
+          ? Object.fromEntries(selectedRows.map((p) => [p.id, p.version]))
+          : undefined;
       const res = await api.post("/products/bulk-toggle-archive", {
         ids: [...selection],
         archived: activeTab !== "archived",
+        versions,
       });
       const done = Number(res.data?.updated ?? selection.size);
       toast.success(
@@ -275,7 +293,7 @@ export default function Inventory() {
       setSelection(new Set());
     }
     await refreshAll();
-  }, [selection, bulkBusy, activeTab, t, refreshAll, isManagement]);
+  }, [selection, bulkBusy, activeTab, t, refreshAll, isManagement, filteredProducts]);
 
   /**
    * The reorder list, copied to the clipboard.
@@ -358,12 +376,21 @@ export default function Inventory() {
    */
   const handlePrintPurchaseOrder = useCallback(async () => {
     try {
-      const [all, consumptionRes] = await Promise.all([
-        fetchAllFiltered(),
+      const [allMeta, consumptionRes] = await Promise.all([
+        fetchAllFilteredMeta(),
         api
           .get("/products/consumption", { params: { days: 30 } })
           .catch(() => null),
       ]);
+      const all = allMeta.rows;
+      if (allMeta.truncated) {
+        toast(
+          t("inventory.printTruncated", {
+            shown: allMeta.rows.length,
+            total: allMeta.total,
+          }),
+        );
+      }
       // Real consumption rate floors the suggestion: a product moving 2
       // units/day needs ~28 for two weeks, whatever its alert threshold.
       const consumedByProduct = new Map<number, number>(
@@ -407,6 +434,14 @@ export default function Inventory() {
         showLowStockOnly ? t("inventory.showLowStockOnly") : "",
         activeTab === "archived" ? t("inventory.archivedTab") : "",
       ].filter(Boolean);
+      if (allMeta.truncated) {
+        filterParts.push(
+          t("inventory.printTruncated", {
+            shown: allMeta.rows.length,
+            total: allMeta.total,
+          }),
+        );
+      }
       printPurchaseOrderDocument({
         rows,
         filterLabel: filterParts.join(" · "),
@@ -432,7 +467,7 @@ export default function Inventory() {
     } catch {
       toast.error(t("inventory.printFailed"));
     }
-  }, [fetchAllFiltered, searchTerm, category, showLowStockOnly, activeTab, t]);
+  }, [fetchAllFilteredMeta, searchTerm, category, showLowStockOnly, activeTab, t]);
 
   const clearFilters = useCallback(() => {
     setSearchTerm("");
@@ -458,10 +493,10 @@ export default function Inventory() {
    */
   const handlePrint = useCallback(async () => {
     try {
-      // The whole filtered set, fetched on demand: the screen holds one
-      // server page, the document covers everything the filters match.
-      const rows = await fetchAllFiltered();
-      if (rows.length === 0) {
+      // The whole filtered set, generated server-side as streamed HTML:
+      // the screen holds one server page, the document streams every row
+      // the filters match with no client-side cap.
+      if (total === 0) {
         toast.error(t("inventory.noResults"));
         return;
       }
@@ -471,60 +506,29 @@ export default function Inventory() {
         showLowStockOnly ? t("inventory.showLowStockOnly") : "",
         activeTab === "archived" ? t("inventory.archivedTab") : "",
       ].filter(Boolean);
-      printInventoryDocument({
-        rows: rows.map((row) => ({
-          name: String(row.name || ""),
-          sku: row.sku ?? "",
-          category: row.category ?? "",
-          quantity: Number(row.quantity || 0),
-          unitLabel: getUnitMeta(row.unit ?? "g").shortLabel,
-          packs:
-            Number(row.weight || 0) > 0
-              ? Number(row.quantity || 0) / Number(row.weight || 0)
-              : null,
-          value: getStockValue(row),
-          status: row.is_archived
-            ? "archived"
-            : Number(row.quantity || 0) <= 0
-              ? "out"
-              : isLowStock(
-                  Number(row.quantity || 0),
-                  Number(row.min_quantity_alert || 0),
-                )
-                ? "low"
-                : "stable",
-        })),
-        filterLabel: filterParts.join(" · "),
-        locale: i18n.language,
-        direction: document.documentElement.dir === "rtl" ? "rtl" : "ltr",
-        labels: {
-          title: t("inventory.printTitle"),
-          issuedMeta: (date, filter) =>
-            t("inventory.printMeta", { date, filter }),
-          filterAll: t("inventory.categoryAll"),
-          colName: t("inventory.colName"),
-          colSku: t("inventory.modal.skuLabel"),
-          colCategory: t("inventory.colCategory"),
-          colStock: t("inventory.colStock"),
-          colPacks: t("inventory.colPacks"),
-          colValue: t("inventory.colValue"),
-          colStatus: t("inventory.printColStatus"),
-          totals: t("inventory.totalItems"),
-          totalValue: t("inventory.totalValue"),
-          signatureName: t("inventory.printSignatureName"),
-          signatureLine: t("inventory.printSignatureLine"),
-          statusStable: t("inventory.stable"),
-          statusLow: t("inventory.low"),
-          statusOut: t("inventory.statusOut"),
-          statusArchived: t("inventory.archived"),
+      const res = await api.get<string>("/exports/inventory-print", {
+        params: {
+          q: searchTerm.trim() || undefined,
+          category: category || undefined,
+          is_archived: activeTab === "archived",
+          low_stock: showLowStockOnly || undefined,
+          lang: i18n.language,
+          dir: document.documentElement.dir === "rtl" ? "rtl" : "ltr",
+          filter: filterParts.join(" · "),
         },
+        responseType: "text",
       });
+      printA4Document(String(res.data));
     } catch {
       toast.error(t("inventory.printFailed"));
     }
-  }, [fetchAllFiltered, searchTerm, category, showLowStockOnly, activeTab, t]);
+  }, [total, searchTerm, category, showLowStockOnly, activeTab, t]);
 
-  /** Strong, actionable header: primary Add CTA plus Export/Refresh/Bundles/Archive. */
+  /**
+   * One primary action in the header. Refresh stays visible; print, export
+   * and the purchase order live in the overflow menu, and bundles/archive
+   * navigation lives in InventorySubNav below the header.
+   */
   const headerActions = (
     <div className="flex w-full flex-wrap justify-end gap-2 sm:w-auto">
       <Button
@@ -535,64 +539,45 @@ export default function Inventory() {
         title={t("inventory.refresh")}
         aria-label={t("inventory.refresh")}
       >
-        <RefreshCw size={15} />
+        <RefreshCw size={15} aria-hidden />
         <span className="hidden md:inline">{t("inventory.refresh")}</span>
       </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        className={cn("h-11 gap-2 rounded-2xl px-4 text-sm", FOCUS_RING)}
-        onClick={() => navigate("/inventory/bundles")}
-        title={t("inventory.bundles")}
-        aria-label={t("inventory.bundles")}
-      >
-        <Gift size={15} />
-        <span className="hidden md:inline">{t("inventory.bundles")}</span>
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        className={cn("h-11 gap-2 rounded-2xl px-4 text-sm", FOCUS_RING)}
-        onClick={() => navigate("/inventory/archive")}
-        title={t("inventory.archive")}
-        aria-label={t("inventory.archive")}
-      >
-        <History size={15} />
-        <span className="hidden md:inline">{t("inventory.archive")}</span>
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        className={cn("h-11 gap-2 rounded-2xl px-4 text-sm", FOCUS_RING)}
-        onClick={() => void handlePrint()}
-        title={t("inventory.printTitle")}
-        aria-label={t("inventory.printTitle")}
-      >
-        <Printer size={15} />
-        <span className="hidden md:inline">{t("inventory.print")}</span>
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        className={cn("h-11 gap-2 rounded-2xl px-4 text-sm", FOCUS_RING)}
-        onClick={() => handleExport("excel")}
-        title={t("inventory.exportProducts")}
-        aria-label={t("inventory.exportProducts")}
-      >
-        <FileDown size={15} />
-        <span className="hidden md:inline">{t("inventory.export")}</span>
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        className={cn("h-11 gap-2 rounded-2xl px-4 text-sm", FOCUS_RING)}
-        onClick={() => void handlePrintPurchaseOrder()}
-        title={t("inventory.purchaseOrder")}
-        aria-label={t("inventory.purchaseOrder")}
-      >
-        <ShoppingCart size={15} />
-        <span className="hidden md:inline">{t("inventory.purchaseOrder")}</span>
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            className={cn("h-11 gap-2 rounded-2xl px-3 text-sm", FOCUS_RING)}
+            aria-label={t("inventory.moreActions")}
+            title={t("inventory.moreActions")}
+          >
+            <MoreHorizontal size={17} aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-52 rounded-2xl p-1.5">
+          <DropdownMenuItem
+            className="min-h-11 rounded-xl px-3 text-sm font-bold"
+            onSelect={() => void handlePrint()}
+          >
+            <Printer size={16} className="me-2" aria-hidden />
+            {t("inventory.print")}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="min-h-11 rounded-xl px-3 text-sm font-bold"
+            onSelect={() => handleExport("excel")}
+          >
+            <FileDown size={16} className="me-2" aria-hidden />
+            {t("inventory.export")}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="min-h-11 rounded-xl px-3 text-sm font-bold"
+            onSelect={() => void handlePrintPurchaseOrder()}
+          >
+            <ShoppingCart size={16} className="me-2" aria-hidden />
+            {t("inventory.purchaseOrder")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Button
         variant="primary"
         size="sm"
@@ -616,6 +601,7 @@ export default function Inventory() {
           className="mb-0"
           actions={headerActions}
         />
+        <InventorySubNav />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
           {Array.from({ length: 8 }, (_, i) => (
             <InventoryCardSkeleton key={i} />
@@ -636,6 +622,7 @@ export default function Inventory() {
         className="mb-0"
         actions={headerActions}
       />
+      <InventorySubNav />
 
       {/* Hero: the money on the shelf + the analytics behind it */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -658,31 +645,47 @@ export default function Inventory() {
 
       {/* Tabs + search + sort + view toggle */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <Tabs
-          value={activeTab}
-          onValueChange={(value) => {
-            setActiveTab(value as "active" | "archived");
-            setShowLowStockOnly(false);
-            setCategory("");
-          }}
-          className="w-full lg:w-auto"
-        >
-          <TabsList className="h-12 w-full rounded-3xl bg-inset p-1 sm:w-auto">
-            <TabsTrigger
-              value="active"
-              className="h-10 flex-1 rounded-2xl px-5 text-sm font-bold tabular-nums data-[state=active]:bg-raised data-[state=active]:shadow-elev1 sm:flex-none"
-            >
-              {t("inventory.activeTab")} ({formatCount(stats.active, 0)})
-            </TabsTrigger>
-            <TabsTrigger
-              value="archived"
-              className="h-10 flex-1 rounded-2xl px-5 text-sm font-bold tabular-nums data-[state=active]:bg-raised data-[state=active]:shadow-elev1 sm:flex-none"
-            >
-              <Archive size={13} className="me-1.5" aria-hidden />{" "}
-              {t("inventory.archivedTab")} ({formatCount(stats.archived, 0)})
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        {/* Filter toggle, not tab panels: the results region below is shared,
+            so pressed buttons describe it honestly to assistive tech. */}
+        <div className="flex h-12 w-full rounded-3xl bg-inset p-1 sm:w-auto" role="group">
+          <button
+            type="button"
+            aria-pressed={activeTab === "active"}
+            onClick={() => {
+              setActiveTab("active");
+              setShowLowStockOnly(false);
+              setCategory("");
+            }}
+            className={cn(
+              "h-10 flex-1 rounded-2xl px-5 text-sm font-bold tabular-nums sm:flex-none",
+              activeTab === "active"
+                ? "bg-raised text-content shadow-elev1"
+                : "text-content-secondary hover:text-content",
+              FOCUS_RING,
+            )}
+          >
+            {t("inventory.activeTab")} ({formatCount(stats.active, 0)})
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeTab === "archived"}
+            onClick={() => {
+              setActiveTab("archived");
+              setShowLowStockOnly(false);
+              setCategory("");
+            }}
+            className={cn(
+              "h-10 flex-1 rounded-2xl px-5 text-sm font-bold tabular-nums sm:flex-none",
+              activeTab === "archived"
+                ? "bg-raised text-content shadow-elev1"
+                : "text-content-secondary hover:text-content",
+              FOCUS_RING,
+            )}
+          >
+            <Archive size={13} className="me-1.5" aria-hidden />{" "}
+            {t("inventory.archivedTab")} ({formatCount(stats.archived, 0)})
+          </button>
+        </div>
 
         <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto lg:justify-end">
           <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
@@ -808,11 +811,11 @@ export default function Inventory() {
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold tabular-nums text-content-tertiary">
         <div className="flex flex-wrap items-center gap-2">
           <span>{t("inventory.resultsCount", { count: countOption(total) })}</span>
-          <span className="rounded-pill border border-line bg-inset px-2 py-0.5 text-[9px] font-black uppercase tracking-wide">
+          <span className="rounded-pill border border-line bg-inset px-2 py-0.5 text-label-sm font-black uppercase tracking-wide">
             {t("inventory.scopeCurrentResults")}
           </span>
           {needsSupplyCount > 0 && (
-            <span className="rounded-pill border border-warning-line bg-warning-bg px-2 py-0.5 text-[9px] font-black text-warning-content">
+            <span className="rounded-pill border border-warning-line bg-warning-bg px-2 py-0.5 text-label-sm font-black text-warning-content">
               {t("inventory.needsSupplyCount", { count: countOption(needsSupplyCount) })}
             </span>
           )}

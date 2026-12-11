@@ -9,11 +9,17 @@ const serviceCategoryService = {
     api.post("/service-categories", data).then(normalizeItemResponse),
   update: (id, data) =>
     api.put(`/service-categories/${id}`, data).then(normalizeItemResponse),
-  remove: (id) =>
-    api.delete(`/service-categories/${id}`).then(normalizeItemResponse),
-  toggleActive: (id) =>
+  remove: (id, version?: number | null) =>
     api
-      .patch(`/service-categories/${id}/toggle-active`)
+      .delete(`/service-categories/${id}`, {
+        params: { version: version ?? undefined },
+      })
+      .then(normalizeItemResponse),
+  toggleActive: (id, version?: number | null) =>
+    api
+      .patch(`/service-categories/${id}/toggle-active`, null, {
+        params: { version: version ?? undefined },
+      })
       .then(normalizeItemResponse),
 };
 

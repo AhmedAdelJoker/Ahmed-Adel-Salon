@@ -1,34 +1,43 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertCircle,
   Archive,
   Download,
   History,
   RefreshCw,
   Printer,
   Loader2,
-  ArrowRight,
+  MoreHorizontal,
   Plus,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
-import { baseURL } from "@/services/api";
+import api, { baseURL } from "@/services/api";
+import { printA4Document } from "@/lib/print/a4";
 import exportService from "@/services/exportService";
 import { useAuth } from "@/context/AuthContext";
 import { formatDate } from "@/lib/core/utils";
+import { InventorySubNav } from "@/features/inventory";
+import { salonDayKey } from "@/lib/format/salonTime";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageShell } from "@/components/shared/PageShell";
 import { PageHeader } from "@/components/shared/PremiumUI";
 import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import { Button } from "@/components/ui/button";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   LogDetailDialog,
   ArchiveHero,
   ArchiveFilters,
   ArchiveTable,
   StockAdjustDialog,
-  printArchiveDocument,
   presetRange,
   useInventoryArchiveData,
   type InventoryLog,
@@ -38,25 +47,47 @@ import {
 
 const PAGE_SIZE = 25;
 
+const ARCHIVE_TYPES = ["all", "add", "remove", "adjust"] as const;
+const ARCHIVE_PRESETS = ["today", "week", "month", "lastMonth"] as const;
+
 export default function SuppliesArchive() {
   const { t } = useTranslation("owner");
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const role = String(user?.role || "").toLowerCase();
   const isManagement = ["owner", "admin", "manager"].includes(role);
 
-  const [searchTerm, setSearchTerm] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [filterType, setFilterType] = useState<ArchiveTypeValue>("all");
-  // The archive opens on the CURRENT MONTH — the full year is no longer the
-  // default; the owner asked for month-at-a-time, not an annual dump.
-  const [fromDate, setFromDate] = useState(() => {
-    const d = new Date();
-    return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+  const [searchTerm, setSearchTerm] = useState(() => searchParams.get("q") ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get("q") ?? "");
+  const [filterType, setFilterType] = useState<ArchiveTypeValue>(() => {
+    const type = searchParams.get("type") ?? "all";
+    return (ARCHIVE_TYPES as readonly string[]).includes(type)
+      ? (type as ArchiveTypeValue)
+      : "all";
   });
-  const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [preset, setPreset] = useState<ArchivePreset>("month");
-  const [page, setPage] = useState(1);
+  // The archive opens on the CURRENT MONTH in salon time. salonDayKey (not
+  // toISOString) matters: UTC slicing starts the month a day early in Cairo.
+  const [fromDate, setFromDate] = useState(() => {
+    const fromParam = searchParams.get("from");
+    if (fromParam) return fromParam;
+    const today = salonDayKey(new Date());
+    return today ? `${today.slice(0, 7)}-01` : "";
+  });
+  const [toDate, setToDate] = useState(
+    () => searchParams.get("to") ?? salonDayKey(new Date()),
+  );
+  const [preset, setPreset] = useState<ArchivePreset>(() => {
+    const presetParam = searchParams.get("preset");
+    if (presetParam && (ARCHIVE_PRESETS as readonly string[]).includes(presetParam)) {
+      return presetParam as ArchivePreset;
+    }
+    return searchParams.has("from") || searchParams.has("to") ? null : "month";
+  });
+  const [page, setPage] = useState(() => {
+    const parsed = Number(searchParams.get("page") ?? 1);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+  });
   const [selectedLog, setSelectedLog] = useState<InventoryLog | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [isAdjustOpen, setIsAdjustOpen] = useState(false);
@@ -73,16 +104,38 @@ export default function SuppliesArchive() {
     setPage(1);
   }, [debouncedSearch, filterType, fromDate, toDate]);
 
+  // Filters and page live in the URL so a refresh, shared link, or Back
+  // button restores the exact audit view instead of resetting to this month.
+  useEffect(() => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        const sync = (key: string, value: string) => {
+          if (value) next.set(key, value);
+          else next.delete(key);
+        };
+        sync("q", searchTerm.trim());
+        sync("type", filterType === "all" ? "" : filterType);
+        sync("from", fromDate);
+        sync("to", toDate);
+        sync("preset", preset ?? "");
+        sync("page", page > 1 ? String(page) : "");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [searchTerm, filterType, fromDate, toDate, preset, page, setSearchParams]);
+
   const {
     logs,
     summary,
     total,
     totalPages,
     loading,
+    error,
     activity,
     activityLoading,
     refresh,
-    fetchAllLogs,
   } = useInventoryArchiveData({
     searchTerm: debouncedSearch,
     filterType,
@@ -91,7 +144,9 @@ export default function SuppliesArchive() {
     page,
   });
 
-  const adjusts = Math.max(0, summary.total - summary.adds - summary.removes);
+  const adjusts =
+    summary.adjusts ??
+    Math.max(0, summary.total - summary.adds - summary.removes);
 
   const applyPreset = useCallback((next: Exclude<ArchivePreset, null>) => {
     setPreset(next);
@@ -158,43 +213,22 @@ export default function SuppliesArchive() {
 
   const handlePrint = async () => {
     try {
-      // Same scope as the CSV export: the whole filtered set, fetched on
-      // demand — the screen itself only holds the current page.
-      const rows = await fetchAllLogs();
-      printArchiveDocument({
-        logs: rows,
-        summary,
-        filterLabel: rangeLabel,
-        locale: i18n.language,
-        direction: document.documentElement.dir === "rtl" ? "rtl" : "ltr",
-        labels: {
-          title: t("inventoryArchive.printTitle"),
-          issuedMeta: (date, filter) =>
-            t("inventoryArchive.printMeta", { date, filter }),
-          filterAll: t("inventoryArchive.allTypes"),
-          movementNo: (id: number) => t("inventoryArchive.movementNo", { id }),
-          colMovement: t("inventoryArchive.colMovement"),
-          colDate: t("inventoryArchive.colDate"),
-          colType: t("inventoryArchive.type"),
-          colProduct: t("inventoryArchive.colProduct"),
-          colChange: t("inventoryArchive.colChange"),
-          colBalance: t("inventoryArchive.colBalance"),
-          colUser: t("inventoryArchive.colUser"),
-          colNote: t("inventoryArchive.notes"),
-          net: t("inventoryArchive.statNet"),
-          adds: t("inventoryArchive.statAdds"),
-          removes: t("inventoryArchive.statRemoves"),
-          adjusts: t("inventoryArchive.statAdjusts"),
-          totals: t("inventoryArchive.printTotals"),
-          signatureName: t("inventoryArchive.printSignatureName"),
-          signatureLine: t("inventoryArchive.printSignatureLine"),
-          system: t("inventoryArchive.creatorSystem"),
-          user: (id: number) => t("inventoryArchive.creatorUser", { id }),
-          typeAdd: t("inventoryArchive.add"),
-          typeRemove: t("inventoryArchive.remove"),
-          typeAdjust: t("inventoryArchive.adjust"),
+      // Server-generated streamed HTML for the whole filtered set — the
+      // screen holds one page; the document is built row-by-row on the
+      // server with no client-side row cap.
+      const res = await api.get<string>("/exports/inventory-logs-print", {
+        params: {
+          type: filterType !== "all" ? filterType : undefined,
+          q: debouncedSearch || undefined,
+          from_date: fromDate || undefined,
+          to_date: toDate || undefined,
+          lang: i18n.language,
+          dir: document.documentElement.dir === "rtl" ? "rtl" : "ltr",
+          filter: rangeLabel,
         },
+        responseType: "text",
       });
+      printA4Document(String(res.data));
     } catch {
       toast.error(t("inventoryArchive.loadError"));
     }
@@ -223,17 +257,6 @@ export default function SuppliesArchive() {
         actions={
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             <Button
-              variant="ghost"
-              size="sm"
-              className="h-10 rounded-xl border border-line bg-raised px-3 text-xs"
-              onClick={() => navigate("/inventory")}
-              title={t("inventoryArchive.backToInventory")}
-              aria-label={t("inventoryArchive.backToInventory")}
-            >
-              <ArrowRight size={14} className="me-1.5" />
-              <span className="hidden md:inline">{t("inventoryArchive.backToInventory")}</span>
-            </Button>
-            <Button
               variant="outline"
               size="sm"
               className="h-10 flex-1 rounded-xl gap-2 px-3 text-xs sm:flex-none"
@@ -244,37 +267,45 @@ export default function SuppliesArchive() {
               <RefreshCw size={14} />
               <span className="hidden md:inline">{t("inventoryArchive.refresh")}</span>
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-10 flex-1 rounded-xl gap-2 px-3 text-xs sm:flex-none"
-              onClick={() => void handlePrint()}
-              title={t("inventoryArchive.print")}
-              aria-label={t("inventoryArchive.print")}
-            >
-              <Printer size={14} />
-              <span className="hidden md:inline">{t("inventoryArchive.print")}</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-10 flex-1 rounded-xl gap-2 px-3 text-xs sm:flex-none"
-              onClick={() => void exportCsv()}
-              disabled={exporting}
-              title={t("inventoryArchive.exportCsv")}
-              aria-label={t("inventoryArchive.exportCsv")}
-            >
-              {exporting ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Download size={14} />
-              )}
-              <span className="hidden md:inline">{t("inventoryArchive.exportCsv")}</span>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-10 rounded-xl px-3 text-xs"
+                  aria-label={t("inventory.moreActions")}
+                  title={t("inventory.moreActions")}
+                >
+                  {exporting ? (
+                    <Loader2 size={15} className="animate-spin" aria-hidden />
+                  ) : (
+                    <MoreHorizontal size={16} aria-hidden />
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-52 rounded-2xl p-1.5">
+                <DropdownMenuItem
+                  className="min-h-11 rounded-xl px-3 text-sm font-bold"
+                  onSelect={() => void handlePrint()}
+                >
+                  <Printer size={16} className="me-2" aria-hidden />
+                  {t("inventoryArchive.print")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="min-h-11 rounded-xl px-3 text-sm font-bold"
+                  disabled={exporting}
+                  onSelect={() => void exportCsv()}
+                >
+                  <Download size={16} className="me-2" aria-hidden />
+                  {t("inventoryArchive.exportCsv")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             {isManagement && (
               <Button
                 variant="primary"
                 size="sm"
+                data-testid="archive-adjust"
                 className="h-10 flex-[2] rounded-xl px-4 text-xs sm:flex-none"
                 onClick={() => setIsAdjustOpen(true)}
                 title={t("inventoryArchive.addAdjustment")}
@@ -287,6 +318,7 @@ export default function SuppliesArchive() {
           </div>
         }
       />
+      <InventorySubNav />
 
       <ArchiveHero
         summary={summary}
@@ -323,6 +355,27 @@ export default function SuppliesArchive() {
         <div className="flex min-h-[220px] items-center justify-center gap-2 rounded-3xl border border-line bg-raised text-sm font-bold text-content-secondary">
           <Loader2 className="animate-spin" size={17} />
           {t("inventoryArchive.loading")}
+        </div>
+      ) : error && logs.length === 0 ? (
+        <div className="rounded-3xl border border-danger-line bg-danger-bg p-2 shadow-soft sm:p-4">
+          <EmptyState
+            variant="section"
+            title={t("inventoryArchive.loadError")}
+            message={t("inventoryArchive.loadError")}
+            icon={AlertCircle}
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="rounded-xl"
+                onClick={() => void refresh()}
+              >
+                <RefreshCw size={14} className="me-1.5" aria-hidden />
+                {t("inventoryArchive.refresh")}
+              </Button>
+            }
+          />
         </div>
       ) : logs.length === 0 ? (
         <div className="rounded-3xl border border-line bg-raised p-2 shadow-soft sm:p-4">

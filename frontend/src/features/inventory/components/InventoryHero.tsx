@@ -252,7 +252,6 @@ export function InventoryHero({
             type="button"
             onClick={onToggleLowStock}
             aria-pressed={showLowStockOnly}
-            aria-label={t("inventory.showLowStockOnly")}
             className={cn(
               "group flex flex-1 items-center gap-3 rounded-2xl border p-3.5 text-start backdrop-blur-sm transition-all duration-base ease-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 motion-reduce:transition-none",
               showLowStockOnly

@@ -15,7 +15,8 @@ interface ArchivePrintLabels {
   colBalance: string;
   colUser: string;
   colNote: string;
-  net: string;
+  /** Deprecated: mixed-unit net quantities are no longer printed. */
+  net?: string;
   adds: string;
   removes: string;
   adjusts: string;
@@ -26,13 +27,14 @@ interface ArchivePrintLabels {
   user: (id: number) => string;
   typeAdd: string;
   typeRemove: string;
+  typeAutoFromSession?: string;
   typeAdjust: string;
 }
 
 interface ArchivePrintPayload {
   salonName?: string | null;
   logs: InventoryLog[];
-  summary: { total: number; adds: number; removes: number; net: number };
+  summary: { total: number; adds: number; removes: number; adjusts?: number; net?: number };
   /** Human-readable applied filter, e.g. "وارد · 01/06 ← 02/06" or "الكل". */
   filterLabel: string;
   locale: string;
@@ -57,8 +59,14 @@ tfoot td{background:#f9fafb}
 export function buildArchivePrintHtml(payload: ArchivePrintPayload): string {
   const { salonName, logs, summary, filterLabel, locale, direction, labels, issuedAt } = payload;
   const issued = issuedAt ?? formatDate(new Date().toISOString());
-  const typeLabel = (type: string): string =>
-    type === "add" ? labels.typeAdd : type === "remove" ? labels.typeRemove : labels.typeAdjust;
+  const typeLabel = (log: InventoryLog): string =>
+    log.type === "add"
+      ? labels.typeAdd
+      : log.type === "auto_from_session" || log.source_type === "session"
+        ? labels.typeAutoFromSession ?? labels.typeRemove
+        : log.type === "remove"
+          ? labels.typeRemove
+          : labels.typeAdjust;
   const creatorOf = (log: InventoryLog): string =>
     log.created_by_name && String(log.created_by_name).trim()
       ? String(log.created_by_name)
@@ -70,7 +78,7 @@ export function buildArchivePrintHtml(payload: ArchivePrintPayload): string {
     .map(
       (log) => `<tr><td>${escapeHtml(labels.movementNo(log.id))}</td><td>${escapeHtml(
         log.created_at ? formatDate(log.created_at) : "",
-      )}</td><td>${escapeHtml(typeLabel(log.type))}</td><td>${escapeHtml(
+      )}</td><td>${escapeHtml(typeLabel(log))}</td><td>${escapeHtml(
         log.product_name,
       )}</td><td>${escapeHtml(formatAmount(log.change_amount))}</td><td>${
         log.stock_before != null && log.stock_after != null
@@ -86,9 +94,7 @@ export function buildArchivePrintHtml(payload: ArchivePrintPayload): string {
     labels.removes,
   )}</div><div class="stat-value">${escapeHtml(formatAmount(summary.removes))}</div></div><div class="stat"><div class="stat-label">${escapeHtml(
     labels.adjusts,
-  )}</div><div class="stat-value">${escapeHtml(formatAmount(Math.max(0, summary.total - summary.adds - summary.removes)))}</div></div><div class="stat"><div class="stat-label">${escapeHtml(
-    labels.net,
-  )}</div><div class="stat-value">${escapeHtml(formatSigned(summary.net))}</div></div></div><table><thead><tr><th>${escapeHtml(
+  )}</div><div class="stat-value">${escapeHtml(formatAmount(summary.adjusts ?? Math.max(0, summary.total - summary.adds - summary.removes)))}</div></div></div><table><thead><tr><th>${escapeHtml(
     labels.colMovement,
   )}</th><th>${escapeHtml(labels.colDate)}</th><th>${escapeHtml(labels.colType)}</th><th>${escapeHtml(
     labels.colProduct,
@@ -117,11 +123,6 @@ function formatAmount(value: unknown): string {
   const n = Number(value ?? 0);
   if (Number.isNaN(n)) return String(value ?? "—");
   return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-}
-
-function formatSigned(value: number): string {
-  const n = Number(value ?? 0);
-  return `${n >= 0 ? "+" : ""}${formatAmount(n)}`;
 }
 
 /** Pops a print-ready iframe, prints it and cleans up — the shared A4 engine. */

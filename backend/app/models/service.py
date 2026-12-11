@@ -27,6 +27,10 @@ class Service(Base):
     is_active = Column(Boolean, nullable=False, default=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=True
+    )
+    version = Column(Integer, nullable=False, default=1, server_default="1")
 
     appointment_services = relationship("AppointmentService", back_populates="service")
     invoice_items = relationship("InvoiceItem", back_populates="service")

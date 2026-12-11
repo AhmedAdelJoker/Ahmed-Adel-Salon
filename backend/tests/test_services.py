@@ -31,11 +31,18 @@ def test_service_price_change_is_audited(client, db_session):
     assert created.status_code == 201, created.text
     service_id = created.json()["id"]
 
-    client.put(
+    updated = client.put(
         f"/api/v1/services/{service_id}",
-        json={"name": "Haircut", "price": "150", "duration_minutes": 30, "is_active": True},
+        json={
+            "name": "Haircut",
+            "price": "150",
+            "duration_minutes": 30,
+            "is_active": True,
+            "version": created.json()["version"],
+        },
         headers=headers,
     )
+    assert updated.status_code == 200, updated.text
 
     entry = (
         db_session.query(ActivityLog)
