@@ -2,7 +2,7 @@
 TTL report cache + ETag, and the report-shaped indexes."""
 
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from app.db.base_class import Base
@@ -660,7 +660,21 @@ def test_data_quality_counts_known_issues(client, db_session):
     cashier = make_user(db_session, username="dq-cashier", role="cashier")
 
     # Unattributed recent invoice (no barber), an old draft, a stale shift.
-    _rollup_invoice(db_session, customer.customer_id, "INV-DQ-1", 100, day=10)
+    # The data-quality window is the rolling last 30 days from *today*, so
+    # the invoice must be dated relative to now — a fixed calendar date
+    # silently ages out of the window (this test's original Nov-10 fixture
+    # started failing on Dec 11 for exactly that reason).
+    db_session.add(
+        Invoice(
+            invoice_no="INV-DQ-1",
+            customer_id=customer.customer_id,
+            payment_method="cash",
+            subtotal_amount=Decimal("100"),
+            discount_amount=Decimal("0"),
+            total_amount=Decimal("100"),
+            created_at=datetime.utcnow() - timedelta(days=1),
+        )
+    )
     old_draft = Invoice(
         invoice_no="INV-DQ-DRAFT",
         customer_id=customer.customer_id,

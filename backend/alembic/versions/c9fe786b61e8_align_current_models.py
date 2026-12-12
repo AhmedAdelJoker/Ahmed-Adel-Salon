@@ -13,7 +13,8 @@ _TABLES = (
     "audit_logs",
     "report_schedules",
     "seo_pages",
-    "shop_settings",
+    # shop_settings intentionally absent: merged into business_settings and
+    # dropped by shopsingle20261 (its model no longer exists).
     "attendance_archives",
     "attendance_penalties",
     "employee_presence_logs",

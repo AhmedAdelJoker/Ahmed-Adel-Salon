@@ -27,7 +27,6 @@ from app.services.cashbox_monthly_service import (
 )
 from app.models.cash_transaction import CashTransaction
 from app.models.business_settings import BusinessSettings
-from app.models.shop_settings import ShopSettings
 from app.models.user import User
 from app.services.pdf_service import generate_cash_receipt_pdf
 from app.core.clock import salon_day_bounds_utc, salon_now, utc_to_salon_naive

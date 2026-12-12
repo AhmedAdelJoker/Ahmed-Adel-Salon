@@ -27,12 +27,20 @@ def _existing_checks(bind, table: str) -> set[str]:
     return {c["name"] for c in inspect(bind).get_check_constraints(table)}
 
 
+def _table_exists(bind, table: str) -> bool:
+    return table in inspect(bind).get_table_names()
+
+
 def upgrade() -> None:
     # Guarded: c9fe786b61e8 creates tables from current model metadata, which
     # already carries these CHECKs — a blind re-create fails on PostgreSQL
     # with DuplicateObject (SQLite's batch rebuild silently dedupes).
+    # shop_settings may legitimately be absent on fresh installs (dropped by
+    # shopsingle20261); inspecting a missing table raises NoSuchTableError.
     bind = op.get_bind()
     for table, name in _CHECKS:
+        if not _table_exists(bind, table):
+            continue
         if name in _existing_checks(bind, table):
             continue
         with op.batch_alter_table(table, schema=None) as batch_op:
@@ -42,6 +50,8 @@ def upgrade() -> None:
 def downgrade() -> None:
     bind = op.get_bind()
     for table, name in _CHECKS:
+        if not _table_exists(bind, table):
+            continue
         if name not in _existing_checks(bind, table):
             continue
         with op.batch_alter_table(table, schema=None) as batch_op:

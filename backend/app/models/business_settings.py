@@ -72,65 +72,8 @@ class BusinessSettings(Base):
     # back in any response. An unset PIN disables waivers entirely.
     penalty_cancel_pin_hash = Column(String(255), nullable=True)
     shift_auto_close_grace_period = Column(Integer, nullable=False, default=30)  # Minutes after closing time before auto-close
-    landing_hero_title = Column(String(500), nullable=True)
-    landing_hero_subtitle = Column(Text, nullable=True)
-    landing_about_title = Column(String(500), nullable=True)
-    landing_about_content = Column(Text, nullable=True)
-    landing_hero_badge = Column(String(255), nullable=True)
-    landing_services_eyebrow = Column(String(255), nullable=True)
-    landing_services_title = Column(String(500), nullable=True)
-    landing_services_subtitle = Column(Text, nullable=True)
-    landing_portfolio_eyebrow = Column(String(255), nullable=True)
-    landing_portfolio_title = Column(String(500), nullable=True)
-    landing_booking_eyebrow = Column(String(255), nullable=True)
-    landing_booking_title = Column(String(500), nullable=True)
-    landing_booking_subtitle = Column(Text, nullable=True)
-    landing_location_eyebrow = Column(String(255), nullable=True)
-    landing_location_title = Column(String(500), nullable=True)
-    landing_location_description = Column(Text, nullable=True)
-    landing_location_open_label = Column(String(255), nullable=True)
-    landing_location_closed_label = Column(String(255), nullable=True)
-    landing_location_status_text = Column(String(500), nullable=True)
-    landing_contact_eyebrow = Column(String(255), nullable=True)
-    landing_contact_title = Column(String(500), nullable=True)
-    landing_contact_subtitle = Column(Text, nullable=True)
-    landing_quick_actions_eyebrow = Column(String(255), nullable=True)
-    landing_quick_actions_title = Column(String(500), nullable=True)
-    landing_quick_actions_subtitle = Column(Text, nullable=True)
-    landing_final_title = Column(String(500), nullable=True)
-    landing_final_subtitle = Column(Text, nullable=True)
-    landing_final_button_label = Column(String(255), nullable=True)
-    landing_hero_highlight_title = Column(String(255), nullable=True)
-    landing_hero_highlight_subtitle = Column(String(500), nullable=True)
-    landing_hero_highlight_badge = Column(String(255), nullable=True)
-    landing_public_header_badge = Column(String(255), nullable=True)
-    landing_testimonials_eyebrow = Column(String(255), nullable=True)
-    landing_testimonials_title = Column(String(500), nullable=True)
-    landing_testimonials_subtitle = Column(Text, nullable=True)
-    landing_cover_image_url = Column(String(500), nullable=True)
-    # Hero video. The poster is separate from the clip on purpose: it is what
-    # renders before the video is ready, and the permanent fallback when the
-    # clip is unsupported, blocked from autoplay, or suppressed because the
-    # visitor asked for reduced motion. Browsers refuse autoplay on an unmuted
-    # clip, hence the muted default — the clip is decoration, never content.
-    landing_hero_video_url = Column(String(500), nullable=True)
-    landing_video_poster_url = Column(String(500), nullable=True)
-    landing_video_autoplay = Column(Boolean, nullable=True, default=True, server_default="1")
-    landing_video_muted = Column(Boolean, nullable=True, default=True, server_default="1")
-    # Master switch for scroll-reveal and hover motion on the public site.
-    landing_motion_enabled = Column(Boolean, nullable=True, default=True, server_default="1")
-    landing_theme_id = Column(String(50), nullable=True, default="gold")
-    landing_show_staff = Column(Boolean, nullable=True, default=True)
-    landing_show_staff_bio = Column(Boolean, nullable=True, default=True)
-    landing_stats = Column(JSON, nullable=True)
-    landing_features = Column(JSON, nullable=True)
-    landing_trust_badges = Column(JSON, nullable=True)
-    landing_testimonials = Column(JSON, nullable=True)
-    landing_portfolio = Column(JSON, nullable=True)
-    social_facebook = Column(String(500), nullable=True)
-    social_instagram = Column(String(500), nullable=True)
-    social_tiktok = Column(String(500), nullable=True)
-    social_youtube = Column(String(500), nullable=True)
+    # Public-site content (landing_*/social_*) lives in public_site_content
+    # since pgsplit20261; the settings API merges both rows into one payload.
     
     # Loyalty System Configuration
     loyalty_settings = Column(JSON, nullable=True) # {enabled: bool, tiers: [], points_per_egp: float, etc}
@@ -140,6 +83,19 @@ class BusinessSettings(Base):
 
     # Monthly revenue target (EGP) shown on the owner financial dashboard
     monthly_revenue_target = Column(Numeric(12, 2), nullable=False, default=500000)
+
+    # Legacy-only fields merged from shop_settings (shopsingle20261): the
+    # shop_settings table is gone and this row is the single source of truth.
+    # `tax_enabled` is maintained from tax_rate on every canonical write.
+    commercial_register = Column(String(100), nullable=True)
+    currency_symbol = Column(String(10), nullable=False, default="ج.م", server_default="ج.م")
+    default_language = Column(String(10), nullable=False, default="ar", server_default="ar")
+    default_direction = Column(String(10), nullable=False, default="rtl", server_default="rtl")
+    receipt_width = Column(String(20), nullable=False, default="80mm", server_default="80mm")
+    discount_enabled = Column(Integer, nullable=False, default=1, server_default="1")
+    allow_negative_cash = Column(Integer, nullable=False, default=0, server_default="0")
+    max_upload_size_mb = Column(Integer, nullable=False, default=20, server_default="20")
+    tax_enabled = Column(Integer, nullable=False, default=0, server_default="0")
     
     public_site_snapshot = Column(JSON, nullable=True)
     public_site_published_at = Column(DateTime(timezone=True), nullable=True)

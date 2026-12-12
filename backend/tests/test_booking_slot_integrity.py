@@ -30,6 +30,7 @@ from app.api.v1.endpoints.appointments import APPOINTMENT_STATUSES
 from app.core.booking_status import RELEASED_BOOKING_STATUSES
 from app.models.appointment import Appointment
 from app.models.business_settings import BusinessSettings
+from app.models.public_site_content import PublicSiteContent
 from app.models.customer import Customer
 from app.models.employee import Employee
 from app.services import booking_scheduler
@@ -165,7 +166,6 @@ def _settings(**overrides):
     row = BusinessSettings(
         salon_name="Salon Pro",
         currency="EGP",
-        landing_theme_id="moss",
         public_site_published_version=20,
         version=20,
     )
@@ -174,7 +174,14 @@ def _settings(**overrides):
     return row
 
 
-def test_staleness_catches_drift_the_version_counters_miss():
+def _content(**overrides):
+    content = PublicSiteContent(landing_theme_id="moss")
+    for key, value in overrides.items():
+        setattr(content, key, value)
+    return content
+
+
+def test_staleness_catches_drift_the_version_counters_miss(db_session):
     """The counter is not the content.
 
     At least one database this branch has been run against has
@@ -185,14 +192,15 @@ def test_staleness_catches_drift_the_version_counters_miss():
     compared was two integers that happened to agree.
     """
     row = _settings()
-    row.public_site_snapshot = {**_snapshot_of(row), "landing_theme_id": "gold"}
+    content = _content()
+    row.public_site_snapshot = {**_snapshot_of(db_session, row, content), "landing_theme_id": "gold"}
 
     assert int(row.version) == int(row.public_site_published_version)
-    assert _public_site_is_stale(row) is True
+    assert _public_site_is_stale(db_session, row, content) is True
 
     # Publishing rewrites the snapshot from the row, and the flag clears.
-    row.public_site_snapshot = _snapshot_of(row)
-    assert _public_site_is_stale(row) is False
+    row.public_site_snapshot = _snapshot_of(db_session, row, content)
+    assert _public_site_is_stale(db_session, row, content) is False
 
 
 def test_every_snapshot_field_is_readable_on_the_model():
@@ -204,5 +212,8 @@ def test_every_snapshot_field_is_readable_on_the_model():
     had been left out of it entirely.
     """
     row = _settings()
+    content = _content()
     for name in PUBLIC_SNAPSHOT_FIELDS:
-        assert hasattr(row, name), f"{name} is snapshotted but is not a column"
+        assert hasattr(row, name) or hasattr(content, name), (
+            f"{name} is snapshotted but is not a column on either settings row"
+        )

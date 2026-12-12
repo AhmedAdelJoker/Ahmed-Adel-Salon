@@ -358,6 +358,153 @@ class BusinessSettingsUpdate(BaseModel):
         return self
 
 
+
+class _SettingsControlFields(BaseModel):
+    """Optimistic-locking control fields shared by every settings write."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
+    expected_version: Optional[int] = Field(default=None, ge=1)
+    merge: Optional[bool] = None
+    base_values: Optional[dict[str, Any]] = None
+
+
+class ShopSettingsUpdate(_SettingsControlFields):
+    """PATCH /business-settings/shop — identity, address, tax, receipt, print."""
+
+    salon_name: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    legal_name: Optional[str] = Field(default=None, max_length=255)
+    tax_id: Optional[str] = Field(default=None, max_length=100)
+    business_email: Optional[str] = Field(default=None, max_length=255)
+    shop_phone: Optional[str] = Field(default=None, max_length=30)
+    shop_whatsapp: Optional[str] = Field(default=None, max_length=30)
+    address: Optional[str] = Field(default=None, max_length=500)
+    address_country: Optional[str] = Field(default=None, max_length=100)
+    address_city: Optional[str] = Field(default=None, max_length=100)
+    address_area: Optional[str] = Field(default=None, max_length=100)
+    address_street: Optional[str] = Field(default=None, max_length=200)
+    address_building: Optional[str] = Field(default=None, max_length=50)
+    address_details: Optional[str] = Field(default=None, max_length=500)
+    logo_url: Optional[str] = Field(default=None, max_length=500)
+    google_maps_url: Optional[str] = Field(default=None, max_length=1000)
+    receipt_footer: Optional[str] = Field(default=None, max_length=500)
+    currency: Optional[str] = Field(default=None, max_length=10)
+    tax_rate: Optional[Decimal] = Field(default=None, ge=0, le=100)
+    print_settings: Optional[dict[str, Any]] = None
+
+    @field_validator("print_settings")
+    @classmethod
+    def _check_print_settings(cls, value: Optional[dict[str, Any]]):
+        if value is None:
+            return None
+        return normalize_print_settings(value)
+
+    @model_validator(mode="after")
+    def _sync_structured_address(self):
+        # Only recompose when the structured editor actually sent a part. A
+        # plain `address` update keeps working for older clients and integrations.
+        if ADDRESS_PART_FIELDS.intersection(self.model_fields_set):
+            parts = {field: getattr(self, field) for field in ADDRESS_PART_FIELDS}
+            self.address = compose_address(parts) or None
+        return self
+
+
+
+class WorkingHoursSettingsUpdate(_SettingsControlFields):
+    """PATCH /business-settings/working-hours — schedule only (managers too)."""
+
+    working_hours: Optional[dict[str, Any]] = None
+
+    @field_validator("working_hours")
+    @classmethod
+    def _check_working_hours(cls, value: Optional[dict[str, Any]]):
+        if value is None:
+            return None
+        try:
+            return validate_working_hours(value)
+        except WorkingHoursError as exc:
+            raise ValueError(str(exc)) from exc
+
+
+class LandingSettingsUpdate(_SettingsControlFields):
+    """PATCH /business-settings/landing — public-site copy, media flags, socials."""
+
+    landing_hero_title: Optional[str] = None
+    landing_hero_subtitle: Optional[str] = None
+    landing_about_title: Optional[str] = None
+    landing_about_content: Optional[str] = None
+    landing_hero_badge: Optional[str] = None
+    landing_services_eyebrow: Optional[str] = None
+    landing_services_title: Optional[str] = None
+    landing_services_subtitle: Optional[str] = None
+    landing_portfolio_eyebrow: Optional[str] = None
+    landing_portfolio_title: Optional[str] = None
+    landing_booking_eyebrow: Optional[str] = None
+    landing_booking_title: Optional[str] = None
+    landing_booking_subtitle: Optional[str] = None
+    landing_location_eyebrow: Optional[str] = None
+    landing_location_title: Optional[str] = None
+    landing_location_description: Optional[str] = None
+    landing_location_open_label: Optional[str] = None
+    landing_location_closed_label: Optional[str] = None
+    landing_location_status_text: Optional[str] = None
+    landing_contact_eyebrow: Optional[str] = None
+    landing_contact_title: Optional[str] = None
+    landing_contact_subtitle: Optional[str] = None
+    landing_quick_actions_eyebrow: Optional[str] = None
+    landing_quick_actions_title: Optional[str] = None
+    landing_quick_actions_subtitle: Optional[str] = None
+    landing_final_title: Optional[str] = None
+    landing_final_subtitle: Optional[str] = None
+    landing_final_button_label: Optional[str] = None
+    landing_hero_highlight_title: Optional[str] = None
+    landing_hero_highlight_subtitle: Optional[str] = None
+    landing_hero_highlight_badge: Optional[str] = None
+    landing_public_header_badge: Optional[str] = None
+    landing_testimonials_eyebrow: Optional[str] = None
+    landing_testimonials_title: Optional[str] = None
+    landing_testimonials_subtitle: Optional[str] = None
+    landing_cover_image_url: Optional[str] = None
+    landing_hero_video_url: Optional[str] = None
+    landing_video_poster_url: Optional[str] = None
+    landing_video_autoplay: Optional[bool] = None
+    landing_video_muted: Optional[bool] = None
+    landing_motion_enabled: Optional[bool] = None
+    landing_theme_id: Optional[str] = None
+    landing_show_staff: Optional[bool] = None
+    landing_show_staff_bio: Optional[bool] = None
+    landing_stats: Optional[List[Any]] = None
+    landing_features: Optional[List[Any]] = None
+    landing_trust_badges: Optional[List[Any]] = None
+    landing_testimonials: Optional[List[Any]] = None
+    landing_portfolio: Optional[List[Any]] = None
+    social_facebook: Optional[str] = None
+    social_instagram: Optional[str] = None
+    social_tiktok: Optional[str] = None
+    social_youtube: Optional[str] = None
+
+
+class LoyaltySettingsUpdate(_SettingsControlFields):
+    """PATCH /business-settings/loyalty — points economy configuration."""
+
+    loyalty_settings: Optional[dict[str, Any]] = None
+
+    @field_validator("loyalty_settings")
+    @classmethod
+    def _check_loyalty_settings(cls, value: Optional[dict[str, Any]]):
+        if value is None:
+            return None
+        return validate_loyalty_settings(value)
+
+
+class FinancialSettingsUpdate(_SettingsControlFields):
+    """PATCH /business-settings/financial — owner financial references."""
+
+    monthly_revenue_target: Optional[float] = Field(default=None, ge=0)
+
 class BusinessSettingsRead(BaseModel):
     """
     Returns camelCase keys to the React frontend.

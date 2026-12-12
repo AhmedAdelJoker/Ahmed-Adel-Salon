@@ -4,6 +4,7 @@ from app.core.clock import utc_now_naive
 import app.db.base  # This will import all models
 from app.models.user import User
 from app.models.business_settings import BusinessSettings
+from app.models.public_site_content import PublicSiteContent
 from app.models.employee import Employee
 from app.models.service import Service
 from app.models.service_category import ServiceCategory
@@ -143,9 +144,6 @@ def seed_data(include_demo_data: bool = True):
                 cashier_discount_limit_value=10,
                 manager_discount_limit_type="percentage",
                 manager_discount_limit_value=100,
-                landing_theme_id="midnight",
-                landing_show_staff=True,
-                landing_show_staff_bio=True,
                 public_site_published_at=utc_now_naive(),
                 # Placeholder only.
                 #
@@ -174,6 +172,14 @@ def seed_data(include_demo_data: bool = True):
                 },
             )
             db.add(settings)
+            db.add(
+                PublicSiteContent(
+                    id=1,
+                    landing_theme_id="midnight",
+                    landing_show_staff=True,
+                    landing_show_staff_bio=True,
+                )
+            )
             print("[seed] Settings created")
 
         db.commit()

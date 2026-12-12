@@ -22,14 +22,23 @@ from app.api.deps import (
     ensure_working_hours_editor,
 )
 from app.core.config import settings
+from app.core.errors import http_error
 from app.core.rate_limit import rate_limit
+from app.models.financial_rule_version import FinancialRuleVersion
+from app.services.financial_policy import get_financial_policy, save_financial_policy
 from app.models.user import User
 from app.models.activity_log import ActivityLog
 from app.models.business_settings import BusinessSettings
+from app.models.public_site_content import LANDING_CONTENT_FIELDS, PublicSiteContent
 from app.models.settings_revision import SettingsRevision
 from app.schemas.business_settings import (
     BusinessSettingsRead,
     BusinessSettingsUpdate,
+    FinancialSettingsUpdate,
+    LandingSettingsUpdate,
+    LoyaltySettingsUpdate,
+    ShopSettingsUpdate,
+    WorkingHoursSettingsUpdate,
     normalize_print_settings,
 )
 from app.services.activity_log_service import log_activity
@@ -40,21 +49,6 @@ from app.core.clock import utc_now_naive
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/business-settings", tags=["Business Settings"])
-
-
-def _sync_shop_mirror(db: Session, row) -> None:
-    """Keep the legacy shop_settings mirror in step after a canonical write.
-
-    Best-effort by design: the canonical row already committed, so a mirror
-    failure must not fail the owner's save — it is logged instead and the
-    next successful write re-syncs every shared field.
-    """
-    try:
-        from app.crud.core_business import sync_business_settings_to_shop
-
-        sync_business_settings_to_shop(db, row)
-    except Exception:
-        logger.exception("shop_settings mirror sync failed after business-settings write")
 
 
 def _last_settings_editor(db: Session) -> dict[str, Any] | None:
@@ -130,12 +124,56 @@ PUBLIC_SNAPSHOT_FIELDS: tuple[str, ...] = (
 )
 
 
-def _snapshot_of(row: BusinessSettings) -> dict:
-    """The snapshot the row would produce if it were published right now."""
-    return {name: getattr(row, name, None) for name in PUBLIC_SNAPSHOT_FIELDS}
+_LANDING_FIELD_SET = frozenset(LANDING_CONTENT_FIELDS)
 
 
-def _public_site_is_stale(row: BusinessSettings) -> bool:
+def _content_for_read(db: Session) -> PublicSiteContent:
+    """The content singleton for read paths (never writes).
+
+    A missing row yields an unsaved instance carrying column defaults, so
+    read-only responses and staleness checks work on installs that have not
+    written landing content yet without creating rows as a side effect.
+    """
+    content = db.query(PublicSiteContent).filter(PublicSiteContent.id == 1).first()
+    return content if content is not None else PublicSiteContent(id=1)
+
+
+def _get_or_create_public_site_content(
+    db: Session, *, commit: bool = True
+) -> PublicSiteContent:
+    content = db.query(PublicSiteContent).filter(PublicSiteContent.id == 1).first()
+    if content is not None:
+        return content
+    content = PublicSiteContent(id=1)
+    db.add(content)
+    if commit:
+        db.commit()
+    else:
+        db.flush()
+    db.refresh(content)
+    return content
+
+
+def _field_value(row, content, field: str):
+    """Current stored value of a settings field, wherever it lives now."""
+    source = content if field in _LANDING_FIELD_SET else row
+    return getattr(source, field, None) if source is not None else None
+
+
+def _snapshot_of(
+    db: Session, row: BusinessSettings, content: PublicSiteContent | None = None
+) -> dict:
+    """The snapshot the rows would produce if published right now."""
+    resolved_content = content if content is not None else _content_for_read(db)
+    return {
+        name: _field_value(row, resolved_content, name)
+        for name in PUBLIC_SNAPSHOT_FIELDS
+    }
+
+
+def _public_site_is_stale(
+    db: Session, row: BusinessSettings, content: PublicSiteContent | None = None
+) -> bool:
     """Whether the live public site differs from what the owner has saved.
 
     Never-published is stale by definition. Beyond that, the version counters
@@ -152,10 +190,12 @@ def _public_site_is_stale(row: BusinessSettings) -> bool:
         return True
     if int(published_version) != int(getattr(row, "version", 1) or 1):
         return True
-    return stored != _snapshot_of(row)
+    return stored != _snapshot_of(db, row, content)
 
 
-def _public_site_stale_fields(row: BusinessSettings) -> list[str]:
+def _public_site_stale_fields(
+    db: Session, row: BusinessSettings, content: PublicSiteContent | None = None
+) -> list[str]:
     """Snapshot fields that differ from the live row right now.
 
     Empty when the stored snapshot already matches the row (i.e. the site is
@@ -165,7 +205,7 @@ def _public_site_stale_fields(row: BusinessSettings) -> list[str]:
     stored = row.public_site_snapshot
     if not stored:
         return []
-    current = _snapshot_of(row)
+    current = _snapshot_of(db, row, content)
     changed = [
         to_camel(name)
         for name in PUBLIC_SNAPSHOT_FIELDS
@@ -214,15 +254,23 @@ def _get_or_create_business_settings(db: Session) -> BusinessSettings:
     return row
 
 
-def _row_to_response(row: BusinessSettings, etag: bool = False):
-    """Serialize the ORM row using camelCase aliases for the React frontend."""
-    schema = BusinessSettingsRead.model_validate(row)
+def _row_to_response(db: Session, row: BusinessSettings, etag: bool = False):
+    """Serialize the settings rows using camelCase aliases for the frontend.
+
+    The API contract is still one flat payload: canonical columns come from
+    `business_settings`, landing/social columns from `public_site_content`.
+    """
+    content = _content_for_read(db)
+    data = {column.name: getattr(row, column.name, None) for column in BusinessSettings.__table__.columns}
+    for field in LANDING_CONTENT_FIELDS:
+        data[field] = getattr(content, field, None)
+    schema = BusinessSettingsRead.model_validate(data)
     payload = schema.model_dump(by_alias=True, mode="json")
     # Without this the publish button stays disabled on a fresh install and
     # nothing can ever make the site public, because the flag is the only thing
     # that enables the button.
-    payload["publicSiteStale"] = _public_site_is_stale(row)
-    payload["staleFields"] = _public_site_stale_fields(row)
+    payload["publicSiteStale"] = _public_site_is_stale(db, row, content)
+    payload["staleFields"] = _public_site_stale_fields(db, row, content)
     # Old rows have NULL here; readers get the full documented baseline rather
     # than an empty object the frontend would have to guess at.
     payload["printSettings"] = normalize_print_settings(row.print_settings)
@@ -326,7 +374,7 @@ def read_business_settings(
 ):
     ensure_page_access(current_user, "/owner/settings", "/owner/business-settings")
     row = _get_or_create_business_settings(db)
-    return _row_to_response(row)
+    return _row_to_response(db, row)
 
 
 @router.get("/audit")
@@ -444,7 +492,9 @@ def restore_settings_revision(
     _SKIP_FIELDS = {"id", "version", "public_site_snapshot", "public_site_published_version", "public_site_published_at"}
     writable: dict[str, Any] = {}
     for field, change in (rev.diff or {}).items():
-        if field in _SKIP_FIELDS or not hasattr(row, field):
+        if field in _SKIP_FIELDS or not (
+            hasattr(row, field) or field in _LANDING_FIELD_SET
+        ):
             continue
         value = change.get("old") if isinstance(change, dict) else None
         if field == "tax_rate" and value is not None:
@@ -453,16 +503,28 @@ def restore_settings_revision(
     if not writable:
         raise HTTPException(status_code=400, detail="لا توجد قيم قابلة للاستعادة في هذا الإصدار")
 
-    before = {field: getattr(row, field, None) for field in writable}
+    writable_content = {
+        f: v for f, v in writable.items() if f in _LANDING_FIELD_SET
+    }
+    writable_canonical = {
+        f: v for f, v in writable.items() if f not in _LANDING_FIELD_SET
+    }
+
+    content = (
+        _get_or_create_public_site_content(db, commit=False)
+        if any(f in _LANDING_FIELD_SET for f in writable)
+        else None
+    )
+    before = {field: _field_value(row, content, field) for field in writable}
     changed_raw = [f for f in writable if before.get(f) != writable.get(f)]
     if not changed_raw:
-        return _row_to_response(row, etag=True)
+        return _row_to_response(db, row, etag=True)
 
     new_version = current_version + 1
     result = db.execute(
         sa_update(BusinessSettings)
         .where(BusinessSettings.id == row.id, BusinessSettings.version == current_version)
-        .values(**writable, version=new_version)
+        .values(**writable_canonical, version=new_version)
         .execution_options(synchronize_session=False)
     )
     if result.rowcount != 1:
@@ -475,6 +537,38 @@ def restore_settings_revision(
                 "version": int(getattr(fresh, "version", 1) or 1),
             },
         )
+
+    if writable_content:
+        if content is None:
+            content = _get_or_create_public_site_content(db, commit=False)
+        for field_name, value in writable_content.items():
+            setattr(content, field_name, value)
+        db.add(content)
+
+    # Restoring a tax_rate replay must not diverge from the policy
+    # document: sync it (plus a FinancialRuleVersion) in this transaction,
+    # exactly like the direct shop-settings write above.
+    if "tax_rate" in writable_canonical:
+        from decimal import Decimal as _Decimal
+
+        _restored_tax = _Decimal(str(writable_canonical["tax_rate"] or 0))
+        _policy_before = get_financial_policy(db)
+        if _restored_tax != _Decimal(str(_policy_before.get("taxRate") or 0)):
+            _saved_policy = save_financial_policy(
+                db, {**_policy_before, "taxRate": float(_restored_tax)}
+            )
+            db.add(
+                FinancialRuleVersion(
+                    version=new_version,
+                    changed_by_id=current_user.id,
+                    reason=None,
+                    old_values=_policy_before,
+                    new_values={
+                        k: v for k, v in _saved_policy.items() if k != "version"
+                    },
+                )
+            )
+            db.flush()
 
     _record_revision(db, row, new_version, current_user.id, before, writable, changed_raw)
     labels = [_SETTINGS_FIELD_LABELS.get(f, f) for f in changed_raw]
@@ -489,8 +583,15 @@ def restore_settings_revision(
     )
     db.commit()
     db.refresh(row)
-    _sync_shop_mirror(db, row)
-    return _row_to_response(row, etag=True)
+    if "tax_rate" in writable_canonical:
+        try:
+            row.tax_enabled = 1 if float(writable_canonical["tax_rate"] or 0) > 0 else 0
+        except (TypeError, ValueError):
+            row.tax_enabled = 0
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+    return _row_to_response(db, row, etag=True)
 
 
 @router.get("/loyalty/preview")
@@ -566,26 +667,23 @@ def loyalty_impact_preview(
     }
 
 
-@router.put(
-    "",
-    dependencies=[
-        Depends(
-            rate_limit(
-                "business_settings_write",
-                max_requests=settings.SETTINGS_WRITE_RATE_LIMIT_MAX_REQUESTS,
-                window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
-            )
-        )
-    ],
-)
-def update_business_settings(
-    payload: BusinessSettingsUpdate,
-    response: Response,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_business_settings_writer),
+def _apply_business_settings_update(
+    db: Session,
+    current_user: User,
+    incoming: dict[str, Any],
+    *,
+    expected_version: int | None,
+    merge: bool | None,
+    base_values: dict[str, Any] | None,
 ):
+    """Shared write path for the legacy PUT and every PATCH domain.
+
+    Owns page-access and role gates, optimistic locking (plain 409 and the
+    safe-merge mode), revision recording and the activity audit — all in
+    the same transaction as the field writes, exactly as the PUT behaved.
+    """
     ensure_page_access(current_user, "/owner/settings", "/owner/business-settings")
-    if "working_hours" in payload.model_fields_set:
+    if "working_hours" in incoming:
         ensure_working_hours_editor(current_user)
 
     # Managers operate the schedule; everything else (identity, tax, loyalty,
@@ -594,9 +692,10 @@ def update_business_settings(
     # of trusting the shorter UI to police a wider API.
     _role = str(getattr(current_user, "role", "") or "").strip().lower()
     if _role not in ("owner", "admin"):
-        _control_fields = {"expected_version", "merge", "base_values"}
-        _data_fields = set(payload.model_fields_set) - _control_fields
-        if _data_fields - {"working_hours"}:
+        # Managers operate the schedule; every other domain (identity, tax,
+        # loyalty, landing, financial) is owner/admin territory — for the
+        # legacy PUT and for every PATCH domain alike.
+        if set(incoming) - {"working_hours"}:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="تعديل إعدادات المنشأة متاح للمالك فقط؛ المدير يعدّل ساعات العمل",
@@ -604,13 +703,20 @@ def update_business_settings(
 
     row = _get_or_create_business_settings(db)
 
-    incoming = payload.model_dump(exclude_none=True, exclude={"expected_version", "merge", "base_values"})
+    # Landing fields live on the content singleton; fetch it once so every
+    # conflict comparison below reads pre-write values from the right row.
+    content = (
+        _get_or_create_public_site_content(db, commit=False)
+        if any(field in _LANDING_FIELD_SET for field in incoming)
+        else None
+    )
+
     if not incoming:
-        return _row_to_response(row)
-    expected = payload.expected_version
+        return _row_to_response(db, row)
+    expected = expected_version
     current_version = int(getattr(row, "version", 1) or 1)
 
-    merge_mode = bool(payload.merge)
+    merge_mode = bool(merge)
     conflicts: list[dict[str, Any]] = []
 
     if expected is not None and int(expected) != current_version and not merge_mode:
@@ -618,11 +724,11 @@ def update_business_settings(
             {
                 "field": field_name,
                 "base": None,
-                "server": getattr(row, field_name, None),
+                "server": _field_value(row, content, field_name),
                 "incoming": value,
             }
             for field_name, value in incoming.items()
-            if getattr(row, field_name, None) != value
+            if _field_value(row, content, field_name) != value
         ]
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
@@ -637,13 +743,13 @@ def update_business_settings(
             },
         )
 
-    before = {field: getattr(row, field, None) for field in incoming}
+    before = {field: _field_value(row, content, field) for field in incoming}
 
     if merge_mode:
         # A merge is only safe when we know the common ancestor version. If no
         # explicit per-field baseline is provided, derive conflicts against the
         # currently stored row rather than guessing.
-        base_values = payload.base_values or {}
+        base_values = base_values or {}
         safe_incoming: dict[str, Any] = {}
         for field_name, value in incoming.items():
             current_value = before.get(field_name)
@@ -672,15 +778,48 @@ def update_business_settings(
             )
         incoming = safe_incoming
         if not incoming:
-            return _row_to_response(row, etag=True)
+            return _row_to_response(db, row, etag=True)
 
     writable = {
         field_name: value
         for field_name, value in incoming.items()
-        if hasattr(row, field_name)
+        if hasattr(row, field_name) or field_name in _LANDING_FIELD_SET
+    }
+    writable_content = {
+        field_name: value
+        for field_name, value in writable.items()
+        if field_name in _LANDING_FIELD_SET
+    }
+    writable_canonical = {
+        field_name: value
+        for field_name, value in writable.items()
+        if field_name not in _LANDING_FIELD_SET
     }
     changed = _changed_fields(before, writable)
     new_version = current_version + 1
+
+    # --- Financial-rules tax sync -------------------------------------------------
+    # tax_rate is mirrored from financial_rules.taxRate (the rules PUT owns
+    # both writes). Letting this door move the effective VAT alone left the
+    # two sources disagreeing — no FinancialRuleVersion, no maker–checker.
+    # Sync the policy document + version row in THIS transaction (committed
+    # with the settings write below); when the second-approver gate is on,
+    # refuse the shortcut entirely so tax changes only happen from the
+    # Financial Rules page with a co-signer.
+    _tax_policy_sync: tuple[dict, Any] | None = None
+    if "tax_rate" in writable_canonical:
+        from decimal import Decimal
+
+        _incoming_tax = Decimal(str(writable_canonical["tax_rate"] or 0))
+        _policy_before = get_financial_policy(db)
+        if _incoming_tax != Decimal(str(_policy_before.get("taxRate") or 0)):
+            if _policy_before.get("requireSecondApproverForSensitiveRules"):
+                raise http_error(
+                    403,
+                    "SECOND_APPROVER_REQUIRED",
+                    "تغيير نسبة الضريبة من إعدادات المنشأة متاح فقط عبر صفحة القواعد المالية مع اعتماد ثانٍ",
+                )
+            _tax_policy_sync = (_policy_before, _incoming_tax)
 
     # Atomic optimistic lock: the version bump and the field writes land in a
     # single conditional UPDATE, so two concurrent writers cannot both pass
@@ -692,22 +831,23 @@ def update_business_settings(
             BusinessSettings.id == row.id,
             BusinessSettings.version == current_version,
         )
-        .values(**writable, version=new_version)
+        .values(**writable_canonical, version=new_version)
         .execution_options(synchronize_session=False)
     )
     if result.rowcount != 1:
         db.rollback()
         fresh = _get_or_create_business_settings(db)
+        fresh_content = _content_for_read(db)
         fresh_version = int(getattr(fresh, "version", 1) or 1)
         fresh_changed = [
             {
                 "field": field_name,
                 "base": before.get(field_name),
-                "server": getattr(fresh, field_name, None),
+                "server": _field_value(fresh, fresh_content, field_name),
                 "incoming": value,
             }
             for field_name, value in writable.items()
-            if getattr(fresh, field_name, None) != value
+            if _field_value(fresh, fresh_content, field_name) != value
         ]
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,
@@ -721,6 +861,31 @@ def update_business_settings(
                 "last_editor": _last_settings_editor(db),
             },
         )
+
+    if writable_content:
+        if content is None:
+            content = _get_or_create_public_site_content(db, commit=False)
+        for field_name, value in writable_content.items():
+            setattr(content, field_name, value)
+        db.add(content)
+
+    if _tax_policy_sync is not None:
+        _policy_before, _incoming_tax = _tax_policy_sync
+        _saved_policy = save_financial_policy(
+            db, {**_policy_before, "taxRate": float(_incoming_tax)}
+        )
+        db.add(
+            FinancialRuleVersion(
+                version=new_version,
+                changed_by_id=current_user.id,
+                reason=None,
+                old_values=_policy_before,
+                new_values={
+                    k: v for k, v in _saved_policy.items() if k != "version"
+                },
+            )
+        )
+        db.flush()
 
     if changed:
         _record_revision(
@@ -751,9 +916,111 @@ def update_business_settings(
 
     db.commit()
     db.refresh(row)
-    _sync_shop_mirror(db, row)
+    if "tax_rate" in writable_canonical:
+        try:
+            row.tax_enabled = 1 if float(writable_canonical["tax_rate"] or 0) > 0 else 0
+        except (TypeError, ValueError):
+            row.tax_enabled = 0
+        db.add(row)
+        db.commit()
+        db.refresh(row)
 
-    return _row_to_response(row, etag=True)
+    return _row_to_response(db, row, etag=True)
+
+
+_SETTINGS_WRITE_LIMIT = [
+    Depends(
+        rate_limit(
+            "business_settings_write",
+            max_requests=settings.SETTINGS_WRITE_RATE_LIMIT_MAX_REQUESTS,
+            window_seconds=settings.RATE_LIMIT_WINDOW_SECONDS,
+        )
+    )
+]
+
+_SETTINGS_CONTROL_FIELDS = {"expected_version", "merge", "base_values"}
+
+
+def _run_domain_update(db: Session, current_user: User, payload) -> Response:
+    return _apply_business_settings_update(
+        db,
+        current_user,
+        payload.model_dump(exclude_none=True, exclude=_SETTINGS_CONTROL_FIELDS),
+        expected_version=payload.expected_version,
+        merge=payload.merge,
+        base_values=payload.base_values,
+    )
+
+
+@router.put("", dependencies=_SETTINGS_WRITE_LIMIT)
+def update_business_settings(
+    payload: BusinessSettingsUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_business_settings_writer),
+):
+    """Legacy full-row update, kept for back-compat with older clients.
+
+    New clients should use the PATCH domain endpoints below so each settings
+    section owns its contract and validation surface.
+    """
+    return _apply_business_settings_update(
+        db,
+        current_user,
+        payload.model_dump(exclude_none=True, exclude=_SETTINGS_CONTROL_FIELDS),
+        expected_version=payload.expected_version,
+        merge=payload.merge,
+        base_values=payload.base_values,
+    )
+
+
+@router.patch("/shop", dependencies=_SETTINGS_WRITE_LIMIT)
+def update_shop_settings(
+    payload: ShopSettingsUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_business_settings_writer),
+):
+    """Shop identity, structured address, tax/VAT, receipt footer and print prefs."""
+    return _run_domain_update(db, current_user, payload)
+
+
+@router.patch("/working-hours", dependencies=_SETTINGS_WRITE_LIMIT)
+def update_working_hours_settings(
+    payload: WorkingHoursSettingsUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_business_settings_writer),
+):
+    """Working schedule only — the one domain managers may also write."""
+    return _run_domain_update(db, current_user, payload)
+
+
+@router.patch("/landing", dependencies=_SETTINGS_WRITE_LIMIT)
+def update_landing_settings(
+    payload: LandingSettingsUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_business_settings_writer),
+):
+    """Public-site copy, media flags and social links."""
+    return _run_domain_update(db, current_user, payload)
+
+
+@router.patch("/loyalty", dependencies=_SETTINGS_WRITE_LIMIT)
+def update_loyalty_settings(
+    payload: LoyaltySettingsUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_business_settings_writer),
+):
+    """Loyalty points economy configuration."""
+    return _run_domain_update(db, current_user, payload)
+
+
+@router.patch("/financial", dependencies=_SETTINGS_WRITE_LIMIT)
+def update_financial_settings(
+    payload: FinancialSettingsUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_business_settings_writer),
+):
+    """Owner financial references (monthly revenue target)."""
+    return _run_domain_update(db, current_user, payload)
 
 
 @router.post("/logo", response_model=BusinessSettingsRead)
@@ -791,8 +1058,7 @@ async def upload_business_logo(
     db.add(row)
     db.commit()
     db.refresh(row)
-    _sync_shop_mirror(db, row)
-    return _row_to_response(row)
+    return _row_to_response(db, row)
 
 
 @router.post("/media")
@@ -863,7 +1129,7 @@ def publish_site(
     row.public_site_published_at = utc_now_naive()
 
     # Snapshot: نسخ الإعدادات العامة الحالية لاستخدامها في الصفحة العامة
-    row.public_site_snapshot = _snapshot_of(row)
+    row.public_site_snapshot = _snapshot_of(db, row)
     row.public_site_published_version = int(getattr(row, "version", 1) or 1)
 
     # Same transaction as the snapshot write: a "published" audit row must
@@ -881,4 +1147,4 @@ def publish_site(
     db.add(row)
     db.commit()
     db.refresh(row)
-    return _row_to_response(row)
+    return _row_to_response(db, row)

@@ -5,7 +5,6 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from app.models.shop_settings import ShopSettings
 from app.models.cash_transaction import CashTransaction
 from app.models.cashbox_account import CashboxAccount
 from app.models.pos_shift import PosShift
@@ -30,111 +29,77 @@ def generate_cash_transaction_no():
     return f"CASH-{salon_now().strftime('%y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
 
 
-def get_shop_settings(db: Session, *, commit: bool = True):
-    settings = db.query(ShopSettings).filter(ShopSettings.id == 1).first()
-    if not settings:
-        settings = ShopSettings(id=1)
-        db.add(settings)
+def _get_business_settings_row(db: Session, *, commit: bool = True):
+    """The canonical settings singleton (id=1), created on first use."""
+    from app.models.business_settings import BusinessSettings
+
+    row = db.query(BusinessSettings).filter(BusinessSettings.id == 1).first()
+    if row is None:
+        row = BusinessSettings(id=1, salon_name="SalonPro", currency="EGP")
+        db.add(row)
         if commit:
             db.commit()
         else:
             db.flush()
-        db.refresh(settings)
-    return settings
+        db.refresh(row)
+    return row
 
 
-# Shared identity fields, mirrored between the legacy `shop_settings` row
-# and the canonical `business_settings` row. `business_settings` is the
-# source of truth (the owner settings UI writes there); the shop row is kept
-# only for legacy-only fields (currency_symbol, default_language/direction,
-# discount_enabled, allow_negative_cash, max_upload_size_mb) and for readers
-# that still consult it (cashbox overdraft check). Every write path on either
-# side refreshes the mirror, so the two rows cannot drift on shared fields.
-_BUSINESS_TO_SHOP_FIELDS = {
-    "salon_name": "shop_name",
-    "legal_name": "legal_name",
-    "shop_phone": "phone",
-    "shop_whatsapp": "whatsapp",
-    "business_email": "email",
-    "address": "address",
-    "tax_id": "tax_number",
-    "logo_url": "logo_url",
-    "receipt_footer": "invoice_footer",
-    "currency": "currency_code",
+def get_shop_settings(db: Session, *, commit: bool = True):
+    """Legacy accessor kept for existing callers.
+
+    Shop settings used to live on a mirrored `shop_settings` row; since
+    shopsingle20261 they live on the canonical `business_settings` row, so
+    this simply returns that row (it carries every legacy field plus the
+    canonical ones). New code should query BusinessSettings directly.
+    """
+    return _get_business_settings_row(db, commit=commit)
+
+
+# Legacy shop-settings field names -> canonical business_settings columns,
+# for the shared identity fields. Legacy-only fields (currency_symbol,
+# default_language/direction, receipt_width, discount_enabled,
+# allow_negative_cash, max_upload_size_mb, commercial_register, tax_enabled)
+# exist under the same names on the canonical row.
+_SHOP_TO_BUSINESS_FIELDS = {
+    "shop_name": "salon_name",
+    "phone": "shop_phone",
+    "whatsapp": "shop_whatsapp",
+    "email": "business_email",
+    "tax_number": "tax_id",
+    "invoice_footer": "receipt_footer",
+    "currency_code": "currency",
 }
-_SHOP_TO_BUSINESS_FIELDS = {v: k for k, v in _BUSINESS_TO_SHOP_FIELDS.items()}
 
 
-def sync_business_settings_to_shop(db: Session, row):
-    """Copy canonical business settings onto the legacy shop row."""
-    from app.models.business_settings import BusinessSettings as _BS  # noqa: F401
+def update_shop_settings(db: Session, payload: dict):
+    """Apply a legacy /shop-settings write to the canonical row.
 
-    shop = get_shop_settings(db, commit=False)
-    for business_field, shop_field in _BUSINESS_TO_SHOP_FIELDS.items():
-        setattr(shop, shop_field, getattr(row, business_field, None))
-    try:
-        rate = float(getattr(row, "tax_rate", 0) or 0)
-    except (TypeError, ValueError):
-        rate = 0.0
-    shop.tax_rate = rate
-    shop.tax_enabled = 1 if rate > 0 else 0
-    shop.updated_at = utc_now_naive()
-    db.add(shop)
-    db.commit()
-    db.refresh(shop)
-    return shop
-
-
-def _mirror_shop_to_business(db: Session, shop, payload: dict) -> None:
-    """Apply legacy-endpoint writes to the canonical row (same transaction)."""
-    from app.models.business_settings import BusinessSettings
-
-    changed = {
-        _SHOP_TO_BUSINESS_FIELDS[key]: value
-        for key, value in payload.items()
-        if key in _SHOP_TO_BUSINESS_FIELDS
-    }
-    if "tax_rate" in payload and payload["tax_rate"] is not None:
-        changed["tax_rate"] = Decimal(str(payload["tax_rate"]))
-    if not changed:
-        return
-    # Lock the canonical row: this mirror write bumps BusinessSettings.version,
-    # and an unlocked read-modify-write here is invisible to (and can be
-    # overwritten by) the optimistic-locking PUT path.
-    from app.core.locking import lock_one
-
-    row = lock_one(db, BusinessSettings, 1, id_column=BusinessSettings.id)
-    if row is None:
-        row = BusinessSettings(id=1)
-        db.add(row)
-    defaults = {"salon_name": "SalonPro", "currency": "EGP"}
-    for field, value in {**defaults, **changed}.items():
-        # Never let a partial legacy write clobber canonical values with the
-        # creation defaults; only fields actually sent are applied.
-        if field in changed:
-            setattr(row, field, value)
+    Bumps the canonical version exactly like the old mirror write did, so
+    optimistic-locking readers in the owner UI see the change as a new
+    version instead of silently overwriting it.
+    """
+    row = _get_business_settings_row(db, commit=False)
+    for key, value in payload.items():
+        if value is None:
+            continue
+        canonical_key = _SHOP_TO_BUSINESS_FIELDS.get(key, key)
+        if not hasattr(row, canonical_key):
+            continue
+        if canonical_key == "tax_rate":
+            value = Decimal(str(value))
+        setattr(row, canonical_key, value)
+    if "tax_rate" in payload and payload["tax_rate"] is not None and "tax_enabled" not in payload:
+        row.tax_enabled = 1 if Decimal(str(payload["tax_rate"])) > 0 else 0
     if hasattr(row, "salon_name") and not getattr(row, "salon_name", None):
         row.salon_name = "SalonPro"
     if hasattr(row, "currency") and not getattr(row, "currency", None):
         row.currency = "EGP"
     row.version = int(getattr(row, "version", 1) or 1) + 1
     db.add(row)
-
-
-def update_shop_settings(db: Session, payload: dict):
-    settings = get_shop_settings(db)
-
-    for key, value in payload.items():
-        if value is not None and hasattr(settings, key):
-            setattr(settings, key, value)
-
-    _mirror_shop_to_business(db, settings, payload)
-    settings.updated_at = utc_now_naive()
-    db.add(settings)
     db.commit()
-    db.refresh(settings)
-    return settings
-
+    db.refresh(row)
+    return row
 
 def get_cash_balance(db: Session, payment_method: str | None = None):
     """Total balance. If payment_method == 'cash' -> cash vault only, 'non_cash' -> digital vault."""
@@ -849,7 +814,6 @@ def void_cash_transactions_by_reference(
         db.flush()
 
     return rows
-
 
 
 
