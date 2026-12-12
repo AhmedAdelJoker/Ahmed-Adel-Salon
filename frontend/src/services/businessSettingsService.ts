@@ -52,6 +52,13 @@ export function invalidateBusinessSettingsCache(): void {
   cached = null;
 }
 
+async function patchDomain(path: string, payload: unknown) {
+  const response = await api.patch(path, payload);
+  const data = normalizeItemResponse(response);
+  setCachedBusinessSettings(data);
+  return data;
+}
+
 export const businessSettingsService = {
   get: async () => {
     const hit = getCachedBusinessSettings();
@@ -76,6 +83,19 @@ export const businessSettingsService = {
     setCachedBusinessSettings(data);
     return data;
   },
+
+  // Domain-scoped writes (PATCH). Each settings section owns its endpoint so
+  // contracts stay small; the shared write path on the server keeps the same
+  // optimistic-locking, revision and audit behavior as the legacy PUT above.
+  updateShop: async (payload) => patchDomain("/business-settings/shop", payload),
+  updateWorkingHours: async (payload) =>
+    patchDomain("/business-settings/working-hours", payload),
+  updateLanding: async (payload) =>
+    patchDomain("/business-settings/landing", payload),
+  updateLoyalty: async (payload) =>
+    patchDomain("/business-settings/loyalty", payload),
+  updateFinancial: async (payload) =>
+    patchDomain("/business-settings/financial", payload),
 
   uploadLogo: async (formData) => {
     const response = await api.post("/business-settings/logo", formData, {

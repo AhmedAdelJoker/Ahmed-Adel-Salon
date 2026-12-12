@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Copy,
   Eye,
@@ -55,7 +56,37 @@ export default function BusinessSettingsPage({ hideHeader = false, businessSetti
     publishedAt: null,
     hasDraftChanges: false,
   });
-  const [activeMainTab, setActiveMainTab] = useState("website");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sectionFromUrl = searchParams.get("section");
+  const [activeMainTab, setActiveMainTab] = useState(() =>
+    sectionFromUrl === "share" || sectionFromUrl === "preview"
+      ? sectionFromUrl
+      : "website",
+  );
+
+  // The settings shell deep-links here (?tab=website&section=share), and the
+  // browser back/forward buttons change the param while this page is mounted.
+  useEffect(() => {
+    if (
+      (sectionFromUrl === "share" || sectionFromUrl === "preview" || sectionFromUrl === "website") &&
+      sectionFromUrl !== activeMainTab
+    ) {
+      setActiveMainTab(sectionFromUrl);
+    }
+  }, [sectionFromUrl, activeMainTab]);
+
+  const handleMainTabChange = (id: string) => {
+    setActiveMainTab(id);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id === "website") next.delete("section");
+        else next.set("section", id);
+        return next;
+      },
+      { replace: true },
+    );
+  };
   const [publicSiteBaseUrl, setPublicSiteBaseUrl] = useState(() => {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem("public_site_base_url");
@@ -298,7 +329,7 @@ export default function BusinessSettingsPage({ hideHeader = false, businessSetti
       <SecondarySwitcher
         tabs={MAIN_TABS.map((tab) => ({ id: tab.id, label: t(tab.key), icon: tab.icon }))}
         value={activeMainTab}
-        onChange={setActiveMainTab}
+        onChange={handleMainTabChange}
         label={t("businessSettings.title")}
         className="w-fit"
       />
@@ -308,6 +339,8 @@ export default function BusinessSettingsPage({ hideHeader = false, businessSetti
           <motion.div
             key="website"
             id="website-main-panel-website"
+            tabIndex={-1}
+            className="focus-visible:outline-none"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -325,10 +358,11 @@ export default function BusinessSettingsPage({ hideHeader = false, businessSetti
           <motion.div
             key="share"
             id="website-main-panel-share"
+            tabIndex={-1}
+            className="grid gap-6 md:grid-cols-2 focus-visible:outline-none"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="grid gap-6 md:grid-cols-2"
           >
             <PublicLinkCard
               title={t("businessSettings.siteLinkTitle")}
@@ -394,10 +428,11 @@ export default function BusinessSettingsPage({ hideHeader = false, businessSetti
           <motion.div
             key="preview"
             id="website-main-panel-preview"
+            tabIndex={-1}
+            className="space-y-4 focus-visible:outline-none"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="space-y-4"
           >
             <div className="flex justify-between items-center bg-raised p-4 rounded-2xl border border-line">
               <SecondarySwitcher

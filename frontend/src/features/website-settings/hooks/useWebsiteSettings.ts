@@ -251,7 +251,7 @@ export function useWebsiteSettings({ onSaved, onChangeDraft }: UseWebsiteSetting
   const handleSaveSettings = async () => {
     setSaving(true);
     try {
-      await businessSettingsService.update(settings);
+      await businessSettingsService.updateLanding(settings);
       invalidateSettings();
       loadedSettingsRef.current = settings;
       try {

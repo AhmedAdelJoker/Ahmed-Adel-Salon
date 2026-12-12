@@ -4443,6 +4443,8 @@
     "conflictUseServerTitle": "تجاهل تعديلاتي؟",
     "conflictUseServerDesc": "سيتم استبدال مسودتك المحلية بنسخة الخادم. لا يمكن التراجع عن هذا.",
     "vEmail": "أدخل بريدًا إلكترونيًا صالحًا",
+    "errorSummaryTitle": "راجع الحقول التالية",
+    "unsavedFieldsCount": "{{count}} حقول غير محفوظة",
     "saveFailedOne": "تعذر الحفظ",
     "saveFailedMany": "تعذر الحفظ — {{count}} أخطاء من الخادم",
     "logoAlt": "شعار المنشأة",

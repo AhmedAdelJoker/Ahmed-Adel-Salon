@@ -35,6 +35,7 @@ from app.models.month_closure import MonthClosure  # noqa
 from app.models.invoice_counter import InvoiceCounter  # noqa
 from app.models.walk_in_counter import WalkInCounter  # noqa
 from app.models.business_settings import BusinessSettings  # noqa
+from app.models.public_site_content import PublicSiteContent  # noqa
 from app.models.runtime_setting import RuntimeSetting  # noqa
 from app.models.user_session import UserSession  # noqa
 from app.models.settings_revision import SettingsRevision  # noqa
@@ -102,6 +103,5 @@ from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest  # no
 # that imports the model is the only other place it is registered.
 from app.models.discount_approval_request import DiscountApprovalRequest  # noqa
 from app.models.invoice_payment import InvoicePayment  # noqa
-from app.models.shop_settings import ShopSettings  # noqa
 from app.models.seo_page import SeoPage  # noqa
 from app.models.revoked_token import RevokedToken  # noqa

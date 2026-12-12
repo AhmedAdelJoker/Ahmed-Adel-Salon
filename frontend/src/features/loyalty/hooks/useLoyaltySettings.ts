@@ -141,7 +141,7 @@ export function useLoyaltySettings() {
     }
     try {
       setSaving(true);
-      await businessSettingsService.update(toLoyaltyPayload(settings));
+      await businessSettingsService.updateLoyalty(toLoyaltyPayload(settings));
       invalidateSettings();
       try {
         window.localStorage.removeItem(LOYALTY_DRAFT_STORAGE_KEY);

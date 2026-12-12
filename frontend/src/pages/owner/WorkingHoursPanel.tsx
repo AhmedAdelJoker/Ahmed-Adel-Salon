@@ -348,7 +348,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
     try {
       const payload: Record<string, unknown> = { working_hours: hours };
       if (settingsVersion) payload.expectedVersion = settingsVersion;
-      const saved = await businessSettingsService.update(payload);
+      const saved = await businessSettingsService.updateWorkingHours(payload);
       const raw = (saved ?? {}) as Record<string, unknown>;
       const persisted = saved
         ? normalizeWorkingHours(

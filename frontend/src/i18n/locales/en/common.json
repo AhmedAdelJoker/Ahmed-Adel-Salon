@@ -211,7 +211,12 @@
     "passwordTooShort": "New password is too short (at least 6 characters)",
     "passwordMismatch": "New passwords do not match",
     "passwordChanged": "Password changed successfully",
-    "passwordChangeFailed": "Failed to change password"
+    "passwordChangeFailed": "Failed to change password",
+    "unsavedBadge": "Unsaved",
+    "unsavedTitle": "You have unsaved changes",
+    "unsavedDesc": "You have unsaved changes in {{label}}.",
+    "goBack": "Go back and continue",
+    "continueWithoutSaving": "Continue without saving"
   },
   "activityLogs": {
     "title": "Audit log",

@@ -28,7 +28,7 @@ vi.mock("@/services/api", () => {
 });
 
 vi.mock("@/services/businessSettingsService", () => ({
-  businessSettingsService: { get: vi.fn(), update: vi.fn() },
+  businessSettingsService: { get: vi.fn(), update: vi.fn(), updateFinancial: vi.fn() },
 }));
 
 vi.mock("@/services/exportService", () => ({
@@ -53,7 +53,7 @@ vi.mock("react-hot-toast", () => ({
 
 const mockGet = api.get as unknown as ReturnType<typeof vi.fn>;
 const mockSettingsGet = businessSettingsService.get as unknown as ReturnType<typeof vi.fn>;
-const mockSettingsUpdate = businessSettingsService.update as unknown as ReturnType<typeof vi.fn>;
+const mockSettingsUpdate = businessSettingsService.updateFinancial as unknown as ReturnType<typeof vi.fn>;
 
 const csvLabels: DailySummaryCsvLabels = {
   headers: ["Item", "Details", "Value"],

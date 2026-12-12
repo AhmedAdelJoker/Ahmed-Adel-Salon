@@ -211,7 +211,12 @@
     "passwordTooShort": "كلمة المرور الجديدة قصيرة (6 أحرف على الأقل)",
     "passwordMismatch": "كلمات المرور الجديدة غير متطابقتين",
     "passwordChanged": "تم تغيير كلمة المرور بنجاح",
-    "passwordChangeFailed": "فشل تغيير كلمة المرور"
+    "passwordChangeFailed": "فشل تغيير كلمة المرور",
+    "unsavedBadge": "غير محفوظ",
+    "unsavedTitle": "لديك تغييرات غير محفوظة",
+    "unsavedDesc": "لديك تغييرات غير محفوظة في {{label}}.",
+    "goBack": "العودة والإكمال",
+    "continueWithoutSaving": "متابعة بدون حفظ"
   },
   "activityLogs": {
     "title": "سجل الرقابة",

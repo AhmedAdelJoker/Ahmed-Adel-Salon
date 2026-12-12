@@ -4443,6 +4443,8 @@
     "conflictUseServerTitle": "Discard my edits?",
     "conflictUseServerDesc": "This replaces your local draft with the server version. This cannot be undone.",
     "vEmail": "Enter a valid email address",
+    "errorSummaryTitle": "Please review the following fields",
+    "unsavedFieldsCount": "{{count}} unsaved fields",
     "saveFailedOne": "Could not save",
     "saveFailedMany": "Could not save — {{count}} server errors",
     "logoAlt": "Shop logo",

@@ -10,6 +10,7 @@ vi.mock("@/services/businessSettingsService", () => ({
   businessSettingsService: {
     get: vi.fn(),
     update: vi.fn(),
+    updateWorkingHours: vi.fn(),
   },
 }));
 
@@ -31,7 +32,7 @@ const baseHours = {
 };
 
 const getMock = businessSettingsService.get as unknown as ReturnType<typeof vi.fn>;
-const updateMock = businessSettingsService.update as unknown as ReturnType<typeof vi.fn>;
+const updateMock = businessSettingsService.updateWorkingHours as unknown as ReturnType<typeof vi.fn>;
 
 const OPEN_DAY_INPUTS = [
   "open-saturday",

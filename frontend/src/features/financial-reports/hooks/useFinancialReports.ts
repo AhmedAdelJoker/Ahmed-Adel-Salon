@@ -506,7 +506,7 @@ export function useFinancialReports() {
     }
     setSavingTarget(true);
     try {
-      const updated = await businessSettingsService.update({ monthlyRevenueTarget: value });
+      const updated = await businessSettingsService.updateFinancial({ monthlyRevenueTarget: value });
       const updatedTarget =
         (updated as Record<string, unknown>)?.monthlyRevenueTarget ??
           (updated as Record<string, unknown>)?.monthly_revenue_target ??
