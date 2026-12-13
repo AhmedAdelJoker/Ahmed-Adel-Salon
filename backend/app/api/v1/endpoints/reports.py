@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Query, Depends, HTTPException, Request, Response
@@ -18,6 +18,7 @@ from app.models.month_closure import MonthClosure
 from app.services.expense_governance import OPEN_EDIT_STATUSES, SELF_APPROVAL_LIMIT
 from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
+from app.models.invoice_payment import InvoicePayment
 from app.models.loyalty_ledger import LoyaltyLedgerEntry
 from app.models.payroll_record import PayrollRecord
 from app.models.pos_shift import PosShift
@@ -28,13 +29,26 @@ from app.schemas.report import (
     EmployeePerformanceItem,
     EmployeePerformanceResponse,
     EmployeePerformanceSummary,
+    CustomerCohortsRead,
+    OperationalLedgerRead,
+    OperationalReportRead,
     PaymentMethodBreakdownRead,
     ReportOverviewRead,
     TopBarberRead,
     TopServiceRead,
 )
 from app.services import report_cache
-from app.services.financial_summary import as_day, build_financial_summary, money_bounds
+from app.services.financial_summary import (
+    as_day,
+    build_financial_summary,
+    build_monthly_forecast,
+    expense_business_day,
+    expense_budget_status,
+    expense_scope,
+    invoice_scope,
+    money_bounds,
+    window_days,
+)
 from app.utils.expense_labels import expense_label_ar
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
@@ -53,6 +67,20 @@ def _respond_cached(request: Request, response: Response, payload):
     return payload
 
 
+def _parse_day(value: str | None) -> date | None:
+    """Optional YYYY-MM-DD query value with one loud 400 for bad input.
+
+    The same date arrives as a string on several report routes; a single
+    parser keeps their error message (and their accepted format) identical.
+    """
+    if value is None:
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD")
+
+
 def _settings_version(db: Session) -> int:
     """Settings revision for cache keys.
 
@@ -68,10 +96,10 @@ def _settings_version(db: Session) -> int:
 @router.get("/financial-summary")
 def financial_summary(
     request: Request,
-    response: Response = None,
+    response: Response,
     from_date: str | None = Query(None, description="بداية النطاق YYYY-MM-DD (يوم المحل)"),
     to_date: str | None = Query(None, description="نهاية النطاق YYYY-MM-DD (يوم المحل)"),
-    compare: bool = Query(True, description="أضف الفترة السابقة المتساوية ومؤشرات النمو"),
+    compare: str = Query("prev", description="أساس المقارنة: prev (الفترة السابقة) | lastYear (نفس الفترة العام الماضي) | none | true/false (توافق قديم)"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
 ):
@@ -104,6 +132,205 @@ def financial_summary(
         row["label_ar"] = expense_label_ar(row["name"])
     report_cache.set(cache_key, summary, ttl_seconds=60)
     return _respond_cached(request, response, summary)
+
+
+@router.get("/financial-forecast")
+def financial_forecast(
+    request: Request,
+    response: Response,
+    months: int = Query(6, ge=3, le=12, description="عدد الأشهر (3–12)"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
+):
+    """Monthly actuals + transparent 30-day projection from one scope.
+
+    One cacheable call replaces the page's six parallel summary requests.
+    The current month is partial (month-to-date) — the page labels it so.
+    """
+    cache_key = report_cache.make_key(
+        "financial-forecast", months, _settings_version(db)
+    )
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        return _respond_cached(request, response, cached)
+    forecast = build_monthly_forecast(db, months=months)
+    report_cache.set(cache_key, forecast, ttl_seconds=60)
+    return _respond_cached(request, response, forecast)
+
+
+@router.get("/financial-drilldown")
+def financial_drilldown(
+    kind: str = Query(..., description="day | payment | category"),
+    from_date: str | None = Query(None, description="بداية الفترة (payment/category)"),
+    to_date: str | None = Query(None, description="نهاية الفترة (payment/category)"),
+    day: str | None = Query(None, description="اليوم (kind=day)"),
+    range_end: str | None = Query(None, description="نهاية النطاق المجمع (kind=day)"),
+    method: str | None = Query(None, description="وسيلة الدفع (kind=payment)"),
+    category: str | None = Query(None, description="تصنيف المصروف الخام (kind=category)"),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(200, ge=1, le=1000),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
+):
+    """Rows behind the financial page's drill-down panel, filtered server-side.
+
+    Same scopes as the headline summary (``invoice_scope`` /
+    ``expense_scope``), so panel rows always reconcile with the totals
+    they were opened from — the old client-side fetch included drafts
+    (``status=open`` only excluded voids) and keyed expenses by
+    ``expense_date`` instead of the business date the totals use.
+
+    - ``day``: invoices + approved expenses of one salon day (or an
+      aggregated range), by ``business_date`` for expenses.
+    - ``payment``: invoices of the period touched by one instrument —
+      per-instrument payment rows first (split sales count under each
+      leg, matching ``payment_breakdown``), invoice-level method as the
+      fallback for rows predating payment records.
+    - ``category``: approved expense movements of one raw category.
+
+    Responses carry ``total`` beside each page so the panel can show
+    true counts while fetching a bounded page; CSV exports page through
+    with ``skip``/``limit``.
+    """
+    if kind not in ("day", "payment", "category"):
+        raise HTTPException(status_code=422, detail="kind يجب أن يكون day أو payment أو category")
+
+    def _invoice_item(invoice: Invoice, customer: Customer | None) -> dict:
+        name = (invoice.customer_name_snapshot or "").strip()
+        if not name and customer is not None:
+            name = f"{customer.first_name or ''} {customer.last_name or ''}".strip()
+        return {
+            "id": invoice.id,
+            "invoice_no": invoice.invoice_no,
+            "client_name": name,
+            "client_name_ar": name,
+            "payment_method": invoice.payment_method,
+            "total_amount": float(invoice.total_amount or 0),
+            "created_at": invoice.created_at.isoformat() if invoice.created_at else None,
+        }
+
+    def _expense_item(expense: Expense) -> dict:
+        day_value = expense.business_date or (
+            expense.expense_date.date().isoformat() if expense.expense_date else None
+        )
+        return {
+            "id": expense.id,
+            "title": expense.title,
+            "description": expense.description if hasattr(expense, "description") else None,
+            "category": expense.category,
+            "amount": float(expense.amount or 0),
+            "expense_date": day_value,
+            "business_date": expense.business_date.isoformat() if expense.business_date else None,
+            "created_at": expense.created_at.isoformat() if expense.created_at else None,
+        }
+
+    def _row_values(row):
+        # Joined queries yield Row objects iterating (invoice, customer);
+        # single-entity queries yield the entity itself.
+        try:
+            return tuple(row)
+        except TypeError:
+            return (row,)
+
+    def _page(query, serializer):
+        total = query.count()
+        rows = query.offset(skip).limit(limit).all()
+        return {
+            "items": [serializer(*_row_values(row)) for row in rows],
+            "total": total,
+            "skip": skip,
+            "limit": limit,
+        }
+
+    invoice_base = (
+        db.query(Invoice, Customer)
+        .outerjoin(Customer, Customer.customer_id == Invoice.customer_id)
+    )
+    expense_base = db.query(Expense)
+
+    if kind == "day":
+        day_start = as_day(day)
+        if day_start is None:
+            raise HTTPException(status_code=422, detail="يلزم تمرير day بصيغة YYYY-MM-DD")
+        day_end = as_day(range_end) or day_start
+        if day_end < day_start:
+            day_start, day_end = day_end, day_start
+        start_utc, end_utc = money_bounds(day_start, day_end)
+        inv_query = invoice_scope(invoice_base, start_utc, end_utc).order_by(Invoice.created_at.asc())
+        exp_query = expense_scope(expense_base, day_start, day_end).order_by(
+            expense_business_day().asc(), Expense.id.asc()
+        )
+        return {
+            "kind": kind,
+            "invoices": _page(inv_query, _invoice_item),
+            "expenses": _page(exp_query, _expense_item),
+        }
+
+    try:
+        start, end = window_days(from_date, to_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    start_utc, end_utc = money_bounds(start, end)
+
+    if kind == "payment":
+        if not method:
+            raise HTTPException(status_code=422, detail="يلزم تمرير method")
+        canonical = method.strip().lower()
+        if canonical == "bank_card":
+            canonical = "card"
+        method_aliases = (canonical, "bank_card") if canonical == "card" else (canonical,)
+
+        with_rows_ids = (
+            invoice_scope(
+                db.query(Invoice.id)
+                .join(InvoicePayment, InvoicePayment.invoice_id == Invoice.id)
+                .filter(func.lower(InvoicePayment.payment_method).in_(method_aliases)),
+                start_utc,
+                end_utc,
+            )
+            .distinct()
+            .all()
+        )
+        no_rows = db.query(InvoicePayment.invoice_id).distinct()
+        fallback_ids = (
+            invoice_scope(
+                db.query(Invoice.id).filter(
+                    ~Invoice.id.in_(no_rows),
+                    func.lower(Invoice.payment_method).in_(method_aliases),
+                ),
+                start_utc,
+                end_utc,
+            )
+            .all()
+        )
+        ids = sorted({row[0] for row in with_rows_ids} | {row[0] for row in fallback_ids})
+        total = len(ids)
+        page_ids = ids[skip : skip + limit]
+        rows = (
+            invoice_base.filter(Invoice.id.in_(page_ids)).order_by(Invoice.created_at.asc()).all()
+            if page_ids
+            else []
+        )
+        by_id = {row[0].id: row for row in rows}
+        return {
+            "kind": kind,
+            "invoices": {
+                "items": [_invoice_item(*by_id[i]) for i in page_ids if i in by_id],
+                "total": total,
+                "skip": skip,
+                "limit": limit,
+            },
+        }
+
+    # kind == "category"
+    if not category:
+        raise HTTPException(status_code=422, detail="يلزم تمرير category")
+    exp_query = (
+        expense_scope(expense_base, start, end)
+        .filter(Expense.category == category)
+        .order_by(expense_business_day().desc(), Expense.id.desc())
+    )
+    return {"kind": kind, "expenses": _page(exp_query, _expense_item)}
 
 
 @router.get("/needs-attention")
@@ -161,6 +388,35 @@ def needs_attention(
         .one()
     )
     _add("large_pending_expenses", count, "/expenses?status=pending_audit", total, _days_since(oldest), severity="danger")
+
+    # Categories whose approved spend already passed this month's budget.
+    # Same helper as the budgets panel and the owner alerts, so the three
+    # surfaces state one number. Only a real overrun (>= 100%) lands here;
+    # the 80% warning stays on the analytics panel.
+    over_budgets = [
+        row
+        for row in expense_budget_status(db, today.replace(day=1))
+        if row["status"] == "over"
+    ]
+    if over_budgets:
+        _add(
+            "budget_overrun",
+            len(over_budgets),
+            "/expenses?tab=analytics",
+            total=sum(float(r["actual"] or 0) - float(r["budget"] or 0) for r in over_budgets),
+            severity="danger",
+            meta={
+                "categories": [
+                    {
+                        "code": r["category"],
+                        "label_ar": r["label_ar"],
+                        "budget": r["budget"],
+                        "actual": r["actual"],
+                    }
+                    for r in over_budgets
+                ]
+            },
+        )
 
     # Edit requests still in the manager/owner review chain.
     count, oldest = (
@@ -296,6 +552,8 @@ def daily_rollup(
 
 @router.get("/data-quality")
 def data_quality(
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
 ):
@@ -308,6 +566,10 @@ def data_quality(
     from datetime import timedelta
 
     del current_user
+    cache_key = report_cache.make_key("data-quality")
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        return _respond_cached(request, response, cached)
     now = utc_now_naive()
     today = salon_now().date()
     window_start = salon_day_bounds_utc(today - timedelta(days=30))[0]
@@ -375,11 +637,15 @@ def data_quality(
         },
         {"key": "unpaid_past_payroll", "count": int(unpaid_past_payroll), "severity": "danger"},
     ]
-    return {"checks": checks, "total_issues": sum(c["count"] for c in checks)}
+    payload = {"checks": checks, "total_issues": sum(c["count"] for c in checks)}
+    report_cache.set(cache_key, payload, ttl_seconds=60)
+    return _respond_cached(request, response, payload)
 
 
 @router.get("/demand-heatmap")
 def demand_heatmap(
+    request: Request,
+    response: Response,
     from_date: str | None = Query(None, description="بداية النطاق YYYY-MM-DD (يوم المحل)"),
     to_date: str | None = Query(None, description="نهاية النطاق YYYY-MM-DD (يوم المحل)"),
     db: Session = Depends(get_db),
@@ -401,6 +667,12 @@ def demand_heatmap(
         from_day, to_day = resolve_rollup_range(from_date, to_date)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+    cache_key = report_cache.make_key(
+        "demand-heatmap", from_day.isoformat(), to_day.isoformat()
+    )
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        return _respond_cached(request, response, cached)
     start_utc, _ = salon_day_bounds_utc(from_day)
     _, end_utc = salon_day_bounds_utc(to_day)
 
@@ -431,16 +703,20 @@ def demand_heatmap(
         )
         .all()
     )
-    return {
+    payload = {
         "from_date": from_day.isoformat(),
         "to_date": to_day.isoformat(),
         "invoices": _matrix(invoice_rows),
         "appointments": _matrix(appointment_rows),
     }
+    report_cache.set(cache_key, payload, ttl_seconds=60)
+    return _respond_cached(request, response, payload)
 
 
-@router.get("/customer-cohorts")
+@router.get("/customer-cohorts", response_model=CustomerCohortsRead)
 def customer_cohorts(
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
 ):
@@ -454,6 +730,10 @@ def customer_cohorts(
     from app.core.clock import utc_to_salon_naive
 
     del current_user
+    cache_key = report_cache.make_key("customer-cohorts")
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        return _respond_cached(request, response, cached)
     pairs = (
         db.query(Invoice.customer_id, Invoice.created_at)
         .filter(
@@ -464,7 +744,9 @@ def customer_cohorts(
         .all()
     )
     if not pairs:
-        return {"cohorts": []}
+        payload = {"cohorts": []}
+        report_cache.set(cache_key, payload, ttl_seconds=60)
+        return _respond_cached(request, response, payload)
 
     def _month_key(moment) -> tuple[int, int]:
         local = utc_to_salon_naive(moment)
@@ -494,7 +776,7 @@ def customer_cohorts(
                 cohorts[cohort][offset] = cohorts[cohort].get(offset, 0) + 1
 
     ordered = sorted(sizes)[-12:]
-    return {
+    payload = {
         "cohorts": [
             {
                 "cohort": f"{year:04d}-{month:02d}",
@@ -514,12 +796,14 @@ def customer_cohorts(
             for year, month in ordered
         ]
     }
+    report_cache.set(cache_key, payload, ttl_seconds=60)
+    return _respond_cached(request, response, payload)
 
 
-@router.get("/operational")
+@router.get("/operational", response_model=OperationalReportRead)
 def operational_report(
     request: Request,
-    response: Response = None,
+    response: Response,
     from_date: str | None = Query(None, description="بداية النطاق YYYY-MM-DD (يوم المحل)"),
     to_date: str | None = Query(None, description="نهاية النطاق YYYY-MM-DD (يوم المحل)"),
     compare: bool = Query(True, description="أضف الفترة السابقة المتساوية للمقارنة"),
@@ -532,19 +816,7 @@ def operational_report(
     على البنود، عمولة الـ snapshot)، لكن بطلب واحد بدل تجميع آلاف الصفوف
     في المتصفح. كل قسم بيتدهور لوحده عند فشل مصدره (`failures`).
     """
-    from datetime import datetime
-
-    from fastapi import HTTPException as _HTTPException
-
     from app.services.operational_report import OperationalRangeTooLarge, build_operational_report
-
-    def _parse(value: str | None):
-        if value is None:
-            return None
-        try:
-            return datetime.strptime(value, "%Y-%m-%d").date()
-        except ValueError:
-            raise _HTTPException(status_code=400, detail="صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD")
 
     cache_key = report_cache.make_key(
         "operational", from_date or "", to_date or "", compare, _settings_version(db)
@@ -556,18 +828,18 @@ def operational_report(
         # Ledger rows are paginated by /reports/operational/ledger; the main
         # payload's cash section stays aggregates-only (rows: []).
         payload = build_operational_report(
-            db, _parse(from_date), _parse(to_date), compare=compare, ledger_limit=0
+            db, _parse_day(from_date), _parse_day(to_date), compare=compare, ledger_limit=0
         )
     except OperationalRangeTooLarge as exc:
-        raise _HTTPException(status_code=422, detail=str(exc))
+        raise HTTPException(status_code=422, detail=str(exc))
     report_cache.set(cache_key, payload, ttl_seconds=45)
     return _respond_cached(request, response, payload)
 
 
-@router.get("/operational/ledger")
+@router.get("/operational/ledger", response_model=OperationalLedgerRead)
 def operational_ledger(
     request: Request,
-    response: Response = None,
+    response: Response,
     from_date: str | None = Query(None, description="بداية النطاق YYYY-MM-DD (يوم المحل)"),
     to_date: str | None = Query(None, description="نهاية النطاق YYYY-MM-DD (يوم المحل)"),
     page: int = Query(1, ge=1),
@@ -578,22 +850,10 @@ def operational_ledger(
     current_user: User = Depends(require_roles("admin", "manager", "owner", "accountant")),
 ):
     """صفحة مرقّمة من سجل حركات الخزنة التشغيلي (بحث وفلتر على السيرفر)."""
-    from datetime import datetime
-
-    from fastapi import HTTPException as _HTTPException
-
     from app.services.operational_report import OperationalRangeTooLarge, build_operational_ledger
 
-    def _parse(value: str | None):
-        if value is None:
-            return None
-        try:
-            return datetime.strptime(value, "%Y-%m-%d").date()
-        except ValueError:
-            raise _HTTPException(status_code=400, detail="صيغة التاريخ غير صحيحة. استخدم YYYY-MM-DD")
-
     if direction is not None and direction not in ("in", "out"):
-        raise _HTTPException(status_code=400, detail="direction must be in|out")
+        raise HTTPException(status_code=400, detail="direction must be in|out")
     cache_key = report_cache.make_key(
         "operational-ledger", from_date or "", to_date or "", page, page_size, q, direction or ""
     )
@@ -602,11 +862,11 @@ def operational_ledger(
         return _respond_cached(request, response, cached)
     try:
         payload = build_operational_ledger(
-            db, _parse(from_date), _parse(to_date),
+            db, _parse_day(from_date), _parse_day(to_date),
             page=page, page_size=page_size, q=q, direction=direction,
         )
     except OperationalRangeTooLarge as exc:
-        raise _HTTPException(status_code=422, detail=str(exc))
+        raise HTTPException(status_code=422, detail=str(exc))
     report_cache.set(cache_key, payload, ttl_seconds=45)
     return _respond_cached(request, response, payload)
 

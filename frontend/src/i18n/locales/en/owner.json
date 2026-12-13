@@ -197,7 +197,7 @@
       "avgTicket": "Average invoice",
       "topPayment": "Top payment method",
       "bestDay": "Best day (net)",
-      "exportAll": "Export All Reports",
+      "exportAll": "Export full bundle",
       "newTarget": "Set Monthly Target"
     },
     "tabs": {
@@ -212,7 +212,9 @@
       "today": "Today",
       "week": "7 days",
       "month": "Month",
-      "quarter": "90 days"
+      "quarter": "90 days",
+      "lastMonth": "Last month",
+      "ytd": "Since Jan 1"
     },
     "targetOutOfMonth": "The selected range is outside the current month — choose a range covering the current month to track the target live.",
     "topDaysTitle": "Best net days",
@@ -268,10 +270,13 @@
       "subtitle": "Export approved accounting documents for period {{from}} to {{to}}",
       "emptyNote": "No movements in the selected range — widen the time range to enable the export buttons.",
       "noDataTitle": "No data in the selected range",
-      "exportNow": "Issue report now"
+      "exportNow": "Issue report now",
+      "bundleTitle": "All five reports bundle (ZIP)",
+      "bundleDesc": "One download containing: strategic growth, daily operations, revenue, best products, and expenses reports — for the period and filters above.",
+      "bundleCta": "Download ZIP bundle"
     },
     "status": {
-      "lastAudit": "Last financial audit: {{time}} • Range {{from}} to {{to}}",
+      "lastAudit": "Data last updated: {{time}} • Range {{from}} to {{to}}",
       "compare": " • Compared with period {{from}} to {{to}}",
       "truncated": "Showing the latest {{count}} of {{total}} invoices (display limit 5000 records) — narrow the time range for sharper results",
       "refreshing": "Refreshing...",
@@ -297,7 +302,11 @@
       "avgLine": "Daily average: revenue {{rev}} • expenses {{exp}} — linear projection assumes the same pace continues.",
       "advisorTitle": "Calculated financial alerts",
       "advisorSubtitle": "Transparent rules computed from your current-period data — not automated predictions",
-      "analysisBadge": "Rule-based"
+      "analysisBadge": "Rule-based",
+      "bandLabel": "Forecast range (95%)",
+      "partialMonth": "partial",
+      "scenarioLow": "Conservative",
+      "scenarioHigh": "Optimistic"
     },
     "target": {
       "title": "Monthly revenue target",
@@ -308,7 +317,9 @@
       "achieved": "Target achieved! Exceeded by {{pct}}%",
       "remaining": "{{amount}} remaining to reach the target",
       "of": "of {{target}} target",
-      "sinceUntil": "Since {{from}} until {{to}}"
+      "sinceUntil": "Since {{from}} until {{to}}",
+      "unsetHint": "No target set yet. Set a monthly target to track the daily pace required — we will not invent a default number for you.",
+      "unsetCta": "Set monthly target"
     },
     "reportCards": {
       "formats": {
@@ -368,14 +379,43 @@
       "expenseBreakdown": "Expenses by category",
       "collection": "Collection by payment method",
       "footer": "Generated from the financial report — figures come from the invoices and approved expenses inside the selected range.",
-      "failed": "Could not prepare the print document"
+      "failed": "Could not prepare the print document",
+      "chargedRevenue": "Customer-charged revenue (incl. VAT)",
+      "netRevenue": "Net revenue (ex-VAT)",
+      "taxNote": "of which VAT owed to the state {{tax}}"
     },
     "trend": {
       "title": "Revenue and cost curve",
       "subtitle": "The current period against the previous one on the same axis",
       "prevToggle": "Previous period",
       "emptyTitle": "No movements in this period",
-      "emptyHint": "Widen the range or record invoices and expenses to see the curve."
+      "emptyHint": "Widen the range or record invoices and expenses to see the curve.",
+      "dataToggle": "View data as table",
+      "granLabel": "Chart grouping",
+      "granDay": "Daily",
+      "granWeek": "Weekly",
+      "granMonth": "Monthly"
+    },
+    "insightLabel": "Period summary",
+    "defs": {
+      "title": "How these numbers are calculated",
+      "netRevenue": "Net revenue = what customers were charged minus VAT. VAT is a pass-through liability owed to the state, never profit.",
+      "collected": "Collected = what was actually received against this period's invoices, from the per-instrument payment rows (a cash+card split appears under both). Outstanding = what period invoices still owe. Older invoices without payment rows fall back to their invoice method.",
+      "expenses": "Only approved expenses enter the headline total and operating net. Pending items are disclosed beside the figure and deducted only once approved.",
+      "margin": "Operating margin = (net revenue − approved expenses) ÷ net revenue."
+    },
+    "savedViews": {
+      "title": "Saved views",
+      "save": "Save current view",
+      "namePlaceholder": "View name (e.g. December review)",
+      "apply": "Apply — {{from}} to {{to}}",
+      "empty": "No saved views yet. Save the current tab and period to return in one click.",
+      "loading": "Loading views…",
+      "savedToast": "View saved",
+      "deletedToast": "View deleted",
+      "saveFailed": "Could not save the view",
+      "deleteFailed": "Could not delete the view",
+      "deleteAria": "Delete view {{name}}"
     }
   },
   "finFeat": {
@@ -404,7 +444,9 @@
       "severityHigh": "Critical",
       "inspect": "Inspect day",
       "allClearTitle": "No unusual days",
-      "allClearHint": "Revenue and expenses are within the period's normal pattern."
+      "allClearHint": "Revenue and expenses are within the period's normal pattern.",
+      "insufficientTitle": "Not enough data to judge anomalies",
+      "insufficientHint": "Anomaly detection needs at least 14 days with revenue on 7 of them. Widen the range for a trustworthy statistical verdict instead of a guess."
     },
     "cvs": {
       "date": "Date",
@@ -492,7 +534,11 @@
       "paymentsSubtitle": "Sales distribution by payment method — click any method to view its invoices",
       "paymentsEmptyTitle": "No payments recorded",
       "paymentsEmptyHint": "Payment methods will appear once invoices are recorded.",
-      "totalLabel": "Total"
+      "totalLabel": "Total",
+      "collected": "Actually collected",
+      "outstanding": "Still owed on period invoices",
+      "collectionRate": "Collection rate",
+      "collectionNote": "The breakdown below comes from the actual payment rows per instrument, matching the cashbox settlement. Accrued revenue is wider than collected whenever invoices remain unpaid."
     },
     "drill": {
       "titlePeriod": "Details for {{from}} to {{to}} (weekly grouping)",
@@ -523,7 +569,8 @@
       "exportCsv": "Export CSV",
       "shareOfRevenue": "Share of total revenue",
       "paymentInvoicesSection": "{{name}} invoices ({{count}})",
-      "emptyPayment": "No invoices recorded for this method"
+      "emptyPayment": "No invoices recorded for this method",
+      "loadMore": "Load more"
     },
     "filter": {
       "quickRanges": "Quick date ranges",
@@ -533,7 +580,11 @@
       "printTitle": "Print the report or save it as PDF",
       "print": "Print / PDF",
       "auto": "Auto",
-      "autoSwitch": "Auto refresh"
+      "autoSwitch": "Auto refresh",
+      "compare": "Comparison",
+      "comparePrev": "Previous period",
+      "compareNone": "No comparison",
+      "compareLastYear": "Same period last year"
     },
     "kpi": {
       "revenue": "Total revenue",
@@ -551,7 +602,11 @@
       "expenseRatio": "Expense ÷ revenue",
       "expenseRatioHint": "Expenses as a share of revenue",
       "expenseItems": "Expense items",
-      "expenseItemsHint": "Recorded expense line items in the period"
+      "expenseItemsHint": "Recorded expense line items in the period",
+      "netRevenue": "Net revenue (ex-VAT)",
+      "netRevenueHint": "Out of {{charged}} charged to customers incl. {{tax}} VAT",
+      "operatingNet": "Operating net",
+      "pendingHint": "{{count}} pending items worth {{amount}} awaiting approval"
     },
     "cat": {
       "salaries": "Salaries",
@@ -577,23 +632,76 @@
     "unsaved": "Unsaved changes",
     "unsavedLeaveTitle": "Unsaved changes",
     "unsavedLeaveDesc": "You have unsaved financial-rule changes. Leaving now will lose them.",
-    "sync": "Sync",
+    "sync": "Reload saved",
+    "syncDiscardTitle": "Discard changes and reload?",
+    "syncDiscardDesc": "You have unsaved changes. Reloading the saved rules will replace your draft with the server copy, and the discarded edits cannot be recovered.",
+    "confirmAction": "Confirm",
+    "cancelAction": "Cancel",
+    "dockLabel": "Save bar",
+    "savedState": "Saved",
+    "unsavedCount": "{{count}} unsaved changes",
+    "sensitiveTitle": "Confirm sensitive change",
+    "sensitiveDesc": "The following sensitive changes will be saved into the financial rules. Review them before continuing:",
+    "payrollOffNote": "The payroll tax engine is off — the fields below are preview-only and will not apply until it is enabled above.",
+    "socialRangeInvalid": "The social-insurance minimum exceeds the maximum — review the values before saving.",
+    "bracketsInvalid": "Income-tax brackets are not strictly increasing or contain more than one open-ended bracket — review them before saving.",
+    "previewTitle": "Preview impact before saving",
+    "previewSubtitle": "Live simulation of the current draft rules on a sample sale — nothing is saved.",
+    "previewSubtotal": "Amount before discount and tax",
+    "previewDiscount": "Discount amount",
+    "previewRunning": "Computing preview…",
+    "previewFailed": "Preview failed — check the connection and try again.",
+    "previewTaxable": "Taxable amount",
+    "previewTax": "Tax",
+    "previewTotal": "Final total",
+    "previewCap": "Cashier discount cap",
+    "previewWithinCap": "within cap",
+    "previewOverCap": "over cap",
+    "previewReasonRequired": "Discount reason required",
+    "previewApprovalRequired": "Manager approval required",
+    "previewChannelOn": "Channel enabled",
+    "previewChannelOff": "Channel disabled by these rules",
+    "historyTitle": "Financial rules change history",
+    "historySubtitle": "Every save recorded: who changed it, when, why, and how the values moved.",
+    "thWhen": "Time",
+    "thActor": "By",
+    "thReason": "Change reason",
+    "thEdit": "Edit",
+    "changesCount": "{{count}} changes",
+    "noReason": "No written reason",
+    "expandChanges": "Show change details",
+    "collapseChanges": "Hide change details",
+    "historyEmptyTitle": "No recorded changes yet",
+    "historyEmptyMessage": "Every financial-rules save will appear here with its actor, reason and diffs.",
+    "historyLoadFailed": "Could not load the change history from the server.",
+    "retry": "Retry",
+    "clearSearch": "Clear search",
+    "restoreAction": "Restore",
+    "restoreTitle": "Restore this version?",
+    "restoreDesc": "The rules will return to this version's values as a new recorded save, reversible by restoring a later version.",
+    "restoreReason": "Restore from change history",
+    "restoreFailed": "Restore failed — reload the page and try again.",
+    "restoreApproverHint": "If two-person approval is on and this restore needs a co-signer, enter the second approver's credentials (a different owner/admin).",
+    "restoreWhileDirty": "Save or discard your current edits first, then restore.",
+    "allChannelsDisabled": "All payment channels are disabled — enable at least one before saving.",
+    "saveSection": "Save section",
+    "loadMore": "Load more",
     "exportLog": "Export log",
     "undo": "Undo",
     "saveTitleOn": "Save financial rules",
     "saveTitleOff": "No changes to save",
-    "changeReasonLabel": "Change reason (optional)",
+    "changeReasonLabel": "Change reason",
     "changeReasonPlaceholder": "Reason for change… e.g. VAT rate increase",
     "approverUsernameLabel": "Second approver username",
     "approverUsernamePlaceholder": "Co-signing owner/admin username",
     "approverPasswordLabel": "Second approver password",
     "approverPasswordPlaceholder": "Co-signer password",
-    "save": "Commit rules",
+    "save": "Save rules",
     "tabs": {
       "overview": "Overview & summary",
       "rules": "Invoice & tax rules",
       "payments": "Payments & shifts",
-      "audit": "Financial control log"
+      "audit": "Financial rules change history"
     },
     "check": {
       "vat": "Taxes enabled (VAT)",
@@ -620,6 +728,7 @@
       "subtitle": "How strict the rules applied in the system are",
       "draftBadge": "Unsaved draft",
       "savedBadge": "Committed and active",
+      "draftChange": "Changes after save",
       "on": "On",
       "off": "Off"
     },
@@ -632,6 +741,12 @@
     },
     "rulesPanel": {
       "title": "Invoice & discount policies",
+      "groupDiscounts": "Discounts & approval",
+      "groupInventory": "Inventory & cost",
+      "groupApprovals": "Approvals & expenses",
+      "groupPayroll": "Payroll taxes",
+      "groupTaxes": "Taxes & charges",
+      "groupLimits": "Discount & approval limits",
       "suspiciousTitle": "Suspicious discount alerts",
       "suspiciousDesc": "Raise an alert to the owner when discounts exceed unusual rates.",
       "reasonTitle": "Require discount reason",
@@ -647,7 +762,7 @@
       "payrollTaxTitle": "Payroll statutory deductions (social insurance & income tax)",
       "payrollTaxDesc": "Deduct the employee social-insurance share and income tax from net pay using the rates and brackets below. Off by default; only the owner configures it.",
       "secondApproverTitle": "Two-person approval for tax & payment-rail changes",
-      "secondApproverDesc": "When on, changing the VAT rate or allowed payment channels requires a second active owner/admin co-signing with their password (not the person saving).",
+      "secondApproverDesc": "When on, changing VAT, payment channels, discount limits, the service charge, or payroll inputs requires a written reason and a second active owner/admin co-signing with their password (not the person saving).",
       "serviceChargeTaxableTitle": "Service charge is VAT-taxable",
       "serviceChargeTaxableDesc": "When on, the service charge joins the VAT base; when off, VAT applies to the post-discount amount only.",
       "limitsTitle": "Financial values & limits"
@@ -685,7 +800,9 @@
       "taxExemption": "Annual personal tax exemption (EGP)",
       "taxExemptionHint": "Subtracted from annual taxable income before the brackets",
       "serviceChargeRate": "Service charge rate (%)",
-      "serviceChargeRateHint": "Applied to the post-discount amount and shown as its own invoice line (0 = disabled)"
+      "serviceChargeRateHint": "Applied to the post-discount amount and shown as its own invoice line (0 = disabled)",
+      "payrollEffectiveFrom": "Apply payroll inputs from month",
+      "payrollEffectiveFromHint": "Months before this one never deduct social insurance or income tax, so closed payslips cannot change. Empty = apply immediately."
     },
     "cash": {
       "title": "Cash drawer & shift controls",
@@ -701,6 +818,7 @@
     },
     "autoClose": {
       "title": "Automatic shift close",
+      "toggleTitle": "Enable automatic shift close",
       "ruleTitle": "Automatic shift close",
       "ruleDesc": "The system automatically closes open shifts after the end of official working hours and the grace period."
     },
@@ -732,6 +850,10 @@
     "saveConflict": "Someone else changed the financial rules while you were editing. Your changes were NOT saved to the server — sync to review the latest version, then re-apply.",
     "saveConflictToast": "Save conflict: the rules changed elsewhere",
     "saveRejected": "The server refused to save the financial rules. Review the values and try again.",
+    "reasonRequired": "A change reason is required before saving a sensitive change",
+    "approverRequired": "The second approver's username and password are required to save this change",
+    "secondApproverRequiredToast": "This change requires a different second owner/admin approver — complete the approver fields and try again",
+    "draftRestored": "An unsaved draft from a previous session was restored and shows as unsaved changes.",
     "exportSuccess": "The financial rules report was exported",
     "exportFailed": "Could not export the financial rules report",
     "pay": {
@@ -754,7 +876,28 @@
     },
     "heatmap": {
       "title": "Demand heatmap (weekday × hour)",
-      "hint": "Actual invoice counts per hour by weekday in salon time — deeper means busier"
+      "hint": "Invoices or appointments per hour by weekday in salon time — deeper means busier",
+      "metricInvoices": "Invoices",
+      "metricAppointments": "Appointments",
+      "legendLow": "Low",
+      "legendHigh": "High"
+    },
+    "cohorts": {
+      "title": "Customer retention (monthly cohorts)",
+      "subtitle": "Rows are the month of a customer's first invoice; columns are how many months later they came back — deeper means stronger retention",
+      "colCohort": "Cohort month",
+      "colSize": "Customers",
+      "emptyTitle": "No retention data yet",
+      "emptyHint": "Cohorts appear once invoices span more than one month.",
+      "footNote": "Dimmed \"—\" cells are months that have not happened yet for that cohort."
+    },
+    "palette": {
+      "section": "On this page",
+      "button": "Quick actions",
+      "scrollSchedules": "Scheduled reports"
+    },
+    "exportMenu": {
+      "button": "Export"
     },
     "title": "Operational Reports",
     "subtitle": "Advanced operating analysis: flows, service efficiency, and the movement ledger.",
@@ -871,7 +1014,8 @@
       "overview": "Overview",
       "performance": "Team performance",
       "operations": "Bookings",
-      "ledger": "Movement ledger"
+      "ledger": "Movement ledger",
+      "customers": "Customers"
     },
     "filters": {
       "quickRanges": "Quick ranges",
@@ -2419,7 +2563,6 @@
     "typeCorrection": "Settlement correction",
     "clearFilters": "Clear",
     "refreshBtn": "Refresh",
-    "pageOf": "Page {{page}} / {{total}} • {{count}}",
     "voided": "Voided",
     "active": "Active",
     "viewTitle": "View details",
@@ -2540,7 +2683,6 @@
     "cashTiny": "Cash",
     "nonCashTiny": "Digital",
     "netAll": "Net flow",
-    "insightsTitle": "Ledger pulse",
     "insightsAvg": "Avg daily net",
     "insightsBestDay": "Best day",
     "insightsWorstDay": "Slowest day",
@@ -2578,13 +2720,8 @@
     "print": "Print",
     "flow7d": "Last 7 days",
     "lastDays": "Last {{days}} days",
-    "colMovement": "Movement",
     "colDetail": "Detail",
-    "colMethod": "Method",
     "colBalanceAfter": "Balance after (this method)",
-    "colTime": "Time",
-    "colAmount": "Amount",
-    "colActions": "Actions",
     "emptyTitle": "No movements",
     "emptyMessage": "Adjust the filters or record a new movement",
     "noNotes": "No notes",
@@ -3270,6 +3407,16 @@
     "archive": "Archive",
     "transfers": "Transfer file",
     "recalculate": "Recalculate",
+    "lockPeriod": "Lock period",
+    "unlockPeriod": "Unlock period",
+    "periodLocked": "Period locked",
+    "lockPeriodTitle": "Lock this payroll period?",
+    "lockPeriodDesc": "Once locked, no salary in this period can be calculated, paid or edited — the period is sealed. An owner/admin can reopen it later.",
+    "unlockPeriodTitle": "Unlock this payroll period?",
+    "unlockPeriodDesc": "Figures in this period become editable again. The unlock is recorded in the audit log.",
+    "periodLockSuccess": "Period locked",
+    "periodUnlockSuccess": "Period unlocked",
+    "periodLockFailed": "Could not change the period lock",
     "linkTitle": "Payroll system links",
     "linkDesc": "Every payroll bridges attendance, commissions and the cashbox — live figures from the same period",
     "autoSync": "Auto-sync",
@@ -3662,7 +3809,9 @@
     "loading": "Loading...",
     "net": "Net",
     "pageOnly": "Page {{page}} of {{total}}",
-    "recordCount": "{{count}} records"
+    "recordCount": "{{count}} records",
+    "loadMore": "Load more",
+    "loadedCount": "{{loaded}} of {{total}} records loaded"
   },
   "loyalty": {
     "title": "Loyalty Program",
@@ -4459,6 +4608,11 @@
     "logoAlt": "Shop logo",
     "logoTitle": "Shop logo",
     "logoHint": "JPG / PNG / WEBP up to 2MB — drop the file here or choose from device. Appears in thermal receipts and reports.",
+    "logoCropTitle": "Crop shop logo",
+    "logoCropHint": "Drag the image to position it and use the zoom slider — only the visible square will be used.",
+    "logoCropZoom": "Zoom",
+    "logoCropApply": "Use image",
+    "logoCropCancel": "Cancel",
     "uploading": "Uploading...",
     "uploadLogo": "Upload logo",
     "remove": "Remove",
@@ -4540,7 +4694,22 @@
     "draftDiscard": "Discard draft",
     "groupBusiness": "Business",
     "groupExperience": "Experience",
-    "groupTeam": "Team & security"
+    "groupTeam": "Team & security",
+    "tabShopDesc": "Name, logo, contact and address",
+    "tabHoursDesc": "Weekly schedule and holidays",
+    "tabServicesDesc": "Services, prices and duration",
+    "tabWebsiteDesc": "Public booking page and content",
+    "tabLoyaltyDesc": "Customer points, perks and tiers",
+    "tabUsersDesc": "Accounts, permissions and roles",
+    "tabSecurityDesc": "Passwords, sessions and access",
+    "contactSectionTitle": "Contact & booking",
+    "contactSectionDesc": "Numbers shown on invoices, booking links and WhatsApp.",
+    "financialSectionTitle": "Finance & tax",
+    "financialSectionDesc": "Currency and tax rate — applied to every invoice.",
+    "addressSectionDesc": "The structured address exactly as it appears on receipts and the public site.",
+    "searchClear": "Clear search",
+    "saveShortcutHint": "for quick save",
+    "completenessHint": "Complete the essentials so the salon looks professional to customers"
   },
   "workingHours": {
     "loadError": "Could not load working hours. Check your connection and try again.",

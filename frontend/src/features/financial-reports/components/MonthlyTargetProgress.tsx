@@ -4,7 +4,8 @@ import { formatCurrency } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
 
 export interface MonthlyTargetProgressProps {
-  monthlyTarget: number;
+  /** null = owner never set a target: render the explicit unset state. */
+  monthlyTarget: number | null;
   currentMonthRevenue: number;
   targetProgress: number;
   monthStart: string;
@@ -39,6 +40,28 @@ export function MonthlyTargetProgress({
   const { t } = useTranslation("owner");
   const achieved = targetProgress >= 100;
   const progress = Math.min(100, Math.max(0, targetProgress));
+  const unset = monthlyTarget === null || monthlyTarget <= 0;
+
+  if (unset && !editingTarget) {
+    return (
+      <section className="rounded-2xl border border-dashed border-line bg-raised p-4 shadow-soft sm:p-5">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sunken text-content-tertiary" aria-hidden>
+            <Target size={18} />
+          </span>
+          <h2 className="text-sm font-bold text-content">{t("finRep.target.title")}</h2>
+        </div>
+        <p className="mt-3 text-label-sm font-medium leading-relaxed text-content-secondary">
+          {t("finRep.target.unsetHint")}
+        </p>
+        {canEditTarget && (
+          <Button variant="outline" onClick={onEditTarget} className="mt-4 min-h-11 rounded-xl text-label-sm font-bold print:hidden">
+            {t("finRep.target.unsetCta")}
+          </Button>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="rounded-2xl border border-line bg-raised p-4 shadow-soft sm:p-5">
@@ -79,7 +102,7 @@ export function MonthlyTargetProgress({
         <div className="min-w-0">
           <p className="break-words font-display text-xl font-bold tabular-nums text-content" dir="ltr">{formatCurrency(currentMonthRevenue)}</p>
           <p className="mt-1 text-label-sm font-medium text-content-secondary">
-            {t("finRep.target.of", { target: formatCurrency(monthlyTarget) })}
+            {t("finRep.target.of", { target: formatCurrency(monthlyTarget ?? 0) })}
           </p>
         </div>
         <p className={`shrink-0 min-w-[5.5rem] text-end font-display text-3xl font-bold tabular-nums ${achieved ? "text-success" : "text-accent"}`} dir="ltr">
@@ -100,7 +123,7 @@ export function MonthlyTargetProgress({
       <p className={`mt-3 text-label-sm font-semibold leading-relaxed ${achieved ? "text-success-content" : "text-content-secondary"}`}>
         {achieved
           ? t("finRep.target.achieved", { pct: (targetProgress - 100).toFixed(1) })
-          : t("finRep.target.remaining", { amount: formatCurrency(Math.max(0, monthlyTarget - currentMonthRevenue)) })}
+          : t("finRep.target.remaining", { amount: formatCurrency(Math.max(0, (monthlyTarget ?? 0) - currentMonthRevenue)) })}
       </p>
       <div className="mt-4 flex items-center gap-2 border-t border-line pt-3 text-label-sm font-semibold text-content-tertiary">
         <Calendar size={13} aria-hidden />

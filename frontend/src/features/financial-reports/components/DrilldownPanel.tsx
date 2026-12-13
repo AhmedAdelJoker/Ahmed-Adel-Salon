@@ -28,6 +28,15 @@ export interface DrilldownPanelProps {
   drillLoading?: boolean;
   drillError?: string | null;
   onRetryDrill?: () => void;
+  /** Server-known totals (page size may be smaller); fall back to row counts. */
+  dayInvoicesTotal?: number;
+  dayExpensesTotal?: number;
+  categoryTotal?: number;
+  paymentTotal?: number;
+  /** True when the server holds more rows than the loaded page(s). */
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 function StatMini({ label, value, tone, sub }: { label: string; value: string; tone: "emerald" | "rose" | "slate"; sub?: string }) {
@@ -62,6 +71,13 @@ export function DrilldownPanel({
   drillLoading = false,
   drillError = null,
   onRetryDrill,
+  dayInvoicesTotal,
+  dayExpensesTotal,
+  categoryTotal,
+  paymentTotal,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
 }: DrilldownPanelProps) {
   const { t } = useTranslation("owner");
   if (!selectedDay && !selectedExpenseCategory && !selectedPayment) return null;
@@ -115,8 +131,8 @@ export function DrilldownPanel({
         {selectedDay ? (
           <div className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <StatMini label={t("finFeat.drill.dayRevenue")} value={formatCurrency(selectedDay.rev)} tone="emerald" sub={t("finFeat.drill.invoicesCount", { count: dayInvoices.length })} />
-              <StatMini label={t("finFeat.drill.dayExpenses")} value={formatCurrency(selectedDay.exp)} tone="rose" sub={t("finFeat.drill.expensesCount", { count: dayExpenses.length })} />
+              <StatMini label={t("finFeat.drill.dayRevenue")} value={formatCurrency(selectedDay.rev)} tone="emerald" sub={t("finFeat.drill.invoicesCount", { count: dayInvoicesTotal ?? dayInvoices.length })} />
+              <StatMini label={t("finFeat.drill.dayExpenses")} value={formatCurrency(selectedDay.exp)} tone="rose" sub={t("finFeat.drill.expensesCount", { count: dayExpensesTotal ?? dayExpenses.length })} />
               <StatMini label={selectedDay.net >= 0 ? t("finFeat.drill.netProfit") : t("finFeat.drill.netLoss")} value={formatCurrency(selectedDay.net)} tone={selectedDay.net >= 0 ? "emerald" : "rose"} />
             </div>
 
@@ -133,7 +149,7 @@ export function DrilldownPanel({
               <div>
                 <h4 className="mb-2 text-sm font-bold text-content flex items-center gap-2">
                   <FileText size={14} className="text-success" aria-hidden />
-                  {t("finFeat.drill.dayInvoicesSection", { count: dayInvoices.length })}
+                  {t("finFeat.drill.dayInvoicesSection", { count: dayInvoicesTotal ?? dayInvoices.length })}
                 </h4>
                 <div className="max-h-[240px] space-y-1.5 overflow-y-auto rounded-xl border border-line/60 bg-sunken/30 p-2">
                   {dayInvoices.map((inv, idx) => (
@@ -156,7 +172,7 @@ export function DrilldownPanel({
               <div>
                 <h4 className="mb-2 text-sm font-bold text-content flex items-center gap-2">
                   <Receipt size={14} className="text-danger" aria-hidden />
-                  {t("finFeat.drill.dayExpensesSection", { count: dayExpenses.length })}
+                  {t("finFeat.drill.dayExpensesSection", { count: dayExpensesTotal ?? dayExpenses.length })}
                 </h4>
                 <div className="max-h-[240px] space-y-1.5 overflow-y-auto rounded-xl border border-line/60 bg-sunken/30 p-2">
                   {dayExpenses.map((exp, idx) => (
@@ -196,7 +212,7 @@ export function DrilldownPanel({
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h4 className="text-sm font-bold text-content flex items-center gap-2">
                     <Receipt size={14} className="text-danger" aria-hidden />
-                    {t("finFeat.drill.categoryMovementsSection", { count: categoryMovements.length })}
+                    {t("finFeat.drill.categoryMovementsSection", { count: categoryTotal ?? categoryMovements.length })}
                   </h4>
                   <Button onClick={onExportCategory} variant="outline" size="sm" className="h-11 gap-2 rounded-xl text-label-sm font-bold print:hidden">
                     <FileDown size={14} /> {t("finFeat.drill.exportCsv")}
@@ -234,7 +250,7 @@ export function DrilldownPanel({
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-sm font-bold text-content flex items-center gap-2">
                 <FileText size={14} className="text-success" aria-hidden />
-                {t("finFeat.drill.paymentInvoicesSection", { name: paymentLabel(selectedPayment.name, t), count: paymentInvoices.length })}
+                {t("finFeat.drill.paymentInvoicesSection", { name: paymentLabel(selectedPayment.name, t), count: paymentTotal ?? paymentInvoices.length })}
               </h4>
               <Button onClick={onExportPayment} variant="outline" size="sm" className="h-11 gap-2 rounded-xl text-label-sm font-bold print:hidden" disabled={paymentInvoices.length === 0}>
                 <FileDown size={14} /> {t("finFeat.drill.exportCsv")}
@@ -255,6 +271,20 @@ export function DrilldownPanel({
             ) : !drillLoading && !drillError ? (
               <p className="text-center text-sm font-medium text-content-secondary py-6">{t("finFeat.drill.emptyPayment")}</p>
             ) : null}
+          </div>
+        ) : null}
+        {hasMore && onLoadMore ? (
+          <div className="mt-4 text-center print:hidden">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onLoadMore}
+              loading={loadingMore}
+              disabled={loadingMore}
+              className="min-h-11 rounded-xl px-5 text-label-sm font-bold"
+            >
+              {t("finFeat.drill.loadMore")}
+            </Button>
           </div>
         ) : null}
       </div>

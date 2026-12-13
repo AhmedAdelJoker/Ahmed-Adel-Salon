@@ -94,21 +94,27 @@ export function printFinancialReport(t: TFunction, input: FinancialPrintInput): 
     )
     .join("");
 
+  // Shares are of what was actually collected (the payment rows sum to
+  // `collected`, which can lag charged revenue when invoices are unpaid).
+  const paymentBase = financials.collected > 0 ? financials.collected : financials.revenue;
   const paymentRows = financials.payments
     .map(
       (payment) =>
         `<tr><td>${escapeHtml(paymentLabel(payment.name, t))}</td><td class="num">${escapeHtml(
           formatCurrency(payment.value),
         )}</td><td class="num">${escapeHtml(
-          financials.revenue > 0 ? `${Math.round((payment.value / financials.revenue) * 100)}%` : "0%",
+          paymentBase > 0 ? `${Math.round((payment.value / paymentBase) * 100)}%` : "0%",
         )}</td></tr>`,
     )
     .join("");
 
   const growthRows = [
-    `<tr><td>${escapeHtml(t("finRep.print.revenue"))}</td><td class="num">${escapeHtml(
+    `<tr><td>${escapeHtml(t("finRep.print.chargedRevenue"))}</td><td class="num">${escapeHtml(
       formatCurrency(financials.revenue),
     )}</td><td class="num">${escapeHtml(signedPct(financials.growth.revenue))}</td></tr>`,
+    `<tr><td>${escapeHtml(t("finRep.print.netRevenue"))}</td><td class="num">${escapeHtml(
+      formatCurrency(financials.netRevenue),
+    )}</td><td class="num">${escapeHtml(signedPct(financials.growth.netRevenue ?? financials.growth.revenue))}</td></tr>`,
     `<tr><td>${escapeHtml(t("finRep.print.expenses"))}</td><td class="num">${escapeHtml(
       formatCurrency(financials.expenses),
     )}</td><td class="num">${escapeHtml(signedPct(financials.growth.expenses))}</td></tr>`,
@@ -121,9 +127,12 @@ export function printFinancialReport(t: TFunction, input: FinancialPrintInput): 
   ].join("");
 
   const body = `<div class="kpis">
-  <div class="kpi"><div class="l">${escapeHtml(t("finRep.print.revenue"))}</div><div class="v">${escapeHtml(
+  <div class="kpi"><div class="l">${escapeHtml(t("finRep.print.chargedRevenue"))}</div><div class="v">${escapeHtml(
     formatCurrency(financials.revenue),
   )}</div><div class="d">${escapeHtml(signedPct(financials.growth.revenue))}</div></div>
+  <div class="kpi"><div class="l">${escapeHtml(t("finRep.print.netRevenue"))}</div><div class="v">${escapeHtml(
+    formatCurrency(financials.netRevenue),
+  )}</div><div class="d">${escapeHtml(t("finRep.print.taxNote", { tax: formatCurrency(financials.taxAmount) }))}</div></div>
   <div class="kpi"><div class="l">${escapeHtml(t("finRep.print.expenses"))}</div><div class="v">${escapeHtml(
     formatCurrency(financials.expenses),
   )}</div><div class="d">${escapeHtml(signedPct(financials.growth.expenses))}</div></div>

@@ -35,6 +35,11 @@ class DailyRollup(Base):
     split_sales = Column(Numeric(12, 2), nullable=False, default=0)
     invoice_count = Column(Integer, nullable=False, default=0)
     expenses_total = Column(Numeric(12, 2), nullable=False, default=0)  # approved/recorded
+    # Financial-reports definition (approved only, business-day coalesce).
+    # Nullable: NULL = row written before the financial integration;
+    # readers recompute such days on sight. Legacy column above keeps
+    # the daily-summary definition untouched for its existing consumers.
+    expenses_approved = Column(Numeric(12, 2), nullable=True)
 
     generated_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(

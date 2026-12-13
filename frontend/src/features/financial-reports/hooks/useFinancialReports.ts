@@ -1,226 +1,65 @@
+/**
+ * Financial reports page hook — composition only.
+ *
+ * Deep parts live in focused sub-hooks (each unit-tested through this
+ * facade's existing regression suite):
+ * - financialRange.ts          pure date-window maths
+ * - financialSummaryMapper.ts  /financial-summary payload → FinancialsState
+ * - useFinancialTarget.ts      monthly target state, settings sync, pacing
+ * - useFinancialForecast.ts    monthly buckets + 30-day projection
+ * - useFinancialDrilldown.ts   lazy drill-down rows + CSV exports
+ *
+ * What remains here: URL range state, the headline fetch (ETag-aware),
+ * auto-refresh, report exports, and the derived insights memos.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 
 import api from "@/services/api";
-import { adaptApiResponse, adaptObject } from "@/services/apiAdapter";
-
-import { expenseCatLabelFor, paymentLabel } from "@/features/financial-reports/utils";
+import { adaptObject } from "@/services/apiAdapter";
+import { paymentLabel } from "@/features/financial-reports/utils";
+import type { PresetId } from "@/features/financial-reports/constants";
+import { presetRange } from "@/features/financial-reports/hooks/financialRange";
 import {
+  EMPTY_SUMMARY,
+  formatSignedPct,
+  toFinancials,
+  type SummaryPayload,
+} from "@/features/financial-reports/hooks/financialSummaryMapper";
+import { useFinancialTarget } from "@/features/financial-reports/hooks/useFinancialTarget";
+import { useFinancialForecast } from "@/features/financial-reports/hooks/useFinancialForecast";
+import { useFinancialDrilldown } from "@/features/financial-reports/hooks/useFinancialDrilldown";
+import {
+  anomalySample,
   detectAnomalies,
-  downloadCsvFile,
-  lastNMonthKeys,
-  type MonthlyBucket,
+  selectTopDays,
 } from "@/lib/money/financialAnalytics";
-import type { FinancialsState, RawRow, TrendPoint, ExpenseSlice } from "@/types/reports";
+import type { FinancialsState } from "@/types/reports";
 import { exportService } from "@/services/exportService";
 import { businessSettingsService } from "@/services/businessSettingsService";
 import { useAuth } from "@/context/AuthContext";
-import { getIntlLocale } from "@/lib/format/locale";
-import { salonDayKey } from "@/lib/format/salonTime";
-import { formatCurrency, getApiErrorMessage } from "@/lib/core/utils";
+import { formatCurrency } from "@/lib/core/utils";
 import { CHART_COLORS } from "@/lib/core/chart";
 
-type PresetId = "today" | "week" | "month" | "quarter";
-
-/* -------------------------------------------------------------------------- */
-/* The server response — one scope, no client-side sums                       */
-/* -------------------------------------------------------------------------- */
-
-interface SummaryPayload {
-  range: { from: string; to: string };
-  previous: { from: string; to: string } | null;
-  totals: {
-    revenue: number;
-    expenses: number;
-    net: number;
-    margin: number;
-    invoice_count: number;
-    expense_count: number;
-    avg_ticket: number;
-    expense_ratio: number;
-  };
-  growth: {
-    revenue: number | null;
-    expenses: number | null;
-    net: number | null;
-    margin_delta: number | null;
-  };
-  previous_totals: Record<string, number> | null;
-  series: Array<{ date: string; label: string; revenue: number; expenses: number; net: number }>;
-  previous_series: Array<{ date: string; label: string; revenue: number; expenses: number; net: number }> | null;
-  payments: Array<{ method: string; amount: number; count: number; share: number }>;
-  categories: Array<{ name: string; label_ar: string | null; amount: number; count: number; share: number }>;
-  best_day: { date: string; label: string; revenue: number; expenses: number; net: number } | null;
-}
-
-const EMPTY_SUMMARY: SummaryPayload = {
-  range: { from: "", to: "" },
-  previous: null,
-  totals: { revenue: 0, expenses: 0, net: 0, margin: 0, invoice_count: 0, expense_count: 0, avg_ticket: 0, expense_ratio: 0 },
-  growth: { revenue: null, expenses: null, net: null, margin_delta: null },
-  previous_totals: null,
-  series: [],
-  previous_series: null,
-  payments: [],
-  categories: [],
-  best_day: null,
-};
-
-/* -------------------------------------------------------------------------- */
-/* date + number helpers                                                      */
-/* -------------------------------------------------------------------------- */
-
-function toISODate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-function presetRange(id: PresetId): { from: string; to: string } {
-  const now = new Date();
-  const to = toISODate(now);
-  if (id === "today") return { from: to, to };
-  if (id === "week") {
-    const s = new Date(now);
-    s.setDate(s.getDate() - 6);
-    return { from: toISODate(s), to };
-  }
-  if (id === "quarter") {
-    const s = new Date(now);
-    s.setDate(s.getDate() - 89);
-    return { from: toISODate(s), to };
-  }
-  return { from: toISODate(new Date(now.getFullYear(), now.getMonth(), 1)), to };
-}
-
-function eachDayISO(from: string, to: string, cap = 92): string[] {
-  const start = new Date(`${from}T00:00:00`);
-  const end = new Date(`${to}T00:00:00`);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) return [];
-  const out: string[] = [];
-  const cursor = new Date(start);
-  while (cursor <= end && out.length < cap) {
-    out.push(toISODate(cursor));
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return out;
-}
-
-function shortLabel(iso: string): string {
-  const parts = iso.split("-");
-  return parts.length === 3 ? `${parts[2]}/${parts[1]}` : iso;
-}
-
-/** Month label for the forecast buckets: localized long month + year. */
-export function monthLabelOf(key: string, locale: string): string {
-  try {
-    const d = new Date(`${key}-01`);
-    if (!Number.isNaN(d.getTime())) {
-      const label = d.toLocaleDateString(locale, { month: "long", year: "numeric" });
-      return label === "Invalid Date" ? key : label;
-    }
-  } catch {
-    /* keep the raw key */
-  }
-  return key;
-}
-
-function safeNum(v: unknown): number {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
-}
-
-function dayKeyOf(v: unknown): string {
-  return salonDayKey(v);
-}
-
-function prevRangeOf(from: string, to: string): { from: string; to: string } | null {
-  const start = new Date(`${from}T00:00:00`);
-  const end = new Date(`${to}T00:00:00`);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) return null;
-  const length = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
-  const prevEnd = new Date(start);
-  prevEnd.setDate(prevEnd.getDate() - 1);
-  const prevStart = new Date(prevEnd);
-  prevStart.setDate(prevStart.getDate() - (length - 1));
-  return { from: toISODate(prevStart), to: toISODate(prevEnd) };
-}
-
-/** Signed number for the trend chip (the chip appends the % sign itself). */
-export function formatSignedPct(v: number): string {
-  const sign = v > 0 ? "+" : v < 0 ? "-" : "";
-  return `${sign}${Math.abs(v).toFixed(1)}`;
-}
-
-function toPoint(row: SummaryPayload["series"][number]): TrendPoint {
-  return {
-    name: row.label,
-    date: row.date,
-    label: row.label,
-    rev: safeNum(row.revenue),
-    exp: safeNum(row.expenses),
-    net: safeNum(row.net),
-  };
-}
-
-function toFinancials(summary: SummaryPayload): FinancialsState {
-  const t = summary.totals;
-  const payments = summary.payments.map((p) => ({ name: p.method, value: safeNum(p.amount) }));
-  const categories: ExpenseSlice[] = summary.categories
-    .filter((c) => safeNum(c.amount) > 0)
-    .map((c) => ({
-      name: c.label_ar || c.name,
-      value: safeNum(c.amount),
-      count: safeNum(c.count),
-      labelAr: c.label_ar || c.name,
-    }));
-  return {
-    revenue: safeNum(t.revenue),
-    expenses: safeNum(t.expenses),
-    netProfit: safeNum(t.net),
-    margin: safeNum(t.margin),
-    payments,
-    expenseCategories: categories,
-    dailyTrends: summary.series.map(toPoint),
-    prevDailyTrends: (summary.previous_series || []).map(toPoint),
-    invoiceCount: safeNum(t.invoice_count),
-    expenseCount: safeNum(t.expense_count),
-    avgTicket: safeNum(t.avg_ticket),
-    expenseRatio: safeNum(t.expense_ratio),
-    bestDay: summary.best_day ? toPoint(summary.best_day) : null,
-    growth: {
-      revenue: summary.growth.revenue,
-      expenses: summary.growth.expenses,
-      net: summary.growth.net,
-      marginDelta: summary.growth.margin_delta,
-    },
-    prevRange: summary.previous,
-    totalInvoices: safeNum(t.invoice_count),
-    // SQL aggregates cover every row: no browser-side cap, nothing truncated.
-    truncated: false,
-    invoiceRows: [],
-    expenseRows: [],
-  };
-}
-
-/* -------------------------------------------------------------------------- */
-/* hook                                                                       */
-/* -------------------------------------------------------------------------- */
+export type { PresetId };
+export { formatSignedPct } from "@/features/financial-reports/hooks/financialSummaryMapper";
+export { monthLabelOf } from "@/features/financial-reports/hooks/financialRange";
 
 export function useFinancialReports() {
-  const { t, i18n } = useTranslation("owner");
-  const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
+  const { t } = useTranslation("owner");
 
   // Phase 1 URL state: ?from=&to=&preset= so a report link survives a
   // refresh and can be shared/pasted into a ticket. A valid preset wins
   // over raw dates; raw dates alone leave the preset highlight as-is
   // (the same quirk the custom date inputs already had).
+  // NOTE: no sync effect here — the page owns the single writer for
+  // these params (it also writes `tab`); two setSearchParams writers
+  // in the same commit race and the second overwrites the first.
   const [searchParams] = useSearchParams();
   const initial = useMemo(() => {
-    const validPreset = (["today", "week", "month", "quarter"] as const).find(
+    const validPreset = (["today", "week", "month", "lastMonth", "ytd", "quarter"] as const).find(
       (id) => searchParams.get("preset") === id,
     );
     if (validPreset) return { ...presetRange(validPreset), preset: validPreset as PresetId };
@@ -234,10 +73,12 @@ export function useFinancialReports() {
   const [fromDate, setFromDate] = useState(initial.from);
   const [toDate, setToDate] = useState(initial.to);
   const [preset, setPreset] = useState<PresetId>(initial.preset);
-
-  // NOTE: no sync effect here — the page owns the single writer for
-  // these params (it also writes `tab`); two setSearchParams writers
-  // in the same commit race and the second overwrites the first.
+  // Comparison basis: previous equal window (default), same dates last
+  // year, or none. ?compare=lastYear|none in URL (absent = prev).
+  const [compareMode, setCompareMode] = useState<"prev" | "lastYear" | "none">(() => {
+    const raw = searchParams.get("compare");
+    return raw === "none" ? "none" : raw === "lastYear" ? "lastYear" : "prev";
+  });
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -245,35 +86,8 @@ export function useFinancialReports() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState(new Date());
-
-  const [financials, setFinancials] = useState<FinancialsState>(toFinancials(EMPTY_SUMMARY));
-  const [monthly, setMonthly] = useState<MonthlyBucket[]>([]);
-  const [monthlyLoading, setMonthlyLoading] = useState(false);
-  const [monthlyLoaded, setMonthlyLoaded] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
-
-  const [monthlyTarget, setMonthlyTarget] = useState(500000);
-  const [editingTarget, setEditingTarget] = useState(false);
-  const [targetDraft, setTargetDraft] = useState("500000");
-  const [savedTargetValue, setSavedTargetValue] = useState("500000");
-  const [savingTarget, setSavingTarget] = useState(false);
-
-  const [selectedDay, setSelectedDay] = useState<TrendPoint | null>(null);
-  const [selectedExpenseCategory, setSelectedExpenseCategory] = useState<ExpenseSlice | null>(null);
-  const [selectedPayment, setSelectedPayment] = useState<{ name: string; value: number } | null>(null);
-
-  // Drill-down rows are fetched only when a panel opens. The headline numbers
-  // never wait for—or depend on—these lists.
-  const [drillRows, setDrillRows] = useState<{ invoices: RawRow[]; expenses: RawRow[] }>({
-    invoices: [],
-    expenses: [],
-  });
-  // Phase 2: the panel must tell loading/error apart from "no rows" —
-  // previously both rendered as an empty result.
-  const [drillLoading, setDrillLoading] = useState(false);
-  const [drillError, setDrillError] = useState<string | null>(null);
-  const [drillReloadKey, setDrillReloadKey] = useState(0);
-  const retryDrill = useCallback(() => setDrillReloadKey((value) => value + 1), []);
+  const [financials, setFinancials] = useState<FinancialsState>(toFinancials(EMPTY_SUMMARY));
 
   const { user, currentUser } = useAuth();
   const activeRole = String((currentUser || user)?.role || "").toLowerCase();
@@ -281,7 +95,27 @@ export function useFinancialReports() {
 
   const hasLoadedRef = useRef(false);
   const fetchRequestIdRef = useRef(0);
-  const monthlyRequestIdRef = useRef(0);
+  // ETags from /financial-summary, keyed by window. The endpoint already
+  // answers 304 to If-None-Match; the hook now actually benefits: an
+  // unchanged window costs headers, not a re-serialised body + re-render.
+  const etagByWindowRef = useRef(new Map<string, string>());
+
+  const target = useFinancialTarget({ dailyTrends: financials.dailyTrends, fromDate, toDate });
+
+  const hasData =
+    financials.revenue > 0 ||
+    financials.expenses > 0 ||
+    financials.invoiceCount > 0 ||
+    financials.expenseCount > 0;
+
+  const drilldown = useFinancialDrilldown({
+    fromDate,
+    toDate,
+    dailyTrends: financials.dailyTrends,
+    categories: financials.expenseCategories,
+    payments: financials.payments,
+  });
+  const forecastHook = useFinancialForecast({ dailyTrends: financials.dailyTrends, hasData });
 
   /* -------------------------- headline numbers -------------------------- */
   const fetchFinancials = useCallback(async () => {
@@ -290,28 +124,36 @@ export function useFinancialReports() {
     else setLoading(true);
     setLoadError(null);
 
+    const windowKey = `${fromDate}|${toDate}|${compareMode}`;
     try {
       const [summaryRes, settingsRes] = await Promise.all([
         api.get("/reports/financial-summary", {
-          params: { from_date: fromDate, to_date: toDate, compare: true },
+          params: {
+            from_date: fromDate,
+            to_date: toDate,
+            compare: compareMode === "prev" ? "true" : compareMode === "lastYear" ? "lastYear" : "false",
+          },
+          headers: etagByWindowRef.current.has(windowKey)
+            ? { "If-None-Match": etagByWindowRef.current.get(windowKey) }
+            : undefined,
         }),
         businessSettingsService.get().catch(() => null),
       ]);
       if (requestId !== fetchRequestIdRef.current) return;
+      const etag = (summaryRes as { headers?: Record<string, string> })?.headers?.etag;
+      if (etag) etagByWindowRef.current.set(windowKey, etag);
       const summary = adaptObject<SummaryPayload>(summaryRes, EMPTY_SUMMARY) || EMPTY_SUMMARY;
       setFinancials(toFinancials(summary));
-
-      const settings = settingsRes as Record<string, unknown> | null;
-      const targetValue = settings?.monthlyRevenueTarget ?? settings?.monthly_revenue_target ?? 500000;
-      const target = safeNum(targetValue);
-      if (target > 0) {
-        const exactTarget = String(targetValue);
-        setMonthlyTarget(target);
-        setTargetDraft(exactTarget);
-        setSavedTargetValue(exactTarget);
-      }
+      target.applySettingsTarget(settingsRes as Record<string, unknown> | null);
       setLastUpdated(new Date());
-    } catch {
+    } catch (err) {
+      // 304 Not Modified: the window's numbers are unchanged — keep what
+      // is on screen instead of flashing the empty error state.
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 304 && requestId === fetchRequestIdRef.current) {
+        setLastUpdated(new Date());
+        return;
+      }
       if (requestId !== fetchRequestIdRef.current) return;
       setFinancials(toFinancials(EMPTY_SUMMARY));
       setLoadError(t("finFeat.toast.loadFailed"));
@@ -323,7 +165,7 @@ export function useFinancialReports() {
       setHasLoaded(true);
       hasLoadedRef.current = true;
     }
-  }, [fromDate, toDate, t]);
+  }, [fromDate, toDate, compareMode, t, target.applySettingsTarget]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -340,352 +182,46 @@ export function useFinancialReports() {
     return () => clearInterval(id);
   }, [autoRefresh, hasLoaded, fetchFinancials]);
 
-  /* -------------------------- lazy drill-down rows ---------------------- */
-  const drillKey = selectedDay
-    ? `day:${selectedDay.date}${selectedDay.rangeEnd ? `:${selectedDay.rangeEnd}` : ""}`
-    : selectedPayment
-      ? `pay:${selectedPayment.name}`
-      : selectedExpenseCategory
-        ? `cat:${selectedExpenseCategory.name}`
-        : "";
-
-  useEffect(() => {
-    if (!drillKey) {
-      setDrillRows({ invoices: [], expenses: [] });
-      setDrillLoading(false);
-      setDrillError(null);
-      return;
-    }
-    let cancelled = false;
-    const load = async () => {
-      setDrillLoading(true);
-      setDrillError(null);
-      try {
-        const end = selectedDay?.isBucket && selectedDay.rangeEnd
-          ? selectedDay.rangeEnd
-          : selectedDay?.date;
-        const range = {
-          from_date: selectedDay?.date || fromDate,
-          to_date: end || toDate,
-        };
-        const invoiceRows: RawRow[] = [];
-        let invoiceSkip = 0;
-        let invoiceTotal = Infinity;
-        do {
-          const response = await api.get("/invoices", {
-            params: {
-              ...range,
-              limit: 1000,
-              skip: invoiceSkip,
-              status: "open",
-              ...(selectedPayment ? { payment_method: selectedPayment.name } : {}),
-            },
-          });
-          const batch = adaptApiResponse<RawRow>(response);
-          invoiceRows.push(...batch.items);
-          invoiceSkip += batch.items.length;
-          invoiceTotal = batch.total;
-          if (batch.items.length === 0) break;
-        } while (invoiceSkip < invoiceTotal);
-
-        const expenseRows: RawRow[] = [];
-        let expenseSkip = 0;
-        let expenseTotal = Infinity;
-        do {
-          const response = await api.get("/expenses", {
-            params: {
-              date_from: range.from_date,
-              date_to: range.to_date,
-              status: "approved",
-              limit: 200,
-              skip: expenseSkip,
-            },
-          });
-          const batch = adaptApiResponse<RawRow>(response);
-          expenseRows.push(...batch.items);
-          expenseSkip += batch.items.length;
-          expenseTotal = batch.total;
-          if (batch.items.length === 0) break;
-        } while (expenseSkip < expenseTotal);
-
-        if (!cancelled) setDrillRows({ invoices: invoiceRows, expenses: expenseRows });
-      } catch (err) {
-        if (!cancelled) {
-          setDrillRows({ invoices: [], expenses: [] });
-          setDrillError(getApiErrorMessage(err, t("finFeat.drill.drillError")));
-        }
-      } finally {
-        if (!cancelled) setDrillLoading(false);
-      }
-    };
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [drillKey, selectedDay, selectedPayment, fromDate, toDate, drillReloadKey, t]);
-
-  /* -------------------------- six-month forecast ------------------------ */
-  const fetchSixMonths = useCallback(async () => {
-    if (monthlyLoading) return;
-    const requestId = ++monthlyRequestIdRef.current;
-    setMonthlyLoading(true);
-    try {
-      const keys = lastNMonthKeys(6);
-      const batches = await Promise.all(
-        keys.map(async (key) => {
-          const [year, month] = key.split("-").map(Number);
-          const last = new Date(year, month, 0);
-          try {
-            const res = await api.get("/reports/financial-summary", {
-              params: {
-                from_date: `${key}-01`,
-                to_date: toISODate(last),
-                compare: false,
-              },
-            });
-            return adaptObject<SummaryPayload>(res, EMPTY_SUMMARY) || EMPTY_SUMMARY;
-          } catch {
-            return null;
-          }
-        }),
-      );
-      if (requestId !== monthlyRequestIdRef.current) return;
-      const buckets: MonthlyBucket[] = keys.map((key, index) => {
-        const summary = batches[index];
-        if (!summary) {
-          return { key, label: monthLabelOf(key, locale), rev: null, exp: null, net: null };
-        }
-        const rev = safeNum(summary.totals.revenue);
-        const exp = safeNum(summary.totals.expenses);
-        return { key, label: monthLabelOf(key, locale), rev, exp, net: rev - exp };
-      });
-      const availableCount = batches.filter(Boolean).length;
-      if (availableCount === 0) {
-        setMonthly([]);
-        setMonthlyLoaded(false);
-        toast.error(t("finFeat.toast.monthsLoadFailed"));
-        return;
-      }
-      setMonthly(buckets);
-      setMonthlyLoaded(true);
-    } catch {
-      if (requestId !== monthlyRequestIdRef.current) return;
-      setMonthly([]);
-      setMonthlyLoaded(false);
-      toast.error(t("finFeat.toast.monthsLoadFailed"));
-    } finally {
-      if (requestId === monthlyRequestIdRef.current) setMonthlyLoading(false);
-    }
-  }, [monthlyLoading, locale, t]);
-
-  /* -------------------------- target ------------------------------------ */
-  const monthStart = useMemo(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-  }, []);
-  const isCurrentMonth = fromDate <= monthStart && toDate >= monthStart;
-
-  // Current-month revenue comes from the server's daily series, not from a
-  // second client-side sum over raw invoices.
-  const currentMonthRevenue = useMemo(() => {
-    if (!isCurrentMonth) return 0;
-    const currentKey = monthKeyOfDate(toISODate(new Date()));
-    return financials.dailyTrends.reduce(
-      (sum, point) => sum + (point.date.startsWith(currentKey) ? safeNum(point.rev) : 0),
-      0,
-    );
-  }, [isCurrentMonth, financials.dailyTrends]);
-
-  const targetProgress = monthlyTarget > 0 ? Math.min(100, (currentMonthRevenue / monthlyTarget) * 100) : 0;
-
-  const handleSaveTarget = async () => {
-    const value = Number(targetDraft);
-    if (!Number.isFinite(value) || value <= 0) {
-      toast.error(t("finFeat.toast.targetInvalid"));
-      return;
-    }
-    setSavingTarget(true);
-    try {
-      const updated = await businessSettingsService.updateFinancial({ monthlyRevenueTarget: value });
-      const updatedTarget =
-        (updated as Record<string, unknown>)?.monthlyRevenueTarget ??
-          (updated as Record<string, unknown>)?.monthly_revenue_target ??
-          targetDraft;
-      const next = safeNum(updatedTarget);
-      const exactTarget = String(next > 0 ? updatedTarget : targetDraft);
-      setMonthlyTarget(next > 0 ? next : value);
-      setTargetDraft(exactTarget);
-      setSavedTargetValue(exactTarget);
-      setEditingTarget(false);
-      toast.success(t("finFeat.toast.targetSaved"));
-    } catch {
-      toast.error(t("finFeat.toast.targetSaveFailed"));
-    } finally {
-      setSavingTarget(false);
-    }
-  };
-
-  const handleCancelTarget = () => {
-    setTargetDraft(savedTargetValue);
-    setEditingTarget(false);
-  };
-
   /* -------------------------- exports ----------------------------------- */
-  const handleExport = async (endpoint: string, baseName: string, type: "pdf" | "excel") => {
+  /** All five reports as ONE zip (server bundle) — replaces the old
+      sequential five-download loop that popup blockers swallowed. */
+  const handleExportBundle = useCallback(async () => {
+    const endpoint = "/exports/reports/bundle/zip";
     if (exporting) return;
     setExporting(endpoint);
     try {
-      const filename = `${baseName}_${fromDate}_${toDate}`;
-      const params = { start_date: fromDate, end_date: toDate };
-      if (type === "excel") await exportService.downloadExcel(endpoint, filename, params);
-      else await exportService.downloadPdf(endpoint, filename, params);
+      await exportService.downloadZip(endpoint, `financial_bundle_${fromDate}_${toDate}`, {
+        start_date: fromDate,
+        end_date: toDate,
+      });
     } finally {
       setExporting(null);
     }
-  };
+  }, [exporting, fromDate, toDate]);
 
-  const closeDrill = () => {
-    setSelectedDay(null);
-    setSelectedExpenseCategory(null);
-    setSelectedPayment(null);
-  };
-
-  const handleInspectAnomalyDay = (date: string) => {
-    const trend = financials.dailyTrends.find((d) => d.date === date);
-    if (trend) {
-      setSelectedExpenseCategory(null);
-      setSelectedPayment(null);
-      setSelectedDay(trend);
-    }
-  };
-
-  const dayInvoices = useMemo(() => {
-    if (!selectedDay) return [];
-    const end = selectedDay.isBucket && selectedDay.rangeEnd ? selectedDay.rangeEnd : selectedDay.date;
-    return drillRows.invoices.filter((inv) => {
-      const d = dayKeyOf(inv.created_at);
-      return d >= selectedDay.date && d <= end;
-    });
-  }, [selectedDay, drillRows.invoices]);
-
-  const dayExpenses = useMemo(() => {
-    if (!selectedDay) return [];
-    const end = selectedDay.isBucket && selectedDay.rangeEnd ? selectedDay.rangeEnd : selectedDay.date;
-    return drillRows.expenses.filter((e) => {
-      const d = dayKeyOf(e.expense_date ?? e.created_at);
-      return d >= selectedDay.date && d <= end;
-    });
-  }, [selectedDay, drillRows.expenses]);
-
-  const paymentInvoices = useMemo(() => {
-    if (!selectedPayment) return [];
-    return drillRows.invoices.filter(
-      (inv) => String(inv.payment_method || "cash") === selectedPayment.name,
-    );
-  }, [selectedPayment, drillRows.invoices]);
-
-  const categoryMovements = useMemo(() => {
-    if (!selectedExpenseCategory) return [];
-    return drillRows.expenses
-      .filter((e) => expenseCatLabelFor(String(e.category ?? "عام"), t) === selectedExpenseCategory.name)
-      .sort((a, b) => String(b.expense_date ?? b.created_at ?? "").localeCompare(String(a.expense_date ?? a.created_at ?? "")));
-  }, [selectedExpenseCategory, drillRows.expenses, t]);
-
-  const handleExportDay = () => {
-    if (!selectedDay) return;
-    const rangeSuffix =
-      selectedDay.isBucket && selectedDay.rangeEnd
-        ? `${selectedDay.date}_to_${selectedDay.rangeEnd}`
-        : selectedDay.date;
-    const rows: Array<Array<string | number>> = [];
-    dayInvoices.forEach((inv) => {
-      rows.push([
-        selectedDay.date,
-        t("finFeat.row.invoice"),
-        String(inv.id ?? ""),
-        String(inv.client_name || inv.client_name_ar || ""),
-        paymentLabel(String(inv.payment_method ?? ""), t),
-        safeNum(inv.total_amount),
-      ]);
-    });
-    dayExpenses.forEach((e) => {
-      rows.push([
-        selectedDay.date,
-        t("finFeat.row.expense"),
-        String(e.id ?? ""),
-        String(e.title || e.description || ""),
-        expenseCatLabelFor(String(e.category ?? "عام"), t),
-        -Math.abs(safeNum(e.amount)),
-      ]);
-    });
-    if (!rows.length) {
-      toast.error(t("finFeat.toast.dayExportEmpty"));
-      return;
-    }
-    downloadCsvFile(
-      `day_detail_${rangeSuffix}`,
-      [t("finFeat.cvs.date"), t("finFeat.cvs.type"), t("finFeat.cvs.id"), t("finFeat.cvs.label"), t("finFeat.cvs.categoryName"), t("finFeat.cvs.amount")],
-      rows,
-    );
-    toast.success(t("finFeat.toast.dayExported"));
-  };
-
-  const handleExportCategory = () => {
-    if (!selectedExpenseCategory || !categoryMovements.length) {
-      toast.error(t("finFeat.toast.catExportEmpty"));
-      return;
-    }
-    const rows = categoryMovements.map((e) => [
-      dayKeyOf(e.expense_date ?? e.created_at),
-      String(e.title || e.description || ""),
-      expenseCatLabelFor(String(e.category ?? "عام"), t),
-      safeNum(e.amount),
-    ]);
-    downloadCsvFile(
-      `category_${selectedExpenseCategory.name}`,
-      [t("finFeat.cvs.date"), t("finFeat.cvs.label"), t("finFeat.cvs.category"), t("finFeat.cvs.amount")],
-      rows,
-    );
-    toast.success(t("finFeat.toast.catExported"));
-  };
-
-  const handleExportPayment = () => {
-    if (!selectedPayment || !paymentInvoices.length) {
-      toast.error(t("finFeat.toast.payExportEmpty"));
-      return;
-    }
-    const rows = paymentInvoices.map((inv) => [
-      dayKeyOf(inv.created_at),
-      String(inv.id ?? ""),
-      String(inv.client_name || inv.client_name_ar || ""),
-      paymentLabel(String(inv.payment_method ?? ""), t),
-      safeNum(inv.total_amount),
-    ]);
-    downloadCsvFile(
-      `payment_${selectedPayment.name}_${fromDate}_${toDate}`,
-      [t("finFeat.cvs.date"), t("finFeat.cvs.invoiceNo"), t("finFeat.cvs.customer"), t("finFeat.cvs.method"), t("finFeat.cvs.amount")],
-      rows,
-    );
-    toast.success(t("finFeat.toast.payExported"));
-  };
+  const handleExport = useCallback(
+    async (endpoint: string, baseName: string, type: "pdf" | "excel") => {
+      if (exporting) return;
+      setExporting(endpoint);
+      try {
+        const filename = `${baseName}_${fromDate}_${toDate}`;
+        const params = { start_date: fromDate, end_date: toDate };
+        if (type === "excel") await exportService.downloadExcel(endpoint, filename, params);
+        else await exportService.downloadPdf(endpoint, filename, params);
+      } finally {
+        setExporting(null);
+      }
+    },
+    [exporting, fromDate, toDate],
+  );
 
   /* -------------------------- derived UI values ------------------------- */
-  const applyPreset = (id: PresetId) => {
+  const applyPreset = useCallback((id: PresetId) => {
     const range = presetRange(id);
     setPreset(id);
     setFromDate(range.from);
     setToDate(range.to);
-  };
-
-  const hasData =
-    financials.revenue > 0 ||
-    financials.expenses > 0 ||
-    financials.invoiceCount > 0 ||
-    financials.expenseCount > 0;
-
-  // NOTE: no handleExportAll here — the page owns the one
-  // implementation (it also checks hasData); a second copy in the
-  // hook was dead weight that could drift from the page's.
+  }, []);
 
   const paymentsWithPct = useMemo(() => {
     const total = financials.payments.reduce((sum, p) => sum + p.value, 0) || 1;
@@ -699,11 +235,14 @@ export function useFinancialReports() {
 
   const topPayment = paymentsWithPct[0];
   const topExpense = financials.expenseCategories[0];
-  const topDays = useMemo(
-    () => [...financials.dailyTrends].sort((a, b) => b.net - a.net).slice(0, 5),
-    [financials.dailyTrends],
-  );
+  // Zero-revenue days excluded: a closed day must never rank as a "top day".
+  const topDays = useMemo(() => selectTopDays(financials.dailyTrends), [financials.dailyTrends]);
   const maxDayNet = topDays[0]?.net || 1;
+
+  // Anomaly verdict needs enough evidence; below the floor the panel shows
+  // an explicit insufficient-sample state rather than a green all-clear.
+  const sample = useMemo(() => anomalySample(financials.dailyTrends), [financials.dailyTrends]);
+  const anomalyReady = sample.sufficient;
 
   const anomalies = useMemo(
     () =>
@@ -723,30 +262,6 @@ export function useFinancialReports() {
     [hasData, financials.dailyTrends, t],
   );
   const anomalyDates = useMemo(() => new Set(anomalies.map((a) => a.date)), [anomalies]);
-
-  const forecast = useMemo(() => {
-    const trends = financials.dailyTrends;
-    if (!hasData || !trends.length) return null;
-    const window = trends.slice(-14);
-    const n = window.length || 1;
-    const avgRev = window.reduce((sum, point) => sum + point.rev, 0) / n;
-    const avgExp = window.reduce((sum, point) => sum + point.exp, 0) / n;
-    const cumulative: Array<{ name: string; net: number }> = [];
-    let acc = 0;
-    for (let i = 1; i <= 30; i += 1) {
-      acc += avgRev - avgExp;
-      if (i % 3 === 0 || i === 30) cumulative.push({ name: t("finFeat.cumulativeDay", { n: i }), net: Math.round(acc) });
-    }
-    return {
-      avgRev,
-      avgExp,
-      projRev: avgRev * 30,
-      projExp: avgExp * 30,
-      projNet: (avgRev - avgExp) * 30,
-      basisDays: n,
-      cumulative,
-    };
-  }, [hasData, financials.dailyTrends, t]);
 
   const aiInsights = useMemo(() => {
     // Phase 0: these alerts used to merge in lib/aiService — hardcoded
@@ -820,6 +335,8 @@ export function useFinancialReports() {
     setToDate,
     preset,
     setPreset,
+    compareMode,
+    setCompareMode,
     loading,
     refreshing,
     hasLoaded,
@@ -827,17 +344,18 @@ export function useFinancialReports() {
     exporting,
     lastUpdated,
     financials,
-    monthly,
-    monthlyLoading,
-    monthlyLoaded,
+    monthly: forecastHook.monthly,
+    monthlyLoading: forecastHook.monthlyLoading,
+    monthlyLoaded: forecastHook.monthlyLoaded,
+    projection30: forecastHook.projection30,
     autoRefresh,
     setAutoRefresh,
-    monthlyTarget,
-    editingTarget,
-    setEditingTarget,
-    targetDraft,
-    setTargetDraft,
-    savingTarget,
+    monthlyTarget: target.monthlyTarget,
+    editingTarget: target.editingTarget,
+    setEditingTarget: target.setEditingTarget,
+    targetDraft: target.targetDraft,
+    setTargetDraft: target.setTargetDraft,
+    savingTarget: target.savingTarget,
     canEditTarget,
     hasData,
     paymentsWithPct,
@@ -845,43 +363,49 @@ export function useFinancialReports() {
     topExpense,
     topDays,
     maxDayNet,
-    monthStart,
-    isCurrentMonth,
-    currentMonthRevenue,
-    targetProgress,
-    selectedDay,
-    setSelectedDay,
-    selectedExpenseCategory,
-    setSelectedExpenseCategory,
-    selectedPayment,
-    setSelectedPayment,
-    dayInvoices,
-    dayExpenses,
+    monthStart: target.monthStart,
+    isCurrentMonth: target.isCurrentMonth,
+    currentMonthRevenue: target.currentMonthRevenue,
+    targetProgress: target.targetProgress,
+    selectedDay: drilldown.selectedDay,
+    setSelectedDay: drilldown.setSelectedDay,
+    selectedExpenseCategory: drilldown.selectedExpenseCategory,
+    setSelectedExpenseCategory: drilldown.setSelectedExpenseCategory,
+    selectedPayment: drilldown.selectedPayment,
+    setSelectedPayment: drilldown.setSelectedPayment,
+    dayInvoices: drilldown.dayInvoices,
+    dayExpenses: drilldown.dayExpenses,
+    dayInvoicesTotal: drilldown.dayInvoicesTotal,
+    dayExpensesTotal: drilldown.dayExpensesTotal,
+    paymentTotal: drilldown.paymentTotal,
+    categoryTotal: drilldown.categoryTotal,
     anomalies,
     anomalyDates,
-    paymentInvoices,
-    categoryMovements,
-    drillLoading,
-    drillError,
-    retryDrill,
-    forecast,
+    anomalyReady,
+    anomalySample: sample,
+    paymentInvoices: drilldown.paymentInvoices,
+    categoryMovements: drilldown.categoryMovements,
+    drillLoading: drilldown.drillLoading,
+    drillLoadingMore: drilldown.drillLoadingMore,
+    hasMoreDrill: drilldown.hasMoreDrill,
+    loadMoreDrill: drilldown.loadMoreDrill,
+    drillError: drilldown.drillError,
+    retryDrill: drilldown.retryDrill,
+    forecast: forecastHook.forecast,
     aiInsights,
     fetchFinancials,
-    fetchSixMonths,
+    fetchSixMonths: forecastHook.fetchSixMonths,
     applyPreset,
-    handleSaveTarget,
-    handleCancelTarget,
+    handleSaveTarget: target.handleSaveTarget,
+    handleCancelTarget: target.handleCancelTarget,
     handleExport,
-    handleExportDay,
-    handleExportCategory,
-    handleExportPayment,
-    closeDrill,
-    handleInspectAnomalyDay,
+    handleExportBundle,
+    handleExportDay: drilldown.handleExportDay,
+    handleExportCategory: drilldown.handleExportCategory,
+    handleExportPayment: drilldown.handleExportPayment,
+    closeDrill: drilldown.closeDrill,
+    handleInspectAnomalyDay: drilldown.handleInspectAnomalyDay,
   };
-}
-
-function monthKeyOfDate(iso: string): string {
-  return iso.slice(0, 7);
 }
 
 export default useFinancialReports;

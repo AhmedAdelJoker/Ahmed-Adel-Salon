@@ -33,9 +33,12 @@ import {
   MonthlyTargetProgress,
   OverviewTrend,
   REPORT_EXPORTS,
+  SavedViewsBar,
   printFinancialReport,
   useFinancialReports,
 } from "@/features/financial-reports";
+import { useFinancialSavedViews } from "@/features/financial-reports/hooks/useFinancialSavedViews";
+import type { FinancialSavedView } from "@/features/financial-reports/api/savedViews";
 import { FinancialHero } from "@/features/reports";
 
 import { cn, formatCurrency } from "@/lib/core/utils";
@@ -51,6 +54,9 @@ export default function FinancialReports() {
     toDate,
     setToDate,
     preset,
+    setPreset,
+    compareMode,
+    setCompareMode,
     loading,
     refreshing,
     hasLoaded,
@@ -87,11 +93,20 @@ export default function FinancialReports() {
     setSelectedPayment,
     dayInvoices,
     dayExpenses,
+    dayInvoicesTotal,
+    dayExpensesTotal,
+    paymentTotal,
+    categoryTotal,
     anomalies,
     anomalyDates,
+    anomalyReady,
+    anomalySample,
     paymentInvoices,
     categoryMovements,
     drillLoading,
+    drillLoadingMore,
+    hasMoreDrill,
+    loadMoreDrill,
     drillError,
     retryDrill,
     forecast,
@@ -102,6 +117,7 @@ export default function FinancialReports() {
     handleSaveTarget,
     handleCancelTarget,
     handleExport,
+    handleExportBundle,
     handleExportDay,
     handleExportCategory,
     handleExportPayment,
@@ -116,8 +132,8 @@ export default function FinancialReports() {
       : "overview";
   });
 
-  // Single writer for the report URL: tab + period together, so the
-  // two never overwrite each other within the same commit.
+  // Single writer for the report URL: tab + period + drill-down together,
+  // so they never overwrite each other within the same commit.
   useEffect(() => {
     setSearchParams(
       (previous) => {
@@ -126,12 +142,54 @@ export default function FinancialReports() {
         next.set("from", fromDate);
         next.set("to", toDate);
         next.set("preset", preset);
+        if (compareMode === "prev") next.delete("compare");
+        else next.set("compare", compareMode);
+        if (selectedDay) {
+          next.set(
+            "drill",
+            selectedDay.rangeEnd && selectedDay.isBucket
+              ? `day:${selectedDay.date}_${selectedDay.rangeEnd}`
+              : `day:${selectedDay.date}`,
+          );
+        } else if (selectedPayment) {
+          next.set("drill", `pay:${selectedPayment.name}`);
+        } else if (selectedExpenseCategory) {
+          next.set("drill", `cat:${selectedExpenseCategory.rawName ?? selectedExpenseCategory.name}`);
+        } else {
+          next.delete("drill");
+        }
         return next;
       },
       { replace: true },
     );
-  }, [activeTab, fromDate, toDate, preset, setSearchParams]);
+  }, [activeTab, fromDate, toDate, preset, compareMode, selectedDay, selectedPayment, selectedExpenseCategory, setSearchParams]);
   const [showPrev, setShowPrev] = useState(false);
+
+  const savedViews = useFinancialSavedViews();
+
+  const handleSaveCurrentView = useCallback(
+    (name: string) => {
+      savedViews.saveView(name, { tab: activeTab, from: fromDate, to: toDate, preset, compare: compareMode });
+    },
+    [savedViews, activeTab, fromDate, toDate, preset, compareMode],
+  );
+
+  const handleApplySavedView = useCallback(
+    (view: FinancialSavedView) => {
+      if (["overview", "cashflow", "expenses", "forecast", "reports"].includes(view.tab)) {
+        setActiveTab(view.tab);
+      }
+      if (view.from && view.to) {
+        setFromDate(view.from);
+        setToDate(view.to);
+      }
+      if (["today", "week", "month", "lastMonth", "ytd", "quarter"].includes(view.preset)) {
+        setPreset(view.preset as typeof preset);
+      }
+      setCompareMode(view.compare === "none" ? "none" : view.compare === "lastYear" ? "lastYear" : "prev");
+    },
+    [setFromDate, setToDate, setPreset, setCompareMode],
+  );
 
   const drillOpen = Boolean(selectedDay || selectedExpenseCategory || selectedPayment);
 
@@ -153,12 +211,16 @@ export default function FinancialReports() {
     });
   };
 
+  // One deliberate download: the server bundle zips all five reports in
+  // a single file (replacing the old five sequential downloads that
+  // popup blockers routinely ate).
   const handleExportAll = useCallback(async () => {
-    if (!hasData) return;
-    for (const item of REPORT_EXPORTS) {
-      await handleExport(item.endpoint, item.file, item.type);
+    if (!hasData) {
+      setActiveTab("reports");
+      return;
     }
-  }, [hasData, handleExport]);
+    await handleExportBundle();
+  }, [hasData, handleExportBundle]);
 
   const handleInspectAnomalyDay = (date: string) => {
     const trend = financials.dailyTrends.find((d) => d.date === date);
@@ -169,23 +231,26 @@ export default function FinancialReports() {
     }
   };
 
-  /* ── Loading ──────────────────────────────────────────────── */
+  /* ── Loading ────────────────────────────────────────────────
+     Skeleton mirrors the loaded layout (filters → saved views → KPI
+     cards → secondary strip → tabs → chart) so content landing does
+     not shift the page. */
   if (loading && !hasLoaded) {
     return (
-      <div className="erp-page-container pb-16">
-        <div className="flex flex-col items-center gap-4 py-16 text-center">
-          <span className="h-9 w-9 animate-pulse rounded-xl bg-accent/15" aria-hidden />
-          <p className="text-label-sm font-medium text-content-secondary" role="status" aria-live="polite">{t("finRep.loading")}</p>
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" data-stats-grid="true">
+      <div className="erp-page-container pb-16" style={{ gap: "0.75rem" }}>
+        <p className="sr-only text-label-sm font-medium text-content-secondary" role="status" aria-live="polite">{t("finRep.loading")}</p>
+        <div aria-hidden className="h-16 animate-pulse rounded-2xl border border-line bg-sunken/40" />
+        <div aria-hidden className="h-11 w-56 animate-pulse rounded-xl bg-sunken/40" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" data-stats-grid="true">
           <SkeletonCard variant="stats" />
           <SkeletonCard variant="stats" />
           <SkeletonCard variant="stats" />
           <SkeletonCard variant="stats" />
         </div>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <SkeletonCard variant="chart" className="lg:col-span-2" height={320} />
-          <SkeletonCard variant="chart" height={320} />
+        <div aria-hidden className="h-16 animate-pulse rounded-2xl border border-line bg-sunken/40" />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+          <SkeletonCard variant="chart" className="lg:col-span-2" height={340} />
+          <SkeletonCard variant="chart" height={340} />
         </div>
       </div>
     );
@@ -203,54 +268,78 @@ export default function FinancialReports() {
     );
   }
 
-  /* ── Content ──────────────────────────────────────────────── */
+  /* ── Content ────────────────────────────────────────────────
+     Order is the argument: controls first (the numbers below answer to
+     them), then four decisions-grade KPIs, a compact secondary strip,
+     and only then the tabs. The sticky element is the tab bar alone —
+     the old sticky stack (filters + tabs) ate 376px of a phone screen. */
   return (
-    <div className="erp-page-container pb-16">
-      {/* Toolbar band — period context + primary actions (not a duplicate title) */}
+    <div className="erp-page-container pb-16" style={{ gap: "0.75rem" }}>
+      <FilterBar
+        fromDate={fromDate}
+        toDate={toDate}
+        preset={preset}
+        autoRefresh={autoRefresh}
+        compareMode={compareMode}
+        setFromDate={setFromDate}
+        setToDate={setToDate}
+        setAutoRefresh={setAutoRefresh}
+        setCompareMode={setCompareMode}
+        applyPreset={applyPreset}
+      />
+
+      <SavedViewsBar
+        views={savedViews.views}
+        loading={savedViews.viewsLoading}
+        saving={savedViews.saving}
+        onApply={handleApplySavedView}
+        onSave={handleSaveCurrentView}
+        onDelete={savedViews.removeView}
+      />
+
       <FinancialHero
         revenue={financials.revenue}
-        net={financials.netProfit}
+        netRevenue={financials.netRevenue}
+        taxAmount={financials.taxAmount}
+        net={financials.operatingNet}
         expenses={financials.expenses}
+        pendingExpenses={financials.pendingExpenses}
+        pendingExpenseCount={financials.pendingExpenseCount}
         marginPct={financials.margin}
         growthRevenue={financials.growth.revenue}
-        growthNet={financials.growth.net}
+        growthNetRevenue={financials.growth.netRevenue ?? null}
+        growthNet={financials.growth.operatingNet ?? null}
         growthExpenses={financials.growth.expenses}
         growthMargin={financials.growth.marginDelta}
         isFetching={refreshing}
         onRefresh={() => fetchFinancials()}
         onPrint={handlePrint}
         onExportAll={handleExportAll}
-        onTarget={() => { setActiveTab("overview"); setEditingTarget(true); }}
         rangeLabel={`${fromDate} — ${toDate}`}
         compareLabel={financials.prevRange ? `${financials.prevRange.from} — ${financials.prevRange.to}` : undefined}
       />
 
-      {/* KPI band */}
+      {/* Secondary strip — context metrics, deliberately quieter than the KPIs */}
       <KpiRow financials={financials} />
 
-      {/* Main tabs — full width. Sticky stack keeps period filters + tabs reachable. */}
+      {/* One-sentence verdict + definitions: trust is a feature, not a footnote */}
+      {hasData && aiInsights.insights[0] && (
+        <p className="rounded-2xl border border-line bg-accent-soft/50 px-4 py-3 text-sm font-medium leading-relaxed text-content" role="status">
+          <span className="font-bold">{t("finRep.insightLabel")}: </span>
+          {aiInsights.insights[0]}
+        </p>
+      )}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <div className="sticky top-0 z-20 space-y-3 rounded-2xl bg-canvas/90 pb-3 pt-1 backdrop-blur-xl print:hidden">
-          {/* Sticky period filters */}
-          <FilterBar
-            fromDate={fromDate}
-            toDate={toDate}
-            preset={preset}
-            lastUpdated={lastUpdated}
-            prevRange={financials.prevRange}
-            autoRefresh={autoRefresh}
-            setFromDate={setFromDate}
-            setToDate={setToDate}
-            setAutoRefresh={setAutoRefresh}
-            applyPreset={applyPreset}
-          />
-
-          <TabsList aria-label={t("finRep.tabs.label")} className="flex h-auto w-full flex-wrap justify-start gap-1.5 rounded-2xl border border-line bg-raised p-1.5 shadow-soft">
-            <TabsTrigger value="overview" className="min-h-11 gap-1.5 text-xs font-semibold"><LayoutGrid size={14} /> {t("finRep.tabs.overview")}</TabsTrigger>
-            <TabsTrigger value="cashflow" className="min-h-11 gap-1.5 text-xs font-semibold"><Activity size={14} /> {t("finRep.tabs.cashflow")}</TabsTrigger>
-            <TabsTrigger value="expenses" className="min-h-11 gap-1.5 text-xs font-semibold"><Wallet size={14} /> {t("finRep.tabs.expenses")}</TabsTrigger>
-            <TabsTrigger value="forecast" className="min-h-11 gap-1.5 text-xs font-semibold"><Zap size={14} /> {t("finRep.tabs.forecast")}</TabsTrigger>
-            <TabsTrigger value="reports" className="min-h-11 gap-1.5 text-xs font-semibold"><BellRing size={14} /> {t("finRep.tabs.reports")}</TabsTrigger>
+        <div className="sticky top-0 z-20 rounded-2xl bg-canvas/90 pb-2 pt-1 backdrop-blur-xl print:hidden">
+          <TabsList
+            aria-label={t("finRep.tabs.label")}
+            className="flex h-auto w-full flex-nowrap justify-start gap-1.5 overflow-x-auto rounded-2xl border border-line bg-raised p-1.5 shadow-soft [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            <TabsTrigger value="overview" className="min-h-10 shrink-0 gap-1.5 text-xs font-semibold"><LayoutGrid size={14} /> {t("finRep.tabs.overview")}</TabsTrigger>
+            <TabsTrigger value="cashflow" className="min-h-10 shrink-0 gap-1.5 text-xs font-semibold"><Activity size={14} /> {t("finRep.tabs.cashflow")}</TabsTrigger>
+            <TabsTrigger value="expenses" className="min-h-10 shrink-0 gap-1.5 text-xs font-semibold"><Wallet size={14} /> {t("finRep.tabs.expenses")}</TabsTrigger>
+            <TabsTrigger value="forecast" className="min-h-10 shrink-0 gap-1.5 text-xs font-semibold"><Zap size={14} /> {t("finRep.tabs.forecast")}</TabsTrigger>
+            <TabsTrigger value="reports" className="min-h-10 shrink-0 gap-1.5 text-xs font-semibold"><BellRing size={14} /> {t("finRep.tabs.reports")}</TabsTrigger>
           </TabsList>
         </div>
 
@@ -275,7 +364,12 @@ export default function FinancialReports() {
                 onCancelEditTarget={handleCancelTarget}
                 onSaveTarget={handleSaveTarget}
               />
-              <AnomalyAlerts anomalies={anomalies} onInspectDay={handleInspectAnomalyDay} />
+              <AnomalyAlerts
+                anomalies={anomalies}
+                onInspectDay={handleInspectAnomalyDay}
+                sampleSufficient={anomalyReady}
+                sampleLabel={`(${anomalySample.activeDays}/${anomalySample.points})`}
+              />
             </div>
           </div>
 
@@ -426,6 +520,22 @@ export default function FinancialReports() {
               <p className="mb-4 rounded-xl border border-dashed border-line bg-sunken/60 px-3 py-2 text-label-sm font-medium text-content-secondary">{t("finRep.exports.emptyNote")}</p>
             )}
 
+            <div className="mb-5 flex flex-col items-start justify-between gap-3 rounded-2xl border border-accent/25 bg-accent-soft/40 p-4 sm:flex-row sm:items-center">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-content">{t("finRep.exports.bundleTitle")}</p>
+                <p className="mt-1 text-xs font-medium leading-relaxed text-content-secondary">{t("finRep.exports.bundleDesc")}</p>
+              </div>
+              <Button
+                onClick={() => void handleExportBundle()}
+                loading={exporting === "/exports/reports/bundle/zip"}
+                disabled={exporting !== null || !hasData}
+                title={!hasData ? t("finRep.exports.noDataTitle") : t("finRep.exports.bundleCta")}
+                className="min-h-11 shrink-0 gap-2 rounded-xl px-4 text-xs font-bold"
+              >
+                <Download size={16} /> {t("finRep.exports.bundleCta")}
+              </Button>
+            </div>
+
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {REPORT_EXPORTS.map((item) => (
                 <div key={item.endpoint} className="group flex flex-col gap-4 rounded-2xl border border-line bg-raised p-5 shadow-soft transition-all duration-base hover:shadow-elev2">
@@ -479,9 +589,43 @@ export default function FinancialReports() {
             drillLoading={drillLoading}
             drillError={drillError}
             onRetryDrill={retryDrill}
+            dayInvoicesTotal={dayInvoicesTotal}
+            dayExpensesTotal={dayExpensesTotal}
+            categoryTotal={categoryTotal}
+            paymentTotal={paymentTotal}
+            hasMore={hasMoreDrill}
+            loadingMore={drillLoadingMore}
+            onLoadMore={loadMoreDrill}
           />
         </DialogContent>
       </Dialog>
+
+      {/* Definitions live below the fold: trust sits next to the numbers
+          without pushing the trend chart out of the first screen. */}
+      <details className="group rounded-2xl border border-line bg-raised px-4 py-3 shadow-soft print:hidden">
+        <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-label-sm font-bold text-content-secondary [&::-webkit-details-marker]:hidden">
+          <Info size={15} className="text-accent" aria-hidden />
+          {t("finRep.defs.title")}
+        </summary>
+        <dl className="mt-3 grid gap-3 text-label-sm leading-relaxed text-content-secondary md:grid-cols-2">
+          <div>
+            <dt className="font-bold text-content">{t("finFeat.kpi.netRevenue")}</dt>
+            <dd className="mt-1">{t("finRep.defs.netRevenue")}</dd>
+          </div>
+          <div>
+            <dt className="font-bold text-content">{t("finFeat.cashflow.collected")}</dt>
+            <dd className="mt-1">{t("finRep.defs.collected")}</dd>
+          </div>
+          <div>
+            <dt className="font-bold text-content">{t("finFeat.kpi.expenses")}</dt>
+            <dd className="mt-1">{t("finRep.defs.expenses")}</dd>
+          </div>
+          <div>
+            <dt className="font-bold text-content">{t("finFeat.kpi.margin")}</dt>
+            <dd className="mt-1">{t("finRep.defs.margin")}</dd>
+          </div>
+        </dl>
+      </details>
 
       {/* Status footer — announced, not color-only */}
       <div className="flex flex-col items-center justify-center gap-2 border-t border-line pt-5 pb-1 text-center" role="status" aria-live="polite">

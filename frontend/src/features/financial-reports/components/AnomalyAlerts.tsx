@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CheckCircle2, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
@@ -7,10 +7,30 @@ import type { DayAnomaly } from "@/lib/money/financialAnalytics";
 export interface AnomalyAlertsProps {
   anomalies: DayAnomaly[];
   onInspectDay: (date: string) => void;
+  /** False when the window has too few trading days to judge (see anomalySample). */
+  sampleSufficient?: boolean;
+  sampleLabel?: string;
 }
 
-export function AnomalyAlerts({ anomalies, onInspectDay }: AnomalyAlertsProps) {
+export function AnomalyAlerts({ anomalies, onInspectDay, sampleSufficient = true, sampleLabel }: AnomalyAlertsProps) {
   const { t } = useTranslation("owner");
+
+  if (anomalies.length === 0 && !sampleSufficient) {
+    return (
+      <section className="flex items-start gap-3 rounded-2xl border border-line bg-sunken/50 p-4 shadow-soft sm:p-5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sunken text-content-secondary" aria-hidden>
+          <Info size={18} />
+        </span>
+        <div>
+          <h2 className="text-sm font-bold text-content">{t("finFeat.anomaly.insufficientTitle")}</h2>
+          <p className="mt-1 text-label-sm font-medium leading-relaxed text-content-secondary">
+            {t("finFeat.anomaly.insufficientHint")}
+            {sampleLabel ? ` ${sampleLabel}` : ""}
+          </p>
+        </div>
+      </section>
+    );
+  }
 
   if (anomalies.length === 0) {
     return (

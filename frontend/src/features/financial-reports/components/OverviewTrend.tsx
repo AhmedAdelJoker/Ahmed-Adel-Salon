@@ -15,7 +15,8 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { ChartCard } from "@/components/shared/DisplayComponents";
-import { FinanceTooltip, compactTick } from "@/features/financial-reports";
+import { FinanceTooltip, GranularitySwitch, TrendDataTable, compactTick } from "@/features/financial-reports";
+import { useTrendGranularity } from "@/features/financial-reports/hooks/useTrendGranularity";
 import type { TrendPoint } from "@/types/reports";
 
 /**
@@ -36,17 +37,18 @@ export interface OverviewTrendProps {
 export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
   const { t } = useTranslation("owner");
   const [showPrev, setShowPrev] = useState(true);
+  const { granularity, setGranularity, bucketed, bucketedPrevious } = useTrendGranularity(trends, previousTrends);
 
   const chartData = useMemo(
-    () => trends.map((point, index) => ({
+    () => bucketed.map((point, index) => ({
       ...point,
-      previousRevenue: previousTrends[index]?.rev,
-      previousExpenses: previousTrends[index]?.exp,
+      previousRevenue: bucketedPrevious[index]?.rev,
+      previousExpenses: bucketedPrevious[index]?.exp,
     })),
-    [trends, previousTrends],
+    [bucketed, bucketedPrevious],
   );
-  const hasData = trends.some((point) => point.rev > 0 || point.exp > 0);
-  const hasPrevious = previousTrends.length === trends.length && previousTrends.length > 0;
+  const hasData = bucketed.some((point) => point.rev > 0 || point.exp > 0);
+  const hasPrevious = bucketedPrevious.length === bucketed.length && bucketed.length > 0;
 
   return (
     <ChartCard
@@ -82,17 +84,20 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
         </div>
       }
       actions={
-        hasPrevious ? (
-          <label className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-sunken/60 px-2.5 py-1.5 text-label-sm font-bold text-content-secondary">
-            <History size={12} aria-hidden="true" />
-            <Switch
-              checked={showPrev}
-              onCheckedChange={setShowPrev}
-              aria-label={t("finRep.trend.prevToggle")}
-            />
-            {t("finRep.trend.prevToggle")}
-          </label>
-        ) : undefined
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <GranularitySwitch value={granularity} onChange={setGranularity} />
+          {hasPrevious ? (
+            <label className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-sunken/60 px-2.5 py-1.5 text-label-sm font-bold text-content-secondary">
+              <History size={12} aria-hidden="true" />
+              <Switch
+                checked={showPrev}
+                onCheckedChange={setShowPrev}
+                aria-label={t("finRep.trend.prevToggle")}
+              />
+              {t("finRep.trend.prevToggle")}
+            </label>
+          ) : null}
+        </div>
       }
     >
       {!hasData ? null : (
@@ -176,6 +181,7 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
           </ResponsiveContainer>
         </div>
       )}
+      {hasData && <TrendDataTable points={bucketed} />}
     </ChartCard>
   );
 }

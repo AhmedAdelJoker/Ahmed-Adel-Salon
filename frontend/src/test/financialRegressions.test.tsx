@@ -19,6 +19,7 @@ import {
 import type { DailySummaryData } from "@/features/daily-summary/types";
 import { useExpenseReceipt } from "@/features/expenses/hooks/useExpenseReceipt";
 import { useFinancialReports } from "@/features/financial-reports/hooks/useFinancialReports";
+import { useFinancialDrilldown } from "@/features/financial-reports/hooks/useFinancialDrilldown";
 import api from "@/services/api";
 import { businessSettingsService } from "@/services/businessSettingsService";
 
@@ -32,7 +33,7 @@ vi.mock("@/services/businessSettingsService", () => ({
 }));
 
 vi.mock("@/services/exportService", () => ({
-  exportService: { downloadExcel: vi.fn(), downloadPdf: vi.fn() },
+  exportService: { downloadExcel: vi.fn(), downloadPdf: vi.fn(), downloadZip: vi.fn() },
 }));
 
 vi.mock("@/context/AuthContext", () => {
@@ -226,6 +227,15 @@ describe("monthly target precision", () => {
     expect(result.current.editingTarget).toBe(false);
   });
 
+  it("stays unset (null) instead of inventing a 500k default when settings carry no target", async () => {
+    mockSettingsGet.mockResolvedValue({});
+    const { result } = renderHook(() => useFinancialReports(), { wrapper: withRouter });
+    await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+    expect(result.current.monthlyTarget).toBeNull();
+    expect(result.current.targetDraft).toBe("");
+    expect(result.current.targetProgress).toBe(0);
+  });
+
   it("persists a decimal edit unchanged and retains the returned source string", async () => {
     const { result } = renderHook(() => useFinancialReports(), { wrapper: withRouter });
     await waitFor(() => expect(result.current.targetDraft).toBe("123456.7800"));
@@ -303,5 +313,63 @@ describe("sidebar collapse control", () => {
     expect(control).toHaveAccessibleName("Collapse sidebar");
     fireEvent.click(control);
     expect(onToggleCollapsed).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("drilldown pagination", () => {
+  const withRouter = ({ children }: { children: ReactNode }) => (
+    <MemoryRouter>{children}</MemoryRouter>
+  );
+
+  it("appends the next server page on load-more and reports true totals", async () => {
+    const expense = (id: number) => ({
+      id,
+      title: `مصروف ${id}`,
+      category: "rent",
+      amount: id * 10,
+      expense_date: "2026-12-0" + id,
+    });
+    mockGet.mockImplementation(async (url: string, config?: { params?: { skip?: number } }) => {
+      if (url === "/reports/financial-drilldown") {
+        const skip = config?.params?.skip ?? 0;
+        return {
+          data: {
+            kind: "category",
+            expenses: {
+              items: skip === 0 ? [expense(1), expense(2)] : [expense(3)],
+              total: 3,
+            },
+          },
+        };
+      }
+      return { data: [] };
+    });
+
+    const { result } = renderHook(
+      () =>
+        useFinancialDrilldown({
+          fromDate: "2026-12-01",
+          toDate: "2026-12-31",
+          dailyTrends: [],
+          categories: [{ name: "إيجار", rawName: "rent", value: 60, count: 3 }],
+          payments: [],
+        }),
+      { wrapper: withRouter },
+    );
+
+    act(() => {
+      result.current.setSelectedExpenseCategory({ name: "إيجار", rawName: "rent", value: 60, count: 3 });
+    });
+
+    await waitFor(() => expect(result.current.categoryMovements).toHaveLength(2));
+    expect(result.current.categoryTotal).toBe(3);
+    expect(result.current.hasMoreDrill).toBe(true);
+
+    await act(async () => {
+      await result.current.loadMoreDrill();
+    });
+
+    expect(result.current.categoryMovements.map((e) => e.id)).toEqual([1, 2, 3]);
+    expect(result.current.hasMoreDrill).toBe(false);
   });
 });

@@ -19,12 +19,14 @@ export const PAYMENT_LABELS: Record<string, string> = {
   orange_money: "finFeat.pay.orange_money",
 };
 
-export type PresetId = "today" | "week" | "month" | "quarter";
+export type PresetId = "today" | "week" | "month" | "lastMonth" | "ytd" | "quarter";
 
 export const PRESETS: Array<{ id: PresetId; label: string }> = [
   { id: "today", label: "finRep.preset.today" },
   { id: "week", label: "finRep.preset.week" },
   { id: "month", label: "finRep.preset.month" },
+  { id: "lastMonth", label: "finRep.preset.lastMonth" },
+  { id: "ytd", label: "finRep.preset.ytd" },
   { id: "quarter", label: "finRep.preset.quarter" },
 ];
 

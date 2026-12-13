@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import zipfile
 from collections import defaultdict
 from html import escape as _html_escape
 from datetime import date, datetime, timedelta
@@ -48,6 +49,7 @@ from app.services.activity_service import log_activity
 from app.utils.arabic_pdf import fix_arabic, ensure_pdf_font
 from app.core.clock import salon_day_bounds_utc, salon_now, utc_to_salon_naive
 from app.services.financial_summary import (
+    ARCHIVE_SORT_COLUMNS,
     EXPENSE_MOVED,
     expense_scope,
     invoice_scope,
@@ -190,15 +192,14 @@ def _make_streaming_response(
     return Response(content=content, media_type=media_type, headers=headers)
 
 
-def _make_excel_response(
+def _excel_buffer(
     *,
     sheet_name: str,
     columns: list[str],
     rows: list[list],
-    base_name: str,
-    suffix: str | None = None,
     metadata: dict[str, str] | None = None,
-) -> StreamingResponse:
+) -> BytesIO:
+    """Workbook bytes without the HTTP envelope — bundle exports zip these."""
     workbook = Workbook()
     worksheet = workbook.active
     worksheet.title = sheet_name[:31]
@@ -256,8 +257,21 @@ def _make_excel_response(
 
     output = BytesIO()
     workbook.save(output)
+    output.seek(0)
+    return output
+
+
+def _make_excel_response(
+    *,
+    sheet_name: str,
+    columns: list[str],
+    rows: list[list],
+    base_name: str,
+    suffix: str | None = None,
+    metadata: dict[str, str] | None = None,
+) -> StreamingResponse:
     return _make_streaming_response(
-        output,
+        _excel_buffer(sheet_name=sheet_name, columns=columns, rows=rows, metadata=metadata),
         media_type=EXCEL_MEDIA_TYPE,
         filename=_build_filename(base_name, "xlsx", suffix),
         is_empty=not rows,
@@ -1090,8 +1104,8 @@ def _query_archive_expenses(
             Expense.title.ilike(pattern) | Expense.description.ilike(pattern)
         )
 
-    sort_columns = {"date": Expense.expense_date, "amount": Expense.amount}
-    sort_column = sort_columns.get(sort_by)
+    # Same business-day ordering as the archive screen (ARCHIVE_SORT_COLUMNS).
+    sort_column = ARCHIVE_SORT_COLUMNS.get(sort_by)
     if sort_column is None or sort_dir not in {"asc", "desc"}:
         raise HTTPException(status_code=400, detail="فرز غير مدعوم")
     direction = sort_column.desc() if sort_dir == "desc" else sort_column.asc()
@@ -2936,16 +2950,10 @@ def export_operational_report_pdf(
     )
 
 
-@router.get("/reports/strategic-growth/pdf")
-def export_strategic_growth_report_pdf(
-    start_date: str | None = Query(default=None),
-    end_date: str | None = Query(default=None),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_owner),
-):
-    parsed_start = _parse_optional_date(start_date) or (salon_now().date() - timedelta(days=30))
-    parsed_end = _parse_optional_date(end_date) or salon_now().date()
-    
+def _strategic_growth_pdf_buffer(
+    db: Session, parsed_start: date, parsed_end: date
+) -> BytesIO:
+    """Strategic-growth PDF bytes — shared by the endpoint and the ZIP bundle."""
     settings = db.query(BusinessSettings).first()
     salon_name = settings.salon_name if settings else "SalonPro"
     
@@ -2973,7 +2981,7 @@ def export_strategic_growth_report_pdf(
             InvoiceItem.service_name,
             func.count(InvoiceItem.id).label('count'),
             func.coalesce(func.sum(InvoiceItem.total_price), 0).label('revenue'),
-        ).join(InvoiceItem, InvoiceItem.invoice_id == Invoice.id).outerjoin(
+        ).join(Invoice, Invoice.id == InvoiceItem.invoice_id).outerjoin(
             Appointment, Invoice.appointment_id == Appointment.id
         ),
         window_start,
@@ -2989,7 +2997,7 @@ def export_strategic_growth_report_pdf(
             Employee.full_name,
             func.count(Invoice.id).label('count'),
             func.coalesce(func.sum(Invoice.total_amount), 0).label('revenue'),
-        ).join(Employee, Invoice.barber_id == Employee.id).outerjoin(
+        ).join(Invoice, Invoice.barber_id == Employee.id).outerjoin(
             Appointment, Invoice.appointment_id == Appointment.id
         ),
         window_start,
@@ -3061,8 +3069,20 @@ def export_strategic_growth_report_pdf(
     
     pdf.save()
     output.seek(0)
+    return output
+
+
+@router.get("/reports/strategic-growth/pdf")
+def export_strategic_growth_report_pdf(
+    start_date: str | None = Query(default=None),
+    end_date: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner),
+):
+    parsed_start = _parse_optional_date(start_date) or (salon_now().date() - timedelta(days=30))
+    parsed_end = _parse_optional_date(end_date) or salon_now().date()
     return _make_streaming_response(
-        output,
+        _strategic_growth_pdf_buffer(db, parsed_start, parsed_end),
         media_type=PDF_MEDIA_TYPE,
         filename=_build_filename("strategic_growth_audit", "pdf"),
     )
@@ -3262,6 +3282,123 @@ def export_expenses_report_pdf(
         media_type=PDF_MEDIA_TYPE,
         filename=_build_filename("expenses_report", "pdf", suffix),
         is_empty=not rows,
+    )
+
+
+@router.get("/reports/bundle/zip")
+def export_financial_bundle_zip(
+    start_date: str | None = Query(default=None),
+    end_date: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    """The five financial reports as ONE zip download.
+
+    The page used to fire five sequential browser downloads for "export
+    all", which popup blockers routinely swallow. The bundle reuses the
+    exact row/buffer builders behind the single-report endpoints (same
+    scopes, same size guards), so the zip can never disagree with the
+    individual files. The strategic-growth report is owner/admin-only
+   upstream, so it is included only for those roles; everyone else gets
+    the remaining four.
+    """
+    _enforce_export_permission(db, current_user)
+    parsed_start = _parse_optional_date(start_date)
+    parsed_end = _parse_optional_date(end_date)
+    suffix = _report_suffix(parsed_start, parsed_end, "bundle")
+    reveal_private = current_user.role in {"owner", "admin"}
+
+    files: list[tuple[str, BytesIO]] = []
+
+    if reveal_private:
+        growth_start = parsed_start or (salon_now().date() - timedelta(days=30))
+        growth_end = parsed_end or salon_now().date()
+        files.append(
+            (
+                "strategic_growth_report.pdf",
+                _strategic_growth_pdf_buffer(db, growth_start, growth_end),
+            )
+        )
+
+    daily_rows, _ = _revenue_rows(
+        db, period="daily", start_date=parsed_start, end_date=parsed_end
+    )
+    files.append(
+        (
+            "daily_operations_report.pdf",
+            _build_table_pdf(
+                title="التقرير اليومي",
+                subtitle=f"Daily Report - {suffix}",
+                columns=REVENUE_COLUMNS,
+                rows=daily_rows,
+            ),
+        )
+    )
+
+    revenue_rows, period_label = _revenue_rows(
+        db, period=None, start_date=parsed_start, end_date=parsed_end
+    )
+    files.append(
+        (
+            "revenue_report.xlsx",
+            _excel_buffer(
+                sheet_name="RevenueReport",
+                columns=REVENUE_COLUMNS,
+                rows=revenue_rows,
+            ),
+        )
+    )
+
+    best_rows, _ = _best_products_rows(
+        db, start_date=parsed_start, end_date=parsed_end
+    )
+    files.append(
+        (
+            "best_products_report.xlsx",
+            _excel_buffer(
+                sheet_name="BestProducts",
+                columns=BEST_PRODUCTS_COLUMNS,
+                rows=best_rows,
+            ),
+        )
+    )
+
+    expense_rows, _ = _expenses_report_rows(
+        db,
+        start_date=parsed_start,
+        end_date=parsed_end,
+        reveal_private=reveal_private,
+    )
+    files.append(
+        (
+            "expenses_report.xlsx",
+            _excel_buffer(
+                sheet_name="ExpensesReport",
+                columns=EXPENSE_COLUMNS,
+                rows=expense_rows,
+            ),
+        )
+    )
+
+    bundle = BytesIO()
+    with zipfile.ZipFile(bundle, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for filename, buffer in files:
+            buffer.seek(0)
+            archive.writestr(filename, buffer.getvalue())
+    bundle.seek(0)
+
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action="export",
+        entity_type="financial_bundle",
+        description=f"تصدير حزمة التقارير المالية ({len(files)} ملفات) — {suffix}",
+    )
+    return _make_streaming_response(
+        bundle,
+        media_type="application/zip",
+        filename=f"financial_bundle_{suffix}.zip",
+        is_empty=False,
     )
 
 

@@ -18,7 +18,7 @@ from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive
 from app.models.daily_rollup import DailyRollup
 from app.models.expense import Expense
 from app.models.invoice import Invoice
-from app.services.financial_summary import as_day
+from app.services.financial_summary import as_day, expense_scope
 
 # Backfilling a long range over the live tables would itself be the scan
 # the rollup exists to avoid; 92 days is a quarter — enough for monthly
@@ -84,6 +84,17 @@ def compute_day_aggregates(db: Session, day: date) -> dict:
     )
     gross = _money(agg.gross)
     discounts = _money(agg.discount)
+    # Financial-reports definition: approved only, salon business day via
+    # expense_scope (business_date first, expense_date fallback) — the
+    # exact scope build_financial_summary totals with. Additive column:
+    # expenses_total above keeps the daily-summary definition intact.
+    expenses_approved = _money(
+        expense_scope(
+            db.query(func.sum(Expense.amount)),
+            day,
+            day,
+        ).scalar()
+    )
     return {
         "gross_sales": gross,
         "discounts": discounts,
@@ -95,6 +106,7 @@ def compute_day_aggregates(db: Session, day: date) -> dict:
         "split_sales": split_sales.quantize(Decimal("0.01")),
         "invoice_count": int(agg.count or 0),
         "expenses_total": expenses_total,
+        "expenses_approved": expenses_approved,
     }
 
 
@@ -157,6 +169,38 @@ def list_daily_rollups(
     return result
 
 
+def list_financial_rollups(
+    db: Session, from_day: date, to_day: date
+) -> list[DailyRollup]:
+    """Rollup rows for [from_day, to_day] with the financial column filled.
+
+    Mirrors `list_daily_rollups` (missing days backfilled, today always
+    live) and additionally recomputes rows written before the financial
+    integration (``expenses_approved IS NULL``). Callers serve closed
+    days from these rows and compute today live. Range is the caller's
+    responsibility to bound (financial series caps at 92 days).
+    """
+    rows: dict[date, DailyRollup] = {
+        row.rollup_date: row
+        for row in db.query(DailyRollup)
+        .filter(
+            DailyRollup.rollup_date >= from_day,
+            DailyRollup.rollup_date <= to_day,
+        )
+        .all()
+    }
+    today = salon_now().date()
+    result: list[DailyRollup] = []
+    day = from_day
+    while day <= to_day:
+        row = rows.get(day)
+        if row is None or row.expenses_approved is None or day == today:
+            row = refresh_daily_rollup(db, day)
+        result.append(row)
+        day += timedelta(days=1)
+    return result
+
+
 def rollup_to_dict(row: DailyRollup) -> dict:
     return {
         "date": row.rollup_date.isoformat(),
@@ -170,5 +214,8 @@ def rollup_to_dict(row: DailyRollup) -> dict:
         "split_sales": float(row.split_sales or 0),
         "invoice_count": int(row.invoice_count or 0),
         "expenses_total": float(row.expenses_total or 0),
+        "expenses_approved": (
+            float(row.expenses_approved) if row.expenses_approved is not None else None
+        ),
         "generated_at": row.generated_at.isoformat() if row.generated_at else None,
     }

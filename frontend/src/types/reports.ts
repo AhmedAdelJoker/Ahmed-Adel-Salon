@@ -24,6 +24,8 @@ export interface TrendPoint {
 
 export interface ExpenseSlice {
   name: string;
+  /** Raw category key from the server (drill-down filters on this, not the label). */
+  rawName?: string;
   value: number;
   count?: number;
   labelAr?: string;
@@ -32,8 +34,12 @@ export interface ExpenseSlice {
 export interface GrowthDelta {
   /** % change vs previous equal-length period, null when no baseline. */
   revenue: number | null;
+  /** Ex-VAT earned revenue growth (preferred basis when present). */
+  netRevenue?: number | null;
   expenses: number | null;
   net: number | null;
+  /** Operating (ex-VAT) result growth. */
+  operatingNet?: number | null;
   /** Margin change in percentage points, null when no baseline. */
   marginDelta: number | null;
 }
@@ -44,10 +50,29 @@ export interface DateRange {
 }
 
 export interface FinancialsState {
+  /** Customer-charged total (VAT-inclusive `Invoice.total_amount`) — legacy basis. */
   revenue: number;
+  /** Earned revenue ex-VAT: the salon's income before expenses. */
+  netRevenue: number;
+  /** Operating result: netRevenue − approved expenses. Margin runs on this. */
+  operatingNet: number;
+  grossSales: number;
+  discounts: number;
+  taxAmount: number;
+  serviceCharge: number;
+  /** Received against this period's invoices (payment rows, invoice fallback). */
+  collected: number;
+  outstanding: number;
+  collectionRate: number;
   expenses: number;
+  /** Approved-pending expenses disclosed beside the headline, never in it. */
+  pendingExpenses: number;
+  pendingExpenseCount: number;
   netProfit: number;
   margin: number;
+  /** Sample quality from the server ({points, activeDays} of the series). */
+  sampleDays: number;
+  activeDays: number;
   payments: PaymentSlice[];
   expenseCategories: ExpenseSlice[];
   dailyTrends: TrendPoint[];
