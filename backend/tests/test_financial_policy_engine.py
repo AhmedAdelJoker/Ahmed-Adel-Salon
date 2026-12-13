@@ -51,11 +51,14 @@ def test_rules_put_fans_out_to_business_settings(client, db_session, tmp_path, m
         db_session.add(BusinessSettings(salon_name="SalonPro"))
         db_session.commit()
     headers = _owner(client, db_session)
+    version = client.get("/api/v1/financial-rules", headers=headers).json()["version"]
 
     resp = client.put(
         "/api/v1/financial-rules",
         json={
+            "expectedVersion": version,
             "taxRate": 14,
+            "defaultPaymentMethod": "wallet",
             "cashierDiscountLimit": 25,
             "enableSuspiciousDiscountAlerts": False,
             "maxInvoiceWithoutApproval": 9000,
@@ -77,6 +80,11 @@ def test_rules_put_fans_out_to_business_settings(client, db_session, tmp_path, m
     assert row.allow_cash is True
     assert row.allow_bank_card is False
     assert row.allow_vodafone_cash is True
+    assert row.default_payment_method == "wallet"
+
+    shop = client.get("/api/v1/business-settings", headers=headers)
+    assert shop.status_code == 200, shop.text
+    assert shop.json()["defaultPaymentMethod"] == "wallet"
 
     body = client.get("/api/v1/financial-rules", headers=headers).json()
     assert body["enableSuspiciousDiscountAlerts"] is False
@@ -153,9 +161,10 @@ def test_high_value_invoice_requires_manager_credentials(
 
     make_user(db_session, username="policy_owner", role="owner")
     owner_headers = auth_headers(client, "policy_owner")
+    _v = client.get("/api/v1/financial-rules", headers=owner_headers).json()["version"]
     limited = client.put(
         "/api/v1/financial-rules",
-        json={"maxInvoiceWithoutApproval": 100},
+        json={"maxInvoiceWithoutApproval": 100, "expectedVersion": _v},
         headers=owner_headers,
     )
     assert limited.status_code == 200, limited.text
@@ -207,12 +216,15 @@ def test_product_cost_tracking_rule(client, db_session, tmp_path, monkeypatch):
         db_session.add(BusinessSettings(salon_name="SalonPro"))
         db_session.commit()
     headers = _owner(client, db_session)
+    version = client.get("/api/v1/financial-rules", headers=headers).json()["version"]
 
-    client.put(
+    first = client.put(
         "/api/v1/financial-rules",
-        json={"enableProductCostTracking": True},
+        json={"enableProductCostTracking": True, "expectedVersion": version},
         headers=headers,
     )
+    assert first.status_code == 200, first.text
+    version = first.json()["version"]
     tracked = client.post(
         "/api/v1/products",
         json={"name": "Serum", "unit": "g", "cost_price": 0},
@@ -227,11 +239,12 @@ def test_product_cost_tracking_rule(client, db_session, tmp_path, monkeypatch):
     )
     assert priced.status_code == 201, priced.text
 
-    client.put(
+    second = client.put(
         "/api/v1/financial-rules",
-        json={"enableProductCostTracking": False},
+        json={"enableProductCostTracking": False, "expectedVersion": version},
         headers=headers,
     )
+    assert second.status_code == 200, second.text
     untracked = client.post(
         "/api/v1/products",
         json={"name": "Untracked", "unit": "g", "cost_price": 0},
@@ -263,3 +276,463 @@ def test_rules_version_guard_rejects_stale_writer(client, db_session, tmp_path, 
         headers=headers,
     )
     assert stale.status_code == 409, stale.text
+    assert stale.json()["detail"]["code"] == "VERSION_CONFLICT"
+
+
+def _rules_version(client, headers):
+    return client.get("/api/v1/financial-rules", headers=headers).json()["version"]
+
+
+def test_put_without_expected_version_is_rejected(client, db_session, tmp_path, monkeypatch):
+    """A blind write (no optimistic lock) must fail loudly, not lost-update."""
+    monkeypatch.setattr(
+        "app.services.runtime_settings_service._RUNTIME_SETTINGS_PATH",
+        tmp_path / "runtime_settings.json",
+    )
+    headers = _owner(client, db_session)
+
+    resp = client.put(
+        "/api/v1/financial-rules",
+        json={"taxRate": 14},
+        headers=headers,
+    )
+    assert resp.status_code == 422, resp.text
+    assert resp.json()["detail"]["code"] == "EXPECTED_VERSION_REQUIRED"
+
+
+def test_second_approver_cannot_be_self_disabled_with_tax_change(
+    client, db_session, tmp_path, monkeypatch
+):
+    """Gate reads both flags: off-switch bundled with a tax change still
+    needs a co-signer; switching it off alone (bootstrap) does not."""
+    monkeypatch.setattr(
+        "app.services.runtime_settings_service._RUNTIME_SETTINGS_PATH",
+        tmp_path / "runtime_settings.json",
+    )
+    headers = _owner(client, db_session)
+    version = _rules_version(client, headers)
+
+    enabled = client.put(
+        "/api/v1/financial-rules",
+        json={"requireSecondApproverForSensitiveRules": True, "expectedVersion": version},
+        headers=headers,
+    )
+    assert enabled.status_code == 200, enabled.text
+    version = enabled.json()["version"]
+
+    bundled = client.put(
+        "/api/v1/financial-rules",
+        json={
+            "requireSecondApproverForSensitiveRules": False,
+            "taxRate": 14,
+            "expectedVersion": version,
+            "reason": "trying to skip the checker",
+        },
+        headers=headers,
+    )
+    assert bundled.status_code == 403, bundled.text
+    assert bundled.json()["detail"]["code"] == "SECOND_APPROVER_REQUIRED"
+
+    # Expanding the sensitive set: the cashier cap now also needs a
+    # co-signer when the gate is on.
+    capped = client.put(
+        "/api/v1/financial-rules",
+        json={
+            "cashierDiscountLimit": 10,
+            "expectedVersion": version,
+            "reason": "tighten the till",
+        },
+        headers=headers,
+    )
+    assert capped.status_code == 403, capped.text
+    assert capped.json()["detail"]["code"] == "SECOND_APPROVER_REQUIRED"
+
+    # Switching the gate off ALONE touches no sensitive key: allowed solo.
+    disabled = client.put(
+        "/api/v1/financial-rules",
+        json={"requireSecondApproverForSensitiveRules": False, "expectedVersion": version},
+        headers=headers,
+    )
+    assert disabled.status_code == 200, disabled.text
+
+
+def test_split_payment_leg_cannot_use_disabled_channel(
+    client, db_session, tmp_path, monkeypatch
+):
+    """Disabling card must also refuse it inside a split tender."""
+    monkeypatch.setattr(
+        "app.services.runtime_settings_service._RUNTIME_SETTINGS_PATH",
+        tmp_path / "runtime_settings.json",
+    )
+    if db_session.query(BusinessSettings).first() is None:
+        db_session.add(BusinessSettings(salon_name="SalonPro"))
+        db_session.commit()
+    owner_headers = _owner(client, db_session)
+    version = _rules_version(client, owner_headers)
+    saved = client.put(
+        "/api/v1/financial-rules",
+        json={
+            "expectedVersion": version,
+            "enabledPaymentMethods": {"cash": True, "card": False},
+        },
+        headers=owner_headers,
+    )
+    assert saved.status_code == 200, saved.text
+
+    make_user(db_session)
+    customer, service, barber = _seed_sale(db_session)
+    headers = auth_headers(client)
+    payload = _invoice_payload(customer, service, barber)
+    payload["payment_method"] = "split"
+    payload["split_payments"] = [
+        {"payment_method": "cash", "amount": "60"},
+        {"payment_method": "card", "amount": "40"},
+    ]
+    resp = client.post("/api/v1/invoices/manual", json=payload, headers=headers)
+    assert resp.status_code == 400, resp.text
+
+
+def test_shop_tax_rate_write_syncs_into_financial_policy(
+    client, db_session, tmp_path, monkeypatch
+):
+    """The settings door and the rules page must never disagree on VAT."""
+    monkeypatch.setattr(
+        "app.services.runtime_settings_service._RUNTIME_SETTINGS_PATH",
+        tmp_path / "runtime_settings.json",
+    )
+    if db_session.query(BusinessSettings).first() is None:
+        db_session.add(BusinessSettings(salon_name="SalonPro"))
+        db_session.commit()
+    headers = _owner(client, db_session)
+
+    patched = client.patch(
+        "/api/v1/business-settings/shop",
+        json={"tax_rate": 14},
+        headers=headers,
+    )
+    assert patched.status_code == 200, patched.text
+
+    from app.models.financial_rule_version import FinancialRuleVersion
+
+    policy = client.get("/api/v1/financial-rules", headers=headers).json()
+    assert float(policy["taxRate"]) == 14.0
+    versions = db_session.query(FinancialRuleVersion).all()
+    assert any(float((v.new_values or {}).get("taxRate") or 0) == 14.0 for v in versions)
+
+    # With the maker–checker gate on, the shop door refuses tax changes.
+    version = policy["version"]
+    enabled = client.put(
+        "/api/v1/financial-rules",
+        json={"requireSecondApproverForSensitiveRules": True, "expectedVersion": version},
+        headers=headers,
+    )
+    assert enabled.status_code == 200, enabled.text
+
+    refused = client.patch(
+        "/api/v1/business-settings/shop",
+        json={"tax_rate": 5},
+        headers=headers,
+    )
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["detail"]["code"] == "SECOND_APPROVER_REQUIRED"
+
+
+def test_history_restore_reapplies_recorded_policy(
+    client, db_session, tmp_path, monkeypatch
+):
+    """Restoring a version replays its document through the PUT commit path."""
+    monkeypatch.setattr(
+        "app.services.runtime_settings_service._RUNTIME_SETTINGS_PATH",
+        tmp_path / "runtime_settings.json",
+    )
+    headers = _owner(client, db_session)
+    version = _rules_version(client, headers)
+
+    first = client.put(
+        "/api/v1/financial-rules",
+        json={"taxRate": 14, "expectedVersion": version},
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+    version = first.json()["version"]
+
+    second = client.put(
+        "/api/v1/financial-rules",
+        json={"taxRate": 5, "expectedVersion": version},
+        headers=headers,
+    )
+    assert second.status_code == 200, second.text
+    version = second.json()["version"]
+
+    rows = client.get("/api/v1/financial-rules/history", headers=headers).json()
+    target = next(r for r in rows if float(r["new_values"]["taxRate"]) == 14.0)
+
+    stale = client.post(
+        f"/api/v1/financial-rules/history/{target['id']}/restore",
+        json={"expectedVersion": version - 1},
+        headers=headers,
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["detail"]["code"] == "VERSION_CONFLICT"
+
+    restored = client.post(
+        f"/api/v1/financial-rules/history/{target['id']}/restore",
+        json={"expectedVersion": version},
+        headers=headers,
+    )
+    assert restored.status_code == 200, restored.text
+    assert float(restored.json()["taxRate"]) == 14.0
+    assert restored.json()["version"] == version + 1
+
+    after = client.get("/api/v1/financial-rules", headers=headers).json()
+    assert float(after["taxRate"]) == 14.0
+
+    missing = client.post(
+        "/api/v1/financial-rules/history/999999/restore",
+        json={"expectedVersion": version + 1},
+        headers=headers,
+    )
+    assert missing.status_code == 404, missing.text
+    assert missing.json()["detail"]["code"] == "FINANCIAL_RULE_VERSION_NOT_FOUND"
+
+
+def test_settings_write_does_not_invalidate_financial_rules_version(
+    client, db_session, tmp_path, monkeypatch
+):
+    """The dedicated counter isolates rules saves from other sections."""
+    monkeypatch.setattr(
+        "app.services.runtime_settings_service._RUNTIME_SETTINGS_PATH",
+        tmp_path / "runtime_settings.json",
+    )
+    headers = _owner(client, db_session)
+    version = _rules_version(client, headers)
+
+    first = client.put(
+        "/api/v1/financial-rules",
+        json={"taxRate": 14, "expectedVersion": version},
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+    version = first.json()["version"]
+
+    # An unrelated settings section bumps the shared version...
+    patched = client.patch(
+        "/api/v1/business-settings/shop",
+        json={"salon_name": "Renamed Salon"},
+        headers=headers,
+    )
+    assert patched.status_code == 200, patched.text
+
+    # ...which must not 409 the next rules save.
+    second = client.put(
+        "/api/v1/financial-rules",
+        json={"cashierDiscountLimit": 20, "expectedVersion": version},
+        headers=headers,
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["version"] == version + 1
+
+
+def test_cashier_discount_column_default_matches_policy(db_session):
+    """Fresh rows default to the policy's 50%, not the old column 10%."""
+    row = BusinessSettings(salon_name="Defaults Salon")
+    db_session.add(row)
+    db_session.flush()
+    assert float(row.cashier_discount_limit_value) == 50
+
+
+def test_payload_defaults_match_service_defaults():
+    """Pydantic payload defaults and the service defaults must agree.
+
+    The one intentional divergence is incomeTaxBrackets: the payload
+    defaults to an empty list (partial PUTs never send it) while the
+    service falls back to the statutory ladder.
+    """
+    from app.api.v1.endpoints.financial_rules import FinancialRulesPayload
+    from app.services.financial_policy import sanitize_financial_rules
+
+    payload_defaults = FinancialRulesPayload().model_dump(
+        by_alias=True,
+        exclude={"version", "expected_version", "reason", "approval_token"},
+    )
+    service_defaults = sanitize_financial_rules({})
+    for key, value in payload_defaults.items():
+        if key == "incomeTaxBrackets":
+            continue
+        assert service_defaults[key] == value, key
+
+
+def test_payroll_effective_from_gates_earlier_periods(db_session):
+    """Periods before payrollEffectiveFrom never deduct; later ones do."""
+    from decimal import Decimal
+
+    from app.services.financial_policy import save_financial_policy
+    from app.services.payroll_service import _payroll_statutory_deductions
+
+    save_financial_policy(
+        db_session,
+        {
+            "payrollTaxEnabled": True,
+            "payrollEffectiveFrom": "2026-06-15",
+            "socialInsuranceEmployeeRate": 11,
+        },
+    )
+    db_session.commit()
+
+    before = _payroll_statutory_deductions(
+        db_session, Decimal("20000"), period_year=2026, period_month=1
+    )
+    assert before == (Decimal("0.00"), Decimal("0.00"))
+
+    after = _payroll_statutory_deductions(
+        db_session, Decimal("20000"), period_year=2026, period_month=7
+    )
+    assert after[0] > 0
+
+    # The stored effective date normalizes to the first of its month.
+    from app.services.financial_policy import get_financial_policy
+
+    assert get_financial_policy(db_session)["payrollEffectiveFrom"] == "2026-06-01"
+
+
+def test_amount_mode_discount_cap_converts_to_percent_on_rules_save(
+    client, db_session, tmp_path, monkeypatch
+):
+    """Amount mode is retired: a rules save always fans out as percent
+    (the settings UI is read-only; migration phase7 converts rows)."""
+    monkeypatch.setattr(
+        "app.services.runtime_settings_service._RUNTIME_SETTINGS_PATH",
+        tmp_path / "runtime_settings.json",
+    )
+    headers = _owner(client, db_session)
+    version = _rules_version(client, headers)
+
+    row = db_session.query(BusinessSettings).first()
+    if row is None:
+        row = BusinessSettings(salon_name="SalonPro")
+        db_session.add(row)
+    row.cashier_discount_limit_type = "amount"
+    row.cashier_discount_limit_value = Decimal("100")
+    db_session.commit()
+
+    saved = client.put(
+        "/api/v1/financial-rules",
+        json={"cashierDiscountLimit": 25, "expectedVersion": version},
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+
+    db_session.refresh(row)
+    assert row.cashier_discount_limit_type == "percent"
+    assert float(row.cashier_discount_limit_value) == 25
+
+
+def test_history_search_filters_by_reason_and_actor(
+    client, db_session, tmp_path, monkeypatch
+):
+    """Server-side q filters across reason/version/actor beyond one page."""
+    monkeypatch.setattr(
+        "app.services.runtime_settings_service._RUNTIME_SETTINGS_PATH",
+        tmp_path / "runtime_settings.json",
+    )
+    headers = _owner(client, db_session)
+    version = _rules_version(client, headers)
+
+    first = client.put(
+        "/api/v1/financial-rules",
+        json={"taxRate": 14, "reason": "VAT increase", "expectedVersion": version},
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+    version = first.json()["version"]
+
+    second = client.put(
+        "/api/v1/financial-rules",
+        json={
+            "cashierDiscountLimit": 10,
+            "reason": "tighten the till",
+            "expectedVersion": version,
+        },
+        headers=headers,
+    )
+    assert second.status_code == 200, second.text
+
+    by_reason = client.get(
+        "/api/v1/financial-rules/history?q=VAT", headers=headers
+    ).json()
+    assert len(by_reason) == 1
+    assert by_reason[0]["reason"] == "VAT increase"
+
+    by_actor = client.get(
+        "/api/v1/financial-rules/history?q=policy_owner", headers=headers
+    ).json()
+    assert len(by_actor) >= 2
+
+    paged = client.get(
+        "/api/v1/financial-rules/history?limit=1&offset=1", headers=headers
+    ).json()
+    assert len(paged) == 1
+    assert paged[0]["reason"] == "VAT increase"
+
+
+def test_payroll_deductions_use_policy_as_of_period(
+    client, db_session, tmp_path, monkeypatch
+):
+    """Dating mode resolves each period against the version in force then."""
+    from datetime import datetime
+    from decimal import Decimal
+
+    from app.models.financial_rule_version import FinancialRuleVersion
+    from app.services.payroll_service import _payroll_statutory_deductions
+
+    monkeypatch.setattr(
+        "app.services.runtime_settings_service._RUNTIME_SETTINGS_PATH",
+        tmp_path / "runtime_settings.json",
+    )
+    headers = _owner(client, db_session)
+    version = _rules_version(client, headers)
+
+    first = client.put(
+        "/api/v1/financial-rules",
+        json={
+            "payrollTaxEnabled": True,
+            "payrollEffectiveFrom": "2026-01-01",
+            "socialInsuranceEmployeeRate": 10,
+            "expectedVersion": version,
+        },
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+    version = first.json()["version"]
+
+    second = client.put(
+        "/api/v1/financial-rules",
+        json={
+            "socialInsuranceEmployeeRate": 20,
+            "expectedVersion": version,
+        },
+        headers=headers,
+    )
+    assert second.status_code == 200, second.text
+
+    rows = (
+        db_session.query(FinancialRuleVersion)
+        .order_by(FinancialRuleVersion.id.asc())
+        .all()
+    )
+    assert len(rows) >= 2
+    rows[-2].created_at = datetime(2026, 2, 1)
+    rows[-1].created_at = datetime(2026, 6, 1)
+    db_session.commit()
+
+    # March 2026 sits under the 10% document (cap base 16,700 -> 1,670).
+    march = _payroll_statutory_deductions(
+        db_session, Decimal("20000"), period_year=2026, period_month=3
+    )
+    assert march[0] == Decimal("1670.00")
+
+    # July 2026 sits under the 20% document.
+    july = _payroll_statutory_deductions(
+        db_session, Decimal("20000"), period_year=2026, period_month=7
+    )
+    assert july[0] == Decimal("3340.00")

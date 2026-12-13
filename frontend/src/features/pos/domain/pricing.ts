@@ -3,7 +3,7 @@ import {
   resolveCustomerTier,
   type DiscountAllowance,
 } from "@/features/pos/utils";
-import type { CartItem, POSRecord } from "@/features/pos/types";
+import type { CartItem, POSRecord, PaymentMethod } from "@/features/pos/types";
 
 /**
  * Pure checkout pricing for the till preview.
@@ -165,4 +165,35 @@ export function computeCheckoutPricing(input: CheckoutPricingInput): CheckoutPri
     finalTotal,
     discountAllowance: cashierDiscountAllowance(businessSettings, subtotal),
   };
+}
+
+/**
+ * The owner's default tender (financial_rules.defaultPaymentMethod,
+ * mirrored to business_settings.defaultPaymentMethod) mapped into the
+ * till's payment vocabulary: mada settles on the card rail and instapay
+ * is the bank-transfer rail, mirroring the backend aliases. Anything
+ * unknown falls back to cash — the preselect must never break checkout.
+ */
+export function normalizeDefaultPaymentMethod(
+  value: unknown,
+): PaymentMethod {
+  const method = String(value ?? "").trim().toLowerCase();
+  if (method === "card" || method === "mada" || method === "bank_card") {
+    return "card";
+  }
+  if (method === "wallet" || method === "vodafone_cash") return "wallet";
+  if (method === "instapay" || method === "bank_transfer") {
+    return "bank_transfer";
+  }
+  return "cash";
+}
+
+/** Read the mirrored default tender off a business-settings payload. */
+export function ownerDefaultPaymentMethod(
+  businessSettings: POSRecord | null | undefined,
+): PaymentMethod {
+  return normalizeDefaultPaymentMethod(
+    businessSettings?.default_payment_method ??
+      businessSettings?.defaultPaymentMethod,
+  );
 }

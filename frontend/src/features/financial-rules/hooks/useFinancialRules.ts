@@ -1,315 +1,109 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
+import { useTranslation } from "react-i18next";
 
 import api from "@/services/api";
 import { managerApprovalService } from "@/services/managerApprovalService";
-import { formatCurrency as formatCurrencyShared } from "@/lib/core/utils";
-import { salonDayKey } from "@/lib/format/salonTime";
-import { useTranslation } from "react-i18next";
+import {
+  DEFAULT_FINANCIAL_RULES,
+  DEFAULT_FINANCIAL_SYNC_STATUS,
+  FINANCIAL_RULE_SECTIONS,
+  FINANCIAL_RULES_STORAGE_KEY,
+  PAYMENT_METHOD_ORDER,
+  SENSITIVE_RULE_KEYS,
+  type FinancialRuleSectionId,
+} from "@/features/financial-rules/constants";
+import {
+  asArray,
+  captureRequest,
+  diffRuleKeys,
+  errorCodeOf,
+  sanitizeFinancialRules,
+  sensitiveRulesChanged,
+  validateRulesForSave,
+} from "@/features/financial-rules/schema";
+import {
+  downloadFinancialRulesExport,
+  getFinancialRules,
+  saveFinancialRules,
+} from "@/features/financial-rules/services/financialRulesService";
+import { todayKey } from "@/features/financial-rules/utils/format";
+import { useInvalidateFinancialRulesHistory } from "./useFinancialRulesQuery";
+import type { AnyRecord, FinancialRules } from "@/features/financial-rules/types";
 
-const DEFAULT_FINANCIAL_RULES = {
-  cashierDiscountLimit: 50,
-  requireDiscountReason: true,
-  requireManagerApprovalAboveLimit: true,
-  requireOpenShiftForInvoices: true,
-  lockInvoicesAfterShiftClose: true,
-  allowNegativeInventory: false,
-  enableProductCostTracking: true,
-  enableExpenseApproval: true,
-  maxCashDiscrepancyWithoutNote: 0,
-  // Matches the backend canonical default: a shop that has never set a VAT
-  // rate must not silently gain 14% tax from a browser-side fallback.
-  taxRate: 0,
-  maxInvoiceWithoutApproval: 5000,
-  enableSuspiciousDiscountAlerts: true,
-  autoLockShiftHours: 24,
-  shiftAutoCloseGracePeriod: 30,
-  shiftCloseWarningMinutes: 15,
-  enableAutoShiftClose: true,
-  defaultPaymentMethod: "cash",
-  payrollTaxEnabled: false,
-  // Egyptian statutory defaults (Law 7/2024 brackets; NOSI 2026 caps).
-  // The engine switch stays off until the owner enables it.
-  socialInsuranceEmployeeRate: 11,
-  socialInsuranceMonthlyCap: 16700,
-  socialInsuranceMonthlyMin: 2700,
-  incomeTaxAnnualExemption: 20000,
-  incomeTaxBrackets: [
-    { upTo: 40000, rate: 0 },
-    { upTo: 55000, rate: 10 },
-    { upTo: 70000, rate: 15 },
-    { upTo: 200000, rate: 20 },
-    { upTo: 400000, rate: 22.5 },
-    { upTo: 1200000, rate: 25 },
-    { upTo: null, rate: 27.5 },
-  ] as Array<{ upTo: number | null; rate: number }>,
-  requireSecondApproverForSensitiveRules: false,
-  serviceChargeRate: 0,
-  serviceChargeTaxable: false,
-  enabledPaymentMethods: {
-    cash: true,
-    card: true,
-    wallet: true,
-    instapay: true,
-    mada: false,
-  },
-};
+export { paymentLabels } from "@/features/financial-rules/constants";
+export { formatCurrency, formatDate } from "@/features/financial-rules/utils/format";
 
-const FINANCIAL_RULES_STORAGE_KEY = "financial.rules.settings";
-
-const DEFAULT_FINANCIAL_SYNC_STATUS = {
-  rulesSource: "local",
-  invoicesAvailable: true,
-  expensesAvailable: true,
-  shiftsAvailable: true,
-  auditAvailable: true,
-  lastMessage: "",
-};
-
-export const paymentLabels: Record<string, string> = {
-  cash: "finRulesHook.pay.cash",
-  card: "finRulesHook.pay.card",
-  wallet: "finRulesHook.pay.wallet",
-  instapay: "finRulesHook.pay.instapay",
-  mada: "finRulesHook.pay.mada",
-};
-
-type AnyRecord = Record<string, any>;
-
-function asArray(response: unknown): AnyRecord[] {
-  const data = (response as { data?: unknown } | null)?.data ?? response;
-  if (Array.isArray(data)) return data as AnyRecord[];
-  if (Array.isArray((data as AnyRecord)?.items)) return (data as AnyRecord).items as AnyRecord[];
-  if (Array.isArray((data as AnyRecord)?.data)) return (data as AnyRecord).data as AnyRecord[];
-  return [];
+interface StoredFinancialRules {
+  saved: FinancialRules;
+  draft: FinancialRules | null;
+  version: number;
 }
 
-export function formatCurrency(value: number) {
-  return formatCurrencyShared(value);
-}
-
-export function formatDate(value: string | null | undefined, locale = "ar") {
-  if (!value) return "---";
-  try {
-    return new Date(value).toLocaleString(locale, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch (err) {
-    return String(value);
-  }
-}
-
-function todayKey() {
-  // The salon day, not the UTC day: `toISOString()` is a day behind for the
-  // hours around midnight in Cairo, which shifted "today's" live figures.
-  return salonDayKey(new Date());
-}
-
-function toBool(value: unknown, fallback: boolean): boolean {
-  if (typeof value === "boolean") return value;
-  if (typeof value === "number") return value !== 0;
-  if (typeof value === "string") {
-    const normalized = value.trim().toLowerCase();
-    if (["true", "1", "yes", "on"].includes(normalized)) return true;
-    if (["false", "0", "no", "off", ""].includes(normalized)) return false;
-  }
-  return fallback;
-}
-
-const BOOLEAN_RULE_KEYS = [
-  "requireDiscountReason",
-  "requireManagerApprovalAboveLimit",
-  "requireOpenShiftForInvoices",
-  "lockInvoicesAfterShiftClose",
-  "allowNegativeInventory",
-  "enableProductCostTracking",
-  "enableExpenseApproval",
-  "enableSuspiciousDiscountAlerts",
-  "enableAutoShiftClose",
-  "payrollTaxEnabled",
-  "requireSecondApproverForSensitiveRules",
-  "serviceChargeTaxable",
-] as const;
-
-function sanitizeFinancialRules(input = {}) {
-  const merged = {
-    ...DEFAULT_FINANCIAL_RULES,
-    ...(input && typeof input === "object" ? input : {}),
+/**
+ * Storage v2 keeps the last server-saved document separate from an
+ * offline draft, so a reload can restore the draft AS UNSAVED instead
+ * of silently presenting (and then overwriting) it as saved. Legacy
+ * v1 payloads (the bare document) read as an empty-draft cache.
+ */
+function readStoredFinancialRules(): StoredFinancialRules {
+  const fallback: StoredFinancialRules = {
+    saved: sanitizeFinancialRules(DEFAULT_FINANCIAL_RULES),
+    draft: null,
+    version: 1,
   };
-
-  const coercedBooleans = Object.fromEntries(
-    BOOLEAN_RULE_KEYS.map((key) => [
-      key,
-      toBool(merged[key], DEFAULT_FINANCIAL_RULES[key]),
-    ]),
-  );
-
-  return {
-    ...merged,
-    ...coercedBooleans,
-    taxRate: Math.min(
-      100,
-      Math.max(
-        0,
-        Number(merged.taxRate ?? DEFAULT_FINANCIAL_RULES.taxRate) || 0,
-      ),
-    ),
-    cashierDiscountLimit: Math.min(
-      100,
-      Math.max(
-        0,
-        Number(
-          merged.cashierDiscountLimit ??
-            DEFAULT_FINANCIAL_RULES.cashierDiscountLimit,
-        ) || 0,
-      ),
-    ),
-    maxCashDiscrepancyWithoutNote: Math.max(
-      0,
-      Number(
-        merged.maxCashDiscrepancyWithoutNote ??
-          DEFAULT_FINANCIAL_RULES.maxCashDiscrepancyWithoutNote,
-      ) || 0,
-    ),
-    maxInvoiceWithoutApproval: Math.max(
-      0,
-      Number(
-        merged.maxInvoiceWithoutApproval ??
-          DEFAULT_FINANCIAL_RULES.maxInvoiceWithoutApproval,
-      ) || 0,
-    ),
-    autoLockShiftHours: Math.max(
-      0,
-      Number(
-        merged.autoLockShiftHours ?? DEFAULT_FINANCIAL_RULES.autoLockShiftHours,
-      ) || 0,
-    ),
-    shiftAutoCloseGracePeriod: Math.max(
-      0,
-      Number(
-        merged.shiftAutoCloseGracePeriod ??
-          DEFAULT_FINANCIAL_RULES.shiftAutoCloseGracePeriod,
-      ) || 0,
-    ),
-    shiftCloseWarningMinutes: Math.max(
-      0,
-      Number(
-        merged.shiftCloseWarningMinutes ??
-          DEFAULT_FINANCIAL_RULES.shiftCloseWarningMinutes,
-      ) || 0,
-    ),
-    socialInsuranceEmployeeRate: Math.min(
-      100,
-      Math.max(
-        0,
-        Number(
-          merged.socialInsuranceEmployeeRate ??
-            DEFAULT_FINANCIAL_RULES.socialInsuranceEmployeeRate,
-        ) || 0,
-      ),
-    ),
-    socialInsuranceMonthlyCap: Math.max(
-      0,
-      Number(
-        merged.socialInsuranceMonthlyCap ??
-          DEFAULT_FINANCIAL_RULES.socialInsuranceMonthlyCap,
-      ) || 0,
-    ),
-    serviceChargeRate: Math.min(
-      100,
-      Math.max(
-        0,
-        Number(
-          merged.serviceChargeRate ?? DEFAULT_FINANCIAL_RULES.serviceChargeRate,
-        ) || 0,
-      ),
-    ),
-    incomeTaxBrackets:
-      Array.isArray(merged.incomeTaxBrackets) && merged.incomeTaxBrackets.length
-        ? merged.incomeTaxBrackets
-        : DEFAULT_FINANCIAL_RULES.incomeTaxBrackets,
-    socialInsuranceMonthlyMin: Math.max(
-      0,
-      Number(
-        merged.socialInsuranceMonthlyMin ??
-          DEFAULT_FINANCIAL_RULES.socialInsuranceMonthlyMin,
-      ) || 0,
-    ),
-    incomeTaxAnnualExemption: Math.max(
-      0,
-      Number(
-        merged.incomeTaxAnnualExemption ??
-          DEFAULT_FINANCIAL_RULES.incomeTaxAnnualExemption,
-      ) || 0,
-    ),
-    enabledPaymentMethods: Object.fromEntries(
-      Object.entries({
-        ...DEFAULT_FINANCIAL_RULES.enabledPaymentMethods,
-        ...(merged.enabledPaymentMethods || {}),
-      }).map(([key, value]) => [
-        key,
-        toBool(
-          value,
-          DEFAULT_FINANCIAL_RULES.enabledPaymentMethods[
-            key as keyof typeof DEFAULT_FINANCIAL_RULES.enabledPaymentMethods
-          ] ?? false,
-        ),
-      ]),
-    ),
-  };
-}
-
-function readStoredFinancialRules() {
   try {
     const raw = localStorage.getItem(FINANCIAL_RULES_STORAGE_KEY);
-    return raw
-      ? sanitizeFinancialRules(JSON.parse(raw))
-      : sanitizeFinancialRules(DEFAULT_FINANCIAL_RULES);
-  } catch (err) {
-    return sanitizeFinancialRules(DEFAULT_FINANCIAL_RULES);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && "saved" in parsed) {
+      return {
+        saved: sanitizeFinancialRules(parsed.saved),
+        draft: parsed.draft ? sanitizeFinancialRules(parsed.draft) : null,
+        version: Number(parsed.version) || 1,
+      };
+    }
+    return { saved: sanitizeFinancialRules(parsed), draft: null, version: 1 };
+  } catch {
+    return fallback;
   }
 }
 
-interface CapturedSuccess {
-  ok: true;
-  response: any;
-}
-
-interface CapturedFailure {
-  ok: false;
-  error: { response?: { status?: number; data?: unknown } };
-}
-
-async function captureRequest(request: Promise<unknown>): Promise<CapturedSuccess | CapturedFailure> {
+function writeStoredFinancialRules(
+  saved: FinancialRules,
+  draft: FinancialRules | null,
+  version: number,
+): void {
   try {
-    const response = await request;
-    return { ok: true, response };
-  } catch (error) {
-    return {
-      ok: false,
-      error: error as CapturedFailure["error"],
-    };
+    localStorage.setItem(
+      FINANCIAL_RULES_STORAGE_KEY,
+      JSON.stringify({ saved, draft, version }),
+    );
+  } catch {
+    // Storage full/blocked: the in-memory state remains authoritative.
   }
 }
 
 export default function useFinancialRules() {
   const { t } = useTranslation("owner");
+  const invalidateHistory = useInvalidateFinancialRulesHistory();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
-  const [rules, setRules] = useState(() => readStoredFinancialRules());
-  const [savedRules, setSavedRules] = useState(() => readStoredFinancialRules());
-  const [rulesVersion, setRulesVersion] = useState(1);
+  const [initialStored] = useState(readStoredFinancialRules);
+  const [rules, setRules] = useState<FinancialRules>(
+    () => initialStored.draft ?? initialStored.saved,
+  );
+  const [savedRules, setSavedRules] = useState<FinancialRules>(
+    () => initialStored.saved,
+  );
+  const [rulesVersion, setRulesVersion] = useState(
+    () => initialStored.version,
+  );
   const [invoices, setInvoices] = useState<AnyRecord[]>([]);
   const [expenses, setExpenses] = useState<AnyRecord[]>([]);
   const [shifts, setShifts] = useState<AnyRecord[]>([]);
-  const [auditRows, setAuditRows] = useState<AnyRecord[]>([]);
-  const [searchTerm, setSearchTerm] = useState("");
   const [changeReason, setChangeReason] = useState("");
   const [approverUsername, setApproverUsername] = useState("");
   const [approverPassword, setApproverPassword] = useState("");
@@ -321,9 +115,9 @@ export default function useFinancialRules() {
       else setLoading(true);
 
       const today = todayKey();
-      const [settingsRes, invoicesRes, expensesRes, shiftsRes, auditRes] =
+      const [settingsRes, invoicesRes, expensesRes, shiftsRes] =
         await Promise.all([
-          captureRequest(api.get("/financial-rules")),
+          captureRequest(getFinancialRules()),
           captureRequest(
             api.get("/invoices", {
               params: { from_date: today, to_date: today, limit: 500 },
@@ -336,32 +130,32 @@ export default function useFinancialRules() {
             }),
           ),
           captureRequest(api.get("/pos-shifts", { params: { limit: 20 } })),
-          captureRequest(
-            api.get("/activity-logs", {
-              params: {
-                page: 1,
-                page_size: 30,
-              },
-            }),
-          ),
         ]);
 
-      if (settingsRes.ok && typeof settingsRes.response?.data === "object") {
-        const payload = settingsRes.response.data as AnyRecord;
-        setRulesVersion(Number(payload.version) || 1);
+      let draftPreserved = false;
+      if (settingsRes.ok) {
+        const payload = settingsRes.response;
+        const serverVersion = Number(payload.version) || 1;
         const sanitized = sanitizeFinancialRules(payload);
-        setRules(sanitized);
+        // An offline draft from a previous session survives the reload:
+        // it stays on screen as unsaved work against the fresh server
+        // copy instead of being silently overwritten by it.
+        const storedNow = readStoredFinancialRules();
+        const preservedDraft =
+          storedNow.draft &&
+          diffRuleKeys(storedNow.draft, sanitized).length > 0
+            ? storedNow.draft
+            : null;
+        draftPreserved = preservedDraft !== null;
+        setRulesVersion(serverVersion);
         setSavedRules(sanitized);
-        localStorage.setItem(
-          FINANCIAL_RULES_STORAGE_KEY,
-          JSON.stringify(sanitized),
-        );
+        setRules(preservedDraft ?? sanitized);
+        writeStoredFinancialRules(sanitized, preservedDraft, serverVersion);
       }
 
       setInvoices(invoicesRes.ok ? asArray(invoicesRes.response) : []);
       setExpenses(expensesRes.ok ? asArray(expensesRes.response) : []);
       setShifts(shiftsRes.ok ? asArray(shiftsRes.response) : []);
-      setAuditRows(auditRes.ok ? asArray(auditRes.response) : []);
 
       let lastMessage = "";
       if (!settingsRes.ok) {
@@ -369,14 +163,10 @@ export default function useFinancialRules() {
           settingsRes.error?.response?.status === 404
             ? t("finRulesHook.localFallback")
             : t("finRulesHook.serverUnreachable");
-      } else if (
-        !invoicesRes.ok ||
-        !expensesRes.ok ||
-        !shiftsRes.ok ||
-        !auditRes.ok
-      ) {
-        lastMessage =
-          t("finRulesHook.partialLoad");
+      } else if (!invoicesRes.ok || !expensesRes.ok || !shiftsRes.ok) {
+        lastMessage = t("finRulesHook.partialLoad");
+      } else if (draftPreserved) {
+        lastMessage = t("finRulesHook.draftRestored");
       }
 
       setSyncStatus({
@@ -384,8 +174,8 @@ export default function useFinancialRules() {
         invoicesAvailable: invoicesRes.ok,
         expensesAvailable: expensesRes.ok,
         shiftsAvailable: shiftsRes.ok,
-        auditAvailable: auditRes.ok,
         lastMessage,
+        lastMessageTone: lastMessage ? "warning" : "info",
       });
     } catch (error) {
       console.error("Financial rules load error:", error);
@@ -433,58 +223,148 @@ export default function useFinancialRules() {
       ["open", "opened", "OPEN", "OPENED"].includes(String(shift.status || "")),
     ).length;
 
+    // A failed leg means "unknown", never zero: the page renders null
+    // metrics as an em dash instead of a confident-looking 0.00.
+    const revenueValue = syncStatus.invoicesAvailable ? revenue : null;
+    const expenseValue = syncStatus.expensesAvailable ? expenseTotal : null;
+
     return {
-      revenue,
-      expenseTotal,
-      net: revenue - expenseTotal,
-      discounts,
-      openShifts,
+      revenue: revenueValue,
+      expenseTotal: expenseValue,
+      net:
+        revenueValue !== null && expenseValue !== null
+          ? revenueValue - expenseValue
+          : null,
+      discounts: syncStatus.invoicesAvailable ? discounts : null,
+      openShifts: syncStatus.shiftsAvailable ? openShifts : null,
     };
-  }, [invoices, expenses, shifts]);
+  }, [
+    invoices,
+    expenses,
+    shifts,
+    syncStatus.invoicesAvailable,
+    syncStatus.expensesAvailable,
+    syncStatus.shiftsAvailable,
+  ]);
 
-  const filteredAuditRows = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-    const rows = auditRows.filter((row) =>
-      /invoice|discount|expense|shift|payment|refund|cash|financial_rules/i.test(
-        `${row.action || ""} ${row.entity_type || ""} ${row.description || ""}`,
-      ),
-    );
-    if (!query) return rows;
-    return rows.filter((row) =>
-      `${row.action || ""} ${row.entity_type || ""} ${row.description || ""}`
-        .toLowerCase()
-        .includes(query),
-    );
-  }, [auditRows, searchTerm]);
-
-  function updateRule(key: string, value: any) {
-    setRules((previous) => ({ ...previous, [key]: value }));
+  function updateRule(key: string, value: unknown) {
+    setRules((previous) => ({ ...previous, [key]: value }) as FinancialRules);
   }
 
   function updatePaymentMethod(key: string, value: boolean) {
-    setRules((previous) => ({
-      ...previous,
-      enabledPaymentMethods: {
-        ...(previous.enabledPaymentMethods || {}),
+    setRules((previous) => {
+      const enabledPaymentMethods = {
+        ...previous.enabledPaymentMethods,
         [key]: value,
-      },
-    }));
+      };
+      // A disabled channel can never stay the default tender: fall back
+      // to the first enabled channel so the draft is always coherent.
+      let defaultPaymentMethod = previous.defaultPaymentMethod;
+      if (!value && defaultPaymentMethod === key) {
+        defaultPaymentMethod =
+          PAYMENT_METHOD_ORDER.find(
+            (method) => enabledPaymentMethods[method],
+          ) || "cash";
+      }
+      return { ...previous, enabledPaymentMethods, defaultPaymentMethod };
+    });
   }
 
   const isDirty = useMemo(
-    () => JSON.stringify(rules) !== JSON.stringify(savedRules),
+    () => diffRuleKeys(rules, savedRules).length > 0,
     [rules, savedRules],
   );
 
+  // The backend gates on BOTH the stored flag and the incoming one, so
+  // the approver fields must show in either case — keying them off the
+  // draft alone hid them exactly when a bundled switch-off needed them.
+  const secondApproverRequired = useMemo(
+    () =>
+      Boolean(savedRules.requireSecondApproverForSensitiveRules) ||
+      Boolean(rules.requireSecondApproverForSensitiveRules),
+    [rules, savedRules],
+  );
+
+  const hasSensitiveChanges = useMemo(
+    () => sensitiveRulesChanged(rules, savedRules),
+    [rules, savedRules],
+  );
+
+  // Persist the draft on edit (debounced): a crash or accidental close
+  // restores unsaved work visibly instead of losing it. The saved copy
+  // and version ride along so the restore is exact.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      writeStoredFinancialRules(
+        savedRules,
+        diffRuleKeys(rules, savedRules).length > 0 ? rules : null,
+        rulesVersion,
+      );
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [rules, savedRules, rulesVersion]);
+
   function discardChanges() {
     setRules(savedRules);
+    setChangeReason("");
+    setApproverUsername("");
+    setApproverPassword("");
+    writeStoredFinancialRules(savedRules, null, rulesVersion);
   }
 
-  async function saveRules() {
+  async function executeSave(sectionKeys?: readonly string[]) {
     try {
       setSaving(true);
       const sanitizedRules = sanitizeFinancialRules(rules);
       setRules(sanitizedRules);
+      // Coherence gate: invalid brackets / inverted social range /
+      // all-channels-off block the save instead of being silently
+      // repaired by sanitization. Scoped saves only validate their slice.
+      const validationErrors = validateRulesForSave(
+        sanitizedRules,
+        sectionKeys,
+      );
+      if (validationErrors.length > 0) {
+        const message = t(validationErrors[0]);
+        toast.error(message);
+        setSyncStatus((current) => ({
+          ...current,
+          lastMessage: message,
+          lastMessageTone: "warning" as const,
+        }));
+        return false;
+      }
+      // Fail fast, before minting anything: a sensitive change under an
+      // active gate needs a reason and a second approver. The server
+      // checks the reason before consuming the token; mirror that order
+      // here so the owner is told what is missing instead of a generic
+      // rejection after a round-trip.
+      const gateActive = Boolean(
+        sanitizedRules.requireSecondApproverForSensitiveRules ||
+          savedRules.requireSecondApproverForSensitiveRules,
+      );
+      // Scoped sensitivity = section keys ∩ sensitive keys (toggling the
+      // gate flag alone within Approvals is bootstrap, not sensitive).
+      const sensitiveKeys = sectionKeys
+        ? sectionKeys.filter((key) =>
+            (SENSITIVE_RULE_KEYS as readonly string[]).includes(key),
+          )
+        : SENSITIVE_RULE_KEYS;
+      const sensitiveChanged = sensitiveRulesChanged(
+        sanitizedRules,
+        savedRules,
+        sensitiveKeys,
+      );
+      if (gateActive && sensitiveChanged) {
+        if (!changeReason.trim()) {
+          toast.error(t("finRulesHook.reasonRequired"));
+          return false;
+        }
+        if (!approverUsername.trim() || !approverPassword) {
+          toast.error(t("finRulesHook.approverRequired"));
+          return false;
+        }
+      }
       // Exchange the second approver's credentials for a purpose-bound
       // token first; the rules payload carries only the token.
       let approvalToken: string | undefined;
@@ -496,8 +376,16 @@ export default function useFinancialRules() {
         );
         approvalToken = approval.approval_token;
       }
-      const savedResponse = await api.put("/financial-rules", {
-        ...sanitizedRules,
+      const payloadBase: Record<string, unknown> = sectionKeys
+        ? Object.fromEntries(
+            sectionKeys.map((key) => [
+              key,
+              (sanitizedRules as unknown as AnyRecord)[key],
+            ]),
+          )
+        : (sanitizedRules as unknown as Record<string, unknown>);
+      const savedData = await saveFinancialRules({
+        ...payloadBase,
         expectedVersion: rulesVersion,
         ...(changeReason.trim() ? { reason: changeReason.trim() } : {}),
         ...(approvalToken ? { approvalToken } : {}),
@@ -505,38 +393,72 @@ export default function useFinancialRules() {
       setChangeReason("");
       setApproverUsername("");
       setApproverPassword("");
-      setRulesVersion(Number(savedResponse?.data?.version) || rulesVersion + 1);
+      const newVersion = Number(savedData?.version) || rulesVersion + 1;
+      setRulesVersion(newVersion);
       // No secondary /business-settings write here: the financial-rules
       // endpoint already fans the grace period (and tax/discount/payment
       // rails) out to the settings row in the same transaction. The extra
       // PUT bumped the shared settings version, so the NEXT save always
       // arrived with a stale expectedVersion and failed with 409.
-      setSavedRules(sanitizedRules);
-      localStorage.setItem(
-        FINANCIAL_RULES_STORAGE_KEY,
-        JSON.stringify(sanitizedRules),
+      const nextSaved = sectionKeys
+        ? sanitizeFinancialRules({
+            ...savedRules,
+            ...Object.fromEntries(
+              sectionKeys.map((key) => [
+                key,
+                (sanitizedRules as unknown as AnyRecord)[key],
+              ]),
+            ),
+          })
+        : sanitizedRules;
+      setSavedRules(nextSaved);
+      writeStoredFinancialRules(
+        nextSaved,
+        diffRuleKeys(sanitizedRules, nextSaved).length
+          ? sanitizedRules
+          : null,
+        newVersion,
       );
+      invalidateHistory();
       setSyncStatus((current) => ({
         ...current,
         rulesSource: "server",
         lastMessage: "",
+        lastMessageTone: "info" as const,
       }));
       toast.success(t("finRulesHook.saveSuccess"));
+      return true;
     } catch (error) {
       console.error("Financial rules save error:", error);
       const sanitizedRules = sanitizeFinancialRules(rules);
       setRules(sanitizedRules);
       const status =
         (error as { response?: { status?: number } })?.response?.status;
-      if (status === 409) {
+      const code = errorCodeOf(error);
+      if (status === 409 || code === "VERSION_CONFLICT") {
         // A version conflict is NOT an offline save: someone else owns the
         // current rules. Keep the edits on screen for review, but never
         // present them as saved and never overwrite the local copy.
         setSyncStatus((current) => ({
           ...current,
           lastMessage: t("finRulesHook.saveConflict"),
+          lastMessageTone: "warning" as const,
         }));
         toast.error(t("finRulesHook.saveConflictToast"));
+      } else if (code === "SECOND_APPROVER_REQUIRED") {
+        setSyncStatus((current) => ({
+          ...current,
+          lastMessage: t("finRulesHook.secondApproverRequiredToast"),
+          lastMessageTone: "warning" as const,
+        }));
+        toast.error(t("finRulesHook.secondApproverRequiredToast"));
+      } else if (code === "CHANGE_REASON_REQUIRED") {
+        setSyncStatus((current) => ({
+          ...current,
+          lastMessage: t("finRulesHook.reasonRequired"),
+          lastMessageTone: "warning" as const,
+        }));
+        toast.error(t("finRulesHook.reasonRequired"));
       } else if (typeof status === "number" && status >= 400) {
         // 403/422/5xx: the server actively refused this payload. Reporting
         // it as "saved locally" would leave the owner believing a tax or
@@ -544,19 +466,19 @@ export default function useFinancialRules() {
         setSyncStatus((current) => ({
           ...current,
           lastMessage: t("finRulesHook.saveRejected"),
+          lastMessageTone: "warning" as const,
         }));
         toast.error(t("finRulesHook.saveRejected"));
       } else {
         // No response at all (network down): the local draft is the honest
-        // fallback until sync returns.
-        localStorage.setItem(
-          FINANCIAL_RULES_STORAGE_KEY,
-          JSON.stringify(sanitizedRules),
-        );
+        // fallback until sync returns. It is stored AS a draft (saved
+        // copy untouched) so a reload restores it visibly unsaved.
+        writeStoredFinancialRules(savedRules, sanitizedRules, rulesVersion);
         setSyncStatus((current) => ({
           ...current,
           rulesSource: "local",
           lastMessage: t("finRulesHook.savedLocally"),
+          lastMessageTone: "warning" as const,
         }));
         toast.error(t("finRulesHook.offlineToast"));
       }
@@ -565,22 +487,20 @@ export default function useFinancialRules() {
     }
   }
 
+  async function saveRules() {
+    await executeSave(undefined);
+  }
+
+  /** Commit only one section's keys; other drafts stay unsaved. */
+  async function saveSection(sectionId: FinancialRuleSectionId) {
+    const section = FINANCIAL_RULE_SECTIONS[sectionId];
+    if (!section) return;
+    await executeSave(section.keys);
+  }
+
   async function exportRules() {
     try {
-      const response = await api.get("/exports/financial-rules", {
-        responseType: "blob",
-      });
-      const file = new globalThis.Blob([response.data], {
-        type: (response.headers?.["content-type"] as string | undefined) || "application/octet-stream",
-      });
-      const url = globalThis.URL.createObjectURL(file);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `financial_rules_${todayKey()}.xlsx`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      globalThis.URL.revokeObjectURL(url);
+      await downloadFinancialRulesExport();
       toast.success(t("finRulesHook.exportSuccess"));
     } catch (error) {
       console.error("Financial rules export error:", error);
@@ -595,9 +515,11 @@ export default function useFinancialRules() {
     activeTab,
     setActiveTab,
     rules,
+    savedRules,
+    rulesVersion,
+    secondApproverRequired,
+    hasSensitiveChanges,
     isDirty,
-    searchTerm,
-    setSearchTerm,
     changeReason,
     setChangeReason,
     approverUsername,
@@ -606,11 +528,11 @@ export default function useFinancialRules() {
     setApproverPassword,
     syncStatus,
     metrics,
-    filteredAuditRows,
     updateRule,
     updatePaymentMethod,
     discardChanges,
     saveRules,
+    saveSection,
     exportRules,
     loadData,
   };

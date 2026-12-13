@@ -41,6 +41,11 @@ from app.schemas.business_settings import (
     normalize_print_settings,
 )
 from app.services.activity_log_service import log_activity
+from app.services.settings_sections import (
+    get_print_settings as _get_print_settings_merged,
+    sync_loyalty_config,
+    sync_print_config,
+)
 from app.utils.media import process_image_content, get_upload_path
 from app.core.upload_security import validate_image, validate_video
 from app.core.clock import utc_now_naive
@@ -271,8 +276,9 @@ def _row_to_response(db: Session, row: BusinessSettings, etag: bool = False):
     payload["publicSiteStale"] = _public_site_is_stale(db, row, content)
     payload["staleFields"] = _public_site_stale_fields(db, row, content)
     # Old rows have NULL here; readers get the full documented baseline rather
-    # than an empty object the frontend would have to guess at.
-    payload["printSettings"] = normalize_print_settings(row.print_settings)
+    # than an empty object the frontend would have to guess at. The typed
+    # print_config table wins when present; the JSON column is the fallback.
+    payload["printSettings"] = _get_print_settings_merged(db, row.print_settings)
     out = JSONResponse(content=payload)
     if etag:
         # Returning a Response drops FastAPI's `response.headers` merge, so the
@@ -543,6 +549,13 @@ def restore_settings_revision(
         for field_name, value in writable_content.items():
             setattr(content, field_name, value)
         db.add(content)
+
+    # Restored loyalty/print documents must land in the normalized tables
+    # too, in this same transaction (see _apply_business_settings_update).
+    if "loyalty_settings" in writable_canonical:
+        sync_loyalty_config(db, writable_canonical["loyalty_settings"])
+    if "print_settings" in writable_canonical:
+        sync_print_config(db, writable_canonical["print_settings"])
 
     # Restoring a tax_rate replay must not diverge from the policy
     # document: sync it (plus a FinancialRuleVersion) in this transaction,
@@ -869,6 +882,13 @@ def _apply_business_settings_update(
         for field_name, value in writable_content.items():
             setattr(content, field_name, value)
         db.add(content)
+
+    # Keep the normalized loyalty/print tables in the same transaction as
+    # the JSON mirror above, so the two representations can never diverge.
+    if "loyalty_settings" in writable_canonical:
+        sync_loyalty_config(db, writable_canonical["loyalty_settings"])
+    if "print_settings" in writable_canonical:
+        sync_print_config(db, writable_canonical["print_settings"])
 
     if _tax_policy_sync is not None:
         _policy_before, _incoming_tax = _tax_policy_sync

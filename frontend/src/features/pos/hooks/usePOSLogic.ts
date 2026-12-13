@@ -1,4 +1,11 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+  type SetStateAction,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import { useSocket } from "@/context/SocketContext";
@@ -10,7 +17,10 @@ import {
   isProductOnlyOffer,
   offerAvailableUnits,
 } from "@/features/pos/utils";
-import { computeCheckoutPricing } from "@/features/pos/domain/pricing";
+import {
+  computeCheckoutPricing,
+  ownerDefaultPaymentMethod,
+} from "@/features/pos/domain/pricing";
 import { isWithinWorkingHours } from "@/features/pos/domain/workingHours";
 import {
   addItemToCart,
@@ -118,6 +128,32 @@ export function usePOSLogic(): POSContextValue {
   const [discount, setDiscount] = useState(0);
   const [pointsToRedeem, setPointsToRedeem] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+
+  // Owner default tender preselect: until the cashier picks a method
+  // themselves, the till follows business_settings.defaultPaymentMethod
+  // (mirrored from the financial rules). The ref keeps the latest
+  // settings readable inside the stable reset callbacks below.
+  const paymentMethodTouchedRef = useRef(false);
+  const businessSettingsRef = useRef(businessSettings);
+  useEffect(() => {
+    businessSettingsRef.current = businessSettings;
+  }, [businessSettings]);
+  const getOwnerDefaultPaymentMethod = useCallback(
+    () => ownerDefaultPaymentMethod(businessSettingsRef.current),
+    [],
+  );
+  const handleSetPaymentMethod = useCallback(
+    (action: SetStateAction<PaymentMethod>) => {
+      paymentMethodTouchedRef.current = true;
+      setPaymentMethod(action);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!paymentMethodTouchedRef.current) {
+      setPaymentMethod(ownerDefaultPaymentMethod(businessSettings));
+    }
+  }, [businessSettings]);
   const [activeAppointmentId, setActiveAppointmentId] =
     useState<ID | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -300,9 +336,10 @@ export function usePOSLogic(): POSContextValue {
       const barber = barbers.find(
         (b) => String(b.id) === String(selectedBarberId),
       );
-      if (barber && barber.service_ids && barber.service_ids.length > 0) {
+      const barberServiceIds = barber?.serviceIds ?? barber?.service_ids;
+      if (barber && barberServiceIds && barberServiceIds.length > 0) {
         baseServices = services.filter((s) =>
-          barber.service_ids.includes(s.id),
+          barberServiceIds.includes(s.id),
         );
       }
     }
@@ -443,7 +480,7 @@ export function usePOSLogic(): POSContextValue {
       );
       toast.success(
         t("logic.assigned_all", {
-          name: barber.display_name || t("cart.expert_fallback"),
+          name: barber.displayName || barber.display_name || t("cart.expert_fallback"),
         }),
       );
     },
@@ -477,14 +514,15 @@ export function usePOSLogic(): POSContextValue {
     setCustomerPhone("");
     setCustomerMatch(null);
     setCustomerLookupError(null);
-    setPaymentMethod("cash");
+    paymentMethodTouchedRef.current = false;
+    setPaymentMethod(getOwnerDefaultPaymentMethod());
     setIsSplitPayment(false);
     setSplitLines([]);
     setActiveAppointmentId(null);
     setItemSearchQuery("");
     setActiveCategory("all");
     sessionCustomerRequest.current += 1;
-  }, []);
+  }, [getOwnerDefaultPaymentMethod]);
 
   /** Wipe every sale-scoped field. Mode returns to the session queue. */
   const resetPOS = useCallback(
@@ -550,7 +588,8 @@ export function usePOSLogic(): POSContextValue {
       setCustomerPhone(phone);
       setCustomerLookupError(null);
       setDiscount(0);
-      setPaymentMethod("cash");
+      paymentMethodTouchedRef.current = false;
+      setPaymentMethod(getOwnerDefaultPaymentMethod());
       setIsSplitPayment(false);
       setSplitLines([]);
       setItemSearchQuery("");
@@ -718,6 +757,7 @@ export function usePOSLogic(): POSContextValue {
       setDiscount(s.discount);
       setDiscountReason(s.discountReason);
       setPointsToRedeem(s.pointsToRedeem);
+      paymentMethodTouchedRef.current = true;
       setPaymentMethod(s.paymentMethod);
       setIsSplitPayment(s.isSplitPayment);
       setSplitLines(s.splitLines);
@@ -842,7 +882,7 @@ export function usePOSLogic(): POSContextValue {
     maxRedeemablePoints,
     redemptionRate,
     paymentMethod,
-    setPaymentMethod,
+    setPaymentMethod: handleSetPaymentMethod,
     activeAppointmentId,
     setActiveAppointmentId,
     heldSales,

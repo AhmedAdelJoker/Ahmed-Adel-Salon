@@ -3,9 +3,11 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import String, cast, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import require_owner, require_owner_or_manager
+from app.core.errors import http_error
 from app.db.session import get_db
 from app.models.business_settings import BusinessSettings
 from app.models.financial_rule_version import FinancialRuleVersion
@@ -23,6 +25,49 @@ from app.services.financial_policy import (
 )
 
 router = APIRouter(prefix="/financial-rules", tags=["Financial Rules"])
+
+# Keys whose change is "sensitive" for maker–checker purposes when the
+# owner has switched the second approver on. Gradually expanded from the
+# original tax+rails pair: the cashier cap, service charge and the payroll
+# statutory inputs move money just as directly. Keep this list in sync
+# with SENSITIVE_RULE_KEYS in the frontend hook.
+SENSITIVE_RULE_KEYS = (
+    "taxRate",
+    "enabledPaymentMethods",
+    "cashierDiscountLimit",
+    "serviceChargeRate",
+    "serviceChargeTaxable",
+    "payrollTaxEnabled",
+    "socialInsuranceEmployeeRate",
+    "socialInsuranceMonthlyCap",
+    "socialInsuranceMonthlyMin",
+    "incomeTaxAnnualExemption",
+    "incomeTaxBrackets",
+    "payrollEffectiveFrom",
+    "payrollTaxPlugin",
+)
+
+_SENSITIVE_NUMERIC_KEYS = {
+    "taxRate",
+    "cashierDiscountLimit",
+    "serviceChargeRate",
+    "socialInsuranceEmployeeRate",
+    "socialInsuranceMonthlyCap",
+    "socialInsuranceMonthlyMin",
+    "incomeTaxAnnualExemption",
+}
+
+
+def _sensitive_changed(previous: dict, merged: dict) -> bool:
+    for key in SENSITIVE_RULE_KEYS:
+        before = previous.get(key)
+        after = merged.get(key)
+        if key in _SENSITIVE_NUMERIC_KEYS:
+            if Decimal(str(before or 0)) != Decimal(str(after or 0)):
+                return True
+        elif before != after:
+            return True
+    return False
 
 
 class EnabledPaymentMethodsPayload(BaseModel):
@@ -64,6 +109,10 @@ class FinancialRulesPayload(BaseModel):
     default_payment_method: str = "cash"
     enabled_payment_methods: EnabledPaymentMethodsPayload = EnabledPaymentMethodsPayload()
     payroll_tax_enabled: bool = False
+    payroll_tax_plugin: str = Field(default="generic", max_length=32)
+    payroll_effective_from: str | None = Field(
+        default=None, max_length=10, pattern=r"^\d{4}-\d{2}(-\d{2})?$"
+    )
     social_insurance_employee_rate: float = Field(default=11, ge=0, le=100)
     social_insurance_monthly_cap: float = Field(default=16700, ge=0)
     social_insurance_monthly_min: float = Field(default=2700, ge=0)
@@ -79,9 +128,11 @@ class FinancialRulesPayload(BaseModel):
     approval_token: str | None = Field(default=None, max_length=2048)
     version: int = Field(default=1, ge=1)
     expected_version: int | None = Field(default=None, ge=1)
-    # Optional change reason, stored on the version-history row (never in
-    # the policy document itself). Owners should give one for tax/rail
-    # changes; it stays optional so existing API clients keep working.
+    # Change reason, stored on the version-history row (never in the
+    # policy document itself). Optional for ordinary edits; REQUIRED
+    # whenever the maker–checker gate is active and a sensitive key
+    # changed (enforced in the PUT handler, checked before the token so a
+    # missing reason never burns the approver's single-use token).
     reason: str | None = Field(default=None, max_length=500)
 
     # Unknown keys must fail loudly instead of being silently dropped: that is
@@ -106,6 +157,10 @@ def _sync_policy_to_engine(db: Session, rules: dict) -> None:
     settings.tax_rate = Decimal(str(rules.get("taxRate", 0) or 0))
     settings.service_charge_rate = Decimal(str(rules.get("serviceChargeRate", 0) or 0))
     settings.service_charge_taxable = bool(rules.get("serviceChargeTaxable", False))
+    # The rules key is the single percent cap. The legacy EGP amount mode
+    # was retired (settings UI is read-only with a link here; migration
+    # phase7fin20261 converts any remaining amount rows), so every save
+    # fans out as percent — one door, one meaning.
     settings.cashier_discount_limit_type = "percent"
     settings.cashier_discount_limit_value = Decimal(
         str(rules.get("cashierDiscountLimit", 50) or 0)
@@ -126,6 +181,10 @@ def _sync_policy_to_engine(db: Session, rules: dict) -> None:
     )
     settings.allow_vodafone_cash = bool(methods.get("wallet", True))
     settings.allow_instapay = bool(methods.get("instapay", True))
+    # Default tender mirror: sanitize already allowlists the value.
+    settings.default_payment_method = str(
+        rules.get("defaultPaymentMethod") or "cash"
+    )
     db.add(settings)
 
 
@@ -137,8 +196,146 @@ def read_financial_rules(
     del current_user
     policy = get_financial_policy(db)
     settings = db.query(BusinessSettings).first()
-    policy["version"] = settings.version if settings else 1
+    policy["version"] = (
+        (getattr(settings, "financial_rules_version", None) or 1)
+        if settings
+        else 1
+    )
     return policy
+
+
+def _commit_policy_update(
+    db: Session,
+    current_user: User,
+    previous: dict,
+    merged: dict,
+    *,
+    expected_version: int,
+    reason: str | None,
+    approval_token: str | None,
+    log_action: str,
+    log_description: str,
+) -> dict:
+    """Gate, persist, CAS-bump, version and audit one policy document.
+
+    Shared by the PUT handler and history restore so both paths get
+    the maker–checker gate, atomic version bump, engine sync and
+    immutable version row semantics exactly once.
+    """
+    # Maker–checker for sensitive changes: when the owner has switched it
+    # on, touching SENSITIVE_RULE_KEYS needs a SECOND active owner/admin
+    # to co-sign with their own password, plus a written change reason.
+    # The gate reads BOTH the stored flag and the incoming one: checking
+    # only the merged document let a writer switch the flag off in the
+    # same PUT as a tax change and skip the co-signer entirely. The flag
+    # alone (no sensitive key touched) can still be switched solo.
+    sensitive_changed = _sensitive_changed(previous, merged)
+    gate_active = bool(
+        previous.get("requireSecondApproverForSensitiveRules")
+        or merged.get("requireSecondApproverForSensitiveRules")
+    )
+    if gate_active and sensitive_changed:
+        # Reason first: it is cheap to check, and a missing reason must
+        # never burn the approver's single-use token.
+        if not (reason and reason.strip()):
+            raise http_error(
+                422,
+                "CHANGE_REASON_REQUIRED",
+                "سبب التغيير مطلوب عند تعديل قاعدة مالية حسّاسة",
+            )
+        try:
+            approver = consume_manager_approval(
+                db,
+                approval_token,
+                purpose=PURPOSE_FINANCIAL_RULES_UPDATE,
+                requester_id=int(current_user.id),
+            )
+        except HTTPException as exc:
+            if exc.status_code == 403:
+                raise http_error(
+                    403,
+                    "SECOND_APPROVER_REQUIRED",
+                    "هذا التعديل يتطلب اعتماد مالك/مشرف ثانٍ مختلف",
+                ) from exc
+            raise
+        # Maker–checker is meaningless if the maker co-signs their own
+        # change: a different owner/admin must hold the token.
+        if approver.id == current_user.id:
+            raise http_error(
+                403,
+                "SECOND_APPROVER_REQUIRED",
+                "لا يمكن اعتماد تعديلك بنفسك — يلزم مالك/مشرف ثانٍ مختلف",
+            )
+
+    updated = save_financial_policy(db, merged)
+    _sync_policy_to_engine(db, updated)
+    db.flush()
+    # Re-query: save_financial_policy creates the settings row when none
+    # exists yet, and the `settings` snapshot above is still None in that
+    # case — bumping the version on it silently dropped the increment (the
+    # response claimed version+1 while the stored row stayed at 1, defeating
+    # the optimistic lock on the next save).
+    saved_settings = db.query(BusinessSettings).first()
+    if saved_settings is None:  # pragma: no cover - save just flushed the row
+        raise http_error(500, "FINANCIAL_RULES_SAVE_FAILED", "تعذّر حفظ القواعد المالية")
+    # Atomic compare-and-swap on the DEDICATED financial-rules counter:
+    # the version only advances when it still equals what the writer
+    # read, so two concurrent saves cannot both pass a read-then-write
+    # check and clobber each other. The shared settings version also
+    # bumps (settings readers must notice the mirrored columns moved),
+    # but settings writes no longer bump this counter — unrelated
+    # sections cannot spuriously 409 the rules page anymore.
+    bumped = (
+        db.query(BusinessSettings)
+        .filter(
+            BusinessSettings.id == saved_settings.id,
+            BusinessSettings.financial_rules_version == expected_version,
+        )
+        .update(
+            {
+                "version": BusinessSettings.version + 1,
+                "financial_rules_version": expected_version + 1,
+            },
+            synchronize_session=False,
+        )
+    )
+    if bumped != 1:
+        db.rollback()
+        raise http_error(
+            409,
+            "VERSION_CONFLICT",
+            "القواعد المالية تغيّرت من جهة أخرى، حدّث الصفحة وحاول مجددًا",
+        )
+    updated["version"] = expected_version + 1
+    # Immutable version history in the SAME transaction: the rules, the
+    # mirrored engine columns, the version bump and this row commit — or
+    # roll back — together.
+    db.add(
+        FinancialRuleVersion(
+            version=updated["version"],
+            changed_by_id=current_user.id,
+            reason=(reason.strip() if reason and reason.strip() else None),
+            old_values=previous,
+            new_values={k: v for k, v in updated.items() if k != "version"},
+        )
+    )
+    db.flush()
+    # Commit the rules explicitly BEFORE the audit log. log_activity also
+    # commits internally (and swallows/rolls back on failure); relying on it
+    # meant this endpoint could report "saved" for a write that a later
+    # rollback in the log call silently undid. Now the save is durable first,
+    # and a failed audit entry can only lose the log line — never the rules.
+    db.commit()
+    log_activity(
+        db,
+        user_id=current_user.id,
+        action=log_action,
+        entity_type="financial_rules",
+        description=log_description,
+        old_values=previous,
+        new_values=updated,
+    )
+    return updated
 
 
 @router.put("", response_model=FinancialRulesPayload, response_model_exclude={"expected_version", "approval_token"})
@@ -148,12 +345,28 @@ def update_financial_rules(
     current_user: User = Depends(require_owner),
 ):
     settings = db.query(BusinessSettings).first()
-    current_version = settings.version if settings else 1
-    if (
-        payload.expected_version is not None
-        and payload.expected_version != current_version
-    ):
-        raise HTTPException(status_code=409, detail="القواعد المالية تغيّرت من جهة أخرى، حدّث الصفحة وحاول مجددًا")
+    current_version = (
+        (getattr(settings, "financial_rules_version", None) or 1)
+        if settings
+        else 1
+    )
+    # Optimistic locking is mandatory on this endpoint: a PUT without
+    # expectedVersion used to take a blind-bump path that silently
+    # lost-update a concurrent writer. The field stays optional in the
+    # shared payload schema (preview reuses it), so enforce it here —
+    # after the role dependency, so a manager still gets a clean 403.
+    if payload.expected_version is None:
+        raise http_error(
+            422,
+            "EXPECTED_VERSION_REQUIRED",
+            "يلزم إرسال expectedVersion مع أي حفظ للقواعد المالية",
+        )
+    if payload.expected_version != current_version:
+        raise http_error(
+            409,
+            "VERSION_CONFLICT",
+            "القواعد المالية تغيّرت من جهة أخرى، حدّث الصفحة وحاول مجددًا",
+        )
 
     previous = get_financial_policy(db)
     # Partial writes merge onto the stored policy. Every payload field has a
@@ -173,110 +386,126 @@ def update_financial_rules(
         else:
             merged[key] = value
 
-    # Maker–checker for sensitive rails: when the owner has switched it on,
-    # changing the VAT rate or the enabled payment channels needs a SECOND
-    # active owner/admin to co-sign with their own password. The flag itself
-    # can be switched by the owner alone (bootstrap), and non-sensitive
-    # edits never need a co-signer.
-    sensitive_changed = (
-        Decimal(str(merged.get("taxRate", 0) or 0))
-        != Decimal(str(previous.get("taxRate", 0) or 0))
-        or (merged.get("enabledPaymentMethods") or {})
-        != (previous.get("enabledPaymentMethods") or {})
-    )
-    if merged.get("requireSecondApproverForSensitiveRules") and sensitive_changed:
-        try:
-            approver = consume_manager_approval(
-                db,
-                payload.approval_token,
-                purpose=PURPOSE_FINANCIAL_RULES_UPDATE,
-                requester_id=int(current_user.id),
-            )
-        except HTTPException as exc:
-            if exc.status_code == 403:
-                raise HTTPException(
-                    status_code=403, detail="SECOND_APPROVER_REQUIRED"
-                ) from exc
-            raise
-        # Maker–checker is meaningless if the maker co-signs their own
-        # change: a different owner/admin must hold the token.
-        if approver.id == current_user.id:
-            raise HTTPException(status_code=403, detail="SECOND_APPROVER_REQUIRED")
-
-    updated = save_financial_policy(db, merged)
-    _sync_policy_to_engine(db, updated)
-    db.flush()
-    # Re-query: save_financial_policy creates the settings row when none
-    # exists yet, and the `settings` snapshot above is still None in that
-    # case — bumping the version on it silently dropped the increment (the
-    # response claimed version+1 while the stored row stayed at 1, defeating
-    # the optimistic lock on the next save).
-    saved_settings = db.query(BusinessSettings).first()
-    if saved_settings is None:  # pragma: no cover - save just flushed the row
-        raise HTTPException(status_code=500, detail="تعذّر حفظ القواعد المالية")
-    if payload.expected_version is not None:
-        # Atomic compare-and-swap: the version only advances when it still
-        # equals what the writer read, so two concurrent saves cannot both
-        # pass a read-then-write check and clobber each other.
-        bumped = (
-            db.query(BusinessSettings)
-            .filter(
-                BusinessSettings.id == saved_settings.id,
-                BusinessSettings.version == payload.expected_version,
-            )
-            .update({"version": payload.expected_version + 1}, synchronize_session=False)
-        )
-        if bumped != 1:
-            db.rollback()
-            raise HTTPException(status_code=409, detail="القواعد المالية تغيّرت من جهة أخرى، حدّث الصفحة وحاول مجددًا")
-        updated["version"] = payload.expected_version + 1
-    else:
-        saved_settings.version = (saved_settings.version or current_version) + 1
-        db.add(saved_settings)
-        updated["version"] = saved_settings.version
-    # Immutable version history in the SAME transaction: the rules, the
-    # mirrored engine columns, the version bump and this row commit — or
-    # roll back — together.
-    db.add(
-        FinancialRuleVersion(
-            version=updated["version"],
-            changed_by_id=current_user.id,
-            reason=(payload.reason.strip() if payload.reason and payload.reason.strip() else None),
-            old_values=previous,
-            new_values={k: v for k, v in updated.items() if k != "version"},
-        )
-    )
-    db.flush()
-    # Commit the rules explicitly BEFORE the audit log. log_activity also
-    # commits internally (and swallows/rolls back on failure); relying on it
-    # meant this endpoint could report "saved" for a write that a later
-    # rollback in the log call silently undid. Now the save is durable first,
-    # and a failed audit entry can only lose the log line — never the rules.
-    db.commit()
-    log_activity(
+    return _commit_policy_update(
         db,
-        user_id=current_user.id,
-        action="update_financial_rules",
-        entity_type="financial_rules",
-        description="تم تحديث القواعد المالية",
-        old_values=previous,
-        new_values=updated,
+        current_user,
+        previous,
+        merged,
+        expected_version=int(payload.expected_version or 0),
+        reason=payload.reason,
+        approval_token=payload.approval_token,
+        log_action="update_financial_rules",
+        log_description="تم تحديث القواعد المالية",
     )
-    return updated
 
+
+
+class FinancialRulesRestorePayload(BaseModel):
+    """Restore target: the version the writer read plus gate material."""
+
+    expected_version: int = Field(..., ge=1)
+    reason: str | None = Field(default=None, max_length=500)
+    approval_token: str | None = Field(default=None, max_length=2048)
+
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, extra="forbid"
+    )
+
+
+@router.post("/history/{row_id}/restore", response_model=FinancialRulesPayload, response_model_exclude={"expected_version", "approval_token"})
+def restore_financial_rules(
+    row_id: int,
+    payload: FinancialRulesRestorePayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner),
+):
+    """Re-apply a recorded version's policy document as a new save.
+
+    Goes through the exact PUT commit path (maker–checker when the
+    restore touches sensitive keys, atomic CAS on expectedVersion,
+    engine sync, fresh FinancialRuleVersion row), so a restore is
+    itself auditable and reversible.
+    """
+    settings = db.query(BusinessSettings).first()
+    current_version = (
+        (getattr(settings, "financial_rules_version", None) or 1)
+        if settings
+        else 1
+    )
+    if payload.expected_version != current_version:
+        raise http_error(
+            409,
+            "VERSION_CONFLICT",
+            "القواعد المالية تغيّرت من جهة أخرى، حدّث الصفحة وحاول مجددًا",
+        )
+    row = (
+        db.query(FinancialRuleVersion)
+        .filter(FinancialRuleVersion.id == row_id)
+        .first()
+    )
+    if row is None:
+        raise http_error(
+            404,
+            "FINANCIAL_RULE_VERSION_NOT_FOUND",
+            "نسخة القواعد المطلوب استعادتها غير موجودة",
+        )
+    previous = get_financial_policy(db)
+    merged = dict(previous)
+    merged.update(row.new_values or {})
+    reason = (
+        payload.reason.strip()
+        if payload.reason and payload.reason.strip()
+        else f"restore:v{row.version}"
+    )
+    return _commit_policy_update(
+        db,
+        current_user,
+        previous,
+        merged,
+        expected_version=payload.expected_version,
+        reason=reason,
+        approval_token=payload.approval_token,
+        log_action="restore_financial_rules",
+        log_description="تمت استعادة نسخة سابقة من القواعد المالية",
+    )
 
 @router.get("/history")
 def read_financial_rules_history(
     limit: int = Query(default=30, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    q: str | None = Query(default=None, max_length=100),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner),
 ):
-    """Newest-first structured history of rule saves (before/after + reason)."""
+    """Newest-first structured history of rule saves (before/after + reason).
+
+    `q` filters server-side across the reason, the actor's name/username
+    and the version number, so search stays correct beyond one page.
+    """
     del current_user
+    query = db.query(FinancialRuleVersion).options(
+        joinedload(FinancialRuleVersion.changed_by)
+    )
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        actor_match = (
+            db.query(User.id)
+            .filter(
+                User.id == FinancialRuleVersion.changed_by_id,
+                or_(User.username.ilike(term), User.full_name.ilike(term)),
+            )
+            .exists()
+        )
+        query = query.filter(
+            or_(
+                FinancialRuleVersion.reason.ilike(term),
+                cast(FinancialRuleVersion.version, String).ilike(term),
+                actor_match,
+            )
+        )
     rows = (
-        db.query(FinancialRuleVersion)
-        .options(joinedload(FinancialRuleVersion.changed_by))
-        .order_by(FinancialRuleVersion.id.desc())
+        query.order_by(FinancialRuleVersion.id.desc())
+        .offset(offset)
         .limit(limit)
         .all()
     )
@@ -325,7 +554,6 @@ def preview_financial_rules(
     whether manager approval would trigger, and whether the payment
     channel is enabled under the candidate rails.
     """
-    del current_user
     previous = get_financial_policy(db)
     merged = dict(previous)
     if payload.policy is not None:
@@ -356,7 +584,7 @@ def preview_financial_rules(
     approval_limit = Decimal(str(candidate.get("maxInvoiceWithoutApproval", 0) or 0))
     role = str(payload.role or "cashier").strip().lower()
 
-    return {
+    result = {
         "tax_rate": float(tax_rate),
         "taxable_amount": float(taxable),
         "tax_amount": float(tax_amount),
@@ -373,5 +601,10 @@ def preview_financial_rules(
             and role == "cashier"
         ),
         "payment_method_enabled": is_rule_method_enabled(candidate, payload.payment_method),
-        "policy": candidate,
     }
+    # The full merged candidate is the owner's effective policy; GET is
+    # owner-only, so only owners/admins get it echoed back. Managers and
+    # accountants previewing a sale see the simulated outcomes only.
+    if str(getattr(current_user, "role", "") or "").strip().lower() in ("owner", "admin"):
+        result["policy"] = candidate
+    return result

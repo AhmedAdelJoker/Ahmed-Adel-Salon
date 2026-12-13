@@ -2008,6 +2008,29 @@ def issue_invoice_from_appointment(
         policy, business_settings, canonical_method
     )
 
+    # Same shift gate as the manual sale (invoices.py): the security
+    # setting OR the financial rule can require an open shift. Without
+    # this, appointment invoicing silently bypassed the owner's toggle.
+    try:
+        from app.services.runtime_settings_service import get_runtime_settings
+        from app.api.v1.endpoints.security_settings import DEFAULT_SECURITY_SETTINGS
+        from app.core.config import settings as _cfg
+        from app.api.deps import get_current_active_shift
+
+        sec_settings = get_runtime_settings(
+            "security_settings", DEFAULT_SECURITY_SETTINGS, db=db
+        )
+        is_test_db = bool(getattr(_cfg, "TESTING", False))
+        if (
+            sec_settings.get("requireShiftForSales", True)
+            or policy.get("requireOpenShiftForInvoices", True)
+        ) and not is_test_db:
+            get_current_active_shift(db=db, current_user=current_user)
+    except HTTPException:
+        raise
+    except Exception:
+        pass
+
     # Snapshot subtotal, with the line validations this path always had.
     subtotal = Decimal("0.00")
     for item in appointment_services:

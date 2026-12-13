@@ -436,10 +436,27 @@ class PosCheckoutService:
         policy: dict,
         business_settings: BusinessSettings | None,
         requested_method: str,
+        split_payments: list | None = None,
     ) -> str:
-        """Canonical method, or 400 when the owner disabled that channel."""
+        """Canonical method, or 400 when the owner disabled that channel.
+
+        A split tender is only as legal as its legs: `"split"` itself
+        bypassed every channel check, so disabling card/wallet in the
+        financial rules did not stop a split payment containing them.
+        When the legs are supplied, each one is validated like a
+        single-method sale; a nested "split" leg is rejected outright.
+        """
         requested_method = normalize_invoice_payment_method(requested_method)
         if requested_method == "split":
+            for leg in split_payments or []:
+                leg_method = str(getattr(leg, "payment_method", "") or "")
+                if normalize_invoice_payment_method(leg_method) == "split":
+                    raise HTTPException(
+                        status_code=400, detail="لا يمكن تقسيم دفعة مجزأة مرة أخرى"
+                    )
+                PosCheckoutService.validate_payment_channel(
+                    policy, business_settings, leg_method
+                )
             return requested_method
         if not is_rule_method_enabled(policy, requested_method):
             raise HTTPException(status_code=400, detail="طريقة الدفع غير مفعّلة في القواعد المالية")
@@ -647,7 +664,10 @@ class PosCheckoutService:
         quote_customer = PosCheckoutService.resolve_customer_for_quote(db, payload)
         resolved_items = PosCheckoutService.resolve_items(db, payload)
         requested_method = PosCheckoutService.validate_payment_channel(
-            policy, business_settings, str(payload.payment_method or "cash")
+            policy,
+            business_settings,
+            str(payload.payment_method or "cash"),
+            split_payments=payload.split_payments,
         )
         totals = PosCheckoutService.calculate_totals(
             db,
@@ -725,6 +745,16 @@ class PosCheckoutService:
             )
 
         if payload.payment_method == "split":
+            # Defense in depth: the quote path validates the legs, but
+            # record_payments is also reached from appointment invoicing,
+            # which never quoted. Re-validate here against the live
+            # policy so a disabled channel cannot be booked, split or not.
+            PosCheckoutService.validate_payment_channel(
+                get_financial_policy(db),
+                db.query(BusinessSettings).first(),
+                "split",
+                split_payments=payload.split_payments,
+            )
             for index, split_payment in enumerate(payload.split_payments or [], start=1):
                 record_one(
                     split_payment.payment_method,

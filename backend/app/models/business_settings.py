@@ -40,7 +40,7 @@ class BusinessSettings(Base):
     public_slug = Column(String(255), nullable=True)
 
     cashier_discount_limit_type = Column(String(20), nullable=False, default="percent")
-    cashier_discount_limit_value = Column(Numeric(10, 2), nullable=False, default=10)
+    cashier_discount_limit_value = Column(Numeric(10, 2), nullable=False, default=50, server_default="50")
     manager_discount_limit_type = Column(String(20), nullable=False, default="percent")
     manager_discount_limit_value = Column(Numeric(10, 2), nullable=False, default=50)
 
@@ -48,6 +48,10 @@ class BusinessSettings(Base):
     allow_vodafone_cash = Column(Boolean, nullable=False, default=True)
     allow_instapay = Column(Boolean, nullable=False, default=True)
     allow_bank_card = Column(Boolean, nullable=False, default=True)
+    # Owner default tender mirror (financial_rules.defaultPaymentMethod),
+    # synced on every rules save so the till pre-selects it — cashiers
+    # cannot read the owner-only rules endpoint.
+    default_payment_method = Column(String(20), nullable=False, default="cash", server_default="cash")
     # VAT percentage applied to invoices, e.g. 5 (means 5%). 0 disables tax.
     tax_rate = Column(Numeric(5, 2), nullable=False, default=0, server_default="0")
     # Service charge mirror (financial_rules.serviceChargeRate/Taxable),
@@ -71,6 +75,11 @@ class BusinessSettings(Base):
     # 4-digit PIN authorising a penalty waiver. Stored as a hash; never echoed
     # back in any response. An unset PIN disables waivers entirely.
     penalty_cancel_pin_hash = Column(String(255), nullable=True)
+    # Brute-force guard for the cancellation PIN: consecutive failures are
+    # counted here and lock verification for a cooldown window (see the
+    # penalties endpoints). Reset on success and on PIN change.
+    penalty_pin_failed_attempts = Column(Integer, nullable=False, default=0, server_default="0")
+    penalty_pin_locked_until = Column(DateTime(timezone=True), nullable=True)
     shift_auto_close_grace_period = Column(Integer, nullable=False, default=30)  # Minutes after closing time before auto-close
     # Public-site content (landing_*/social_*) lives in public_site_content
     # since pgsplit20261; the settings API merges both rows into one payload.
@@ -102,6 +111,12 @@ class BusinessSettings(Base):
     # Settings revision counter. Bumped on every accepted write so concurrent
     # editors can detect a lost update instead of clobbering each other.
     version = Column(Integer, nullable=False, default=1, server_default="1")
+    # Dedicated optimistic-lock counter for the financial-rules document.
+    # The shared `version` above bumps on EVERY settings section, which
+    # made unrelated saves (working hours…) spuriously 409 the rules
+    # page. Rules saves bump both counters; settings writes bump only
+    # the shared one, so the two editors no longer invalidate each other.
+    financial_rules_version = Column(Integer, nullable=False, default=1, server_default="1")
     # Owner-edited financial policy. Stored with the rest of the salon's
     # settings so the engine and the UI read one transactional source instead
     # of a process-local JSON file. The runtime JSON remains a read-only

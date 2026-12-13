@@ -361,7 +361,7 @@
       "compare": "مقارنة بالفترة {{range}}",
       "revenue": "إجمالي الإيرادات",
       "expenses": "إجمالي المصروفات",
-      "net": "صافي الربح",
+      "net": "صافي التشغيل",
       "margin": "هامش الربح",
       "invoiceCount": "عدد الفواتير",
       "expenseCount": "بنود المصروف",
@@ -382,7 +382,8 @@
       "failed": "تعذّر تجهيز مستند الطباعة",
       "chargedRevenue": "إيرادات محصلة من العملاء (شامل الضريبة)",
       "netRevenue": "صافي الإيراد قبل الضريبة",
-      "taxNote": "منها ضريبة مستحقة للدولة {{tax}}"
+      "taxNote": "منها ضريبة مستحقة للدولة {{tax}}",
+      "dailyNet": "الصافي اليومي"
     },
     "trend": {
       "title": "منحنى الإيراد والصرف",
@@ -898,6 +899,26 @@
     },
     "exportMenu": {
       "button": "تصدير"
+    },
+    "insights": {
+      "title": "رؤى سريعة",
+      "cancellationsTitle": "طلب لم يتحقق",
+      "cancellationsBody": "{{cancelled}} إلغاء و{{noShow}} عدم حضور من {{total}} حجزًا — {{rate}}% من الطلب ضائع",
+      "completionTitle": "نسبة إتمام منخفضة",
+      "completionBody": "أُنجز {{pct}}% فقط من الحجوزات في هذه الفترة",
+      "bestDayTitle": "أفضل يوم في الفترة",
+      "bestDayBody": "{{date}} حقق {{revenue}} — أعلى يوم إيرادًا",
+      "expenseShareTitle": "تركيز المصروفات",
+      "expenseShareBody": "{{label}} يمثل {{pct}}% من المصروفات التشغيلية",
+      "netDropTitle": "تراجع الصافي النقدي",
+      "netDropBody": "انخفض صافي التدفق النقدي {{pct}}% عن الفترة السابقة",
+      "viewDay": "فواتير اليوم"
+    },
+    "dayDrill": {
+      "title": "فواتير {{date}}",
+      "emptyTitle": "لا فواتير في هذا اليوم",
+      "emptyHint": "جرّب يومًا آخر من الرسم البياني.",
+      "viewDayRange": "عرض اليوم كنطاق التقرير"
     },
     "title": "التقارير التشغيلية",
     "subtitle": "تحليل الأداء التشغيلي المتقدم: التدفقات، كفاءة الخدمات، وسجل الحركات.",
@@ -4122,6 +4143,8 @@
     "snoozeFailed": "تعذر تأجيل التنبيه"
   },
   "empReports": {
+    "employeeOnly": "موظف محدد:",
+    "clearEmployeeFilter": "عرض الكل",
     "exportEmpty": "لا توجد بيانات للتصدير",
     "csvEmployee": "الموظف",
     "csvSales": "المبيعات",

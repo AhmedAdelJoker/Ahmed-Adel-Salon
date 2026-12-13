@@ -361,7 +361,7 @@
       "compare": "compared with {{range}}",
       "revenue": "Total revenue",
       "expenses": "Total expenses",
-      "net": "Net profit",
+      "net": "Operating net",
       "margin": "Profit margin",
       "invoiceCount": "Invoices",
       "expenseCount": "Expense items",
@@ -382,7 +382,8 @@
       "failed": "Could not prepare the print document",
       "chargedRevenue": "Customer-charged revenue (incl. VAT)",
       "netRevenue": "Net revenue (ex-VAT)",
-      "taxNote": "of which VAT owed to the state {{tax}}"
+      "taxNote": "of which VAT owed to the state {{tax}}",
+      "dailyNet": "Daily net"
     },
     "trend": {
       "title": "Revenue and cost curve",
@@ -898,6 +899,26 @@
     },
     "exportMenu": {
       "button": "Export"
+    },
+    "insights": {
+      "title": "Quick insights",
+      "cancellationsTitle": "Unfulfilled demand",
+      "cancellationsBody": "{{cancelled}} cancellations and {{noShow}} no-shows out of {{total}} bookings — {{rate}}% of demand lost",
+      "completionTitle": "Low completion rate",
+      "completionBody": "Only {{pct}}% of bookings were completed this period",
+      "bestDayTitle": "Best day of the period",
+      "bestDayBody": "{{date}} brought in {{revenue}} — the highest-revenue day",
+      "expenseShareTitle": "Expense concentration",
+      "expenseShareBody": "{{label}} accounts for {{pct}}% of operating expenses",
+      "netDropTitle": "Net cash slipped",
+      "netDropBody": "Net operating cash flow fell {{pct}}% vs the previous period",
+      "viewDay": "View day invoices"
+    },
+    "dayDrill": {
+      "title": "Invoices for {{date}}",
+      "emptyTitle": "No invoices this day",
+      "emptyHint": "Pick another day on the chart.",
+      "viewDayRange": "Show this day as the report range"
     },
     "title": "Operational Reports",
     "subtitle": "Advanced operating analysis: flows, service efficiency, and the movement ledger.",
@@ -4122,6 +4143,8 @@
     "snoozeFailed": "Could not snooze the alert"
   },
   "empReports": {
+    "employeeOnly": "Employee drill-down:",
+    "clearEmployeeFilter": "Show everyone",
     "exportEmpty": "No data to export",
     "csvEmployee": "Employee",
     "csvSales": "Sales",

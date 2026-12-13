@@ -1,7 +1,8 @@
+import calendar
 from datetime import datetime, date, timedelta
 from decimal import Decimal
 from sqlalchemy.orm import Session
-from sqlalchemy import func, and_, or_
+from sqlalchemy import func, and_, case, or_, text
 from typing import Dict, Any
 
 from app.models.employee import Employee
@@ -12,7 +13,8 @@ from app.models.invoice import Invoice
 from app.models.invoice_item import InvoiceItem
 from app.models.salary_advance import SalaryAdvance
 from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES
-from app.services.financial_policy import get_financial_policy
+from app.models.financial_rule_version import FinancialRuleVersion
+from app.services.financial_policy import get_financial_policy, sanitize_financial_rules
 
 def calculate_attendance_metrics(
     db: Session, 
@@ -87,15 +89,55 @@ def calculate_attendance_metrics(
         "attendance_percent": round(attendance_percent, 2)
     }
 
-def _payroll_statutory_deductions(db: Session, monthly_gross: Decimal) -> tuple[Decimal, Decimal]:
+def _policy_as_of(db: Session, period_year: int, period_month: int) -> dict:
+    """Policy document in force at a payroll period's end.
+
+    Dating mode (current doc sets payrollEffectiveFrom): the newest
+    recorded version saved on/before the period end wins; periods
+    before the first recorded save fall back to that save's
+    before-document. Without an effective date the current document
+    applies to every period (legacy behavior, unchanged).
+    """
+    current = get_financial_policy(db)
+    if not current.get("payrollEffectiveFrom"):
+        return current
+    period_end = date(
+        period_year, period_month, calendar.monthrange(period_year, period_month)[1]
+    )
+    rows = (
+        db.query(FinancialRuleVersion)
+        .order_by(FinancialRuleVersion.id.desc())
+        .all()
+    )
+    for row in rows:
+        created = row.created_at
+        created_date = created.date() if isinstance(created, datetime) else None
+        if (
+            created_date is not None
+            and created_date <= period_end
+            and isinstance(row.new_values, dict)
+        ):
+            return sanitize_financial_rules(row.new_values)
+    if rows and isinstance(rows[-1].old_values, dict):
+        return sanitize_financial_rules(rows[-1].old_values)
+    return current
+
+
+def _payroll_statutory_deductions(
+    db: Session,
+    monthly_gross: Decimal,
+    *,
+    period_year: int | None = None,
+    period_month: int | None = None,
+) -> tuple[Decimal, Decimal]:
     """(social insurance, income tax) monthly amounts from the OWNER's rules.
 
     Off unless `payrollTaxEnabled` is set — the engine never invents a
-    jurisdiction's brackets. When enabled: social insurance applies the
-    employee rate to the gross (capped monthly wage base when configured);
-    income tax annualizes (gross − social), applies the configured annual
-    brackets progressively, and divides back by 12. Any failure reading the
-    policy yields zero rather than a guessed deduction.
+    jurisdiction the owner did not enable. When enabled, the arithmetic is
+    delegated to the selected tax plugin (`payrollTaxPlugin`, default
+    `generic`); this wrapper owns the on/off switch and the
+    `payrollEffectiveFrom` gate. Any failure reading the policy yields zero
+    rather than a guessed deduction.
     """
     zero = Decimal("0.00")
     if monthly_gross <= 0:
@@ -106,35 +148,34 @@ def _payroll_statutory_deductions(db: Session, monthly_gross: Decimal) -> tuple[
         return zero, zero
     if not policy.get("payrollTaxEnabled"):
         return zero, zero
+    # Effective dating: periods before payrollEffectiveFrom never deduct,
+    # so enabling/retuning the engine cannot retro-change closed months.
+    effective_from = policy.get("payrollEffectiveFrom")
+    if effective_from and period_year and period_month:
+        try:
+            eff_year = int(str(effective_from)[:4])
+            eff_month = int(str(effective_from)[5:7])
+        except (TypeError, ValueError):
+            eff_year = eff_month = 0
+        if (eff_year, eff_month) > (0, 0) and (period_year, period_month) < (
+            eff_year,
+            eff_month,
+        ):
+            return zero, zero
+    # Dating mode: resolve the document actually in force for this period.
+    if period_year and period_month:
+        policy = _policy_as_of(db, period_year, period_month)
+        if not policy.get("payrollTaxEnabled"):
+            return zero, zero
 
-    rate = Decimal(str(policy.get("socialInsuranceEmployeeRate") or 0))
-    cap = Decimal(str(policy.get("socialInsuranceMonthlyCap") or 0))
-    floor_base = Decimal(str(policy.get("socialInsuranceMonthlyMin") or 0))
-    social_base = min(monthly_gross, cap) if cap > 0 else monthly_gross
-    if floor_base > 0:
-        social_base = max(social_base, floor_base)
-    social = (social_base * rate / Decimal("100")).quantize(Decimal("0.01"))
+    # The arithmetic itself lives in a tax plugin (see payroll_plugins):
+    # the jurisdiction is owner-selected via `payrollTaxPlugin`, unknown
+    # names fall back to the generic policy-driven engine, and this wrapper
+    # keeps sole ownership of the on/off switch + effective-date gate above.
+    from app.services.payroll_plugins import get_tax_plugin
 
-    # Annual personal exemption (EGP 20,000 statutory default) comes off the
-    # annualized taxable income before the brackets apply.
-    exemption = Decimal(str(policy.get("incomeTaxAnnualExemption") or 0))
-    annual_taxable = max(Decimal("0"), (monthly_gross - social) * 12 - exemption)
-    annual_tax = Decimal("0")
-    previous_ceiling = Decimal("0")
-    for bracket in policy.get("incomeTaxBrackets") or []:
-        if annual_taxable <= previous_ceiling:
-            break
-        bracket_rate = Decimal(str(bracket.get("rate") or 0)) / Decimal("100")
-        up_to = bracket.get("upTo")
-        ceiling = Decimal(str(up_to)) if up_to is not None else None
-        top = annual_taxable if ceiling is None else min(annual_taxable, ceiling)
-        if top > previous_ceiling:
-            annual_tax += (top - previous_ceiling) * bracket_rate
-        if ceiling is None:
-            break
-        previous_ceiling = ceiling
-    income_tax = (annual_tax / Decimal("12")).quantize(Decimal("0.01"))
-    return social, income_tax
+    deductions = get_tax_plugin(policy.get("payrollTaxPlugin")).compute(monthly_gross, policy)
+    return deductions.social_insurance, deductions.income_tax
 
 
 def calculate_expected_net_salary(
@@ -301,7 +342,7 @@ def calculate_expected_net_salary(
     # "recovered" out of money the law already took.
     monthly_gross = earned_base + commission_amount + bonus + discipline_bonus
     social_insurance_amount, income_tax_amount = _payroll_statutory_deductions(
-        db, monthly_gross
+        db, monthly_gross, period_year=year, period_month=month
     )
     gross_before_advance = (
         monthly_gross
@@ -334,3 +375,128 @@ def calculate_expected_net_salary(
         "net_salary": max(Decimal("0.00"), net_salary),
         "metrics": metrics
     }
+
+
+def _monthly_summary_row(period_year, period_month, total_records, paid_count, paid_total, active_net_total, average_net):
+    def _dec(value):
+        return Decimal(str(value or 0)).quantize(Decimal("0.01"))
+
+    return {
+        "period_year": int(period_year),
+        "period_month": int(period_month),
+        "total_records": int(total_records or 0),
+        "paid_count": int(paid_count or 0),
+        "paid_total": _dec(paid_total),
+        "active_net_total": _dec(active_net_total),
+        "average_net": _dec(average_net),
+    }
+
+
+def monthly_payroll_summary(db: Session, year: int | None = None) -> list[dict]:
+    """Per-period payroll roll-up for the analytics views.
+
+    Reads `mv_monthly_payroll_summary` when the migration has created it
+    (materialized on PostgreSQL, a plain view on SQLite) and falls back to
+    computing the same aggregates live — so a database that has not run the
+    migration yet still answers correctly. Cancelled records count toward
+    `total_records` but never toward the money figures, matching /summary.
+    """
+    try:
+        sql = (
+            "SELECT period_year, period_month, total_records, paid_count, "
+            "paid_total, active_net_total, average_net "
+            "FROM mv_monthly_payroll_summary"
+        )
+        params: dict[str, Any] = {}
+        if year is not None:
+            sql += " WHERE period_year = :year"
+            params["year"] = year
+        sql += " ORDER BY period_year DESC, period_month DESC"
+        rows = db.execute(text(sql), params).fetchall()
+        return [_monthly_summary_row(*row) for row in rows]
+    except Exception:
+        db.rollback()
+
+    from app.models.payroll_record import PayrollRecord
+
+    paid_net = case((PayrollRecord.status == "paid", PayrollRecord.net_salary), else_=0)
+    active_net = case((PayrollRecord.status != "cancelled", PayrollRecord.net_salary), else_=None)
+    query = (
+        db.query(
+            PayrollRecord.period_year,
+            PayrollRecord.period_month,
+            func.count(PayrollRecord.id),
+            func.sum(case((PayrollRecord.status == "paid", 1), else_=0)),
+            func.coalesce(func.sum(paid_net), 0),
+            func.coalesce(func.sum(active_net), 0),
+            func.avg(active_net),
+        )
+        .group_by(PayrollRecord.period_year, PayrollRecord.period_month)
+        .order_by(PayrollRecord.period_year.desc(), PayrollRecord.period_month.desc())
+    )
+    if year is not None:
+        query = query.filter(PayrollRecord.period_year == year)
+    return [_monthly_summary_row(*row) for row in query.all()]
+
+
+# ---------------------------------------------------------------------------
+# Payroll period lock (compliance).
+#
+# Locking a period seals it: calculate / pay / edit / audit / cancel and any
+# advance dated inside the period are refused while the lock row exists.
+# Notes on a record stay editable — they change no money — and unlocking is
+# restricted to owner/admin at the endpoint layer.
+# ---------------------------------------------------------------------------
+
+def get_payroll_period_lock(db: Session, year: int, month: int):
+    """The lock row for a period, or None when the period is open."""
+    from app.models.payroll_period_lock import PayrollPeriodLock
+
+    return (
+        db.query(PayrollPeriodLock)
+        .filter(PayrollPeriodLock.period_year == year, PayrollPeriodLock.period_month == month)
+        .first()
+    )
+
+
+def is_payroll_period_locked(db: Session, year: int, month: int) -> bool:
+    return get_payroll_period_lock(db, year, month) is not None
+
+
+def ensure_payroll_period_open(db: Session, year: int, month: int) -> None:
+    """Raises ValueError when the period is locked (callers map it to 400)."""
+    if is_payroll_period_locked(db, year, month):
+        raise ValueError(f"Payroll period {year}-{month:02d} is locked and cannot be changed")
+
+
+def lock_payroll_period(db: Session, year: int, month: int, *, locked_by_id: int, reason: str | None = None):
+    """Seals a period. Raises ValueError when it is already locked."""
+    from app.models.payroll_period_lock import PayrollPeriodLock
+
+    existing = get_payroll_period_lock(db, year, month)
+    if existing is not None:
+        raise ValueError(f"Payroll period {year}-{month:02d} is already locked")
+    lock = PayrollPeriodLock(
+        period_year=year,
+        period_month=month,
+        locked_by_id=locked_by_id,
+        reason=(reason or "").strip() or None,
+    )
+    db.add(lock)
+    try:
+        db.flush()
+    except Exception:
+        # A concurrent lock won the unique constraint race.
+        db.rollback()
+        raise ValueError(f"Payroll period {year}-{month:02d} is already locked")
+    return lock
+
+
+def unlock_payroll_period(db: Session, year: int, month: int) -> bool:
+    """Removes the lock. Returns False when the period was not locked."""
+    lock = get_payroll_period_lock(db, year, month)
+    if lock is None:
+        return False
+    db.delete(lock)
+    db.flush()
+    return True

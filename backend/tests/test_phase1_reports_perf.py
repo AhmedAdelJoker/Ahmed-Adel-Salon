@@ -334,13 +334,23 @@ def test_second_approver_required_for_sensitive_rule_changes(client, db_session)
     assert enabled.status_code == 200, enabled.text
     version = enabled.json()["version"]
 
-    blocked = client.put(
+    # The reason is checked before the token, so a missing reason can
+    # never burn the approver's single-use token.
+    no_reason = client.put(
         "/api/v1/financial-rules",
         json={"taxRate": 14, "expectedVersion": version},
         headers=maker,
     )
+    assert no_reason.status_code == 422, no_reason.text
+    assert no_reason.json()["detail"]["code"] == "CHANGE_REASON_REQUIRED"
+
+    blocked = client.put(
+        "/api/v1/financial-rules",
+        json={"taxRate": 14, "expectedVersion": version, "reason": "VAT increase"},
+        headers=maker,
+    )
     assert blocked.status_code == 403, blocked.text
-    assert blocked.json()["detail"] == "SECOND_APPROVER_REQUIRED"
+    assert blocked.json()["detail"]["code"] == "SECOND_APPROVER_REQUIRED"
 
     # A wrong checker password cannot even mint a token.
     wrong_issue = client.post(
@@ -367,11 +377,12 @@ def test_second_approver_required_for_sensitive_rule_changes(client, db_session)
             "taxRate": 14,
             "expectedVersion": version,
             "approvalToken": self_token,
+            "reason": "VAT increase",
         },
         headers=maker,
     )
     assert self_approved.status_code == 403, self_approved.text
-    assert self_approved.json()["detail"] == "SECOND_APPROVER_REQUIRED"
+    assert self_approved.json()["detail"]["code"] == "SECOND_APPROVER_REQUIRED"
 
     checker_token = manager_approval_token(
         client,
@@ -386,6 +397,7 @@ def test_second_approver_required_for_sensitive_rule_changes(client, db_session)
             "taxRate": 14,
             "expectedVersion": version,
             "approvalToken": checker_token,
+            "reason": "VAT increase",
         },
         headers=maker,
     )

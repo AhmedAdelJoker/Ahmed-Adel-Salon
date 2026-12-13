@@ -50,6 +50,9 @@ class ExpenseOwnerUpdate(ExpenseUpdate):
 class ExpenseRead(ExpenseBase):
     id: int
     status: str
+    # Phase 3: catalog pointer + extracted receipt text.
+    category_id: Optional[int] = None
+    receipt_text: Optional[str] = None
     created_by_user_id: Optional[int] = None
     created_by_user: Optional[ExpenseCreator] = None
     # alias for frontend convenience
@@ -73,6 +76,156 @@ class ExpenseArchiveResponse(BaseModel):
     items: list[ExpenseRead]
     total: int
     total_amount: Decimal
+
+
+# ------------------------------------------------- summary / analytics --- #
+# Typed contracts for the four endpoints that used to declare
+# `response_model=dict`: the field lists below are exactly what the handlers
+# return (verified against the frontend types in types/expenses.ts), so an
+# accidental rename now fails loudly instead of silently blanking a chart.
+
+
+class ExpenseCategorySlice(BaseModel):
+    name: str
+    label_ar: Optional[str] = None
+    value: float
+
+
+class ExpensePaymentSlice(BaseModel):
+    method: str
+    amount: float
+    count: int
+
+
+class ExpenseStatusSlice(BaseModel):
+    amount: float
+    count: int
+
+
+class ExpenseSummaryResponse(BaseModel):
+    total_amount: float
+    count: int
+    categories: list[ExpenseCategorySlice]
+    payment_breakdown: list[ExpensePaymentSlice]
+    pending_total: float
+    pending_count: int
+    today_total: float
+    month_total: float
+    year_total: float
+    top_category: Optional[str] = None
+    top_category_ar: Optional[str] = None
+    top_amount: float
+    status_breakdown: dict[str, ExpenseStatusSlice]
+
+
+class ExpenseTrendPoint(BaseModel):
+    month: str
+    total: float
+    count: int
+
+
+class ExpenseTrendResponse(BaseModel):
+    months: list[ExpenseTrendPoint]
+
+
+class ExpenseAnalyticsStats(BaseModel):
+    start: str
+    end: str
+    amount: float
+    count: int
+
+
+class ExpenseAnalyticsCurrentPeriod(ExpenseAnalyticsStats):
+    key: str
+
+
+class ExpenseMonthlyCurrent(ExpenseAnalyticsCurrentPeriod):
+    complete: bool
+    days: int
+
+
+class ExpenseAnalyticsComparison(BaseModel):
+    start: str
+    end: str
+    amount: float
+    count: int
+    key: str
+    current_period: ExpenseAnalyticsCurrentPeriod
+    change_amount: float
+    change_percent: Optional[float] = None
+    comparable_days: int
+
+
+class ExpenseMonthlyAnalyticsResponse(BaseModel):
+    month: str
+    as_of: str
+    days_elapsed: int
+    complete: bool
+    current: ExpenseMonthlyCurrent
+    # mom / qoq / yoy — equal-duration baselines against the current month.
+    comparisons: dict[str, ExpenseAnalyticsComparison]
+
+
+class ExpenseYearMonthRow(BaseModel):
+    key: str
+    start: str
+    end: str
+    amount: float
+    count: int
+    previous_year_amount: Optional[float] = None
+    previous_year_count: Optional[int] = None
+    change_percent: Optional[float] = None
+    future: bool
+    complete: bool
+
+
+class ExpensePeriodView(BaseModel):
+    kind: str
+    key: str
+    start: str
+    end: str
+    as_of: str
+    complete: bool
+    days: int
+    current: ExpenseAnalyticsCurrentPeriod
+    previous: ExpenseAnalyticsComparison
+    year_ago: ExpenseAnalyticsComparison
+    # Year view only: the twelve month rows beside their previous year.
+    months: Optional[list[ExpenseYearMonthRow]] = None
+
+
+class ExpensePeriodAnalyticsResponse(BaseModel):
+    month: str
+    as_of: str
+    month_view: ExpensePeriodView
+    quarter_view: ExpensePeriodView
+    year_view: ExpensePeriodView
+
+
+class ExpenseCategoryRead(BaseModel):
+    id: int
+    code: str
+    label_ar: str
+    label_en: Optional[str] = None
+    icon: Optional[str] = None
+    color: Optional[str] = None
+    is_active: bool = True
+    sort_order: int = 0
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ExpenseListResponse(BaseModel):
+    """Unified list envelope (same shape as the archive response).
+
+    `X-Total-Count`/`X-Page-Size` headers are still emitted for the
+    clients that read them; the body now carries the same facts so a
+    consumer never needs to peek at headers to paginate.
+    """
+
+    items: list[ExpenseRead]
+    total: int
+    total_amount: float
 
 
 # ---------------------------------------------------------------- Phase 3

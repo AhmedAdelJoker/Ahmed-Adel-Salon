@@ -1,0 +1,223 @@
+import React from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "react-hot-toast";
+import api from "@/services/api";
+import { managerApprovalService } from "@/services/managerApprovalService";
+import {
+  DEFAULT_FINANCIAL_RULES,
+  FINANCIAL_RULES_STORAGE_KEY,
+  useFinancialRules,
+} from "@/features/financial-rules";
+
+vi.mock("@/services/api", () => ({
+  default: {
+    get: vi.fn(),
+    put: vi.fn(),
+  },
+}));
+
+vi.mock("@/services/managerApprovalService", () => ({
+  managerApprovalService: {
+    issue: vi.fn().mockResolvedValue({ approval_token: "tok-1" }),
+  },
+}));
+
+vi.mock("react-hot-toast", () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+const apiGet = vi.mocked(api.get);
+const apiPut = vi.mocked(api.put);
+
+function wrapper({ children }: { children: React.ReactNode }) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+}
+
+async function renderLoadedHook() {
+  const hook = renderHook(() => useFinancialRules(), { wrapper });
+  await waitFor(() => expect(hook.result.current.loading).toBe(false));
+  return hook;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  apiGet.mockImplementation(async (url: string) => {
+    if (url === "/financial-rules") {
+      return {
+        data: { ...DEFAULT_FINANCIAL_RULES, version: 3 },
+      } as never;
+    }
+    return { data: [] } as never;
+  });
+  apiPut.mockResolvedValue({
+    data: { ...DEFAULT_FINANCIAL_RULES, version: 4 },
+  } as never);
+  vi.mocked(managerApprovalService.issue).mockResolvedValue({
+    approval_token: "tok-1",
+  } as never);
+});
+
+describe("useFinancialRules maker–checker gate", () => {
+  it("refuses a sensitive save without a reason and never PUTs", async () => {
+    const { result } = await renderLoadedHook();
+
+    act(() => {
+      result.current.updateRule("requireSecondApproverForSensitiveRules", true);
+      result.current.updateRule("taxRate", 14);
+    });
+    await act(async () => {
+      await result.current.saveRules();
+    });
+
+    expect(apiPut).not.toHaveBeenCalled();
+    expect(vi.mocked(managerApprovalService.issue)).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it("refuses a sensitive save without approver credentials", async () => {
+    const { result } = await renderLoadedHook();
+
+    act(() => {
+      result.current.updateRule("requireSecondApproverForSensitiveRules", true);
+      result.current.updateRule("taxRate", 14);
+      result.current.setChangeReason("VAT increase");
+    });
+    await act(async () => {
+      await result.current.saveRules();
+    });
+
+    expect(apiPut).not.toHaveBeenCalled();
+    expect(vi.mocked(managerApprovalService.issue)).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it("saves a non-sensitive change without any gate fields", async () => {
+    const { result } = await renderLoadedHook();
+
+    act(() => {
+      result.current.updateRule("autoLockShiftHours", 48);
+    });
+    await act(async () => {
+      await result.current.saveRules();
+    });
+
+    expect(apiPut).toHaveBeenCalledTimes(1);
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(result.current.isDirty).toBe(false);
+  });
+
+  it("saveSection PUTs only that section's keys and keeps other drafts dirty", async () => {
+    const { result } = await renderLoadedHook();
+
+    act(() => {
+      result.current.updateRule("allowNegativeInventory", true);
+      result.current.updateRule("taxRate", 14);
+    });
+    await act(async () => {
+      await result.current.saveSection("inventory");
+    });
+
+    expect(apiPut).toHaveBeenCalledTimes(1);
+    const payload = vi.mocked(apiPut).mock.calls[0][1] as Record<string, unknown>;
+    expect(payload.allowNegativeInventory).toBe(true);
+    expect(payload.taxRate).toBeUndefined();
+    expect(payload.expectedVersion).toBe(3);
+    // The taxes draft is still unsaved; the inventory draft is clean.
+    expect(result.current.isDirty).toBe(true);
+    act(() => result.current.discardChanges());
+    expect(result.current.rules.taxRate).toBe(0);
+    expect(result.current.rules.allowNegativeInventory).toBe(true);
+  });
+
+  it("saveSection enforces the maker–checker gate for sensitive sections", async () => {
+    const { result } = await renderLoadedHook();
+
+    act(() => {
+      result.current.updateRule("requireSecondApproverForSensitiveRules", true);
+    });
+    await act(async () => {
+      await result.current.saveSection("approvals");
+    });
+    expect(apiPut).toHaveBeenCalledTimes(1);
+    vi.mocked(apiPut).mockClear();
+
+    act(() => {
+      result.current.updateRule("taxRate", 14);
+    });
+    await act(async () => {
+      await result.current.saveSection("taxes");
+    });
+
+    expect(apiPut).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it("blocks a full save while brackets are invalid", async () => {
+    const { result } = await renderLoadedHook();
+
+    act(() => {
+      result.current.updateRule("incomeTaxBrackets", [
+        { upTo: 50000, rate: 10 },
+        { upTo: 40000, rate: 15 },
+        { upTo: null, rate: 20 },
+      ]);
+    });
+    await act(async () => {
+      await result.current.saveRules();
+    });
+
+    expect(apiPut).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it("an invalid payroll ladder does not block an inventory section save", async () => {
+    const { result } = await renderLoadedHook();
+
+    act(() => {
+      result.current.updateRule("incomeTaxBrackets", [
+        { upTo: 50000, rate: 10 },
+        { upTo: 40000, rate: 15 },
+        { upTo: null, rate: 20 },
+      ]);
+      result.current.updateRule("allowNegativeInventory", true);
+    });
+    await act(async () => {
+      await result.current.saveSection("inventory");
+    });
+
+    expect(apiPut).toHaveBeenCalledTimes(1);
+    const payload = vi.mocked(apiPut).mock.calls[0][1] as Record<string, unknown>;
+    expect(payload.incomeTaxBrackets).toBeUndefined();
+  });
+
+  // Last on purpose: it overrides the shared localStorage mock's impl.
+  it("restores an offline draft as unsaved work instead of overwriting it", async () => {
+    const stored = {
+      saved: { ...DEFAULT_FINANCIAL_RULES },
+      draft: { ...DEFAULT_FINANCIAL_RULES, taxRate: 14 },
+      version: 3,
+    };
+    vi.mocked(window.localStorage.getItem).mockImplementation(
+      (key: string) =>
+        key === FINANCIAL_RULES_STORAGE_KEY
+          ? JSON.stringify(stored)
+          : key === "language"
+            ? "ar"
+            : null,
+    );
+
+    const { result } = await renderLoadedHook();
+
+    expect(result.current.rules.taxRate).toBe(14);
+    expect(result.current.savedRules.taxRate).toBe(0);
+    expect(result.current.isDirty).toBe(true);
+    expect(result.current.rulesVersion).toBe(3);
+  });
+});

@@ -6,6 +6,7 @@ with the fields the engine reads. The old runtime JSON file is still read as a
 fallback for installations that have not saved since the migration.
 """
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -49,6 +50,13 @@ DEFAULT_FINANCIAL_RULES: dict[str, Any] = {
     # deduct exactly what they deducted before. The accountant can retune
     # every number here from the financial-rules page.
     "payrollTaxEnabled": False,
+    # First payroll month the statutory inputs apply to (YYYY-MM-DD,
+    # normalized to the 1st). None = apply immediately. Periods before
+    # this month never deduct, so enabling/retuning the engine cannot
+    # retro-change already-closed payslips.
+    "payrollEffectiveFrom": None,
+    # Statutory engine selection (see payroll_plugins): generic | egypt | saudi_gosi.
+    "payrollTaxPlugin": "generic",
     "socialInsuranceEmployeeRate": 11,
     "socialInsuranceMonthlyCap": 16700,
     "socialInsuranceMonthlyMin": 2700,
@@ -160,9 +168,48 @@ def _sanitize_brackets(raw: Any) -> list[dict[str, Any]]:
     return cleaned
 
 
+def _normalize_payroll_effective_from(value: Any) -> str | None:
+    """First-of-month ISO date for payroll inputs, or None when unset/invalid."""
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    for fmt in ("%Y-%m-%d", "%Y-%m"):
+        try:
+            parsed = datetime.strptime(text, fmt)
+        except ValueError:
+            continue
+        return parsed.replace(day=1).strftime("%Y-%m-%d")
+    return None
+
+
 def sanitize_financial_rules(data: dict | None) -> dict[str, Any]:
     """Validate and clamp a rules dict before it is stored or returned."""
     merged = {**DEFAULT_FINANCIAL_RULES, **(data or {})}
+
+    # Statutory plugin defaults: when a non-generic tax plugin is selected,
+    # statutory keys the owner did not explicitly send take THAT plugin's
+    # defaults — otherwise the Egyptian numbers merged above would shadow
+    # e.g. the Saudi GOSI rate forever. Explicit keys (including 0) always win.
+    try:
+        from app.services.payroll_plugins import PLUGINS, get_tax_plugin
+
+        plugin_name = str(merged.get("payrollTaxPlugin") or "generic").strip().lower()
+        merged["payrollTaxPlugin"] = plugin_name if plugin_name in PLUGINS else "generic"
+        if merged["payrollTaxPlugin"] != "generic":
+            plugin = get_tax_plugin(merged["payrollTaxPlugin"])
+            explicit = data or {}
+            for policy_key, attr in (
+                ("socialInsuranceEmployeeRate", "social_rate_default"),
+                ("socialInsuranceMonthlyCap", "social_cap_default"),
+                ("socialInsuranceMonthlyMin", "social_min_default"),
+                ("incomeTaxAnnualExemption", "exemption_default"),
+            ):
+                if policy_key not in explicit:
+                    merged[policy_key] = getattr(plugin, attr)
+            if "incomeTaxBrackets" not in explicit:
+                merged["incomeTaxBrackets"] = [dict(bracket) for bracket in plugin.brackets_default]
+    except Exception:
+        merged["payrollTaxPlugin"] = "generic"
 
     for key in _BOOLEAN_RULE_KEYS:
         merged[key] = _to_bool(merged.get(key), bool(DEFAULT_FINANCIAL_RULES[key]))
@@ -206,6 +253,11 @@ def sanitize_financial_rules(data: dict | None) -> dict[str, Any]:
     merged["incomeTaxBrackets"] = cleaned_brackets or [
         dict(bracket) for bracket in DEFAULT_FINANCIAL_RULES["incomeTaxBrackets"]
     ]
+
+    merged["payrollEffectiveFrom"] = _normalize_payroll_effective_from(
+        merged.get("payrollEffectiveFrom")
+    )
+
 
     default_method = str(
         merged.get("defaultPaymentMethod", "cash") or "cash"
