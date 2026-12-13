@@ -119,8 +119,8 @@ export function printFinancialReport(t: TFunction, input: FinancialPrintInput): 
       formatCurrency(financials.expenses),
     )}</td><td class="num">${escapeHtml(signedPct(financials.growth.expenses))}</td></tr>`,
     `<tr><td>${escapeHtml(t("finRep.print.net"))}</td><td class="num">${escapeHtml(
-      formatCurrency(financials.netProfit),
-    )}</td><td class="num">${escapeHtml(signedPct(financials.growth.net))}</td></tr>`,
+      formatCurrency(financials.operatingNet),
+    )}</td><td class="num">${escapeHtml(signedPct(financials.growth.operatingNet ?? financials.growth.net))}</td></tr>`,
     `<tr><td>${escapeHtml(t("finRep.print.margin"))}</td><td class="num">${escapeHtml(
       `${financials.margin.toFixed(1)}%`,
     )}</td><td class="num">${escapeHtml(signedPct(financials.growth.marginDelta))}</td></tr>`,
@@ -137,8 +137,8 @@ export function printFinancialReport(t: TFunction, input: FinancialPrintInput): 
     formatCurrency(financials.expenses),
   )}</div><div class="d">${escapeHtml(signedPct(financials.growth.expenses))}</div></div>
   <div class="kpi"><div class="l">${escapeHtml(t("finRep.print.net"))}</div><div class="v">${escapeHtml(
-    formatCurrency(financials.netProfit),
-  )}</div><div class="d">${escapeHtml(signedPct(financials.growth.net))}</div></div>
+    formatCurrency(financials.operatingNet),
+  )}</div><div class="d">${escapeHtml(signedPct(financials.growth.operatingNet ?? financials.growth.net))}</div></div>
   <div class="kpi"><div class="l">${escapeHtml(t("finRep.print.margin"))}</div><div class="v">${escapeHtml(
     `${financials.margin.toFixed(1)}%`,
   )}</div><div class="d">${escapeHtml(signedPct(financials.growth.marginDelta))}</div></div>
@@ -165,7 +165,7 @@ export function printFinancialReport(t: TFunction, input: FinancialPrintInput): 
     <table><thead><tr><th>${escapeHtml(t("finRep.print.thDate"))}</th><th class="num">${escapeHtml(
       t("finRep.print.revenue"),
     )}</th><th class="num">${escapeHtml(t("finRep.print.expenses"))}</th><th class="num">${escapeHtml(
-      t("finRep.print.net"),
+      t("finRep.print.dailyNet"),
     )}</th></tr></thead><tbody>${dailyRows}</tbody></table>
   </div>
   <div>
