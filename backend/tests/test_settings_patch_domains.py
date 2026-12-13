@@ -107,6 +107,13 @@ def test_patch_financial_updates_monthly_target(client, db_session):
     assert resp.json()["monthlyRevenueTarget"] == 750000
 
 
+def test_legacy_full_row_put_is_gone(client, db_session):
+    """The PUT was removed after every client migrated to the PATCH domains."""
+    headers = _owner(client, db_session)
+    resp = client.put("/api/v1/business-settings", json={"salonName": "قديم"}, headers=headers)
+    assert resp.status_code == 405, resp.text
+
+
 def test_patch_shop_normalizes_print_settings(client, db_session):
     headers = _owner(client, db_session)
     resp = _patch(

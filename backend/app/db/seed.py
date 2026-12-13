@@ -172,14 +172,18 @@ def seed_data(include_demo_data: bool = True):
                 },
             )
             db.add(settings)
-            db.add(
-                PublicSiteContent(
-                    id=1,
-                    landing_theme_id="midnight",
-                    landing_show_staff=True,
-                    landing_show_staff_bio=True,
+            # pgsplit20261 already inserts the singleton content row (with
+            # defaults) on migrated installs; only seed it when absent, or
+            # the duplicate id=1 rolls the whole seed back — superuser included.
+            if not db.query(PublicSiteContent).filter(PublicSiteContent.id == 1).first():
+                db.add(
+                    PublicSiteContent(
+                        id=1,
+                        landing_theme_id="midnight",
+                        landing_show_staff=True,
+                        landing_show_staff_bio=True,
+                    )
                 )
-            )
             print("[seed] Settings created")
 
         db.commit()

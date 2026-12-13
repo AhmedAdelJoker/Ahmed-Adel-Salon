@@ -71,12 +71,12 @@ function renderPersonalSettings(entry = "/settings?tab=profile") {
         path: "/settings",
         element: (
           <>
-            <Link to="/other">leave-page</Link>
+            <Link to="/appearance">leave-page</Link>
             <Settings />
           </>
         ),
       },
-      { path: "/other", element: <div>away-page</div> },
+      { path: "/appearance", element: <div>away-page</div> },
     ],
     { initialEntries: [entry] },
   );

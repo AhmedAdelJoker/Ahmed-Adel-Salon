@@ -8,7 +8,7 @@ import { normalizeItemResponse } from "@/services/apiAdapter";
  * the same row. Without a cache, one walk through the tabs fired the GET
  * 3–5 times (measured live). This module-level cache dedupes concurrent
  * reads, serves fresh reads for 60s, and is re-seeded from every successful
- * write response (PUT/logo/publish all return the full row) so panels never
+ * write response (PATCH/logo/publish all return the full row) so panels never
  * show a stale copy after a save in another tab. The settings shell seeds
  * it too via `setCachedBusinessSettings` after its own direct GET/PUTs.
  *
@@ -75,13 +75,6 @@ export const businessSettingsService = {
     } finally {
       inFlight = null;
     }
-  },
-
-  update: async (payload) => {
-    const response = await api.put("/business-settings", payload);
-    const data = normalizeItemResponse(response);
-    setCachedBusinessSettings(data);
-    return data;
   },
 
   // Domain-scoped writes (PATCH). Each settings section owns its endpoint so

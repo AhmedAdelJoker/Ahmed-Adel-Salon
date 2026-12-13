@@ -33,7 +33,6 @@ from app.models.public_site_content import LANDING_CONTENT_FIELDS, PublicSiteCon
 from app.models.settings_revision import SettingsRevision
 from app.schemas.business_settings import (
     BusinessSettingsRead,
-    BusinessSettingsUpdate,
     FinancialSettingsUpdate,
     LandingSettingsUpdate,
     LoyaltySettingsUpdate,
@@ -557,9 +556,12 @@ def restore_settings_revision(
             _saved_policy = save_financial_policy(
                 db, {**_policy_before, "taxRate": float(_restored_tax)}
             )
+            _fin_version = (getattr(row, "financial_rules_version", None) or 1) + 1
+            row.financial_rules_version = _fin_version
+            db.add(row)
             db.add(
                 FinancialRuleVersion(
-                    version=new_version,
+                    version=_fin_version,
                     changed_by_id=current_user.id,
                     reason=None,
                     old_values=_policy_before,
@@ -676,11 +678,11 @@ def _apply_business_settings_update(
     merge: bool | None,
     base_values: dict[str, Any] | None,
 ):
-    """Shared write path for the legacy PUT and every PATCH domain.
+    """Shared write path for every PATCH settings domain.
 
     Owns page-access and role gates, optimistic locking (plain 409 and the
     safe-merge mode), revision recording and the activity audit — all in
-    the same transaction as the field writes, exactly as the PUT behaved.
+    the same transaction as the field writes.
     """
     ensure_page_access(current_user, "/owner/settings", "/owner/business-settings")
     if "working_hours" in incoming:
@@ -693,8 +695,7 @@ def _apply_business_settings_update(
     _role = str(getattr(current_user, "role", "") or "").strip().lower()
     if _role not in ("owner", "admin"):
         # Managers operate the schedule; every other domain (identity, tax,
-        # loyalty, landing, financial) is owner/admin territory — for the
-        # legacy PUT and for every PATCH domain alike.
+        # loyalty, landing, financial) is owner/admin territory.
         if set(incoming) - {"working_hours"}:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -874,9 +875,12 @@ def _apply_business_settings_update(
         _saved_policy = save_financial_policy(
             db, {**_policy_before, "taxRate": float(_incoming_tax)}
         )
+        _fin_version = (getattr(row, "financial_rules_version", None) or 1) + 1
+        row.financial_rules_version = _fin_version
+        db.add(row)
         db.add(
             FinancialRuleVersion(
-                version=new_version,
+                version=_fin_version,
                 changed_by_id=current_user.id,
                 reason=None,
                 old_values=_policy_before,
@@ -942,27 +946,6 @@ _SETTINGS_CONTROL_FIELDS = {"expected_version", "merge", "base_values"}
 
 
 def _run_domain_update(db: Session, current_user: User, payload) -> Response:
-    return _apply_business_settings_update(
-        db,
-        current_user,
-        payload.model_dump(exclude_none=True, exclude=_SETTINGS_CONTROL_FIELDS),
-        expected_version=payload.expected_version,
-        merge=payload.merge,
-        base_values=payload.base_values,
-    )
-
-
-@router.put("", dependencies=_SETTINGS_WRITE_LIMIT)
-def update_business_settings(
-    payload: BusinessSettingsUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_business_settings_writer),
-):
-    """Legacy full-row update, kept for back-compat with older clients.
-
-    New clients should use the PATCH domain endpoints below so each settings
-    section owns its contract and validation surface.
-    """
     return _apply_business_settings_update(
         db,
         current_user,

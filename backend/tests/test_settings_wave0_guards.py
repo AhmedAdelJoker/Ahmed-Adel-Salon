@@ -20,15 +20,15 @@ def test_manager_can_write_hours_only_via_business_settings(client, db_session):
     make_user(db_session, username="mgr1", password="Manager123", role="manager")
     headers = auth_headers(client, "mgr1", "Manager123")
 
-    hours_only = client.put(
-        "/api/v1/business-settings",
+    hours_only = client.patch(
+        "/api/v1/business-settings/working-hours",
         json={"workingHours": {"monday": {"is_open": True, "open_time": "09:00", "close_time": "17:00"}}},
         headers=headers,
     )
     assert hours_only.status_code == 200, hours_only.text
 
-    identity = client.put(
-        "/api/v1/business-settings",
+    identity = client.patch(
+        "/api/v1/business-settings/shop",
         json={"salonName": "صالون المدير"},
         headers=headers,
     )
@@ -153,8 +153,8 @@ def test_shop_settings_mirror_stays_in_sync_both_ways(client, db_session):
 
     # Canonical write (owner settings UI) mirrors into the legacy shop row
     # that the cashbox overdraft check still reads.
-    put = client.put(
-        "/api/v1/business-settings",
+    put = client.patch(
+        "/api/v1/business-settings/shop",
         json={"salonName": "صالون المرآة", "taxRate": 7.5},
         headers=headers,
     )
@@ -195,8 +195,8 @@ def test_page_revocation_is_enforced_on_settings_api(client, db_session):
     got = client.get("/api/v1/business-settings", headers=headers)
     assert got.status_code == 403, got.text
 
-    put = client.put(
-        "/api/v1/business-settings",
+    put = client.patch(
+        "/api/v1/business-settings/shop",
         json={"salonName": "محظور"},
         headers=headers,
     )
@@ -255,16 +255,16 @@ def test_sessions_are_real_and_revocable(client, db_session):
 def test_settings_revisions_record_and_restore(client, db_session):
     headers = _owner(client, db_session)
 
-    first = client.put(
-        "/api/v1/business-settings",
+    first = client.patch(
+        "/api/v1/business-settings/shop",
         json={"salonName": "الاسم الأول"},
         headers=headers,
     )
     assert first.status_code == 200, first.text
     v2 = first.json()["version"]
 
-    second = client.put(
-        "/api/v1/business-settings",
+    second = client.patch(
+        "/api/v1/business-settings/shop",
         json={"salonName": "الاسم الثاني"},
         headers=headers,
     )
@@ -298,8 +298,8 @@ def test_settings_revisions_record_and_restore(client, db_session):
 
 def test_manager_cannot_restore_revision(client, db_session):
     headers = _owner(client, db_session)
-    put = client.put(
-        "/api/v1/business-settings",
+    put = client.patch(
+        "/api/v1/business-settings/shop",
         json={"salonName": "قابل للاسترجاع"},
         headers=headers,
     )
@@ -487,8 +487,8 @@ def test_holiday_override_wins_over_weekday_pattern():
 
 def test_holiday_invalid_date_rejected_by_api(client, db_session):
     headers = _owner(client, db_session)
-    resp = client.put(
-        "/api/v1/business-settings",
+    resp = client.patch(
+        "/api/v1/business-settings/working-hours",
         json={
             "workingHours": {
                 "monday": {"is_open": True, "open_time": "09:00", "close_time": "17:00"},

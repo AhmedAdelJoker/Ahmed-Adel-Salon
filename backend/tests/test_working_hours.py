@@ -20,7 +20,7 @@ from app.core.working_hours import (
     window_minutes,
 )
 from app.models.employee import Employee
-from app.schemas.business_settings import BusinessSettingsUpdate
+from app.schemas.business_settings import ShopSettingsUpdate, WorkingHoursSettingsUpdate
 from app.services.scheduling_service import get_available_time_slots
 from tests.helpers import auth_headers, make_user
 
@@ -282,33 +282,32 @@ def test_summarize_counts_overnight_days():
 
 def test_schema_rejects_malformed_working_hours():
     with pytest.raises(ValueError):
-        BusinessSettingsUpdate(
+        WorkingHoursSettingsUpdate(
             working_hours={"monday": {"is_open": True, "open_time": "99:99", "close_time": "12:00"}}
         )
 
 
 def test_schema_accepts_overnight_working_hours():
-    schema = BusinessSettingsUpdate(
+    schema = WorkingHoursSettingsUpdate(
         working_hours={"monday": {"is_open": True, "open_time": "22:00", "close_time": "02:00"}}
     )
     assert schema.working_hours["monday"]["close_time"] == "02:00"
 
 
 def test_schema_allows_partial_updates_without_working_hours():
-    schema = BusinessSettingsUpdate(salonName="صالون جديد")
-    assert schema.working_hours is None
+    schema = ShopSettingsUpdate(salonName="صالون جديد")
+    assert "working_hours" not in ShopSettingsUpdate.model_fields
     assert schema.salon_name == "صالون جديد"
 
 
 # --------------------------------------------------------------------------- API
 
 
-def test_put_rejects_malformed_working_hours(client, db_session):
+def test_patch_rejects_malformed_working_hours(client, db_session):
     make_user(db_session, username="owner1", role="owner")
-    resp = client.put(
-        "/api/v1/business-settings",
+    resp = client.patch(
+        "/api/v1/business-settings/working-hours",
         json={
-            "salonName": "صالون",
             "workingHours": {"monday": {"is_open": True, "open_time": "25:00", "close_time": "12:00"}},
         },
         headers=auth_headers(client, "owner1"),
@@ -316,12 +315,11 @@ def test_put_rejects_malformed_working_hours(client, db_session):
     assert resp.status_code == 422, resp.text
 
 
-def test_put_persists_overnight_working_hours(client, db_session):
+def test_patch_persists_overnight_working_hours(client, db_session):
     make_user(db_session, username="owner1", role="owner")
-    resp = client.put(
-        "/api/v1/business-settings",
+    resp = client.patch(
+        "/api/v1/business-settings/working-hours",
         json={
-            "salonName": "صالون",
             "workingHours": {"saturday": {"is_open": True, "open_time": "22:00", "close_time": "02:00"}},
         },
         headers=auth_headers(client, "owner1"),
@@ -353,9 +351,9 @@ def test_accountant_cannot_write_working_hours(client, db_session):
 def test_accountant_cannot_change_hours_through_business_settings(client, db_session):
     """`require_owner_or_manager` admits accountants, so the hours guard is explicit."""
     make_user(db_session, username="acc1", password="Accountant123", role="accountant")
-    resp = client.put(
-        "/api/v1/business-settings",
-        json={"salonName": "صالون", "workingHours": {"monday": {"is_open": False, "open_time": None, "close_time": None}}},
+    resp = client.patch(
+        "/api/v1/business-settings/working-hours",
+        json={"workingHours": {"monday": {"is_open": False, "open_time": None, "close_time": None}}},
         headers=auth_headers(client, "acc1", "Accountant123"),
     )
     assert resp.status_code == 403, resp.text
@@ -366,9 +364,9 @@ def test_accountant_cannot_write_business_settings(client, db_session):
     financial references like the monthly target live behind owner/admin, and
     accountants keep their own financial-rules surface elsewhere."""
     make_user(db_session, username="acc1", password="Accountant123", role="accountant")
-    resp = client.put(
-        "/api/v1/business-settings",
-        json={"salonName": "صالون", "monthlyRevenueTarget": 750000},
+    resp = client.patch(
+        "/api/v1/business-settings/financial",
+        json={"monthlyRevenueTarget": 750000},
         headers=auth_headers(client, "acc1", "Accountant123"),
     )
     assert resp.status_code == 403, resp.text
