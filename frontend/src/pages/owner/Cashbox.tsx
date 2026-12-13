@@ -8,12 +8,14 @@ import {
   ArrowUpCircle,
   BookOpen,
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   Download,
   Eye,
   EyeOff,
+  FileSpreadsheet,
   FileText,
   LayoutDashboard,
   RefreshCw,
@@ -29,8 +31,10 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatCurrency, cn } from "@/lib/core/utils";
 import { PageShell } from "@/components/shared/PageShell";
+import { SavedViewsMenu } from "@/features/operational-reports";
 import {
   CashboxCharts,
   CashboxJournal,
@@ -50,25 +54,23 @@ import {
   formatDateTimeLocal,
   formatMonthLabel,
   isVoided,
-  monthDateRange,
   monthKey,
-  buildCashboxCsv,
   getCreator,
   getRoleMeta,
   getLinkedEntity,
-  parseRecipientNotes,
   TYPE_LABEL_KEYS,
+  getPaymentLabel,
   getTypeLabel,
   type VaultPeriod,
 } from "@/features/cashbox";
-import type { Transaction } from "@/types/cashbox";
+import type { Transaction, CashboxListParams, CashboxAnomaly } from "@/types/cashbox";
 import cashboxService from "@/services/cashboxService";
 import { staticURL } from "@/services/api";
 import { currencyLabel } from "@/lib/core/currency";
+import { buildA4Sheet, escapeHtml, printA4Document, printMoney } from "@/lib/print/a4";
 import { salonDayKey } from "@/lib/format/salonTime";
 import { useAuth } from "@/context/AuthContext";
 
-const EXPORT_LIMIT = 500;
 const PERIOD_OPTIONS: Array<{ value: VaultPeriod; labelKey: string }> = [
   { value: "all", labelKey: "cashbox.periodAll" },
   { value: "day", labelKey: "cashbox.periodDay" },
@@ -107,7 +109,10 @@ export default function Cashbox() {
   const [archiveYear, setArchiveYear] = useState(ledgerMonth.year);
   const [showEmptyMonths, setShowEmptyMonths] = useState(true);
 
-  const monthly = useCashboxMonthly({ selected: ledgerMonth, onSelect: setLedgerMonth });
+  const [activeTab, setActiveTab] = useState<CashboxTab>(() => {
+    const tab = searchParams.get("tab");
+    return tab === "ledger" || tab === "monthly" ? tab : "overview";
+  });
 
   const {
     summary,
@@ -148,16 +153,25 @@ export default function Cashbox() {
     rotateCashCreateKey,
     voidTransaction,
     downloadReceipt,
+    scopeRange,
   } = useCashbox({ pageSize: 20, ledgerMonth });
+
+  // Unified scope: picking a month anywhere (rail, monthly report) anchors
+  // the whole page to that month instead of silently forking a second window.
+  const handleSelectMonth = (next: { year: number; month: number }) => {
+    setLedgerMonth(next);
+    setPeriod("month");
+  };
+  const monthly = useCashboxMonthly({
+    selected: ledgerMonth,
+    onSelect: handleSelectMonth,
+    enabled: activeTab === "monthly",
+  });
 
   useEffect(() => {
     setCurrentPage(1);
   }, [ledgerMonth.year, ledgerMonth.month, setCurrentPage]);
 
-  const [activeTab, setActiveTab] = useState<CashboxTab>(() => {
-    const tab = searchParams.get("tab");
-    return tab === "ledger" || tab === "monthly" ? tab : "overview";
-  });
   const [showCashModal, setShowCashModal] = useState(false);
   const [cashType, setCashType] = useState<"in" | "out">("in");
   const [cashAmount, setCashAmount] = useState("");
@@ -175,7 +189,6 @@ export default function Cashbox() {
   const [voidTx, setVoidTx] = useState<Transaction | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [voidBusy, setVoidBusy] = useState(false);
-  const [pendingExport, setPendingExport] = useState<{ rows: Transaction[]; total: number } | null>(null);
 
   // Phase 1: the period filter joins the URL state (tab/scope/month
   // were already synced) so a shared/refreshed link restores the view.
@@ -248,6 +261,7 @@ export default function Cashbox() {
 
   const selectLedgerMonth = (year: number, month: number) => {
     setLedgerMonth({ year, month });
+    setPeriod("month");
   };
 
   const selectLedgerScope = (scope: "current" | "archive") => {
@@ -255,6 +269,7 @@ export default function Cashbox() {
     if (scope === "current") {
       if (ledgerMonth.year !== monthly.currentYear) {
         setLedgerMonth({ year: monthly.currentYear, month: initialMonth.month });
+        setPeriod("month");
       }
       return;
     }
@@ -263,6 +278,7 @@ export default function Cashbox() {
     if (year !== ledgerMonth.year) {
       const first = monthly.months.find((row) => row.year === year);
       setLedgerMonth({ year, month: first?.month ?? 1 });
+      setPeriod("month");
     }
   };
 
@@ -270,15 +286,100 @@ export default function Cashbox() {
     setArchiveYear(year);
     const first = monthly.months.find((row) => row.year === year);
     setLedgerMonth({ year, month: first?.month ?? 1 });
+    setPeriod("month");
   };
 
   const jumpToCurrentMonth = () => {
     setLedgerScope("current");
     setArchiveYear(monthly.currentYear);
     setLedgerMonth({ year: monthly.currentYear, month: initialMonth.month });
+    setPeriod("month");
   };
 
   const lastUpdate = lastUpdatedAt ? formatDateTimeLocal(lastUpdatedAt) : null;
+
+  // Saved views (kind "cashbox"): named snapshots of tab + unified scope +
+  // ledger filters, restored defensively — a stale payload from another
+  // client version must never crash the page or set invalid enum values.
+  const applyCashboxView = (payload: Record<string, unknown>) => {
+    const str = (key: string) => (typeof payload[key] === "string" ? (payload[key] as string) : undefined);
+    const tab = str("tab");
+    if (tab === "overview" || tab === "ledger" || tab === "monthly") setActiveTab(tab);
+    const savedPeriod = str("period");
+    if (savedPeriod && PERIOD_OPTIONS.some((option) => option.value === savedPeriod)) {
+      setPeriod(savedPeriod as VaultPeriod);
+    }
+    const from = str("from");
+    if (from !== undefined) setStartDate(from);
+    const to = str("to");
+    if (to !== undefined) setEndDate(to);
+    const anchorYear = Number(payload.anchorYear);
+    const anchorMonth = Number(payload.anchorMonth);
+    if (
+      Number.isInteger(anchorYear) && anchorYear >= 2000 &&
+      Number.isInteger(anchorMonth) && anchorMonth >= 1 && anchorMonth <= 12
+    ) {
+      setLedgerMonth({ year: anchorYear, month: anchorMonth });
+      setArchiveYear(anchorYear);
+    }
+    const scope = str("scope");
+    if (scope === "current" || scope === "archive") setLedgerScope(scope);
+    const savedDirection = str("direction");
+    if (savedDirection === "all" || savedDirection === "in" || savedDirection === "out" || savedDirection === "voided") {
+      setDirection(savedDirection);
+    }
+    const savedPaymentMethod = str("paymentMethod");
+    if (savedPaymentMethod !== undefined) setPaymentMethod(savedPaymentMethod);
+    const savedTypeFilter = str("typeFilter");
+    if (savedTypeFilter !== undefined) setTypeFilter(savedTypeFilter);
+    const savedSearch = str("search");
+    if (savedSearch !== undefined) setSearchTerm(savedSearch);
+  };
+
+  // Anomaly review: jump the ledger to the flagged movement's salon day
+  // (custom scope) pre-filtered by its transaction number, so the reviewer
+  // lands exactly on the evidence instead of hunting the full ledger.
+  const inspectAnomaly = (anomaly: CashboxAnomaly) => {
+    const day = anomaly.occurred_at ? salonDayKey(anomaly.occurred_at) : "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      setPeriod("custom");
+      setStartDate(day);
+      setEndDate(day);
+    }
+    if (anomaly.transaction_nos[0]) setSearchTerm(anomaly.transaction_nos[0]);
+    setActiveTab("ledger");
+  };
+
+  // Bulk print: one A4 sheet for the checked movements (the journal's
+  // selection lives in the component; ids resolve against this page here).
+  const printSelectedMovements = (ids: number[]) => {
+    const selected = transactions.filter((tx) => ids.includes(tx.id));
+    if (!selected.length) return;
+    const rows = selected
+      .map(
+        (tx) =>
+          `<tr><td>${escapeHtml(tx.transaction_no || `#${tx.id}`)}</td><td>${escapeHtml(formatDateTimeLocal(tx.transaction_date ?? tx.created_at))}</td><td>${escapeHtml(getTypeLabel(tx.type, t))}</td><td>${escapeHtml(getPaymentLabel(tx.payment_method, t))}</td><td>${escapeHtml(printMoney(tx.direction === "in" ? tx.amount : -tx.amount))}</td><td>${escapeHtml(tx.balance_after != null ? printMoney(tx.balance_after) : "—")}</td><td>${escapeHtml(tx.recipient_name || "")}</td></tr>`,
+      )
+      .join("");
+    const body = `<p><b>${escapeHtml(t("cashbox.selectedMovements", { count: selected.length }))}</b> · ${escapeHtml(scopeLabel)}</p><table><thead><tr><th>${escapeHtml(t("cashbox.colMovement"))}</th><th>${escapeHtml(t("cashbox.colTime"))}</th><th>${escapeHtml(t("cashbox.typeLabel"))}</th><th>${escapeHtml(t("cashbox.colMethod"))}</th><th>${escapeHtml(t("cashbox.colAmount"))}</th><th>${escapeHtml(t("cashbox.balanceAfter"))}</th><th>${escapeHtml(t("cashbox.recipient"))}</th></tr></thead><tbody>${rows}</tbody></table>`;
+    printA4Document(
+      buildA4Sheet({
+        title: t("cashbox.printSelectedTitle"),
+        meta: `${scopeLabel} · ${formatDateTimeLocal(new Date().toISOString())}`,
+        body,
+        locale: i18n.language,
+        direction: isRtl ? "rtl" : "ltr",
+        footer: t("cashbox.monthlyPrintFooter"),
+      }),
+    );
+  };
+
+  const scopeLabel =
+    period === "month"
+      ? formatMonthLabel(ledgerMonth.year, ledgerMonth.month, i18n.language)
+      : period === "custom"
+        ? `${startDate || "…"} — ${endDate || "…"}`
+        : t(PERIOD_OPTIONS.find((option) => option.value === period)?.labelKey ?? "cashbox.periodAll");
 
   const openCashModal = (type: "in" | "out") => {
     if (!canOperate) return;
@@ -347,26 +448,14 @@ export default function Cashbox() {
     }
   };
 
-  const downloadCsv = (rows: Transaction[], matched: number) => {
-    const csv = buildCashboxCsv(rows, t);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `cashbox-${ledgerMonthKey}.csv`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
-    if (matched > rows.length) toast(t("cashbox.exportPartial", { count: rows.length, missing: matched - rows.length }), { id: "export-csv" });
-    else toast.success(t("cashbox.exportSuccess", { count: rows.length }));
-  };
-
-  const handleExportCsv = async () => {
+  const handleExportCsv = async (format: "csv" | "xlsx" = "csv") => {
     if (!transactions.length && totalCount === 0) return toast.error(t("cashbox.noData"));
     try {
       toast.loading(t("cashbox.exporting"), { id: "export-csv" });
-      const params: Record<string, unknown> = { limit: EXPORT_LIMIT };
+      const params: CashboxListParams & { locale?: string; currency?: string } = {
+        locale: i18n.language === "ar" ? "ar" : "en",
+        currency: currencyLabel(),
+      };
       if (searchTerm.trim()) params.q = searchTerm.trim();
       if (direction === "voided") params.is_voided = true;
       else {
@@ -375,19 +464,26 @@ export default function Cashbox() {
       }
       if (paymentMethod !== "all") params.payment_method = paymentMethod;
       if (typeFilter !== "all") params.type = typeFilter;
-      const range = monthDateRange(ledgerMonth.year, ledgerMonth.month);
-      params.from_date = range.start;
-      params.to_date = range.end;
-      const { items, total } = await cashboxService.listTransactions(params as never);
-      const rows = items as Transaction[];
-      const matched = Number.isFinite(total) && total > 0 ? total : rows.length;
+      if (scopeRange.from) params.from_date = scopeRange.from;
+      if (scopeRange.to) params.to_date = scopeRange.to;
+      const { blob, count } =
+        format === "xlsx"
+          ? await cashboxService.exportTransactionsExcel(params)
+          : await cashboxService.exportTransactionsCsv(params);
       toast.dismiss("export-csv");
-      if (!rows.length) return toast.error(t("cashbox.noData"));
-      if (matched > rows.length) {
-        setPendingExport({ rows, total: matched });
-        return;
-      }
-      downloadCsv(rows, matched);
+      if (!count) return toast.error(t("cashbox.noData"));
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      const rangeLabel = scopeRange.from
+        ? `${scopeRange.from}${scopeRange.to && scopeRange.to !== scopeRange.from ? `--${scopeRange.to}` : ""}`
+        : "all";
+      anchor.download = `cashbox-${rangeLabel}.${format}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast.success(t("cashbox.exportSuccess", { count }), { id: "export-csv" });
     } catch {
       toast.dismiss("export-csv");
       toast.error(t("cashbox.exportFailed"));
@@ -411,10 +507,27 @@ export default function Cashbox() {
             {t("cashbox.financialCommandCenter")}
           </p>
           <p className="mt-1 text-body-sm font-bold text-content-secondary">
-            {t("cashbox.mockHeaderSubtitle", { time: lastUpdate ?? t("cashbox.notSynced") })}
+            {t("cashbox.headerSubtitle", { time: lastUpdate ?? t("cashbox.notSynced") })}
           </p>
         </div>
         <div role="group" aria-label={t("cashbox.financialCommandCenter")} className="flex flex-wrap items-center gap-2">
+          <SavedViewsMenu
+            kind="cashbox"
+            current={{
+              tab: activeTab,
+              period,
+              from: startDate,
+              to: endDate,
+              anchorYear: ledgerMonth.year,
+              anchorMonth: ledgerMonth.month,
+              scope: ledgerScope,
+              direction,
+              paymentMethod,
+              typeFilter,
+              search: searchTerm,
+            }}
+            onApply={applyCashboxView}
+          />
           {canViewSettlement && (
             <Button asChild variant="outline" size="sm" className="h-10 gap-2 rounded-xl px-3 text-body-xs font-bold">
               <Link to="/owner/cashbox-settlement">
@@ -422,9 +535,21 @@ export default function Cashbox() {
               </Link>
             </Button>
           )}
-          <Button variant="outline" size="sm" className="h-10 gap-2 rounded-xl px-3 text-body-xs font-bold" onClick={() => void handleExportCsv()}>
-            <Download size={15} aria-hidden /> {t("cashbox.export")}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="h-10 gap-2 rounded-xl px-3 text-body-xs font-bold">
+                <Download size={15} aria-hidden /> {t("cashbox.export")} <ChevronDown size={13} aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44 rounded-2xl">
+              <DropdownMenuItem onSelect={() => void handleExportCsv("csv")} className="gap-2 rounded-xl font-bold">
+                <FileSpreadsheet size={14} aria-hidden /> {t("cashbox.exportCsvFormat")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void handleExportCsv("xlsx")} className="gap-2 rounded-xl font-bold">
+                <FileSpreadsheet size={14} aria-hidden /> {t("cashbox.exportExcelFormat")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {canOperate && (
             <>
               <Button size="sm" variant="success" className="h-10 gap-2 rounded-xl bg-success-content px-3 text-[12px] font-bold text-content-inverse" onClick={() => openCashModal("in")}>
@@ -451,20 +576,28 @@ export default function Cashbox() {
 
       <section aria-label={t("cashbox.filterPeriod")} className="cb-period-bar flex flex-col gap-3 rounded-2xl border border-line bg-raised p-3 shadow-soft sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <Label htmlFor="cashbox-global-period" className="text-xs font-black text-content">{t("cashbox.filterPeriod")}</Label>
+          <span className="block text-xs font-black text-content">{t("cashbox.filterPeriod")}</span>
           <p className="mt-0.5 text-[11px] font-bold text-content-secondary">{t("cashbox.periodScopeHint")}</p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <Select value={period} onValueChange={(value) => setPeriod(value as VaultPeriod)}>
-            <SelectTrigger id="cashbox-global-period" className="h-11 w-full rounded-xl border-line bg-sunken/40 px-3 text-xs font-bold sm:w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PERIOD_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>{t(option.labelKey)}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div role="group" aria-label={t("cashbox.filterPeriod")} className="cb-period-chips flex gap-1 overflow-x-auto pb-0.5">
+            {PERIOD_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={period === option.value}
+                onClick={() => setPeriod(option.value as VaultPeriod)}
+                className={cn(
+                  "h-10 shrink-0 whitespace-nowrap rounded-xl border px-3.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/50",
+                  period === option.value
+                    ? "border-accent-500/40 bg-accent-subtle text-content-accent"
+                    : "border-line bg-sunken/40 text-content-secondary hover:text-content",
+                )}
+              >
+                {t(option.labelKey)}
+              </button>
+            ))}
+          </div>
           {period === "custom" && (
             <div className="flex gap-2">
               <div className="min-w-0 flex-1">
@@ -512,7 +645,7 @@ export default function Cashbox() {
           ) : (
             <>
               <NeedsAttention />
-              <CashboxHero summary={summary} drawer={drawer} loading={statsLoading || refreshing} />
+              <CashboxHero summary={summary} drawer={drawer} loading={statsLoading || refreshing} periodLabel={scopeLabel} />
             </>
           )}
 
@@ -522,7 +655,7 @@ export default function Cashbox() {
                 <CashboxCharts trend={trend} />
               </div>
               <div className="min-w-0 xl:col-span-2">
-                <CashboxInsights insights={insights} loading={insightsLoading} />
+                <CashboxInsights insights={insights} loading={insightsLoading} onInspect={inspectAnomaly} />
               </div>
             </div>
           )}
@@ -549,6 +682,7 @@ export default function Cashbox() {
                   onPrint={downloadReceipt}
                   onVoid={openVoidDialog}
                   showSettlementLink={canViewSettlement}
+                  onPrintSelected={printSelectedMovements}
                 />
               </div>
             )}
@@ -663,11 +797,11 @@ export default function Cashbox() {
               <LedgerLoading label={t("inventory.loading")} />
             ) : (
               <div id="cashbox-ledger" className="min-w-0 space-y-3 scroll-mt-6" aria-busy={transactionsLoading || undefined}>
-                <CashboxJournal rows={transactions} onView={(row) => { setViewTx(row); setIsViewOpen(true); }} onPrint={downloadReceipt} onVoid={openVoidDialog} showSettlementLink={canViewSettlement} />
+                <CashboxJournal rows={transactions} onView={(row) => { setViewTx(row); setIsViewOpen(true); }} onPrint={downloadReceipt} onVoid={openVoidDialog} showSettlementLink={canViewSettlement} onPrintSelected={printSelectedMovements} />
 
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-raised px-4 py-3 shadow-soft">
                   <span className="font-mono text-sm font-bold tabular-nums text-content-secondary">
-                    {t("cashbox.mockPageOf", { page: currentPage, total: totalPages, movements: totalCount })}
+                    {t("cashbox.pageOf", { page: currentPage, total: totalPages, movements: totalCount })}
                   </span>
                   <div className="flex gap-2">
                     <Button
@@ -767,8 +901,8 @@ export default function Cashbox() {
               const creator = getCreator(viewTx);
               const roleMeta = getRoleMeta(creator.role);
               const linked = getLinkedEntity(viewTx);
-              const { cleanNotes, recipient: noteRecipient, reference } = parseRecipientNotes(viewTx.notes);
-              const recipient = viewTx.recipient_name || noteRecipient;
+              const cleanNotes = viewTx.notes ?? "";
+              const recipient = viewTx.recipient_name;
               const isIn = viewTx.direction === "in";
               const txTypeLabel = getTypeLabel(viewTx.type, t);
               const settlementDay = salonDayKey(viewTx.transaction_date ?? viewTx.created_at);
@@ -815,7 +949,7 @@ export default function Cashbox() {
                     </div>
                     <div className="space-y-2 rounded-xl border border-line bg-raised p-3 text-xs">
                       <div className="flex justify-between gap-3"><span className="font-bold text-content-secondary">{t("cashbox.typeLabel")}</span><span className="break-words text-end font-black text-content">{txTypeLabel}</span></div>
-                      <div className="flex justify-between gap-3"><span className="font-bold text-content-secondary">{t("cashbox.reference")}</span><span className="break-all text-end font-mono font-black tabular-nums text-content" dir="ltr">{viewTx.reference_no || reference || "—"}</span></div>
+                      <div className="flex justify-between gap-3"><span className="font-bold text-content-secondary">{t("cashbox.reference")}</span><span className="break-all text-end font-mono font-black tabular-nums text-content" dir="ltr">{viewTx.reference_no || "—"}</span></div>
                       <div className="flex justify-between gap-3"><span className="font-bold text-content-secondary">{t("cashbox.date")}</span><span className="break-all text-end font-mono font-bold tabular-nums text-content" dir="ltr">{formatDateTimeLocal(viewTx.transaction_date ?? viewTx.created_at)}</span></div>
                     </div>
                     {linked && (
@@ -835,7 +969,20 @@ export default function Cashbox() {
                       <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-content">{cleanNotes || "—"}</p>
                     </div>
                     {recipient && <div className="rounded-xl border border-line bg-sunken/40 p-3 text-xs"><span className="font-bold">{t("cashbox.recipient")}: </span>{recipient}</div>}
-                    {isVoided(viewTx) && <Badge variant="danger">{t("cashbox.voidedStatus")}</Badge>}
+                    {isVoided(viewTx) && (
+                      <div className="space-y-2 rounded-xl border border-danger-line bg-danger-bg p-3 text-xs">
+                        <Badge variant="danger">{t("cashbox.voidedStatus")}</Badge>
+                        {viewTx.void_reason ? (
+                          <div className="flex justify-between gap-3"><span className="font-bold text-danger-content/80">{t("cashbox.voidReasonLabel")}</span><span className="break-words text-end font-black text-danger-content">{viewTx.void_reason}</span></div>
+                        ) : null}
+                        {viewTx.voided_by_user?.full_name || viewTx.voided_by_user?.username ? (
+                          <div className="flex justify-between gap-3"><span className="font-bold text-danger-content/80">{t("cashbox.voidedBy")}</span><span className="break-words text-end font-black text-danger-content">{viewTx.voided_by_user.full_name || viewTx.voided_by_user.username}</span></div>
+                        ) : null}
+                        {viewTx.voided_at ? (
+                          <div className="flex justify-between gap-3"><span className="font-bold text-danger-content/80">{t("cashbox.voidedAt")}</span><span className="break-all text-end font-mono font-bold tabular-nums text-danger-content" dir="ltr">{formatDateTimeLocal(viewTx.voided_at)}</span></div>
+                        ) : null}
+                      </div>
+                    )}
                   </div>
                   <div className="flex gap-2 border-t border-line p-4">
                     <Button variant="outline" onClick={() => setIsViewOpen(false)} className="h-10 flex-1 rounded-xl text-xs">{t("cashbox.close")}</Button>
@@ -909,27 +1056,6 @@ export default function Cashbox() {
             <Button variant="outline" onClick={() => setShowCashModal(false)} className="h-11 flex-1 rounded-xl text-xs">{t("cashbox.cancel")}</Button>
             <Button variant={cashType === "in" ? "success" : "danger"} onClick={() => void handleCreateCash()} disabled={!cashAmount || Number(cashAmount) <= 0 || cashReason.trim().length < 3 || isSubmitting} className={cn("h-11 flex-1 rounded-xl text-[12px] text-content-inverse", cashType === "in" ? "bg-success-content" : "bg-danger-content")}>
               {isSubmitting ? t("cashbox.submitting") : t("cashbox.confirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={pendingExport !== null} onOpenChange={(open) => { if (!open) setPendingExport(null); }}>
-        <DialogContent className="max-w-md rounded-2xl bg-raised">
-          <DialogHeader>
-            <DialogTitle>{t("cashbox.exportPartialTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("cashbox.exportPartialDescription", { count: pendingExport?.rows.length ?? 0, total: pendingExport?.total ?? 0 })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex gap-2">
-            <Button variant="outline" onClick={() => setPendingExport(null)} className="h-11 flex-1 rounded-xl text-xs">{t("cashbox.cancel")}</Button>
-            <Button onClick={() => {
-              if (!pendingExport) return;
-              downloadCsv(pendingExport.rows, pendingExport.total);
-              setPendingExport(null);
-            }} className="h-11 flex-1 rounded-xl bg-accent-600 text-[12px] text-content-inverse hover:bg-accent-700">
-              {t("cashbox.exportPartialConfirm", { count: pendingExport?.rows.length ?? 0 })}
             </Button>
           </DialogFooter>
         </DialogContent>

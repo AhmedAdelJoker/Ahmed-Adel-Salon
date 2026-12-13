@@ -165,6 +165,9 @@ def apply_expense_values(
             existing.voided_by = actor.id
             db.add(existing)
             db.flush()
+            from app.services.cashbox_reconciliation_service import record_movement_aggregate
+
+            record_movement_aggregate(db, existing, sign=-1)
             # Phase 0: the voided movement drops out of the ledger sums,
             # so its vault's cached balance must drop it too — before the
             # replacement movement below reads the balance.

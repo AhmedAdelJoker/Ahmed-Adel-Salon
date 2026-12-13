@@ -81,6 +81,11 @@ class CashTransactionOut(BaseModel):
     user: Optional[UserBrief] = None
     # تفاصيل أكثر عند الإنشاء (المستفيد/المرجع)
     recipient_name: Optional[str] = None
+    # تفاصيل الإلغاء — كانت مخزنة ولا تصل للواجهة، فبدا الملغي بلا سبب
+    void_reason: Optional[str] = None
+    voided_at: Optional[datetime] = None
+    voided_by: Optional[int] = None
+    voided_by_user: Optional[UserBrief] = None
 
     model_config = {"from_attributes": True}
 

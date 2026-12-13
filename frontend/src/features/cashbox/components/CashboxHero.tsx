@@ -21,8 +21,11 @@ export interface CashboxHeroSummary {
 
 interface CashboxHeroProps {
   summary: CashboxHeroSummary;
-  drawer: { balance: number; open_shifts: number };
+  drawer: { balance: number; open_shifts: number; expected_cash?: number | null; opening_cash?: number | null };
   loading?: boolean;
+  /** Frontend scope label (preset/month/range). Wins over the backend's
+   * period label, which now only ever says "custom" for explicit bounds. */
+  periodLabel?: string;
 }
 
 /**
@@ -33,11 +36,11 @@ interface CashboxHeroProps {
  * The period filter above scopes in/out/net; opening is derived
  * (closing − net) so the ramp always reconciles.
  */
-export function CashboxHero({ summary, drawer, loading = false }: CashboxHeroProps) {
+export function CashboxHero({ summary, drawer, loading = false, periodLabel: periodLabelProp }: CashboxHeroProps) {
   const { t } = useTranslation("owner");
   const periodLabel = useMemo(
-    () => translatePeriodLabel(summary.period_label, t),
-    [summary.period_label, t],
+    () => periodLabelProp ?? translatePeriodLabel(summary.period_label, t),
+    [periodLabelProp, summary.period_label, t],
   );
   const netPositive = summary.period_net >= 0;
   const openingBalance = summary.cash_balance - summary.period_net;
@@ -135,10 +138,15 @@ export function CashboxHero({ summary, drawer, loading = false }: CashboxHeroPro
               : t("cashbox.noOpenShifts")}
           </Badge>
           <span className="inline-flex items-center gap-1.5">
-            {t("cashbox.drawerBalance")}:
+            {drawer.expected_cash != null ? t("cashbox.drawerExpected") : t("cashbox.drawerBalance")}:
             <span className="font-mono font-black tabular-nums text-content" dir="ltr">
               {formatCurrency(drawer.balance)}
             </span>
+            {drawer.opening_cash != null ? (
+              <span className="text-content-tertiary">
+                ({t("cashbox.drawerOpening")}: <span className="font-mono tabular-nums" dir="ltr">{formatCurrency(drawer.opening_cash)}</span>)
+              </span>
+            ) : null}
           </span>
         </span>
       </div>

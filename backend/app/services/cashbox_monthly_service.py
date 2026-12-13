@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive, utc_to_salon_naive
 from app.crud.core_business import create_audit_log
 from app.models.cash_transaction import CashTransaction
+from app.models.cashbox_daily_aggregate import CashboxDailyAggregate
 from app.models.cashbox_month_closure import CashboxMonthClosure
 from app.models.user import User
 
@@ -315,6 +316,36 @@ def build_month_report(db: Session, year: int, month: int) -> dict:
     }
 
 
+def _buckets_from_aggregates(db: Session):
+    """Month buckets from the daily aggregates, or None when unusable.
+
+    The guard is the aggregate movement count vs the live ledger count:
+    exact equality means every writer maintained the table (or a rebuild
+    just ran), so the fast path is provably the same numbers.
+    """
+    from app.services.cashbox_reconciliation_service import aggregates_usable
+
+    if not aggregates_usable(db):
+        return None
+    buckets: dict[tuple[int, int], dict] = {}
+    first_data_date: date | None = None
+    for day, direction, total, count in db.query(
+        CashboxDailyAggregate.salon_day,
+        CashboxDailyAggregate.direction,
+        CashboxDailyAggregate.total_amount,
+        CashboxDailyAggregate.movement_count,
+    ).all():
+        if first_data_date is None or day < first_data_date:
+            first_data_date = day
+        bucket = buckets.setdefault(
+            (day.year, day.month),
+            {"total_in": Decimal("0"), "total_out": Decimal("0"), "transaction_count": 0},
+        )
+        bucket[f"total_{direction}"] += Decimal(str(total or 0))
+        bucket["transaction_count"] += int(count or 0)
+    return buckets, first_data_date
+
+
 def list_months(db: Session, months: int | None = None) -> dict:
     """Return the salon's month ledger and automatic archive metadata.
 
@@ -331,36 +362,43 @@ def list_months(db: Session, months: int | None = None) -> dict:
         else None
     )
 
-    # Phase 1: stream the ledger instead of materialising every row —
-    # this ran on every cashbox page load and grew with the salon's
-    # whole history. Buckets + first-date only, Decimal accumulation.
-    buckets: dict[tuple[int, int], dict] = {}
-    first_data_date: date | None = None
-    rows = (
-        db.query(
-            CashTransaction.transaction_date,
-            CashTransaction.direction,
-            CashTransaction.amount,
+    # Phase 5: materialized daily aggregates when they provably cover the
+    # whole ledger (count-verified inside aggregates_usable); otherwise
+    # stream the ledger as before. Buckets + first-date only either way.
+    aggregated = _buckets_from_aggregates(db)
+    if aggregated is not None:
+        buckets, first_data_date = aggregated
+    else:
+        # Phase 1: stream the ledger instead of materialising every row —
+        # this ran on every cashbox page load and grew with the salon's
+        # whole history. Buckets + first-date only, Decimal accumulation.
+        buckets = {}
+        first_data_date = None
+        rows = (
+            db.query(
+                CashTransaction.transaction_date,
+                CashTransaction.direction,
+                CashTransaction.amount,
+            )
+            .filter(
+                CashTransaction.is_voided == 0,
+                CashTransaction.transaction_date.is_not(None),
+            )
+            .yield_per(1000)
         )
-        .filter(
-            CashTransaction.is_voided == 0,
-            CashTransaction.transaction_date.is_not(None),
-        )
-        .yield_per(1000)
-    )
-    for tx_dt, direction, amount in rows:
-        if tx_dt is None:
-            continue
-        local_day = utc_to_salon_naive(tx_dt).date()
-        if first_data_date is None or local_day < first_data_date:
-            first_data_date = local_day
-        key = (local_day.year, local_day.month)
-        bucket = buckets.setdefault(
-            key,
-            {"total_in": Decimal("0"), "total_out": Decimal("0"), "transaction_count": 0},
-        )
-        bucket[f"total_{direction}"] += Decimal(str(amount or 0))
-        bucket["transaction_count"] += 1
+        for tx_dt, direction, amount in rows:
+            if tx_dt is None:
+                continue
+            local_day = utc_to_salon_naive(tx_dt).date()
+            if first_data_date is None or local_day < first_data_date:
+                first_data_date = local_day
+            key = (local_day.year, local_day.month)
+            bucket = buckets.setdefault(
+                key,
+                {"total_in": Decimal("0"), "total_out": Decimal("0"), "transaction_count": 0},
+            )
+            bucket[f"total_{direction}"] += Decimal(str(amount or 0))
+            bucket["transaction_count"] += 1
     first_data_month = (
         first_data_date.replace(day=1) if first_data_date is not None else current_first
     )

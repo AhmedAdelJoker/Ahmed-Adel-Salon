@@ -52,13 +52,13 @@ export function FullWidthFilterBar({
     <div className="rounded-2xl border border-line bg-raised p-3 shadow-soft">
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(15rem,1.4fr)_10rem_11rem_11rem_auto]">
         <div className="relative min-w-0 xl:col-auto">
-          <Label htmlFor={`${id}-search`} className="sr-only">{t("cashbox.mockLedgerSearch")}</Label>
+          <Label htmlFor={`${id}-search`} className="sr-only">{t("cashbox.ledgerSearch")}</Label>
           <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-content-tertiary" />
           <Input
             id={`${id}-search`}
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder={t("cashbox.mockLedgerSearch")}
+            placeholder={t("cashbox.ledgerSearch")}
             className="h-11 rounded-xl border-line bg-sunken/40 ps-9 text-xs"
           />
         </div>
@@ -111,7 +111,7 @@ export function FullWidthFilterBar({
 
         <div className="flex items-center justify-between gap-2 sm:col-span-2 xl:col-span-1 xl:justify-end">
           <span className="rounded-full border border-line bg-sunken px-3 py-1.5 text-[11px] font-bold tabular-nums text-content-secondary">
-            {t("cashbox.mockMovements", { total: totalCount })}
+            {t("cashbox.movementsCount", { total: totalCount })}
           </span>
           {hasActiveFilters && (
             <Button

@@ -76,6 +76,7 @@ from app.models.cash_settlement_audit import CashSettlementAudit  # noqa
 from app.models.cash_transaction import CashTransaction  # noqa
 from app.models.cashbox_account import CashboxAccount  # noqa
 from app.models.cashbox_month_closure import CashboxMonthClosure  # noqa
+from app.models.cashbox_daily_aggregate import CashboxDailyAggregate  # noqa
 from app.models.walk_in_queue import WalkInQueue  # noqa
 from app.models.waitlist_entry import WaitlistEntry  # noqa
 

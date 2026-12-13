@@ -237,6 +237,29 @@ def needs_attention(
             meta={"oldest_month": missing[0] if missing else None},
         )
 
+    # Cashbox integrity drift: cached vault balances (or the daily
+    # aggregates) disagreeing with the ledger is a stop-everything signal —
+    # every money screen downstream would be quoting different numbers.
+    try:
+        from app.services.cashbox_reconciliation_service import reconcile_cashbox
+
+        recon = reconcile_cashbox(db)
+        drifted = [row for row in recon["accounts"] if not row["ok"]]
+        drift_count = len(drifted) + (0 if recon["aggregates_ok"] else 1)
+        if drift_count:
+            drift_total = sum(
+                abs(row["delta"]) for row in drifted if row["delta"] is not None
+            )
+            _add(
+                "cashbox_drift",
+                drift_count,
+                "/owner/cashbox",
+                total=float(drift_total) if drift_total else None,
+                severity="danger",
+            )
+    except Exception:
+        pass
+
     items.sort(key=lambda item: 0 if item["severity"] == "danger" else 1)
     return {"generated_at": salon_now().isoformat(), "items": items}
 

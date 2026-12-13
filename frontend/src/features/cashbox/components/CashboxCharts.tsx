@@ -71,6 +71,36 @@ export function CashboxCharts({ trend }: CashboxChartsProps) {
         <Readout label={t("cashbox.totalOut7d")} value={trendOut} tone="danger" />
         <Readout label={t("cashbox.net7d")} value={trendNet} tone="accent" />
       </div>
+      {hasTrend ? (
+        <details className="group mt-3 rounded-lg border border-line bg-sunken/30">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-body-xs font-black text-content-secondary outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500/50">
+            {t("cashbox.trendDataTable")}
+            <span aria-hidden className="text-content-tertiary transition-transform group-open:rotate-180">⌄</span>
+          </summary>
+          <div className="custom-scrollbar overflow-x-auto border-t border-line">
+            <table className="w-full min-w-[28rem] text-start text-[11px] tabular-nums">
+              <thead className="text-content-tertiary">
+                <tr>
+                  <th scope="col" className="px-3 py-2 text-start font-black">{t("cashbox.date")}</th>
+                  <th scope="col" className="px-3 py-2 text-start font-black">{t("cashbox.tabIn")}</th>
+                  <th scope="col" className="px-3 py-2 text-start font-black">{t("cashbox.tabOut")}</th>
+                  <th scope="col" className="px-3 py-2 text-start font-black">{t("cashbox.tooltipNet")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {localizedTrend.map((point) => (
+                  <tr key={point.date || point.label} className="border-t border-line/70">
+                    <th scope="row" className="whitespace-nowrap px-3 py-2 text-start font-bold text-content-secondary">{point.label}</th>
+                    <td className="cb-money px-3 py-2 text-success-content" dir="ltr">{formatCurrency(point.in)}</td>
+                    <td className="cb-money px-3 py-2 text-danger-content" dir="ltr">{formatCurrency(point.out)}</td>
+                    <td className={cn("cb-money px-3 py-2 font-bold", point.net < 0 ? "text-danger-content" : "text-content")} dir="ltr">{formatCurrency(point.net)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      ) : null}
     </ChartCard>
   );
 }

@@ -611,16 +611,37 @@ function LegendTable({
   const keyFor = (row: CashboxMonthTypeRow | CashboxMonthMethodRow) =>
     kind === "type" ? (row as CashboxMonthTypeRow).type : (row as CashboxMonthMethodRow).method;
 
-  const renderRows = (rows: typeof inRows, total: number, tone: "success" | "danger") => (
-    rows.length ? (
+  const renderRows = (rows: typeof inRows, total: number, tone: "success" | "danger") => {
+    // Beyond the top 5, fold the tail into one explicit "Other" row instead
+    // of silently dropping it — the percentages must still add up to 100%.
+    const visible = rows.slice(0, 5);
+    const tail = rows.slice(5);
+    const displayRows: Array<{ key: string; label: string; value: number; count: number; color?: string }> = [
+      ...visible.map((row, i) => ({
+        key: keyFor(row),
+        label: labelFor(row),
+        value: row.value,
+        count: row.count,
+        color: kind === "type" ? getTypeColor((row as CashboxMonthTypeRow).type, i + (tone === "danger" ? 4 : 0)) : undefined,
+      })),
+      ...(tail.length
+        ? [{
+            key: "__other",
+            label: t("cashbox.otherTypes"),
+            value: tail.reduce((sum, row) => sum + row.value, 0),
+            count: tail.reduce((sum, row) => sum + row.count, 0),
+          }]
+        : []),
+    ];
+    return rows.length ? (
       <ul className="space-y-1.5">
-        {rows.slice(0, 5).map((row, i) => {
+        {displayRows.map((row) => {
           const pct = total > 0 ? (row.value / total) * 100 : 0;
-          const color = kind === "type" ? getTypeColor((row as CashboxMonthTypeRow).type, i + (tone === "danger" ? 4 : 0)) : undefined;
+          const color = row.color;
           return (
-            <li key={keyFor(row)} className="min-w-0">
+            <li key={row.key} className="min-w-0">
               <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                <span className="min-w-0 truncate text-content">{labelFor(row)}</span>
+                <span className="min-w-0 truncate text-content">{row.label}</span>
                 <span className="cb-money min-w-0 break-words text-end font-mono tabular-nums text-content-secondary" dir="ltr">{formatCurrency(row.value)}</span>
               </div>
               <div className="mt-1 h-1 overflow-hidden rounded-full bg-sunken" aria-hidden>
@@ -630,8 +651,8 @@ function LegendTable({
           );
         })}
       </ul>
-    ) : <p className="py-3 text-center text-[11px] font-bold text-content-tertiary">{t("cashbox.monthlyEmpty")}</p>
-  );
+    ) : <p className="py-3 text-center text-[11px] font-bold text-content-tertiary">{t("cashbox.monthlyEmpty")}</p>;
+  };
 
   return (
     <div className="rounded-xl border border-line bg-raised p-4">

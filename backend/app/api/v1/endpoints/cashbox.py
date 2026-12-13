@@ -2,12 +2,23 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import case, or_, func
 from app.api import deps
-from app.schemas.cashbox import CashboxMonthApproveRequest
+from app.schemas.cashbox import (
+    CashboxBalanceOut,
+    CashboxInsightsOut,
+    CashboxMonthApproveRequest,
+    CashboxMonthReportOut,
+    CashboxMonthsOut,
+    CashboxOverviewOut,
+    CashboxRebuildOut,
+    CashboxReconciliationOut,
+    CashboxStatsOut,
+    CashTransactionListOut,
+)
 from app.schemas.core_business import CashTransactionCreate, CashTransactionOut, DashboardCoreSummary
 from app.crud.core_business import (
     _resolve_period_bounds_utc,
@@ -20,6 +31,7 @@ from app.crud.core_business import (
 from app.core.locking import supports_row_lock
 from app.services.expense_governance import ensure_month_open
 from app.services import cashbox_monthly_service
+from app.services.cashbox_stats_service import build_insights, build_stats
 from app.services.cashbox_monthly_service import (
     CashboxMonthAlreadyApproved,
     CashboxMonthError,
@@ -35,7 +47,7 @@ from app.core.rate_limit import rate_limit
 router = APIRouter(prefix="/cashbox", tags=["cashbox"])
 
 
-@router.get("/balance")
+@router.get("/balance", response_model=CashboxBalanceOut)
 def cashbox_balance(
     payment_method: Optional[str] = Query(None),
     db: Session = Depends(deps.get_db),
@@ -65,129 +77,8 @@ def cashbox_summary(
     return get_dashboard_core_summary(db, period=period, from_date=from_date, to_date=to_date)
 
 
-def _build_stats(db: Session, period, from_date, to_date) -> dict:
-    """Aggregated stats: 7-day trend + breakdown + cash vs non-cash.
 
-    Uses salon-local day boundaries (converted to UTC bounds) so results remain
-    correct around local midnight. The breakdown and payment-method split are
-    filtered by the same period as the summary. Phase 1: extracted from the
-    /stats endpoint so /overview can serve the whole header in one call,
-    and every accumulation is Decimal (no float drift on the money path).
-    """
-    summary = get_dashboard_core_summary(db, period=period, from_date=from_date, to_date=to_date)
-
-    today = salon_now().date()
-    trend_start = today - timedelta(days=6)
-    trend_start_dt, _ = salon_day_bounds_utc(trend_start)
-    _, trend_end_dt = salon_day_bounds_utc(today)
-
-    trend_rows = (
-        db.query(
-            CashTransaction.transaction_date,
-            CashTransaction.direction,
-            CashTransaction.payment_method,
-            CashTransaction.amount,
-        )
-        .filter(
-            CashTransaction.is_voided == 0,
-            CashTransaction.transaction_date >= trend_start_dt,
-            CashTransaction.transaction_date <= trend_end_dt,
-        )
-        .all()
-    )
-    by_day: dict[str, dict[str, Decimal]] = {}
-    for tx_dt, direction, payment_method, amount in trend_rows:
-        if tx_dt is None:
-            continue
-        day_key = utc_to_salon_naive(tx_dt).date().isoformat()
-        bucket = by_day.setdefault(
-            day_key,
-            {"in": Decimal("0"), "out": Decimal("0"), "cash_in": Decimal("0")},
-        )
-        amt = Decimal(str(amount or 0))
-        if str(direction) == "in":
-            bucket["in"] += amt
-            if str(payment_method or "cash") == "cash":
-                bucket["cash_in"] += amt
-        elif str(direction) == "out":
-            bucket["out"] += amt
-
-    day_names = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
-    trend = []
-    for offset in range(6, -1, -1):
-        day = today - timedelta(days=offset)
-        key = day.isoformat()
-        pair = by_day.get(
-            key,
-            {"in": Decimal("0"), "out": Decimal("0"), "cash_in": Decimal("0")},
-        )
-        day_in = pair.get("in", Decimal("0"))
-        day_out = pair.get("out", Decimal("0"))
-        cash_in = pair.get("cash_in", Decimal("0"))
-        trend.append({
-            "date": key,
-            "label": day_names[day.weekday()],
-            "in": day_in,
-            "out": day_out,
-            "net": day_in - day_out,
-            "cash_in": cash_in,
-            "non_cash_in": day_in - cash_in,
-        })
-
-    period_start_dt, period_end_dt, _, _, _ = _resolve_period_bounds_utc(period, from_date, to_date)
-
-    def _type_totals(direction: str):
-        q = db.query(
-            CashTransaction.type, func.sum(CashTransaction.amount).label("total")
-        ).filter(
-            CashTransaction.is_voided == 0,
-            CashTransaction.direction == direction,
-        )
-        if period_start_dt and period_end_dt:
-            q = q.filter(
-                CashTransaction.transaction_date >= period_start_dt,
-                CashTransaction.transaction_date <= period_end_dt,
-            )
-        return [
-            {"type": r.type, "value": Decimal(str(r.total or 0)).quantize(Decimal("0.01"))}
-            for r in q.group_by(CashTransaction.type).all()
-        ]
-
-    breakdown_in = _type_totals("in")
-    breakdown_out = _type_totals("out")
-    breakdown = list(breakdown_in)
-
-    pm_query = db.query(
-        CashTransaction.payment_method, func.sum(CashTransaction.amount).label("total")
-    ).filter(
-        CashTransaction.is_voided == 0,
-        CashTransaction.direction == "in",
-    )
-    if period_start_dt and period_end_dt:
-        pm_query = pm_query.filter(
-            CashTransaction.transaction_date >= period_start_dt,
-            CashTransaction.transaction_date <= period_end_dt,
-        )
-    pm_rows = pm_query.group_by(CashTransaction.payment_method).all()
-    by_method = [
-        {"method": (r.payment_method or "cash"), "value": Decimal(str(r.total or 0)).quantize(Decimal("0.01"))}
-        for r in pm_rows
-    ]
-
-    drawer = {"balance": summary.get("drawer_balance", 0), "open_shifts": summary.get("drawer_open_shifts", 0)}
-
-    return {
-        "summary": summary,
-        "trend": trend,
-        "breakdown": breakdown,
-        "breakdown_in": breakdown_in,
-        "breakdown_out": breakdown_out,
-        "by_method": by_method,
-        "drawer": drawer,
-    }
-
-
-@router.get("/stats")
+@router.get("/stats", response_model=CashboxStatsOut)
 def cashbox_stats(
     period: Optional[str] = Query(None, description="day/week/month/year/all"),
     from_date: Optional[str] = Query(None),
@@ -195,137 +86,20 @@ def cashbox_stats(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.require_cashier_manager_owner)
 ):
-    return _build_stats(db, period, from_date, to_date)
+    return build_stats(db, period, from_date, to_date)
 
 
-def _build_insights(db: Session, days: int) -> dict:
-    """Last-days ledger pulse for the cashbox screen.
 
-    Buckets by salon-local day (UTC bounds) to avoid midnight misattribution.
-    Phase 1: Decimal accumulation throughout (was float sums over the
-    whole window).
-    """
-    today = salon_now().date()
-    since_day = today - timedelta(days=days - 1)
-    since_dt, _ = salon_day_bounds_utc(since_day)
-    _, end_dt = salon_day_bounds_utc(today)
-
-    tx_rows = (
-        db.query(
-            CashTransaction.transaction_date,
-            CashTransaction.direction,
-            CashTransaction.amount,
-        )
-        .filter(
-            CashTransaction.is_voided == 0,
-            CashTransaction.transaction_date >= since_dt,
-            CashTransaction.transaction_date <= end_dt,
-        )
-        .all()
-    )
-
-    by_day: dict[str, dict[str, Decimal | int]] = {}
-    total_in = Decimal("0")
-    total_out = Decimal("0")
-    moves_in = 0
-    moves_out = 0
-    for tx_dt, direction, amount in tx_rows:
-        if tx_dt is None:
-            continue
-        day_key = utc_to_salon_naive(tx_dt).date().isoformat()
-        bucket = by_day.setdefault(day_key, {"net": Decimal("0"), "moves_in": 0, "moves_out": 0})
-        amt = Decimal(str(amount or 0))
-        if str(direction) == "in":
-            total_in += amt
-            moves_in += 1
-            bucket["net"] = Decimal(str(bucket["net"])) + amt
-            bucket["moves_in"] = int(bucket["moves_in"]) + 1
-        elif str(direction) == "out":
-            total_out += amt
-            moves_out += 1
-            bucket["net"] = Decimal(str(bucket["net"])) - amt
-            bucket["moves_out"] = int(bucket["moves_out"]) + 1
-
-    series = [
-        {
-            "day": day_key,
-            "net": bucket["net"],
-            "moves_in": int(bucket["moves_in"]),
-            "moves_out": int(bucket["moves_out"]),
-        }
-        for day_key, bucket in sorted(by_day.items())
-    ]
-    net = total_in - total_out
-    best_day = max(series, key=lambda item: item["net"]) if series else None
-    worst_day = min(series, key=lambda item: item["net"]) if series else None
-
-    largest_outflow = (
-        db.query(CashTransaction)
-        .filter(
-            CashTransaction.is_voided == 0,
-            CashTransaction.direction == "out",
-            CashTransaction.transaction_date >= since_dt,
-            CashTransaction.transaction_date <= end_dt,
-        )
-        .order_by(CashTransaction.amount.desc())
-        .first()
-    )
-    top_expense_rows = (
-        db.query(CashTransaction.type, func.sum(CashTransaction.amount).label("total"))
-        .filter(
-            CashTransaction.is_voided == 0,
-            CashTransaction.direction == "out",
-            CashTransaction.transaction_date >= since_dt,
-            CashTransaction.transaction_date <= end_dt,
-        )
-        .group_by(CashTransaction.type)
-        .order_by(func.sum(CashTransaction.amount).desc())
-        .limit(3)
-        .all()
-    )
-
-    return {
-        "days": days,
-        "total_in": total_in,
-        "total_out": total_out,
-        "net": net,
-        "moves_in": moves_in,
-        "moves_out": moves_out,
-        "active_days": len(series),
-        "avg_daily_net": (net / days).quantize(Decimal("0.01")) if days else Decimal("0"),
-        "best_day": best_day,
-        "worst_day": worst_day,
-        "largest_outflow": (
-            {
-                "id": int(largest_outflow.id),
-                "amount": Decimal(str(largest_outflow.amount or 0)),
-                "type": largest_outflow.type,
-                "notes": largest_outflow.notes,
-                "created_at": largest_outflow.created_at.isoformat()
-                if largest_outflow.created_at
-                else None,
-            }
-            if largest_outflow is not None
-            else None
-        ),
-        "top_expense_types": [
-            {"type": row.type, "value": Decimal(str(row.total or 0)).quantize(Decimal("0.01"))}
-            for row in top_expense_rows
-        ],
-        "series": series,
-    }
-
-
-@router.get("/insights")
+@router.get("/insights", response_model=CashboxInsightsOut)
 def cashbox_insights(
     days: int = Query(30, ge=1, le=365),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.require_cashier_manager_owner),
 ):
-    return _build_insights(db, days)
+    return build_insights(db, days)
 
 
-@router.get("/overview")
+@router.get("/overview", response_model=CashboxOverviewOut)
 def cashbox_overview(
     period: Optional[str] = Query(None, description="day/week/month/year/all"),
     from_date: Optional[str] = Query(None),
@@ -342,11 +116,52 @@ def cashbox_overview(
     shape is exactly /stats plus an `insights` key; /stats and
     /insights stay for other consumers.
     """
-    stats = _build_stats(db, period, from_date, to_date)
-    return {**stats, "insights": _build_insights(db, insights_days)}
+    stats = build_stats(db, period, from_date, to_date)
+    return {**stats, "insights": build_insights(db, insights_days)}
 
 
-@router.get("/months")
+@router.get("/reconciliation", response_model=CashboxReconciliationOut)
+def cashbox_reconciliation(
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.require_cashbox_approver),
+):
+    """Integrity check: cached vault balances + daily aggregates vs ledger.
+
+    Approver-only (owner/manager): the same population that can void and
+    approve months is the one that should see — and fix — drift.
+    """
+    from app.services.cashbox_reconciliation_service import reconcile_cashbox
+
+    return reconcile_cashbox(db)
+
+
+@router.post("/reconciliation/rebuild", response_model=CashboxRebuildOut)
+def cashbox_rebuild_aggregates(
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.require_cashbox_approver),
+):
+    """Recompute daily aggregates wholesale from the ledger, then re-check."""
+    from app.services.cashbox_reconciliation_service import (
+        rebuild_daily_aggregates,
+        reconcile_cashbox,
+    )
+
+    rebuilt = rebuild_daily_aggregates(db)
+    create_audit_log(
+        db,
+        action="CASHBOX_AGGREGATES_REBUILT",
+        entity_name="cashbox_daily_aggregates",
+        entity_id=None,
+        user_id=current_user.id,
+        user_name=getattr(current_user, "full_name", None) or getattr(current_user, "username", None),
+        new_values=rebuilt,
+        commit=False,
+    )
+    db.commit()
+    return {**rebuilt, "reconciliation": reconcile_cashbox(db)}
+
+
+@router.get("/months", response_model=CashboxMonthsOut)
 def cashbox_months(
     months: int | None = Query(None, ge=1),
     db: Session = Depends(deps.get_db),
@@ -356,7 +171,7 @@ def cashbox_months(
     return cashbox_monthly_service.list_months(db, months=months)
 
 
-@router.get("/months/{year}/{month}")
+@router.get("/months/{year}/{month}", response_model=CashboxMonthReportOut)
 def cashbox_month_report(
     year: int,
     month: int,
@@ -372,6 +187,7 @@ def cashbox_month_report(
 
 @router.post(
     "/months/{year}/{month}/approve",
+    response_model=CashboxMonthReportOut,
     dependencies=[Depends(rate_limit("cashbox_month_approve", max_requests=10, window_seconds=60))],
 )
 def approve_cashbox_month(
@@ -398,54 +214,32 @@ def approve_cashbox_month(
         raise HTTPException(status_code=400, detail=str(exc))
 
 
-def _enrich_tx(tx: CashTransaction) -> CashTransaction:
-    # إثراء مؤقت للعرض: انسخ recipient من notes إن وجد prefix
-    try:
-        if not getattr(tx, "recipient_name", None) and tx.notes and "المستفيد:" in tx.notes:
-            tx.recipient_name = tx.notes.split("المستفيد:")[1].strip().split("\n")[0].strip()[:100]
-    except Exception:
-        pass
-    return tx
-
-
-@router.get("/transactions/{transaction_id}", response_model=CashTransactionOut)
-def get_cash_transaction(
-    transaction_id: int,
-    db: Session = Depends(deps.get_db),
-    current_user: User = Depends(deps.require_cashier_manager_owner),
+def _transactions_query(
+    db: Session,
+    *,
+    from_date: str | None = None,
+    to_date: str | None = None,
+    q: str | None = None,
+    search: str | None = None,
+    direction: str | None = None,
+    type: str | None = None,
+    payment_method: str | None = None,
+    is_voided: bool | None = None,
 ):
+    """The filtered ledger query shared by the list and the CSV export.
+
+    Date range is interpreted as salon-local day bounds (UTC) to avoid
+    midnight drift; an unparseable date is a 400, never a silently
+    dropped filter (Phase 0).
+    """
     from sqlalchemy.orm import joinedload
-    tx = db.query(CashTransaction).options(joinedload(CashTransaction.created_by_user), joinedload(CashTransaction.user)).filter(CashTransaction.id == transaction_id).first()
-    if not tx:
-        raise HTTPException(status_code=404, detail="الحركة غير موجودة")
-    return _enrich_tx(tx)
 
+    query = db.query(CashTransaction).options(
+        joinedload(CashTransaction.created_by_user),
+        joinedload(CashTransaction.user),
+        joinedload(CashTransaction.voided_by_user),
+    )
 
-@router.get("/transactions", response_model=list[CashTransactionOut])
-def cashbox_transactions(
-    response: Response = None,
-    from_date: Optional[str] = Query(None),
-    to_date: Optional[str] = Query(None),
-    q: Optional[str] = Query(None),
-    search: Optional[str] = Query(None),
-    direction: Optional[str] = Query(None),
-    type: Optional[str] = Query(None),
-    payment_method: Optional[str] = Query(None),
-    is_voided: Optional[bool] = Query(None),
-    limit: int = Query(100, ge=1, le=500),
-    offset: int = Query(0, ge=0),
-    page: Optional[int] = Query(None, ge=1),
-    db: Session = Depends(deps.get_db),
-    current_user: User = Depends(deps.require_cashier_manager_owner)
-):
-    from sqlalchemy import or_
-    from sqlalchemy.orm import joinedload
-    query = db.query(CashTransaction).options(joinedload(CashTransaction.created_by_user), joinedload(CashTransaction.user))
-
-    # Date range: interpret YYYY-MM-DD as salon-local day bounds (UTC) to avoid midnight drift.
-    # Phase 0: an unparseable date is a 400, never a silently dropped
-    # filter — the caller must not be shown another period's numbers
-    # under the period they asked for.
     if from_date:
         try:
             start_day = datetime.strptime(from_date, "%Y-%m-%d").date()
@@ -473,7 +267,6 @@ def cashbox_transactions(
                 )
         query = query.filter(CashTransaction.transaction_date <= end_dt)
 
-    # Search
     term = q or search
     if term:
         like = f"%{term}%"
@@ -481,6 +274,7 @@ def cashbox_transactions(
             or_(
                 CashTransaction.transaction_no.ilike(like),
                 CashTransaction.reference_no.ilike(like),
+                CashTransaction.recipient_name.ilike(like),
                 CashTransaction.type.ilike(like),
                 CashTransaction.notes.ilike(like),
                 CashTransaction.payment_method.ilike(like),
@@ -502,13 +296,143 @@ def cashbox_transactions(
             query = query.filter(CashTransaction.payment_method == payment_method)
 
     if is_voided is not None:
-        # DB stores boolean/int (True/1) — accept both
         if is_voided:
             query = query.filter(or_(CashTransaction.is_voided == True, CashTransaction.is_voided == 1))  # noqa: E712
         else:
             query = query.filter(or_(CashTransaction.is_voided == False, CashTransaction.is_voided == 0))  # noqa: E712
 
-    query = query.order_by(CashTransaction.transaction_date.desc(), CashTransaction.id.desc())
+    return query.order_by(CashTransaction.transaction_date.desc(), CashTransaction.id.desc())
+
+
+@router.get("/transactions/export")
+def cashbox_transactions_export(
+    locale: str = Query("ar"),
+    currency: str = Query(""),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    direction: Optional[str] = Query(None),
+    type: Optional[str] = Query(None),
+    payment_method: Optional[str] = Query(None),
+    is_voided: Optional[bool] = Query(None),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.require_cashier_manager_owner),
+):
+    """Full filtered ledger as a streamed CSV (Phase 3).
+
+    Replaces the browser-side 500-row partial export: same filters as the
+    ledger, streamed row by row, with the row count in X-Export-Count.
+    Defined before /transactions/{id} so "export" is never parsed as an id.
+    """
+    from app.services.cashbox_export_service import iter_cashbox_csv
+
+    query = _transactions_query(
+        db,
+        from_date=from_date,
+        to_date=to_date,
+        q=q,
+        search=search,
+        direction=direction,
+        type=type,
+        payment_method=payment_method,
+        is_voided=is_voided,
+    )
+    total = query.count()
+    return StreamingResponse(
+        iter_cashbox_csv(query, locale=locale, currency=currency),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": "attachment; filename=cashbox-export.csv",
+            "X-Export-Count": str(total),
+        },
+    )
+
+
+@router.get("/transactions/export.xlsx")
+def cashbox_transactions_export_excel(
+    locale: str = Query("ar"),
+    currency: str = Query(""),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    direction: Optional[str] = Query(None),
+    type: Optional[str] = Query(None),
+    payment_method: Optional[str] = Query(None),
+    is_voided: Optional[bool] = Query(None),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.require_cashier_manager_owner),
+):
+    """Same filtered ledger as an .xlsx workbook (Phase 3, item 4)."""
+    from io import BytesIO
+
+    from app.services.cashbox_export_service import build_cashbox_excel
+
+    query = _transactions_query(
+        db,
+        from_date=from_date,
+        to_date=to_date,
+        q=q,
+        search=search,
+        direction=direction,
+        type=type,
+        payment_method=payment_method,
+        is_voided=is_voided,
+    )
+    total = query.count()
+    payload = BytesIO(build_cashbox_excel(query, locale=locale, currency=currency))
+    return StreamingResponse(
+        payload,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": "attachment; filename=cashbox-export.xlsx",
+            "X-Export-Count": str(total),
+        },
+    )
+
+
+@router.get("/transactions/{transaction_id}", response_model=CashTransactionOut)
+def get_cash_transaction(
+    transaction_id: int,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.require_cashier_manager_owner),
+):
+    from sqlalchemy.orm import joinedload
+    tx = db.query(CashTransaction).options(joinedload(CashTransaction.created_by_user), joinedload(CashTransaction.user), joinedload(CashTransaction.voided_by_user)).filter(CashTransaction.id == transaction_id).first()
+    if not tx:
+        raise HTTPException(status_code=404, detail="الحركة غير موجودة")
+    return tx
+
+
+@router.get("/transactions", response_model=CashTransactionListOut)
+def cashbox_transactions(
+    response: Response = None,
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    direction: Optional[str] = Query(None),
+    type: Optional[str] = Query(None),
+    payment_method: Optional[str] = Query(None),
+    is_voided: Optional[bool] = Query(None),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    page: Optional[int] = Query(None, ge=1),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.require_cashier_manager_owner)
+):
+    query = _transactions_query(
+        db,
+        from_date=from_date,
+        to_date=to_date,
+        q=q,
+        search=search,
+        direction=direction,
+        type=type,
+        payment_method=payment_method,
+        is_voided=is_voided,
+    )
 
     # Pagination: page overrides offset
     if page is not None:
@@ -523,7 +447,14 @@ def cashbox_transactions(
         response.headers["X-Page-Size"] = str(limit)
 
     rows = query.offset(offset).limit(limit).all()
-    return [_enrich_tx(r) for r in rows]
+    current_page = (offset // limit) + 1 if limit else 1
+    return {
+        "items": rows,
+        "total": total,
+        "page": current_page,
+        "page_size": limit,
+        "total_pages": max(1, -(-total // limit)) if limit else 1,
+    }
 
 
 @router.get("/transactions/{transaction_id}/pdf")
@@ -571,13 +502,11 @@ def create_manual_cash_transaction(
     ensure_month_open(db, salon_now().date(), "تسجيل حركات خزنة يدوية فيه")
     try:
         transaction_type = "manual_deposit" if payload.direction == "in" else "manual_withdraw"
-        # تفاصيل أكثر عند الإنشاء: المستفيد + المرجع يُضاف للملاحظات مع الحفاظ على التوافق
-        enriched_notes = payload.notes or ""
-        if payload.recipient_name:
-            enriched_notes = f"{enriched_notes}\nالمستفيد: {payload.recipient_name}".strip()
-        if payload.reference_no:
-            enriched_notes = f"{enriched_notes}\nالمرجع: {payload.reference_no}".strip()
-
+        # Phase 3: recipient/reference are first-class columns. They used to
+        # be string-injected into notes ("المستفيد: …") and scraped back out
+        # for display — unfilterable and locale-fragile. Migration
+        # e7c9a1b4d2f6 backfills the legacy rows; notes now carry only the
+        # operator's free text.
         # Phase 0: movement + audit commit together (previously the
         # movement committed inside the CRUD, then the audit wrote after
         # — a failed audit still left booked money with no trail).
@@ -587,7 +516,7 @@ def create_manual_cash_transaction(
             amount=payload.amount,
             transaction_type=transaction_type,
             payment_method=payload.payment_method or "cash",
-            notes=enriched_notes or payload.notes,
+            notes=payload.notes,
             user_id=current_user.id,
             reference_no=payload.reference_no,
             commit=False,
@@ -688,6 +617,9 @@ def void_manual_cash_transaction(
     tx.voided_by = current_user.id
     db.add(tx)
     db.flush()
+    from app.services.cashbox_reconciliation_service import record_movement_aggregate
+
+    record_movement_aggregate(db, tx, sign=-1)
     # Cached vault balance drops the movement in the same transaction;
     # every ledger SUM already excludes voided rows, so both numbers
     # stay the same money.

@@ -14,6 +14,7 @@ const LABEL_KEYS: Record<string, string> = {
   unapproved_settlements: "cashbox.naUnapprovedSettlements",
   shortage_shifts: "cashbox.naShortageShifts",
   unclosed_months: "cashbox.naUnclosedMonths",
+  cashbox_drift: "cashbox.naCashboxDrift",
 };
 
 /**

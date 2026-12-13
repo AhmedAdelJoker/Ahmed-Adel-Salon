@@ -82,6 +82,10 @@ export interface Transaction {
   created_by_user?: VaultUserBrief | null;
   user?: VaultUserBrief | null;
   recipient_name?: string | null;
+  void_reason?: string | null;
+  voided_at?: string | null;
+  voided_by?: number | null;
+  voided_by_user?: VaultUserBrief | null;
 }
 
 export interface CashboxTrendPoint {
@@ -109,7 +113,7 @@ export interface CashboxStats {
   trend: CashboxTrendPoint[];
   breakdown: CashboxTypeBreakdown[];
   by_method?: PaymentMethodBreakdown[];
-  drawer?: { balance: number; open_shifts: number };
+  drawer?: { balance: number; open_shifts: number; expected_cash?: number | null; opening_cash?: number | null };
 }
 
 export interface CashboxInsightsPoint {
@@ -132,6 +136,20 @@ export interface CashboxInsightsTypeRow {
   value: number;
 }
 
+export interface CashboxAnomaly {
+  kind: "possible_duplicate" | "large_manual_withdraw" | "repeated_voids" | string;
+  severity: "warning" | "danger" | string;
+  amount?: number | null;
+  count?: number | null;
+  actor_user_id?: number | null;
+  actor_name?: string | null;
+  day?: string | null;
+  occurred_at?: string | null;
+  window_seconds?: number | null;
+  transaction_ids: number[];
+  transaction_nos: string[];
+}
+
 export interface CashboxInsights {
   days: number;
   total_in: number;
@@ -146,6 +164,7 @@ export interface CashboxInsights {
   largest_outflow: CashboxInsightsOutflow | null;
   top_expense_types: CashboxInsightsTypeRow[];
   series: CashboxInsightsPoint[];
+  anomalies: CashboxAnomaly[];
 }
 
 export interface CashboxBalanceResponse {

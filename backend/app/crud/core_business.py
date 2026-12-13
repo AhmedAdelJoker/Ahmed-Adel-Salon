@@ -14,6 +14,7 @@ from app.models.audit_log_core import AuditLog
 from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive, salon_timezone
 from app.core.locking import supports_row_lock
 from app.core.pos import normalize_payment_instrument
+from app.services.cashbox_reconciliation_service import record_movement_aggregate
 
 
 def safe_json(value):
@@ -389,6 +390,9 @@ def create_cash_transaction(
     )
 
     db.add(row)
+    # Daily aggregates ride the same transaction: a rolled-back movement
+    # never leaves a phantom bucket behind.
+    record_movement_aggregate(db, row, sign=1)
 
     if commit:
         try:

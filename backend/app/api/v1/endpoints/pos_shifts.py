@@ -1106,6 +1106,9 @@ def _record_shift_settlement(
         )
         db.add(correction)
         db.flush()
+        from app.services.cashbox_reconciliation_service import record_movement_aggregate
+
+        record_movement_aggregate(db, correction, sign=1)
         correction_id = correction.id
 
     audit = CashSettlementAudit(

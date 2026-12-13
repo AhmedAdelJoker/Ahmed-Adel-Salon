@@ -15,6 +15,16 @@ VALID_KINDS = (
     "customers",
     "customers_archive",
     "appointments",
+    # HR roster filter sets (per-user, mirrors the localStorage v1 shape).
+    "hr_roster",
+    # Approval center: queue + search + order + overdue, per user.
+    "approvals",
+    # Attendance page: area/sub-tab + date window + employee search, per user.
+    "attendance",
+    # Financial reports page: tab + period + preset, per user.
+    "financial_report",
+    # Cashbox: tab + unified scope + ledger filters, per user.
+    "cashbox",
 )
 
 

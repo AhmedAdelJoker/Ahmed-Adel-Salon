@@ -1,32 +1,34 @@
 import { useState } from "react";
-import { AlertTriangle, PieChart, TrendingDown, TrendingUp } from "lucide-react";
+import { AlertTriangle, PieChart, ShieldAlert, TrendingDown, TrendingUp } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn, formatCurrency, formatDate } from "@/lib/core/utils";
-import { getTypeLabel, salonDayLabel } from "@/features/cashbox/utils/cashboxHelpers";
-import type { CashboxInsights as CashboxInsightsPayload } from "@/types/cashbox";
+import { formatDateTimeLocal, getTypeLabel, salonDayLabel } from "@/features/cashbox/utils/cashboxHelpers";
+import type { CashboxAnomaly, CashboxInsights as CashboxInsightsPayload } from "@/types/cashbox";
 
-type InsightTab = "top" | "largest" | "avg";
+type InsightTab = "top" | "largest" | "avg" | "alerts";
 
-export function CashboxInsights({ insights, loading }: { insights: CashboxInsightsPayload | null; loading: boolean }) {
+export function CashboxInsights({ insights, loading, onInspect }: { insights: CashboxInsightsPayload | null; loading: boolean; onInspect?: (anomaly: CashboxAnomaly) => void }) {
   const { t } = useTranslation("owner");
   const [tab, setTab] = useState<InsightTab>("top");
   const typeLabel = (type?: string | null): string => getTypeLabel(type, t);
   const tabs: Array<{ key: InsightTab; icon: typeof PieChart; labelKey: string }> = [
-    { key: "top", icon: PieChart, labelKey: "mockInsightTop" },
-    { key: "largest", icon: AlertTriangle, labelKey: "mockInsightLargest" },
-    { key: "avg", icon: TrendingUp, labelKey: "mockInsightAvg" },
+    { key: "top", icon: PieChart, labelKey: "insightTop" },
+    { key: "largest", icon: AlertTriangle, labelKey: "insightLargest" },
+    { key: "avg", icon: TrendingUp, labelKey: "insightAvg" },
+    { key: "alerts", icon: ShieldAlert, labelKey: "anomaliesTitle" },
   ];
 
   return (
-    <section aria-label={t("cashbox.mockInsightsTitle")} className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-raised shadow-soft">
+    <section aria-label={t("cashbox.insightsTitle")} className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-raised shadow-soft">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-sunken text-content-accent">
             <PieChart size={16} strokeWidth={2.2} />
           </span>
-          <h2 className="truncate text-body-sm font-black text-content">{t("cashbox.mockInsightsTitle")}</h2>
+          <h2 className="truncate text-body-sm font-black text-content">{t("cashbox.insightsTitle")}</h2>
         </div>
         {insights?.days ? (
           <span className="shrink-0 rounded-full border border-line bg-sunken px-2.5 py-1 text-[11px] font-bold text-content-secondary">
@@ -36,7 +38,7 @@ export function CashboxInsights({ insights, loading }: { insights: CashboxInsigh
       </div>
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as InsightTab)} className="min-h-0 flex-1">
-        <TabsList aria-label={t("cashbox.mockInsightsTitle")} className="mx-4 mt-3 grid h-auto w-auto grid-cols-3 gap-1 rounded-xl p-1">
+        <TabsList aria-label={t("cashbox.insightsTitle")} className="mx-4 mt-3 grid h-auto w-auto grid-cols-4 gap-1 rounded-xl p-1">
           {tabs.map(({ key, icon: Icon, labelKey }) => (
             <TabsTrigger
               key={key}
@@ -58,6 +60,9 @@ export function CashboxInsights({ insights, loading }: { insights: CashboxInsigh
         </TabsContent>
         <TabsContent value="avg" className="p-4 pt-3">
           {loading ? <InsightsLoading /> : !insights ? <InsightsError /> : <AvgNet insights={insights} />}
+        </TabsContent>
+        <TabsContent value="alerts" className="p-4 pt-3">
+          {loading ? <InsightsLoading /> : !insights ? <InsightsError /> : <AnomaliesList rows={insights.anomalies ?? []} onInspect={onInspect} />}
         </TabsContent>
       </Tabs>
     </section>
@@ -114,7 +119,7 @@ function LargestOutflow({ outflow, labelType }: { outflow: CashboxInsightsPayloa
   return (
     <div className="flex h-full flex-col justify-center gap-3">
       <div className="rounded-xl border border-danger-line bg-danger-bg p-4 text-center">
-        <p className="text-[10px] font-black uppercase tracking-[0.16em] text-content-secondary">{t("cashbox.mockInsightLargest")}</p>
+        <p className="text-[10px] font-black uppercase tracking-[0.16em] text-content-secondary">{t("cashbox.insightLargest")}</p>
         <p className="cb-money mt-1 font-mono text-2xl font-bold tabular-nums text-danger-content" dir="ltr">{formatCurrency(outflow.amount)}</p>
         <div className="mt-2 inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] font-bold text-content-secondary">
           {labelType(outflow.type)}
@@ -136,7 +141,7 @@ function AvgNet({ insights }: { insights: CashboxInsightsPayload }) {
     <div className="space-y-3">
       <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
         <div className="rounded-xl border border-line bg-sunken/40 p-3">
-          <p className="text-[10px] font-black uppercase tracking-[0.12em] text-content-tertiary">{t("cashbox.mockInsightAvg")}</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.12em] text-content-tertiary">{t("cashbox.insightAvg")}</p>
           <p dir="ltr" className={cn("cb-money mt-1 font-mono text-base font-bold tabular-nums", avgPositive ? "text-success-content" : "text-danger-content")}>{avgPositive ? "+" : ""}{formatCurrency(insights.avg_daily_net)}</p>
         </div>
         <div className="rounded-xl border border-line bg-sunken/40 p-3">
@@ -150,6 +155,66 @@ function AvgNet({ insights }: { insights: CashboxInsightsPayload }) {
       </div>
       <p className="text-center text-[11px] font-bold text-content-tertiary">{t("cashbox.insightsMovesIn")}: {insights.moves_in} · {t("cashbox.insightsMovesOut")}: {insights.moves_out}</p>
     </div>
+  );
+}
+
+/**
+ * Owner-approved anomaly defaults (Phase 3): flags for human review only —
+ * the system never blocks or auto-corrects a movement. Copy is translated
+ * per kind; amounts render through the same currency formatter as the KPIs.
+ */
+function AnomaliesList({ rows, onInspect }: { rows: CashboxAnomaly[]; onInspect?: (anomaly: CashboxAnomaly) => void }) {
+  const { t } = useTranslation("owner");
+  if (rows.length === 0) {
+    return <div className="flex min-h-[9rem] items-center justify-center text-center text-xs font-bold text-content-secondary">{t("cashbox.anomaliesEmpty")}</div>;
+  }
+  const titleFor = (row: CashboxAnomaly): string => {
+    if (row.kind === "possible_duplicate") {
+      return t("cashbox.anomalyDuplicate", { amount: formatCurrency(row.amount ?? 0), seconds: row.window_seconds ?? 60 });
+    }
+    if (row.kind === "large_manual_withdraw") {
+      return t("cashbox.anomalyLargeWithdraw", { amount: formatCurrency(row.amount ?? 0) });
+    }
+    if (row.kind === "repeated_voids") {
+      return t("cashbox.anomalyRepeatedVoids", { count: row.count ?? 0, day: row.day ? salonDayLabel(row.day) : "" });
+    }
+    return row.kind;
+  };
+  return (
+    <ul className="custom-scrollbar max-h-[16rem] space-y-2 overflow-y-auto pe-1">
+      {rows.map((row, index) => {
+        const danger = row.severity === "danger";
+        return (
+          <li
+            key={`${row.kind}-${index}`}
+            className={cn(
+              "flex items-center gap-2.5 rounded-xl border p-2.5",
+              danger ? "border-danger-line bg-danger-bg" : "border-warning-line bg-warning-soft",
+            )}
+          >
+            <ShieldAlert size={16} aria-hidden className={cn("shrink-0", danger ? "text-danger-content" : "text-warning-content")} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11px] font-black text-content" title={titleFor(row)}>{titleFor(row)}</p>
+              <p className="mt-0.5 truncate text-[10px] font-bold text-content-secondary">
+                {row.actor_name ? `${row.actor_name} · ` : ""}
+                {row.occurred_at ? formatDateTimeLocal(row.occurred_at) : ""}
+              </p>
+            </div>
+            {onInspect && row.transaction_nos.length ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onInspect(row)}
+                className="h-9 shrink-0 rounded-lg px-2 text-[11px] font-black text-content-accent"
+              >
+                {t("cashbox.anomalyReview")}
+              </Button>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

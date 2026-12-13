@@ -342,10 +342,12 @@ Every page uses `<PageShell>` with optional `<PageHeader>` containing:
 ## 15) Cashbox Surface (Shade Card)
 
 - **Direction**: "Shade card" vault — neutral zone ramp, hairline rules, one accent for active month/state, tabular mono figures. No hero-metric-plus-tiles, no decorative glow/glass.
-- **Hierarchy**: filter toolbar → vault zone ramp (opening/in/out/closing) → monthly statement (stepped shade rail, translucent approved-vs-live comparison sheet, approval panel, daily swatch, type/method legends) → 7-day flow/insights → full-width ledger toolbar + append-only journal.
+- **Hierarchy**: unified scope bar (one explicit range — preset + anchor month + custom dates — drives summary, ledger, recent movements and CSV export alike; picking a month in the rail/report re-anchors the scope to "month") → vault zone ramp (opening/in/out/closing) → monthly statement (stepped shade rail, translucent approved-vs-live comparison sheet, approval panel, daily swatch, type/method legends) → 7-day flow/insights → full-width ledger toolbar + append-only journal.
 - **Comparison sheet**: translucent by function only; frozen approved snapshot overlays live figures; variance is cross-hatched/warning-marked.
 - **Ledger**: one full-width toolbar above the table (period, direction, payment, type, search, count, clear). No side filter panel. Journal is append-only.
 - **Files**: `frontend/src/pages/owner/Cashbox.tsx`, `frontend/src/features/cashbox/components/*`, `frontend/src/features/cashbox/styles/cashbox-mockup.css`, `.impeccable/surfaces/frontend-src-pages-owner-cashbox-tsx.md`.
+- **Data layer (Phase 2)**: TanStack Query hooks (`useCashbox`, `useCashboxMonthly`) keyed by the resolved scope range under the `["cashbox", …]` namespace; backend response contracts in `backend/app/schemas/cashbox.py` (Decimal serializes as a JSON number via the `Money` alias), aggregations extracted to `cashbox_stats_service.py`, and `GET /cashbox/transactions` returns an envelope `{items, total, page, page_size, total_pages}` (legacy `X-Total-Count` headers kept one release).
+- **Phase 3**: recipient/reference are first-class columns only (migration `e7c9a1b4d2f6` backfills them from legacy notes prefixes; the writer no longer injects prefixes and the frontend no longer parses them); server-side streamed CSV export at `GET /cashbox/transactions/export` (same filters, `X-Export-Count`, formula-injection guard); drawer balance is the expected cash from `shift_window_totals` while a shift is open; per-user saved views under kind `cashbox` restore tab + scope + ledger filters.
 
 ---
 

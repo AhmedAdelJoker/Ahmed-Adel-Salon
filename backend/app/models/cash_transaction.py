@@ -108,5 +108,6 @@ class CashTransaction(Base):
     
     created_by_user = relationship("User", foreign_keys=[created_by_user_id])
     user = relationship("User", foreign_keys=[user_id])
+    voided_by_user = relationship("User", foreign_keys=[voided_by])
     customer = relationship("Customer")
     employee = relationship("Employee")

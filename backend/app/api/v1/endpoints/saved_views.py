@@ -30,6 +30,17 @@ _KIND_ROLES = {
     # The archive mirrors GET /customers/archive.
     "customers_archive": {"admin", "manager", "owner", "accountant"},
     "appointments": {"admin", "manager", "owner", "cashier", "barber"},
+    # The HR roster page is owner/manager only (route registry).
+    "hr_roster": {"admin", "manager", "owner"},
+    # The approval center is management + accountant (route registry).
+    "approvals": {"admin", "manager", "owner", "accountant"},
+    # The attendance page is a management surface (leave approvals include
+    # accountants; cashiers register punches but do not own these views).
+    "attendance": {"admin", "manager", "owner", "accountant"},
+    # Financial reports: same finance roles as the summary endpoint.
+    "financial_report": {"admin", "manager", "owner", "accountant"},
+    # Cashbox: same width as the cashbox read endpoints plus accountant.
+    "cashbox": {"admin", "manager", "owner", "accountant", "cashier"},
 }
 
 

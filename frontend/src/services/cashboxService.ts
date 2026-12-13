@@ -6,6 +6,7 @@ import type {
   CashboxBalanceResponse,
   CashboxMonthReport,
   CashboxMonthsResponse,
+  Transaction,
 } from "@/types/cashbox";
 
 export const cashboxService = {
@@ -58,20 +59,29 @@ export const cashboxService = {
 
   async listTransactions(params: CashboxListParams = {}) {
     const res = await api.get("/cashbox/transactions", { params });
-    // The list endpoint exposes X-Total-Count / X-Page / X-Page-Size so the
-    // screen renders real pagination instead of guessing from the page size.
-    const raw = res.data;
-    const items = Array.isArray(raw) ? raw : Array.isArray((raw as { items?: unknown[] })?.items) ? (raw as { items: unknown[] }).items : [];
+    // Phase 2 envelope: { items, total, page, page_size, total_pages }.
+    // The X-Total-Count header fallback stays for one release of compat.
+    const raw = res.data as { items?: unknown[]; total?: number; page?: number } | unknown[] | null;
+    const items = Array.isArray(raw)
+      ? raw
+      : Array.isArray((raw as { items?: unknown[] })?.items)
+        ? ((raw as { items: unknown[] }).items as Transaction[])
+        : [];
+    const envelopeTotal = Number((raw as { total?: number })?.total);
     const headerTotal = Number(res.headers?.["x-total-count"]);
-    const total = Number.isFinite(headerTotal) ? headerTotal : items.length;
-    const headerPage = Number(res.headers?.["x-page"]);
-    const page = Number.isFinite(headerPage) ? headerPage : 1;
+    const total = Number.isFinite(envelopeTotal) && envelopeTotal > 0
+      ? envelopeTotal
+      : Number.isFinite(headerTotal) && headerTotal > 0
+        ? headerTotal
+        : items.length;
+    const envelopePage = Number((raw as { page?: number })?.page);
+    const page = Number.isFinite(envelopePage) && envelopePage > 0 ? envelopePage : 1;
     return { items, total, page };
   },
 
   async getLatestTransaction() {
-    const res = await api.get("/cashbox/transactions", { params: { limit: 1 } });
-    return res.data;
+    const { items } = await cashboxService.listTransactions({ limit: 1 });
+    return items[0] ?? null;
   },
 
   async createTransaction(payload: CreateCashTransactionPayload) {
@@ -101,6 +111,30 @@ export const cashboxService = {
   async approveMonth(year: number, month: number, notes?: string): Promise<CashboxMonthReport> {
     const res = await api.post(`/cashbox/months/${year}/${month}/approve`, { notes: notes ?? null });
     return res.data as CashboxMonthReport;
+  },
+
+  /** Phase 3: full filtered ledger streamed from the server (no 500 cap). */
+  async exportTransactionsCsv(
+    params: CashboxListParams & { locale?: string; currency?: string } = {},
+  ): Promise<{ blob: Blob; count: number }> {
+    const res = await api.get("/cashbox/transactions/export", {
+      params,
+      responseType: "blob",
+    });
+    const count = Number(res.headers?.["x-export-count"] ?? 0);
+    return { blob: res.data as Blob, count: Number.isFinite(count) ? count : 0 };
+  },
+
+  /** Phase 3 item 4: same filtered ledger as an .xlsx workbook. */
+  async exportTransactionsExcel(
+    params: CashboxListParams & { locale?: string; currency?: string } = {},
+  ): Promise<{ blob: Blob; count: number }> {
+    const res = await api.get("/cashbox/transactions/export.xlsx", {
+      params,
+      responseType: "blob",
+    });
+    const count = Number(res.headers?.["x-export-count"] ?? 0);
+    return { blob: res.data as Blob, count: Number.isFinite(count) ? count : 0 };
   },
 
   async downloadReceiptPdf(transactionId: number | string): Promise<Blob> {
