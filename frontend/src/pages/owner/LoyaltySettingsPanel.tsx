@@ -385,18 +385,21 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
       <LoyaltyLedgerCard />
 
       {dirty && (
-        <SaveBar
-          statusText={t("loyalty.dirtyHint")}
-          dirty
-          canSave={!saving}
-          canRevert={false}
-          hideRevert
-          saving={saving}
-          onRevert={() => {}}
-          onSave={() => void handleSaveClick()}
-          saveLabel={t("loyalty.saveChanges")}
-          showShortcutHint={false}
-        />
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleSaveClick();
+          }}
+        >
+          <SaveBar
+            statusText={t("loyalty.dirtyHint")}
+            dirtyCount={1}
+            canSave={!saving}
+            canRevert={false}
+            saving={saving}
+            onRevert={() => {}}
+          />
+        </form>
       )}
 
       <ConfirmDialog

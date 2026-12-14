@@ -119,7 +119,7 @@ describe("the HR readouts", () => {
     // count wearing a different label.
     expect(screen.getByText("إجازة اليوم")).toBeTruthy();
     expect(screen.getByText("عقود تنتهي خلال 30 يومًا")).toBeTruthy();
-    expect(screen.getByText("موقوف")).toBeTruthy();
+    expect(screen.getByText("في إجازة")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /الأرشيف/ }),
     ).toBeTruthy();

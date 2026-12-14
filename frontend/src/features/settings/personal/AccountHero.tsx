@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Activity, Camera, Upload } from "lucide-react";
 
@@ -38,15 +39,23 @@ export function AccountHero({
     .toUpperCase()
     .substring(0, 2);
 
+  // A stored avatar path can 404 (moved/cleaned uploads); degrade to the
+  // initials tile instead of a permanent broken-image placeholder.
+  const [avatarError, setAvatarError] = useState(false);
+  useEffect(() => {
+    setAvatarError(false);
+  }, [avatarUrl]);
+
   return (
     <PremiumCard className="p-4 sm:p-5" hoverable={false}>
       <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-start">
         <div className="relative shrink-0">
           <div className="flex size-20 items-center justify-center overflow-hidden rounded-2xl border border-line bg-raised">
-            {avatarUrl ? (
+            {avatarUrl && !avatarError ? (
               <img
                 src={avatarUrl}
                 alt=""
+                onError={() => setAvatarError(true)}
                 className="h-full w-full object-cover"
               />
             ) : (

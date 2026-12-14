@@ -17,9 +17,9 @@ export { PayrollStatusBadge } from "@/features/payroll/components/PayrollStatusB
 export { PayrollDensityControl } from "@/features/payroll/components/PayrollDensityControl";
 export { PayrollPeriodLockControl } from "@/features/payroll/components/PayrollPeriodLockControl";
 export { PayrollExportBuilder } from "@/features/payroll/components/PayrollExportBuilder";
+export { PayrollAnomalies } from "@/features/payroll/components/PayrollAnomalies";
 export { PayrollCurrencyControl } from "@/features/payroll/components/PayrollCurrencyControl";
 export { usePayrollMoney } from "@/features/payroll/hooks/usePayrollMoney";
-export { PayrollAnomalies } from "@/features/payroll/components/PayrollAnomalies";
 export { usePayrollArchiveFilters } from "@/features/payroll/hooks/usePayrollArchiveFilters";
 export {
   ARCHIVE_LIMITS,

@@ -60,8 +60,16 @@ describe("no hardcoded currency symbols in components", () => {
     // entry above it. Choosing it wrote a rendered symbol into
     // business_settings.currency, which no formatter can interpret -- and the
     // column is a String(10), so the database accepted it.
-    const settings = readFileSync(join(SRC, "pages/owner/Settings.tsx"), "utf8");
-    const values = [...settings.matchAll(/SelectItem\s+value="([^"]*)"/g)].map(
+    // The picker moved in the settings redesign from pages/owner/Settings.tsx
+    // to the shop tab; read it there and scope to the currency Select only.
+    const shopTab = readFileSync(
+      join(SRC, "features/settings/tabs/shop/ShopTab.tsx"),
+      "utf8",
+    );
+    const pickerAt = shopTab.indexOf('id="settings-currency"');
+    expect(pickerAt).toBeGreaterThan(-1);
+    const block = shopTab.slice(pickerAt, shopTab.indexOf("</Select>", pickerAt));
+    const values = [...block.matchAll(/SelectItem\s+value="([^"]*)"/g)].map(
       (m) => m[1]
     );
     expect(values.length).toBeGreaterThan(0);

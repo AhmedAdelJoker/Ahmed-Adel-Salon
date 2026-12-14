@@ -4,7 +4,9 @@
 export type HrStats = {
   total: number;
   active: number;
-  /** Administratively suspended. Never a synonym for on-leave. */
+  /** Administratively suspended (displayed with the on-leave badge).
+   *  Counted from employee status — never from approved leave requests
+   *  (see onLeaveToday below). */
   suspended: number;
   /** People who left. The team list hides them; the archive page is them. */
   resigned: number;

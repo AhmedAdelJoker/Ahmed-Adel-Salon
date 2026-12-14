@@ -30,13 +30,14 @@ const withQueryClient = ({ children }: { children: ReactNode }) => (
 );
 
 /**
- * "Suspended" is an administrative state — not leave, and not archived.
+ * "Suspended" is an administrative state — not archived.
  *
- * The employee stays in the team list with a موقوف badge, the trash-style
- * action returns them to work instead of deleting, and a separate archive
- * action exists for someone who actually left. Official leave is counted
- * from approved leave requests, never from this status. The list still
- * drops leavers — they live in the archive.
+ * The employee stays in the team list with the on-leave badge
+ * (hr.statusSuspended displays as "في إجازة"), the trash-style action
+ * returns them to work instead of deleting, and a separate archive action
+ * exists for someone who actually left. Official leave is still counted
+ * from approved leave requests (onLeaveToday), never from this status.
+ * The list still drops leavers — they live in the archive.
  */
 const suspendedEmployee = {
   id: 2,
@@ -64,11 +65,11 @@ const renderTable = (overrides: {
   );
 
 describe("the suspended state in the team list", () => {
-  it("shows a موقوف badge, never a leave badge", () => {
+  it("shows the on-leave badge for suspended, never the old معلّق label", () => {
     renderTable({});
     expect(screen.queryByText("معلّق")).toBeNull();
-    expect(screen.queryByText("في إجازة")).toBeNull();
-    expect(screen.getAllByText("موقوف").length).toBeGreaterThan(0);
+    expect(screen.queryByText("موقوف")).toBeNull();
+    expect(screen.getAllByText("في إجازة").length).toBeGreaterThan(0);
   });
 
   it("treats the row action as a return-to-work toggle, not a delete", () => {
