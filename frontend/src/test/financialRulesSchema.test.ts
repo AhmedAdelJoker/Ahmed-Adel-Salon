@@ -142,9 +142,10 @@ describe("validateRulesForSave", () => {
     expect(validateRulesForSave(valid)).toEqual([]);
   });
 
-  it("blocks an unordered bracket ladder", () => {
+  it("blocks an unordered bracket ladder while payroll is on", () => {
     const draft = {
       ...valid,
+      payrollTaxEnabled: true,
       incomeTaxBrackets: [
         { upTo: 50000, rate: 10 },
         { upTo: 40000, rate: 15 },
@@ -154,15 +155,40 @@ describe("validateRulesForSave", () => {
     expect(validateRulesForSave(draft)).toEqual(["finRules.bracketsInvalid"]);
   });
 
-  it("blocks social min above cap", () => {
+  it("does not block on payroll values while the engine is off", () => {
     const draft = {
       ...valid,
+      payrollTaxEnabled: false,
+      incomeTaxBrackets: [
+        { upTo: 50000, rate: 10 },
+        { upTo: 40000, rate: 15 },
+      ],
+      socialInsuranceMonthlyMin: 5000,
+      socialInsuranceMonthlyCap: 1000,
+    };
+    expect(validateRulesForSave(draft)).toEqual([]);
+  });
+
+  it("blocks social min above a real cap", () => {
+    const draft = {
+      ...valid,
+      payrollTaxEnabled: true,
       socialInsuranceMonthlyMin: 5000,
       socialInsuranceMonthlyCap: 1000,
     };
     expect(validateRulesForSave(draft)).toEqual([
       "finRules.socialRangeInvalid",
     ]);
+  });
+
+  it("treats cap 0 as 'no cap', never below the minimum", () => {
+    const draft = {
+      ...valid,
+      payrollTaxEnabled: true,
+      socialInsuranceMonthlyMin: 2700,
+      socialInsuranceMonthlyCap: 0,
+    };
+    expect(validateRulesForSave(draft)).toEqual([]);
   });
 
   it("blocks all payment channels off on a full save only", () => {

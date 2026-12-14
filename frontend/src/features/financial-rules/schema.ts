@@ -210,17 +210,29 @@ export function validateRulesForSave(
 ): string[] {
   const errors: string[] = [];
   const relevant = (key: string) => !keys || keys.includes(key);
+  // Payroll inputs are disabled while the engine is off, so an invalid
+  // ladder stored earlier must never block unrelated saves the owner
+  // cannot repair without enabling a sensitive engine first.
+  const payrollRelevant =
+    Boolean(rules.payrollTaxEnabled) &&
+    (relevant("incomeTaxBrackets") ||
+      relevant("socialInsuranceMonthlyMin") ||
+      relevant("socialInsuranceMonthlyCap"));
   if (
+    payrollRelevant &&
     relevant("incomeTaxBrackets") &&
     bracketsAreInvalid(rules.incomeTaxBrackets || [])
   ) {
     errors.push("finRules.bracketsInvalid");
   }
+  const socialCap = Number(rules.socialInsuranceMonthlyCap || 0);
   if (
+    payrollRelevant &&
     (relevant("socialInsuranceMonthlyMin") ||
       relevant("socialInsuranceMonthlyCap")) &&
-    Number(rules.socialInsuranceMonthlyMin || 0) >
-      Number(rules.socialInsuranceMonthlyCap || 0)
+    // Cap 0 is documented as "no cap", so it can never be below the min.
+    socialCap > 0 &&
+    Number(rules.socialInsuranceMonthlyMin || 0) > socialCap
   ) {
     errors.push("finRules.socialRangeInvalid");
   }

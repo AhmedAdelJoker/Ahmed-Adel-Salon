@@ -159,10 +159,11 @@ describe("useFinancialRules maker–checker gate", () => {
     expect(toast.error).toHaveBeenCalled();
   });
 
-  it("blocks a full save while brackets are invalid", async () => {
+  it("blocks a full save while payroll is on and brackets are invalid", async () => {
     const { result } = await renderLoadedHook();
 
     act(() => {
+      result.current.updateRule("payrollTaxEnabled", true);
       result.current.updateRule("incomeTaxBrackets", [
         { upTo: 50000, rate: 10 },
         { upTo: 40000, rate: 15 },
@@ -175,6 +176,25 @@ describe("useFinancialRules maker–checker gate", () => {
 
     expect(apiPut).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalled();
+  });
+
+  it("does not block saves on invalid payroll values while the engine is off", async () => {
+    const { result } = await renderLoadedHook();
+
+    act(() => {
+      result.current.updateRule("incomeTaxBrackets", [
+        { upTo: 50000, rate: 10 },
+        { upTo: 40000, rate: 15 },
+      ]);
+      result.current.updateRule("autoLockShiftHours", 48);
+    });
+    await act(async () => {
+      await result.current.saveRules();
+    });
+
+    // The payroll inputs are disabled while off, so they must never
+    // strand the owner; the stored ladder is sanitized server-side.
+    expect(apiPut).toHaveBeenCalledTimes(1);
   });
 
   it("an invalid payroll ladder does not block an inventory section save", async () => {
