@@ -227,6 +227,9 @@ def run_migrations_online() -> None:
                 cursor.execute("SET TIME ZONE 'UTC'")
             finally:
                 cursor.close()
+            # Commit so the pin survives SQLAlchemy's first-transaction
+            # handling (same finding as app/db/session.py, verified on PG18).
+            dbapi_connection.commit()
 
     with connectable.connect() as connection:
         context.configure(

@@ -759,3 +759,41 @@ def test_the_one_invoice_per_appointment_constraint_exists(db_url, conn_factory)
         "invoices has no unique index covering appointment_id, so two cashiers "
         "can invoice one appointment"
     )
+
+
+def test_app_engine_pins_session_timezone_to_utc(db_url):
+    """The app stores naive UTC timestamps; its PG sessions MUST run with
+    TimeZone=UTC (app/db/session.py connect listener), or every naive
+    write/read shifts by the host offset near midnight.
+
+    Regression: the listener originally issued SET TIME ZONE without a
+    commit, and SQLAlchemy's first-transaction handling rolled the
+    implicit transaction back — the listener saw UTC, the first user
+    query saw the server default (Africa/Cairo on the dev host). The
+    listener now commits after setting. Proven in a subprocess because
+    settings/engine are import-time singletons in this process.
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    code = (
+        "from app.db.session import SessionLocal\n"
+        "from sqlalchemy import text\n"
+        "db = SessionLocal()\n"
+        "print(db.execute(text('SHOW TIME ZONE')).scalar())\n"
+        "db.close()\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "DATABASE_URL": db_url},
+        cwd=str(Path(__file__).resolve().parent.parent),
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stderr
+    zone = result.stdout.strip().splitlines()[-1].strip().upper()
+    assert zone in ("UTC", "ETC/UTC"), (
+        f"app sessions must pin TimeZone=UTC (naive-UTC storage convention), got {zone!r}"
+    )

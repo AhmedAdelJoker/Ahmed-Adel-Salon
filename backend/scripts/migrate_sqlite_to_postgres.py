@@ -277,6 +277,24 @@ def main() -> int:
     source_engine = create_engine(f"sqlite:///{sqlite_path.as_posix()}", future=True)
     target_engine = create_engine(target_url, pool_pre_ping=True, future=True)
 
+    # Source rows carry NAIVE UTC datetimes (the app's storage convention).
+    # Without pinning the session zone, PostgreSQL would interpret them in
+    # the server's TimeZone (host OS) and silently shift every timestamp
+    # near midnight. Match app.db.session: pin UTC per connection.
+    if target_engine.dialect.name == "postgresql":
+        from sqlalchemy import event as _sa_event
+
+        @_sa_event.listens_for(target_engine, "connect")
+        def _pin_utc(dbapi_connection, connection_record):
+            cursor = dbapi_connection.cursor()
+            try:
+                cursor.execute("SET TIME ZONE 'UTC'")
+            finally:
+                cursor.close()
+            # Commit: without it the pin is rolled back with the implicit
+            # transaction (verified on PG 18 — see app/db/session.py).
+            dbapi_connection.commit()
+
     # Only model-known tables are counted/copied. Legacy artifacts can exist
     # in a long-lived SQLite file (e.g. invoice_items_legacy_product_refs
     # from the pre-FK repair era) with no metadata — KeyError before.

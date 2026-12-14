@@ -93,6 +93,22 @@ def main() -> int:
 
     engine = create_engine(url, pool_pre_ping=True, future=True)
 
+    # Match app.db.session: pin UTC so any naive-UTC values written by this
+    # bootstrap (baseline settings, first superuser) are interpreted as UTC.
+    if engine.dialect.name == "postgresql":
+        from sqlalchemy import event as _sa_event
+
+        @_sa_event.listens_for(engine, "connect")
+        def _pin_utc(dbapi_connection, connection_record):
+            cursor = dbapi_connection.cursor()
+            try:
+                cursor.execute("SET TIME ZONE 'UTC'")
+            finally:
+                cursor.close()
+            # Commit: without it the pin is rolled back with the implicit
+            # transaction (verified on PG 18 — see app/db/session.py).
+            dbapi_connection.commit()
+
     existing = inspect(engine).get_table_names()
     if existing:
         print(

@@ -108,6 +108,13 @@ if settings.DATABASE_URL.startswith("postgresql"):
                 cursor.execute(f"SET lock_timeout = {int(lock_timeout)}")
         finally:
             cursor.close()
+        # The SETs above run inside psycopg2's implicit transaction. Without
+        # this commit, SQLAlchemy's first transaction handling on the fresh
+        # connection rolls that transaction back and the session silently
+        # returns to the server-default zone (verified live on PG 18:
+        # listener saw UTC, the first user query saw Africa/Cairo). Committing
+        # at connect time makes the pin stick for the connection's lifetime.
+        dbapi_connection.commit()
 
 
 # Explicit isolation for engines that support row-level locking. READ COMMITTED
