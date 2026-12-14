@@ -684,6 +684,9 @@
     "restoreFailed": "Restore failed — reload the page and try again.",
     "restoreApproverHint": "If two-person approval is on and this restore needs a co-signer, enter the second approver's credentials (a different owner/admin).",
     "restoreTarget": "Restoring version {{version}} · {{date}}",
+    "undoConfirmTitle": "Discard all edits?",
+    "undoConfirmDesc": "Every unsaved edit will be reverted to the last saved version and cannot be recovered afterwards.",
+    "statsCappedHint": "Today's figures may be incomplete: they are computed from the latest 500 invoices, 200 expenses and 20 shifts only.",
     "restoreWhileDirty": "Save or discard your current edits first, then restore.",
     "allChannelsDisabled": "All payment channels are disabled — enable at least one before saving.",
     "saveSection": "Save section",
@@ -735,10 +738,6 @@
       "off": "Off"
     },
     "live": {
-      "title": "Live movement summary",
-      "revenue": "Recorded revenue",
-      "spent": "Spent",
-      "net": "Current net",
       "openShifts": "Open shifts (cash drawer)"
     },
     "rulesPanel": {
@@ -830,20 +829,9 @@
       "ruleDesc": "The system automatically closes open shifts after the end of official working hours and the grace period."
     },
     "audit": {
-      "title": "Advanced control archive",
-      "subtitle": "Track sensitive operations such as discounts, amendments, and invoice cancellations.",
       "count": "{{n}} operations",
       "searchPlaceholder": "Search by type, description, or section...",
-      "searchAria": "Search the control log",
-      "thAction": "Action type",
-      "thDetails": "Operation details",
-      "thEntity": "Section/entity",
-      "thTime": "Timestamp",
-      "fallbackAction": "Operation",
-      "noDesc": "No description",
-      "genericEntity": "General",
-      "emptyTitle": "No control operations recorded",
-      "emptyMessage": "Try a different search term or confirm the system is connected to the server."
+      "searchAria": "Search the control log"
     }
   },
   "finRulesHook": {

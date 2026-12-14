@@ -217,6 +217,22 @@ describe("useFinancialRules maker–checker gate", () => {
     expect(payload.incomeTaxBrackets).toBeUndefined();
   });
 
+  it("keeps the default tender on an enabled channel in both directions", async () => {
+    const { result } = await renderLoadedHook();
+
+    // Disabling the current default (cash) falls back to an enabled one.
+    act(() => result.current.updatePaymentMethod("cash", false));
+    expect(result.current.rules.defaultPaymentMethod).toBe("card");
+
+    // Re-enabling a channel while the default points at a disabled one
+    // (simulate by disabling the current default's channel choice) moves
+    // the default to the channel just enabled.
+    act(() => result.current.updatePaymentMethod("wallet", false));
+    act(() => result.current.updatePaymentMethod("wallet", true));
+    const enabled = result.current.rules.enabledPaymentMethods;
+    expect(enabled[result.current.rules.defaultPaymentMethod]).toBe(true);
+  });
+
   // Last on purpose: it overrides the shared localStorage mock's impl.
   it("restores an offline draft as unsaved work instead of overwriting it", async () => {
     const stored = {

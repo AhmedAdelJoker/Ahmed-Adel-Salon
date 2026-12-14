@@ -1,5 +1,10 @@
 import { useCallback } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   getFinancialRulesHistory,
   previewFinancialRules,
@@ -32,6 +37,9 @@ export function useFinancialRulesHistory(
     staleTime: 30_000,
     retry: 1,
     enabled,
+    // Typing in the search box must not unmount the table (focus loss):
+    // the previous page stays on screen while the next one loads.
+    placeholderData: keepPreviousData,
   });
 }
 

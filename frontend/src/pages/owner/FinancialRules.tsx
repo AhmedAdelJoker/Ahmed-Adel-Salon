@@ -40,6 +40,7 @@ import {
 } from "@/features/financial-rules";
 import { useTranslation } from "react-i18next";
 import { getIntlLocale } from "@/lib/format/locale";
+import { useAuth } from "@/context/AuthContext";
 
 
 const TABS = [
@@ -52,6 +53,9 @@ const TABS = [
 export default function FinancialRules() {
   const { t, i18n } = useTranslation("owner");
   const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
+  const { user } = useAuth();
+  // Drafts are per user on a shared terminal, never handed between sessions.
+  const storageUserId = user?.id ?? user?.user_id ?? null;
   const {
     loading,
     saving,
@@ -79,7 +83,7 @@ export default function FinancialRules() {
     saveSection,
     exportRules,
     loadData,
-  } = useFinancialRules();
+  } = useFinancialRules({ storageUserId });
 
   // Unsaved-changes guard: in-app navigation asks first (ConfirmDialog
   // below), closing/refreshing the tab warns via beforeunload. The badge
@@ -98,6 +102,8 @@ export default function FinancialRules() {
   // navigation blocker does not guard in-page buttons, so the same
   // protection moves here: a dirty draft asks before it is discarded.
   const [reloadConfirmOpen, setReloadConfirmOpen] = useState(false);
+  // Undo throws the whole draft away: same confirmation as reload.
+  const [undoConfirmOpen, setUndoConfirmOpen] = useState(false);
   function handleReloadSaved() {
     if (isDirty) {
       setReloadConfirmOpen(true);
@@ -227,7 +233,7 @@ export default function FinancialRules() {
       <Button
         onClick={handleReloadSaved}
         loading={refreshing}
-        disabled={refreshing}
+        disabled={refreshing || saving}
         variant="outline"
         size="sm"
         className="min-h-11 gap-2 font-bold"
@@ -297,7 +303,7 @@ export default function FinancialRules() {
               </div>
             </>
           )}
-          <Button onClick={discardChanges} disabled={saving} variant="ghost" size="sm" className="min-h-11 gap-2 font-bold text-content-secondary">
+          <Button onClick={() => setUndoConfirmOpen(true)} disabled={saving} variant="ghost" size="sm" className="min-h-11 gap-2 font-bold text-content-secondary">
             <Undo2 size={15} aria-hidden="true" />
             {t("finRules.undo")}
           </Button>
@@ -381,7 +387,7 @@ export default function FinancialRules() {
           <OverviewPanel rules={rules} savedRules={savedRules} metrics={metrics} isDirty={isDirty} t={t} onJump={jumpToControl} />
         </TabsContent>
         <TabsContent value="rules" className="mt-5">
-          <RulesPanel rules={rules} savedRules={savedRules} updateRule={updateRule} onSaveSection={handleSaveSection} t={t} />
+          <RulesPanel rules={rules} savedRules={savedRules} updateRule={updateRule} onSaveSection={handleSaveSection} saving={saving} t={t} />
         </TabsContent>
         <TabsContent value="payments" className="mt-5">
           <PaymentsPanel rules={rules} updateRule={updateRule} updatePaymentMethod={updatePaymentMethod} t={t} />
@@ -459,6 +465,21 @@ export default function FinancialRules() {
           ))}
         </ul>
       </ConfirmDialog>
+
+      <ConfirmDialog
+        open={undoConfirmOpen}
+        onOpenChange={(open) => {
+          if (!open) setUndoConfirmOpen(false);
+        }}
+        title={t("finRules.undoConfirmTitle")}
+        description={t("finRules.undoConfirmDesc")}
+        confirmText={t("finRules.undo")}
+        cancelText={t("finRules.cancelAction")}
+        onConfirm={() => {
+          setUndoConfirmOpen(false);
+          discardChanges();
+        }}
+      />
 
       <ConfirmDialog
         open={reloadConfirmOpen}

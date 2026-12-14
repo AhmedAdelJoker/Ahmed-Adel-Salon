@@ -46,14 +46,30 @@ interface StoredFinancialRules {
  * of silently presenting (and then overwriting) it as saved. Legacy
  * v1 payloads (the bare document) read as an empty-draft cache.
  */
-function readStoredFinancialRules(): StoredFinancialRules {
+function scopedStorageKey(userId: string | number | null | undefined): string {
+  return userId === null || userId === undefined || String(userId) === ""
+    ? FINANCIAL_RULES_STORAGE_KEY
+    : `${FINANCIAL_RULES_STORAGE_KEY}.u${userId}`;
+}
+
+function readStoredFinancialRules(
+  userId?: string | number | null,
+): StoredFinancialRules {
   const fallback: StoredFinancialRules = {
     saved: sanitizeFinancialRules(DEFAULT_FINANCIAL_RULES),
     draft: null,
     version: 1,
   };
   try {
-    const raw = localStorage.getItem(FINANCIAL_RULES_STORAGE_KEY);
+    // Scoped drafts are per user (a shared terminal must never hand one
+    // cashier's unsaved sensitive draft to another); the legacy shared
+    // key is still read once so existing drafts survive the change.
+    const scoped = scopedStorageKey(userId);
+    const raw =
+      localStorage.getItem(scoped) ??
+      (scoped !== FINANCIAL_RULES_STORAGE_KEY
+        ? localStorage.getItem(FINANCIAL_RULES_STORAGE_KEY)
+        : null);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === "object" && "saved" in parsed) {
@@ -73,10 +89,11 @@ function writeStoredFinancialRules(
   saved: FinancialRules,
   draft: FinancialRules | null,
   version: number,
+  userId?: string | number | null,
 ): void {
   try {
     localStorage.setItem(
-      FINANCIAL_RULES_STORAGE_KEY,
+      scopedStorageKey(userId),
       JSON.stringify({ saved, draft, version }),
     );
   } catch {
@@ -84,14 +101,16 @@ function writeStoredFinancialRules(
   }
 }
 
-export default function useFinancialRules() {
+export default function useFinancialRules({
+  storageUserId,
+}: { storageUserId?: string | number | null } = {}) {
   const { t } = useTranslation("owner");
   const invalidateHistory = useInvalidateFinancialRulesHistory();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
-  const [initialStored] = useState(readStoredFinancialRules);
+  const [initialStored] = useState(() => readStoredFinancialRules(storageUserId));
   const [rules, setRules] = useState<FinancialRules>(
     () => initialStored.draft ?? initialStored.saved,
   );
@@ -140,7 +159,7 @@ export default function useFinancialRules() {
         // An offline draft from a previous session survives the reload:
         // it stays on screen as unsaved work against the fresh server
         // copy instead of being silently overwritten by it.
-        const storedNow = readStoredFinancialRules();
+        const storedNow = readStoredFinancialRules(storageUserId);
         const preservedDraft =
           storedNow.draft &&
           diffRuleKeys(storedNow.draft, sanitized).length > 0
@@ -150,7 +169,12 @@ export default function useFinancialRules() {
         setRulesVersion(serverVersion);
         setSavedRules(sanitized);
         setRules(preservedDraft ?? sanitized);
-        writeStoredFinancialRules(sanitized, preservedDraft, serverVersion);
+        writeStoredFinancialRules(
+          sanitized,
+          preservedDraft,
+          serverVersion,
+          storageUserId,
+        );
       }
 
       setInvoices(invoicesRes.ok ? asArray(invoicesRes.response) : []);
@@ -237,6 +261,12 @@ export default function useFinancialRules() {
           : null,
       discounts: syncStatus.invoicesAvailable ? discounts : null,
       openShifts: syncStatus.shiftsAvailable ? openShifts : null,
+      // Fetch caps are honest limits, not the whole day: surface them
+      // instead of silently undercounting when the cap is reached.
+      capped:
+        invoices.length >= 500 ||
+        expenses.length >= 200 ||
+        shifts.length >= 20,
     };
   }, [
     invoices,
@@ -257,14 +287,18 @@ export default function useFinancialRules() {
         ...previous.enabledPaymentMethods,
         [key]: value,
       };
-      // A disabled channel can never stay the default tender: fall back
-      // to the first enabled channel so the draft is always coherent.
+      // A disabled channel can never stay the default tender: if the
+      // default is not enabled after this change (turned off, or it was
+      // already pointing at a disabled one), move it to an enabled
+      // channel so the draft is always coherent in both directions.
       let defaultPaymentMethod = previous.defaultPaymentMethod;
-      if (!value && defaultPaymentMethod === key) {
+      if (!enabledPaymentMethods[defaultPaymentMethod]) {
         defaultPaymentMethod =
+          (value ? key : undefined) ||
           PAYMENT_METHOD_ORDER.find(
             (method) => enabledPaymentMethods[method],
-          ) || "cash";
+          ) ||
+          "cash";
       }
       return { ...previous, enabledPaymentMethods, defaultPaymentMethod };
     });
@@ -299,17 +333,18 @@ export default function useFinancialRules() {
         savedRules,
         diffRuleKeys(rules, savedRules).length > 0 ? rules : null,
         rulesVersion,
+        storageUserId,
       );
     }, 600);
     return () => window.clearTimeout(timer);
-  }, [rules, savedRules, rulesVersion]);
+  }, [rules, savedRules, rulesVersion, storageUserId]);
 
   function discardChanges() {
     setRules(savedRules);
     setChangeReason("");
     setApproverUsername("");
     setApproverPassword("");
-    writeStoredFinancialRules(savedRules, null, rulesVersion);
+    writeStoredFinancialRules(savedRules, null, rulesVersion, storageUserId);
   }
 
   async function executeSave(sectionKeys?: readonly string[]) {
@@ -366,9 +401,12 @@ export default function useFinancialRules() {
         }
       }
       // Exchange the second approver's credentials for a purpose-bound
-      // token first; the rules payload carries only the token.
+      // token first; the rules payload carries only the token. Only when
+      // this save actually needs a co-signer: a stray typo in the
+      // approver fields must never abort a non-sensitive save.
+      const needsApprover = gateActive && sensitiveChanged;
       let approvalToken: string | undefined;
-      if (approverUsername.trim()) {
+      if (needsApprover && approverUsername.trim()) {
         const approval = await managerApprovalService.issue(
           approverUsername,
           approverPassword,
@@ -418,6 +456,7 @@ export default function useFinancialRules() {
           ? sanitizedRules
           : null,
         newVersion,
+        storageUserId,
       );
       invalidateHistory();
       setSyncStatus((current) => ({
@@ -473,7 +512,12 @@ export default function useFinancialRules() {
         // No response at all (network down): the local draft is the honest
         // fallback until sync returns. It is stored AS a draft (saved
         // copy untouched) so a reload restores it visibly unsaved.
-        writeStoredFinancialRules(savedRules, sanitizedRules, rulesVersion);
+        writeStoredFinancialRules(
+          savedRules,
+          sanitizedRules,
+          rulesVersion,
+          storageUserId,
+        );
         setSyncStatus((current) => ({
           ...current,
           rulesSource: "local",

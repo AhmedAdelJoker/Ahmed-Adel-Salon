@@ -20,7 +20,7 @@ export function OverviewPanel({
 }: {
   rules: FinancialRules;
   savedRules: FinancialRules;
-  metrics: { revenue: number | null; expenseTotal: number | null; net: number | null; discounts: number | null; openShifts: number | null };
+  metrics: { revenue: number | null; expenseTotal: number | null; net: number | null; discounts: number | null; openShifts: number | null; capped?: boolean };
   isDirty: boolean;
   t: TranslateFn;
   onJump: (tab: string, controlId?: string) => void;
@@ -56,6 +56,11 @@ export function OverviewPanel({
         <MetricCard label={t("finRules.stats.netToday")} value={metrics.net === null ? null : formatCurrency(metrics.net)} icon={TrendingUp} tone={metrics.net === null ? "neutral" : metrics.net >= 0 ? "accent" : "danger"} hint={t("finRules.stats.netHint")} />
         <MetricCard label={t("finRules.stats.discounts")} value={metrics.discounts === null ? null : formatCurrency(metrics.discounts)} icon={BadgePercent} tone="neutral" hint={t("finRules.stats.discountsHint")} />
       </div>
+      {metrics.capped && (
+        <p className="rounded-xl border border-warning-line bg-warning-bg px-3 py-2 text-[11px] font-bold text-warning">
+          {t("finRules.statsCappedHint")}
+        </p>
+      )}
 
         <ContentPanel
           title={
