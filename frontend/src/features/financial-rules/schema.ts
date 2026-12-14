@@ -178,8 +178,9 @@ export function sensitiveRulesChanged(
 /**
  * True when the bracket ladder is incoherent: rates out of 0–100,
  * thresholds not strictly increasing, or more than one / misplaced
- * open-ended bracket. The backend sorts and repairs on save; this only
- * warns the owner before that silently happens.
+ * open-ended bracket. Saves are blocked on this (validateRulesForSave)
+ * so the backend's sort-and-repair never changes values the owner did
+ * not see.
  */
 export function bracketsAreInvalid(brackets: IncomeTaxBracket[]): boolean {
   let invalid = false;

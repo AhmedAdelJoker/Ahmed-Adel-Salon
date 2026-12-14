@@ -280,7 +280,7 @@ function SectionSaveButton({
       loading={saving}
       disabled={!dirty || invalid || saving}
       onClick={() => onSaveSection(sectionId)}
-      className="h-8 gap-1.5 px-2.5 text-[11px] font-black"
+      className="min-h-11 gap-1.5 px-3 text-[11px] font-black"
     >
       <Save size={13} aria-hidden="true" />
       {t("finRules.saveSection")}

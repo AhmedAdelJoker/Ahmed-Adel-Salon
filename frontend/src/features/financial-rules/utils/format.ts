@@ -36,6 +36,17 @@ export function todayKey(): string {
  * enabled names, booleans become on/off. Falls back to JSON for keys we
  * do not know yet.
  */
+/** List punctuation follows the reading direction, not the locale file. */
+function listSeparators(): { semi: string; comma: string } {
+  try {
+    return document.documentElement.dir === "rtl"
+      ? { semi: "؛ ", comma: "، " }
+      : { semi: "; ", comma: ", " };
+  } catch {
+    return { semi: "; ", comma: ", " };
+  }
+}
+
 export function formatRuleValue(
   value: unknown,
   key: string,
@@ -47,24 +58,36 @@ export function formatRuleValue(
   if (typeof value === "boolean") {
     return value ? t("finRules.protection.on") : t("finRules.protection.off");
   }
+  const { semi, comma } = listSeparators();
   if (Array.isArray(value)) {
     if (key === "incomeTaxBrackets") {
       const parts = (value as IncomeTaxBracket[]).map(
         (b) =>
           `${b.upTo === null ? t("finRules.brackets.openEnded") : b.upTo}: ${b.rate}%`,
       );
-      return parts.length ? parts.join("؛ ") : "—";
+      return parts.length ? parts.join(semi) : "—";
     }
-    return value.map((v) => formatRuleValue(v, key, t)).join("، ");
+    return value.map((v) => formatRuleValue(v, key, t)).join(comma);
   }
   if (typeof value === "object") {
     if (key === "enabledPaymentMethods") {
       const enabled = Object.entries(value as Record<string, unknown>)
         .filter(([, v]) => v)
         .map(([k]) => t(paymentLabels[k] || k));
-      return enabled.length ? enabled.join("، ") : "—";
+      return enabled.length ? enabled.join(comma) : "—";
     }
     return JSON.stringify(value);
+  }
+  if (typeof value === "string") {
+    // Enum-valued rules read as their UI labels, not raw identifiers.
+    if (key === "defaultPaymentMethod" && paymentLabels[value]) {
+      return t(paymentLabels[value]);
+    }
+    if (key === "payrollTaxPlugin") {
+      return t(`finRules.field.payrollTaxPlugin_${value}`, {
+        defaultValue: value,
+      });
+    }
   }
   return String(value);
 }

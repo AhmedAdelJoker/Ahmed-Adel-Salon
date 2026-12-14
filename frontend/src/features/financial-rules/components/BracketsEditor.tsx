@@ -90,7 +90,7 @@ export function BracketsEditor({
         id="fr-brackets-add"
         disabled={disabled}
         onClick={() => onChange([...brackets, { upTo: null, rate: 0 }])}
-        className="h-10 gap-2 rounded-xl font-bold"
+        className="min-h-11 gap-2 rounded-xl font-bold"
       >
         <Plus size={15} aria-hidden="true" />
         {t("finRules.brackets.add")}

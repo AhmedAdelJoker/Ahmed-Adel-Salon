@@ -179,7 +179,7 @@ export function HistoryPanel({
             variant="outline"
             size="sm"
             onClick={() => void refetch()}
-            className="h-10 gap-2 font-bold"
+            className="min-h-11 gap-2 font-bold"
           >
             {t("finRules.retry")}
           </Button>
@@ -256,7 +256,7 @@ export function HistoryPanel({
                             setRestoreErrorKey(null);
                             setPendingRestore(row);
                           }}
-                          className="h-9 gap-1.5 px-3 text-[11px] font-black"
+                          className="min-h-11 gap-1.5 px-3 text-[11px] font-black"
                         >
                           <RotateCcw size={13} aria-hidden="true" />
                           {t("finRules.restoreAction")}
@@ -313,7 +313,7 @@ export function HistoryPanel({
                           variant="outline"
                           size="sm"
                           onClick={() => setSearchTerm("")}
-                          className="h-10 font-bold"
+                          className="min-h-11 font-bold"
                         >
                           {t("finRules.clearSearch")}
                         </Button>
@@ -333,7 +333,7 @@ export function HistoryPanel({
                 loading={isFetching}
                 disabled={isFetching}
                 onClick={() => setLimit((current) => current + 30)}
-                className="h-10 font-bold"
+                className="min-h-11 font-bold"
               >
                 {t("finRules.loadMore")}
               </Button>
@@ -399,7 +399,7 @@ export function HistoryPanel({
             onChange={(e) => setApproverUsername(e.target.value)}
             autoComplete="off"
             maxLength={100}
-            className="h-10 rounded-xl"
+            className="h-11 rounded-xl"
           />
         </div>
         <div className="space-y-1">
@@ -412,7 +412,7 @@ export function HistoryPanel({
             value={approverPassword}
             onChange={(e) => setApproverPassword(e.target.value)}
             autoComplete="off"
-            className="h-10 rounded-xl"
+            className="h-11 rounded-xl"
           />
         </div>
         <p className="text-[11px] leading-relaxed text-content-secondary">
