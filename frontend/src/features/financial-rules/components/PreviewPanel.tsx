@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Calculator, CheckCircle2, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -31,13 +31,6 @@ export function PreviewPanel({
   const [method, setMethod] = useState(
     () => draftRules.defaultPaymentMethod || "cash",
   );
-  const methodTouchedRef = useRef(false);
-  // Follow the owner's default tender until the user picks explicitly.
-  useEffect(() => {
-    if (!methodTouchedRef.current) {
-      setMethod(draftRules.defaultPaymentMethod || "cash");
-    }
-  }, [draftRules.defaultPaymentMethod]);
   const preview = useFinancialRulesPreview();
   const mutate = preview.mutate;
 
@@ -107,32 +100,20 @@ export function PreviewPanel({
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("finRules.cash.channelsTitle")}>
           {PAYMENT_METHOD_ORDER.map((candidate) => {
             const selected = method === candidate;
-            const channelEnabled = Boolean(
-              draftRules.enabledPaymentMethods?.[candidate],
-            );
             return (
               <button
                 key={candidate}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => {
-                  methodTouchedRef.current = true;
-                  setMethod(candidate);
-                }}
+                onClick={() => setMethod(candidate)}
                 className={cn(
                   "min-h-11 rounded-xl border px-4 py-2 text-sm font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                   selected
                     ? "border-accent bg-accent/5 text-accent shadow-sm"
                     : "border-line/50 bg-sunken/30 text-content-secondary hover:bg-sunken hover:text-content",
-                  !channelEnabled && "opacity-55",
                 )}
               >
                 {t(paymentLabels[candidate])}
-                {!channelEnabled && (
-                  <span className="ms-1 text-[10px] font-bold text-danger">
-                    ({t("finRules.previewChannelOff")})
-                  </span>
-                )}
               </button>
             );
           })}
@@ -172,7 +153,7 @@ export function PreviewPanel({
                   className={cn(
                     "gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-black",
                     result.discount_within_cap
-                      ? "border-success-line bg-success-bg text-success"
+                      ? "border-success-line bg-success-bg text-success-content"
                       : "border-danger-line bg-danger-bg text-danger",
                   )}
                 >
@@ -202,7 +183,7 @@ export function PreviewPanel({
                   className={cn(
                     "rounded-lg px-2.5 py-1 text-[11px] font-black",
                     result.payment_method_enabled
-                      ? "border-success-line bg-success-bg text-success"
+                      ? "border-success-line bg-success-bg text-success-content"
                       : "border-danger-line bg-danger-bg text-danger",
                   )}
                 >
