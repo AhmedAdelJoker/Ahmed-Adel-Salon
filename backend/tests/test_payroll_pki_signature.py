@@ -51,6 +51,9 @@ def rsa_keypair(monkeypatch):
     ).decode()
     monkeypatch.setattr(settings, "PAYROLL_SIGNING_PRIVATE_KEY", private_pem)
     monkeypatch.setattr(settings, "PAYROLL_SIGNING_PUBLIC_KEY", "")
+    # The dev .env points at real key files; inline settings must win outright.
+    monkeypatch.setattr(settings, "PAYROLL_SIGNING_PRIVATE_KEY_FILE", "")
+    monkeypatch.setattr(settings, "PAYROLL_SIGNING_PUBLIC_KEY_FILE", "")
     return private_pem, public_pem
 
 
@@ -75,7 +78,9 @@ def test_public_key_only_verifies(rsa_keypair, monkeypatch):
     info = payslip_signature_info(_record())
     # Verification-only deployment: no private key, just the public half.
     monkeypatch.setattr(settings, "PAYROLL_SIGNING_PRIVATE_KEY", "")
+    monkeypatch.setattr(settings, "PAYROLL_SIGNING_PRIVATE_KEY_FILE", "")
     monkeypatch.setattr(settings, "PAYROLL_SIGNING_PUBLIC_KEY", public_pem)
+    monkeypatch.setattr(settings, "PAYROLL_SIGNING_PUBLIC_KEY_FILE", "")
     assert verify_payslip_signature(_record(), info["signature"]) is True
     # And signing without a private key falls back to HMAC rather than failing.
     assert payslip_signature_info(_record())["algorithm"] == "HMAC-SHA256"
@@ -84,6 +89,8 @@ def test_public_key_only_verifies(rsa_keypair, monkeypatch):
 def test_hmac_fallback_and_legacy_bare_hex(monkeypatch):
     monkeypatch.setattr(settings, "PAYROLL_SIGNING_PRIVATE_KEY", "")
     monkeypatch.setattr(settings, "PAYROLL_SIGNING_PUBLIC_KEY", "")
+    monkeypatch.setattr(settings, "PAYROLL_SIGNING_PRIVATE_KEY_FILE", "")
+    monkeypatch.setattr(settings, "PAYROLL_SIGNING_PUBLIC_KEY_FILE", "")
     record = _record()
     info = payslip_signature_info(record)
     assert info["algorithm"] == "HMAC-SHA256"

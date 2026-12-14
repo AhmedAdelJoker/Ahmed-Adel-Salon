@@ -160,6 +160,8 @@ def test_every_job_is_registered_with_a_bounded_misfire_grace():
         "expiry_reminders",
         "daily_rollup_refresh",
         "auto_cancel_expired_appointments",
+        "attendance_absence_digest",
+        "attendance_open_shifts",
     }
 
     for job in scheduler.get_jobs():

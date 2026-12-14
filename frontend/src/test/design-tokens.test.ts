@@ -99,6 +99,7 @@ const LITERAL_COLOR_ALLOWLIST = new Set([
   "features/expenses/hooks/useExpensesData.ts", // standalone print document outside the app CSS scope
   "features/expenses/components/ExpenseDetailsPanel.tsx", // standalone print document outside the app CSS scope
   "features/pos/utils.ts", // canvas confetti particle colours
+  "features/bookings/components/BulkActionBar.tsx", // standalone print document (bulk-actions sheet)
 ]);
 
 /**

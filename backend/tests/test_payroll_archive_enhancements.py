@@ -158,7 +158,15 @@ def test_archive_export_columns_and_selection_scope(client, db_session):
     assert bad.status_code == 400
 
 
-def test_payslip_signature_roundtrip_and_tamper(client, db_session):
+def test_payslip_signature_roundtrip_and_tamper(client, db_session, monkeypatch):
+    # Pin the HMAC path: the dev .env now configures a real RSA key, which
+    # would otherwise (correctly) sign with RSA and break the prefix checks.
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "PAYROLL_SIGNING_PRIVATE_KEY", "")
+    monkeypatch.setattr(settings, "PAYROLL_SIGNING_PRIVATE_KEY_FILE", "")
+    monkeypatch.setattr(settings, "PAYROLL_SIGNING_PUBLIC_KEY", "")
+    monkeypatch.setattr(settings, "PAYROLL_SIGNING_PUBLIC_KEY_FILE", "")
     headers = _user(client, db_session, "sig-owner")
     records = _seed_nets(db_session)
     record = records[0]

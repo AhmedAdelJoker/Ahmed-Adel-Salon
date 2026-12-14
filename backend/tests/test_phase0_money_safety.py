@@ -227,7 +227,7 @@ def test_maker_checker_blocks_self_approval_at_limit(client, db_session):
 # ---------------------------------------------------------------- settlement
 
 def test_settlement_correction_carries_balance_after(client, db_session):
-    from app.api.v1.endpoints.pos_shifts import _record_shift_settlement
+    from app.services.cash_settlement_service import record_shift_settlement as _record_shift_settlement
 
     owner, _ = _headers(client, db_session, "settleowner", "owner")
     shift = PosShift(user_id=owner.id, status="closed", opened_at=datetime.now(timezone.utc))
@@ -240,6 +240,7 @@ def test_settlement_correction_carries_balance_after(client, db_session):
         expected=Decimal("100"),
         counted=Decimal("80"),
         note="عجز وردية",
+        variance_reason=None,
         actor=owner,
         occurred_at=datetime.now(timezone.utc),
     )
