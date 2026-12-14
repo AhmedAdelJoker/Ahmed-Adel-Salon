@@ -1,9 +1,10 @@
-import type { Dispatch, RefObject, SetStateAction } from "react";
+import { useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
   Activity,
   CheckCircle2,
+  ChevronRight,
   Circle,
   Clock,
   Coins,
@@ -34,12 +35,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  ContentPanel,
   PremiumCard,
   SkeletonCard,
 } from "@/components/shared/PremiumUI";
 import ConflictBanner from "@/components/shared/ConflictBanner";
 import { cn, formatCurrency } from "@/lib/core/utils";
+import { validateImageSize } from "@/lib/media/upload";
+import { getAddressSuggestions } from "@/features/settings/addressSuggestions";
 import type { ApiErrorLine } from "@/lib/core/apiErrors";
 import {
   ADDRESS_FIELD_PARTS,
@@ -48,6 +50,8 @@ import {
   ReceiptPreviewCard,
   SaveBar,
   SettingsField,
+  SettingsSection,
+  LogoCropDialog,
   ShopAuditTrail,
   SHOP_DRAFT_STORAGE_KEY,
   composeAddress,
@@ -164,7 +168,6 @@ export function ShopTab({
   setThermalWidth,
   getLogoPreviewUrl,
   uploadLogoFile,
-  handleLogoUpload,
   logoUploading,
   setLogoRemoveOpen,
   settingsReady,
@@ -206,8 +209,17 @@ export function ShopTab({
   requestTab,
 }: ShopTabProps) {
   const { t } = useTranslation("pos");
-  const { t: ot } = useTranslation("owner");
+  const { t: ot, i18n } = useTranslation("owner");
   const navigate = useNavigate();
+
+  // Picked logos go through the crop dialog first; the confirmed crop then
+  // enters the exact same upload path as before.
+  const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
+  const queueLogoFile = (file: File | undefined) => {
+    if (!file || !validateImageSize(file)) return;
+    setPendingLogoFile(file);
+  };
+  const addressSuggestions = getAddressSuggestions(i18n.language);
 
   return (
     <>
@@ -303,24 +315,9 @@ export function ShopTab({
               items={errorSummaryItems}
               focusKey={submitAttempt}
             />
-            <ContentPanel
-              title={ot("settings.identityTitle")}
-              subtitle={ot("settings.identitySubtitle")}
-              actions={
-                <div className="flex items-center gap-2">
-                  {shopIsDirty && (
-                    <Badge
-                      variant="warning"
-                      className="rounded-full px-3 py-1 text-label-sm font-semibold"
-                    >
-                      {ot("settings.unsavedBadge")}
-                    </Badge>
-                  )}
-                </div>
-              }
-              className="overflow-hidden"
-            >
-              {shopConflict && (
+            {/* Conflict banner and server errors sit above the sections so
+                they stay visible whichever section is being edited. */}
+            {shopConflict && (
                 <ConflictBanner
                   message={shopConflict}
                   meta={conflictMeta ?? undefined}
@@ -403,28 +400,69 @@ export function ShopTab({
 
               <section
                 aria-labelledby="settings-completion"
-                className="rounded-2xl border border-line bg-sunken p-4"
+                className="rounded-2xl border border-line bg-raised p-5 shadow-elev1"
               >
-                <h3
-                  id="settings-completion"
-                  className="text-label-sm font-semibold text-content"
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3
+                      id="settings-completion"
+                      className="font-display text-[15px] font-bold leading-snug text-content"
+                    >
+                      {ot("settings.complete", {
+                        done: shopCompleteness.done,
+                        total: shopCompleteness.total,
+                      })}
+                    </h3>
+                    <p className="mt-0.5 text-[13px] leading-relaxed text-content-secondary">
+                      {ot("settings.completenessHint")}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      "rounded-full px-3 py-1 text-sm font-black tabular-nums",
+                      shopCompleteness.done === shopCompleteness.total
+                        ? "bg-success-bg text-success-content"
+                        : "bg-accent/10 text-accent",
+                    )}
+                  >
+                    {shopCompleteness.done}/{shopCompleteness.total}
+                  </span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-labelledby="settings-completion"
+                  aria-valuemin={0}
+                  aria-valuemax={shopCompleteness.total}
+                  aria-valuenow={shopCompleteness.done}
+                  className="mt-4 h-2 overflow-hidden rounded-full bg-sunken"
                 >
-                  {ot("settings.complete", {
-                    done: shopCompleteness.done,
-                    total: shopCompleteness.total,
-                  })}
-                </h3>
-                <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <div
+                    className={cn(
+                      "h-full rounded-full transition-all duration-slow",
+                      shopCompleteness.done === shopCompleteness.total
+                        ? "bg-success"
+                        : "bg-accent",
+                    )}
+                    style={{
+                      width: `${
+                        shopCompleteness.total
+                          ? (shopCompleteness.done / shopCompleteness.total) * 100
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
+                <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   {shopCompletenessChecks.map((check) => (
                     <li key={check.id}>
                       <button
                         type="button"
                         onClick={() => focusShopField(check.field)}
                         className={cn(
-                          "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-start text-label-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+                          "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-start text-[13px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
                           check.done
                             ? "border-success-line bg-success-bg text-success-content"
-                            : "border-line bg-raised text-content-secondary hover:border-accent hover:text-accent",
+                            : "border-line bg-sunken/60 text-content-secondary hover:border-accent/50 hover:bg-accent/5 hover:text-accent",
                         )}
                       >
                         <span className="min-w-0 truncate">{check.label}</span>
@@ -447,7 +485,7 @@ export function ShopTab({
                 </ul>
               </section>
 
-              <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6">
+              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[330px_minmax(0,1fr)]">
                 {/* Logo + receipt preview */}
                 <div className="space-y-4">
                   <div
@@ -473,11 +511,11 @@ export function ShopTab({
                         "bg-accent-soft",
                       );
                       const f = e.dataTransfer.files?.[0];
-                      if (f) void uploadLogoFile(f);
+                      if (f) queueLogoFile(f);
                     }}
-                    className="rounded-2xl border-2 border-dashed border-line bg-sunken/30 p-5 flex flex-col items-center gap-4 text-center transition-colors"
+                    className="flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-line bg-raised p-5 text-center shadow-elev1 transition-colors print:hidden"
                   >
-                    <div className="h-24 w-24 rounded-2xl bg-raised border border-line flex items-center justify-center overflow-hidden shadow-sm shrink-0">
+                    <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-3xl border border-line bg-sunken shadow-elev1">
                       {getLogoPreviewUrl() ? (
                         <img
                           src={getLogoPreviewUrl() ?? ""}
@@ -513,7 +551,10 @@ export function ShopTab({
                           name="logo_url"
                           className="hidden"
                           accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                          onChange={handleLogoUpload}
+                          onChange={(e) => {
+                            queueLogoFile(e.target.files?.[0]);
+                            e.target.value = "";
+                          }}
                           disabled={logoUploading}
                           aria-label={ot("settings.uploadLogo")}
                         />
@@ -567,9 +608,25 @@ export function ShopTab({
                   />
                 </div>
 
-                {/* Form */}
-                <div className="space-y-5 min-w-0">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Form sections */}
+                <div className="min-w-0 space-y-6">
+                  <SettingsSection
+                    id="settings-section-identity"
+                    icon={Store}
+                    title={ot("settings.identityTitle")}
+                    subtitle={ot("settings.identitySubtitle")}
+                    actions={
+                      shopIsDirty ? (
+                        <Badge
+                          variant="warning"
+                          className="rounded-full px-3 py-1 text-label-sm font-semibold"
+                        >
+                          {ot("settings.unsavedBadge")}
+                        </Badge>
+                      ) : undefined
+                    }
+                  >
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <SettingsField
                       id="settings-salon-name"
                       label={ot("settings.tradeName")}
@@ -689,6 +746,16 @@ export function ShopTab({
                         />
                       )}
                     </SettingsField>
+                    </div>
+                  </SettingsSection>
+
+                  <SettingsSection
+                    id="settings-section-contact"
+                    icon={Phone}
+                    title={ot("settings.contactSectionTitle")}
+                    subtitle={ot("settings.contactSectionDesc")}
+                  >
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <SettingsField
                       id="settings-shop-phone"
                       label={ot("settings.contactLabel")}
@@ -755,6 +822,16 @@ export function ShopTab({
                         />
                       )}
                     </SettingsField>
+                    </div>
+                  </SettingsSection>
+
+                  <SettingsSection
+                    id="settings-section-financial"
+                    icon={Coins}
+                    title={ot("settings.financialSectionTitle")}
+                    subtitle={ot("settings.financialSectionDesc")}
+                  >
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <SettingsField
                       id="settings-currency"
                       label={ot("settings.currencyLabel")}
@@ -861,14 +938,9 @@ export function ShopTab({
                         )}
                         className="flex items-center gap-2 bg-sunken border border-line/60 rounded-lg h-11 px-3 font-medium text-content-secondary"
                       >
-                        {shopSettings.cashier_discount_limit_type === "percent"
-                          ? t("pos:logic.discount_limit_percent", {
-                              value: shopSettings.cashier_discount_limit_value,
-                            })
-                          : formatCurrency(
-                              shopSettings.cashier_discount_limit_value,
-                              shopSettings.currency,
-                            )}
+                        {t("pos:logic.discount_limit_percent", {
+                          value: shopSettings.cashier_discount_limit_value,
+                        })}
                       </div>
                       <p className="text-label-sm font-bold text-content-secondary me-1">
                         {t("pos:settings_tax.cashier_discount_limit_help")}
@@ -924,13 +996,26 @@ export function ShopTab({
                         </Button>
                       </div>
                     </div>
-                    <div className="md:col-span-2 space-y-3 rounded-2xl border border-line bg-sunken/30 p-4">
-                      <div className="flex items-center gap-2">
-                        <MapPin size={13} className="text-accent" />
-                        <p className="text-label-sm font-semibold text-content">
-                          {ot("settings.addressLabel")}
-                        </p>
-                      </div>
+                    </div>
+                  </SettingsSection>
+
+                  <SettingsSection
+                    id="settings-section-address"
+                    icon={MapPin}
+                    title={ot("settings.addressLabel")}
+                    subtitle={ot("settings.addressSectionDesc")}
+                  >
+                    <div className="space-y-4">
+                      <datalist id="settings-countries-suggestions">
+                        {addressSuggestions.countries.map((country) => (
+                          <option key={country} value={country} />
+                        ))}
+                      </datalist>
+                      <datalist id="settings-cities-suggestions">
+                        {addressSuggestions.cities.map((city) => (
+                          <option key={city} value={city} />
+                        ))}
+                      </datalist>
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         {ADDRESS_FIELD_PARTS.map(([field, labelKey, max]) => {
                           const error = getShopFieldError(field);
@@ -946,6 +1031,13 @@ export function ShopTab({
                                 <Input
                                   id={fieldId}
                                   name={field}
+                                  list={
+                                    field === "address_country"
+                                      ? "settings-countries-suggestions"
+                                      : field === "address_city"
+                                        ? "settings-cities-suggestions"
+                                        : undefined
+                                  }
                                   value={shopSettings[field]}
                                   onChange={(e) =>
                                     setShopSettings({
@@ -1041,6 +1133,13 @@ export function ShopTab({
                         </div>
                       )}
                     </SettingsField>
+                  </SettingsSection>
+
+                  <SettingsSection
+                    id="settings-section-receipt-footer"
+                    icon={Receipt}
+                    title={ot("settings.footerLabel")}
+                  >
                     <SettingsField
                       id="settings-receipt-footer"
                       label={ot("settings.footerLabel")}
@@ -1077,54 +1176,100 @@ export function ShopTab({
                         />
                       )}
                     </SettingsField>
-                  </div>
+                  </SettingsSection>
 
-                  <div className="rounded-2xl border border-accent/10 bg-accent-soft/40 p-4 flex gap-3">
-                    <div className="h-8 w-8 rounded-xl bg-accent text-on-accent flex items-center justify-center shrink-0">
+                  <div className="flex gap-3 rounded-2xl border border-accent/15 bg-accent/5 p-4 print:hidden">
+                    <span
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-on-accent shadow-glow"
+                      aria-hidden="true"
+                    >
                       <Store size={14} />
-                    </div>
-                    <p className="text-xs font-bold leading-relaxed text-content-secondary">
+                    </span>
+                    <p className="text-[13px] font-medium leading-relaxed text-content-secondary">
                       {ot("settings.autoApplyText")}
                     </p>
                   </div>
                 </div>
               </div>
-            </ContentPanel>
 
-            <ContentPanel
-              title={ot("settings.helpTitle")}
-              subtitle={ot("settings.helpDesc")}
-            >
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => requestTab("hours")}
-                  className="h-11 justify-start rounded-xl px-4 text-label-sm font-semibold"
+            <section aria-labelledby="settings-help" className="space-y-3 print:hidden">
+              <div>
+                <h3
+                  id="settings-help"
+                  className="font-display text-[15px] font-bold leading-snug text-content"
                 >
-                  <Clock size={15} className="ms-2" />{" "}
-                  {ot("settings.helpHours")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => navigate("/owner/financial-rules")}
-                  className="h-11 justify-start rounded-xl px-4 text-label-sm font-semibold"
-                >
-                  <Coins size={15} className="ms-2" />{" "}
-                  {ot("settings.helpFinancial")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => requestTab("website")}
-                  className="h-11 justify-start rounded-xl px-4 text-label-sm font-semibold"
-                >
-                  <Globe size={15} className="ms-2" />{" "}
-                  {ot("settings.helpWebsite")}
-                </Button>
+                  {ot("settings.helpTitle")}
+                </h3>
+                <p className="mt-0.5 text-[13px] leading-relaxed text-content-secondary">
+                  {ot("settings.helpDesc")}
+                </p>
               </div>
-            </ContentPanel>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => requestTab("hours")}
+                  className="group flex items-center gap-3 rounded-2xl border border-line bg-raised p-4 text-start shadow-elev1 transition-all duration-base hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-elev2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                >
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent transition-colors group-hover:bg-accent group-hover:text-on-accent"
+                    aria-hidden="true"
+                  >
+                    <Clock size={17} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-bold text-content">
+                    {ot("settings.helpHours")}
+                  </span>
+                  <ChevronRight
+                    size={15}
+                    strokeWidth={3}
+                    className="shrink-0 text-content-tertiary transition-transform group-hover:translate-x-0 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/owner/financial-rules")}
+                  className="group flex items-center gap-3 rounded-2xl border border-line bg-raised p-4 text-start shadow-elev1 transition-all duration-base hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-elev2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                >
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent transition-colors group-hover:bg-accent group-hover:text-on-accent"
+                    aria-hidden="true"
+                  >
+                    <Coins size={17} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-bold text-content">
+                    {ot("settings.helpFinancial")}
+                  </span>
+                  <ChevronRight
+                    size={15}
+                    strokeWidth={3}
+                    className="shrink-0 text-content-tertiary transition-transform group-hover:translate-x-0 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => requestTab("website")}
+                  className="group flex items-center gap-3 rounded-2xl border border-line bg-raised p-4 text-start shadow-elev1 transition-all duration-base hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-elev2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                >
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent transition-colors group-hover:bg-accent group-hover:text-on-accent"
+                    aria-hidden="true"
+                  >
+                    <Globe size={17} />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-bold text-content">
+                    {ot("settings.helpWebsite")}
+                  </span>
+                  <ChevronRight
+                    size={15}
+                    strokeWidth={3}
+                    className="shrink-0 text-content-tertiary transition-transform group-hover:translate-x-0 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            </section>
 
             <ShopAuditTrail
               entries={auditEntries}
@@ -1161,6 +1306,16 @@ export function ShopTab({
           </form>
         </div>
       )}
+
+      <LogoCropDialog
+        open={pendingLogoFile !== null}
+        file={pendingLogoFile}
+        onCancel={() => setPendingLogoFile(null)}
+        onConfirm={(cropped) => {
+          setPendingLogoFile(null);
+          void uploadLogoFile(cropped);
+        }}
+      />
     </>
   );
 }
