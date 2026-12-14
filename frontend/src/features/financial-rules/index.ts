@@ -41,7 +41,7 @@ export { PaymentsPanel } from "./components/PaymentsPanel";
 export { HistoryPanel } from "./components/HistoryPanel";
 export { PreviewPanel } from "./components/PreviewPanel";
 export { BracketsEditor } from "./components/BracketsEditor";
-export { ToggleRule, NumberField, SummaryLine } from "./components/primitives";
+export { ToggleRule, NumberField } from "./components/primitives";
 export type { FinancialRuleSectionId } from "./constants";
 export type {
   AnyRecord,

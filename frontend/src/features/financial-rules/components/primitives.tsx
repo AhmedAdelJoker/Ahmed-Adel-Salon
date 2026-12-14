@@ -61,47 +61,6 @@ export function ToggleRule({
   );
 }
 
-export function SummaryLine({
-  label,
-  value,
-  highlight,
-  large,
-}: {
-  label: React.ReactNode;
-  value: React.ReactNode;
-  highlight?: "success" | "danger" | string;
-  large?: boolean;
-}) {
-  const color =
-    highlight === "success"
-      ? "text-success"
-      : highlight === "danger"
-        ? "text-danger"
-        : "text-content";
-  return (
-    <div className="flex items-center justify-between px-1 py-1.5">
-      <span
-        className={cn(
-          "font-semibold text-content-secondary",
-          large ? "text-sm" : "text-xs",
-        )}
-      >
-        {label}
-      </span>
-      <span
-        className={cn(
-          "font-black tabular-nums tracking-tight",
-          color,
-          large ? "text-2xl" : "text-base",
-        )}
-        dir="ltr"
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
 export function NumberField({
   id,
   label,

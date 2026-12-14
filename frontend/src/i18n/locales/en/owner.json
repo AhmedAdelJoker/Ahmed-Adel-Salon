@@ -2425,6 +2425,7 @@
     "invoiceUnavailable": "The invoice could not be loaded. Try again.",
     "retry": "Try again",
     "invoicePreview": "Invoice for expense {{title}}",
+    "receiptTextLabel": "Extracted receipt text",
     "invoiceReplace": "Replace file",
     "invoiceChoose": "Choose file",
     "chipThisMonth": "This month",
