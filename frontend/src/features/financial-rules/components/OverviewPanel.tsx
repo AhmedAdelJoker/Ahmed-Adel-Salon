@@ -1,10 +1,9 @@
 import React from "react";
-import { AlertTriangle, BadgePercent, Banknote, BellRing, CheckCircle2, CreditCard, FileCheck2, FileLock2, Lock, Percent, ShieldAlert, ShieldCheck, TrendingUp, XCircle, Zap } from "lucide-react";
+import { AlertTriangle, BadgePercent, Banknote, BellRing, CheckCircle2, CreditCard, FileCheck2, FileLock2, Lock, Percent, ShieldAlert, ShieldCheck, TrendingUp, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ContentPanel } from "@/components/shared/PremiumUI";
 import { MetricCard } from "@/components/shared/MetricCard";
 import { cn } from "@/lib/core/utils";
-import { SummaryLine } from "./primitives";
 import { formatCurrency } from "@/features/financial-rules/utils/format";
 import type {
   FinancialRules,
@@ -21,7 +20,7 @@ export function OverviewPanel({
 }: {
   rules: FinancialRules;
   savedRules: FinancialRules;
-  metrics: { revenue: number | null; expenseTotal: number | null; net: number | null; discounts: number | null; openShifts: number | null };
+  metrics: { revenue: number | null; expenseTotal: number | null; net: number | null; discounts: number | null; openShifts: number | null; capped?: boolean };
   isDirty: boolean;
   t: TranslateFn;
   onJump: (tab: string, controlId?: string) => void;
@@ -57,8 +56,12 @@ export function OverviewPanel({
         <MetricCard label={t("finRules.stats.netToday")} value={metrics.net === null ? null : formatCurrency(metrics.net)} icon={TrendingUp} tone={metrics.net === null ? "neutral" : metrics.net >= 0 ? "accent" : "danger"} hint={t("finRules.stats.netHint")} />
         <MetricCard label={t("finRules.stats.discounts")} value={metrics.discounts === null ? null : formatCurrency(metrics.discounts)} icon={BadgePercent} tone="neutral" hint={t("finRules.stats.discountsHint")} />
       </div>
+      {metrics.capped && (
+        <p className="rounded-xl border border-warning-line bg-warning-bg px-3 py-2 text-[11px] font-bold text-warning">
+          {t("finRules.statsCappedHint")}
+        </p>
+      )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <ContentPanel
           title={
             <span className="flex items-center gap-2">
@@ -67,7 +70,6 @@ export function OverviewPanel({
             </span>
           }
           subtitle={t("finRules.protection.subtitle")}
-          className="lg:col-span-2"
           actions={
             isDirty ? (
               <Badge variant="outline" className="rounded-lg border-warning-line bg-warning-bg px-2.5 py-1 text-[11px] font-black text-warning">
@@ -118,30 +120,14 @@ export function OverviewPanel({
               </li>
             ))}
           </ul>
-        </ContentPanel>
-
-        <ContentPanel
-          title={
-            <span className="flex items-center gap-2">
-              <Zap size={16} className="text-accent" aria-hidden="true" />
-              {t("finRules.live.title")}
+          <div className="mt-4 flex items-center justify-between rounded-xl border border-accent/20 bg-accent/5 p-4">
+            <span className="text-xs font-bold text-content-secondary">{t("finRules.live.openShifts")}</span>
+            <span className="text-lg font-black tabular-nums text-accent" dir="ltr">
+              {metrics.openShifts === null ? "—" : metrics.openShifts}
             </span>
-          }
-        >
-          <div className="space-y-1">
-            <SummaryLine label={t("finRules.live.revenue")} value={metrics.revenue === null ? "—" : formatCurrency(metrics.revenue)} />
-            <SummaryLine label={t("finRules.live.spent")} value={metrics.expenseTotal === null ? "—" : formatCurrency(metrics.expenseTotal)} />
-            <div className="my-3 border-t border-dashed border-line/60" />
-            <SummaryLine label={t("finRules.live.net")} value={metrics.net === null ? "—" : formatCurrency(metrics.net)} highlight={metrics.net === null ? undefined : metrics.net >= 0 ? "success" : "danger"} large />
-            <div className="mt-5 flex items-center justify-between rounded-xl border border-accent/20 bg-accent/5 p-4">
-              <span className="text-xs font-bold text-content-secondary">{t("finRules.live.openShifts")}</span>
-              <span className="text-lg font-black tabular-nums text-accent" dir="ltr">
-                {metrics.openShifts === null ? "—" : metrics.openShifts}
-              </span>
-            </div>
           </div>
         </ContentPanel>
-      </div>
+
     </div>
   );
 }
