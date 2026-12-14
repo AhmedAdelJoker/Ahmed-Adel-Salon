@@ -36,7 +36,7 @@ from app.core.employee_rules import is_service_provider_job_title
 from app.core.security import get_password_hash, validate_password_strength
 from app.core.rbac import can_access
 from app.core.roles import UserRole, normalize_role
-from app.core.upload_security import validate_image
+from app.core.upload_security import delete_replaced_upload, validate_image
 from app.core.audit import audit_log, audit_log_atomic
 from app.services.hr.employee_service import (
     archive_employee_record,
@@ -834,6 +834,7 @@ def update_employee(
         employee.fixed_bonus,
     )
     previous_contract = (employee.employment_type, employee.contract_end_date)
+    previous_image_url = employee.profile_image_url
 
     for field, value in update_data.items():
         if hasattr(employee, field):
@@ -930,6 +931,29 @@ def update_employee(
     record_contract_if_changed(db, employee, current_user.id, previous_contract)
     db.commit()
     db.refresh(employee)
+
+    # The upload endpoint only stores the file; this transition is where the
+    # old photo actually becomes unreferenced. Delete it unless a user row
+    # or another employee still points at the same file.
+    if previous_image_url and previous_image_url != employee.profile_image_url:
+        still_referenced = (
+            db.query(User)
+            .filter(User.profile_image_url == previous_image_url)
+            .first()
+            is not None
+            or db.query(Employee)
+            .filter(
+                Employee.profile_image_url == previous_image_url,
+                Employee.id != employee.id,
+            )
+            .first()
+            is not None
+        )
+        if not still_referenced:
+            delete_replaced_upload(
+                previous_image_url, employee.profile_image_url or ""
+            )
+
     return employee
 
 @router.post("/{employee_id}/archive", response_model=EmployeeRead)

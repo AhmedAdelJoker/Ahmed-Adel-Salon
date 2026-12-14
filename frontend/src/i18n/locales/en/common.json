@@ -134,6 +134,11 @@
     "agenda": "Show/hide agenda",
     "newBooking": "New booking",
     "searchFocus": "Focus search",
+    "cardNav": "Move between appointments (next/previous)",
+    "openDetails": "Open the focused appointment's details",
+    "editFocused": "Edit the focused appointment",
+    "selectFocused": "Select/deselect the focused appointment",
+    "focusFilters": "Focus the filters",
     "receptionSection": "Reception board",
     "editCard": "Edit the focused card",
     "moveCard": "Move between card actions (including “Move to…”)"

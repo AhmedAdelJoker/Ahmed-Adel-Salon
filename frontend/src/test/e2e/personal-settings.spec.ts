@@ -18,9 +18,9 @@ async function signIn(page: Page) {
   await page.locator('input[autocomplete="current-password"]').fill(PASSWORD);
   await page.locator('button[type="submit"]').click();
   await page.waitForURL((url) => !url.pathname.includes("login"), {
-    timeout: 25_000,
+    timeout: 60_000,
   });
-  await page.waitForSelector("#main-content", { timeout: 25_000 });
+  await page.waitForSelector("#main-content", { timeout: 60_000 });
 }
 
 async function storedTheme(page: Page): Promise<string> {
@@ -35,6 +35,10 @@ async function storedTheme(page: Page): Promise<string> {
 }
 
 test.describe("unified personal settings", () => {
+  // WebKit cold-boot plus a freshly migrated database can exceed the
+  // default 30s test budget on sign-in alone; the Chromium project
+  // finishes in a third of that.
+  test.setTimeout(120_000);
   test("/appearance redirects into the appearance tab", async ({ page }) => {
     await signIn(page);
 

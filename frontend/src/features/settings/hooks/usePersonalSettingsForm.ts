@@ -248,7 +248,9 @@ export function usePersonalSettingsForm({
     setPasswordErrors({});
     setLoading(true);
     try {
-      await api.post("/profile/change-password", {
+      // The single audited password endpoint (strength policy + token
+      // invalidation + audit). The former /profile duplicate route is gone.
+      await api.post("/auth/change-password", {
         current_password: passwordData.oldPassword,
         new_password: passwordData.newPassword,
       });

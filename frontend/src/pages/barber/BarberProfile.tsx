@@ -3,7 +3,7 @@ import { PageShell } from "@/components/shared/PageShell";
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { User, Bell, Shield, Palette, ArrowLeft } from "lucide-react";
 import { toast } from "react-hot-toast";
 import api from "@/services/api";
@@ -13,12 +13,10 @@ import { adaptObject } from "@/services/apiAdapter";
 import { ProfileTab } from "@/features/barber-profile";
 import { NotificationsTab } from "@/features/barber-profile";
 import { SecurityTab } from "@/features/barber-profile";
-import { AppearanceTab } from "@/features/barber-profile";
 import type {
   BarberProfileForm,
   NotificationsState,
   SecurityState,
-  AppearanceState,
 } from "@/features/barber-profile/types";
 
 interface BarberProfileResponse {
@@ -62,14 +60,6 @@ const BarberProfile = () => {
     current_password: "",
     new_password: "",
     confirm_password: "",
-    two_factor: false,
-  });
-
-  const [appearance, setAppearance] = useState<AppearanceState>({
-    theme: "system",
-    compact_mode: false,
-    animations: true,
-    sound: true,
   });
 
   useEffect(() => {
@@ -78,8 +68,24 @@ const BarberProfile = () => {
     }
   }, [user]);
 
+  const loadNotifications = async () => {
+    try {
+      const res = await api.get(`/barber/notification-settings`);
+      const data = adaptObject(res, {}) as {
+        notifications?: Partial<NotificationsState>;
+      };
+      if (data.notifications) {
+        setNotifications((prev) => ({ ...prev, ...data.notifications }));
+      }
+    } catch (err) {
+      // Defaults stay: an unreadable preference row must not blank the page.
+      console.error("Notification settings load error:", err);
+    }
+  };
+
   const loadProfile = async () => {
     try {
+      void loadNotifications();
       const barberId = user?.barber_id ?? user?.id;
       const res = await api.get(`/barbers/${barberId}`);
 
@@ -134,7 +140,6 @@ const BarberProfile = () => {
         current_password: "",
         new_password: "",
         confirm_password: "",
-        two_factor: security.two_factor,
       });
       toast.success("تم تغيير كلمة المرور");
     } catch (_err) {
@@ -260,7 +265,24 @@ const BarberProfile = () => {
             setSecurity={setSecurity}
             onSaveSecurity={handleSaveSecurity}
           />
-            <AppearanceTab appearance={appearance} setAppearance={setAppearance} />
+            <TabsContent value="appearance" className="space-y-4">
+              <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+                <h3 className="text-sm font-black text-content mb-2 flex items-center gap-2">
+                  <Palette size={16} className="text-accent" /> المظهر
+                </h3>
+                <p className="text-sm text-content-secondary leading-relaxed mb-4">
+                  السمة والكثافة والحركة تُدار من صفحة الإعدادات الموحّدة لكل
+                  الأدوار، وتُحفَظ على حسابك وجهازك معًا — لا توجد نسخة محلية
+                  منفصلة هنا.
+                </p>
+                <Button
+                  onClick={() => navigate("/settings?tab=appearance")}
+                  className="h-11 rounded-xl px-6 text-xs font-black"
+                >
+                  فتح إعدادات المظهر
+                </Button>
+              </div>
+            </TabsContent>
           </Tabs>
       </PageShell>
     </div>

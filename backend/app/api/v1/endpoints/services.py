@@ -20,7 +20,7 @@ from app.services.activity_service import log_activity
 from app.api.v1.endpoints._inventory_common import ensure_entity_version
 from app.core.locking import lock_one
 from app.utils.media import process_image_content, get_upload_path
-from app.core.upload_security import validate_image
+from app.core.upload_security import delete_replaced_upload, validate_image
 
 router = APIRouter(prefix="/services", tags=["Services"])
 
@@ -263,6 +263,7 @@ def update_service(
     service.name_en = payload.name_en
     service.description_ar = payload.description_ar
     service.description_en = payload.description_en
+    previous_image_url = service.image_url
     service.image_url = payload.image_url
     service.category = category_name
     service.category_id = category_id
@@ -275,6 +276,23 @@ def update_service(
     db.add(service)
     db.commit()
     db.refresh(service)
+
+    # The upload endpoint only stores the file; this transition is where the
+    # old image becomes unreferenced. Delete it unless another service
+    # (seeded catalogues may share one image) still points at the same file.
+    if previous_image_url and previous_image_url != service.image_url:
+        still_referenced = (
+            db.query(Service)
+            .filter(
+                Service.image_url == previous_image_url,
+                Service.id != service.id,
+            )
+            .first()
+            is not None
+        )
+        if not still_referenced:
+            delete_replaced_upload(previous_image_url, service.image_url or "")
+
     log_activity(
         db,
         user_id=current_user.id,

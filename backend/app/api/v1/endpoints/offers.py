@@ -25,7 +25,7 @@ from app.schemas.offer import (
 from app.api.v1.endpoints._inventory_common import ensure_entity_version
 from app.core.locking import lock_one
 from app.utils.media import process_image_content, get_upload_path
-from app.core.upload_security import validate_image
+from app.core.upload_security import delete_replaced_upload, validate_image
 from app.core.clock import salon_now, utc_now_naive
 
 router = APIRouter(prefix="/offers", tags=["Offers"])
@@ -403,6 +403,7 @@ def update_offer(
     offer.description = payload.description or payload.description_ar
     offer.description_ar = payload.description_ar
     offer.description_en = payload.description_en
+    previous_image_url = offer.image_url
     offer.image_url = payload.image_url
     offer.original_price = original_price
     offer.offer_price = payload.offer_price
@@ -432,6 +433,22 @@ def update_offer(
     db.add(offer)
     db.commit()
     db.refresh(offer)
+
+    # The upload endpoint only stores the file; this transition is where the
+    # old image becomes unreferenced. Delete it unless another offer still
+    # points at the same file.
+    if previous_image_url and previous_image_url != offer.image_url:
+        still_referenced = (
+            db.query(Offer)
+            .filter(
+                Offer.image_url == previous_image_url,
+                Offer.id != offer.id,
+            )
+            .first()
+            is not None
+        )
+        if not still_referenced:
+            delete_replaced_upload(previous_image_url, offer.image_url or "")
     offer = (
         db.query(Offer)
         .options(

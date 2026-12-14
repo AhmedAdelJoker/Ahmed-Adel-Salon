@@ -1,9 +1,9 @@
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Shield, LogOut } from "lucide-react";
+import { Shield } from "lucide-react";
 import type { SecurityState } from "@/features/barber-profile/types";
 
 interface SecurityTabProps {
@@ -13,6 +13,7 @@ interface SecurityTabProps {
 }
 
 export const SecurityTab = ({ security, setSecurity, onSaveSecurity }: SecurityTabProps) => {
+  const navigate = useNavigate();
   return (
     <TabsContent value="security" className="space-y-4">
       <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
@@ -72,29 +73,24 @@ export const SecurityTab = ({ security, setSecurity, onSaveSecurity }: SecurityT
         </Button>
       </div>
 
+      {/* The 2FA switch and "danger zone" that used to live here were dead
+          controls: neither was wired to anything. Real enrollment lives in
+          the unified settings security tab, so this card points there
+          instead of pretending to manage it locally. */}
       <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
-        <h3 className="text-sm font-black text-content mb-4 flex items-center gap-2">
-          <Shield size={16} className="text-accent" /> المصادقة الثنائية
+        <h3 className="text-sm font-black text-content mb-2 flex items-center gap-2">
+          <Shield size={16} className="text-accent" /> المصادقة الثنائية والجلسات
         </h3>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="font-black text-content">تفعيل المصادقة الثنائية (2FA)</p>
-            <p className="text-sm text-content-secondary">أضف طبقة أمان إضافية لحسابك</p>
-          </div>
-          <Switch
-            checked={security.two_factor}
-            onCheckedChange={(checked) => setSecurity({ ...security, two_factor: checked })}
-          />
-        </div>
-      </div>
-
-      <div className="rounded-2xl border border-danger/20 bg-danger/5 p-5">
-        <h3 className="text-sm font-black text-danger mb-2 flex items-center gap-2">
-          <LogOut size={16} /> منطقة الخطر
-        </h3>
-        <p className="text-sm text-content-secondary mb-4">هذه الإجراءات لا يمكن التراجع عنها</p>
-        <Button variant="danger" className="w-full">
-          تسجيل الخروج من جميع الأجهزة
+        <p className="text-sm text-content-secondary leading-relaxed mb-4">
+          تفعيل التحقق بخطوتين وإدارة جلساتك تتم من صفحة الإعدادات الموحّدة،
+          حيث توجد لوحة التسجيل الحقيقية.
+        </p>
+        <Button
+          variant="outline"
+          onClick={() => navigate("/settings?tab=security")}
+          className="h-11 rounded-xl px-6 text-xs font-black"
+        >
+          فتح إعدادات الأمان
         </Button>
       </div>
     </TabsContent>

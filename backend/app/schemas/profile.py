@@ -3,8 +3,6 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from app.core.security import validate_password_strength
-
 
 class ProfileRead(BaseModel):
     id: int
@@ -47,11 +45,5 @@ class ProfileUpdate(BaseModel):
         return value
 
 
-class ChangePasswordPayload(BaseModel):
-    current_password: str
-    new_password: str
-
-    @field_validator("new_password")
-    @classmethod
-    def validate_new_password(cls, value: str) -> str:
-        return validate_password_strength(value)
+# Password changes are not a profile concern: the single audited endpoint is
+# POST /auth/change-password (see app.services.password_service).

@@ -12,6 +12,7 @@ Provides reusable defenses for every file-upload endpoint:
 """
 from __future__ import annotations
 
+import logging
 import re
 import unicodedata
 from pathlib import Path
@@ -20,6 +21,8 @@ from fastapi import HTTPException, UploadFile, status
 
 from app.core.config import settings
 from app.core.paths import get_uploads_dir as _get_uploads_dir  # SOT delegation for §5.2
+
+logger = logging.getLogger(__name__)
 
 
 # Filename pattern: letters, digits, dashes, underscores, dots, spaces, and
@@ -266,6 +269,34 @@ async def validate_data_sheet(
 ) -> bytes:
     """Validate an Excel/CSV data import."""
     return await validate_upload(upload, max_size=max_size, allowed_extensions=_DATA_EXTS)
+
+
+def delete_replaced_upload(relative_url: str | None, new_relative_path: str) -> None:
+    """Best-effort removal of a replaced upload, after the DB commit.
+
+    Runs only once the new path is durable, and only for files provably
+    inside the uploads root: a stored URL is data, not authority to unlink
+    arbitrary paths. Failures are logged, never raised — a leftover orphan
+    is untidy, a failed upload over cleanup is a bug.
+    """
+    if not relative_url or relative_url == new_relative_path:
+        return
+    if not relative_url.startswith("/uploads/"):
+        return
+    uploads_root = get_upload_root().resolve()
+    candidate = (uploads_root / relative_url.removeprefix("/uploads/")).resolve()
+    try:
+        candidate.relative_to(uploads_root)
+    except ValueError:
+        logger.warning(
+            "refusing to delete upload outside uploads root: %s", relative_url
+        )
+        return
+    try:
+        if candidate.is_file():
+            candidate.unlink()
+    except OSError:
+        logger.warning("could not delete replaced upload %s", candidate, exc_info=True)
 
 
 def get_upload_root() -> Path:

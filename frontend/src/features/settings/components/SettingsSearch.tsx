@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Search, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,15 @@ export function SettingsSearch({
   const [activeIndex, setActiveIndex] = useState(0);
   const listboxId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listboxRef = useRef<HTMLDivElement>(null);
+  const [anchor, setAnchor] = useState<{
+    top: number;
+    bottom: number;
+    left: number;
+    width: number;
+    flip: boolean;
+  }>({ top: 0, bottom: 0, left: 0, width: 0, flip: false });
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -54,6 +64,38 @@ export function SettingsSearch({
     showList && filtered[clampedIndex]
       ? `settings-search-option-${filtered[clampedIndex].id}`
       : undefined;
+
+  // The listbox renders in a portal (below) anchored to the input. Track the
+  // anchor while open so scrolling/resizing keeps it attached; the height is
+  // capped to the space left in the viewport so the fixed mobile bottom nav
+  // never covers the last options.
+  useEffect(() => {
+    if (!showList) return;
+    const updateAnchor = () => {
+      const rect = inputRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      // Flip upward when the space below cannot fit the list: on mobile the
+      // input sits just above the fixed bottom nav, and a downward list
+      // would render off-viewport (and untappable) instead of merely under
+      // the nav.
+      const flip =
+        window.innerHeight - rect.bottom < 240 && rect.top > 240;
+      setAnchor({
+        top: rect.bottom + 8,
+        bottom: window.innerHeight - rect.top + 8,
+        left: rect.left,
+        width: rect.width,
+        flip,
+      });
+    };
+    updateAnchor();
+    window.addEventListener("resize", updateAnchor);
+    window.addEventListener("scroll", updateAnchor, true);
+    return () => {
+      window.removeEventListener("resize", updateAnchor);
+      window.removeEventListener("scroll", updateAnchor, true);
+    };
+  }, [showList]);
 
   // Keep the active option visible while navigating with the keyboard.
   useEffect(() => {
@@ -103,7 +145,13 @@ export function SettingsSearch({
       ref={rootRef}
       className={cn("relative", className)}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+        const next = event.relatedTarget as Node | null;
+        // The listbox is portalled to <body>, so containment must check it
+        // separately or clicking an option would blur-close the list first.
+        if (
+          !event.currentTarget.contains(next) &&
+          !listboxRef.current?.contains(next)
+        ) {
           setOpen(false);
         }
       }}
@@ -115,6 +163,7 @@ export function SettingsSearch({
         <Search size={13} />
       </span>
       <Input
+        ref={inputRef}
         id="settings-search-input"
         value={query}
         onChange={(e) => {
@@ -156,12 +205,42 @@ export function SettingsSearch({
           Ctrl K
         </kbd>
       )}
-      {showList && (
-        <div
-          id={listboxId}
-          role="listbox"
-          className="absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-2xl border border-line bg-raised p-1.5 shadow-elev3"
-        >
+      {showList &&
+        createPortal(
+          // Portalled to <body> at root level: inside the aside's stacking
+          // context (backdrop-blur card) no z-index could clear the fixed
+          // mobile bottom nav (z-50), so the last options rendered under it
+          // and intercepted taps. Fixed positioning is anchored to the input
+          // rect above and capped to the remaining viewport height.
+          <div
+            ref={listboxRef}
+            id={listboxId}
+            role="listbox"
+            // Safari does not focus buttons on tap, so the input blur fires
+            // on mousedown with a null relatedTarget and would close the
+            // list before the click lands. Preventing the default keeps
+            // focus (and the list) alive until the click dispatches;
+            // keyboard navigation is unaffected.
+            onMouseDown={(event) => event.preventDefault()}
+            style={{
+              position: "fixed",
+              ...(anchor.flip
+                ? { bottom: anchor.bottom }
+                : { top: anchor.top }),
+              left: anchor.left,
+              width: anchor.width,
+              maxHeight:
+                typeof window !== "undefined"
+                  ? Math.max(
+                      120,
+                      (anchor.flip
+                        ? window.innerHeight - anchor.bottom
+                        : window.innerHeight - anchor.top) - 88,
+                    )
+                  : 288,
+            }}
+            className="z-[70] overflow-y-auto rounded-2xl border border-line bg-raised p-1.5 shadow-elev3"
+          >
           {filtered.length === 0 ? (
             <p className="px-3 py-2 text-label-sm font-semibold text-content-secondary">
               {noResultsLabel}
@@ -190,8 +269,9 @@ export function SettingsSearch({
               </button>
             ))
           )}
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

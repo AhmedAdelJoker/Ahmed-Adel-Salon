@@ -146,7 +146,6 @@ EXPECTED_SELF_SERVICE_RAW = {
     ("PUT", "/api/v1/preferences"),
     ("PUT", "/api/v1/profile"),
     ("POST", "/api/v1/profile/avatar"),
-    ("POST", "/api/v1/profile/change-password"),
     ("POST", "/api/v1/public/member/logout"),
     # A member acting on their own booking. Safe without a role check because
     # ownership is part of the query, not a check afterwards: the id of someone

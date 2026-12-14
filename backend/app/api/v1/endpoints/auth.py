@@ -55,22 +55,12 @@ bearer_scheme = HTTPBearer(auto_error=False)
 def _security_settings(db: Session) -> dict:
     """DB-backed security policies, sanitized; defaults if the read fails.
 
-    Auth must never fail open *or* closed because a settings read hiccuped:
-    the sanitized defaults keep login working with the conservative values.
+    Delegates to the password service's fail-safe read so every reader shares
+    one definition of the defaults.
     """
-    try:
-        from app.services.runtime_settings_service import get_security_settings
+    from app.services.password_service import security_settings
 
-        return get_security_settings(db)
-    except Exception:
-        logger.exception("security settings read failed; using defaults")
-        try:
-            db.rollback()
-        except Exception:
-            pass
-        from app.services.runtime_settings_service import SECURITY_SETTINGS_DEFAULTS
-
-        return dict(SECURITY_SETTINGS_DEFAULTS)
+    return security_settings(db)
 
 
 def _token_claims(token: str) -> dict:
@@ -202,44 +192,20 @@ def change_password(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    from app.core.security import verify_password, get_password_hash, validate_password_strength
+    """The single password-change endpoint. All policy (strength gate,
+    token invalidation, audit on both failure and success) lives in
+    ``password_service.change_password``; the former unaudited
+    ``POST /profile/change-password`` route was removed in its favour.
+    """
+    from app.services.password_service import change_password as _change_password
 
-    if not verify_password(payload.current_password, current_user.hashed_password):
-        audit_log(
-            db, request, current_user,
-            action="change_password_failed",
-            entity_type="auth",
-            description={"reason": "wrong_current"},
-        )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="كلمة المرور الحالية غير صحيحة",
-        )
-    # Enforce strong passwords if enabled
-    sec_settings = _security_settings(db)
-    if sec_settings.get("enforceStrongPasswords", True):
-        try:
-            validate_password_strength(payload.new_password)
-        except ValueError as e:
-            audit_log(
-                db, request, current_user,
-                action="change_password_failed",
-                entity_type="auth",
-                description={"reason": "weak_password"},
-            )
-            raise HTTPException(status_code=400, detail=str(e))
-    current_user.hashed_password = get_password_hash(payload.new_password)
-    # Phase 3: invalidate every previously issued token (logout everywhere).
-    current_user.token_version = token_version_of(current_user) + 1
-    db.add(current_user)
-    db.commit()
-    audit_log(
-        db, request, current_user,
-        action="change_password",
-        entity_type="auth",
-        description={"username": current_user.username},
+    return _change_password(
+        db,
+        request,
+        current_user,
+        current_password=payload.current_password,
+        new_password=payload.new_password,
     )
-    return {"message": "تم تغيير كلمة المرور بنجاح"}
 
 
 @router.post("/refresh")

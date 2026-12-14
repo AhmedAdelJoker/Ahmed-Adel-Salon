@@ -386,14 +386,14 @@ export default function Settings() {
                 className="flex snap-x snap-mandatory gap-1.5 overflow-x-auto pb-1 no-scrollbar lg:flex-col lg:overflow-visible lg:pb-0"
               >
                 {groupedTabs.map((group) => (
-                  <div
-                    key={group.id}
-                    role="group"
-                    aria-labelledby={`account-group-${group.id}`}
-                    className="contents lg:block"
-                  >
+                  // No role="group" here: a group node between tablist and
+                  // tabs breaks ARIA ownership (axe required-parent /
+                  // required-children). Plain wrappers flatten in the
+                  // accessibility tree, and the visual-only heading is
+                  // presentation so the tablist owns its tabs directly.
+                  <div key={group.id} className="contents lg:block">
                     <span
-                      id={`account-group-${group.id}`}
+                      role="presentation"
                       className="hidden items-center gap-2 px-2 pb-1 pt-3 text-label-sm font-semibold tracking-wide text-content-tertiary lg:flex"
                     >
                       {t(group.label)}

@@ -37,7 +37,7 @@ from app.services.expense_governance import ensure_month_open
 from app.utils.media import process_image_content, get_upload_path
 from app.core.clock import parse_day_window, salon_day_bounds_utc, salon_now, utc_now_naive, utc_to_salon_naive
 from app.core.locking import lock_one, lock_many
-from app.core.upload_security import validate_image
+from app.core.upload_security import delete_replaced_upload, validate_image
 
 from app.api.v1.endpoints._inventory_common import (
     REMOVAL_TYPES,
@@ -219,6 +219,7 @@ def update_product(
     ):
         _require_management(current_user)
 
+    previous_image_url = product.image_url
     for field, value in data.items():
         setattr(product, field, value)
     if "is_archived" in data:
@@ -228,6 +229,23 @@ def update_product(
     db.add(product)
     _commit_or_sku_conflict(db)
     db.refresh(product)
+
+    # The upload endpoint only stores the file; this transition is where the
+    # old image becomes unreferenced. Delete it unless another product
+    # still points at the same file.
+    if previous_image_url and previous_image_url != product.image_url:
+        still_referenced = (
+            db.query(Product)
+            .filter(
+                Product.image_url == previous_image_url,
+                Product.id != product.id,
+            )
+            .first()
+            is not None
+        )
+        if not still_referenced:
+            delete_replaced_upload(previous_image_url, product.image_url or "")
+
     return product
 
 
@@ -265,8 +283,23 @@ def update_product_image(
     if image_url and not image_url.startswith("/uploads/products/"):
         raise HTTPException(status_code=422, detail="رابط الصورة يجب أن يكون من رفع الملفات الداخلية")
     _require_management(current_user)
+    previous_image_url = product.image_url
     product.image_url = image_url
     product.version = (getattr(product, "version", None) or 1) + 1
     db.commit()
     db.refresh(product)
+
+    if previous_image_url and previous_image_url != product.image_url:
+        still_referenced = (
+            db.query(Product)
+            .filter(
+                Product.image_url == previous_image_url,
+                Product.id != product.id,
+            )
+            .first()
+            is not None
+        )
+        if not still_referenced:
+            delete_replaced_upload(previous_image_url, product.image_url or "")
+
     return product

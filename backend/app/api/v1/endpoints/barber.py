@@ -1573,6 +1573,38 @@ def get_barber_earnings_chart(
     return data
 
 
+def _merged_notifications(raw: dict | None) -> dict:
+    """Defaults under stored switches, restricted to the known six keys.
+
+    Unknown keys are dropped on purpose: a stray field must never flip the
+    derived master flag, and a stored payload from a newer client must not
+    break this reader.
+    """
+    merged = _DEFAULT_NOTIFICATIONS.copy()
+    if raw:
+        merged.update({k: bool(v) for k, v in raw.items() if k in merged})
+    return merged
+
+
+@router.get("/notification-settings")
+def read_notification_settings(
+    db: Session = Depends(deps.get_db),
+    current_user: Any = Depends(deps.require_barber_or_manager),
+) -> Any:
+    """The caller's saved switches (defaults when nothing was ever saved).
+
+    Read-only: unlike the PUT it never creates a Preference row, so merely
+    opening the profile page does not write to the database. The master flag
+    is derived from the merged switches exactly as the PUT derives it, so
+    read and write can never disagree about `enabled`.
+    """
+    from app.models.preference import Preference
+
+    pref = db.query(Preference).filter(Preference.user_id == current_user.id).first()
+    merged = _merged_notifications(pref.notification_preferences if pref else None)
+    return {"notifications": merged, "enabled": any(merged.values())}
+
+
 @router.put("/notification-settings")
 def save_notification_settings(
     payload: NotificationSettingsPayload,
@@ -1616,8 +1648,7 @@ def save_notification_settings(
         pref = Preference(user_id=current_user.id)
         db.add(pref)
 
-    merged = _DEFAULT_NOTIFICATIONS.copy()
-    merged.update({k: bool(v) for k, v in raw.items() if k in merged})
+    merged = _merged_notifications(raw)
 
     pref.notification_preferences = merged
     # Derived, not stored independently: one master flag that must agree with
