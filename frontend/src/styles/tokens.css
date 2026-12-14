@@ -34,7 +34,7 @@
   --indigo-200: #c7d2fe;
   --indigo-300: #a5b4fc;
   --indigo-400: #818cf8;
-  --indigo-500: #6366f1;
+  --indigo-500: #4f52e3;
   --indigo-600: #4f46e5;
   --indigo-700: #4338ca;
   --indigo-800: #3730a3;
@@ -248,7 +248,9 @@
   /* ---- Content ---- */
   --content-primary: var(--zinc-900);
   --content-secondary: var(--zinc-600);
-  --content-tertiary: var(--zinc-500);
+  /* zinc-600 (not 500): zinc-500 on sunken measured 4.4:1 — below WCAG AA
+     for the small tertiary labels that cover every table header/hint. */
+  --content-tertiary: var(--zinc-600);
   --content-disabled: var(--zinc-400);
   --content-inverse: #ffffff;
   --content-accent: var(--accent-700);

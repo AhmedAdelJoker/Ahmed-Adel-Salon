@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { formatCurrency } from "@/lib/core/utils";
+import { usePayrollMoney } from "@/features/payroll/hooks/usePayrollMoney";
 import { toNumber } from "@/features/payroll/hooks/usePayroll";
 import type { AdvanceData, EditData, PayData, PayrollRecord } from "@/types/payroll";
 import type { EmployeeRecord } from "@/types/employee";
@@ -136,6 +136,7 @@ export default function PayrollModals({
   expectedLoading,
 }: PayrollModalsProps) {
   const { t } = useTranslation("owner");
+  const money = usePayrollMoney();
 
   const deductionExceeds =
     toNumber(editData.deduction_amount) + toNumber(editData.advance_amount) >
@@ -256,7 +257,7 @@ export default function PayrollModals({
                   <span className="text-[10px] font-bold text-canvas/45">{t("payroll.netDerivedNote")}</span>
                 </div>
                 <span className="text-xl font-black tabular-nums" dir="ltr">
-                  {formatCurrency(editedNetSalary)}
+                  {money.format(editedNetSalary)}
                 </span>
               </div>
             </div>
@@ -299,13 +300,13 @@ export default function PayrollModals({
                 <div className="flex items-center justify-between gap-3 text-sm">
                   <dt className="font-bold text-content-secondary">{t("payroll.advanceShort")}</dt>
                   <dd className="font-black tabular-nums text-warning-content" dir="ltr">
-                    -{formatCurrency(selectedRecord.advance_amount)}
+                    -{money.format(selectedRecord.advance_amount)}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 border-t border-line pt-2">
                   <dt className="text-xs font-bold text-content-secondary">{t("payroll.netLabel")}</dt>
                   <dd className="text-lg font-black tabular-nums text-success-content" dir="ltr">
-                    {formatCurrency(selectedRecord.net_salary)}
+                    {money.format(selectedRecord.net_salary)}
                   </dd>
                 </div>
               </dl>
@@ -369,7 +370,7 @@ export default function PayrollModals({
                     {t("payroll.bulkPayCount", { count: selectedRows.length })}
                   </div>
                   <div className="mt-1 text-2xl font-black tabular-nums" dir="ltr">
-                    {formatCurrency(selectedTotal)}
+                    {money.format(selectedTotal)}
                   </div>
                 </div>
                 <CheckCircle2 size={34} className="text-canvas/55" aria-hidden />
@@ -381,7 +382,7 @@ export default function PayrollModals({
                 <div key={String(row.id)} className="flex items-center justify-between gap-3 rounded-xl px-2 py-1.5 text-xs transition-colors hover:bg-sunken/50">
                   <span className="truncate font-bold text-content">{String(row.employee_name_snapshot || "—")}</span>
                   <span className="shrink-0 font-black tabular-nums text-content-secondary" dir="ltr">
-                    {formatCurrency(row.net_salary)}
+                    {money.format(row.net_salary)}
                   </span>
                 </div>
               ))}
@@ -461,7 +462,7 @@ export default function PayrollModals({
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-warning-line bg-warning-bg px-3 py-2">
                 <span className="text-[11px] font-bold text-warning-content">{t("payroll.pendingAdvanceFor")}</span>
                 <span className="text-xs font-black tabular-nums text-warning-content" dir="ltr">
-                  {formatCurrency(selectedEmployeeAdvance)}
+                  {money.format(selectedEmployeeAdvance)}
                 </span>
               </div>
             ) : null}
@@ -557,26 +558,26 @@ export default function PayrollModals({
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-success-line bg-success-bg p-3">
                   <span className="text-sm font-bold text-success-content">{t("payroll.attendanceBonus")}</span>
                   <span className="font-black tabular-nums text-success-content" dir="ltr">
-                    +{formatCurrency(expectedData.attendance_bonus ?? 0)}
+                    +{money.format(expectedData.attendance_bonus ?? 0)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-info-line bg-info-bg p-3">
                   <span className="text-sm font-bold text-info-content">{t("payroll.disciplineBonus")}</span>
                   <span className="font-black tabular-nums text-info-content" dir="ltr">
-                    +{formatCurrency(expectedData.discipline_bonus ?? 0)}
+                    +{money.format(expectedData.discipline_bonus ?? 0)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-danger-line bg-danger-bg p-3">
                   <span className="text-sm font-bold text-danger-content">{t("payroll.absenceDeduction")}</span>
                   <span className="font-black tabular-nums text-danger-content" dir="ltr">
-                    -{formatCurrency(expectedData.auto_deduction ?? 0)}
+                    -{money.format(expectedData.auto_deduction ?? 0)}
                   </span>
                 </div>
                 {(expectedData.social_insurance_amount ?? 0) > 0 && (
                   <div className="flex items-center justify-between gap-3 rounded-2xl border border-danger-line bg-danger-bg p-3">
                     <span className="text-sm font-bold text-danger-content">{t("payroll.socialInsurance")}</span>
                     <span className="font-black tabular-nums text-danger-content" dir="ltr">
-                      -{formatCurrency(expectedData.social_insurance_amount ?? 0)}
+                      -{money.format(expectedData.social_insurance_amount ?? 0)}
                     </span>
                   </div>
                 )}
@@ -584,7 +585,7 @@ export default function PayrollModals({
                   <div className="flex items-center justify-between gap-3 rounded-2xl border border-danger-line bg-danger-bg p-3">
                     <span className="text-sm font-bold text-danger-content">{t("payroll.incomeTax")}</span>
                     <span className="font-black tabular-nums text-danger-content" dir="ltr">
-                      -{formatCurrency(expectedData.income_tax_amount ?? 0)}
+                      -{money.format(expectedData.income_tax_amount ?? 0)}
                     </span>
                   </div>
                 )}
@@ -592,7 +593,7 @@ export default function PayrollModals({
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-content p-4 text-canvas">
                 <span className="text-xs font-bold text-canvas/60">{t("payroll.expectedNet")}</span>
                 <span className="text-xl font-black tabular-nums" dir="ltr">
-                  {formatCurrency(expectedData.net_salary ?? 0)}
+                  {money.format(expectedData.net_salary ?? 0)}
                 </span>
               </div>
             </div>

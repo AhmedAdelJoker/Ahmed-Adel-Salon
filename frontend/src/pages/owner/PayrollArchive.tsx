@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { Link } from "react-router-dom";
 import payrollService from "@/services/payrollService";
 import { adaptApiResponse } from "@/services/apiAdapter";
@@ -39,7 +40,7 @@ import { MetricCard } from "@/components/shared/MetricCard";
 import { ReportShell } from "@/components/shared/ReportShell";
 import { Money } from "@/components/shared/Money";
 import { PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
-import { formatCurrency } from "@/lib/core/utils";
+import { usePayrollMoney } from "@/features/payroll/hooks/usePayrollMoney";
 import { getToday } from "@/lib/format/date";
 import { useTranslation } from "react-i18next";
 import { getIntlLocale } from "@/lib/format/locale";
@@ -48,6 +49,7 @@ import {
   ARCHIVE_LIMITS,
   ARCHIVE_MONTHS,
   ARCHIVE_STATUSES,
+  PayrollCurrencyControl,
   PayrollDensityControl,
   PayrollExportBuilder,
   PayrollStatusBadge,
@@ -115,6 +117,10 @@ function buildCleanParams(filters: ArchiveFilters, cursor?: string | null, sort?
   return out;
 }
 
+/** Accumulated archive rows beyond this count render through a virtualizer
+ * (bounded DOM); print always renders the full loaded set. */
+const VIRTUALIZE_THRESHOLD = 150;
+
 const toNum = (v: unknown) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
@@ -122,6 +128,7 @@ const toNum = (v: unknown) => {
 
 const PayrollArchive = () => {
   const { t, i18n } = useTranslation("owner");
+  const money = usePayrollMoney();
   const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
   const { user } = useAuth();
   const isOwner = useMemo(
@@ -266,6 +273,42 @@ const PayrollArchive = () => {
 
   // Server-sorted: accumulated windows arrive in the requested order.
   const sortedItems = items;
+
+  // Virtualization: once accumulated windows pass the threshold the lists
+  // render a measured window instead of every row (bounded DOM). Printing
+  // always renders the full loaded set.
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("print");
+    const onChange = () => setPrinting(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const virtualized = sortedItems.length > VIRTUALIZE_THRESHOLD && !printing;
+  const desktopScrollRef = useRef<HTMLDivElement>(null);
+  const mobileScrollRef = useRef<HTMLDivElement>(null);
+  const desktopVirtualizer = useVirtualizer({
+    count: sortedItems.length,
+    getScrollElement: () => desktopScrollRef.current,
+    estimateSize: () => 57,
+    overscan: 12,
+    enabled: virtualized,
+  });
+  const mobileVirtualizer = useVirtualizer({
+    count: sortedItems.length,
+    getScrollElement: () => mobileScrollRef.current,
+    estimateSize: () => 176,
+    overscan: 6,
+    enabled: virtualized,
+  });
+  const desktopVirtualItems = desktopVirtualizer.getVirtualItems();
+  const mobileVirtualItems = mobileVirtualizer.getVirtualItems();
+  const desktopRows = virtualized
+    ? desktopVirtualItems.map((vr) => ({ item: sortedItems[vr.index], index: vr.index }))
+    : sortedItems.map((item, index) => ({ item, index }));
+  const mobileRows = virtualized
+    ? mobileVirtualItems.map((vr) => ({ item: sortedItems[vr.index], index: vr.index, start: vr.start }))
+    : sortedItems.map((item, index) => ({ item, index, start: 0 }));
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -441,7 +484,7 @@ const PayrollArchive = () => {
         <KpiCard
           icon={Wallet}
           label={t("payrollArch.statTotal")}
-          value={formatCurrency(kpis.sum)}
+          value={money.format(kpis.sum)}
           hint={t("payrollArch.statTotalHint", { count: kpis.count, total: kpis.total })}
           tone="accent"
         />
@@ -449,13 +492,13 @@ const PayrollArchive = () => {
           icon={BadgeCheck}
           label={t("payrollArch.statPaid")}
           value={t("payrollArch.paidCount", { count: kpis.paid })}
-          hint={`${t("payrollArch.paidOf", { count: kpis.count })} · ${formatCurrency(kpis.paidSum)}`}
+          hint={`${t("payrollArch.paidOf", { count: kpis.count })} · ${money.format(kpis.paidSum)}`}
           tone="success"
         />
         <KpiCard
           icon={TrendingUp}
           label={t("payrollArch.statAvg")}
-          value={formatCurrency(kpis.avg)}
+          value={money.format(kpis.avg)}
           hint={t("payrollArch.statAvgHint")}
           tone="info"
         />
@@ -519,6 +562,7 @@ const PayrollArchive = () => {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <PayrollDensityControl />
+              <PayrollCurrencyControl />
               <div className="inline-flex rounded-xl border border-line bg-sunken p-1">
                 <button
                   type="button"
@@ -751,7 +795,7 @@ const PayrollArchive = () => {
         ) : (
           <>
             {/* Desktop table */}
-            <div className="hidden overflow-auto lg:block">
+            <div ref={desktopScrollRef} className="hidden overflow-auto lg:block">
               <table className="w-full min-w-[980px] text-start">
                 <thead className="sticky top-0 z-10">
                   <tr className="border-b border-line bg-sunken/80 backdrop-blur-sm">
@@ -805,14 +849,30 @@ const PayrollArchive = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line-subtle">
-                  {sortedItems.map((item) => {
+                  {virtualized && desktopVirtualItems.length > 0 ? (
+                    <tr aria-hidden>
+                      <td colSpan={8} className="border-0 p-0" style={{ height: desktopVirtualItems[0].start }} />
+                    </tr>
+                  ) : null}
+                  {desktopRows.map(({ item, index: rowIndex }) => {
                     const status = String(item.status || "");
                     const name = String(item.employee_name_snapshot || t("payrollArch.unspecified"));
                     const rowId = String(item.id);
                     const isSelected = selectedIds.has(rowId);
                     const rowLocked = isRowLocked(item);
                     return (
-                      <tr key={rowId} className={cn("group transition-colors hover:bg-sunken/40", isSelected && "bg-warning-bg/50")}>
+                      <tr
+                        key={rowId}
+                        ref={
+                          virtualized
+                            ? (el) => {
+                                if (el) desktopVirtualizer.measureElement(el);
+                              }
+                            : undefined
+                        }
+                        data-index={virtualized ? rowIndex : undefined}
+                        className={cn("group transition-colors hover:bg-sunken/40", isSelected && "bg-warning-bg/50")}
+                      >
                         <td className="payroll-cell-tight text-center print:hidden">
                           <button
                             type="button"
@@ -851,7 +911,7 @@ const PayrollArchive = () => {
                           </div>
                         </td>
                         <td className="payroll-cell-lg text-end">
-                          <Money value={Number(item.net_salary) || 0} signed className="rounded-lg bg-sunken px-2 py-1 text-sm font-black" />
+                          <Money value={money.convert(Number(item.net_salary) || 0)} currencyCode={money.currency} signed className="rounded-lg bg-sunken px-2 py-1 text-sm font-black" />
                         </td>
                         <td className="payroll-cell-lg text-xs font-bold text-content-secondary">{methodLabel(item.payment_method)}</td>
                         <td className="payroll-cell-lg text-xs font-bold tabular-nums text-content-tertiary">
@@ -919,6 +979,19 @@ const PayrollArchive = () => {
                       </tr>
                     );
                   })}
+                  {virtualized && desktopVirtualItems.length > 0 ? (
+                    <tr aria-hidden>
+                      <td
+                        colSpan={8}
+                        className="border-0 p-0"
+                        style={{
+                          height:
+                            desktopVirtualizer.getTotalSize() -
+                            desktopVirtualItems[desktopVirtualItems.length - 1].end,
+                        }}
+                      />
+                    </tr>
+                  ) : null}
                   {sortedItems.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="px-6 py-16">
@@ -942,14 +1015,20 @@ const PayrollArchive = () => {
             </div>
 
             {/* Mobile cards */}
-            <div className="grid grid-cols-1 gap-3 p-4 lg:hidden">
-              {sortedItems.map((item) => {
+            <div
+              ref={mobileScrollRef}
+              className={virtualized ? "relative h-[75vh] overflow-auto lg:hidden" : "grid grid-cols-1 gap-3 p-4 lg:hidden"}
+            >
+              {virtualized ? (
+                <div aria-hidden className="w-full" style={{ height: mobileVirtualizer.getTotalSize() }} />
+              ) : null}
+              {mobileRows.map(({ item, index: rowIndex, start }) => {
                 const status = String(item.status || "");
                 const name = String(item.employee_name_snapshot || "—");
                 const rowId = String(item.id);
                 const isSelected = selectedIds.has(rowId);
                 const rowLocked = isRowLocked(item);
-                return (
+                const card = (
                   <PremiumCard
                     key={rowId}
                     className={cn("space-y-3 p-4", isSelected && "ring-2 ring-warning-line")}
@@ -996,7 +1075,7 @@ const PayrollArchive = () => {
                     <div className="grid grid-cols-2 gap-2">
                       <div className="rounded-xl border border-line bg-sunken p-3">
                         <div className="text-[11px] font-black text-content-tertiary">{t("payrollArch.net")}</div>
-                        <div className="mt-0.5"><Money value={Number(item.net_salary) || 0} signed className="font-black" /></div>
+                        <div className="mt-0.5"><Money value={money.convert(Number(item.net_salary) || 0)} currencyCode={money.currency} signed className="font-black" /></div>
                       </div>
                       <div className="rounded-xl border border-line bg-sunken p-3">
                         <div className="text-[11px] font-black text-content-tertiary">{t("payrollArch.method")}</div>
@@ -1042,6 +1121,20 @@ const PayrollArchive = () => {
                       ) : null}
                     </div>
                   </PremiumCard>
+                );
+                return virtualized ? (
+                  <div
+                    key={rowId}
+                    ref={(el) => {
+                      if (el) mobileVirtualizer.measureElement(el);
+                    }}
+                    data-index={rowIndex}
+                    style={{ position: "absolute", top: start, insetInlineStart: 16, insetInlineEnd: 16 }}
+                  >
+                    {card}
+                  </div>
+                ) : (
+                  card
                 );
               })}
               {sortedItems.length === 0 ? (
@@ -1111,19 +1204,19 @@ const PayrollArchive = () => {
           {detailItem ? (
             <div className="space-y-4 p-5 sm:p-6">
               <div className="grid grid-cols-2 gap-3">
-                <DetailStat label={t("payrollArch.baseSalary")} value={formatCurrency(detailItem.base_salary)} tone="neutral" />
-                <DetailStat label={t("payrollArch.commission")} value={formatCurrency(detailItem.commission_amount)} tone="info" />
-                <DetailStat label={t("payrollArch.bonuses")} value={`+${formatCurrency(detailItem.bonus_amount)}`} tone="success" />
+                <DetailStat label={t("payrollArch.baseSalary")} value={money.format(detailItem.base_salary)} tone="neutral" />
+                <DetailStat label={t("payrollArch.commission")} value={money.format(detailItem.commission_amount)} tone="info" />
+                <DetailStat label={t("payrollArch.bonuses")} value={`+${money.format(detailItem.bonus_amount)}`} tone="success" />
                 <DetailStat
                   label={t("payrollArch.deductions")}
-                  value={`-${formatCurrency(toNum(detailItem.deduction_amount) + toNum(detailItem.advance_amount))}`}
+                  value={`-${money.format(toNum(detailItem.deduction_amount) + toNum(detailItem.advance_amount))}`}
                   tone="danger"
                 />
               </div>
 
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-content p-4 text-canvas shadow-inner-top">
                 <span className="text-[11px] font-black uppercase tracking-[0.16em] text-canvas/60">{t("payrollArch.net")}</span>
-                <span className="payroll-money text-xl font-black tabular-nums" dir="ltr">{formatCurrency(detailItem.net_salary)}</span>
+                <span className="payroll-money text-xl font-black tabular-nums" dir="ltr">{money.format(detailItem.net_salary)}</span>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

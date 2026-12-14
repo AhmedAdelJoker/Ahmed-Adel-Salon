@@ -52,6 +52,8 @@ release/
 frontend/release/
 *.private.pem
 *.key
+# Payroll PKI signing keys (private key must never be committed)
+backend/keys/
 
 # Local review artifacts (screenshots/notes from AI review passes)
 .review/

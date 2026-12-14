@@ -28,9 +28,7 @@ vi.mock("@/services/exportService", () => ({
 
 import payrollService from "@/services/payrollService";
 import exportService from "@/services/exportService";
-import { PayrollAnomalies } from "@/features/payroll/components/PayrollAnomalies";
-import { PayrollExportBuilder } from "@/features/payroll/components/PayrollExportBuilder";
-import { PayrollPeriodLockControl } from "@/features/payroll/components/PayrollPeriodLockControl";
+import { PayrollAnomalies, PayrollExportBuilder, PayrollPeriodLockControl } from "@/features/payroll";
 
 const period = { month: 11, year: 2026 };
 
@@ -50,7 +48,7 @@ describe("PayrollPeriodLockControl", () => {
     vi.mocked(payrollService.lockPeriod).mockResolvedValue({ locked: true } as never);
     render(withQueryClient(<PayrollPeriodLockControl period={period} />));
 
-    const lockButton = await screen.findByRole("button", { name: /قفل الفترة/ }, {}, { timeout: 15000 });
+    const lockButton = await screen.findByRole("button", { name: /قفل الفترة/ }, { timeout: 15000 });
     await waitFor(() => expect(lockButton).not.toBeDisabled());
     fireEvent.click(lockButton);
     expect(await screen.findByText("قفل فترة الرواتب؟", {}, { timeout: 15000 })).toBeTruthy();

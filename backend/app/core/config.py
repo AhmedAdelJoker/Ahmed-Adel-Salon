@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # falls back to HMAC-SHA256 with SECRET_KEY (internal verification only).
     PAYROLL_SIGNING_PRIVATE_KEY: str = ""
     PAYROLL_SIGNING_PUBLIC_KEY: str = ""
+    # File-based PEMs (preferred on disk deployments; gitignored). Relative
+    # paths resolve against the backend root.
+    PAYROLL_SIGNING_PRIVATE_KEY_FILE: str = ""
+    PAYROLL_SIGNING_PUBLIC_KEY_FILE: str = ""
 
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60  # Short-lived access tokens (1 hour)
     REFRESH_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days for refresh

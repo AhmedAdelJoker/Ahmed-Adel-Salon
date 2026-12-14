@@ -13,10 +13,11 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { cn, formatCurrency } from "@/lib/core/utils";
+import { cn } from "@/lib/core/utils";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatSignedPct, toNumber } from "@/features/payroll/hooks/usePayroll";
+import { usePayrollMoney } from "@/features/payroll/hooks/usePayrollMoney";
 import type { PayrollInsights, PayrollSummary, Period } from "@/types/payroll";
 
 interface PayrollHeroProps {
@@ -69,6 +70,7 @@ export function PayrollHero({
   loading = false,
 }: PayrollHeroProps) {
   const { t } = useTranslation("owner");
+  const money = usePayrollMoney();
 
   const total = toNumber(summary?.total_net_salary);
   const paid = toNumber(summary?.paid_total);
@@ -106,7 +108,7 @@ export function PayrollHero({
             ) : (
               <>
                 <p className="payroll-money mt-4 font-display text-[clamp(2.25rem,1.5rem+3.5vw,3.5rem)] font-black leading-[1.08] tracking-tight tabular-nums" dir="ltr">
-                  {formatCurrency(total)}
+                  {money.format(total)}
                 </p>
                 {filtersActive ? (
                   <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sunken/60 px-2.5 py-1 text-[10px] font-bold text-content-secondary">
@@ -156,13 +158,13 @@ export function PayrollHero({
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
               <span className="tabular-nums text-content-secondary">
                 {t("payroll.heroPaidOf", {
-                  paid: formatCurrency(paid),
-                  total: formatCurrency(total),
+                  paid: money.format(paid),
+                  total: money.format(total),
                 })}
               </span>
               <span className={cn("tabular-nums", remaining > 0 ? "text-warning" : "text-success")}>
                 {remaining > 0
-                  ? t("payroll.heroRemaining", { amount: formatCurrency(remaining) })
+                  ? t("payroll.heroRemaining", { amount: money.format(remaining) })
                   : t("payroll.completed")}
               </span>
             </div>
@@ -308,11 +310,11 @@ export function PayrollHero({
       </div>
 
       <div className="relative grid grid-cols-2 gap-2 border-t border-line bg-sunken/40 p-3 sm:grid-cols-5 sm:gap-3 sm:p-4">
-        <HeroCell label={t("payroll.baseLabel")} value={formatCurrency(summary?.total_base_salary)} icon={<Wallet size={15} />} tone="primary" />
-        <HeroCell label={t("payroll.pieCommissions")} value={formatCurrency(summary?.total_commissions)} icon={<TrendingUp size={15} />} tone="info" />
-        <HeroCell label={t("payroll.pieBonuses")} value={formatCurrency(summary?.total_bonuses)} icon={<CheckCircle2 size={15} />} tone="success" />
-        <HeroCell label={t("payroll.deductionsAdvancesLabel")} value={formatCurrency(deductions)} icon={<TrendingDown size={15} />} tone="danger" />
-        <HeroCell label={t("payroll.dischargeSectionTitle")} value={formatCurrency(dischargeTotal)} icon={<Landmark size={15} />} tone="warning" />
+        <HeroCell label={t("payroll.baseLabel")} value={money.format(summary?.total_base_salary)} icon={<Wallet size={15} />} tone="primary" />
+        <HeroCell label={t("payroll.pieCommissions")} value={money.format(summary?.total_commissions)} icon={<TrendingUp size={15} />} tone="info" />
+        <HeroCell label={t("payroll.pieBonuses")} value={money.format(summary?.total_bonuses)} icon={<CheckCircle2 size={15} />} tone="success" />
+        <HeroCell label={t("payroll.deductionsAdvancesLabel")} value={money.format(deductions)} icon={<TrendingDown size={15} />} tone="danger" />
+        <HeroCell label={t("payroll.dischargeSectionTitle")} value={money.format(dischargeTotal)} icon={<Landmark size={15} />} tone="warning" />
       </div>
     </section>
   );

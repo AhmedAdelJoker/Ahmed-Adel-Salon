@@ -29,8 +29,9 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { cn, formatCurrency, formatDate } from "@/lib/core/utils";
+import { cn, formatDate } from "@/lib/core/utils";
 import { toNumber } from "@/features/payroll/hooks/usePayroll";
+import { usePayrollMoney } from "@/features/payroll/hooks/usePayrollMoney";
 import { PayrollStatusBadge } from "@/features/payroll/components/PayrollStatusBadge";
 import { statusLabelKey } from "@/features/payroll/payrollStatus";
 import { PAYROLL_CARD_SURFACE } from "@/features/payroll/payrollSurface";
@@ -113,6 +114,7 @@ export default function PayrollTable({
   selectedTotal,
 }: PayrollTableProps) {
   const { t } = useTranslation("owner");
+  const money = usePayrollMoney();
 
   const employeeById = useMemo(() => {
     const map = new Map<string, EmployeeRecord>();
@@ -248,7 +250,7 @@ export default function PayrollTable({
             <div className="flex flex-wrap items-center gap-2">
               {selectedIds.size > 0 ? (
                 <span className="rounded-full border border-warning-line bg-raised px-2.5 py-1 text-[10px] font-black tabular-nums text-warning-content" dir="ltr">
-                  {formatCurrency(selectedTotal)}
+                  {money.format(selectedTotal)}
                 </span>
               ) : null}
               <Select value={payData.payment_method} onValueChange={(value) => setPayData({ ...payData, payment_method: value })}>
@@ -414,26 +416,26 @@ export default function PayrollTable({
                         />
                       </td>
                       <td className="payroll-cell text-end text-sm font-bold tabular-nums text-content" dir="ltr">
-                        {formatCurrency(row.base_salary)}
+                        {money.format(row.base_salary)}
                       </td>
                       <td className="payroll-cell text-end text-sm font-black tabular-nums text-info-content" dir="ltr">
-                        {formatCurrency(row.commission_amount)}
+                        {money.format(row.commission_amount)}
                       </td>
                       <td className="payroll-cell text-end text-sm font-black tabular-nums text-success-content" dir="ltr">
-                        +{formatCurrency(row.bonus_amount)}
+                        +{money.format(row.bonus_amount)}
                       </td>
                       <td className="payroll-cell text-end">
                         <div className="text-sm font-black tabular-nums text-danger-content" dir="ltr">
-                          -{formatCurrency(deductions)}
+                          -{money.format(deductions)}
                         </div>
                         <div className="text-[9px] font-bold tabular-nums text-content-tertiary" dir="ltr">
-                          {t("payroll.deductionShort")} {formatCurrency(row.deduction_amount)} ·{" "}
-                          {t("payroll.advanceShort")} {formatCurrency(row.advance_amount)}
+                          {t("payroll.deductionShort")} {money.format(row.deduction_amount)} ·{" "}
+                          {t("payroll.advanceShort")} {money.format(row.advance_amount)}
                         </div>
                       </td>
                       <td className="payroll-cell text-end">
                         <span className="payroll-money inline-block rounded-full bg-content px-3 py-1 text-sm font-black tabular-nums text-canvas" dir="ltr">
-                          {formatCurrency(row.net_salary)}
+                          {money.format(row.net_salary)}
                         </span>
                       </td>
                       <td className="payroll-cell text-center">
@@ -572,19 +574,19 @@ export default function PayrollTable({
                       <PayrollStatusBadge status={String(row.status || "")} />
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
-                      <Cell label={t("payroll.baseLabel")} value={formatCurrency(row.base_salary)} />
-                      <Cell label={t("payroll.commissionHeader")} value={formatCurrency(row.commission_amount)} tone="info" />
-                      <Cell label={t("payroll.extrasHeader")} value={`+${formatCurrency(row.bonus_amount)}`} tone="success" />
+                      <Cell label={t("payroll.baseLabel")} value={money.format(row.base_salary)} />
+                      <Cell label={t("payroll.commissionHeader")} value={money.format(row.commission_amount)} tone="info" />
+                      <Cell label={t("payroll.extrasHeader")} value={`+${money.format(row.bonus_amount)}`} tone="success" />
                       <Cell
                         label={t("payroll.deductionsHeader")}
-                        value={`-${formatCurrency(toNumber(row.deduction_amount) + toNumber(row.advance_amount))}`}
+                        value={`-${money.format(toNumber(row.deduction_amount) + toNumber(row.advance_amount))}`}
                         tone="danger"
                       />
                     </div>
                     <div className="flex items-center justify-between rounded-2xl bg-content p-3 text-canvas">
                       <span className="text-[10px] font-black text-canvas/60">{t("payroll.netLabel")}</span>
                       <span className="font-black tabular-nums" dir="ltr">
-                        {formatCurrency(row.net_salary)}
+                        {money.format(row.net_salary)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-[10px] font-bold text-content-tertiary">

@@ -408,11 +408,30 @@ def payslip_canonical_payload(record) -> str:
     )
 
 
-def _load_signing_private_key():
-    """The configured PKI signing key, or None (→ HMAC fallback)."""
+def _signing_pem(setting_name: str, file_setting_name: str) -> str:
+    """Inline PEM setting, else the configured PEM file (backend-relative)."""
+    from pathlib import Path
+
     from app.core.config import settings
 
-    pem = str(getattr(settings, "PAYROLL_SIGNING_PRIVATE_KEY", "") or "").strip()
+    pem = str(getattr(settings, setting_name, "") or "").strip()
+    if pem:
+        return pem
+    file_value = str(getattr(settings, file_setting_name, "") or "").strip()
+    if not file_value:
+        return ""
+    path = Path(file_value).expanduser()
+    if not path.is_absolute():
+        path = Path(__file__).resolve().parents[2] / path
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def _load_signing_private_key():
+    """The configured PKI signing key, or None (→ HMAC fallback)."""
+    pem = _signing_pem("PAYROLL_SIGNING_PRIVATE_KEY", "PAYROLL_SIGNING_PRIVATE_KEY_FILE")
     if not pem:
         return None
     from cryptography.hazmat.primitives.serialization import load_pem_private_key
@@ -421,11 +440,9 @@ def _load_signing_private_key():
 
 
 def _load_verifying_public_key():
-    """Public key for verification: explicit setting, else derived from the
-    configured private key. None when neither is available."""
-    from app.core.config import settings
-
-    pem = str(getattr(settings, "PAYROLL_SIGNING_PUBLIC_KEY", "") or "").strip()
+    """Public key for verification: explicit setting/file, else derived from
+    the configured private key. None when neither is available."""
+    pem = _signing_pem("PAYROLL_SIGNING_PUBLIC_KEY", "PAYROLL_SIGNING_PUBLIC_KEY_FILE")
     if pem:
         from cryptography.hazmat.primitives.serialization import load_pem_public_key
 

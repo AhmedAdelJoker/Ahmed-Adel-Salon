@@ -12,6 +12,7 @@ export function Money({
   signed = false,
   className,
   raw,
+  currencyCode,
 }: {
   value: number;
   /** Prefix a minus sign for negative values (expenses/refunds). */
@@ -19,8 +20,10 @@ export function Money({
   className?: string;
   /** Override the formatted text (e.g. a pre-formatted string). */
   raw?: ReactNode;
+  /** Explicit currency label (e.g. a converted display currency). */
+  currencyCode?: string;
 }) {
-  const text = raw ?? `${signed && value < 0 ? "−" : ""}${formatCurrency(Math.abs(value))}`;
+  const text = raw ?? `${signed && value < 0 ? "−" : ""}${formatCurrency(Math.abs(value), currencyCode)}`;
   return (
     <span
       data-numeric

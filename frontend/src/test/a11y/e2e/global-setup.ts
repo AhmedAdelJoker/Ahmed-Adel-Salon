@@ -31,11 +31,14 @@ async function tryLoginOnce(
   const context = await browser.newContext();
   try {
     const page = await context.newPage();
+    // Generous waits: on a loaded dev machine the preview + backend can
+    // take far longer than Playwright's defaults to mount the login form.
+    page.setDefaultTimeout(90000);
     await page.goto(`${baseURL}/login`);
     await page.getByRole('textbox', { name: /اسم المستخدم|username/i }).fill(username);
     await page.getByLabel(/كلمة المرور|password/i).first().fill(password);
     await page.getByRole('button', { name: /دخول|log in|sign in/i }).first().click();
-    await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30000 });
+    await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 90000 });
     await page.waitForLoadState('networkidle', { timeout: 30000 }).catch(() => undefined);
     mkdirSync(dirname(statePath), { recursive: true });
     await context.storageState({ path: statePath });

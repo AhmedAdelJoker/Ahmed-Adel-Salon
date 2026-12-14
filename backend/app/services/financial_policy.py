@@ -59,6 +59,11 @@ DEFAULT_FINANCIAL_RULES: dict[str, Any] = {
     # the Egyptian engine is the default; generic/saudi_gosi stay available
     # for explicit owner selection.
     "payrollTaxPlugin": "egypt",
+    # Functional (base) currency: every stored amount is EGP. Display
+    # conversion on the payroll screens uses these EGP-per-unit rates,
+    # owner-editable; presentation only, never accounting.
+    "baseCurrency": "EGP",
+    "exchangeRates": {"USD": 50.5, "EUR": 54.8, "SAR": 13.45, "KWD": 164.2, "AED": 13.75},
     "socialInsuranceEmployeeRate": 11,
     "socialInsuranceMonthlyCap": 16700,
     "socialInsuranceMonthlyMin": 2700,
@@ -260,6 +265,26 @@ def sanitize_financial_rules(data: dict | None) -> dict[str, Any]:
         merged.get("payrollEffectiveFrom")
     )
 
+
+    # Base currency + display exchange rates (EGP per unit). Rates must be
+    # positive numbers; anything else is dropped, never guessed at 1:1.
+    base_currency = str(merged.get("baseCurrency") or "EGP").strip().upper()
+    merged["baseCurrency"] = base_currency if len(base_currency) == 3 and base_currency.isalpha() else "EGP"
+    cleaned_rates: dict[str, float] = {}
+    raw_rates = merged.get("exchangeRates")
+    if isinstance(raw_rates, dict):
+        for code, value in raw_rates.items():
+            code = str(code).strip().upper()
+            try:
+                rate = float(value)
+            except (TypeError, ValueError):
+                continue
+            if len(code) == 3 and code.isalpha() and code != merged["baseCurrency"] and 0 < rate <= 100000:
+                cleaned_rates[code] = rate
+    merged["exchangeRates"] = {
+        code: cleaned_rates.get(code, float(default_rate))
+        for code, default_rate in DEFAULT_FINANCIAL_RULES["exchangeRates"].items()
+    } | {code: rate for code, rate in cleaned_rates.items() if code not in DEFAULT_FINANCIAL_RULES["exchangeRates"]}
 
     default_method = str(
         merged.get("defaultPaymentMethod", "cash") or "cash"

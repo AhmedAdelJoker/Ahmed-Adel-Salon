@@ -20,6 +20,7 @@ import {
 import {
   DischargePanel,
   PAGE_SIZES,
+  PayrollCurrencyControl,
   PayrollDensityControl,
   PayrollHero,
   PayrollPeriodLockControl,
@@ -32,6 +33,7 @@ import {
   toNumber,
   usePayroll,
   usePayrollDischarge,
+  usePayrollMoney,
 } from "@/features/payroll";
 import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import { ReportShell } from "@/components/shared/ReportShell";
@@ -41,7 +43,7 @@ import { PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import exportService from "@/services/exportService";
-import { cn, formatCurrency, formatDate } from "@/lib/core/utils";
+import { cn, formatDate } from "@/lib/core/utils";
 import { daySpan, salonDayKey } from "@/lib/format/salonTime";
 import { getToday } from "@/lib/format/date";
 import type { AdvanceRecord } from "@/types/payroll";
@@ -51,6 +53,7 @@ import "@/features/payroll/styles/payroll.css";
 export default function Payroll() {
   const { t, i18n } = useTranslation("owner");
   const lang: "ar" | "en" = (i18n.resolvedLanguage || i18n.language || "ar").startsWith("en") ? "en" : "ar";
+  const money = usePayrollMoney();
 
   const {
     navigate,
@@ -357,6 +360,7 @@ export default function Payroll() {
               {t("payroll.archive")}
             </Button>
             <PayrollDensityControl />
+            <PayrollCurrencyControl />
             <PayrollPeriodLockControl period={period} />
           </div>
 
@@ -428,7 +432,7 @@ export default function Payroll() {
         title={t("payroll.deleteAdvanceTitle")}
         description={t("payroll.deleteAdvanceDesc", {
           name: String(advanceToDelete?.employee_name || t("payroll.employeeShort")),
-          amount: formatCurrency(advanceToDelete?.amount),
+          amount: money.format(advanceToDelete?.amount),
         })}
         onConfirm={handleDeleteAdvance}
         confirmText={deletingAdvance ? t("payroll.deletingLabel") : t("payroll.tblDelete")}
@@ -707,7 +711,7 @@ export default function Payroll() {
               {advances.length > 0 ? (
                 <span className="inline-flex items-center gap-1.5 rounded-xl border border-warning-line bg-warning-bg px-3 py-1.5 text-[11px] font-black tabular-nums text-warning-content">
                   {t("payroll.pendingAdvancesTotal")}
-                  <span dir="ltr">{formatCurrency(pendingAdvancesTotal)}</span>
+                  <span dir="ltr">{money.format(pendingAdvancesTotal)}</span>
                 </span>
               ) : null}
               {agingSummary ? (
@@ -791,7 +795,7 @@ export default function Payroll() {
                         </td>
                         <td className="payroll-cell text-end sm:px-5">
                           <span className="inline-flex rounded-lg bg-danger-bg px-2 py-1 text-sm font-black tabular-nums text-danger-content" dir="ltr">
-                            {formatCurrency(advance.amount)}
+                            {money.format(advance.amount)}
                           </span>
                         </td>
                         <td className="payroll-cell text-xs font-bold tabular-nums text-content-secondary sm:px-5">
