@@ -1064,6 +1064,21 @@ def bulk_delete_payroll_archive(
     return {"cancelled_count": len(ids) - len(already_cancelled), "ids": ids}
 
 
+@router.get("/exchange-rates")
+def get_payroll_exchange_rates(
+    current_user: User = Depends(require_any_staff),
+):
+    """Live display rates (EGP per unit) for payroll currency presentation.
+
+    Reference data only — never used for accounting. Owner-maintained rates
+    in the financial rules take precedence on the frontend; this endpoint
+    keeps every other role (and any rate the owner never touched) current.
+    """
+    from app.services.exchange_rates import get_display_exchange_rates
+
+    return get_display_exchange_rates()
+
+
 @router.get("/tax-plugins")
 def list_payroll_tax_plugins(
     db: Session = Depends(get_db),

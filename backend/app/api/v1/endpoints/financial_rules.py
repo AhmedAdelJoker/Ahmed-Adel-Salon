@@ -110,6 +110,10 @@ class FinancialRulesPayload(BaseModel):
     enabled_payment_methods: EnabledPaymentMethodsPayload = EnabledPaymentMethodsPayload()
     payroll_tax_enabled: bool = False
     payroll_tax_plugin: str = Field(default="egypt", max_length=32)
+    base_currency: str = Field(default="EGP", max_length=3)
+    exchange_rates: dict[str, float] = Field(
+        default_factory=lambda: {"USD": 50.5, "EUR": 54.8, "SAR": 13.45, "KWD": 164.2, "AED": 13.75}
+    )
     payroll_effective_from: str | None = Field(
         default=None, max_length=10, pattern=r"^\d{4}-\d{2}(-\d{2})?$"
     )

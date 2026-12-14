@@ -92,18 +92,29 @@ export function usePayrollMoney() {
     staleTime: 5 * 60_000,
     retry: false,
     queryFn: async (): Promise<Record<string, number>> => {
-      try {
-        const res = await api.get("/financial-rules");
-        const raw = (res.data?.exchangeRates ?? res.data?.exchange_rates ?? {}) as Record<string, unknown>;
-        const rates = { ...DEFAULT_PAYROLL_EXCHANGE_RATES };
-        for (const [code, value] of Object.entries(raw)) {
+      const rates = { ...DEFAULT_PAYROLL_EXCHANGE_RATES };
+      const merge = (raw: unknown) => {
+        if (!raw || typeof raw !== "object") return;
+        for (const [code, value] of Object.entries(raw as Record<string, unknown>)) {
           const rate = Number(value);
           if (Number.isFinite(rate) && rate > 0) rates[String(code).toUpperCase()] = rate;
         }
-        return rates;
+      };
+      // Live reference rates first (any staff): keeps untouched currencies current.
+      try {
+        const live = await api.get("/payroll/exchange-rates");
+        merge(live.data?.rates);
       } catch {
-        return DEFAULT_PAYROLL_EXCHANGE_RATES;
+        // Offline/backend hiccup: static defaults remain.
       }
+      // Owner-maintained policy rates win over the live reference.
+      try {
+        const res = await api.get("/financial-rules");
+        merge(res.data?.exchangeRates ?? res.data?.exchange_rates);
+      } catch {
+        // Roles without financial-rules access (e.g. accountant) keep live rates.
+      }
+      return rates;
     },
   });
 
