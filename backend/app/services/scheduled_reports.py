@@ -8,7 +8,10 @@ The numbers come from the same scopes the reports page reads
 revenue, and only approved expenses count as money out. A scheduled summary
 that used its own vocabulary reported a period the screen did not.
 """
+import csv
+import json
 from datetime import datetime, timedelta
+from io import StringIO
 from pathlib import Path
 from typing import Any, Optional
 
@@ -166,26 +169,8 @@ def _notify_owners(db: Session, title: str, message: str) -> int:
     return len(owners)
 
 
-def run_schedule(db: Session, schedule: ReportSchedule) -> dict[str, Any]:
-    """Execute one schedule: compute summary + deliver. Returns a result dict."""
-    now = utc_now_naive()
-    start, end, period_label = period_for_frequency(schedule.frequency, now)
-    summary = compute_period_summary(db, start, end)
-    message = build_summary_message(schedule.name, schedule.frequency, period_label, summary)
-    title = f"التقرير المالي {FREQUENCY_LABELS.get(schedule.frequency, '')}".strip()
-
-    # Generate the PDF attachment (notification/WhatsApp still go out as text if this fails)
-    pdf_path: Optional[str] = None
-    pdf_url: Optional[str] = None
-    pdf_filename = f"financial_report_{schedule.frequency}_{now.strftime('%Y%m%d')}.pdf"
-    try:
-        pdf_path, pdf_url = generate_summary_pdf(
-            schedule.name, schedule.frequency, period_label, summary, now
-        )
-        schedule.last_pdf_url = pdf_url
-    except Exception:
-        pdf_path, pdf_url = None, None
-
+def _deliver_schedule(db, schedule, title, message, pdf_path, pdf_url, pdf_filename):
+    """Notification + WhatsApp delivery shared by every schedule type."""
     channels: list[str] = []
     errors: list[str] = []
     if schedule.channel in ("notification", "both"):
@@ -228,6 +213,119 @@ def run_schedule(db: Session, schedule: ReportSchedule) -> dict[str, Any]:
                 channels.append("whatsapp:text")
         except Exception as exc:
             errors.append(f"whatsapp: {exc}")
+    return channels, errors
+
+
+def _int_or_none(value):
+    try:
+        return int(value) if value is not None and str(value).strip() != "" else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _run_payroll_archive_schedule(db: Session, schedule: ReportSchedule, now: datetime) -> dict[str, Any]:
+    """Runs a saved payroll-archive export recipe (columns/format/filters)."""
+    from app.api.v1.endpoints.exports import (
+        PAYROLL_EXPORT_COLUMNS,
+        _excel_buffer,
+        _parse_export_ids,
+        _payroll_rows,
+        _query_payroll,
+        _resolve_payroll_export_columns,
+        _spreadsheet_safe,
+    )
+
+    try:
+        params = json.loads(schedule.export_params or "{}")
+    except (TypeError, ValueError):
+        params = {}
+    if not isinstance(params, dict):
+        params = {}
+
+    column_keys = _resolve_payroll_export_columns(params.get("columns"))
+    raw_ids = params.get("ids")
+    ids_param = raw_ids if isinstance(raw_ids, str) else (",".join(str(i) for i in raw_ids) if raw_ids else None)
+    records = _query_payroll(
+        db,
+        month=_int_or_none(params.get("month")),
+        year=_int_or_none(params.get("year")),
+        status=params.get("status") or None,
+        employee_id=_int_or_none(params.get("employee_id")),
+        start_year=_int_or_none(params.get("start_year")),
+        end_year=_int_or_none(params.get("end_year")),
+        q=params.get("q") or None,
+        ids=_parse_export_ids(ids_param),
+        sort=params.get("sort") or None,
+    )
+    rows = _payroll_rows(records, column_keys)
+    labels = [PAYROLL_EXPORT_COLUMNS[key][0] for key in column_keys]
+
+    export_format = "csv" if str(params.get("format") or "excel").lower() == "csv" else "excel"
+    out_dir = get_upload_path("scheduled_reports")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    extension = "csv" if export_format == "csv" else "xlsx"
+    filename = f"payroll_archive_{schedule.frequency}_{now.strftime('%Y%m%d_%H%M%S')}.{extension}"
+    file_path = out_dir / filename
+    if export_format == "csv":
+        output = StringIO(newline="")
+        output.write("\ufeff")
+        writer = csv.writer(output)
+        writer.writerow(labels)
+        writer.writerows([_spreadsheet_safe(value) for value in row] for row in rows)
+        content = output.getvalue().encode("utf-8")
+    else:
+        content = _excel_buffer(sheet_name="PayrollArchive", columns=labels, rows=rows).getvalue()
+    with open(file_path, "wb") as fh:
+        fh.write(content)
+    pdf_url = f"/uploads/scheduled_reports/{filename}"
+
+    message = f"📄 {schedule.name} — تصدير أرشيف الرواتب ({len(records)} سجل)"
+    channels, errors = _deliver_schedule(
+        db, schedule, "تصدير أرشيف الرواتب", message, str(file_path), pdf_url, filename
+    )
+
+    schedule.last_run_at = now
+    schedule.next_run_at = compute_next_run(schedule.frequency, now)
+    schedule.last_status = "ok" if not errors or channels else "error"
+    schedule.last_summary = message if schedule.last_status == "ok" else "; ".join(errors)
+    schedule.last_pdf_url = pdf_url
+    db.add(schedule)
+    db.commit()
+    db.refresh(schedule)
+    return {
+        "schedule_id": schedule.id,
+        "status": schedule.last_status,
+        "channels": channels,
+        "errors": errors,
+        "summary": {"records": len(records)},
+        "message": message,
+        "pdf_url": pdf_url,
+    }
+
+
+def run_schedule(db: Session, schedule: ReportSchedule) -> dict[str, Any]:
+    """Execute one schedule: compute summary + deliver. Returns a result dict."""
+    if getattr(schedule, "report_type", "financial_summary") == "payroll_archive":
+        return _run_payroll_archive_schedule(db, schedule, utc_now_naive())
+    now = utc_now_naive()
+    start, end, period_label = period_for_frequency(schedule.frequency, now)
+    summary = compute_period_summary(db, start, end)
+    message = build_summary_message(schedule.name, schedule.frequency, period_label, summary)
+    title = f"التقرير المالي {FREQUENCY_LABELS.get(schedule.frequency, '')}".strip()
+
+    # Generate the PDF attachment (notification/WhatsApp still go out as text if this fails)
+    pdf_path: Optional[str] = None
+    pdf_url: Optional[str] = None
+    pdf_filename = f"financial_report_{schedule.frequency}_{now.strftime('%Y%m%d')}.pdf"
+    try:
+        pdf_path, pdf_url = generate_summary_pdf(
+            schedule.name, schedule.frequency, period_label, summary, now
+        )
+        schedule.last_pdf_url = pdf_url
+    except Exception:
+        pdf_path, pdf_url = None, None
+
+    channels, errors = _deliver_schedule(db, schedule, title, message, pdf_path, pdf_url, pdf_filename)
 
     schedule.last_run_at = now
     schedule.next_run_at = compute_next_run(schedule.frequency, now)

@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
-import api from "@/services/api";
+import { restoreEmployee } from "@/features/hr/api/employees";
 import {
   useEmployeeStats,
   useEmployeesArchive,
@@ -26,11 +26,7 @@ import {
   normalizeEmployeeRecord,
   tenureBetween,
 } from "@/features/hr/utils/helpers";
-import {
-  ARCHIVE_REASON_VALUES,
-  HrStatStrip,
-  type HrStatCell,
-} from "@/features/hr";
+import { ARCHIVE_REASON_VALUES } from "@/features/hr";
 import { getIntlLocale } from "@/lib/format/locale";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -122,7 +118,7 @@ export default function EmployeeArchive() {
     if (!confirmTarget) return;
     try {
       setIsActionLoading(true);
-      await api.post(`/employees/${confirmTarget.id}/restore`);
+      await restoreEmployee(confirmTarget.id);
       toast.success(t("empArch.restoreSuccess"));
       setConfirmTarget(null);
       invalidateEmployees();
@@ -149,33 +145,6 @@ export default function EmployeeArchive() {
       ? t("empArch.tenureYears", { years: tenure.years, months: tenure.months })
       : t("empArch.tenureMonths", { months: tenure.months });
   };
-
-  const cells: HrStatCell[] = [
-    {
-      key: "archived",
-      label: t("empArch.statArchived"),
-      value: statsLoading ? "—" : archivedTotal,
-      hint: t("empArch.statArchivedHint"),
-      icon: Archive,
-    },
-    {
-      key: "results",
-      label: t("empArch.statResults"),
-      value: isLoading ? "—" : resultTotal,
-      hint: t("empArch.statResultsHint"),
-      icon: Search,
-    },
-    {
-      key: "undated",
-      label: t("empArch.statUndated"),
-      value: isLoading ? "—" : undatedInResults,
-      // The hint is explicit that this counts this page, not the whole archive:
-      // the API has no aggregate for a column that predates the column itself.
-      hint: t("empArch.statUndatedHint"),
-      icon: CalendarClock,
-      tone: undatedInResults > 0 ? "warning" : "default",
-    },
-  ];
 
   return (
     <div className="erp-page space-y-5 pb-16">
@@ -209,7 +178,37 @@ export default function EmployeeArchive() {
         }
       />
 
-      <HrStatStrip cells={cells} />
+      {/* Slim summary, not stat cards: the archive is a list page. The
+          undated count is this page only (the API has no aggregate for a
+          column that predates the column itself), so it appears only when
+          there is something to warn about. */}
+      <div
+        className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-xl border border-line bg-raised px-4 py-3 text-xs font-medium text-content-secondary"
+        aria-live="polite"
+      >
+        <span>
+          {t("empArch.statArchived")}:{" "}
+          <strong className="font-bold tabular-nums text-content">
+            {statsLoading ? "—" : archivedTotal}
+          </strong>
+        </span>
+        <span>
+          {t("empArch.statResults")}:{" "}
+          <strong className="font-bold tabular-nums text-content">
+            {isLoading ? "—" : resultTotal}
+          </strong>
+        </span>
+        {undatedInResults > 0 && (
+          <span
+            className="inline-flex items-center gap-1.5 font-semibold text-warning"
+            title={t("empArch.statUndatedHint")}
+          >
+            <CalendarClock size={14} aria-hidden="true" />
+            {t("empArch.statUndated")}:{" "}
+            <strong className="tabular-nums">{undatedInResults}</strong>
+          </span>
+        )}
+      </div>
 
       <div className="flex flex-col gap-3 rounded-xl border border-line bg-raised p-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
@@ -231,7 +230,7 @@ export default function EmployeeArchive() {
                 type="button"
                 onClick={() => setSearchTerm("")}
                 aria-label={t("empArch.clearSearch")}
-                className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-content-tertiary hover:bg-sunken hover:text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="absolute end-0.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-content-tertiary hover:bg-sunken hover:text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 <X size={14} />
               </button>
@@ -280,7 +279,7 @@ export default function EmployeeArchive() {
 
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className="font-mono text-[11px] tabular-nums text-content-tertiary"
+            className="font-mono text-xs tabular-nums text-content-tertiary"
             aria-live="polite"
           >
             {searchPending
@@ -298,7 +297,7 @@ export default function EmployeeArchive() {
             disabled={isFetching}
             title={t("hr.refresh")}
             aria-label={t("hr.refresh")}
-            className="h-9 w-9 rounded-lg border-line bg-raised text-content-secondary hover:text-content"
+            className="h-10 w-10 rounded-lg border-line bg-raised text-content-secondary hover:text-content"
           >
             <RefreshCw
               size={15}
@@ -320,7 +319,7 @@ export default function EmployeeArchive() {
         </div>
       ) : rows.length === 0 ? (
         <EmptyState
-          variant="page"
+          variant="section"
           icon={Archive}
           title={
             filtersActive
@@ -350,7 +349,7 @@ export default function EmployeeArchive() {
             <div className="hidden overflow-x-auto custom-scrollbar lg:block">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 z-10">
-                  <tr className="border-b border-line bg-sunken text-[10px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+                  <tr className="border-b border-line bg-sunken text-xs font-semibold uppercase tracking-[0.12em] text-content-tertiary">
                     <th scope="col" className="px-4 py-2.5 text-start">
                       {t("empArch.colDeparted")}
                     </th>
@@ -392,7 +391,7 @@ export default function EmployeeArchive() {
                           ) : (
                             <span
                               title={t("empArch.undatedTooltip")}
-                              className="inline-flex items-center gap-1 rounded-md border border-warning-line bg-warning-bg px-1.5 py-0.5 text-[10px] font-semibold text-warning-content"
+                              className="inline-flex items-center gap-1 rounded-md border border-warning-line bg-warning-bg px-1.5 py-0.5 text-xs font-semibold text-warning-content"
                             >
                               <HelpCircle size={11} aria-hidden="true" />
                               {t("empArch.undated")}
@@ -415,7 +414,7 @@ export default function EmployeeArchive() {
                               <div className="truncate text-sm font-semibold text-content">
                                 {emp.fullName}
                               </div>
-                              <div className="text-[10px] font-medium text-content-tertiary">
+                              <div className="text-xs font-medium text-content-tertiary">
                                 {jobTitleLabel(emp.jobTitle, t)}
                               </div>
                             </div>
@@ -431,12 +430,12 @@ export default function EmployeeArchive() {
                           {reason ? (
                             <span
                               title={reason}
-                              className="inline-flex max-w-[220px] truncate rounded-md border border-line bg-sunken px-2 py-0.5 text-[10px] font-semibold text-content-secondary"
+                              className="inline-flex max-w-[220px] truncate rounded-md border border-line bg-sunken px-2 py-0.5 text-xs font-semibold text-content-secondary"
                             >
                               {reason}
                             </span>
                           ) : (
-                            <span className="text-[10px] font-medium text-content-disabled">
+                            <span className="text-xs font-medium text-content-tertiary">
                               {t("empArch.reasonUnrecorded")}
                             </span>
                           )}
@@ -455,7 +454,7 @@ export default function EmployeeArchive() {
                                 emp.id != null &&
                                 openEmployeeQuickView(emp.id as string | number)
                               }
-                              className="h-8 w-8 rounded-lg text-content-tertiary hover:bg-sunken hover:text-accent"
+                              className="h-10 w-10 rounded-lg text-content-tertiary hover:bg-sunken hover:text-accent"
                               title={t("hr.openFile")}
                               aria-label={t("hr.openFile")}
                             >
@@ -465,7 +464,7 @@ export default function EmployeeArchive() {
                               variant="outline"
                               size="sm"
                               onClick={() => setConfirmTarget(emp)}
-                              className="h-8 rounded-lg border-line px-3 text-[11px] font-semibold text-content-secondary hover:border-accent hover:text-content"
+                              className="h-10 rounded-lg border-line px-3 text-xs font-semibold text-content-secondary hover:border-accent hover:text-content"
                             >
                               <RotateCcw size={14} className="ms-1.5" />
                               {t("empArch.restoreButton")}
@@ -500,22 +499,22 @@ export default function EmployeeArchive() {
                         <div className="truncate text-sm font-semibold text-content">
                           {emp.fullName}
                         </div>
-                        <div className="text-[10px] font-medium text-content-tertiary">
+                        <div className="text-xs font-medium text-content-tertiary">
                           {jobTitleLabel(emp.jobTitle, t)}
                         </div>
                       </div>
                       <div className="text-end">
                         {departed ? (
-                          <div className="font-mono text-[11px] tabular-nums text-content">
+                          <div className="font-mono text-xs tabular-nums text-content">
                             {departed}
                           </div>
                         ) : (
-                          <div className="text-[10px] font-semibold text-warning">
+                          <div className="text-xs font-semibold text-warning">
                             {t("empArch.undated")}
                           </div>
                         )}
                         {tenure && (
-                          <div className="text-[10px] font-medium text-content-tertiary">
+                          <div className="text-xs font-medium text-content-tertiary">
                             {tenure}
                           </div>
                         )}
@@ -524,7 +523,7 @@ export default function EmployeeArchive() {
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <span
                         title={reason || t("empArch.reasonUnrecorded")}
-                        className="min-w-0 truncate text-[10px] font-medium text-content-secondary"
+                        className="min-w-0 truncate text-xs font-medium text-content-secondary"
                       >
                         {reason || t("empArch.reasonUnrecorded")}
                       </span>
@@ -536,7 +535,7 @@ export default function EmployeeArchive() {
                             emp.id != null &&
                             openEmployeeQuickView(emp.id as string | number)
                           }
-                          className="h-8 w-8 rounded-lg text-content-tertiary hover:bg-sunken hover:text-accent"
+                          className="h-10 w-10 rounded-lg text-content-tertiary hover:bg-sunken hover:text-accent"
                           title={t("hr.openFile")}
                           aria-label={t("hr.openFile")}
                         >
@@ -546,7 +545,7 @@ export default function EmployeeArchive() {
                           variant="outline"
                           size="sm"
                           onClick={() => setConfirmTarget(emp)}
-                          className="h-8 rounded-lg text-[11px] font-semibold"
+                          className="h-10 rounded-lg text-xs font-semibold"
                         >
                           <RotateCcw size={13} className="ms-1" />
                           {t("empArch.restoreButton")}
@@ -579,7 +578,7 @@ export default function EmployeeArchive() {
       {/* Why the rows are still here at all. The archive is the record of who
           worked in this salon; removing a person from it would take their
           invoices, payroll and attendance history with them. */}
-      <div className="flex items-start gap-2 rounded-xl border border-line bg-sunken px-4 py-3 text-[11px] font-medium leading-relaxed text-content-tertiary">
+      <div className="flex items-start gap-2 rounded-xl border border-line bg-sunken px-4 py-3 text-xs font-medium leading-relaxed text-content-tertiary">
         <CalendarClock size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
         <p>{t("empArch.archiveNeverDeletes")}</p>
       </div>

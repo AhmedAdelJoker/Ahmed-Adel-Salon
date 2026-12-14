@@ -185,10 +185,18 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         if (socketRef.current !== socket) return;
         try {
           const data = JSON.parse(event.data);
-          setNotifications((prev) => [data, ...prev]);
+          // Payroll realtime events are data refreshes, not notifications:
+          // they must not pollute the notification list or pop a browser
+          // notification on every payslip change.
+          const isPayrollEvent =
+            typeof data?.type === "string" && data.type.startsWith("payroll_");
+          if (!isPayrollEvent) {
+            setNotifications((prev) => [data, ...prev]);
+          }
           invalidateForEvent(queryClient, data);
 
           if (
+            !isPayrollEvent &&
             typeof Notification !== "undefined" &&
             Notification.permission === "granted"
           ) {

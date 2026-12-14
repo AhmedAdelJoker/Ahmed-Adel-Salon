@@ -211,7 +211,7 @@ export function StaffPerformanceTable({
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <span
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[10px] font-black text-white"
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-black text-white"
                         style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }}
                         aria-hidden="true"
                       >
@@ -259,7 +259,7 @@ export function StaffPerformanceTable({
           <button
             type="button"
             onClick={onExport}
-            className="text-[10px] font-black text-accent underline-offset-4 hover:underline"
+            className="text-[11px] font-black text-accent underline-offset-4 hover:underline"
           >
             {t("opRep.team.exportCsv")}
           </button>
@@ -390,7 +390,7 @@ export function LedgerTable({
 
   return (
     <TableCard
-      title={t("opRep.history.emptyTitle", { defaultValue: t("opRep.history.exportCsv") })}
+      title={total > 0 ? t("opRep.history.title") : t("opRep.history.emptyTitle")}
       count={total}
       footer={
         total > 0 ? (
@@ -424,7 +424,7 @@ export function LedgerTable({
               onClick={() => handleFilterChange(value)}
               aria-pressed={filter === value}
               className={cn(
-                "h-8 rounded-lg px-3 text-[10px] font-black transition-colors",
+                "h-8 rounded-lg px-3 text-[11px] font-black transition-colors",
                 filter === value ? "bg-accent text-white" : "text-content-secondary hover:text-content",
               )}
             >
@@ -443,7 +443,7 @@ export function LedgerTable({
           <button
             type="button"
             onClick={() => (isServer ? onExport() : onExport(filtered))}
-            className="h-10 shrink-0 rounded-xl border border-line px-4 text-[10px] font-black text-content transition-colors hover:border-accent/40 hover:text-accent"
+            className="h-10 shrink-0 rounded-xl border border-line px-4 text-[11px] font-black text-content transition-colors hover:border-accent/40 hover:text-accent"
           >
             {t("opRep.history.exportCsv")}
           </button>
@@ -457,7 +457,7 @@ export function LedgerTable({
       )}
 
       {voidedDisplayCount > 0 && (
-        <p className="flex items-center gap-1.5 text-[10px] font-bold text-warning">
+        <p className="flex items-center gap-1.5 text-[11px] font-bold text-warning">
           <Badge variant="warning" size="sm" className="tracking-normal">{t("opRep.history.voided")}</Badge>
           {t("opRep.history.voidedHint", { count: voidedDisplayCount, value: formatCurrency(voidedValue) })}
         </p>
@@ -491,7 +491,7 @@ export function LedgerTable({
                     <TableCell className="whitespace-nowrap">
                       <div className="flex flex-col">
                         <span className="text-xs font-black tabular-nums text-content">{longDayLabel(row.date)}</span>
-                        <span className="text-[10px] font-bold tabular-nums text-content-secondary">{row.time}</span>
+                        <span className="text-[11px] font-bold tabular-nums text-content-secondary">{row.time}</span>
                       </div>
                     </TableCell>
                     <TableCell className="max-w-[220px]">
@@ -499,7 +499,7 @@ export function LedgerTable({
                         {row.note || t("opRepHook.noteFallback")}
                       </p>
                       {row.methodLabelKey && (
-                        <p className="mt-0.5 text-[10px] font-bold text-content-secondary">{t(row.methodLabelKey)}</p>
+                        <p className="mt-0.5 text-[11px] font-bold text-content-secondary">{t(row.methodLabelKey)}</p>
                       )}
                     </TableCell>
                     <TableCell>
@@ -517,7 +517,7 @@ export function LedgerTable({
                     <TableCell className="text-center">
                       <span
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-black",
+                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black",
                           row.direction === "in" ? "bg-success-bg text-success-content" : "bg-danger-bg text-danger-content",
                         )}
                       >
@@ -530,7 +530,7 @@ export function LedgerTable({
                       </span>
                     </TableCell>
                     <TableCell className="text-start">
-                      <span dir="ltr" className="text-[10px] font-bold tabular-nums text-content-secondary">
+                      <span dir="ltr" className="text-[11px] font-bold tabular-nums text-content-secondary">
                         {row.referenceNo || "—"}
                       </span>
                     </TableCell>

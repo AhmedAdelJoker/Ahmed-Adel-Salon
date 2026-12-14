@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AlertCircle } from "lucide-react";
 
 import { cn } from "@/lib/core/utils";
 
@@ -54,16 +55,23 @@ export function SettingsField({
     [resolvedHintId, error ? errorId : null].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-2", className)}>
       <label
         htmlFor={id}
         className={cn(
-          "flex items-center gap-1.5 text-label-sm font-semibold text-content-secondary",
+          "flex items-center gap-2 text-[13px] font-semibold leading-tight text-content-secondary",
           labelClassName,
         )}
       >
-        {icon}
-        {label}
+        {icon ? (
+          <span
+            className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md bg-sunken text-content-secondary"
+            aria-hidden="true"
+          >
+            {icon}
+          </span>
+        ) : null}
+        <span className="min-w-0 truncate">{label}</span>
         {required ? (
           <span className="text-danger" aria-hidden="true">
             *
@@ -74,15 +82,20 @@ export function SettingsField({
       {hint ? (
         <p
           id={resolvedHintId ?? undefined}
-          className={cn("text-label-sm text-content-secondary", hintClassName)}
+          className={cn("text-xs leading-relaxed text-content-tertiary", hintClassName)}
         >
           {hint}
         </p>
       ) : null}
       {counter}
       {error ? (
-        <p id={errorId} role="alert" className="text-label-sm font-semibold text-danger-content">
-          {error}
+        <p
+          id={errorId}
+          role="alert"
+          className="flex items-center gap-1.5 text-[13px] font-semibold leading-relaxed text-danger-content"
+        >
+          <AlertCircle size={14} className="shrink-0" aria-hidden="true" />
+          <span>{error}</span>
         </p>
       ) : null}
     </div>

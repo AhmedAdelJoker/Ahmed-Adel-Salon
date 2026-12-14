@@ -251,7 +251,7 @@ export function ExpensesToolbar({
               <SlidersHorizontal size={14} className="me-1.5" aria-hidden="true" />
               {t("expenses.moreFilters")}
               {activeFilters.length > 0 && (
-                <span className="ms-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-black text-white tabular-nums">
+                <span className="ms-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-black text-white tabular-nums">
                   {activeFilters.length}
                 </span>
               )}
@@ -277,7 +277,7 @@ export function ExpensesToolbar({
             className="grid grid-cols-1 gap-3 rounded-2xl border border-line bg-sunken/40 p-3 sm:grid-cols-2 xl:grid-cols-3"
           >
             <label className="space-y-1.5">
-              <span className="flex items-center gap-1.5 text-[10px] font-black text-content-tertiary">
+              <span className="flex items-center gap-1.5 text-[12px] font-black text-content-tertiary">
                 <Tags size={11} aria-hidden="true" /> {t("expenses.fieldCategory")}
               </span>
               <Select value={categoryFilter} onValueChange={(v) => reset(setCategoryFilter, v)}>
@@ -290,7 +290,7 @@ export function ExpensesToolbar({
             </label>
 
             <label className="space-y-1.5">
-              <span className="flex items-center gap-1.5 text-[10px] font-black text-content-tertiary">
+              <span className="flex items-center gap-1.5 text-[12px] font-black text-content-tertiary">
                 <CreditCard size={11} aria-hidden="true" /> {t("expenses.fieldPaymentMethod")}
               </span>
               <Select value={paymentFilter} onValueChange={(v) => reset(setPaymentFilter, v)}>
@@ -303,7 +303,7 @@ export function ExpensesToolbar({
             </label>
 
             <label className="space-y-1.5">
-              <span className="flex items-center gap-1.5 text-[10px] font-black text-content-tertiary">
+              <span className="flex items-center gap-1.5 text-[12px] font-black text-content-tertiary">
                 <Wallet size={11} aria-hidden="true" /> {t("expenses.statusLabel")}
               </span>
               <Select value={statusFilter} onValueChange={(v) => reset(setStatusFilter, v)}>
@@ -318,7 +318,7 @@ export function ExpensesToolbar({
             </label>
 
             <label className="space-y-1.5">
-              <span className="flex items-center gap-1.5 text-[10px] font-black text-content-tertiary">
+              <span className="flex items-center gap-1.5 text-[12px] font-black text-content-tertiary">
                 <User size={11} aria-hidden="true" /> {t("expenses.creatorFilterLabel")}
               </span>
               <Select value={createdByFilter} onValueChange={(v) => reset(setCreatedByFilter, v)}>
@@ -331,7 +331,7 @@ export function ExpensesToolbar({
             </label>
 
             <label className="space-y-1.5">
-              <span className="flex items-center gap-1.5 text-[10px] font-black text-content-tertiary">
+              <span className="flex items-center gap-1.5 text-[12px] font-black text-content-tertiary">
                 <CalendarRange size={11} aria-hidden="true" /> {t("expenses.from")}
               </span>
               <Input
@@ -346,7 +346,7 @@ export function ExpensesToolbar({
             </label>
 
             <label className="space-y-1.5">
-              <span className="flex items-center gap-1.5 text-[10px] font-black text-content-tertiary">
+              <span className="flex items-center gap-1.5 text-[12px] font-black text-content-tertiary">
                 <CalendarRange size={11} aria-hidden="true" /> {t("expenses.to")}
               </span>
               <Input
@@ -371,9 +371,9 @@ export function ExpensesToolbar({
         {/* Active filter chips stay visible even when the panel is closed */}
         {activeFilters.length > 0 && (
           <div className="flex flex-wrap items-center gap-2" aria-label={t("expenses.activeFiltersLabel")}>
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-black text-content-tertiary"><SlidersHorizontal size={12} aria-hidden="true" />{t("expenses.activeFiltersLabel")}</span>
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-black text-content-tertiary"><SlidersHorizontal size={12} aria-hidden="true" />{t("expenses.activeFiltersLabel")}</span>
             {activeFilters.map((filter) => (
-              <button key={filter.id} type="button" onClick={filter.clear} className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-accent/20 bg-accent-soft px-3 text-[10px] font-black text-content-accent transition-colors hover:bg-accent/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40" aria-label={t("expenses.removeFilter", { filter: filter.label })}>
+              <button key={filter.id} type="button" onClick={filter.clear} className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-accent/20 bg-accent-soft px-3 text-[12px] font-black text-content-accent transition-colors hover:bg-accent/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40" aria-label={t("expenses.removeFilter", { filter: filter.label })}>
                 <span className="truncate">{filter.label}</span><X size={11} className="shrink-0" aria-hidden="true" />
               </button>
             ))}
@@ -381,7 +381,7 @@ export function ExpensesToolbar({
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2 px-4 py-3 text-[10px] font-bold text-content-tertiary sm:px-5">
+      <div className="flex items-center justify-between gap-2 px-4 py-3 text-[12px] font-bold text-content-tertiary sm:px-5">
         <span className="inline-flex items-center gap-1"><ShieldCheck size={11} className="text-success" aria-hidden="true" /> {t("expenses.cashboxProtected")}</span>
         <span className="tabular-nums">{dataAvailable ? `${expenseRowsCount} / ${totalCount}` : "…"}</span>
       </div>

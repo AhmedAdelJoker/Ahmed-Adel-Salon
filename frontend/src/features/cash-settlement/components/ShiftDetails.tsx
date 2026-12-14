@@ -6,11 +6,12 @@ import {
   BadgeCheck,
   Check,
   Coins,
+  RotateCcw,
   ShieldCheck,
   X,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -30,12 +31,13 @@ import {
   calcShiftDurationMinutes,
   formatDurationShort,
 } from "@/features/daily-summary/utils";
-import { cn, formatCurrency, getInitials } from "@/lib/core/utils";
+import { cn, formatMoneyExact, getInitials } from "@/lib/core/utils";
 import { salonTime } from "@/lib/format/salonTime";
 
 
 import { Money, StatusBadge, ApprovalBadge } from "./SettlementBadges";
 import { AuditTrail } from "./AuditTrail";
+import { ExpenseList, InvoiceList } from "./ShiftLedgers";
 export function SettlementAction({
   shift,
   labels,
@@ -74,7 +76,7 @@ export function SettlementAction({
         type="button"
         variant={counted && !approved ? "secondary" : approved ? "outline" : "primary"}
         size={size}
-        className={cn("w-full", size === "sm" && "min-h-9 px-3 text-[10px]")}
+        className={cn("w-full", size === "sm" && "min-h-11 px-3 text-xs")}
         disabled={approved || !allowed || pending}
         loading={pending}
         title={!allowed ? labels.settlementPermissionDenied : undefined}
@@ -91,7 +93,7 @@ export function SettlementAction({
         {!allowed ? <span className="sr-only">{labels.settlementPermissionDenied}</span> : null}
       </Button>
       {showPermissionHint && !allowed ? (
-        <p className="text-[10px] font-bold leading-relaxed text-content-secondary">
+        <p className="text-xs font-bold leading-relaxed text-content-secondary">
           {labels.settlementPermissionDenied}
         </p>
       ) : null}
@@ -111,13 +113,13 @@ export function ShiftIdentity({
     <div className="flex min-w-0 items-center gap-3">
       <span
         aria-hidden="true"
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/15 bg-accent/10 text-xs font-black text-content-accent"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/15 bg-accent/10 text-xs font-bold text-content-accent"
       >
         {getInitials(name)}
       </span>
       <div className="min-w-0">
         <p className="truncate text-sm font-bold text-content">{name}</p>
-        <p className="mt-0.5 text-[10px] font-bold tabular-nums text-content-secondary">
+        <p className="mt-0.5 text-xs font-bold tabular-nums text-content-secondary">
           {labels.settlementShift(shift.id)}
         </p>
       </div>
@@ -134,8 +136,8 @@ export function DetailMetric({
 }) {
   return (
     <div className="rounded-xl border border-line bg-sunken/60 p-3">
-      <p className="text-[10px] font-bold text-content-secondary">{label}</p>
-      <p className="mt-1 text-sm font-black text-content">{value}</p>
+      <p className="text-xs font-bold text-content-secondary">{label}</p>
+      <p className="mt-1 text-sm font-bold text-content">{value}</p>
     </div>
   );
 }
@@ -203,10 +205,10 @@ function MovementList({
                     {isIn ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-black text-content">
+                    <p className="truncate text-xs font-bold text-content">
                       {typeLabel(movement.type)}
                     </p>
-                    <p className="mt-0.5 text-[10px] font-bold tabular-nums text-content-secondary">
+                    <p className="mt-0.5 text-xs font-bold tabular-nums text-content-secondary">
                       {salonTime(movement.transaction_date)} · {paymentLabel(movement.payment_method)}
                     </p>
                   </div>
@@ -215,17 +217,17 @@ function MovementList({
                   <Money
                     value={movement.amount}
                     className={cn(
-                      "block text-sm font-black",
+                      "block text-sm font-bold",
                       isIn ? "text-success-content" : "text-danger-content",
                     )}
                   />
-                  <span className="text-[9px] font-bold text-content-secondary">
+                  <span className="text-[11px] font-bold text-content-secondary">
                     {isIn ? labels.settlementMoveIn : labels.settlementMoveOut}
                   </span>
                 </div>
               </div>
               {reference ? (
-                <p className="mt-2 break-words text-[10px] font-bold text-content-secondary">
+                <p className="mt-2 break-words text-xs font-bold text-content-secondary">
                   {labels.settlementReference}: <span dir="auto">{reference}</span>
                 </p>
               ) : null}
@@ -248,7 +250,7 @@ function MovementList({
           {labels.settlementShowMoreMovements(remaining)}
         </Button>
       ) : (
-        <p className="mt-3 text-center text-[10px] font-bold text-content-secondary">
+        <p className="mt-3 text-center text-xs font-bold text-content-secondary">
           {labels.settlementAllMovementsShown}
         </p>
       )}
@@ -266,6 +268,8 @@ export function ShiftDetails({
   actionPending,
   onSettle,
   onApprove,
+  canReopen = false,
+  onReopen,
   onClose,
   mobile = false,
 }: {
@@ -278,23 +282,27 @@ export function ShiftDetails({
   actionPending: boolean;
   onSettle: (shift: CashSettlementShiftRead) => void;
   onApprove: (shift: CashSettlementShiftRead) => void;
+  canReopen?: boolean;
+  onReopen?: (shift: CashSettlementShiftRead) => void;
   onClose?: () => void;
   mobile?: boolean;
 }) {
   const status = getSettlementStatus(shift);
   const counted = isShiftCounted(shift);
   const duration = calcShiftDurationMinutes(shift.opened_at, shift.closed_at);
+  const tabTriggerClass =
+    "min-h-10 whitespace-normal rounded-lg px-1 py-1.5 text-center text-[11px] font-bold leading-tight text-content-secondary data-[state=active]:bg-raised data-[state=active]:text-content-accent data-[state=active]:shadow-soft";
 
   return (
     <section
       aria-label={`${labels.settlementDetailsTitle} — ${labels.settlementShift(shift.id)}`}
       tabIndex={mobile ? undefined : 0}
       className={cn(
-        "rounded-2xl border border-line bg-raised shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent",
-        mobile ? "p-4" : "sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto p-4",
+        "flex flex-col rounded-2xl border border-line bg-raised p-4 shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent",
+        mobile ? "h-full border-0 shadow-none" : "sticky top-24 max-h-[calc(100vh-7rem)]",
       )}
     >
-      <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
+      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line pb-3">
         <ShiftIdentity shift={shift} labels={labels} />
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           <StatusBadge status={status} labels={labels} />
@@ -314,126 +322,149 @@ export function ShiftDetails({
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2.5">
-        <DetailMetric
-          label={labels.settlementExpected}
-          value={<Money value={shift.expected_closing_cash} />}
-        />
-        <DetailMetric
-          label={labels.settlementActual}
-          value={shift.actual_closing_cash == null ? "—" : <Money value={shift.actual_closing_cash} />}
-        />
-        <DetailMetric
-          label={labels.settlementVariance}
-          value={
-            shift.variance == null ? (
-              "—"
-            ) : (
-              <Money
-                value={shift.variance} exact
-                className={cn(
-                  status === "shortage" && "text-danger-content",
-                  status === "overage" && "text-warning-content",
-                )}
+      <Tabs defaultValue="overview" className="mt-3 flex min-h-0 flex-1 flex-col">
+        <TabsList className="grid h-auto w-full shrink-0 grid-cols-4 gap-1 rounded-xl border border-line bg-sunken/60 p-1">
+          <TabsTrigger value="overview" className={tabTriggerClass}>
+            {labels.settlementTabOverview}
+          </TabsTrigger>
+          <TabsTrigger value="movements" className={tabTriggerClass}>
+            {labels.settlementMovements}
+            <span className="tabular-nums">({shift.movements.length})</span>
+          </TabsTrigger>
+          <TabsTrigger value="ledgers" className={tabTriggerClass}>
+            {labels.settlementTabLedgers}
+          </TabsTrigger>
+          <TabsTrigger value="audit" className={tabTriggerClass}>
+            {labels.settlementAuditTitle}
+          </TabsTrigger>
+        </TabsList>
+
+        <div className="mt-3 min-h-0 flex-1 overflow-y-auto pe-1">
+          <TabsContent value="overview" className="mt-0 space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <DetailMetric
+                label={labels.settlementExpected}
+                value={<Money value={shift.expected_closing_cash} />}
               />
-            )
-          }
-        />
-        <DetailMetric
-          label={labels.settlementDuration}
-          value={
-            duration == null
-              ? "—"
-              : formatDurationShort(duration, labels.hoursAbbr, labels.minutesAbbr)
-          }
-        />
-      </div>
+              <DetailMetric
+                label={labels.settlementActual}
+                value={shift.actual_closing_cash == null ? "—" : <Money value={shift.actual_closing_cash} />}
+              />
+              <DetailMetric
+                label={labels.settlementVariance}
+                value={
+                  shift.variance == null ? (
+                    "—"
+                  ) : (
+                    <Money
+                      value={shift.variance} exact
+                      className={cn(
+                        status === "shortage" && "text-danger-content",
+                        status === "overage" && "text-warning-content",
+                      )}
+                    />
+                  )
+                }
+              />
+              <DetailMetric
+                label={labels.settlementDuration}
+                value={
+                  duration == null
+                    ? "—"
+                    : formatDurationShort(duration, labels.hoursAbbr, labels.minutesAbbr)
+                }
+              />
+            </div>
 
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-line p-3 text-xs">
-        <div>
-          <dt className="text-content-secondary">{labels.openingCash}</dt>
-          <dd className="mt-0.5 font-black"><Money value={shift.opening_cash} /></dd>
-        </div>
-        <div>
-          <dt className="text-content-secondary">{labels.settlementSales}</dt>
-          <dd className="mt-0.5 font-black"><Money value={shift.total_sales} /></dd>
-        </div>
-        <div>
-          <dt className="text-content-secondary">{labels.settlementInvoices}</dt>
-          <dd className="mt-0.5 font-black tabular-nums">{shift.invoice_count}</dd>
-        </div>
-        <div>
-          <dt className="text-content-secondary">{labels.discountTotal}</dt>
-          <dd className="mt-0.5 font-black"><Money value={shift.discount_total} /></dd>
-        </div>
-        <div>
-          <dt className="text-content-secondary">{labels.settlementOpened}</dt>
-          <dd className="mt-0.5 font-black tabular-nums" dir="ltr">{salonTime(shift.opened_at)}</dd>
-        </div>
-        <div>
-          <dt className="text-content-secondary">{labels.settlementClosed}</dt>
-          <dd className="mt-0.5 font-black tabular-nums" dir="ltr">{salonTime(shift.closed_at)}</dd>
-        </div>
-      </dl>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-line p-3 text-xs">
+              <div>
+                <dt className="text-content-secondary">{labels.openingCash}</dt>
+                <dd className="mt-0.5 font-bold"><Money value={shift.opening_cash} /></dd>
+              </div>
+              <div>
+                <dt className="text-content-secondary">{labels.settlementSales}</dt>
+                <dd className="mt-0.5 font-bold"><Money value={shift.total_sales} /></dd>
+              </div>
+              <div>
+                <dt className="text-content-secondary">{labels.settlementInvoices}</dt>
+                <dd className="mt-0.5 font-bold tabular-nums">{shift.invoice_count}</dd>
+              </div>
+              <div>
+                <dt className="text-content-secondary">{labels.discountTotal}</dt>
+                <dd className="mt-0.5 font-bold"><Money value={shift.discount_total} /></dd>
+              </div>
+              <div>
+                <dt className="text-content-secondary">{labels.settlementOpened}</dt>
+                <dd className="mt-0.5 font-bold tabular-nums" dir="ltr">{salonTime(shift.opened_at)}</dd>
+              </div>
+              <div>
+                <dt className="text-content-secondary">{labels.settlementClosed}</dt>
+                <dd className="mt-0.5 font-bold tabular-nums" dir="ltr">{salonTime(shift.closed_at)}</dd>
+              </div>
+            </dl>
 
-      <AuditTrail shift={shift} labels={labels} />
+            <div className="grid grid-cols-3 gap-2 rounded-xl border border-line bg-sunken/60 p-3 text-center">
+              <div>
+                <p className="text-[11px] font-bold text-content-secondary">{labels.settlementCashIn}</p>
+                <Money value={shift.cash_in_total} className="mt-1 block text-xs font-bold text-success-content" />
+              </div>
+              <div>
+                <p className="text-[11px] font-bold text-content-secondary">{labels.settlementCashOut}</p>
+                <Money value={shift.cash_out_total} className="mt-1 block text-xs font-bold text-danger-content" />
+              </div>
+              <div>
+                <p className="text-[11px] font-bold text-content-secondary">{labels.settlementNetFlow}</p>
+                <Money value={shift.net_cash_flow} className="mt-1 block text-xs font-bold" />
+              </div>
+            </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-line bg-sunken/60 p-3 text-center">
-        <div>
-          <p className="text-[9px] font-bold text-content-secondary">{labels.settlementCashIn}</p>
-          <Money value={shift.cash_in_total} className="mt-1 block text-xs font-black text-success-content" />
-        </div>
-        <div>
-          <p className="text-[9px] font-bold text-content-secondary">{labels.settlementCashOut}</p>
-          <Money value={shift.cash_out_total} className="mt-1 block text-xs font-black text-danger-content" />
-        </div>
-        <div>
-          <p className="text-[9px] font-bold text-content-secondary">{labels.settlementNetFlow}</p>
-          <Money value={shift.net_cash_flow} className="mt-1 block text-xs font-black" />
-        </div>
-      </div>
+            {shift.denominations && shift.denominations.length > 0 ? (
+              <div className="rounded-xl border border-line p-3">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-content-secondary">
+                  <Coins size={12} aria-hidden />
+                  {labels.settlementDenominationsTitle}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {shift.denominations.map((row) => (
+                    <span
+                      key={String(row.denomination)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-line bg-sunken/40 px-2 py-1 text-xs font-bold"
+                    >
+                      <span dir="ltr">{formatMoneyExact(row.denomination)} × {row.count}</span>
+                      <span className="text-content-tertiary">=</span>
+                      <Money value={row.total} />
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </TabsContent>
 
-      {shift.denominations && shift.denominations.length > 0 ? (
-        <div className="mt-3 rounded-xl border border-line p-3">
-          <p className="flex items-center gap-1.5 text-[10px] font-black text-content-secondary">
-            <Coins size={12} aria-hidden />
-            {labels.settlementDenominationsTitle}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {shift.denominations.map((row) => (
-              <span
-                key={String(row.denomination)}
-                className="inline-flex items-center gap-1 rounded-lg border border-line bg-sunken/40 px-2 py-1 text-[10px] font-bold"
-              >
-                <span dir="ltr">{formatCurrency(row.denomination)} × {row.count}</span>
-                <span className="text-content-tertiary">=</span>
-                <Money value={row.total} />
-              </span>
-            ))}
-          </div>
-        </div>
-      ) : null}
+          <TabsContent value="movements" className="mt-0">
+            <p className="mb-3 text-[11px] font-bold leading-relaxed text-content-secondary">
+              {labels.settlementMovementsHint}
+            </p>
+            <MovementList
+              shiftId={shift.id}
+              movements={shift.movements}
+              labels={labels}
+              typeLabel={typeLabel}
+              paymentLabel={paymentLabel}
+            />
+          </TabsContent>
 
-      <div className="mt-5 flex items-end justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-black text-content">{labels.settlementMovements}</h3>
-          <p className="mt-0.5 text-[10px] font-bold text-content-secondary">
-            {labels.settlementMovementsHint}
-          </p>
-        </div>
-        <Badge variant="secondary">{shift.movements.length}</Badge>
-      </div>
-      <div className="mt-3">
-        <MovementList
-          shiftId={shift.id}
-          movements={shift.movements}
-          labels={labels}
-          typeLabel={typeLabel}
-          paymentLabel={paymentLabel}
-        />
-      </div>
+          <TabsContent value="ledgers" className="mt-0 space-y-5">
+            <InvoiceList shift={shift} labels={labels} paymentLabel={paymentLabel} />
+            <ExpenseList shift={shift} labels={labels} />
+          </TabsContent>
 
-      <div className="mt-4 border-t border-line pt-4">
+          <TabsContent value="audit" className="mt-0">
+            <AuditTrail shift={shift} labels={labels} />
+          </TabsContent>
+        </div>
+      </Tabs>
+
+      <div className="mt-3 shrink-0 border-t border-line pt-4">
         <SettlementAction
           shift={shift}
           labels={labels}
@@ -446,14 +477,24 @@ export function ShiftDetails({
           showPermissionHint
         />
         {counted ? (
-          <p className="mt-2 text-[10px] font-bold leading-relaxed text-content-secondary">
+          <p className="mt-2 text-xs font-bold leading-relaxed text-content-secondary">
             {getSettlementApprovalStatus(shift) === "pending"
               ? labels.settlementApprovalHint
               : labels.settlementRecordedHint}
           </p>
         ) : null}
+        {counted && canReopen && onReopen ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-2 w-full"
+            onClick={() => onReopen(shift)}
+          >
+            <RotateCcw size={15} aria-hidden="true" />
+            {labels.settlementReopenButton}
+          </Button>
+        ) : null}
       </div>
     </section>
   );
 }
-

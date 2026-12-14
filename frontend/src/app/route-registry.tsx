@@ -179,7 +179,7 @@ export interface PermissionPage {
 // Common
 const Login = lazy(() => import("@/pages/common/Login"));
 const PersonalSettings = lazy(() => import("@/pages/common/Settings"));
-const Appearance = lazy(() => import("@/pages/common/Appearance"));
+
 const ActivityLogs = lazy(() => import("@/pages/common/ActivityLogs"));
 
 // Owner
@@ -819,26 +819,26 @@ export const APP_ROUTES: readonly AppRoute[] = [
       icon: UserCheck,
       group: "system",
       order: 9,
-      roles: ["OWNER", "ADMIN", "MANAGER", "CASHIER", "ACCOUNTANT"],
+      // BARBER included on purpose: appearance used to be their only reachable
+      // preference page, and merging it here must not take that away.
+      roles: [
+        "OWNER",
+        "ADMIN",
+        "MANAGER",
+        "CASHIER",
+        "ACCOUNTANT",
+        "BARBER",
+      ],
     },
   },
   {
-    // Appearance is a device preference, not a profile one, so it sits beside
-    // personal settings rather than inside the owner settings tabs. Available
-    // to every role including BARBER, who is otherwise locked out of the
-    // system group.
+    // Appearance merged into personal settings as its own tab. The route stays
+    // as a redirect so old links, bookmarks and the E2E appearance suite keep
+    // working; the rail no longer carries a second entry for the same surface.
     path: "/appearance",
-    component: Appearance,
+    redirectTo: "/settings?tab=appearance",
     roles: ROLES.EVERYONE,
     title: "المظهر",
-    nav: {
-      label: "المظهر",
-      icon: Palette,
-      group: "system",
-      order: 10,
-      roles: ROLES.EVERYONE,
-      searchCategory: "النظام",
-    },
   },
   {
     path: "/activity-logs",

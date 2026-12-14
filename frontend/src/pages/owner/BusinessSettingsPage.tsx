@@ -278,6 +278,32 @@ export default function BusinessSettingsPage({ hideHeader = false, businessSetti
     { id: "preview", key: "businessSettings.tabPreview", icon: Eye },
   ];
 
+  // Shared by the standalone page header and the embedded settings intro so
+  // publish state and the public-site link behave identically in both.
+  const headerActions = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Badge variant={completedCount === 4 ? "success" : completedCount >= 2 ? "warning" : "secondary"} className="h-11 rounded-full px-4 font-black tabular-nums">
+        {t("businessSettings.ready", { done: completedCount })}
+      </Badge>
+      <Button
+        onClick={handlePublish}
+        disabled={publishing || !publication.hasDraftChanges}
+        variant={publication.hasDraftChanges ? "primary" : "outline"}
+        className="h-11 rounded-xl px-6 text-[11px] font-black shadow-glow"
+        loading={publishing}
+      >
+        {publishing ? t("businessSettings.publishing") : publication.hasDraftChanges ? t("businessSettings.publishChanges") : t("businessSettings.siteUpdated")}
+      </Button>
+      <Button
+        variant="outline"
+        onClick={() => window.open(finalPublicSiteUrl, "_blank", "noopener,noreferrer")}
+        className="h-11 rounded-xl px-5 text-[11px] font-black"
+      >
+        <ExternalLink size={14} className="ms-2" /> {t("businessSettings.viewSite")}
+      </Button>
+    </div>
+  );
+
   if (loading)
     return (
       <div className="flex h-64 items-center justify-center">
@@ -293,37 +319,29 @@ export default function BusinessSettingsPage({ hideHeader = false, businessSetti
           subtitle={t("businessSettings.subtitle")}
           badge={t("businessSettings.badge")}
           icon={Globe}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={completedCount === 4 ? "success" : completedCount >= 2 ? "warning" : "secondary"} className="rounded-full h-11 px-4 font-black tabular-nums">
-                {t("businessSettings.ready", { done: completedCount })}
-              </Badge>
-              <Button
-                onClick={handlePublish}
-                disabled={publishing || !publication.hasDraftChanges}
-                variant={publication.hasDraftChanges ? "primary" : "outline"}
-                className="h-11 rounded-xl px-6 text-[11px] font-black"
-                loading={publishing}
-              >
-                {publishing ? t("businessSettings.publishing") : publication.hasDraftChanges ? t("businessSettings.publishChanges") : t("businessSettings.siteUpdated")}
-              </Button>
-              {/*
-                Open the public site in a new tab. The duplicate
-                `OwnerWebsiteSettingsPage` used to carry this button and nothing
-                else of value — it rendered the same `WebsiteSettingsPanel` this
-                page renders, so it is gone and this is the single place to open
-                the site from.
-              */}
-              <Button
-                variant="outline"
-                onClick={() => window.open(finalPublicSiteUrl, "_blank", "noopener,noreferrer")}
-                className="h-11 rounded-xl px-5 text-[11px] font-black"
-              >
-                <ExternalLink size={14} className="ms-2" /> {t("businessSettings.viewSite")}
-              </Button>
-            </div>
-          }
+          actions={headerActions}
         />
+      )}
+      {hideHeader && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-line bg-raised p-4 shadow-elev1 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/15 bg-accent/10 text-accent"
+              aria-hidden="true"
+            >
+              <Globe size={18} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-display text-[15px] font-bold leading-snug text-content">
+                {t("businessSettings.title")}
+              </h3>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-content-secondary">
+                {t("businessSettings.subtitle")}
+              </p>
+            </div>
+          </div>
+          {headerActions}
+        </div>
       )}
 
       <SecondarySwitcher

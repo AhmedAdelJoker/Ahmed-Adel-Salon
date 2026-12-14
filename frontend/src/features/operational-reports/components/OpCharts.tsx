@@ -43,7 +43,7 @@ function MoneyTooltip({
   if (!active || !payload?.length) return null;
   return (
     <div className="min-w-[190px] rounded-2xl border border-line bg-raised/95 p-3 shadow-premium backdrop-blur-md">
-      <p className="mb-2 truncate text-[10px] font-black text-content-secondary">
+      <p className="mb-2 truncate text-[11px] font-black text-content-secondary">
         {label}
       </p>
       <div className="space-y-1.5">
@@ -82,7 +82,7 @@ function CountTooltip({
   if (!active || !payload?.length) return null;
   return (
     <div className="min-w-[150px] rounded-2xl border border-line bg-raised/95 p-3 shadow-premium backdrop-blur-md">
-      <p className="mb-1 text-[10px] font-black text-content-secondary">{label}</p>
+      <p className="mb-1 text-[11px] font-black text-content-secondary">{label}</p>
       <p className="text-[13px] font-black tabular-nums text-content">
         {valueLabel} {formatNumber(payload[0]?.value ?? 0)}
       </p>
@@ -253,7 +253,17 @@ export function CashflowChart({
         <tbody>
           {data.map((row) => (
             <tr key={row.date}>
-              <th scope="row">{row.date}</th>
+              <th scope="row">
+                {onDayClick ? (
+                  // Keyboard/screen-reader equivalent of clicking the chart:
+                  // the canvas itself is role="img" and cannot be focused per day.
+                  <button type="button" onClick={() => onDayClick(row.date)}>
+                    {row.date}
+                  </button>
+                ) : (
+                  row.date
+                )}
+              </th>
               <td>{formatCurrency(row.income)}</td>
               {!previousUnavailable && <td>{formatCurrency(row.prevIncome ?? 0)}</td>}
               {showExpenses && <td>{formatCurrency(row.expenses)}</td>}
@@ -344,7 +354,7 @@ export function MixDonut({
             </PieChart>
           </ResponsiveContainer>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-[10px] font-black text-content-secondary">{centerLabel}</span>
+            <span className="text-[11px] font-black text-content-secondary">{centerLabel}</span>
             <span className="max-w-[150px] truncate-1 text-base font-black tabular-nums text-content">
               {formatCurrency(total)}
             </span>
@@ -460,7 +470,8 @@ export function DemandByHour({
               dataKey="hour"
               axisLine={false}
               tickLine={false}
-              interval={1}
+              interval="preserveStartEnd"
+              minTickGap={24}
               tick={{ fontSize: 10, fontWeight: 800, fill: "var(--text-content-secondary)" }}
               dy={8}
             />

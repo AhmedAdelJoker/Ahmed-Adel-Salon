@@ -323,4 +323,4 @@ def test_roster_search_finds_by_national_id(client, db_session):
         headers=headers,
     )
     assert resp.status_code == 200, resp.text
-    assert [e["full_name"] for e in resp.json()] == ["أحمد محمد"]
+    assert [e["fullName"] for e in resp.json()] == ["أحمد محمد"]

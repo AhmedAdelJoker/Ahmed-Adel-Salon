@@ -74,3 +74,11 @@ psutil==7.0.0
 # data package makes the salon timezone resolve correctly everywhere;
 # Linux (CI/production) already resolves it from the OS.
 tzdata==2025.2
+# Receipt OCR (Phase 4): RapidOCR's ONNX models ship inside the wheel, so
+# image receipts get real OCR with no system binary (tesseract is not
+# present on the salon PCs). CPU inference is ~1s per receipt at salon
+# scale; extraction is best-effort and never blocks saving an expense.
+# Ranged, not pinned: 1.4.x wheels stop at Python 3.13 while the 3.14
+# salon venv resolves 1.2.3 — our usage (rec_model_path + tuple result)
+# is compatible with both.
+rapidocr-onnxruntime>=1.2.3

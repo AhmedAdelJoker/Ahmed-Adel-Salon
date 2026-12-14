@@ -15,6 +15,9 @@ export interface ExpenseRecord {
   description?: string;
   amount?: number | string;
   category?: string;
+  /** Phase 3: catalog FK + extracted PDF receipt text. */
+  category_id?: number | null;
+  receipt_text?: string | null;
   payment_method?: string;
   expense_date?: string;
   status?: string;
@@ -137,6 +140,18 @@ export interface ExpenseCreatorOption {
   username: string;
   role: string;
   expense_count: number;
+}
+
+/** One row of the backend category catalog (`GET /expenses/categories`). */
+export interface ExpenseCategoryOption {
+  id: number;
+  code: string;
+  label_ar: string;
+  label_en?: string | null;
+  icon?: string | null;
+  color?: string | null;
+  is_active: boolean;
+  sort_order: number;
 }
 
 export interface ExpenseAnalyticsPeriod {
@@ -341,6 +356,13 @@ export interface NeedsAttentionItem {
   href: string;
   severity: "warning" | "danger";
   oldest_month?: string | null;
+  /** budget_overrun items only: the categories that passed their budget. */
+  categories?: Array<{
+    code: string;
+    label_ar: string;
+    budget: number | null;
+    actual: number;
+  }>;
 }
 
 export interface NeedsAttentionResponse {

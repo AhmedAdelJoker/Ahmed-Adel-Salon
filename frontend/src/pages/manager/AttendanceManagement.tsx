@@ -4,32 +4,17 @@ import { toast } from "react-hot-toast";
 import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/shared/PageShell";
 import InlineNotice from "@/components/shared/InlineNotice";
-import { cn } from "@/lib/core/utils";
-import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import api from "@/services/api";
 import { getIntlLocale } from "@/lib/format/locale";
 import { useAuth } from "@/context/AuthContext";
 import { useUI } from "@/context/UIContext";
 import { useSocket } from "@/context/SocketContext";
-import { ArchiveView, AttendanceDashboardView, AttendanceLoading, AttendancePageHeader, AttendanceStatsCards, AttendanceViewTabs, CalendarDay, CalendarView, LeavesView, MonthlyView, PenaltiesView, RegisterView, useAttendanceData, AttendanceDayDetailDialog } from "@/features/attendance";
-import type { AttendanceSettingsForm, AttendanceViewMode, WorkingHours } from "@/features/attendance/types";
+import { ArchiveView, AttendanceAreaNav, AttendanceCommandBar, AttendanceDashboardView, AttendancePageHeader, AttendanceViewSkeleton, AttendanceSettingsDialog, AttendanceStatsCards, AttendanceSubNav, CalendarDay, CalendarView, LeavesView, MonthlyView, NewLeaveDialog, PenaltiesView, RegisterView, useAttendanceData, AttendanceDayDetailDialog, type SavedAttendanceView } from "@/features/attendance";
+import type { AttendanceArea, AttendanceSettingsForm, AttendanceViewMode, FinancialSubTab, RecordsSubTab, WorkingHours } from "@/features/attendance/types";
 import { emptyLeaveForm } from "@/features/attendance/types";
-import { exportAttendancePDF } from "@/features/attendance/utils/attendance";
+import { apiErrorDetail, buildCalendarDays, exportAttendancePDF, exportPenaltiesCsv, fetchPenaltiesForExport, resolveAttendanceRoute, statusLabel, WORKING_DAY_KEYS } from "@/features/attendance/utils/attendance";
+import { buildA4Sheet, printA4Document } from "@/lib/print/a4";
 import type { TranslateFn } from "@/features/attendance/utils/attendance";
 
 const AttendanceManagement = () => {
@@ -38,6 +23,9 @@ const AttendanceManagement = () => {
   // TranslateFn, i18next's TFunction is wider) instead of a cast per prop.
   const tt = t as unknown as TranslateFn;
   const [selectedDay, setSelectedDay] = useState<CalendarDay | null>(null);
+  // Bumped after a punch correction so the calendar month refetches too
+  // (it keeps its own fetched records, independent of the hook's window).
+  const [attendanceTick, setAttendanceTick] = useState(0);
   const language = i18n.resolvedLanguage || i18n.language || "ar";
   const locale = getIntlLocale(language);
   const { user } = useAuth();
@@ -83,35 +71,43 @@ const AttendanceManagement = () => {
   } = data;
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeViewMode, setActiveViewMode] = useState<AttendanceViewMode>(() => {
-    const tab = searchParams.get("tab");
-    const modes: AttendanceViewMode[] = [
-      "today",
-      "register",
-      "leaves",
-      "calendar",
-      "analytics",
-      "penalties",
-      "archive",
-    ];
-    return tab && modes.includes(tab as AttendanceViewMode)
-      ? (tab as AttendanceViewMode)
-      : "today";
-  });
+  // Redesigned IA: 4 areas with sub-tabs. Legacy ?tab=<view> links (old
+  // bookmarks, POS deep links) still resolve via resolveAttendanceRoute.
+  const [initialRoute] = useState(() =>
+    resolveAttendanceRoute(searchParams.get("tab"), searchParams.get("sub")),
+  );
+  const [activeArea, setActiveArea] = useState<AttendanceArea>(initialRoute.area);
+  const [recordsSub, setRecordsSub] = useState<RecordsSubTab>(initialRoute.recordsSub);
+  const [financialSub, setFinancialSub] = useState<FinancialSubTab>(initialRoute.financialSub);
 
-  // The active tab lives in the URL (?tab=) so a refresh or a shared link
-  // lands on the same attendance view instead of resetting to "today".
+  /** The concrete view being rendered/exported (area leaf). */
+  const effectiveView: AttendanceViewMode =
+    activeArea === "records"
+      ? recordsSub
+      : activeArea === "financial"
+        ? financialSub
+        : activeArea;
+
+  // Area + sub live in the URL (?tab=&sub=) so a refresh or shared link
+  // lands on the same screen instead of resetting to "today".
   useEffect(() => {
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (activeViewMode === "today") next.delete("tab");
-        else next.set("tab", activeViewMode);
+        if (activeArea === "today") {
+          next.delete("tab");
+          next.delete("sub");
+        } else {
+          next.set("tab", activeArea);
+          if (activeArea === "records") next.set("sub", recordsSub);
+          else if (activeArea === "financial") next.set("sub", financialSub);
+          else next.delete("sub");
+        }
         return next;
       },
       { replace: true },
     );
-  }, [activeViewMode, setSearchParams]);
+  }, [activeArea, recordsSub, financialSub, setSearchParams]);
 
   const [showSettings, setShowSettings] = useState(false);
   const [settingsForm, setSettingsForm] = useState<AttendanceSettingsForm>({
@@ -159,10 +155,10 @@ const AttendanceManagement = () => {
   );
 
   useEffect(() => {
-    if (activeViewMode === "leaves") {
+    if (activeArea === "leaves") {
       void fetchLeaves(leaveFilter);
     }
-  }, [activeViewMode, leaveFilter, fetchLeaves]);
+  }, [activeArea, leaveFilter, fetchLeaves]);
 
   // Seed settings + the per-day editor from the live working-hours response.
   useEffect(() => {
@@ -180,15 +176,68 @@ const AttendanceManagement = () => {
   }, [workingHours, lateThreshold, penaltyRate, autoPenaltyEnabled]);
 
   const exportRows = useMemo(() => {
-    if (activeViewMode === "analytics") return processedData;
-    if (activeViewMode === "archive") return filteredArchiveRecords;
+    if (effectiveView === "analytics") return processedData;
+    if (effectiveView === "archive") return filteredArchiveRecords;
     return todayRecords;
-  }, [activeViewMode, processedData, filteredArchiveRecords, todayRecords]);
+  }, [effectiveView, processedData, filteredArchiveRecords, todayRecords]);
 
   const handleExportPDF = async () => {
+    if (effectiveView === "penalties") {
+      try {
+        const items = await fetchPenaltiesForExport(startDate, endDate);
+        const escapeHtml = (v: unknown) =>
+          String(v ?? "—")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+        const headers = [
+          t("attendance.colDateTime"),
+          t("attendance.colEmployee"),
+          t("attendance.lateMinutesLabel"),
+          t("attendance.reason"),
+          t("attendance.colPenalty"),
+          t("attendance.colSource"),
+          t("attendance.colStatus"),
+        ];
+        const bodyRows = items
+          .map((p) =>
+            [
+              p.date || "—",
+              p.employee_name || "—",
+              p.late_minutes ?? 0,
+              p.reason || "—",
+              Number(p.penalty_amount || 0).toFixed(2),
+              p.source === "manual"
+                ? t("attendance.sourceManual")
+                : t("attendance.sourceAuto"),
+              p.is_excused ? t("attendance.waived") : t("attendance.applied"),
+            ]
+              .map((v) => `<td>${escapeHtml(v)}</td>`)
+              .join(""),
+          )
+          .map((cells) => `<tr>${cells}</tr>`)
+          .join("");
+        const html = buildA4Sheet({
+          title: `${t("attendance.title")} — ${t("attendance.penaltiesTitle")}`,
+          meta: new Date().toLocaleString(locale),
+          body: items.length
+            ? `<table><thead><tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${bodyRows}</tbody></table>`
+            : `<p>${escapeHtml(t("attendance.penaltiesEmpty"))}</p>`,
+          locale: locale.startsWith("ar") ? "ar" : "en",
+          direction: locale.startsWith("ar") ? "rtl" : "ltr",
+        });
+        printA4Document(html, { settleMs: 120 });
+        toast.success(t("attendance.pdfSuccess"));
+      } catch {
+        toast.error(t("attendance.exportPdfFailed"));
+      }
+      return;
+    }
     try {
       await exportAttendancePDF({
-        activeViewMode,
+        activeViewMode: effectiveView,
         rows: exportRows,
         locale,
         t: tt,
@@ -198,15 +247,77 @@ const AttendanceManagement = () => {
     }
   };
 
-  const DAY_KEYS = [
-    "saturday",
-    "sunday",
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-  ] as const;
+  const handleExportCsv = () => {
+    if (effectiveView === "penalties") {
+      void exportPenaltiesCsv({ startDate, endDate, t: tt });
+      return;
+    }
+    const esc = (v: unknown) => {
+      const s = String(v ?? "");
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = [
+      [
+        t("attendance.colEmployee"),
+        t("attendance.colOperation"),
+        t("attendance.colDateTime"),
+      ].join(","),
+      ...exportRows.map((r) =>
+        [
+          r.employee_name || r.full_name || "—",
+          statusLabel(r.status, tt),
+          r.created_at ? new Date(r.created_at).toLocaleString(locale) : "—",
+        ]
+          .map(esc)
+          .join(","),
+      ),
+    ];
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `attendance_export_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(t("attendance.exportCsvDone"));
+  };
+
+  const applySavedView = (view: SavedAttendanceView) => {
+    setActiveArea(view.area);
+    if (view.area === "records" && view.sub) {
+      setRecordsSub(view.sub as RecordsSubTab);
+    }
+    if (view.area === "financial" && view.sub) {
+      setFinancialSub(view.sub as FinancialSubTab);
+    }
+    setStartDate(view.startDate);
+    setEndDate(view.endDate);
+    setSearchTerm(view.searchTerm);
+  };
+
+  // Analytics-chart drill-down: build the same CalendarDay the calendar
+  // grid would produce for that date and open its drawer.
+  const handleTrendSelectDay = (date: string) => {
+    const monthDate = new Date(`${date}T00:00:00`);
+    if (Number.isNaN(monthDate.getTime())) return;
+    const day = buildCalendarDays(
+      historyRecords,
+      monthDate,
+      workingHours,
+      employees.map((e) => String(e.id)),
+    ).find((d) => d?.date === date);
+    if (day) setSelectedDay(day);
+  };
+
+  // Shared post-correction refresh for the day drawer and the Today
+  // quick-action: hook reads + calendar month + trend register.
+  const handlePunchesCorrected = () => {
+    setAttendanceTick((n) => n + 1);
+    void fetchAttendance();
+    void data.fetchHistory();
+  };
 
   const updateDay = (
     day: string,
@@ -224,11 +335,11 @@ const AttendanceManagement = () => {
   // Copy the first open day's times onto every open day — the common case of
   // "same hours every day" without retyping seven times.
   const applyToAllOpenDays = () => {
-    const template = DAY_KEYS.map((d) => daysForm[d]).find((d) => d?.is_open);
+    const template = WORKING_DAY_KEYS.map((d) => daysForm[d]).find((d) => d?.is_open);
     if (!template) return;
     setDaysForm((prev) => {
       const next: WorkingHours = { ...prev };
-      for (const day of DAY_KEYS) {
+      for (const day of WORKING_DAY_KEYS) {
         if (next[day]?.is_open) {
           next[day] = { ...next[day], open_time: template.open_time, close_time: template.close_time };
         }
@@ -238,16 +349,12 @@ const AttendanceManagement = () => {
     toast.success(t("attendance.timesAppliedToAll"));
   };
 
-  const detailOf = (err: unknown): string | null => {
-    const e = err as { response?: { data?: { detail?: unknown } } };
-    const d = e?.response?.data?.detail;
-    return typeof d === "string" ? d : null;
-  };
+  const detailOf = (err: unknown): string | null => apiErrorDetail(err);
 
   const handleSaveSettings = async () => {
     try {
       const workingHoursPayload: Record<string, unknown> = {};
-      for (const day of DAY_KEYS) {
+      for (const day of WORKING_DAY_KEYS) {
         const current = daysForm[day];
         const isOpen = current?.is_open !== false;
         workingHoursPayload[day] = {
@@ -263,11 +370,11 @@ const AttendanceManagement = () => {
         auto_penalty_enabled: settingsForm.auto_penalty_enabled,
       };
       // Send the PIN only when the user typed a new one — empty means keep.
-      if (pinForm && !/^\d{4}$/.test(pinForm)) {
+      if (pinForm && !/^(?:\d{4}|\d{6})$/.test(pinForm)) {
         toast.error(t("attendance.penaltyPinInvalid"));
         return;
       }
-      if (/^\d{4}$/.test(pinForm)) {
+      if (/^(?:\d{4}|\d{6})$/.test(pinForm)) {
         payload.penalty_cancel_pin = pinForm;
       }
       await api.post("/barber-presence/working-hours", payload);
@@ -292,11 +399,9 @@ const AttendanceManagement = () => {
       setLeaveForm({ ...emptyLeaveForm });
       await fetchLeaves(leaveFilter);
     } catch (err) {
-      const apiErr = err as { response?: { data?: { detail?: unknown } }; message?: string };
+      const apiErr = err as { message?: string };
       toast.error(
-        (typeof apiErr?.response?.data?.detail === "string" && apiErr.response.data.detail) ||
-          apiErr?.message ||
-          t("attendance.leaveFailed"),
+        apiErrorDetail(err) || apiErr?.message || t("attendance.leaveFailed"),
       );
     }
   };
@@ -315,13 +420,17 @@ const AttendanceManagement = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <PageShell contained>
-        <AttendanceLoading />
-      </PageShell>
-    );
-  }
+  // Per-surface skeleton variant while the first load is in flight; the
+  // shell (header/KPIs/command bar/nav) renders immediately instead of a
+  // full-page loader swap.
+  const skeletonVariant =
+    effectiveView === "calendar"
+      ? "calendar"
+      : effectiveView === "register"
+        ? "forms"
+        : effectiveView === "today" || effectiveView === "leaves"
+          ? "rows"
+          : "table";
 
   return (
     <div>
@@ -330,21 +439,15 @@ const AttendanceManagement = () => {
         open={!!selectedDay}
         day={selectedDay}
         employees={employees}
+        locale={locale}
+        canCorrect={canApproveLeaves}
+        onCorrected={handlePunchesCorrected}
         t={tt}
         onClose={() => setSelectedDay(null)}
       />
       <PageShell contained>
         <div className="space-y-4">
-        <AttendancePageHeader
-          onShowSettings={() => setShowSettings(true)}
-          onExportPDF={handleExportPDF}
-          onRefresh={() => {
-            void fetchAttendance();
-            void data.fetchHistory();
-          }}
-          loading={loading}
-          t={tt}
-        />
+        <AttendancePageHeader t={tt} />
 
         {loadError && (
           <InlineNotice tone="error">
@@ -361,22 +464,60 @@ const AttendanceManagement = () => {
         )}
         {secondaryError && <InlineNotice tone="warning">{secondaryError}</InlineNotice>}
 
-        <AttendanceStatsCards todayRecords={todayRecords} lateEmployees={lateEmployees} t={tt} />
-        <AttendanceViewTabs activeViewMode={activeViewMode} onChange={setActiveViewMode} t={tt} />
+        <AttendanceStatsCards todayRecords={todayRecords} lateEmployees={lateEmployees} absence={absence} loading={loading} t={tt} />
+        <AttendanceCommandBar
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          startDate={startDate}
+          onStartDateChange={setStartDate}
+          endDate={endDate}
+          onEndDateChange={setEndDate}
+          onExportPDF={handleExportPDF}
+          onExportCSV={handleExportCsv}
+          onRefresh={() => {
+            void fetchAttendance();
+            void data.fetchHistory();
+          }}
+          loading={loading}
+          onShowSettings={() => setShowSettings(true)}
+          area={activeArea}
+          sub={effectiveView}
+          onApplySavedView={applySavedView}
+          t={tt}
+        />
+        <AttendanceAreaNav area={activeArea} onChange={setActiveArea} t={tt} />
+        <AttendanceSubNav
+          area={activeArea}
+          sub={effectiveView}
+          onChange={(sub) => {
+            if (activeArea === "records") setRecordsSub(sub as RecordsSubTab);
+            else if (activeArea === "financial") setFinancialSub(sub as FinancialSubTab);
+          }}
+          t={tt}
+        />
 
-        {activeViewMode === "today" && (
+        {loading && effectiveView !== "archive" ? (
+          <AttendanceViewSkeleton
+            variant={skeletonVariant}
+            label={t("attendance.loadingData")}
+          />
+        ) : (
+          <>
+        {effectiveView === "today" && (
           <AttendanceDashboardView
             todayRecords={todayRecords}
             t={tt}
             locale={locale}
             onOpenEmployeeFile={(id) => openEmployeeQuickView(String(id))}
             absence={absence}
+            canCorrect={canApproveLeaves}
+            onCorrected={handlePunchesCorrected}
           />
         )}
-        {activeViewMode === "register" && (
+        {effectiveView === "register" && (
           <RegisterView employees={employees} onRefresh={fetchAttendance} t={tt} />
         )}
-        {activeViewMode === "leaves" && (
+        {effectiveView === "leaves" && (
           <LeavesView
             leaves={leaves}
             leaveFilter={leaveFilter}
@@ -389,7 +530,7 @@ const AttendanceManagement = () => {
             locale={locale}
           />
         )}
-        {activeViewMode === "calendar" && (
+        {effectiveView === "calendar" && (
           <CalendarView
             records={historyRecords}
             calendarMonth={calendarMonth}
@@ -399,224 +540,53 @@ const AttendanceManagement = () => {
             locale={locale}
             employees={employees}
             allEmployeeIds={employees.map((e) => String(e.id))}
+            refreshKey={attendanceTick}
             onSelectDay={setSelectedDay}
           />
         )}
-        {activeViewMode === "analytics" && (
-          <MonthlyView processedData={processedData} t={tt} locale={locale} language={language} />
+        {effectiveView === "analytics" && (
+          <MonthlyView processedData={processedData} records={historyRecords} startDate={startDate} endDate={endDate} refreshKey={attendanceTick} onSelectDay={handleTrendSelectDay} employees={employees} workingHours={workingHours} t={tt} locale={locale} language={language} />
         )}
-        {activeViewMode === "penalties" && (
+        {effectiveView === "penalties" && (
           <PenaltiesView t={tt} locale={locale} language={language} employees={employees} />
         )}
-        {activeViewMode === "archive" && (
+        {effectiveView === "archive" && (
           <ArchiveView
             t={tt}
             locale={locale}
             language={language}
+            searchTerm={searchTerm}
           />
+        )}
+          </>
         )}
         </div>
       </PageShell>
 
-      <Dialog open={showSettings} onOpenChange={setShowSettings}>
-        <DialogContent className="max-w-lg rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-black">{t("attendance.settingsTitle")}</DialogTitle>
-          </DialogHeader>
-          <div className="max-h-[70vh] space-y-5 overflow-y-auto pe-1">
-            {/* ===== ساعات العمل لكل يوم ===== */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-black uppercase tracking-wide text-content-secondary">{t("attendance.hoursPerDay")}</p>
-                <Button variant="outline" size="sm" className="h-8 rounded-lg text-[11px] font-bold" onClick={applyToAllOpenDays}>
-                  {t("attendance.applyToAllDays")}
-                </Button>
-              </div>
-              {DAY_KEYS.map((day) => {
-                const dayForm = daysForm[day];
-                const isOpen = dayForm?.is_open !== false;
-                return (
-                  <div
-                    key={day}
-                    className={cn(
-                      "flex items-center gap-2 rounded-xl border border-line bg-muted/5 p-2",
-                      !isOpen && "opacity-60",
-                    )}
-                  >
-                    <Switch
-                      checked={isOpen}
-                      onCheckedChange={(v: boolean) => updateDay(day, { is_open: v })}
-                      aria-label={t("workingHours.toggleAria", { day: t(`workingHours.day.${day}`) })}
-                    />
-                    <span className="w-16 shrink-0 text-xs font-black text-content">
-                      {t(`workingHours.day.${day}`)}
-                    </span>
-                    <Input
-                      type="time"
-                      value={dayForm?.open_time || "09:00"}
-                      onChange={(e) => updateDay(day, { open_time: e.target.value })}
-                      disabled={!isOpen}
-                      aria-label={t("attendance.openingTime")}
-                      className="h-9 rounded-lg text-sm"
-                    />
-                    <span className="text-content-secondary">←</span>
-                    <Input
-                      type="time"
-                      value={dayForm?.close_time || "22:00"}
-                      onChange={(e) => updateDay(day, { close_time: e.target.value })}
-                      disabled={!isOpen}
-                      aria-label={t("attendance.closingTime")}
-                      className="h-9 rounded-lg text-sm"
-                    />
-                  </div>
-                );
-              })}
-            </div>
+      <AttendanceSettingsDialog
+        open={showSettings}
+        onOpenChange={setShowSettings}
+        daysForm={daysForm}
+        onUpdateDay={updateDay}
+        onApplyToAllOpenDays={applyToAllOpenDays}
+        settingsForm={settingsForm}
+        onSettingsFormChange={setSettingsForm}
+        pinForm={pinForm}
+        onPinFormChange={setPinForm}
+        penaltyPinConfigured={penaltyPinConfigured}
+        onSave={handleSaveSettings}
+        t={tt}
+      />
 
-            {/* ===== سياسة التأخير ===== */}
-            <div className="space-y-3 border-t border-line pt-4">
-              <p className="text-[11px] font-black uppercase tracking-wide text-content-secondary">{t("attendance.policyTitle")}</p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="set-late" className="mb-1 block text-[11px] font-bold text-content-secondary">
-                    {t("attendance.lateLimit")}
-                  </label>
-                  <Input id="set-late" type="number" min={0} max={240} value={settingsForm.late_threshold} onChange={(e) => setSettingsForm({ ...settingsForm, late_threshold: Number(e.target.value) })} className="h-11 rounded-xl" />
-                </div>
-                <div>
-                  <label htmlFor="set-penalty" className="mb-1 block text-[11px] font-bold text-content-secondary">
-                    {t("attendance.penaltyPerMinute")}
-                  </label>
-                  <Input id="set-penalty" type="number" min={0} max={100} step="0.25" value={settingsForm.late_penalty_per_minute} onChange={(e) => setSettingsForm({ ...settingsForm, late_penalty_per_minute: Number(e.target.value) })} className="h-11 rounded-xl" />
-                </div>
-              </div>
-              <p className="text-[11px] font-medium text-content-secondary">{t("attendance.penaltyPerMinuteHint")}</p>
-              <label htmlFor="set-auto-penalty" className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-muted/10 p-3">
-                <Switch
-                  id="set-auto-penalty"
-                  checked={settingsForm.auto_penalty_enabled}
-                  onCheckedChange={(v: boolean) => setSettingsForm({ ...settingsForm, auto_penalty_enabled: v })}
-                />
-                <span className="min-w-0">
-                  <span className="block text-xs font-black text-content">{t("attendance.autoPenaltyLabel")}</span>
-                  <span className="mt-0.5 block text-[11px] font-medium text-content-secondary">{t("attendance.autoPenaltyHint")}</span>
-                </span>
-              </label>
-
-              {/* ===== رقم إلغاء الجزاء (4 أرقام) ===== */}
-              <div className="space-y-1.5 rounded-xl border border-line bg-muted/10 p-3">
-                <label htmlFor="set-pin" className="flex items-center justify-between gap-2 text-xs font-black text-content">
-                  <span>{t("attendance.penaltyPinLabel")}</span>
-                  <span className={cn(
-                    "rounded-full px-2 py-0.5 text-[10px] font-black",
-                    penaltyPinConfigured ? "bg-success-bg text-success" : "bg-warning-bg text-warning",
-                  )}>
-                    {penaltyPinConfigured ? t("attendance.penaltyPinSet") : t("attendance.penaltyPinMissing")}
-                  </span>
-                </label>
-                <Input
-                  id="set-pin"
-                  type="password"
-                  inputMode="numeric"
-                  maxLength={4}
-                  autoComplete="new-password"
-                  value={pinForm}
-                  onChange={(e) => setPinForm(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                  placeholder={penaltyPinConfigured ? "••••" : "1234"}
-                  className="h-11 rounded-xl tracking-[0.5em]"
-                  aria-label={t("attendance.penaltyPinLabel")}
-                />
-                <p className="text-[11px] font-medium text-content-secondary">{t("attendance.penaltyPinHint")}</p>
-              </div>
-            </div>
-
-            <div className="flex gap-2 pt-1">
-              <Button variant="outline" className="h-11 flex-1 rounded-xl" onClick={() => setShowSettings(false)}>
-                {t("attendance.cancel")}
-              </Button>
-              <Button className="h-11 flex-1 rounded-xl" onClick={handleSaveSettings}>
-                {t("attendance.save")}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={showLeaveForm} onOpenChange={setShowLeaveForm}>
-        <DialogContent className="max-w-md rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-black">{t("attendance.newLeave")}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <label htmlFor="lv-emp" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
-                {t("attendance.employee")}
-              </label>
-              <Select value={leaveForm.employee_id} onValueChange={(v) => setLeaveForm({ ...leaveForm, employee_id: v })}>
-                <SelectTrigger id="lv-emp" className="h-11 rounded-xl">
-                  <SelectValue placeholder={t("attendance.selectEmployeeLabel")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {employees.map((emp) => (
-                    <SelectItem key={emp.id} value={String(emp.id)}>
-                      {emp.full_name || emp.name || `#${emp.id}`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label htmlFor="lv-type" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
-                {t("attendance.leaveType")}
-              </label>
-              <Select value={leaveForm.type} onValueChange={(v) => setLeaveForm({ ...leaveForm, type: v })}>
-                <SelectTrigger id="lv-type" className="h-11 rounded-xl">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="vacation">{t("attendance.vacation")}</SelectItem>
-                  <SelectItem value="sick">{t("attendance.sick")}</SelectItem>
-                  <SelectItem value="other">{t("attendance.other")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="lv-from" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
-                  {t("attendance.from")}
-                </label>
-                <Input id="lv-from" type="date" value={leaveForm.start_date} onChange={(e) => setLeaveForm({ ...leaveForm, start_date: e.target.value })} className="h-11 rounded-xl" />
-              </div>
-              <div>
-                <label htmlFor="lv-to" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
-                  {t("attendance.to")}
-                </label>
-                <Input id="lv-to" type="date" value={leaveForm.end_date} onChange={(e) => setLeaveForm({ ...leaveForm, end_date: e.target.value })} className="h-11 rounded-xl" />
-              </div>
-            </div>
-            <div>
-              <label htmlFor="lv-reason" className="mb-1 block text-[11px] font-black uppercase tracking-wide text-content-secondary">
-                {t("attendance.reason")}
-              </label>
-              <textarea
-                id="lv-reason"
-                value={leaveForm.reason}
-                onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
-                className="mt-1 min-h-[88px] w-full rounded-xl border border-line bg-raised p-3 text-sm font-medium"
-                placeholder={t("attendance.reasonPlaceholder")}
-              />
-            </div>
-            <div className="flex gap-2 pt-1">
-              <Button variant="outline" className="h-11 flex-1 rounded-xl" onClick={() => setShowLeaveForm(false)}>
-                {t("attendance.cancel")}
-              </Button>
-              <Button className="h-11 flex-1 rounded-xl" onClick={handleCreateLeave}>
-                {t("attendance.send")}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <NewLeaveDialog
+        open={showLeaveForm}
+        onOpenChange={setShowLeaveForm}
+        form={leaveForm}
+        onFormChange={setLeaveForm}
+        employees={employees}
+        onSubmit={() => void handleCreateLeave()}
+        t={tt}
+      />
     </div>
   );
 };

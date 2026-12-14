@@ -120,6 +120,7 @@ const EMPTY_SUMMARY: EmployeePerformanceSummary = {
 export async function fetchEmployeeRoster(params: {
   from_date: string;
   to_date: string;
+  employee_id?: number;
 }): Promise<EmployeePerformanceResponse> {
   const first = await api.get("/reports/employee-performance", {
     params: { ...params, page: 1, page_size: EMPLOYEE_ROSTER_PAGE_SIZE },

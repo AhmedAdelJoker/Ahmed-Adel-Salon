@@ -16,6 +16,7 @@ import {
   Trophy,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { Badge } from "@/components/ui/badge";
@@ -35,7 +36,7 @@ import { neutralizeCsvFormula } from "@/lib/money/financialAnalytics";
 import { Money } from "@/components/shared/Money";
 import { MetricCard } from "@/components/shared/MetricCard";
 import { motion, AnimatePresence } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { TableCard } from "@/components/shared/TableCard";
 import { PremiumCard } from "@/components/shared/PremiumUI";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -239,6 +240,11 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
   const rtl = isRTL(resolvedLang);
   const ForwardIcon = lang === "ar" ? ChevronLeft : ChevronRight;
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Staff drill-down from the operational cockpit lands here as ?employee=<id>.
+  const employeeParam = Number(searchParams.get("employee"));
+  const employeeId =
+    Number.isInteger(employeeParam) && employeeParam > 0 ? employeeParam : null;
   const [query, setQuery] = useState("");
   const [fromDate, setFromDate] = useState(firstDayOfMonth());
   const [toDate, setToDate] = useState(todayKey());
@@ -257,8 +263,13 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
   // is paged through instead: one set then describes the percentages, the
   // footer, the export and the printed sheet.
   const { data, isLoading, isFetching, error, refetch } = useQuery<EmployeePerformanceResponse>({
-    queryKey: ["reports", "employee-performance", "roster", fromDate, toDate],
-    queryFn: () => fetchEmployeeRoster({ from_date: fromDate, to_date: toDate }),
+    queryKey: ["reports", "employee-performance", "roster", fromDate, toDate, employeeId],
+    queryFn: () =>
+      fetchEmployeeRoster({
+        from_date: fromDate,
+        to_date: toDate,
+        ...(employeeId ? { employee_id: employeeId } : {}),
+      }),
     staleTime: 30_000,
     placeholderData: (previous) => previous,
   });
@@ -548,6 +559,32 @@ export default function EmployeeReports({ embedded = false }: { embedded?: boole
             total: formatNumber(serverTotal),
           })}
         </p>
+      )}
+
+      {employeeId !== null && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-raised px-4 py-3 print:hidden">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-content-secondary">
+            <Users size={14} aria-hidden="true" />
+            {t("empReports.employeeOnly")}
+            {rawRows[0]?.employee_name ? (
+              <span className="text-content">{rawRows[0].employee_name}</span>
+            ) : null}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 rounded-lg px-2 text-[11px] font-black text-accent"
+            onClick={() => {
+              const params = new URLSearchParams(searchParams);
+              params.delete("employee");
+              setSearchParams(params, { replace: true });
+            }}
+          >
+            <X size={13} aria-hidden="true" />
+            {t("empReports.clearEmployeeFilter")}
+          </Button>
+        </div>
       )}
 
       {/* Filters — presets + dates + search */}

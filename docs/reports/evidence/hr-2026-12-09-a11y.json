@@ -1,0 +1,54 @@
+{
+  "hrDark": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "count": 3,
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "sample": "Fix any of the following:   Element has insufficient color contrast of 4.45 (foreground color: #09090b, background color: #6366f1, font size: 10.5pt (14px), font weight: normal). E"
+    }
+  ],
+  "metrics": {
+    "totalTextNodes": 43,
+    "smallText": 22,
+    "fontSizes": {
+      "24px": 1,
+      "14px": 8,
+      "11px": 12,
+      "30px": 5,
+      "12px": 7,
+      "10px": 10
+    },
+    "totalControls": 23,
+    "smallControls": 7,
+    "hasH1": false,
+    "headings": [
+      "H2:إدارة الموظفين",
+      "H3:Ahmed adel",
+      "H3:احمد عادل ابراهيم"
+    ]
+  },
+  "hrLight": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "count": 3,
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "sample": "Fix any of the following:   Element has insufficient color contrast of 4.45 (foreground color: #09090b, background color: #6366f1, font size: 10.5pt (14px), font weight: normal). E"
+    }
+  ],
+  "archiveLight": [],
+  "hrMobile": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "count": 1,
+      "help": "Elements must meet minimum color contrast ratio thresholds",
+      "sample": "Fix any of the following:   Element has insufficient color contrast of 4.45 (foreground color: #09090b, background color: #6366f1, font size: 10.5pt (14px), font weight: normal). E"
+    }
+  ],
+  "mobileOverflow": {
+    "scrollW": 380,
+    "vw": 390
+  }
+}

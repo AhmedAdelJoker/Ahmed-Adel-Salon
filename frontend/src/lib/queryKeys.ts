@@ -51,6 +51,19 @@ const EVENT_ALIASES: Record<string, QueryKey[]> = {
   employee_updated: [["employees"], ["hr"]],
   attendance_recorded: [["attendance"], ["dashboard"]],
   payroll_processed: [["payroll"], ["reports"]],
+  // Payroll realtime (payroll_realtime.publish_payroll_event): every open
+  // payroll/archive screen refetches the affected slices immediately.
+  payroll_paid: [["payroll"], ["payroll-archive"], ["payroll-period-lock"], ["cashbox"], ["reports"]],
+  payroll_bulk_paid: [["payroll"], ["payroll-archive"], ["payroll-period-lock"], ["cashbox"], ["reports"]],
+  payroll_calculated: [["payroll"], ["payroll-archive"]],
+  payroll_audited: [["payroll"], ["payroll-archive"]],
+  payroll_updated: [["payroll"], ["payroll-archive"]],
+  payroll_cancelled: [["payroll"], ["payroll-archive"]],
+  payroll_period_locked: [["payroll"], ["payroll-archive"], ["payroll-period-lock"]],
+  payroll_period_unlocked: [["payroll"], ["payroll-archive"], ["payroll-period-lock"]],
+  payroll_advance_created: [["payroll"], ["payroll-archive"]],
+  payroll_advance_deleted: [["payroll"], ["payroll-archive"]],
+  payroll_bulk_cancelled: [["payroll"], ["payroll-archive"], ["payroll-period-lock"]],
   expense_created: [["expenses"], ["reports"]],
   expense_approved: [["expenses"], ["cashbox"], ["reports"]],
 };

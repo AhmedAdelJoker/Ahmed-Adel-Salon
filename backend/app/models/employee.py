@@ -65,14 +65,10 @@ class Employee(Base):
     archived_at = Column(DateTime(timezone=True), nullable=True)
     archive_reason = Column(String(500), nullable=True)
     archived_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
-    work_days_json = Column(JSON, nullable=True)
-    work_hours_json = Column(JSON, nullable=True)
-    
-    # Compatibility with old Barber model
+    # The only visibility switches. The former `allow_*` aliases were never
+    # written by any UI and have been dropped (migration hrcols20261).
     show_in_pos = Column(Boolean, nullable=False, default=True)
     show_in_booking = Column(Boolean, nullable=False, default=True)
-    allow_online_booking = Column(Boolean, nullable=False, default=True) # alias for show_in_booking
-    allow_walk_in_assignment = Column(Boolean, nullable=False, default=True) # alias for show_in_pos
     
     display_order = Column(Integer, nullable=False, default=0)
     is_active = Column(Boolean, nullable=False, default=True)
@@ -119,7 +115,6 @@ class Employee(Base):
     services = relationship("Service", secondary=employee_services, back_populates="employees")
     time_offs = relationship("EmployeeTimeOff", back_populates="employee", cascade="all, delete-orphan")
     presence_logs = relationship("EmployeePresenceLog", back_populates="employee", cascade="all, delete-orphan")
-    attendance_archives = relationship("AttendanceArchive", back_populates="employee", cascade="all, delete-orphan")
     attendance_penalties = relationship("AttendancePenalty", back_populates="employee", cascade="all, delete-orphan")
     payroll_records = relationship("PayrollRecord", back_populates="employee")
     reviews = relationship("Review", back_populates="employee")

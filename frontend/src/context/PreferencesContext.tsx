@@ -13,12 +13,15 @@ import { useAuth } from "@/context/AuthContext";
 import { SocketContext } from "@/context/SocketContext";
 import i18n, { applyDocumentDirection } from "@/i18n";
 
+/** The theme actually painted. Tokens and Tailwind only understand these two. */
 export type ThemeName = "light" | "dark";
+/** The persisted choice. `system` resolves through the OS preference. */
+export type ThemePreference = ThemeName | "system";
 export type LanguageCode = "ar" | "en";
 
 export interface Preferences {
   language: LanguageCode;
-  theme: ThemeName;
+  theme: ThemePreference;
   notifications_enabled: boolean;
 }
 
@@ -29,7 +32,10 @@ export type PreferencesUpdate =
 export interface PreferencesContextValue {
   preferences: Preferences;
   darkMode: boolean;
-  theme: ThemeName;
+  /** Persisted choice, which may be `system`. */
+  theme: ThemePreference;
+  /** Painted theme after resolving `system` against the OS. */
+  resolvedTheme: ThemeName;
   loading: boolean;
   saving: boolean;
   error: string;
@@ -39,7 +45,7 @@ export interface PreferencesContextValue {
     payload: Partial<Preferences>,
   ) => Promise<Preferences | null>;
   resetPreferencesToDefault: () => void;
-  setTheme: (theme: ThemeName) => Promise<Preferences | null>;
+  setTheme: (theme: ThemePreference) => Promise<Preferences | null>;
   toggleTheme: () => Promise<Preferences | null>;
   setLanguage: (language: LanguageCode) => Promise<Preferences | null>;
   toggleLanguage: () => Promise<Preferences | null>;
@@ -62,24 +68,50 @@ const DEFAULT_PREFERENCES: Preferences = {
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
 
-function getStoredTheme(): ThemeName {
-  if (typeof window === "undefined") return DEFAULT_PREFERENCES.theme;
-  const storedTheme = localStorage.getItem("theme");
-  if (storedTheme === "light" || storedTheme === "dark") return storedTheme;
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches
+const THEME_PREFERENCES: readonly ThemePreference[] = [
+  "light",
+  "dark",
+  "system",
+];
+
+function isThemePreference(value: unknown): value is ThemePreference {
+  return (
+    typeof value === "string" &&
+    (THEME_PREFERENCES as readonly string[]).includes(value)
+  );
+}
+
+function systemTheme(): ThemeName {
+  if (typeof window === "undefined" || !window.matchMedia) return "dark";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
     : "light";
 }
 
+function resolveThemePreference(preference: ThemePreference): ThemeName {
+  return preference === "system" ? systemTheme() : preference;
+}
+
 /**
- * Reads the explicit theme this device last used, or null when the user has
- * never chosen one. `null` means "follow the system", which is distinct from
- * "chose dark" — see `resolvePreference`.
+ * Reads the theme choice this device last used, or null when the user has
+ * never chosen one. `null` means "nothing chosen yet", which is distinct from
+ * "chose system" — see `resolvePreference`.
  */
-function getExplicitTheme(): ThemeName | null {
+function getStoredThemePreference(): ThemePreference | null {
   if (typeof window === "undefined") return null;
   const stored = localStorage.getItem("theme");
-  return stored === "light" || stored === "dark" ? stored : null;
+  return isThemePreference(stored) ? stored : null;
+}
+
+/**
+ * Paint value for the not-yet-loaded fallbacks. Deliberately the *resolved*
+ * OS theme, never the literal `system`: `applyTheme` persists what it paints,
+ * so falling back to `system` would manufacture an explicit choice that then
+ * outranks the profile on load — and makes a later click on "System" look
+ * like re-selecting the current value, silently dropping the save.
+ */
+function fallbackThemePreference(): ThemePreference {
+  return getStoredThemePreference() ?? systemTheme();
 }
 
 /**
@@ -125,7 +157,7 @@ function normalizePreferences(
 ): Preferences {
   return {
     language: data.language === "en" ? "en" : "ar",
-    theme: data.theme === "light" ? "light" : "dark",
+    theme: isThemePreference(data.theme) ? data.theme : "dark",
     notifications_enabled:
       typeof data.notifications_enabled === "boolean"
         ? data.notifications_enabled
@@ -133,10 +165,13 @@ function normalizePreferences(
   };
 }
 
-function applyTheme(theme: ThemeName): void {
+function applyTheme(theme: ThemePreference): void {
   if (typeof document === "undefined") return;
 
-  const safeTheme = theme === "light" ? "light" : "dark";
+  const safePreference: ThemePreference = isThemePreference(theme)
+    ? theme
+    : "dark";
+  const safeTheme = resolveThemePreference(safePreference);
   const root = document.documentElement;
 
   root.setAttribute("data-theme", safeTheme);
@@ -148,7 +183,10 @@ function applyTheme(theme: ThemeName): void {
   document.body?.classList.toggle("dark", safeTheme === "dark");
   document.body?.classList.toggle("light", safeTheme === "light");
 
-  localStorage.setItem("theme", safeTheme);
+  // Persist the *choice*, not the resolution: writing the resolved theme here
+  // would silently turn a `system` preference into an explicit light/dark on
+  // the first paint, and the OS switch would stop having any effect.
+  localStorage.setItem("theme", safePreference);
 }
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
@@ -158,7 +196,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
   const [preferences, setPreferencesState] = useState<Preferences>(() => ({
     ...DEFAULT_PREFERENCES,
-    theme: getStoredTheme(),
+    theme: fallbackThemePreference(),
     // Applied before the first paint so an English user never sees a frame of
     // RTL Arabic layout flipping to LTR once preferences resolve.
     language: getStoredLanguage() ?? DEFAULT_PREFERENCES.language,
@@ -177,7 +215,22 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   // changes (setPreferences, setTheme, loadPreferences after login).
   const themeHydrated = useRef(false);
 
-  const darkMode = preferences.theme === "dark";
+  // Tracked in state (not read ad-hoc during render) so that flipping the OS
+  // appearance while the preference is `system` repaints immediately instead
+  // of waiting for the next navigation.
+  const [osTheme, setOsTheme] = useState<ThemeName>(() => systemTheme());
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (event: MediaQueryListEvent) =>
+      setOsTheme(event.matches ? "dark" : "light");
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  const resolvedTheme: ThemeName =
+    preferences.theme === "system" ? osTheme : preferences.theme;
+  const darkMode = resolvedTheme === "dark";
 
   // The document direction has to track the initial language too, not just
   // later updates: the i18n module's boot hook runs before this provider
@@ -202,7 +255,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     if (!token || !isAuthenticated) {
       const localPreferences = {
         ...DEFAULT_PREFERENCES,
-        theme: getStoredTheme(),
+        theme: fallbackThemePreference(),
         language: storedLanguage ?? DEFAULT_PREFERENCES.language,
       };
       setPreferencesState(localPreferences);
@@ -221,7 +274,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     if (needsTwoFactorEnrollment()) {
       const localPreferences = {
         ...DEFAULT_PREFERENCES,
-        theme: getStoredTheme(),
+        theme: fallbackThemePreference(),
         language: storedLanguage ?? DEFAULT_PREFERENCES.language,
       };
       setPreferencesState(localPreferences);
@@ -247,9 +300,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         ) as LanguageCode,
         theme: resolvePreference(
           serverPreferences.theme,
-          getExplicitTheme(),
-          ["light", "dark"],
-        ) as ThemeName,
+          getStoredThemePreference(),
+          THEME_PREFERENCES,
+        ) as ThemePreference,
       };
       // Persist the resolved values so the bootstrap block, i18next's detector
       // and the next boot all agree with the profile instead of re-deriving it.
@@ -263,7 +316,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       const apiErr = err as ApiErrorShape;
       const localPreferences = {
         ...DEFAULT_PREFERENCES,
-        theme: getStoredTheme(),
+        theme: fallbackThemePreference(),
         language: storedLanguage ?? DEFAULT_PREFERENCES.language,
       };
       setPreferencesState(localPreferences);
@@ -310,20 +363,26 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }
 
   function resetPreferencesToDefault() {
-    const nextPreferences = { ...DEFAULT_PREFERENCES, theme: getStoredTheme() };
+    const nextPreferences = {
+      ...DEFAULT_PREFERENCES,
+      theme: fallbackThemePreference(),
+    };
     setPreferencesState(nextPreferences);
     applyTheme(nextPreferences.theme);
   }
 
-  async function setTheme(theme: ThemeName): Promise<Preferences | null> {
-    const nextTheme: ThemeName = theme === "light" ? "light" : "dark";
+  async function setTheme(theme: ThemePreference): Promise<Preferences | null> {
+    const nextTheme: ThemePreference = isThemePreference(theme)
+      ? theme
+      : "dark";
     const nextPreferences: Preferences = { ...preferences, theme: nextTheme };
     setPreferences(nextPreferences);
     return updatePreferences(nextPreferences);
   }
 
+  /** Flips the painted theme, leaving `system` mode for an explicit choice. */
   async function toggleTheme() {
-    return setTheme(preferences.theme === "light" ? "dark" : "light");
+    return setTheme(resolvedTheme === "light" ? "dark" : "light");
   }
 
   async function setLanguage(
@@ -360,8 +419,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       themeHydrated.current = true;
       return;
     }
+    // Re-run when the OS flips too (`resolvedTheme` changes while the
+    // preference stays `system`), otherwise the page keeps the old paint.
     applyTheme(preferences.theme);
-  }, [preferences.theme]);
+  }, [preferences.theme, resolvedTheme]);
 
   // Keep i18next + <html> dir/lang aligned with prefs (covers server-loaded
   // language on login / other devices).
@@ -382,6 +443,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       preferences,
       darkMode,
       theme: preferences.theme,
+      resolvedTheme,
       loading,
       saving,
       error,
@@ -394,7 +456,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       setLanguage,
       toggleLanguage,
     }),
-    [preferences, darkMode, loading, saving, error],
+    [preferences, darkMode, resolvedTheme, loading, saving, error],
   );
 
   return (

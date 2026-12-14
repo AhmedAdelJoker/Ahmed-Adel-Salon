@@ -1,14 +1,17 @@
+import { useMemo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import {
   Archive,
   CalendarOff,
   DollarSign,
+  Download,
   Eye,
   Pencil,
   Plus,
   RotateCcw,
   Users,
+  X,
 } from "lucide-react";
 import { useUI } from "@/context/UIContext";
 import { Button } from "@/components/ui/button";
@@ -25,6 +28,7 @@ import { PremiumCard } from "@/components/shared/PremiumUI";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { EmployeePhoto } from "@/components/shared/EmployeePhoto";
 import { useTranslation } from "react-i18next";
+import { useBulkSelection } from "@/features/hr/hooks/useBulkSelection";
 import { getIntlLocale } from "@/lib/format/locale";
 import {
   employmentTypeLabel,
@@ -89,8 +93,8 @@ function VisibilityCell({
           })}
           className={
             part.on
-              ? "inline-flex items-center gap-1 rounded-md border border-line bg-raised px-1.5 py-0.5 text-[10px] font-semibold text-content-secondary"
-              : "inline-flex items-center gap-1 rounded-md border border-line bg-sunken px-1.5 py-0.5 text-[10px] font-semibold text-content-disabled line-through"
+              ? "inline-flex items-center gap-1 rounded-md border border-line bg-raised px-1.5 py-0.5 text-xs font-semibold text-content-secondary"
+              : "inline-flex items-center gap-1 rounded-md border border-line bg-sunken px-1.5 py-0.5 text-xs font-semibold text-content-tertiary line-through"
           }
         >
           <span
@@ -124,6 +128,9 @@ export default function EmployeeTable({
   hasActiveFilters = false,
   onClearFilters,
   onCreate,
+  onBulkArchive,
+  onBulkExport,
+  selectionResetKey,
 }: {
   employees: EmployeeRecord[];
   onEdit: (emp: any) => void;
@@ -132,6 +139,10 @@ export default function EmployeeTable({
   hasActiveFilters?: boolean;
   onClearFilters?: () => void;
   onCreate?: () => void;
+  onBulkArchive?: (employees: EmployeeRecord[]) => void;
+  onBulkExport?: (employees: EmployeeRecord[]) => void;
+  /** Change to clear the selection (filter/page change, after a bulk op). */
+  selectionResetKey?: string | number;
 }) {
   const { t, i18n } = useTranslation("owner");
   const language = i18n.resolvedLanguage || i18n.language || "ar";
@@ -139,6 +150,31 @@ export default function EmployeeTable({
   const navigate = useNavigate();
   const { openEmployeeQuickView } = useUI();
   const reduceMotion = useReducedMotion();
+
+  // Bulk selection survives paging (ids + row snapshots), and is cleared by
+  // the parent changing `selectionResetKey` — a new filter/page, or after a
+  // bulk action has been applied to the freshly refetched roster.
+  const {
+    selected,
+    selectedList,
+    toggleOne: toggleEmployee,
+    selectMany,
+    deselectMany,
+    clear: clearSelection,
+  } = useBulkSelection(selectionResetKey);
+  const pageIds = useMemo(
+    () =>
+      employees
+        .filter((e) => e.id != null)
+        .map((e) => String(e.id)),
+    [employees],
+  );
+  const allPageSelected =
+    pageIds.length > 0 && pageIds.every((id) => !!selected[id]);
+  const toggleAllOnPage = () => {
+    if (allPageSelected) deselectMany(employees);
+    else selectMany(employees);
+  };
 
   const statusLabel = (status?: string) =>
     status === "active"
@@ -176,7 +212,7 @@ export default function EmployeeTable({
             ) : onCreate ? (
               <Button
                 onClick={onCreate}
-                className="rounded-lg bg-accent font-semibold text-content-on-accent"
+                className="rounded-lg bg-accent-600 font-semibold text-white"
               >
                 <Plus size={16} className="ms-1.5" /> {t("hr.addEmployee")}
               </Button>
@@ -190,29 +226,81 @@ export default function EmployeeTable({
   return (
     <motion.div {...enterProps}>
       <PremiumCard noPadding className="overflow-hidden">
+        {selectedList.length > 0 && (onBulkArchive || onBulkExport) && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-sunken px-4 py-2.5">
+            <span className="text-sm font-bold text-content">
+              {t("hr.bulkSelected", { count: selectedList.length })}
+            </span>
+            <div className="ms-auto flex items-center gap-2">
+              {onBulkExport && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-10 rounded-lg"
+                  onClick={() => onBulkExport(selectedList)}
+                >
+                  <Download size={15} className="ms-1.5" aria-hidden="true" />
+                  {t("hr.bulkExport")}
+                </Button>
+              )}
+              {onBulkArchive && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-10 rounded-lg border-danger-line text-danger hover:bg-danger-bg"
+                  onClick={() => onBulkArchive(selectedList)}
+                >
+                  <Archive size={15} className="ms-1.5" aria-hidden="true" />
+                  {t("hr.bulkArchive")}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10"
+                aria-label={t("hr.clearSelection")}
+                title={t("hr.clearSelection")}
+                onClick={clearSelection}
+              >
+                <X size={16} aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
+        )}
         <div className="hidden overflow-x-auto custom-scrollbar lg:block">
           <Table>
             <TableHeader className="sticky top-0 z-10 bg-sunken">
-              <TableRow className="border-b border-line bg-sunken text-[10px] font-semibold uppercase tracking-[0.12em] text-content-tertiary">
-                <TableHead scope="col" className="px-4 py-2.5">
+              <TableRow className="border-b border-line bg-sunken text-xs font-semibold uppercase tracking-[0.12em] text-content-tertiary">
+                <TableHead scope="col" className="w-12 px-2 py-2.5 text-xs text-content-secondary">
+                  <label className="flex h-10 w-10 cursor-pointer items-center justify-center">
+                    <span className="sr-only">{t("hr.selectAllOnPage")}</span>
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-accent"
+                      checked={allPageSelected}
+                      onChange={toggleAllOnPage}
+                    />
+                  </label>
+                </TableHead>
+                <TableHead scope="col" className="px-4 py-2.5 text-xs text-content-secondary">
                   {t("hr.employeeName")}
                 </TableHead>
-                <TableHead scope="col" className="px-4 py-2.5">
+                <TableHead scope="col" className="px-4 py-2.5 text-xs text-content-secondary">
                   {t("hr.jobTitle")}
                 </TableHead>
-                <TableHead scope="col" className="px-4 py-2.5">
+                <TableHead scope="col" className="px-4 py-2.5 text-xs text-content-secondary">
                   {t("hr.phoneLabel")}
                 </TableHead>
-                <TableHead scope="col" className="px-4 py-2.5">
+                <TableHead scope="col" className="px-4 py-2.5 text-xs text-content-secondary">
                   {t("hr.statusLabel")}
                 </TableHead>
-                <TableHead scope="col" className="px-4 py-2.5">
+                <TableHead scope="col" className="px-4 py-2.5 text-xs text-content-secondary">
                   {t("hr.reachableThrough")}
                 </TableHead>
-                <TableHead scope="col" className="px-4 py-2.5 text-end">
+                <TableHead scope="col" className="px-4 py-2.5 text-end text-xs text-content-secondary">
                   {t("hr.salaryLabel")}
                 </TableHead>
-                <TableHead scope="col" className="px-4 py-2.5 text-center">
+                <TableHead scope="col" className="px-4 py-2.5 text-center text-xs text-content-secondary">
                   {t("hr.actions")}
                 </TableHead>
               </TableRow>
@@ -227,6 +315,19 @@ export default function EmployeeTable({
                     key={emp.id}
                     className="transition-colors hover:bg-sunken/60"
                   >
+                    <TableCell className="px-2 py-2.5">
+                      <label className="flex h-10 w-10 cursor-pointer items-center justify-center">
+                        <span className="sr-only">
+                          {t("hr.selectEmployee", { name: emp.fullName })}
+                        </span>
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-accent"
+                          checked={emp.id != null && !!selected[String(emp.id)]}
+                          onChange={() => toggleEmployee(emp)}
+                        />
+                      </label>
+                    </TableCell>
                     <TableCell className="px-4 py-2.5">
                       <div className="flex items-center gap-2.5">
                         <EmployeePhoto
@@ -243,7 +344,7 @@ export default function EmployeeTable({
                             {emp.fullName}
                           </div>
                           {started && (
-                            <div className="text-[10px] font-medium text-content-tertiary">
+                            <div className="text-xs font-medium text-content-tertiary">
                               {started}
                             </div>
                           )}
@@ -253,12 +354,12 @@ export default function EmployeeTable({
                     <TableCell className="px-4 py-2.5">
                       <Badge
                         variant="outline"
-                        className="rounded-md border-line bg-sunken text-[10px] font-semibold text-content-secondary"
+                        className="rounded-md border-line bg-sunken text-xs font-semibold text-content-secondary"
                       >
                         {job}
                       </Badge>
                       {emp.employmentType && (
-                        <div className="mt-1 text-[10px] font-medium text-content-tertiary">
+                        <div className="mt-1 text-xs font-medium text-content-tertiary">
                           {employmentTypeLabel(emp.employmentType, t)}
                         </div>
                       )}
@@ -271,7 +372,7 @@ export default function EmployeeTable({
                     </TableCell>
                     <TableCell className="px-4 py-2.5">
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${status.chip}`}
+                        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold ${status.chip}`}
                       >
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${status.dot}`}
@@ -291,7 +392,7 @@ export default function EmployeeTable({
                         {formatEmployeeMoney(emp.baseSalary, locale, language)}
                       </div>
                       <div
-                        className="text-[10px] font-medium tabular-nums text-content-tertiary"
+                        className="text-xs font-medium tabular-nums text-content-tertiary"
                         title={t("hr.commissionLabel")}
                       >
                         {emp.commissionRate ?? 0}%
@@ -305,7 +406,7 @@ export default function EmployeeTable({
                           onClick={() =>
                             emp.id != null && openEmployeeQuickView(emp.id as string | number)
                           }
-                          className="h-8 w-8 rounded-md text-content-tertiary hover:text-accent"
+                          className="h-10 w-10 rounded-md text-content-tertiary hover:text-accent"
                           title={t("hr.openFile")}
                           aria-label={t("hr.openFile")}
                         >
@@ -315,7 +416,7 @@ export default function EmployeeTable({
                           variant="ghost"
                           size="icon"
                           onClick={() => onEdit(emp)}
-                          className="h-8 w-8 rounded-md text-content-tertiary hover:text-content"
+                          className="h-10 w-10 rounded-md text-content-tertiary hover:text-content"
                           title={t("hr.edit")}
                           aria-label={t("hr.edit")}
                         >
@@ -329,7 +430,7 @@ export default function EmployeeTable({
                             emp.id !== null &&
                             navigate(`/owner/payroll?employeeId=${emp.id}`)
                           }
-                          className="h-8 w-8 rounded-md text-success hover:bg-success-bg"
+                          className="h-10 w-10 rounded-md text-success hover:bg-success-bg"
                           title={t("hr.payrollSheet")}
                           aria-label={t("hr.payrollSheet")}
                         >
@@ -341,8 +442,8 @@ export default function EmployeeTable({
                           onClick={() => onDelete(emp)}
                           className={
                             emp.status === "active"
-                              ? "h-8 w-8 rounded-md text-warning hover:bg-warning-bg"
-                              : "h-8 w-8 rounded-md text-success hover:bg-success-bg"
+                              ? "h-10 w-10 rounded-md text-warning hover:bg-warning-bg"
+                              : "h-10 w-10 rounded-md text-success hover:bg-success-bg"
                           }
                           title={
                             emp.status === "active"
@@ -365,7 +466,7 @@ export default function EmployeeTable({
                           variant="ghost"
                           size="icon"
                           onClick={() => onArchive(emp)}
-                          className="h-8 w-8 rounded-md text-danger hover:bg-danger-bg"
+                          className="h-10 w-10 rounded-md text-danger hover:bg-danger-bg"
                           title={t("hr.archiveTitle")}
                           aria-label={t("hr.archiveTitle")}
                         >
@@ -404,7 +505,7 @@ export default function EmployeeTable({
                     <div className="truncate text-sm font-semibold text-content">
                       {emp.fullName}
                     </div>
-                    <div className="mt-0.5 text-[10px] font-medium text-content-tertiary">
+                    <div className="mt-0.5 text-xs font-medium text-content-tertiary">
                       {job}
                       {emp.employmentType
                         ? ` · ${employmentTypeLabel(emp.employmentType, t)}`
@@ -413,7 +514,7 @@ export default function EmployeeTable({
                     </div>
                   </div>
                   <span
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${status.chip}`}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-semibold ${status.chip}`}
                   >
                     {statusLabel(emp.status)}
                   </span>
@@ -426,7 +527,7 @@ export default function EmployeeTable({
                   />
                   <span className="text-end font-mono text-xs font-semibold tabular-nums text-content">
                     {formatEmployeeMoney(emp.baseSalary, locale, language)}
-                    <span className="block text-[10px] font-medium text-content-tertiary">
+                    <span className="block text-xs font-medium text-content-tertiary">
                       {emp.commissionRate ?? 0}%
                     </span>
                   </span>

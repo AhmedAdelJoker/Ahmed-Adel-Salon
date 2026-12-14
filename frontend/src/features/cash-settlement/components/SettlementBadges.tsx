@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 
 import { getDailySummaryLabels } from "@/features/daily-summary/labels";
 import {
-  formatSettlementVariance,
   settlementApprovalLabel,
   settlementApprovalTone,
   settlementStatusLabel,
@@ -21,21 +20,23 @@ import {
 
 
 
-import { cn, formatCurrency } from "@/lib/core/utils";
+import { cn, formatMoneyExact } from "@/lib/core/utils";
 
 
 export function Money({
   value,
   className,
-  exact = false,
+  exact: _exact = false,
 }: {
   value: unknown;
   className?: string;
   exact?: boolean;
 }) {
+  // Settlement money is always cent-exact; `exact` stays accepted for
+  // call-site compatibility and no longer changes formatting.
   return (
     <span dir="ltr" className={cn("tabular-nums", className)}>
-      {exact ? formatSettlementVariance(value) : formatCurrency(value)}
+      {formatMoneyExact(value)}
     </span>
   );
 }

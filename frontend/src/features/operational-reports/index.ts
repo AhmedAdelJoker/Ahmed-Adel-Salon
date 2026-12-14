@@ -1,22 +1,8 @@
 export {
-  OP_PRESETS,
-  presetRange,
-  previousRangeOf,
   useOperationalReports,
 } from "./hooks/useOperationalReports";
-export {
-  aggregateAppointments,
-  aggregateCash,
-  aggregateInvoices,
-  EMPTY_APPOINTMENTS,
-  EMPTY_CASH,
-  EMPTY_INVOICES,
-} from "./aggregate";
-export type {
-  CashFetchResult,
-  InvoiceFetchResult,
-  RangeLike,
-} from "./aggregate";
+export { OP_PRESETS, presetRange, previousRangeOf } from "./presets";
+export { EMPTY_APPOINTMENTS, EMPTY_CASH, EMPTY_INVOICES } from "./types";
 export type {
   AppointmentSummary,
   CashDay,
@@ -68,4 +54,24 @@ export {
 } from "./components/OpCharts";
 export { LedgerTable, StaffPerformanceTable } from "./components/OpTables";
 export { SavedViewsMenu } from "./components/SavedViewsMenu";
+export { DataQualityStrip } from "./components/DataQualityStrip";
+export { DemandHeatmapPanel } from "./components/DemandHeatmapPanel";
+export { CohortRetentionPanel } from "./components/CohortRetentionPanel";
+export {
+  OperationalInsights,
+  buildOperationalInsights,
+  type OperationalInsight,
+  type OperationalInsightsInput,
+} from "./components/OperationalInsights";
+export { DayInvoicesDialog } from "./components/DayInvoicesDialog";
+export { ReportsExportMenu } from "./components/ExportMenu";
+export {
+  readOperationalUrl,
+  writeOperationalUrl,
+  buildReportsPath,
+  isDayKey,
+  isOpTabId,
+} from "./urlState";
+export type { ReportsHubView } from "./urlState";
+export type { OperationalUrlState } from "./types";
 export type { ReportsViewPayload } from "./hooks/useSavedViews";

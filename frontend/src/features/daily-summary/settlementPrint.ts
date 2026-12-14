@@ -4,9 +4,9 @@ import {
   buildA4Sheet,
   escapeHtml,
   printA4Document,
-  printMoney,
   printQty,
 } from "@/lib/print/a4";
+import { formatMoneyExact } from "@/lib/core/utils";
 import type { DailySummaryLabels } from "./labels";
 import {
   getSettlementApprovalStatus,
@@ -44,10 +44,11 @@ export function buildCashSettlementPrintHtml(
   const summary = data.summary;
   const day = longDayLabel(data.date);
   const stats: [string, string][] = [
-    [labels.settlementExpected, printMoney(summary.total_expected)],
-    [labels.settlementActual, printMoney(summary.total_actual)],
+    [labels.settlementExpected, formatMoneyExact(summary.total_expected)],
+    [labels.settlementExpectedCounted, formatMoneyExact(summary.total_expected_counted ?? summary.total_expected)],
+    [labels.settlementActual, formatMoneyExact(summary.total_actual)],
     [labels.settlementVariance, formatSettlementVariance(summary.total_variance)],
-    [labels.settlementNetFlow, printMoney(summary.net_flow)],
+    [labels.settlementNetFlow, formatMoneyExact(summary.net_flow)],
     [labels.shiftDetailsTitle, printQty(summary.shift_count)],
     [
       labels.settlementApproval,
@@ -62,8 +63,8 @@ export function buildCashSettlementPrintHtml(
         labels.settlementShift(shift.id),
       )}</td><td class="money">${escapeHtml(salonTime(shift.opened_at))}</td><td class="money">${escapeHtml(
         salonTime(shift.closed_at),
-      )}</td><td class="money">${escapeHtml(printMoney(shift.expected_closing_cash))}</td><td class="money">${escapeHtml(
-        shift.actual_closing_cash == null ? "—" : printMoney(shift.actual_closing_cash),
+      )}</td><td class="money">${escapeHtml(formatMoneyExact(shift.expected_closing_cash))}</td><td class="money">${escapeHtml(
+        shift.actual_closing_cash == null ? "—" : formatMoneyExact(shift.actual_closing_cash),
       )}</td><td class="money">${escapeHtml(
         shift.variance == null ? "—" : formatSettlementVariance(shift.variance),
       )}</td><td>${escapeHtml(settlementStatusLabel(status, labels))}</td><td>${escapeHtml(
@@ -84,7 +85,7 @@ export function buildCashSettlementPrintHtml(
           salonTime(movement.transaction_date),
         )}</td><td>${escapeHtml(options.typeLabel(movement.type))}</td><td>${escapeHtml(
           movement.direction === "in" ? labels.settlementMoveIn : labels.settlementMoveOut,
-        )}</td><td class="money">${escapeHtml(printMoney(movement.amount))}</td><td>${escapeHtml(
+        )}</td><td class="money">${escapeHtml(formatMoneyExact(movement.amount))}</td><td>${escapeHtml(
           movement.payment_method || "—",
         )}</td><td>${escapeHtml(reference)}</td><td class="note">${escapeHtml(movement.notes || "—")}</td></tr>`;
       }),

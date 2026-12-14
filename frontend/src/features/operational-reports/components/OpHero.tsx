@@ -47,7 +47,7 @@ function TrendChip({ value, invert = false }: { value: number; invert?: boolean 
   return (
     <span
       dir="ltr"
-      className={`inline-flex items-center gap-0.5 text-[10px] font-black tabular-nums ${
+      className={`inline-flex items-center gap-0.5 text-[11px] font-black tabular-nums ${
         positive ? "text-success" : "text-danger"
       }`}
     >
@@ -75,7 +75,7 @@ function Figure({
 }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 border-white/15 px-4 py-3 border-t first:border-t-0 lg:border-s lg:border-t-0 lg:first:border-s-0 xl:border-t xl:border-s-0 xl:px-0 xl:py-4 xl:first:border-t-0">
-      <span className="flex items-center gap-1.5 text-[10px] font-black text-white/90">{label}</span>
+      <span className="flex items-center gap-1.5 text-[11px] font-black text-white/90">{label}</span>
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -85,7 +85,7 @@ function Figure({
         {value === null || value === undefined ? "—" : formatCurrency(value)}
       </motion.div>
       <span className="flex items-center gap-2">
-        {hint && <span className="text-[10px] font-black tabular-nums text-white/90">{hint}</span>}
+        {hint && <span className="text-[11px] font-black tabular-nums text-white/90">{hint}</span>}
         {delta !== null && <TrendChip value={delta} invert={invert} />}
       </span>
     </div>
@@ -131,13 +131,13 @@ export function OpHero({
       <div className="relative flex flex-col gap-6 xl:flex-row xl:items-stretch xl:justify-between xl:gap-8">
         <div className="flex max-w-xl flex-col justify-between gap-5">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-[10px] font-black text-white/90">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-[11px] font-black text-white/90">
               {t("opRep.hero.eyebrow")}
             </span>
             <p className="mt-3 max-w-lg text-sm font-black leading-snug text-white sm:text-lg">
               {t("opRep.hero.mission")}
             </p>
-            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-bold leading-relaxed text-white/90">
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-bold leading-relaxed text-white/90">
               <span className="inline-flex items-center gap-1">
                 <Wallet size={11} aria-hidden="true" />
                 {rangeLabel}

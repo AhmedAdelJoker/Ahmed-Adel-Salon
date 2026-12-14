@@ -26,6 +26,7 @@ interface AppointmentResponse {
 
 export const QUERY_KEYS = {
   appointments: ["appointments"],
+  appointmentSummary: (params) => ["appointments", "summary", params],
   appointmentDetail: (id) => ["appointments", id],
   appointmentsByDate: (dateFilter, startDate, endDate) => [
     "appointments",
@@ -90,6 +91,57 @@ export async function fetchAllAppointments(
     );
   }
   return all;
+}
+
+/**
+ * Server-authoritative appointment counts for the board's KPI strip.
+ *
+ * The strip used to be derived from whichever list page the browser held, so
+ * it could disagree with the tab counters after pagination or the fetch cap.
+ * Keyed under the ["appointments"] prefix so every existing invalidation
+ * (status changes, drag-drop, offline replay, websocket) refreshes it too.
+ */
+export interface AppointmentSummary {
+  total: number;
+  by_status: Record<string, number>;
+  online: number;
+  waiting: number;
+  at_reception: number;
+  cancelled: number;
+  late: number;
+}
+
+export function useAppointmentSummary({
+  dateFilter = "today",
+  startDate,
+  endDate,
+  barberId,
+  enabled = true,
+}: AppointmentParams & { barberId?: string; enabled?: boolean } = {}) {
+  const params = {
+    dateFilter,
+    startDate: dateFilter === "custom" ? startDate : undefined,
+    endDate: dateFilter === "custom" ? endDate : undefined,
+    barberId: barberId && barberId !== "all" ? barberId : undefined,
+  };
+  return useQuery({
+    queryKey: QUERY_KEYS.appointmentSummary(params),
+    queryFn: async () => {
+      const res = await api.get("/appointments/summary", {
+        params: {
+          date_filter: dateFilter,
+          ...(params.startDate && params.endDate
+            ? { start_date: params.startDate, end_date: params.endDate }
+            : {}),
+          ...(params.barberId ? { barber_id: params.barberId } : {}),
+        },
+      });
+      return res.data as AppointmentSummary;
+    },
+    enabled,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
 }
 
 /**

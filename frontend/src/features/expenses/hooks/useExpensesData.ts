@@ -127,7 +127,7 @@ export function useExpensesData(isOwner: boolean) {
   const [sort, setSort] = useState<ExpenseSort>(["-expense_date", "-amount", "title"].includes(initialSort || "") ? initialSort as ExpenseSort : "-expense_date");
   const [quickRange, setQuickRange] = useState<ExpenseQuickRange>(initialQuickRange);
   const [formData, setFormDataInternal] = useState<ExpenseFormData>({
-    title: "", description: "", amount: "", category: "أخرى",
+    title: "", description: "", amount: "", category: "other",
     payment_method: "cash", expense_date: salonToday(),
     status: "recorded", invoice_image_url: "",
     recipient_name: "", reference_type: "", reference_id: "", internal_notes: "",
@@ -304,6 +304,21 @@ export function useExpensesData(isOwner: boolean) {
         setCreators(Array.isArray(creatorsRes.data) ? creatorsRes.data : []);
       })
       .catch(() => { /* filters still offer built-in categories */ });
+    // The category catalog (codes -> Arabic labels) seeds the filter/form
+    // options even before a summary has described any rows. Independent
+    // chain: its failure must not blank the creators/summary merge above.
+    api
+      .get("/expenses/categories")
+      .then((res) => {
+        if (cancelled || !Array.isArray(res.data)) return;
+        mergeCategories(
+          res.data.map((row: { code?: string; label_ar?: string | null }) => ({
+            name: row?.code,
+            label_ar: row?.label_ar,
+          })),
+        );
+      })
+      .catch(() => { /* built-in category codes remain the fallback */ });
     return () => { cancelled = true; };
   }, [mergeCategories]);
 
@@ -477,7 +492,7 @@ export function useExpensesData(isOwner: boolean) {
     if (!formData.amount || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       errors.amount = t("expenses.invalidAmount");
     }
-    if (["إيجار", "مشتريات"].includes(formData.category) && !formData.recipient_name?.trim()) {
+    if (["rent", "purchases", "إيجار", "مشتريات"].includes(formData.category) && !formData.recipient_name?.trim()) {
       errors.recipient_name = t("expenses.recipientRequired");
     }
     if (isEditing && editReason.trim().length < 3) {
@@ -749,7 +764,7 @@ export function useExpensesData(isOwner: boolean) {
   };
 
   return {
-    expenses, summary, loading, loadError, currentPage, setCurrentPage, totalCount, totalPages, expenseRows, categoryData, paymentData, pageTotal, filteredTotal, pendingTotal, pendingCount, hasActiveFilters,
+    expenses, summary, loading, loadError, currentPage, setCurrentPage, totalCount, totalPages, pageSize, expenseRows, categoryData, paymentData, pageTotal, filteredTotal, pendingTotal, pendingCount, hasActiveFilters,
     categoryCatalog, creators, createdByFilter, setCreatedByFilter, dateRangeInvalid,
     periodAnalytics, analyticsLoading, analyticsMonth, setAnalyticsMonth,
     isModalOpen, setIsModalOpen, isEditing, isSubmitting, uploading, viewItem, isViewOpen, setIsViewOpen,

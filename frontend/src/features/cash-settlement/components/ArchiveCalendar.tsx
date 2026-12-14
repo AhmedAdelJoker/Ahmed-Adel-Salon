@@ -21,10 +21,10 @@ import type {
 
 
 import { useCashSettlementArchive } from "@/hooks/useApi";
-import { formatCurrency } from "@/lib/core/utils";
+import { formatMoneyExact } from "@/lib/core/utils";
 
 
-const SETTLEMENT_DENOMINATIONS = [200, 100, 50, 20, 10, 5, 1, 0.5, 0.25];
+
 
 function pad2(value: number): string {
   return String(value).padStart(2, "0");
@@ -73,7 +73,7 @@ function ArchiveStatusBadge({
             ? "info"
             : "outline";
   return (
-    <Badge variant={variant} className="rounded-full px-2 py-0.5 text-[9px] font-black">
+    <Badge variant={variant} className="rounded-full px-2 py-0.5 text-[11px] font-black">
       {archiveStatusLabel(status, labels)}
     </Badge>
   );
@@ -103,7 +103,7 @@ export function DayArchive({
   const activeDays = days.filter((day) => day.shift_count > 0);
   const totals = activeDays.reduce(
     (acc, day) => ({
-      expected: acc.expected + Number(day.expected_total || 0),
+      expected: acc.expected + Number(day.expected_counted_total ?? day.expected_total ?? 0),
       actual: acc.actual + Number(day.actual_total || 0),
       variance: acc.variance + Number(day.variance_total || 0),
     }),
@@ -132,7 +132,7 @@ export function DayArchive({
       <div className="rounded-2xl border border-line bg-raised p-4 shadow-soft">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.16em] text-content-accent">
+            <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.16em] text-content-accent">
               <Archive size={13} aria-hidden />
               {labels.settlementArchiveView}
             </p>
@@ -179,8 +179,8 @@ export function DayArchive({
             label={labels.settlementArchiveDays(activeDays.length)}
             value={labels.settlementArchiveShifts(activeDays.reduce((sum, day) => sum + day.shift_count, 0))}
           />
-          <ArchiveMini label={labels.settlementExpected} value={formatCurrency(totals.expected)} />
-          <ArchiveMini label={labels.settlementActual} value={formatCurrency(totals.actual)} />
+          <ArchiveMini label={labels.settlementExpected} value={formatMoneyExact(totals.expected)} />
+          <ArchiveMini label={labels.settlementActual} value={formatMoneyExact(totals.actual)} />
           <ArchiveMini
             label={labels.settlementVariance}
             value={formatSettlementVariance(totals.variance)}
@@ -206,7 +206,7 @@ export function DayArchive({
           </div>
         ) : (
           <div className="p-3 sm:p-4" aria-busy={isFetching || undefined}>
-            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-black text-content-tertiary">
+            <div className="grid grid-cols-7 gap-1 text-center text-xs font-black text-content-tertiary">
               {weekdayLabels.map((label) => <span key={label} className="py-1">{label}</span>)}
             </div>
             <div className="mt-1 grid grid-cols-7 gap-1">
@@ -251,16 +251,16 @@ export function DayArchive({
                     </span>
                     {day.shift_count > 0 ? (
                       <>
-                        <span className="text-[9px] font-bold leading-tight text-content-secondary">
+                        <span className="text-[11px] font-bold leading-tight text-content-secondary">
                           {labels.settlementArchiveShifts(day.shift_count)}
                         </span>
-                        <span className="text-[9px] font-bold leading-tight text-content-tertiary">
+                        <span className="text-[11px] font-bold leading-tight text-content-tertiary">
                           {labels.settlementArchiveCounted(day.counted_count)}
                         </span>
                         <ArchiveStatusBadge status={day.status} labels={labels} />
                       </>
                     ) : (
-                      <span className="mt-auto text-[9px] font-bold text-content-tertiary">
+                      <span className="mt-auto text-[11px] font-bold text-content-tertiary">
                         {labels.settlementArchiveNoShifts}
                       </span>
                     )}
@@ -295,7 +295,7 @@ export function ArchiveMini({
 }) {
   return (
     <div className="min-w-0 rounded-xl border border-line bg-sunken/40 p-2.5">
-      <p className="truncate text-[9px] font-black uppercase tracking-[0.1em] text-content-tertiary">{label}</p>
+      <p className="truncate text-[11px] font-black uppercase tracking-[0.1em] text-content-tertiary">{label}</p>
       <p
         className={[
           "mt-1 min-w-0 break-words font-mono text-sm font-black tabular-nums",

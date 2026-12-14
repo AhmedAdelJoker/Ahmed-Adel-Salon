@@ -74,7 +74,7 @@ export function OpHeader({
                   role="status"
                   aria-live="polite"
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-black",
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-black",
                     anyFailure
                       ? "border-warning-soft bg-warning-bg text-warning-content"
                       : "border-success-soft bg-success-bg text-success-content",
@@ -96,7 +96,7 @@ export function OpHeader({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-line bg-sunken/40 p-1.5">
+          <div className="grid w-full grid-cols-4 items-center gap-1 rounded-2xl border border-line bg-sunken/40 p-1.5 sm:flex sm:w-auto">
             {QUICK_PRESETS.map((option) => (
               <button
                 key={option.id}
@@ -104,7 +104,7 @@ export function OpHeader({
                 onClick={() => applyPreset(option.id)}
                 aria-pressed={preset === option.id}
                 className={cn(
-                  "h-10 rounded-xl px-5 text-[11px] font-black transition-all",
+                  "h-10 rounded-xl px-2 text-[11px] font-black transition-all sm:px-5",
                   preset === option.id
                     ? "bg-accent text-white shadow-md shadow-accent/20"
                     : "text-content-secondary hover:bg-raised hover:text-content",
@@ -117,13 +117,13 @@ export function OpHeader({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-          <div className="flex items-center gap-2 rounded-2xl border border-line bg-sunken/40 p-1.5">
+          <div className="flex w-full flex-wrap items-center gap-2 rounded-2xl border border-line bg-sunken/40 p-1.5 sm:w-auto">
             <label className="flex items-center gap-2 px-3 text-[11px] font-black text-content-secondary">
               <Switch checked={autoRefresh} onCheckedChange={setAutoRefresh} aria-label={t("opRep.filters.autoSwitch")} />
               {t("opRep.filters.auto")}
             </label>
-            <div className="flex items-center gap-2 rounded-xl border border-line bg-raised px-2 py-1.5">
-              <label className="flex items-center gap-1.5 px-1 text-[10px] font-bold text-content-secondary">
+            <div className="flex w-full flex-1 items-center gap-2 rounded-xl border border-line bg-raised px-2 py-1.5 sm:w-auto sm:flex-none">
+              <label className="flex min-w-0 flex-1 items-center gap-1.5 px-1 text-[11px] font-bold text-content-secondary sm:flex-none">
                 {t("opRep.filters.from")}
                 <input
                   type="date"
@@ -131,10 +131,10 @@ export function OpHeader({
                   max={range.to}
                   onChange={(event) => setFrom(event.target.value)}
                   aria-label={t("opRep.filters.from")}
-                  className="h-8 w-32 rounded-lg bg-transparent text-xs font-bold tabular-nums text-content outline-none"
+                  className="h-8 min-w-0 flex-1 rounded-lg bg-transparent text-xs font-bold tabular-nums text-content outline-none sm:w-32 sm:flex-none"
                 />
               </label>
-              <label className="flex items-center gap-1.5 px-1 text-[10px] font-bold text-content-secondary">
+              <label className="flex min-w-0 flex-1 items-center gap-1.5 px-1 text-[11px] font-bold text-content-secondary sm:flex-none">
                 {t("opRep.filters.to")}
                 <input
                   type="date"
@@ -142,7 +142,7 @@ export function OpHeader({
                   min={range.from}
                   onChange={(event) => setTo(event.target.value)}
                   aria-label={t("opRep.filters.to")}
-                  className="h-8 w-32 rounded-lg bg-transparent text-xs font-bold tabular-nums text-content outline-none"
+                  className="h-8 min-w-0 flex-1 rounded-lg bg-transparent text-xs font-bold tabular-nums text-content outline-none sm:w-32 sm:flex-none"
                 />
               </label>
             </div>

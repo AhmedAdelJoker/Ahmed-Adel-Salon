@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 
@@ -9,7 +10,17 @@ import {
   EMPTY_APPOINTMENTS,
   EMPTY_CASH,
   EMPTY_INVOICES,
-} from "@/features/operational-reports/aggregate";
+} from "@/features/operational-reports/types";
+import type {
+  OperationalAppointmentsSectionDto,
+  OperationalCashSectionDto,
+  OperationalInvoicesSectionDto,
+  OperationalLedgerPayload,
+  OperationalLedgerRowDto,
+  OperationalNamedAmountDto,
+  OperationalReportPayload,
+  OperationalTargetDto,
+} from "@/features/operational-reports/apiTypes";
 import type {
   AppointmentSummary,
   CashSummary,
@@ -19,16 +30,15 @@ import type {
   OpPresetId,
   OpRange,
   OpTabId,
+  OperationalUrlState,
   SourceFailures,
 } from "@/features/operational-reports/types";
 import {
-  dayKeys,
   longDayLabel,
   pctChange,
-  salonDayKey,
   shortDayLabel,
-  shiftDayKey,
 } from "@/features/operational-reports/utils";
+import { presetRange, previousRangeOf } from "@/features/operational-reports/presets";
 
 /**
  * `/owner/reports` — the operational cockpit data layer.
@@ -38,41 +48,31 @@ import {
  * window, re-pulled every 60 seconds. They are now computed by
  * `GET /reports/operational` (app/services/operational_report.py) with the
  * exact same definitions — one request for current + previous windows.
- * This hook only maps the payload onto the view types the panels render,
- * and keeps the per-section degradation: a failed section shows its own
- * unavailable panels instead of blanking the page.
+ *
+ * Phase A (Dec 2026): the hand-rolled fetch layer (seq/abort refs, manual
+ * loading flags) was replaced by React Query, matching every other hot page
+ * in the project. The hook stays router-free: the page owns the URL and
+ * receives state through `onStateChange`, so the same hook is testable with
+ * a plain QueryClient.
+ *
+ * Phase B (Dec 2026): the payload is typed end-to-end (apiTypes.ts mirrors
+ * the Pydantic response models). The old snake/camel `pick()` fallbacks are
+ * gone: a backend rename is a compile error, not a confident zero.
  *
  * `enabled: false` lets the reports hub mount this view lazily (the tab is
  * not on screen), so switching to الموظفين/اليومي costs no requests.
  */
 
-type AnyRecord = Record<string, unknown>;
-
-function pick(row: AnyRecord | null | undefined, ...keys: string[]): unknown {
-  if (!row) return undefined;
-  for (const key of keys) {
-    if (row[key] !== undefined && row[key] !== null) return row[key];
-  }
-  return undefined;
+/** A number the server may omit/null on a degraded section: never NaN. */
+function n(value: number | null | undefined): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function num(row: AnyRecord | null | undefined, ...keys: string[]): number {
-  const value = Number(pick(row, ...keys));
-  return Number.isFinite(value) ? value : 0;
-}
-
-function asRecord(value: unknown): AnyRecord | null {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as AnyRecord) : null;
-}
-
-function asArray(value: unknown): AnyRecord[] {
-  return Array.isArray(value) ? (value as AnyRecord[]) : [];
-}
-
-function mapNamedAmounts(rows: unknown): NamedAmount[] {
-  return asArray(rows).map((row) => {
-    const labelKey = String(pick(row, "label_key", "labelKey", "key") ?? "");
-    return { key: labelKey, labelKey, value: num(row, "value") };
+function mapNamedAmounts(rows: OperationalNamedAmountDto[] | undefined): NamedAmount[] {
+  return (rows ?? []).map((row) => {
+    const labelKey = row.label_key || row.key || "";
+    return { key: labelKey, labelKey, value: n(row.value) };
   });
 }
 
@@ -87,210 +87,157 @@ export interface OperationalTarget {
   inSingleMonth: boolean;
 }
 
-function mapTarget(raw: unknown): OperationalTarget | null {
-  const row = asRecord(raw);
+function mapTarget(row: OperationalTargetDto | null | undefined): OperationalTarget | null {
   if (!row) return null;
-  const monthlyTarget = num(row, "monthly_target", "monthlyTarget");
+  const monthlyTarget = n(row.monthly_target);
   if (monthlyTarget <= 0) return null;
-  const nullable = (...keys: string[]) => {
-    const value = pick(row, ...keys);
-    return value === null || value === undefined ? null : Number(value);
-  };
   return {
     monthlyTarget,
-    rangeRevenue: num(row, "range_revenue", "rangeRevenue"),
-    pct: nullable("pct"),
-    expectedPct: nullable("expected_pct", "expectedPct"),
-    paceDeltaPct: nullable("pace_delta_pct", "paceDeltaPct"),
-    inSingleMonth: Boolean(pick(row, "in_single_month", "inSingleMonth")),
+    rangeRevenue: n(row.range_revenue),
+    pct: row.pct === null || row.pct === undefined ? null : Number(row.pct),
+    expectedPct: row.expected_pct === null || row.expected_pct === undefined ? null : Number(row.expected_pct),
+    paceDeltaPct:
+      row.pace_delta_pct === null || row.pace_delta_pct === undefined ? null : Number(row.pace_delta_pct),
+    inSingleMonth: Boolean(row.in_single_month),
   };
 }
 
-function mapLedgerRow(entry: AnyRecord): LedgerRow {
+function mapLedgerRow(entry: OperationalLedgerRowDto): LedgerRow {
   return {
-    id: (pick(entry, "id") as string | number) ?? "",
-    date: String(pick(entry, "date") ?? ""),
-    time: String(pick(entry, "time") ?? ""),
-    note: String(pick(entry, "note") ?? ""),
-    category: String(pick(entry, "category") ?? ""),
-    type: String(pick(entry, "type") ?? ""),
-    typeLabelKey: String(pick(entry, "type_label_key", "typeLabelKey", "category") ?? ""),
-    direction: pick(entry, "direction") === "in" ? "in" : "out",
-    amount: num(entry, "amount"),
-    method: String(pick(entry, "method") ?? ""),
-    methodLabelKey: String(pick(entry, "method_label_key", "methodLabelKey") ?? ""),
-    referenceNo: String(pick(entry, "reference_no", "referenceNo") ?? ""),
-    voided: Boolean(pick(entry, "voided")),
+    id: entry.id,
+    date: entry.date,
+    time: entry.time,
+    note: entry.note,
+    category: entry.category,
+    type: entry.type,
+    typeLabelKey: entry.type_label_key || entry.category,
+    direction: entry.direction === "in" ? "in" : "out",
+    amount: n(entry.amount),
+    method: entry.method,
+    methodLabelKey: entry.method_label_key,
+    referenceNo: entry.reference_no,
+    voided: Boolean(entry.voided),
   };
 }
 
-function mapCash(raw: unknown): CashSummary {
-  const row = asRecord(raw);
+function mapCash(row: OperationalCashSectionDto | null | undefined): CashSummary {
   if (!row) return { ...EMPTY_CASH };
   return {
-    income: num(row, "income"),
-    expenses: num(row, "expenses"),
-    net: num(row, "net"),
-    marginPct: num(row, "margin_pct", "marginPct"),
-    ownerDeposits: num(row, "owner_deposits", "ownerDeposits"),
-    ownerWithdrawals: num(row, "owner_withdrawals", "ownerWithdrawals"),
-    internalNet: num(row, "internal_net", "internalNet"),
-    voidedCount: num(row, "voided_count", "voidedCount"),
-    voidedValue: num(row, "voided_value", "voidedValue"),
-    timeline: asArray(pick(row, "timeline")).map((day) => ({
-      date: String(pick(day, "date") ?? ""),
-      label: String(pick(day, "label") ?? shortDayLabel(String(pick(day, "date") ?? ""))),
-      income: num(day, "income"),
-      expenses: num(day, "expenses"),
-      net: num(day, "net"),
+    income: n(row.income),
+    expenses: n(row.expenses),
+    net: n(row.net),
+    marginPct: n(row.margin_pct),
+    ownerDeposits: n(row.owner_deposits),
+    ownerWithdrawals: n(row.owner_withdrawals),
+    internalNet: n(row.internal_net),
+    voidedCount: n(row.voided_count),
+    voidedValue: n(row.voided_value),
+    timeline: (row.timeline ?? []).map((day) => ({
+      date: day.date,
+      label: day.label || shortDayLabel(day.date),
+      income: n(day.income),
+      expenses: n(day.expenses),
+      net: n(day.net),
     })),
-    categories: mapNamedAmounts(pick(row, "categories")),
-    methods: mapNamedAmounts(pick(row, "methods")),
-    rows: asArray(pick(row, "rows")).map(mapLedgerRow),
-    truncated: Boolean(pick(row, "truncated")),
-    fetched: num(row, "fetched"),
-    total: num(row, "total"),
+    categories: mapNamedAmounts(row.categories),
+    methods: mapNamedAmounts(row.methods),
+    rows: (row.rows ?? []).map(mapLedgerRow),
+    truncated: Boolean(row.truncated),
+    fetched: n(row.fetched),
+    total: n(row.total),
   };
 }
 
-function mapInvoices(raw: unknown): InvoiceSummary {
-  const row = asRecord(raw);
+function mapInvoices(row: OperationalInvoicesSectionDto | null | undefined): InvoiceSummary {
   if (!row) return { ...EMPTY_INVOICES };
   return {
-    count: num(row, "count"),
-    revenue: num(row, "revenue"),
-    grossRevenue: num(row, "gross_revenue", "grossRevenue"),
-    discount: num(row, "discount"),
-    tax: num(row, "tax"),
-    productCount: num(row, "product_count", "productCount"),
-    productRevenue: num(row, "product_revenue", "productRevenue"),
-    unattributedRevenue: num(row, "unattributed_revenue", "unattributedRevenue"),
-    bridgeDifference: num(row, "bridge_difference", "bridgeDifference"),
-    avgTicket: num(row, "avg_ticket", "avgTicket"),
-    customers: num(row, "customers"),
-    services: num(row, "services"),
-    voided: num(row, "voided"),
-    voidedValue: num(row, "voided_value", "voidedValue"),
-    timeline: asArray(pick(row, "timeline")).map((day) => ({
-      date: String(pick(day, "date") ?? ""),
-      label: String(pick(day, "label") ?? shortDayLabel(String(pick(day, "date") ?? ""))),
-      revenue: num(day, "revenue"),
-      count: num(day, "count"),
+    count: n(row.count),
+    revenue: n(row.revenue),
+    grossRevenue: n(row.gross_revenue),
+    discount: n(row.discount),
+    tax: n(row.tax),
+    productCount: n(row.product_count),
+    productRevenue: n(row.product_revenue),
+    unattributedRevenue: n(row.unattributed_revenue),
+    bridgeDifference: n(row.bridge_difference),
+    avgTicket: n(row.avg_ticket),
+    customers: n(row.customers),
+    services: n(row.services),
+    voided: n(row.voided),
+    voidedValue: n(row.voided_value),
+    timeline: (row.timeline ?? []).map((day) => ({
+      date: day.date,
+      label: day.label || shortDayLabel(day.date),
+      revenue: n(day.revenue),
+      count: n(day.count),
     })),
-    serviceRanking: asArray(pick(row, "service_ranking", "serviceRanking")).map((item) => ({
-      id: (pick(item, "id") as number | null) ?? null,
-      name: String(pick(item, "name") ?? ""),
-      count: num(item, "count"),
-      revenue: num(item, "revenue"),
+    serviceRanking: (row.service_ranking ?? []).map((item) => ({
+      id: item.id,
+      name: item.name,
+      count: n(item.count),
+      revenue: n(item.revenue),
     })),
-    staffRanking: asArray(pick(row, "staff_ranking", "staffRanking")).map((item) => ({
-      id: (pick(item, "id") as number | null) ?? null,
-      name: String(pick(item, "name") ?? ""),
-      revenue: num(item, "revenue"),
-      services: num(item, "services"),
-      invoices: num(item, "invoices"),
-      commission: num(item, "commission"),
-      avgTicket: num(item, "avg_ticket", "avgTicket"),
+    staffRanking: (row.staff_ranking ?? []).map((item) => ({
+      id: item.id,
+      name: item.name,
+      revenue: n(item.revenue),
+      services: n(item.services),
+      invoices: n(item.invoices),
+      commission: n(item.commission),
+      avgTicket: n(item.avg_ticket),
     })),
-    paymentMethods: mapNamedAmounts(pick(row, "payment_methods", "paymentMethods")),
-    truncated: Boolean(pick(row, "truncated")),
-    fetched: num(row, "fetched"),
-    total: num(row, "total"),
+    paymentMethods: mapNamedAmounts(row.payment_methods),
+    truncated: Boolean(row.truncated),
+    fetched: n(row.fetched),
+    total: n(row.total),
   };
 }
 
-function mapAppointments(raw: unknown): AppointmentSummary {
-  const row = asRecord(raw);
+function mapAppointments(
+  row: OperationalAppointmentsSectionDto | null | undefined,
+): AppointmentSummary {
   if (!row) return { ...EMPTY_APPOINTMENTS };
   return {
-    booked: num(row, "booked"),
-    completed: num(row, "completed"),
-    cancelled: num(row, "cancelled"),
-    noShow: num(row, "no_show", "noShow"),
-    scheduled: num(row, "scheduled"),
-    completionPct: num(row, "completion_pct", "completionPct"),
-    attendancePct: num(row, "attendance_pct", "attendancePct"),
-    cancelledPct: num(row, "cancelled_pct", "cancelledPct"),
-    noShowPct: num(row, "no_show_pct", "noShowPct"),
-    byHour: asArray(pick(row, "by_hour", "byHour")).map((item) => ({
-      hour: String(pick(item, "hour") ?? ""),
-      count: num(item, "count"),
-    })),
-    byStatus: asArray(pick(row, "by_status", "byStatus")).map((item) => ({
-      status: String(pick(item, "status") ?? ""),
-      count: num(item, "count"),
-    })),
-    truncated: Boolean(pick(row, "truncated")),
+    booked: n(row.booked),
+    completed: n(row.completed),
+    cancelled: n(row.cancelled),
+    noShow: n(row.no_show),
+    scheduled: n(row.scheduled),
+    completionPct: n(row.completion_pct),
+    attendancePct: n(row.attendance_pct),
+    cancelledPct: n(row.cancelled_pct),
+    noShowPct: n(row.no_show_pct),
+    byHour: (row.by_hour ?? []).map((item) => ({ hour: item.hour, count: n(item.count) })),
+    byStatus: (row.by_status ?? []).map((item) => ({ status: item.status, count: n(item.count) })),
+    truncated: Boolean(row.truncated),
   };
 }
 
-export const OP_PRESETS: Array<{ id: OpPresetId; label: string }> = [
-  { id: "today", label: "opRep.preset.today" },
-  { id: "week", label: "opRep.preset.week" },
-  { id: "month", label: "opRep.preset.month" },
-  { id: "quarter", label: "opRep.preset.quarter" },
-];
-
-/**
- * Presets follow the salon calendar, not the browser's.
- *
- * The old code called `toDayKey(new Date())`, so an owner travelling outside
- * Africa/Cairo got a "Today" that disagreed with every figure on the page.
- */
-export function presetRange(id: OpPresetId): OpRange {
-  const to = salonDayKey(new Date()) || toFallback();
-  if (id === "today") return { from: to, to };
-  if (id === "week") return { from: shiftDayKey(to, -6), to };
-  if (id === "quarter") return { from: shiftDayKey(to, -89), to };
-  return { from: `${to.slice(0, 7)}-01`, to };
+export interface UseOperationalReportsOptions {
+  enabled?: boolean;
+  /** Range/tab/preset read from the URL on first render. */
+  initialState?: Partial<OperationalUrlState>;
+  /** Called on every user change so the page can sync the URL. */
+  onStateChange?: (state: OperationalUrlState) => void;
 }
 
-function toFallback(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-    now.getDate(),
-  ).padStart(2, "0")}`;
-}
-
-/**
- * The window immediately before the current one, of the same length.
- */
-export function previousRangeOf(range: OpRange): OpRange {
-  const length = dayKeys(range.from, range.to).length;
-  if (!length) return { from: range.from, to: range.to };
-  const prevEnd = shiftDayKey(range.from, -1);
-  return { from: shiftDayKey(prevEnd, -(length - 1)), to: prevEnd };
-}
-
-export function useOperationalReports(options?: { enabled?: boolean }) {
-  const enabled = options?.enabled !== false;
+export function useOperationalReports(options: UseOperationalReportsOptions = {}) {
+  const enabled = options.enabled !== false;
   const { t } = useTranslation("owner");
 
-  const initial = useMemo(() => presetRange("week"), []);
-  const [activeTab, setActiveTab] = useState<OpTabId>("overview");
-  const [preset, setPreset] = useState<OpPresetId>("week");
-  const [range, setRange] = useState<OpRange>(initial);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const initialRef = useRef<OperationalUrlState>({
+    range: presetRange("week"),
+    preset: "week",
+    tab: "overview",
+    ...options.initialState,
+  });
+  const [activeTab, setActiveTab] = useState<OpTabId>(initialRef.current.tab);
+  const [preset, setPreset] = useState<OpPresetId>(initialRef.current.preset);
+  const [range, setRange] = useState<OpRange>(initialRef.current.range);
   const [autoRefresh, setAutoRefresh] = useState(true);
-  const [lastUpdated, setLastUpdated] = useState(new Date());
-
-  const [cash, setCash] = useState<CashSummary>(EMPTY_CASH);
-  const [previousCash, setPreviousCash] = useState<CashSummary>(EMPTY_CASH);
-  const [invoices, setInvoices] = useState<InvoiceSummary>(EMPTY_INVOICES);
-  const [previousInvoices, setPreviousInvoices] = useState<InvoiceSummary>(EMPTY_INVOICES);
-  const [appointments, setAppointments] = useState<AppointmentSummary>(EMPTY_APPOINTMENTS);
-  const [target, setTarget] = useState<OperationalTarget | null>(null);
 
   // Ledger is server-paginated (`/reports/operational/ledger`): the tab
   // never pulls the whole window's movements into the browser again.
-  const [ledgerRows, setLedgerRows] = useState<LedgerRow[]>([]);
-  const [ledgerTotal, setLedgerTotal] = useState(0);
-  const [ledgerVoidedCount, setLedgerVoidedCount] = useState(0);
-  const [ledgerVoidedValue, setLedgerVoidedValue] = useState(0);
-  const [ledgerLoading, setLedgerLoading] = useState(false);
   const [ledgerPage, setLedgerPage] = useState(1);
   const [ledgerPageSize, setLedgerPageSize] = useState(15);
   const [ledgerQuery, setLedgerQueryState] = useState("");
@@ -309,107 +256,78 @@ export function useOperationalReports(options?: { enabled?: boolean }) {
     setLedgerPageSize(size);
     setLedgerPage(1);
   }, []);
-  const [failures, setFailures] = useState<SourceFailures>({
-    cash: false,
-    invoices: false,
-    appointments: false,
-  });
-  const [previousFailures, setPreviousFailures] = useState<Omit<SourceFailures, "appointments">>({
-    cash: false,
-    invoices: false,
-  });
 
-  const hasLoadedRef = useRef(false);
-  const seqRef = useRef(0);
-  const abortRef = useRef<AbortController | null>(null);
-  const compareRange = useMemo(() => previousRangeOf(range), [range]);
-
-  const fetchData = useCallback(async () => {
-    if (!enabled) {
-      setLoading(false);
-      setRefreshing(false);
-      return;
-    }
-    // A new request wins. Aborting also cancels the in-flight XHR instead of
-    // letting it finish and overwrite the newer range.
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const seq = (seqRef.current += 1);
-    const { signal } = controller;
-
-    if (hasLoadedRef.current) setRefreshing(true);
-    else setLoading(true);
-    setLoadError(null);
-
-    let body: AnyRecord | null = null;
-    try {
+  const operationalQuery = useQuery({
+    queryKey: ["operational-reports", range.from, range.to],
+    queryFn: async ({ signal }) => {
       const res = await api.get("/reports/operational", {
         params: { from_date: range.from, to_date: range.to, compare: true },
         signal,
       });
-      body = asRecord(res?.data);
-    } catch {
-      body = null;
-    }
-
-    if (seq !== seqRef.current || signal.aborted) return;
-
-    const failureFlags = asRecord(pick(body, "failures"));
-    const flag = (...keys: string[]) => Boolean(pick(failureFlags, ...keys));
-
-    const cashFailed = !body || !asRecord(pick(body, "cash")) || flag("cash");
-    const invoiceFailed = !body || !asRecord(pick(body, "invoices")) || flag("invoices");
-    const appointmentFailed = !body || !asRecord(pick(body, "appointments")) || flag("appointments");
-
-    if (cashFailed && invoiceFailed && appointmentFailed) {
-      setLoadError(t("opRepHook.loadError"));
-      if (!hasLoadedRef.current) toast.error(t("opRepHook.loadFailedToast"));
-    }
-
-    setCash(mapCash(pick(body, "cash")));
-    setTarget(mapTarget(pick(body, "target")));
-    setInvoices(mapInvoices(pick(body, "invoices")));
-    setAppointments(mapAppointments(pick(body, "appointments")));
-    setFailures({ cash: cashFailed, invoices: invoiceFailed, appointments: appointmentFailed });
-
-    const previous = asRecord(pick(body, "previous"));
-    const previousBody = previous ?? {};
-    const prevCashFailed = !body || !asRecord(pick(previousBody, "cash")) || flag("previous_cash", "previousCash");
-    const prevInvoicesFailed =
-      !body || !asRecord(pick(previousBody, "invoices")) || flag("previous_invoices", "previousInvoices");
-    setPreviousCash(mapCash(pick(previousBody, "cash")));
-    setPreviousInvoices(mapInvoices(pick(previousBody, "invoices")));
-    setPreviousFailures({ cash: prevCashFailed, invoices: prevInvoicesFailed });
-
-    setLastUpdated(new Date());
-    setLoading(false);
-    setRefreshing(false);
-    setHasLoaded(true);
-    hasLoadedRef.current = true;
-  }, [enabled, range, t]);
-
-  useEffect(() => {
-    void fetchData();
-  }, [fetchData]);
-
-  useEffect(() => {
-    if (!autoRefresh || !enabled) return;
-    const id = window.setInterval(() => {
-      // Refreshing a hidden tab burns requests and can race with the user's
-      // own refresh when they come back.
-      if (document.visibilityState === "visible") void fetchData();
-    }, 60_000);
-    return () => window.clearInterval(id);
-  }, [autoRefresh, enabled, fetchData]);
-
-  useEffect(
-    () => () => {
-      seqRef.current += 1;
-      abortRef.current?.abort();
+      return res?.data as OperationalReportPayload;
     },
-    [],
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    // React Query pauses the interval while the window is unfocused
+    // (`refetchIntervalInBackground` defaults to false) — the same guard the
+    // old visibility check implemented by hand.
+    refetchInterval: autoRefresh ? 60_000 : false,
+  });
+
+  const body = operationalQuery.data ?? null;
+
+  const failures = useMemo<SourceFailures>(
+    () => ({
+      cash: !body?.cash || Boolean(body.failures?.cash),
+      invoices: !body?.invoices || Boolean(body.failures?.invoices),
+      appointments: !body?.appointments || Boolean(body.failures?.appointments),
+    }),
+    [body],
   );
+
+  const previousFailures = useMemo(
+    () => ({
+      cash: !body || !body.previous?.cash || Boolean(body.failures?.previous_cash),
+      invoices: !body || !body.previous?.invoices || Boolean(body.failures?.previous_invoices),
+    }),
+    [body],
+  );
+
+  const cash = useMemo(() => mapCash(body?.cash), [body]);
+  const previousCash = useMemo(() => mapCash(body?.previous?.cash), [body]);
+  const invoices = useMemo(() => mapInvoices(body?.invoices), [body]);
+  const previousInvoices = useMemo(() => mapInvoices(body?.previous?.invoices), [body]);
+  const appointments = useMemo(() => mapAppointments(body?.appointments), [body]);
+  const target = useMemo(() => mapTarget(body?.target), [body]);
+
+  const compareRange = useMemo(() => previousRangeOf(range), [range]);
+
+  const loading = enabled && operationalQuery.isLoading;
+  const refreshing = enabled && operationalQuery.isFetching && !operationalQuery.isLoading;
+  const hasLoaded = operationalQuery.data !== undefined;
+  const allFailed = !body || (failures.cash && failures.invoices && failures.appointments);
+  const loadError = allFailed && operationalQuery.isFetched ? t("opRepHook.loadError") : null;
+
+  const lastUpdated = useMemo(
+    () => new Date(operationalQuery.dataUpdatedAt || Date.now()),
+    [operationalQuery.dataUpdatedAt],
+  );
+
+  useEffect(() => {
+    if (!enabled) return;
+    if (operationalQuery.isError && !operationalQuery.data) {
+      toast.error(t("opRepHook.loadFailedToast"));
+    }
+  }, [enabled, operationalQuery.isError, operationalQuery.data, t]);
+
+  // The page syncs this into the URL; a ref keeps a new callback identity
+  // from re-running the effect (and from looping through setSearchParams).
+  const onStateChangeRef = useRef(options.onStateChange);
+  onStateChangeRef.current = options.onStateChange;
+  useEffect(() => {
+    onStateChangeRef.current?.({ range, preset, tab: activeTab });
+  }, [range, preset, activeTab]);
 
   useEffect(() => {
     const id = window.setTimeout(() => setDebouncedLedgerQuery(ledgerQuery), 350);
@@ -421,13 +339,18 @@ export function useOperationalReports(options?: { enabled?: boolean }) {
     setLedgerPage(1);
   }, [range]);
 
-  useEffect(() => {
-    if (!enabled || activeTab !== "ledger") return;
-    const controller = new AbortController();
-    let cancelled = false;
-    setLedgerLoading(true);
-    api
-      .get("/reports/operational/ledger", {
+  const ledgerQueryResult = useQuery({
+    queryKey: [
+      "operational-ledger",
+      range.from,
+      range.to,
+      ledgerPage,
+      ledgerPageSize,
+      debouncedLedgerQuery,
+      ledgerDirection,
+    ],
+    queryFn: async ({ signal }) => {
+      const res = await api.get("/reports/operational/ledger", {
         params: {
           from_date: range.from,
           to_date: range.to,
@@ -436,30 +359,24 @@ export function useOperationalReports(options?: { enabled?: boolean }) {
           ...(debouncedLedgerQuery.trim() ? { q: debouncedLedgerQuery.trim() } : {}),
           ...(ledgerDirection !== "all" ? { direction: ledgerDirection } : {}),
         },
-        signal: controller.signal,
-      })
-      .then((res) => {
-        if (cancelled) return;
-        const body = asRecord(res?.data) ?? {};
-        setLedgerRows(asArray(pick(body, "items")).map(mapLedgerRow));
-        setLedgerTotal(num(body, "total"));
-        setLedgerVoidedCount(num(body, "voided_count", "voidedCount"));
-        setLedgerVoidedValue(num(body, "voided_value", "voidedValue"));
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setLedgerRows([]);
-          setLedgerTotal(0);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLedgerLoading(false);
+        signal,
       });
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [activeTab, debouncedLedgerQuery, enabled, ledgerDirection, ledgerPage, ledgerPageSize, range]);
+      return res?.data as OperationalLedgerPayload;
+    },
+    enabled: enabled && activeTab === "ledger",
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+
+  const ledgerBody = ledgerQueryResult.data ?? null;
+  const ledgerRows = useMemo(
+    () => (ledgerBody?.items ?? []).map(mapLedgerRow),
+    [ledgerBody],
+  );
+  const ledgerTotal = n(ledgerBody?.total);
+  const ledgerVoidedCount = n(ledgerBody?.voided_count);
+  const ledgerVoidedValue = n(ledgerBody?.voided_value);
+  const ledgerLoading = ledgerQueryResult.isFetching;
 
   const applyPreset = useCallback((id: OpPresetId) => {
     setPreset(id);
@@ -523,11 +440,10 @@ export function useOperationalReports(options?: { enabled?: boolean }) {
             ...(ledgerDirection !== "all" ? { direction: ledgerDirection } : {}),
           },
         });
-        const body = asRecord(res?.data) ?? {};
-        const items = asArray(pick(body, "items")).map(mapLedgerRow);
+        const pageBody = res?.data as OperationalLedgerPayload;
+        const items = (pageBody?.items ?? []).map(mapLedgerRow);
         collected.push(...items);
-        const total = num(body, "total");
-        if (!items.length || collected.length >= total) break;
+        if (!items.length || collected.length >= n(pageBody?.total)) break;
       } catch {
         break;
       }
@@ -591,6 +507,13 @@ export function useOperationalReports(options?: { enabled?: boolean }) {
     toast.success(t("opRepHook.exportSuccess"));
   }, [invoices.staffRanking, range.from, range.to, t]);
 
+  const { refetch: refetchOperational } = operationalQuery;
+  const { refetch: refetchLedger } = ledgerQueryResult;
+  const refresh = useCallback(() => {
+    void refetchOperational();
+    if (activeTab === "ledger") void refetchLedger();
+  }, [activeTab, refetchLedger, refetchOperational]);
+
   return {
     activeTab,
     setActiveTab,
@@ -617,7 +540,7 @@ export function useOperationalReports(options?: { enabled?: boolean }) {
     previousFailures,
     deltas,
     accrualProfit,
-    refresh: fetchData,
+    refresh,
     exportLedgerCsv,
     exportPerformanceCsv,
     ledgerRows,

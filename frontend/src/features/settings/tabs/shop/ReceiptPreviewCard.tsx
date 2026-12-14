@@ -44,15 +44,27 @@ export function ReceiptPreviewCard({
   return (
     <div
       id="settings-receipt-preview"
-      className="rounded-2xl border border-line bg-raised overflow-hidden print:w-full print:border-none"
-      style={{ maxWidth: mode === "thermal" ? `${thermalWidth}px` : undefined }}
+      className="mx-auto w-full overflow-hidden rounded-2xl border border-line bg-raised shadow-elev1 print:w-full print:border-none"
+      style={{
+        // Thermal widths are physical millimetres (58/80mm paper); the
+        // previous `px` value squeezed the preview into an 80px strip.
+        maxWidth: mode === "thermal" ? `${thermalWidth}mm` : undefined,
+      }}
     >
-      <div className="px-4 py-3 border-b border-line/60 bg-sunken/40 flex items-center gap-2">
-        <Receipt size={14} className="text-content-secondary" />
-        <span className="text-label-sm font-semibold text-content-secondary">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line/60 bg-sunken/40 px-4 py-3">
+        <span
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-accent/15 bg-accent/10 text-accent"
+          aria-hidden="true"
+        >
+          <Receipt size={14} />
+        </span>
+        <span className="text-sm font-bold text-content">
           {ot("settings.receiptPreview")}
         </span>
-        <span className="me-auto text-label-sm font-bold text-content-secondary">{ot("settings.live")}</span>
+        <span className="me-auto inline-flex items-center gap-1.5 rounded-full border border-success-line bg-success-bg px-2 py-0.5 text-[11px] font-bold text-success-content">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" aria-hidden="true" />
+          {ot("settings.live")}
+        </span>
         <SecondarySwitcher
           tabs={[
             { id: "digital", label: ot("settings.receiptModeDigital") },
@@ -82,7 +94,8 @@ export function ReceiptPreviewCard({
           <Printer size={14} aria-hidden="true" />
         </button>
       </div>
-      <div className="p-4 flex flex-col items-center gap-2 text-center">
+      <div className="bg-sunken/40 p-3">
+        <div className="flex flex-col items-center gap-2 rounded-xl bg-raised p-4 text-center shadow-elev2 ring-1 ring-line/50">
         {printSettings.showLogo && logoPreviewUrl ? (
           <img
             src={logoPreviewUrl}
@@ -140,6 +153,7 @@ export function ReceiptPreviewCard({
             {t("settings_tax.preview_tax", { rate: Number(shopSettings.tax_rate) })}
           </p>
         )}
+        </div>
       </div>
     </div>
   );

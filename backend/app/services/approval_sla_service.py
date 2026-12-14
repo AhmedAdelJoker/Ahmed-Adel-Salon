@@ -20,10 +20,12 @@ from datetime import timedelta
 from sqlalchemy.orm import Session
 
 from app.core.clock import utc_now_naive
+from app.models.discount_approval_request import DiscountApprovalRequest
 from app.models.expense import Expense
 from app.models.expense_edit_request import ExpenseEditRequest
 from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest
 from app.models.notification import Notification
+from app.models.payroll_record import PayrollRecord
 from app.models.user import User
 
 SLA_TITLE = "تنبيه موافقات متأخرة"
@@ -57,9 +59,18 @@ def escalate_stale_approvals(db: Session, *, stale_hours: int = STALE_HOURS) -> 
         db, ExpenseEditRequest, ("pending", "pending_manager"), cutoff
     )
     edits_owner_stage = _stale(db, ExpenseEditRequest, ("pending_owner",), cutoff)
+    # The other two queues the approvals center shows had no escalation at
+    # all: a discount request or a payroll draft could wait forever.
+    discounts = _stale(db, DiscountApprovalRequest, ("pending", "processing"), cutoff)
+    payroll = _stale(db, PayrollRecord, ("draft",), cutoff)
 
     stale_total = (
-        len(adjustments) + len(expenses) + len(edits_manager_stage) + len(edits_owner_stage)
+        len(adjustments)
+        + len(expenses)
+        + len(edits_manager_stage)
+        + len(edits_owner_stage)
+        + len(discounts)
+        + len(payroll)
     )
     if stale_total == 0:
         return {
@@ -67,6 +78,8 @@ def escalate_stale_approvals(db: Session, *, stale_hours: int = STALE_HOURS) -> 
             "adjustments": 0,
             "expenses": 0,
             "expense_edits": 0,
+            "discounts": 0,
+            "payroll": 0,
             "notified": 0,
         }
 
@@ -84,6 +97,12 @@ def escalate_stale_approvals(db: Session, *, stale_hours: int = STALE_HOURS) -> 
         if include_owner_stage and edits_owner_stage:
             ids = "، ".join(f"#{row.id}" for row in edits_owner_stage[:5])
             lines.append(f"تعديلات مصروفات بانتظار اعتماد المالك: {len(edits_owner_stage)} ({ids})")
+        if discounts:
+            ids = "، ".join(f"#{row.id}" for row in discounts[:5])
+            lines.append(f"اعتمادات خصم بانتظار القرار: {len(discounts)} ({ids})")
+        if payroll:
+            ids = "، ".join(f"#{row.id}" for row in payroll[:5])
+            lines.append(f"كشوف رواتب بانتظار التدقيق: {len(payroll)} ({ids})")
         return lines
 
     recipients = (
@@ -128,5 +147,7 @@ def escalate_stale_approvals(db: Session, *, stale_hours: int = STALE_HOURS) -> 
         "adjustments": len(adjustments),
         "expenses": len(expenses),
         "expense_edits": len(edits_manager_stage) + len(edits_owner_stage),
+        "discounts": len(discounts),
+        "payroll": len(payroll),
         "notified": notified,
     }

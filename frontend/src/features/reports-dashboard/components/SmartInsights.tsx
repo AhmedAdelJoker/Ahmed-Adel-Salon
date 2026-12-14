@@ -65,7 +65,7 @@ export function SmartInsights({
               : t("smartInsights.cancellationRateFailed")
           }
           actionLabel={t("smartInsights.reviewCancelled")}
-          onAction={() => onNavigate("/bookings?quickFilter=cancelled")}
+          onAction={() => onNavigate("/appointments?quickFilter=cancelled")}
         />
         <InsightCard
           icon={TrendingUp}

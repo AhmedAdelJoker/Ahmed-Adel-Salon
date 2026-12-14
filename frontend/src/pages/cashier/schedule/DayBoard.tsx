@@ -131,7 +131,9 @@ const DayBoard = memo(function DayBoard({
                       (barber.profileImageUrl as string | undefined)
                     }
                     name={
+                      (barber.displayName as string | undefined) ??
                       (barber.display_name as string | undefined) ??
+                      (barber.fullName as string | undefined) ??
                       (barber.full_name as string | undefined) ??
                       ""
                     }
@@ -144,7 +146,9 @@ const DayBoard = memo(function DayBoard({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-black text-content truncate">
-                      {(barber.display_name as string | undefined) ??
+                      {(barber.displayName as string | undefined) ??
+                        (barber.display_name as string | undefined) ??
+                        (barber.fullName as string | undefined) ??
                         (barber.full_name as string | undefined)}
                     </p>
                     <Badge

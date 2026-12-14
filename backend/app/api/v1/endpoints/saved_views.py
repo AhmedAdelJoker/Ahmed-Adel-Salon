@@ -10,6 +10,7 @@ from app.schemas.saved_view import (
     SavedViewCreate,
     SavedViewRead,
     SavedViewUpdate,
+    validate_saved_view_payload,
 )
 
 router = APIRouter(prefix="/saved-views", tags=["Saved Views"])
@@ -41,6 +42,8 @@ _KIND_ROLES = {
     "financial_report": {"admin", "manager", "owner", "accountant"},
     # Cashbox: same width as the cashbox read endpoints plus accountant.
     "cashbox": {"admin", "manager", "owner", "accountant", "cashier"},
+    # Drawer settlement page (route FINANCE_MGMT): management + accountant.
+    "cashbox_settlement": {"admin", "manager", "owner", "accountant"},
 }
 
 
@@ -93,6 +96,10 @@ def create_saved_view(
     name = payload.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="name is required")
+    try:
+        validate_saved_view_payload(payload.kind, payload.payload or {})
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
     row = SavedView(
         user_id=current_user.id,
         kind=payload.kind,
@@ -124,6 +131,10 @@ def update_saved_view(
             raise HTTPException(status_code=422, detail="name is required")
         row.name = name
     if payload.payload is not None:
+        try:
+            validate_saved_view_payload(row.kind, payload.payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
         row.payload = payload.payload
     db.add(row)
     try:

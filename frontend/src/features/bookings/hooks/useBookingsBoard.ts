@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
+  useAppointmentSummary,
   useEmployees,
   useServices,
   useServiceCategories,
@@ -12,6 +13,7 @@ import {
 } from "@/features/appointments/filtering";
 import {
   TODAY,
+  DATE_FILTERS,
   TAB_CATEGORIES,
   getBookingCustomerName,
   isOpenBooking,
@@ -26,17 +28,64 @@ import type { BookingRecord } from "@/features/bookings/types";
  * Extracted from pages/cashier/Bookings (Phase 3).
  */
 export function useBookingsBoard() {
-  // UI & Filter States
-  const [dateFilter, setDateFilter] = useState("today");
-  const [startDate, setStartDate] = useState(TODAY);
-  const [endDate, setEndDate] = useState(TODAY);
-  const [activeTab, setActiveTab] = useState("all");
-  const [searchParams] = useSearchParams();
-  const [quickFilter, setQuickFilter] = useState(
-    () => searchParams.get("quickFilter") ?? "all",
+  // One URL-backed filter model: every control reads and writes the same
+  // search params, so a filtered board is shareable and Back steps through
+  // the states the user visited. Writes use `replace` so typing in search
+  // does not flood history.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const param = (key: string, fallback: string) =>
+    searchParams.get(key) || fallback;
+  const oneOf = (value: string, allowed: string[], fallback: string) =>
+    allowed.includes(value) ? value : fallback;
+
+  const updateFilters = useCallback(
+    (patch: Record<string, string | null>) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          Object.entries(patch).forEach(([key, value]) => {
+            if (value == null || value === "") next.delete(key);
+            else next.set(key, value);
+          });
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
   );
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState("all");
+
+  const dateFilter = oneOf(
+    param("date", "today"),
+    DATE_FILTERS.map((f: { id: string }) => f.id),
+    "today",
+  );
+  const startDate = param("from", TODAY);
+  const endDate = param("to", TODAY);
+  const activeTab = oneOf(
+    param("tab", "all"),
+    TAB_CATEGORIES.map((tab: { id: string }) => tab.id),
+    "all",
+  );
+  const quickFilter = param("quickFilter", "all");
+  const searchTerm = param("q", "");
+  const selectedEmployeeId = param("barber", "all");
+
+  const setDateFilter = (value: string) =>
+    updateFilters({
+      date: value === "today" ? null : value,
+      ...(value === "custom" ? {} : { from: null, to: null }),
+    });
+  const setStartDate = (value: string) => updateFilters({ from: value });
+  const setEndDate = (value: string) => updateFilters({ to: value });
+  const setActiveTab = (value: string) =>
+    updateFilters({ tab: value === "all" ? null : value });
+  const setQuickFilter = (value: string) =>
+    updateFilters({ quickFilter: value === "all" ? null : value });
+  const setSearchTerm = (value: string) => updateFilters({ q: value });
+  const setSelectedEmployeeId = (value: string) =>
+    updateFilters({ barber: value === "all" ? null : value });
+
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(new Date());
 
@@ -47,6 +96,14 @@ export function useBookingsBoard() {
     appointments: bookings,
     invalidateAppointments,
   } = useAppointmentsBoardData({ dateFilter, startDate, endDate } as any);
+  // One server aggregate feeds the KPI strip; the list stays the source for
+  // the cards themselves. Keyed by the same range so both always agree.
+  const summaryQuery = useAppointmentSummary({
+    dateFilter,
+    startDate,
+    endDate,
+    barberId: selectedEmployeeId,
+  });
   const employeesQuery = useEmployees();
   const servicesQuery = useServices();
   const categoriesQuery = useServiceCategories();
@@ -209,7 +266,23 @@ export function useBookingsBoard() {
     selectedEmployeeId,
   ]);
 
+  // One reset for every surface that shows the filter state (toolbar and
+  // empty state): the three filter rows used to reset different subsets.
+  const resetFilters = useCallback(() => {
+    updateFilters({
+      date: null,
+      from: null,
+      to: null,
+      tab: null,
+      quickFilter: null,
+      q: null,
+      barber: null,
+    });
+  }, [updateFilters]);
+
   return {
+    resetFilters,
+    summary: summaryQuery.data ?? null,
     dateFilter,
     setDateFilter,
     startDate,

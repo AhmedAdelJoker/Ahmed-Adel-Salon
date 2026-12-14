@@ -247,12 +247,12 @@ def test_internal_notes_hidden_from_non_owner(client, db_session):
 
     resp = client.get("/api/v1/expenses", headers=cashier_headers)
     assert resp.status_code == 200, resp.text
-    for row in resp.json():
+    for row in resp.json()["items"]:
         if row["id"] == eid:
             assert row["internal_notes"] is None
     resp = client.get("/api/v1/expenses", headers=owner_headers)
     assert resp.status_code == 200, resp.text
-    leaked = [row for row in resp.json() if row["id"] == eid and row["internal_notes"] == "ملاحظة سرية للمالك"]
+    leaked = [row for row in resp.json()["items"] if row["id"] == eid and row["internal_notes"] == "ملاحظة سرية للمالك"]
     assert leaked, "owner must see internal_notes"
 
 
@@ -263,7 +263,7 @@ def test_expense_invoice_upload_accepts_pdf_and_rejects_spoofed_content(
     headers = auth_headers(client, "owner_pdf", "Ownerpass1")
     upload_dir = tmp_path / "expenses"
     monkeypatch.setattr(
-        "app.api.v1.endpoints.expenses.get_upload_path",
+        "app.api.v1.endpoints.expenses.ledger.get_upload_path",
         lambda folder: upload_dir,
     )
     pdf = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n"
@@ -556,7 +556,7 @@ def test_creator_filter_is_consistent_across_ledger_summary_trend_archive_and_ex
 
     ledger = client.get("/api/v1/expenses", params={"created_by": cashier.id}, headers=owner_headers)
     assert ledger.status_code == 200, ledger.text
-    assert [row["id"] for row in ledger.json()] == [pending["id"]]
+    assert [row["id"] for row in ledger.json()["items"]] == [pending["id"]]
 
     summary = client.get(
         "/api/v1/expenses/summary", params={"created_by": admin.id}, headers=owner_headers
@@ -702,7 +702,7 @@ def test_quarter_and_year_comparisons_use_period_to_date_with_equal_days(
         )
 
     monkeypatch.setattr(
-        "app.api.v1.endpoints.expenses.salon_now",
+        "app.api.v1.endpoints.expenses.analytics.salon_now",
         lambda: datetime(2026, 6, 15, 12),
     )
 

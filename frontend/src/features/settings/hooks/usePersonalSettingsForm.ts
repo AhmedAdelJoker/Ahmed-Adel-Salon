@@ -10,10 +10,13 @@ import { needsTwoFactorEnrollment } from "@/lib/auth/twoFactorEnrollment";
 import {
   PERSONAL_ROLE_LABEL_KEYS,
   PERSONAL_SETTINGS_TABS,
+  type PasswordFieldErrors,
   type PasswordFormState,
   type PersonalTabId,
   type ProfileFormState,
 } from "@/features/settings/personal/constants";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type UsePersonalSettingsFormOptions = {
   requestedTab: PersonalTabId | null;
@@ -71,6 +74,19 @@ export function usePersonalSettingsForm({
     newPassword: "",
     confirmPassword: "",
   });
+
+  const [passwordErrors, setPasswordErrors] = useState<PasswordFieldErrors>({});
+  const clearPasswordError = (field: keyof PasswordFormState) => {
+    setPasswordErrors((prev) =>
+      prev[field] ? { ...prev, [field]: undefined } : prev,
+    );
+  };
+
+  const emailError =
+    profileData.email.trim() &&
+    !EMAIL_PATTERN.test(profileData.email.trim())
+      ? t("personalSettings.emailInvalid")
+      : null;
 
   const [profileInitial, setProfileInitial] =
     useState<ProfileFormState | null>(null);
@@ -179,6 +195,10 @@ export function usePersonalSettingsForm({
       toast.error(t("personalSettings.fullNameRequired"));
       return;
     }
+    if (emailError) {
+      toast.error(emailError);
+      return;
+    }
     setLoading(true);
     try {
           await api.put("/profile", {
@@ -211,18 +231,21 @@ export function usePersonalSettingsForm({
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nextErrors: PasswordFieldErrors = {};
     if (!passwordData.oldPassword) {
-      toast.error(t("personalSettings.currentRequired"));
-      return;
+      nextErrors.oldPassword = t("personalSettings.currentRequired");
     }
     if (passwordData.newPassword.length < 6) {
-      toast.error(t("personalSettings.passwordTooShort"));
-      return;
+      nextErrors.newPassword = t("personalSettings.passwordTooShort");
     }
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      toast.error(t("personalSettings.passwordMismatch"));
+      nextErrors.confirmPassword = t("personalSettings.passwordMismatch");
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setPasswordErrors(nextErrors);
       return;
     }
+    setPasswordErrors({});
     setLoading(true);
     try {
       await api.post("/profile/change-password", {
@@ -259,6 +282,9 @@ export function usePersonalSettingsForm({
     setProfileData,
     passwordData,
     setPasswordData,
+    passwordErrors,
+    clearPasswordError,
+    emailError,
     roleLabel,
     isBarber,
     isOwnerLike,

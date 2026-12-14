@@ -35,6 +35,7 @@ import CommandPalette from "@/components/layout/CommandPalette";
 import ShortcutsHelp from "@/components/layout/ShortcutsHelp";
 import DynamicBackground from "@/components/layout/DynamicBackground";
 import { cn } from "@/lib/core/utils";
+import { BRAND_NAME } from "@/lib/core/brand";
 import { RootErrorBoundary } from "@/components/shared/RootErrorBoundary";
 import {
   ENROLLMENT_PATH,
@@ -87,7 +88,7 @@ function RouteLoader() {
           <Scissors className="h-8 w-8 animate-pulse" />
         </div>
         <div className="space-y-1 text-center">
-          <p className="text-sm font-black text-content">Salon Pro Pro</p>
+          <p className="text-sm font-black text-content">{BRAND_NAME}</p>
           <p className="text-xs font-bold tracking-widest text-content-secondary uppercase">
             {t("actions.securingSession")}
           </p>
@@ -208,7 +209,7 @@ function TitleUpdater() {
 
   useEffect(() => {
     const title = t(`page.${meta.key}`, { defaultValue: meta.title });
-    document.title = `${title} | Salon Pro Pro`;
+    document.title = `${title} | ${BRAND_NAME}`;
   }, [meta.key, meta.title, t]);
 
   return null;

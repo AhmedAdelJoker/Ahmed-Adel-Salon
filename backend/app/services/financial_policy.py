@@ -55,8 +55,10 @@ DEFAULT_FINANCIAL_RULES: dict[str, Any] = {
     # this month never deduct, so enabling/retuning the engine cannot
     # retro-change already-closed payslips.
     "payrollEffectiveFrom": None,
-    # Statutory engine selection (see payroll_plugins): generic | egypt | saudi_gosi.
-    "payrollTaxPlugin": "generic",
+    # Statutory engine selection (see payroll_plugins). Egypt-only market:
+    # the Egyptian engine is the default; generic/saudi_gosi stay available
+    # for explicit owner selection.
+    "payrollTaxPlugin": "egypt",
     "socialInsuranceEmployeeRate": 11,
     "socialInsuranceMonthlyCap": 16700,
     "socialInsuranceMonthlyMin": 2700,

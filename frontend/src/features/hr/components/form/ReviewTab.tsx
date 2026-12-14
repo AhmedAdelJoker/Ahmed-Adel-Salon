@@ -335,7 +335,7 @@ export default function ReviewTab({
                       </span>
                     </div>
                     {serviceSummary.names.length > 0 && (
-                      <p className="text-[11px] font-bold leading-relaxed text-content-secondary">
+                      <p className="text-xs font-bold leading-relaxed text-content-secondary">
                         {serviceSummary.names.join(", ")}
                       </p>
                     )}
@@ -366,7 +366,7 @@ export default function ReviewTab({
                       </span>
                     </div>
                     {assistantTaskNames.length > 0 && (
-                      <p className="text-[11px] font-bold leading-relaxed text-content-secondary">
+                      <p className="text-xs font-bold leading-relaxed text-content-secondary">
                          {t("hr.tasks")} {assistantTaskNames.join(", ")}
                       </p>
                     )}
@@ -469,7 +469,7 @@ export default function ReviewTab({
                   : t("hr.approveNew")
               }
             </Button>
-            <p className="mt-3 text-center text-[11px] font-bold leading-relaxed text-content-secondary">
+            <p className="mt-3 text-center text-xs font-bold leading-relaxed text-content-secondary">
                {t("hr.approveNote")}
             </p>
           </div>

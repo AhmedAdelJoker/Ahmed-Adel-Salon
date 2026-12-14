@@ -287,7 +287,7 @@ export default function BookingModal({ open, onOpenChange, customer, onSuccess }
               <option value="none">{t("bookingModal.autoAssign")}</option>
               {barbers.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.display_name || b.full_name}
+                  {b.displayName || b.display_name || b.fullName || b.full_name}
                 </option>
               ))}
             </select>

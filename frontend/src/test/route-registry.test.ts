@@ -28,6 +28,17 @@ const ALL_ROLES = [
 const permissionIds = new Set(PERMISSION_PAGES.map((page) => page.id));
 
 describe("route registry integrity", () => {
+  it("serves appearance from personal settings instead of a second nav entry", () => {
+    const appearance = APP_ROUTES.find((route) => route.path === "/appearance");
+    expect(appearance?.redirectTo).toBe("/settings?tab=appearance");
+    expect(appearance?.nav).toBeUndefined();
+
+    const personal = APP_ROUTES.find((route) => route.path === "/settings");
+    // Barbers used to reach appearance through its own rail entry; the merge
+    // must not lock them out of the only preference page they had.
+    expect(personal?.nav?.roles).toContain("BARBER");
+  });
+
   it("declares no duplicate paths", () => {
     const seen = new Set<string>();
     const dupes: string[] = [];

@@ -199,7 +199,9 @@ const AgendaPanel = memo(function AgendaPanel({
                         {appt.customer_name || t("appointmentCard.unknownCustomer")}
                       </p>
                       <p className="text-label-sm font-bold text-content-secondary truncate mt-0.5">
-                        {barber?.display_name ||
+                        {barber?.displayName ||
+                          barber?.display_name ||
+                          barber?.fullName ||
                           barber?.full_name ||
                           appt.barber_name ||
                           "—"}

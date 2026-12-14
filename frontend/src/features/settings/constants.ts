@@ -25,18 +25,20 @@ export const SETTINGS_TAB_GROUPS: Array<{ id: SettingsTabGroupId; labelKey: stri
 export type SettingsTabDef = {
   id: SettingsTabId;
   key: string;
+  /** Short one-line description shown under the label in the desktop nav. */
+  descKey?: string;
   icon: LucideIcon;
   group: SettingsTabGroupId;
 };
 
 export const SETTINGS_TABS: SettingsTabDef[] = [
-  { id: "shop", key: "settings.tabShop", icon: Store, group: "business" },
-  { id: "hours", key: "settings.tabHours", icon: Clock, group: "business" },
-  { id: "services", key: "settings.tabServices", icon: Scissors, group: "experience" },
-  { id: "website", key: "settings.tabWebsite", icon: Globe, group: "business" },
-  { id: "loyalty", key: "settings.tabLoyalty", icon: Trophy, group: "experience" },
-  { id: "users", key: "settings.tabUsers", icon: Users, group: "team" },
-  { id: "security", key: "settings.tabSecurity", icon: Lock, group: "team" },
+  { id: "shop", key: "settings.tabShop", descKey: "settings.tabShopDesc", icon: Store, group: "business" },
+  { id: "hours", key: "settings.tabHours", descKey: "settings.tabHoursDesc", icon: Clock, group: "business" },
+  { id: "services", key: "settings.tabServices", descKey: "settings.tabServicesDesc", icon: Scissors, group: "experience" },
+  { id: "website", key: "settings.tabWebsite", descKey: "settings.tabWebsiteDesc", icon: Globe, group: "business" },
+  { id: "loyalty", key: "settings.tabLoyalty", descKey: "settings.tabLoyaltyDesc", icon: Trophy, group: "experience" },
+  { id: "users", key: "settings.tabUsers", descKey: "settings.tabUsersDesc", icon: Users, group: "team" },
+  { id: "security", key: "settings.tabSecurity", descKey: "settings.tabSecurityDesc", icon: Lock, group: "team" },
 ];
 
 /** Field order drives validation order, error-summary order and focus targets. */

@@ -114,6 +114,31 @@ const SITE_PALETTES = [
       },
     ],
   },
+  {
+    brand: "craft",
+    brandLabel: "website.palette.craft",
+    brandNote: "website.palette.craftNote",
+    options: [
+      {
+        id: "ink",
+        label: "website.palette.ink",
+        note: "website.palette.inkNote",
+        isDark: true,
+        bg: "#0B0C0B",
+        card: "#151815",
+        accent: "#C8A26B",
+      },
+      {
+        id: "ivory",
+        label: "website.palette.ivory",
+        note: "website.palette.ivoryNote",
+        isDark: false,
+        bg: "#F5F1E7",
+        card: "#FFFDF8",
+        accent: "#8C5A32",
+      },
+    ],
+  },
 ] as const;
 
 const WebsiteSettingsPanel = ({ onSaved, onChangeDraft, embedded = false, onDirtyChange }: { onSaved?: () => void; onChangeDraft?: (s: any) => void; embedded?: boolean; onDirtyChange?: (dirty: boolean) => void }) => {

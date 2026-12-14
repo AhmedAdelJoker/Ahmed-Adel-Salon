@@ -1,10 +1,12 @@
+import base64
+import json
 import logging
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import func
+from sqlalchemy import func, and_, or_, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -27,7 +29,14 @@ from app.schemas.payroll import (
     PayrollComposition,
     PayrollCreate,
     PayrollInsights,
+    PayrollMonthlySummaryRow,
     PayrollPaymentMethodSlice,
+    PayrollAnomalyItem,
+    PayrollBulkDeleteRequest,
+    PayrollBulkDeleteResult,
+    PayrollPeriodLockRequest,
+    PayrollSignatureVerifyRequest,
+    PayrollPeriodLockStatus,
     PayrollRead,
     PayrollStatusSlice,
     PayrollSummary,
@@ -35,7 +44,9 @@ from app.schemas.payroll import (
     PayrollUpdate,
 )
 from app.services import payroll_service
+from app.services.payroll_realtime import publish_payroll_event
 from app.services.expense_governance import ensure_month_open
+from app.services.approval_events import record_approval_event
 
 logger = logging.getLogger(__name__)
 
@@ -128,6 +139,152 @@ def _apply_pagination(
         if page is not None:
             response.headers["X-Page"] = str(page)
     return query.offset(eff_skip).limit(eff_limit).all()
+
+
+# ---------------------------------------------------------------------------
+# Archive keyset (cursor) pagination with server-side sorting.
+#
+# Offset paging over a non-unique ordering is unstable and expensive on deep
+# pages. The cursor pins the last row of the previous window — its sort keys
+# plus id as the tiebreaker — and the next window is everything strictly
+# after it in the same ordering, so pages neither skip nor repeat rows
+# however many records share a sort value. Sorting is whitelisted
+# (`period` composite, money columns, name, status, created_at); the token
+# carries the sort it was minted for and a mismatch is a 400, as is any
+# malformed token — never a silent fallback to page 1. v1 tokens (period
+# DESC only) remain readable.
+# ---------------------------------------------------------------------------
+
+_ARCHIVE_CURSOR_VERSION = 2
+
+ARCHIVE_SORT_FIELDS = {
+    "period": None,
+    "net_salary": PayrollRecord.net_salary,
+    "base_salary": PayrollRecord.base_salary,
+    "employee_name_snapshot": PayrollRecord.employee_name_snapshot,
+    "status": PayrollRecord.status,
+    "created_at": PayrollRecord.created_at,
+}
+ARCHIVE_DECIMAL_SORTS = {"net_salary", "base_salary"}
+
+
+def _parse_archive_sort(raw: str | None) -> tuple[str, bool]:
+    """(field, descending). Default: period DESC. '-' prefix means DESC."""
+    if raw is None or str(raw).strip() == "":
+        return "period", True
+    desc = str(raw).startswith("-")
+    field = str(raw)[1:] if desc else str(raw)
+    if field not in ARCHIVE_SORT_FIELDS:
+        raise HTTPException(status_code=400, detail=f"Unsupported archive sort field: {field}")
+    return field, desc
+
+
+def _archive_sort_values(record: PayrollRecord, field: str) -> list:
+    if field == "period":
+        return [record.period_year, record.period_month]
+    value = getattr(record, field)
+    if isinstance(value, datetime):
+        return [value.isoformat()]
+    if isinstance(value, Decimal):
+        return [str(value)]
+    return [value]
+
+
+def _encode_archive_cursor(record: PayrollRecord, field: str, desc: bool) -> str:
+    payload = {
+        "v": _ARCHIVE_CURSOR_VERSION,
+        "s": field,
+        "d": 1 if desc else 0,
+        "k": _archive_sort_values(record, field),
+        "i": record.id,
+    }
+    return base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode()
+
+
+def _decode_archive_cursor(raw: str, field: str, desc: bool) -> tuple[list, int]:
+    try:
+        payload = json.loads(base64.urlsafe_b64decode(raw.encode()))
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid archive cursor")
+
+    try:
+        if payload.get("v") == 1:
+            # Legacy period-DESC tokens stay readable for the default sort.
+            if not (field == "period" and desc):
+                raise HTTPException(status_code=400, detail="Archive cursor does not match the requested sort")
+            year, month, record_id = int(payload["y"]), int(payload["m"]), int(payload["i"])
+            if not (2000 <= year <= 2100) or not (1 <= month <= 12) or record_id < 1:
+                raise ValueError("out of range")
+            return [year, month], record_id
+
+        if payload.get("v") != _ARCHIVE_CURSOR_VERSION or payload.get("s") != field or int(payload.get("d", -1)) != (1 if desc else 0):
+            raise HTTPException(status_code=400, detail="Archive cursor does not match the requested sort")
+        keys = payload["k"]
+        record_id = int(payload["i"])
+        if not isinstance(keys, list) or record_id < 1:
+            raise ValueError("shape")
+
+        if field == "period":
+            if len(keys) != 2:
+                raise ValueError("shape")
+            year, month = int(keys[0]), int(keys[1])
+            if not (2000 <= year <= 2100) or not (1 <= month <= 12):
+                raise ValueError("out of range")
+            return [year, month], record_id
+        if len(keys) != 1:
+            raise ValueError("shape")
+        value = keys[0]
+        if field in ARCHIVE_DECIMAL_SORTS:
+            return [Decimal(str(value))], record_id
+        if field == "created_at":
+            return [datetime.fromisoformat(str(value))], record_id
+        return [str(value)], record_id
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid archive cursor")
+
+
+def _archive_cursor_condition(field: str, desc: bool, keys: list, record_id: int):
+    """Rows strictly after the cursor row in the requested ordering."""
+    if field == "period":
+        year, month = keys
+        col_y, col_m = PayrollRecord.period_year, PayrollRecord.period_month
+        if desc:
+            return or_(
+                col_y < year,
+                and_(col_y == year, col_m < month),
+                and_(col_y == year, col_m == month, PayrollRecord.id < record_id),
+            )
+        return or_(
+            col_y > year,
+            and_(col_y == year, col_m > month),
+            and_(col_y == year, col_m == month, PayrollRecord.id > record_id),
+        )
+
+    column = ARCHIVE_SORT_FIELDS[field]
+    value = keys[0]
+    if desc:
+        return or_(column < value, and_(column == value, PayrollRecord.id < record_id))
+    return or_(column > value, and_(column == value, PayrollRecord.id > record_id))
+
+
+def _archive_order_by(field: str, desc: bool):
+    id_order = PayrollRecord.id.desc() if desc else PayrollRecord.id.asc()
+    if field == "period":
+        year_order = PayrollRecord.period_year.desc() if desc else PayrollRecord.period_year.asc()
+        month_order = PayrollRecord.period_month.desc() if desc else PayrollRecord.period_month.asc()
+        return [year_order, month_order, id_order]
+    column = ARCHIVE_SORT_FIELDS[field]
+    return [column.desc() if desc else column.asc(), id_order]
+
+
+def _ensure_period_open_or_400(db: Session, year: int, month: int) -> None:
+    """Compliance lock gate for HTTP handlers (ValueError → 400)."""
+    try:
+        payroll_service.ensure_payroll_period_open(db, year, month)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.get("", response_model=List[PayrollRead])
@@ -284,6 +441,10 @@ def calculate_payroll(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager),
 ):
+    # A locked period is a closed book: recalculating it would rewrite
+    # figures that were sealed (and may already have left the cashbox).
+    _ensure_period_open_or_400(db, req.year, req.month)
+
     results = []
 
     # Full-day absence penalties are generated as part of payroll calculation —
@@ -365,6 +526,9 @@ def calculate_payroll(
     for record in results:
         db.refresh(record)
 
+    publish_payroll_event(
+        "payroll_calculated", year=req.year, month=req.month, actor_id=current_user.id, count=len(results)
+    )
     return results
 
 
@@ -566,10 +730,18 @@ def get_payroll_archive(
     q: Optional[str] = None,
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
+    cursor: Optional[str] = Query(
+        None, description="Opaque keyset cursor from a previous response's nextCursor; when set, skip is ignored"
+    ),
+    sort: Optional[str] = Query(
+        None,
+        description="Sort field (period, net_salary, base_salary, employee_name_snapshot, status, created_at); '-' prefix for DESC. Default -period",
+    ),
     current_user: User = Depends(require_owner_or_manager),
 ):
     if status is not None and status not in PAYROLL_STATUSES:
         raise HTTPException(status_code=400, detail=f"Unknown payroll status: {status}")
+    sort_field, sort_desc = _parse_archive_sort(sort)
 
     conditions = []
     if start_year:
@@ -608,12 +780,31 @@ def get_payroll_archive(
         query = query.filter(*conditions)
 
     total = query.count()
-    items = (
-        query.order_by(PayrollRecord.period_year.desc(), PayrollRecord.period_month.desc())
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
+    # `id` is always the final tiebreaker, making the ordering total —
+    # without it rows sharing a sort value have no defined order and
+    # neither paging scheme can promise a stable window.
+    ordered = query.order_by(*_archive_order_by(sort_field, sort_desc))
+
+    next_cursor: str | None = None
+    if cursor is not None:
+        # Keyset window: total/aggregates below still describe the whole
+        # filtered set, only the returned slice moves.
+        cursor_keys, cursor_id = _decode_archive_cursor(cursor, sort_field, sort_desc)
+        window = ordered.filter(_archive_cursor_condition(sort_field, sort_desc, cursor_keys, cursor_id))
+        fetched = window.limit(limit + 1).all()
+        has_more = len(fetched) > limit
+        items = fetched[:limit]
+        next_cursor = _encode_archive_cursor(items[-1], sort_field, sort_desc) if has_more and items else None
+        effective_skip = 0
+    else:
+        # Offset window — but still mint the cursor for the last row served,
+        # so a client can start on offset page 1 and continue keyset-wise
+        # (the only way to enter cursor mode, since page 1 has no cursor).
+        fetched = ordered.offset(skip).limit(limit + 1).all()
+        has_more = len(fetched) > limit
+        items = fetched[:limit]
+        next_cursor = _encode_archive_cursor(items[-1], sort_field, sort_desc) if has_more and items else None
+        effective_skip = skip
 
     # Whole-filter aggregates for the KPI strip (cancelled excluded from the
     # money figures). Computed in SQL over the same conditions so the strip
@@ -643,13 +834,289 @@ def get_payroll_archive(
     return {
         "items": items,
         "total": total,
-        "skip": skip,
+        "skip": effective_skip,
         "limit": limit,
         "filtered_net_total": filtered_net_total,
         "filtered_paid_total": filtered_paid_total,
         "filtered_paid_count": int(filtered_paid_count),
         "filtered_active_count": int(active_count),
         "filtered_average_net": filtered_average_net,
+        "next_cursor": next_cursor,
+        "has_more": has_more,
+    }
+
+
+@router.get("/analytics/monthly", response_model=List[PayrollMonthlySummaryRow])
+def get_payroll_monthly_analytics(
+    year: Optional[int] = Query(None, ge=2000, le=2100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    """Per-period payroll roll-up from `mv_monthly_payroll_summary`.
+
+    The roll-up is materialized on PostgreSQL (plain view on SQLite) and
+    refreshed explicitly; `monthly_payroll_summary` falls back to the same
+    aggregates computed live when the view does not exist yet.
+    """
+    return payroll_service.monthly_payroll_summary(db, year=year)
+
+
+@router.post("/analytics/refresh")
+def refresh_payroll_analytics(
+    request: Request = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_admin),
+):
+    """Refresh the payroll analytics roll-ups (owner/admin only).
+
+    Plain REFRESH (not CONCURRENTLY): the concurrent form cannot run inside
+    the request transaction, and these roll-ups are small enough that the
+    brief lock is acceptable for a manual/nightly refresh. On dialects
+    without materialized views the roll-ups are live views, so there is
+    nothing to refresh.
+    """
+    dialect = getattr(getattr(db, "bind", None), "dialect", None)
+    dialect_name = getattr(dialect, "name", "")
+    refreshed: List[str] = []
+    if dialect_name == "postgresql":
+        for view in ("mv_monthly_payroll_summary", "mv_employee_yearly_earnings"):
+            db.execute(text(f"REFRESH MATERIALIZED VIEW {view}"))
+            refreshed.append(view)
+    audit_log_atomic(
+        db,
+        request,
+        current_user,
+        action="refresh_payroll_analytics",
+        entity_type="payroll_record",
+        entity_id=None,
+        description={"dialect": dialect_name, "refreshed": refreshed},
+    )
+    db.commit()
+    return {"refreshed": refreshed, "dialect": dialect_name}
+
+
+def _period_lock_status(db: Session, year: int, month: int) -> dict:
+    lock = payroll_service.get_payroll_period_lock(db, year, month)
+    if lock is None:
+        return {"period_year": year, "period_month": month, "locked": False}
+    return {
+        "period_year": lock.period_year,
+        "period_month": lock.period_month,
+        "locked": True,
+        "locked_by_id": lock.locked_by_id,
+        "locked_at": lock.locked_at,
+        "reason": lock.reason,
+    }
+
+
+@router.get("/periods/{year}/{month}/lock", response_model=PayrollPeriodLockStatus)
+def get_payroll_period_lock(
+    year: int,
+    month: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    if not 1 <= month <= 12:
+        raise HTTPException(status_code=400, detail="month must be between 1 and 12")
+    return _period_lock_status(db, year, month)
+
+
+@router.post("/periods/{year}/{month}/lock", response_model=PayrollPeriodLockStatus)
+def lock_payroll_period_endpoint(
+    year: int,
+    month: int,
+    payload: PayrollPeriodLockRequest | None = None,
+    request: Request = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    if not 1 <= month <= 12:
+        raise HTTPException(status_code=400, detail="month must be between 1 and 12")
+    try:
+        lock = payroll_service.lock_payroll_period(
+            db, year, month, locked_by_id=current_user.id, reason=(payload.reason if payload else None)
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    audit_log_atomic(
+        db,
+        request,
+        current_user,
+        action="lock_payroll_period",
+        entity_type="payroll_period_lock",
+        entity_id=lock.id,
+        description={"period": f"{year}-{month:02d}", "reason": lock.reason},
+    )
+    db.commit()
+    db.refresh(lock)
+    publish_payroll_event("payroll_period_locked", year=year, month=month, actor_id=current_user.id)
+    return _period_lock_status(db, year, month)
+
+
+@router.post("/periods/{year}/{month}/unlock", response_model=PayrollPeriodLockStatus)
+def unlock_payroll_period_endpoint(
+    year: int,
+    month: int,
+    request: Request = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_admin),
+):
+    if not 1 <= month <= 12:
+        raise HTTPException(status_code=400, detail="month must be between 1 and 12")
+    if not payroll_service.unlock_payroll_period(db, year, month):
+        raise HTTPException(status_code=404, detail="Payroll period is not locked")
+    audit_log_atomic(
+        db,
+        request,
+        current_user,
+        action="unlock_payroll_period",
+        entity_type="payroll_period_lock",
+        entity_id=None,
+        description={"period": f"{year}-{month:02d}"},
+    )
+    db.commit()
+    publish_payroll_event("payroll_period_unlocked", year=year, month=month, actor_id=current_user.id)
+    return _period_lock_status(db, year, month)
+
+
+@router.get("/period-locks")
+def list_payroll_period_locks(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    """Every sealed payroll period (the archive badges rows by period)."""
+    from app.models.payroll_period_lock import PayrollPeriodLock
+
+    locks = db.query(PayrollPeriodLock).order_by(PayrollPeriodLock.period_year.desc(), PayrollPeriodLock.period_month.desc()).all()
+    return {
+        "locks": [
+            {
+                "periodYear": lock.period_year,
+                "periodMonth": lock.period_month,
+                "lockedById": lock.locked_by_id,
+                "lockedAt": lock.locked_at.isoformat() if lock.locked_at else None,
+                "reason": lock.reason,
+            }
+            for lock in locks
+        ]
+    }
+
+
+@router.post("/archive/bulk-delete", response_model=PayrollBulkDeleteResult)
+def bulk_delete_payroll_archive(
+    payload: PayrollBulkDeleteRequest,
+    request: Request = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_admin),
+):
+    """Cancels many archive records atomically (same semantics as DELETE /{id}).
+
+    Every record is validated first — all must exist, none may be paid (a
+    paid payslip's expense/cash movement already exists) and none may sit in
+    a locked period — then all are soft-cancelled in one commit with one
+    audit entry. A failure anywhere cancels nothing.
+    """
+    ids = list(dict.fromkeys(payload.ids))
+    records = db.query(PayrollRecord).filter(PayrollRecord.id.in_(ids)).all()
+    by_id = {record.id: record for record in records}
+
+    missing = [record_id for record_id in ids if record_id not in by_id]
+    if missing:
+        raise HTTPException(status_code=404, detail=f"Payroll records not found: {missing}")
+
+    paid = [record.id for record in records if record.status == "paid"]
+    if paid:
+        raise HTTPException(status_code=400, detail=f"Cannot delete paid payroll records: {paid}")
+
+    try:
+        for record in records:
+            payroll_service.ensure_payroll_period_open(db, record.period_year, record.period_month)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    already_cancelled = [record.id for record in records if record.status == "cancelled"]
+    for record in records:
+        if record.status != "cancelled":
+            previous_status = record.status
+            record.status = "cancelled"
+            db.add(record)
+            record_approval_event(
+                db,
+                kind="payroll",
+                source_id=record.id,
+                action="cancel",
+                from_status=previous_status,
+                to_status="cancelled",
+                actor_id=current_user.id,
+            )
+    audit_log_atomic(
+        db,
+        request,
+        current_user,
+        action="bulk_cancel_payroll_archive",
+        entity_type="payroll_record",
+        entity_id=None,
+        description={"ids": ids, "already_cancelled": already_cancelled},
+    )
+    db.commit()
+
+    publish_payroll_event("payroll_bulk_cancelled", actor_id=current_user.id, ids=ids)
+    return {"cancelled_count": len(ids) - len(already_cancelled), "ids": ids}
+
+
+@router.get("/tax-plugins")
+def list_payroll_tax_plugins(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    """Registered statutory-deduction plugins + the owner's active selection."""
+    from app.services.financial_policy import get_financial_policy
+    from app.services.payroll_plugins import list_tax_plugins
+
+    active = get_financial_policy(db).get("payrollTaxPlugin") or "generic"
+    return {"active": active, "plugins": list_tax_plugins()}
+
+
+@router.get("/anomalies", response_model=List[PayrollAnomalyItem])
+def get_payroll_anomalies(
+    month: int = Query(..., ge=1, le=12),
+    year: int = Query(..., ge=2000, le=2100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    """Smart-alert bulletin for one period (advisory, never blocks payroll)."""
+    return payroll_service.payroll_anomalies(db, year=year, month=month)
+
+
+@router.get("/{payroll_id}/signature")
+def get_payslip_signature(
+    payroll_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    record = db.query(PayrollRecord).filter(PayrollRecord.id == payroll_id).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Payroll record not found")
+    info = payroll_service.payslip_signature_info(record)
+    return {
+        "payrollId": record.id,
+        "signature": info["signature"],
+        "algorithm": info["algorithm"],
+    }
+
+
+@router.post("/verify-signature")
+def verify_payslip_signature_endpoint(
+    payload: PayrollSignatureVerifyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    record = db.query(PayrollRecord).filter(PayrollRecord.id == payload.payroll_id).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Payroll record not found")
+    return {
+        "payrollId": record.id,
+        "valid": payroll_service.verify_payslip_signature(record, payload.signature),
     }
 
 
@@ -668,6 +1135,7 @@ def create_payroll(
     payload_data["status"] = requested_status
     payload_data["payment_date"] = None
     payload_data["expense_id"] = None
+    _ensure_period_open_or_400(db, payload_data["period_year"], payload_data["period_month"])
 
     new_record = PayrollRecord(**payload_data, created_by_id=current_user.id)
     db.add(new_record)
@@ -710,6 +1178,16 @@ def update_payroll(
         raise HTTPException(status_code=404, detail="Payroll record not found")
 
     update_data = payload.model_dump(exclude_unset=True)
+
+    # A locked period changes nothing that moves money; the free-text note
+    # stays editable (it is evidence, not a figure).
+    if payroll_service.is_payroll_period_locked(db, record.period_year, record.period_month):
+        extra = set(update_data) - {"notes"}
+        if extra:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Payroll period {record.period_year}-{record.period_month:02d} is locked — only notes can be edited",
+            )
 
     # A paid record has already produced an expense and a cash transaction;
     # a cancelled one must stay exactly as it was when it was voided. Changing
@@ -808,6 +1286,13 @@ def update_payroll(
     )
     db.commit()
     db.refresh(record)
+    publish_payroll_event(
+        "payroll_updated",
+        year=record.period_year,
+        month=record.period_month,
+        record_id=record.id,
+        actor_id=current_user.id,
+    )
     return record
 
 
@@ -821,6 +1306,17 @@ def audit_payroll(
     record = lock_one(db, PayrollRecord, payroll_id)
     if not record:
         raise HTTPException(status_code=404, detail="Payroll record not found")
+
+    _ensure_period_open_or_400(db, record.period_year, record.period_month)
+
+    # Maker-checker, like the discount and adjustment queues: whoever
+    # created the payslip cannot also be the one who audits it. Records
+    # created by the system (created_by_id null) are unaffected.
+    if record.created_by_id is not None and record.created_by_id == current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="لا يمكنك تدقيق كشف رواتب أنشأته بنفسك",
+        )
 
     if record.status == "paid":
         raise HTTPException(status_code=400, detail="Cannot audit paid payroll")
@@ -838,8 +1334,24 @@ def audit_payroll(
         entity_id=payroll_id,
         description={"from": previous_status, "to": "audited"},
     )
+    record_approval_event(
+        db,
+        kind="payroll",
+        source_id=record.id,
+        action="audit",
+        from_status=previous_status,
+        to_status="audited",
+        actor_id=current_user.id,
+    )
     db.commit()
     db.refresh(record)
+    publish_payroll_event(
+        "payroll_audited",
+        year=record.period_year,
+        month=record.period_month,
+        record_id=record.id,
+        actor_id=current_user.id,
+    )
     return record
 
 
@@ -931,6 +1443,9 @@ def _pay_record(
         raise ValueError("Payroll already paid")
     if record.status == "cancelled":
         raise ValueError("A cancelled payroll record cannot be paid")
+    # Compliance lock: a sealed period pays nothing more. ValueError maps to
+    # 400 in the pay endpoints (and rolls the claim back with the batch).
+    payroll_service.ensure_payroll_period_open(db, record.period_year, record.period_month)
 
     method = (payment_method or record.payment_method or "cash").strip().lower()
     if method not in PAYMENT_METHODS:
@@ -1069,6 +1584,13 @@ def pay_payroll(
         logger.exception("Payroll payment failed for record %s", payroll_id)
         raise HTTPException(status_code=500, detail="حدث خطأ أثناء صرف الراتب، حاول مجددًا")
 
+    publish_payroll_event(
+        "payroll_paid",
+        year=record.period_year,
+        month=record.period_month,
+        record_id=record.id,
+        actor_id=current_user.id,
+    )
     return record
 
 
@@ -1226,6 +1748,9 @@ def pay_payroll_bulk(
         logger.exception("Bulk payroll payment failed for ids %s", ids)
         raise HTTPException(status_code=500, detail="حدث خطأ أثناء صرف الرواتب، حاول مجددًا")
 
+    publish_payroll_event(
+        "payroll_bulk_paid", actor_id=current_user.id, count=len(ids), total_amount=str(total), ids=ids
+    )
     return {"paid_count": len(ids), "total_amount": total, "ids": ids}
 
 
@@ -1240,6 +1765,8 @@ def cancel_payroll(
     if not record:
         raise HTTPException(status_code=404, detail="Payroll record not found")
 
+    _ensure_period_open_or_400(db, record.period_year, record.period_month)
+
     if record.status == "paid":
         raise HTTPException(
             status_code=400,
@@ -1248,6 +1775,7 @@ def cancel_payroll(
     if record.status == "cancelled":
         raise HTTPException(status_code=400, detail="Payroll record is already cancelled")
 
+    previous_status = record.status
     record.status = "cancelled"
     audit_log_atomic(
         db,
@@ -1258,8 +1786,24 @@ def cancel_payroll(
         entity_id=payroll_id,
         description={"amount": str(record.net_salary), "employee_id": record.employee_id},
     )
+    record_approval_event(
+        db,
+        kind="payroll",
+        source_id=record.id,
+        action="cancel",
+        from_status=previous_status,
+        to_status="cancelled",
+        actor_id=current_user.id,
+    )
     db.commit()
     db.refresh(record)
+    publish_payroll_event(
+        "payroll_cancelled",
+        year=record.period_year,
+        month=record.period_month,
+        record_id=record.id,
+        actor_id=current_user.id,
+    )
     return record
 
 
@@ -1276,6 +1820,8 @@ def delete_payroll(
 
     if record.status == "paid":
         raise HTTPException(status_code=400, detail="لا يمكن رفض راتب مدفوع")
+
+    _ensure_period_open_or_400(db, record.period_year, record.period_month)
 
     snapshot = {
         "employee_id": getattr(record, "employee_id", None),
@@ -1295,4 +1841,11 @@ def delete_payroll(
         description={"deleted": snapshot, "new_status": "cancelled"},
     )
     db.commit()
+    publish_payroll_event(
+        "payroll_cancelled",
+        year=record.period_year,
+        month=record.period_month,
+        record_id=record.id,
+        actor_id=current_user.id,
+    )
     return {"message": "Payroll record deleted successfully"}

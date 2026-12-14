@@ -30,12 +30,13 @@ const withQueryClient = ({ children }: { children: ReactNode }) => (
 );
 
 /**
- * "On vacation" is not "suspended" and not "archived".
+ * "Suspended" is an administrative state — not leave, and not archived.
  *
- * The employee stays in the team list with a في إجازة badge, the trash-style
- * action toggles the vacation instead of deleting, and a separate archive
- * action exists for someone who actually left. The list still drops leavers —
- * they live in the archive.
+ * The employee stays in the team list with a موقوف badge, the trash-style
+ * action returns them to work instead of deleting, and a separate archive
+ * action exists for someone who actually left. Official leave is counted
+ * from approved leave requests, never from this status. The list still
+ * drops leavers — they live in the archive.
  */
 const suspendedEmployee = {
   id: 2,
@@ -62,11 +63,12 @@ const renderTable = (overrides: {
     </MemoryRouter>,
   );
 
-describe("the vacation state in the team list", () => {
-  it("shows a في إجازة badge instead of the old معلّق wording", () => {
+describe("the suspended state in the team list", () => {
+  it("shows a موقوف badge, never a leave badge", () => {
     renderTable({});
     expect(screen.queryByText("معلّق")).toBeNull();
-    expect(screen.getAllByText("في إجازة").length).toBeGreaterThan(0);
+    expect(screen.queryByText("في إجازة")).toBeNull();
+    expect(screen.getAllByText("موقوف").length).toBeGreaterThan(0);
   });
 
   it("treats the row action as a return-to-work toggle, not a delete", () => {
@@ -89,7 +91,7 @@ describe("useHrData keeps the team honest", () => {
     vi.clearAllMocks();
   });
 
-  it("keeps employees on vacation in the list and leaves leavers out", async () => {
+  it("keeps suspended employees in the list and leaves leavers out", async () => {
     api.get = vi.fn().mockImplementation((url: string) =>
       Promise.resolve(
         url === "/employees"
@@ -103,7 +105,7 @@ describe("useHrData keeps the team honest", () => {
                 },
                 {
                   id: 2,
-                  full_name: "في إجازة",
+                  full_name: "شخص موقوف",
                   status: "suspended",
                   phone_primary: "01000000002",
                 },
@@ -126,6 +128,6 @@ describe("useHrData keeps the team honest", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     const names = result.current.filteredEmployees.map((e) => e.fullName);
-    expect(names).toEqual(["نشط", "في إجازة"]);
+    expect(names).toEqual(["نشط", "شخص موقوف"]);
   });
 });

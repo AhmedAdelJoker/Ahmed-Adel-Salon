@@ -15,6 +15,10 @@ class ReportSchedule(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(255), nullable=False, default="التقرير المالي الدوري")
+    # financial_summary | payroll_archive
+    report_type = Column(String(20), nullable=False, default="financial_summary")
+    # JSON: export recipe for payroll_archive schedules (columns/format/filters).
+    export_params = Column(Text, nullable=True)
     # daily | weekly | monthly
     frequency = Column(String(20), nullable=False, default="daily", index=True)
     # notification | whatsapp | both

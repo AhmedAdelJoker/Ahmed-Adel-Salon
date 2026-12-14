@@ -136,6 +136,109 @@ class PayrollArchiveResponse(BaseModel):
     filtered_paid_count: int = 0
     filtered_active_count: int = 0
     filtered_average_net: Decimal = Decimal("0")
+    # Keyset (cursor) pagination: `next_cursor` is the opaque token for the
+    # following window and `has_more` says whether one exists. It is minted
+    # in both modes (page 1 has no cursor to send), so a client can start
+    # on offset page 1 and continue keyset-wise; offset fields are unchanged
+    # for existing callers.
+    next_cursor: str | None = None
+    has_more: bool = False
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
+
+class PayrollMonthlySummaryRow(BaseModel):
+    """One period of the monthly payroll analytics roll-up.
+
+    Served from the `mv_monthly_payroll_summary` roll-up when it exists
+    (materialized on PostgreSQL, a live view elsewhere) and computed live
+    otherwise — cancelled records count in `total_records` but never in the
+    money figures, matching the summary/insights contract.
+    """
+
+    period_year: int
+    period_month: int
+    total_records: int
+    paid_count: int
+    paid_total: Decimal
+    active_net_total: Decimal
+    average_net: Decimal
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
+
+class PayrollPeriodLockStatus(BaseModel):
+    """Compliance lock state of one payroll period."""
+
+    period_year: int
+    period_month: int
+    locked: bool
+    locked_by_id: int | None = None
+    locked_at: datetime | None = None
+    reason: str | None = None
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
+
+class PayrollPeriodLockRequest(BaseModel):
+    reason: str | None = None
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
+
+class PayrollBulkDeleteRequest(BaseModel):
+    ids: List[int] = Field(..., min_length=1, max_length=200)
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
+
+class PayrollBulkDeleteResult(BaseModel):
+    cancelled_count: int
+    ids: List[int]
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
+
+class PayrollSignatureVerifyRequest(BaseModel):
+    payroll_id: int
+    signature: str
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+    )
+
+
+class PayrollAnomalyItem(BaseModel):
+    """One smart-alert finding for the period (rule-based, advisory only)."""
+
+    employee_id: int
+    employee_name: str | None = None
+    kind: str
+    severity: str
+    current_net: Decimal | None = None
+    baseline_net: Decimal | None = None
+    change_pct: Decimal | None = None
+    detail_amount: Decimal | None = None
+    detail_count: int | None = None
 
     model_config = ConfigDict(
         alias_generator=to_camel,

@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Save,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Trophy,
 } from "lucide-react";
@@ -18,7 +19,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { ContentPanel, PageHeader, PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
+import { PageHeader, PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
+import { SaveBar, SettingsSection } from "@/features/settings";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import type { LoyaltyImpactPreview } from "@/features/loyalty/hooks/useLoyaltySettings";
 import { PreviewCard, TierRow, LoyaltyLedgerCard, LOYALTY_LIMITS, useLoyaltySettings } from "@/features/loyalty";
@@ -183,13 +185,28 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
           actions={headerActions}
         />
       ) : (
-        <div className="flex flex-col gap-3 border-b border-line pb-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h3 className="flex items-center gap-2 text-sm font-black text-content">
-              <Trophy size={16} className="text-accent" /> {t("loyalty.title")}
-            </h3>
-            <p className="mt-1 text-[11px] font-medium text-content-secondary">{t("loyalty.systemStatusDesc")}</p>
-            {dirty ? <p className="mt-1 text-[11px] font-bold text-warning">{t("loyalty.dirtyHint")}</p> : null}
+        <div className="flex flex-col gap-3 rounded-2xl border border-line bg-raised p-4 shadow-elev1 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/15 bg-accent/10 text-accent"
+              aria-hidden="true"
+            >
+              <Trophy size={18} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-display text-[15px] font-bold leading-snug text-content">
+                {t("loyalty.title")}
+              </h3>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-content-secondary">
+                {t("loyalty.systemStatusDesc")}
+              </p>
+              {dirty ? (
+                <p className="mt-1 text-xs font-bold text-warning-content">
+                  <span className="me-1.5 inline-block h-2 w-2 rounded-full bg-warning align-middle" aria-hidden="true" />
+                  {t("loyalty.dirtyHint")}
+                </p>
+              ) : null}
+            </div>
           </div>
           {headerActions}
         </div>
@@ -214,7 +231,9 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <ContentPanel
+        <SettingsSection
+          id="loyalty-section-tiers"
+          icon={Trophy}
           className="xl:col-span-8"
           title={t("loyalty.tiersTitle")}
           subtitle={t("loyalty.tiersSubtitle")}
@@ -246,10 +265,15 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
               <Plus size={16} /> {t("loyalty.addTier")}
             </Button>
           </div>
-        </ContentPanel>
+        </SettingsSection>
 
         <div className="space-y-6 xl:col-span-4">
-          <ContentPanel title={t("loyalty.rulesTitle")} subtitle={t("loyalty.rulesSubtitle")}>
+          <SettingsSection
+            id="loyalty-section-rules"
+            icon={SlidersHorizontal}
+            title={t("loyalty.rulesTitle")}
+            subtitle={t("loyalty.rulesSubtitle")}
+          >
             <div className="space-y-5">
               <p className={hintCls}>{t("loyalty.rulesHint")}</p>
 
@@ -299,7 +323,7 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
               </div>
 
             </div>
-          </ContentPanel>
+          </SettingsSection>
 
           <PreviewCard settings={settings} />
         </div>
@@ -322,7 +346,12 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
         </div>
       )}
 
-      <ContentPanel title={t("loyalty.safetyTitle")} subtitle={t("loyalty.safetySubtitle")}>
+      <SettingsSection
+        id="loyalty-section-safety"
+        icon={ShieldCheck}
+        title={t("loyalty.safetyTitle")}
+        subtitle={t("loyalty.safetySubtitle")}
+      >
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {alerts.map((alert) => {
             const Icon = alert.icon;
@@ -351,25 +380,23 @@ export default function LoyaltySettingsPanel({ embedded = false, onDirtyChange }
           <span className="inline-flex items-center gap-1.5"><Gift size={14} className="text-accent" /> {t("loyalty.vipNote")}</span>
           <span className="inline-flex items-center gap-1.5"><Activity size={14} className="text-info" /> {t("loyalty.discountsNote")}</span>
         </div>
-      </ContentPanel>
+      </SettingsSection>
 
       <LoyaltyLedgerCard />
 
       {dirty && (
-        <div
-          aria-live="polite"
-          className="sticky bottom-2 z-10 flex flex-col gap-3 rounded-2xl border border-line bg-raised/95 px-4 py-3 shadow-elev2 backdrop-blur sm:flex-row sm:items-center sm:justify-between"
-        >
-          <span className="text-xs font-black text-warning">{t("loyalty.dirtyHint")}</span>
-          <Button
-            type="button"
-            loading={saving}
-            onClick={() => void handleSaveClick()}
-            className="h-11 rounded-xl px-8 text-xs font-black"
-          >
-            <Save size={16} className="ms-2" /> {t("loyalty.saveChanges")}
-          </Button>
-        </div>
+        <SaveBar
+          statusText={t("loyalty.dirtyHint")}
+          dirty
+          canSave={!saving}
+          canRevert={false}
+          hideRevert
+          saving={saving}
+          onRevert={() => {}}
+          onSave={() => void handleSaveClick()}
+          saveLabel={t("loyalty.saveChanges")}
+          showShortcutHint={false}
+        />
       )}
 
       <ConfirmDialog

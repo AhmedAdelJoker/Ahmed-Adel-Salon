@@ -110,7 +110,7 @@ export interface PublicReview {
 export default function LandingPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { t, locale } = useI18n();
+  const { t, locale, price: formatPrice } = useI18n();
   const [appearance] = useAppearance();
 
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -767,6 +767,34 @@ export default function LandingPage() {
                   </div>
                 ) : null}
               </div>
+              {/* The hero index. It occupies the place a hero photograph would,
+                  so the panel carries real content (name, duration, price) rather
+                  than a decorative image the owner may never upload — and it is
+                  the one place the page states what things cost above the fold. */}
+              {serviceItems.length > 0 ? (
+                <div className="sk-herorail" role="list" aria-label={t("landing.browseServices")}>
+                  {serviceItems.slice(0, 3).map((service, index) => (
+                    <button
+                      key={service.id}
+                      type="button"
+                      role="listitem"
+                      className="sk-herorail-item"
+                      onClick={() => goBook()}
+                    >
+                      <span className="sk-herorail-num" aria-hidden="true">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <span className="sk-herorail-name">{service.name}</span>
+                      {service.duration ? (
+                        <span className="sk-herorail-meta">{service.duration}</span>
+                      ) : null}
+                      <span className="sk-herorail-price">
+                        {formatPrice(service.price)} {currency}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               {hasHighlight ? (
                 <div className="sk-card" style={{ marginTop: "1.2rem", padding: "1rem 1.2rem" }}>
                   {heroHighlightBadge ? (

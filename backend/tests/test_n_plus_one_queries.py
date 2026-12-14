@@ -101,8 +101,8 @@ def dataset(db_session):
 
 def test_appointment_list_query_count_is_constant(db_session, dataset):
     """Three queries for the page, regardless of how many rows it has."""
-    from app.api.v1.endpoints.appointments import (
-        _appointment_to_read,
+    from app.services.appointments.serialization import (
+        appointment_to_read,
         appointment_eager_options,
     )
 
@@ -113,7 +113,7 @@ def test_appointment_list_query_count_is_constant(db_session, dataset):
                 .options(*appointment_eager_options())
                 .limit(rows)
             )
-            result = [_appointment_to_read(db_session, row) for row in query.all()]
+            result = [appointment_to_read(db_session, row) for row in query.all()]
             assert len(result) == rows
             return counter.count()
 
@@ -135,8 +135,8 @@ def test_appointment_serializer_alone_emits_no_queries(db_session, dataset):
     counter is attached afterwards, so anything the serializer needs has to come
     from the relationship cache.
     """
-    from app.api.v1.endpoints.appointments import (
-        _appointment_to_read,
+    from app.services.appointments.serialization import (
+        appointment_to_read,
         appointment_eager_options,
     )
 
@@ -149,7 +149,7 @@ def test_appointment_serializer_alone_emits_no_queries(db_session, dataset):
     assert len(rows) == 6
 
     with QueryCounter(db_session.get_bind()) as counter:
-        serialised = [_appointment_to_read(db_session, row) for row in rows]
+        serialised = [appointment_to_read(db_session, row) for row in rows]
 
     assert len(serialised) == 6
     assert counter.count() == 0, (
@@ -164,8 +164,8 @@ def test_serialised_output_is_unchanged(db_session, dataset):
     A performance change that quietly drops `customer_name` is worse than the
     N+1, so the payload is asserted rather than assumed.
     """
-    from app.api.v1.endpoints.appointments import (
-        _appointment_to_read,
+    from app.services.appointments.serialization import (
+        appointment_to_read,
         appointment_eager_options,
     )
 
@@ -176,7 +176,7 @@ def test_serialised_output_is_unchanged(db_session, dataset):
         .limit(4)
         .all()
     )
-    serialised = [_appointment_to_read(db_session, row) for row in rows]
+    serialised = [appointment_to_read(db_session, row) for row in rows]
 
     for row, read in zip(rows, serialised):
         customer = db_session.get(Customer, row.customer_id)
@@ -237,8 +237,8 @@ def test_a_missing_customer_does_not_break_serialisation(db_session, dataset):
     a hard delete would be refused by the foreign key and the scenario being
     tested is "the row is not there", not "the delete succeeded".
     """
-    from app.api.v1.endpoints.appointments import (
-        _appointment_to_read,
+    from app.services.appointments.serialization import (
+        appointment_to_read,
         appointment_eager_options,
     )
 
@@ -255,7 +255,7 @@ def test_a_missing_customer_does_not_break_serialisation(db_session, dataset):
     row.barber = None
 
     with QueryCounter(db_session.get_bind()) as counter:
-        read = _appointment_to_read(db_session, row)
+        read = appointment_to_read(db_session, row)
 
     assert read.customer_name == "عميل مجهول"
     assert read.customer_phone is None

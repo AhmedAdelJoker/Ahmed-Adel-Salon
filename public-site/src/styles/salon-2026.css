@@ -214,7 +214,7 @@
 /* bento / about / team */
 .sk-bento { display: grid; grid-template-columns: 1.2fr 0.8fr 0.8fr; gap: 0.9rem; }
 .sk-card { background: var(--sk-card); border: 1px solid var(--sk-line); border-radius: var(--sk-r); padding: 1.4rem; }
-.sk-card-dark { background: var(--sk-ink); color: var(--sk-bg); border-color: var(--sk-ink); }
+.sk-card-dark { --sk-ink: var(--sk-bg); --sk-bg: var(--c-text); background: var(--c-text); color: var(--c-bg); border-color: var(--c-text); }
 /* Headings and paragraphs inside the inverted surface must pair with --sk-bg,
    not the flipping --c-text / --sk-ink-2 they otherwise inherit from the base
    heading rule and `.sk-card p` below: in dark mode --sk-ink is light, so the
@@ -316,6 +316,7 @@
 .sk-bhead { border-bottom: 1px solid var(--sk-line); background: var(--sk-card); }
 .sk-bhead-inner { display: flex; justify-content: space-between; align-items: center; min-height: 4.4rem; gap: 1rem; font-size: 0.76rem; color: var(--sk-ink-2); }
 .sk-bwrap { padding-block: 2rem 4.5rem; }
+.sk-bhead-tools { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .sk-btop { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
 .sk-btop h1 { font-size: clamp(1.7rem, 3.2vw, 2.4rem); margin: 0.4rem 0 0; }
 .sk-progress { background: var(--sk-card); border: 1px solid var(--sk-line); border-radius: var(--sk-r); padding: 0.5rem; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; margin-bottom: 1.4rem; }
@@ -390,3 +391,242 @@
    `.sk-motion-off`): the salon's editorial "still site" choice, independent
    of the visitor's OS setting above. Same flattening, scoped to this page. */
 .sk-motion-off *, .sk-motion-off *::before, .sk-motion-off *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Direction D — "حِرفة" (craft): the editorial layer.
+
+   Scoped to `html[data-brand="craft"]` because it is a *brand* decision, not a
+   global restyle: an owner who picks ink/ivory gets this type scale, and every
+   other palette keeps the Clear Modern layer above untouched.
+
+   Rules of this layer:
+     - the accent is a hairline, never a fill (fills are reserved for the CTA)
+     - display type drops to weight 400 at large sizes; the contrast between
+       the two halves of a headline does the work, not another colour
+     - numbers, prices and durations are tabular and monospaced
+     - generous vertical rhythm, no decorative glass, no shadows on surfaces
+   ══════════════════════════════════════════════════════════════════════════ */
+
+html[data-brand="craft"] .sk {
+  --sk-r-sm: 4px;
+  --sk-r: 6px;
+  --sk-r-lg: 10px;
+  --sk-r-full: 999px;
+  --sk-shadow: none;
+  --sk-shadow-lg: 0 30px 80px -40px rgba(0, 0, 0, 0.55);
+}
+
+html[data-brand="craft"] .sk-shell { max-width: 1280px; }
+
+/* ── display type ──────────────────────────────────────────────────────── */
+html[data-brand="craft"] .sk-hero h1,
+html[data-brand="craft"] .sk-display {
+  font-family: "Tajawal", "Cairo", sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+}
+
+html[data-brand="craft"] .sk-hero h1 {
+  font-size: clamp(2.8rem, 7vw, 6rem);
+  margin: 1.6rem 0 1.2rem;
+  max-width: 16ch;
+  text-wrap: balance;
+}
+
+/* The first line carries the weight; the second is the same ink at a lighter
+   size — the editorial "kicker + line" rhythm without a second colour. */
+html[data-brand="craft"] .sk-hero h1 em {
+  display: block;
+  font-style: normal;
+  font-size: 0.52em;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  margin-top: 0.45em;
+  color: var(--sk-ink-2);
+}
+
+html[data-brand="craft"] .sk-hero .sk-lead {
+  font-size: 1rem;
+  max-width: 44ch;
+  color: var(--sk-ink-2);
+  line-height: 1.9;
+}
+
+html[data-brand="craft"] .sk-eyebrow {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--sk-ink-2);
+}
+
+html[data-brand="craft"] .sk-eyebrow::after {
+  content: "";
+  display: inline-block;
+  width: 2.5rem;
+  height: 1px;
+  margin-inline-start: 0.7rem;
+  background: var(--sk-accent);
+  vertical-align: middle;
+}
+
+html[data-brand="craft"] .sk-eyebrow.is-ok::after { background: var(--sk-ok); }
+html[data-brand="craft"] .sk-eyebrow .dot { display: none; }
+
+/* ── buttons: one fill per screen ──────────────────────────────────────── */
+html[data-brand="craft"] .sk-btn {
+  border-radius: var(--sk-r-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  padding: 0.85rem 1.6rem;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+html[data-brand="craft"] .sk-btn:hover { transform: translateY(-1px); }
+html[data-brand="craft"] .sk-btn-primary {
+  background: var(--sk-accent);
+  color: var(--sk-on-accent);
+  border: 1px solid var(--sk-accent);
+}
+html[data-brand="craft"] .sk-btn-line {
+  background: transparent;
+  border: 1px solid var(--sk-line-2);
+  color: var(--sk-ink);
+}
+html[data-brand="craft"] .sk-btn-line:hover { border-color: var(--sk-accent); color: var(--sk-accent); }
+
+/* ── surfaces: hairlines, no card shadow, tighter radius ───────────────── */
+html[data-brand="craft"] .sk-card,
+html[data-brand="craft"] .sk-bookcard,
+html[data-brand="craft"] .sk-svc,
+html[data-brand="craft"] .sk-team-card {
+  border-radius: var(--sk-r);
+  box-shadow: none;
+  background: var(--sk-card);
+  border: 1px solid var(--sk-line);
+}
+
+/* ── the hero rail: a real index of the shop, not a photo placeholder ──── */
+.sk-herorail {
+  display: grid;
+  gap: 0;
+  margin-top: 2.4rem;
+  border-top: 1px solid var(--sk-line);
+}
+.sk-herorail-item {
+  display: grid;
+  grid-template-columns: 2.2rem 1fr auto auto;
+  align-items: baseline;
+  gap: 0.9rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--sk-line);
+  font-size: 0.94rem;
+  color: var(--sk-ink);
+  text-align: start;
+  background: none;
+  border-inline: 0;
+  border-block-start: 0;
+  width: 100%;
+  transition: color 160ms ease, padding-inline 160ms ease;
+}
+.sk-herorail-item:hover { color: var(--sk-accent); padding-inline: 0.35rem; }
+.sk-herorail-num {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.72rem;
+  color: var(--sk-faint);
+  font-variant-numeric: tabular-nums;
+}
+.sk-herorail-name { font-weight: 600; }
+.sk-herorail-meta {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.76rem;
+  color: var(--sk-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.sk-herorail-price {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.86rem;
+  color: var(--sk-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── the trust row becomes a quieter stat strip ────────────────────────── */
+html[data-brand="craft"] .sk-trust {
+  border-block: 1px solid var(--sk-line);
+  padding-block: 1rem;
+  margin-top: 2rem;
+  gap: 2rem;
+}
+html[data-brand="craft"] .sk-trust-item .ic {
+  background: transparent;
+  border: 0;
+  color: var(--sk-accent);
+  width: auto;
+  font-size: 1rem;
+}
+html[data-brand="craft"] .sk-trust-item b {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── section headers: eyebrow + rule, no rounded pills ────────────────── */
+html[data-brand="craft"] .sk-sec-head .sk-eyebrow {
+  color: var(--sk-accent);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* ── reduced motion still wins ─────────────────────────────────────────── */
+@media (max-width: 720px) {
+  html[data-brand="craft"] .sk-hero h1 { font-size: clamp(2.3rem, 11vw, 3.4rem); max-width: 100%; }
+  html[data-brand="craft"] .sk-hero h1 em { font-size: 0.58em; }
+  .sk-herorail-item { grid-template-columns: 1.8rem 1fr auto; }
+  .sk-herorail-meta { display: none; }
+}
+
+
+/* In the craft layer the service list is an editorial index: one column, hairline
+   separated, no tiles and no media band. A grid of 5 image-less cards leaves a
+   hole in the last row; a list never does, and it reads like a menu. */
+html[data-brand="craft"] .sk-svc-grid {
+  grid-template-columns: 1fr;
+  gap: 0;
+  max-width: 62rem;
+  margin-inline: auto;
+  border-top: 1px solid var(--sk-line);
+}
+html[data-brand="craft"] .sk-svc {
+  border: 0;
+  border-bottom: 1px solid var(--sk-line);
+  border-radius: 0;
+  background: transparent;
+  padding-inline: 0.2rem;
+  min-height: 0;
+}
+html[data-brand="craft"] .sk-svc:hover {
+  box-shadow: none;
+  transform: none;
+  background: var(--sk-wash);
+  border-color: var(--sk-accent-line);
+}
+html[data-brand="craft"] .sk-svc-media { display: none; }
+html[data-brand="craft"] .sk-svc-body h3 { font-size: 1.05rem; font-weight: 600; }
+html[data-brand="craft"] .sk-svc-end .pr,
+html[data-brand="craft"] .sk-svc-end strong {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--sk-accent);
+}
+
+/* Hero: with no photograph the two columns start on the same line. */
+html[data-brand="craft"] .sk-hero-grid { align-items: start; }
+html[data-brand="craft"] .sk-hero { padding-block: clamp(2rem, 4vw, 3.4rem) clamp(2.4rem, 5vw, 4rem); }
+
+html[data-brand="craft"] .sk-chip { border-radius: var(--sk-r-sm); padding-inline: 0.8rem; }
+html[data-brand="craft"] .sk-chip[aria-pressed="true"] { background: var(--sk-accent); border-color: var(--sk-accent); color: var(--sk-on-accent); }
+html[data-brand="craft"] .sk-chip:hover { background: transparent; }
+html[data-brand="craft"] .sk-pitem { border-radius: var(--sk-r-sm); }
+html[data-brand="craft"] .sk-pitem .pr { font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; color: var(--sk-accent); }

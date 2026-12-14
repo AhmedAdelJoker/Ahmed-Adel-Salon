@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn, formatCurrency, formatNumber } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
 import api from "@/services/api";
+import { useLockedMonths } from "@/features/expenses/hooks/useLockedMonths";
 import type { ExpenseCreatorOption } from "@/types/expenses";
 
 interface MonthStat {
@@ -44,10 +45,16 @@ export function ArchiveMonthGrid({
   const [stats, setStats] = useState<Array<MonthStat | null>>(() =>
     Array.from({ length: 12 }, () => null),
   );
-  const [lockedKeys, setLockedKeys] = useState<Set<string>>(new Set());
   const [prevYearTotal, setPrevYearTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
+  // Closed months come from the shared hook (also used by the locked-months
+  // strip) instead of a second fetch of the same list on this page.
+  const lockedMonths = useLockedMonths(reloadKey);
+  const lockedKeys = useMemo(
+    () => new Set(lockedMonths.map((month) => month.key)),
+    [lockedMonths],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -90,21 +97,6 @@ export function ArchiveMonthGrid({
         if (!cancelled) setLoading(false);
       });
 
-    void api
-      .get("/expenses/months/locked")
-      .then((response) => {
-        if (!cancelled) {
-          setLockedKeys(
-            new Set(
-              (Array.isArray(response.data) ? response.data : []).map(
-                (month: { key: string }) => month.key,
-              ),
-            ),
-          );
-        }
-      })
-      .catch(() => {});
-
     return () => {
       cancelled = true;
     };
@@ -123,6 +115,9 @@ export function ArchiveMonthGrid({
     [availableStats],
   );
   const max = Math.max(...availableStats.map((stat) => stat.amount), 1);
+  // One fallback policy: "…" while loading, "—" when the figure is simply
+  // unavailable (partial data), never a fake zero.
+  const pendingMark = loading ? "…" : "—";
 
   return (
     <section
@@ -188,19 +183,19 @@ export function ArchiveMonthGrid({
           </div>
         </div>
         <div className="relative mt-4 flex flex-wrap gap-2">
-          <Badge className="rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white">
+          <Badge className="rounded-full border-white/20 bg-white/10 text-[12px] font-black text-white">
             <TrendingUp size={11} className="me-1" aria-hidden="true" />
             <span dir="ltr">
-              {loading || !complete ? "—" : formatCurrency(totals.amount)}
+              {loading || !complete ? pendingMark : formatCurrency(totals.amount)}
             </span>
           </Badge>
-          <Badge className="rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white">
+          <Badge className="rounded-full border-white/20 bg-white/10 text-[12px] font-black text-white">
             {loading || !complete
-              ? "—"
+              ? pendingMark
               : t("expensesArch.opsCount", { count: totals.count })}
           </Badge>
           {creator && (
-            <Badge className="inline-flex max-w-full items-center rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white">
+            <Badge className="inline-flex max-w-full items-center rounded-full border-white/20 bg-white/10 text-[12px] font-black text-white">
               <User size={11} className="me-1 shrink-0" aria-hidden="true" />
               <span className="truncate">
                 {t("expensesArch.creatorFilterActive", {
@@ -218,7 +213,7 @@ export function ArchiveMonthGrid({
             complete &&
             prevYearTotal !== null &&
             prevYearTotal > 0 && (
-              <Badge className="rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white">
+              <Badge className="rounded-full border-white/20 bg-white/10 text-[12px] font-black text-white">
                 {totals.amount >= prevYearTotal ? (
                   <TrendingUp size={11} className="me-1" aria-hidden="true" />
                 ) : (
@@ -233,10 +228,6 @@ export function ArchiveMonthGrid({
                 })}
               </Badge>
             )}
-          <Badge className="rounded-full border-white/20 bg-white/10 text-[10px] font-black text-white">
-            <LockKeyhole size={11} className="me-1" aria-hidden="true" />{" "}
-            {t("expensesArch.readOnly")}
-          </Badge>
         </div>
       </div>
 
@@ -265,7 +256,7 @@ export function ArchiveMonthGrid({
                 >
                   <AlertTriangle size={18} aria-hidden="true" />
                   <span className="mt-2 text-xs font-black">{monthName}</span>
-                  <span className="mt-1 text-[10px] font-bold">
+                  <span className="mt-1 text-[12px] font-bold">
                     {t("expensesArch.monthUnavailable")}
                   </span>
                 </div>
@@ -293,7 +284,7 @@ export function ArchiveMonthGrid({
                   {lockedKeys.has(
                     `${year}-${String(month).padStart(2, "0")}`,
                   ) ? (
-                    <Badge className="shrink-0 rounded-full bg-warning-soft text-[9px] font-black text-warning-content">
+                    <Badge className="shrink-0 rounded-full bg-warning-soft text-[11px] font-black text-warning-content">
                       <LockKeyhole
                         size={9}
                         className="me-0.5"
@@ -304,7 +295,7 @@ export function ArchiveMonthGrid({
                   ) : (
                     <Badge
                       variant="outline"
-                      className="shrink-0 rounded-full text-[9px] font-black text-content-tertiary"
+                      className="shrink-0 rounded-full text-[11px] font-black text-content-tertiary"
                     >
                       {formatNumber(month)}
                     </Badge>
@@ -316,7 +307,7 @@ export function ArchiveMonthGrid({
                 >
                   {formatCurrency(stat.amount)}
                 </div>
-                <div className="mt-1 text-[10px] font-bold text-content-tertiary">
+                <div className="mt-1 text-[12px] font-bold text-content-tertiary">
                   {t("expensesArch.monthCount", { count: stat.count })}
                 </div>
                 <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-sunken">

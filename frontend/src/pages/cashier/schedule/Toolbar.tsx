@@ -191,7 +191,7 @@ const Toolbar = ({
             </SelectItem>
             {barbers.map((b) => (
               <SelectItem key={b.id} value={String(b.id)} className="font-bold">
-                {b.display_name || b.full_name}
+                {String(b.displayName || b.display_name || b.fullName || b.full_name || "")}
               </SelectItem>
             ))}
           </SelectContent>

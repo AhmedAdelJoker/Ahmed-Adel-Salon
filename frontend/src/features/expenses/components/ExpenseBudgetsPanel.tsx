@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn, formatCurrency, getApiErrorMessage } from "@/lib/core/utils";
-import { CATEGORIES, categoryLabel } from "@/features/expenses";
+import { CATEGORY_CODES, categoryLabel } from "@/features/expenses";
 import type { ExpenseBudgetsSummary } from "@/types/expenses";
 
 interface ExpenseBudgetsPanelProps {
@@ -43,7 +43,7 @@ export function ExpenseBudgetsPanel({ month, canManage, categoryOptions }: Expen
   const queryClient = useQueryClient();
   const options = categoryOptions?.length
     ? categoryOptions.map((c) => ({ value: c.value, labelAr: c.labelAr }))
-    : CATEGORIES.map((c) => ({ value: c, labelAr: undefined as string | undefined }));
+    : CATEGORY_CODES.map((c) => ({ value: c, labelAr: undefined as string | undefined }));
   const [category, setCategory] = useState<string>(options[0]?.value ?? "");
   useEffect(() => {
     if (options.length > 0 && !options.some((option) => option.value === category)) {
@@ -122,11 +122,11 @@ export function ExpenseBudgetsPanel({ month, canManage, categoryOptions }: Expen
                     {categoryLabel(t, row.category, row.label_ar)}
                   </span>
                   {row.status === "over" ? (
-                    <span className="rounded-full bg-danger-bg px-2 py-0.5 text-[10px] font-black text-danger">{t("expenses.budgetOver")}</span>
+                    <span className="rounded-full bg-danger-bg px-2 py-0.5 text-[12px] font-black text-danger">{t("expenses.budgetOver")}</span>
                   ) : row.status === "warn" ? (
-                    <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[10px] font-black text-warning-content">{t("expenses.budgetWarn")}</span>
+                    <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[12px] font-black text-warning-content">{t("expenses.budgetWarn")}</span>
                   ) : row.status === "unbudgeted" ? (
-                    <span className="rounded-full bg-sunken px-2 py-0.5 text-[10px] font-black text-content-tertiary">{t("expenses.budgetUnbudgeted")}</span>
+                    <span className="rounded-full bg-sunken px-2 py-0.5 text-[12px] font-black text-content-tertiary">{t("expenses.budgetUnbudgeted")}</span>
                   ) : null}
                   <span className="ms-auto flex items-center gap-2 text-[11px] font-bold text-content-secondary">
                     <span dir="ltr" className="tabular-nums text-content">{formatCurrency(row.actual)}</span>
@@ -162,7 +162,7 @@ export function ExpenseBudgetsPanel({ month, canManage, categoryOptions }: Expen
                   />
                 </div>
                 {row.remaining != null ? (
-                  <p className={cn("mt-1.5 text-[10px] font-bold", row.remaining < 0 ? "text-danger" : "text-content-tertiary")}>
+                  <p className={cn("mt-1.5 text-[12px] font-bold", row.remaining < 0 ? "text-danger" : "text-content-tertiary")}>
                     {t("expenses.budgetRemaining")}: <span dir="ltr" className="tabular-nums">{formatCurrency(row.remaining)}</span>
                   </p>
                 ) : null}
@@ -182,7 +182,7 @@ export function ExpenseBudgetsPanel({ month, canManage, categoryOptions }: Expen
           }}
         >
           <div className="min-w-40 flex-1 space-y-1.5">
-            <Label htmlFor="expense-budget-category" className="text-[10px] font-black text-content-secondary">
+            <Label htmlFor="expense-budget-category" className="text-[12px] font-black text-content-secondary">
               {t("expenses.fieldCategory")}
             </Label>
             <Select value={category} onValueChange={setCategory}>
@@ -199,7 +199,7 @@ export function ExpenseBudgetsPanel({ month, canManage, categoryOptions }: Expen
             </Select>
           </div>
           <div className="min-w-32 flex-1 space-y-1.5">
-            <Label htmlFor="expense-budget-amount" className="text-[10px] font-black text-content-secondary">
+            <Label htmlFor="expense-budget-amount" className="text-[12px] font-black text-content-secondary">
               {t("expenses.budgetLimit")}
             </Label>
             <Input

@@ -20,7 +20,10 @@ import {
 import {
   DischargePanel,
   PAGE_SIZES,
+  PayrollDensityControl,
   PayrollHero,
+  PayrollPeriodLockControl,
+  PayrollAnomalies,
   PayrollInsights,
   PayrollModals,
   PayrollTable,
@@ -43,6 +46,7 @@ import { daySpan, salonDayKey } from "@/lib/format/salonTime";
 import { getToday } from "@/lib/format/date";
 import type { AdvanceRecord } from "@/types/payroll";
 import { SavedViewsMenu } from "@/features/operational-reports";
+import "@/features/payroll/styles/payroll.css";
 
 export default function Payroll() {
   const { t, i18n } = useTranslation("owner");
@@ -191,6 +195,23 @@ export default function Payroll() {
     [discharge.monthSheets],
   );
 
+  /** Roving-tabindex arrow-key navigation for the detail tabs (ARIA tabs pattern). */
+  const DETAIL_TABS: BelowTab[] = ["insights", "discharge", "staff", "advances"];
+  const handleTabKeyDown = (event: React.KeyboardEvent, active: BelowTab) => {
+    const index = DETAIL_TABS.indexOf(active);
+    const rtl = i18n.dir() === "rtl";
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") nextIndex = index + ((rtl ? -1 : 1) + DETAIL_TABS.length) % DETAIL_TABS.length;
+    else if (event.key === "ArrowLeft") nextIndex = index + ((rtl ? 1 : -1) + DETAIL_TABS.length) % DETAIL_TABS.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = DETAIL_TABS.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const next = DETAIL_TABS[((nextIndex % DETAIL_TABS.length) + DETAIL_TABS.length) % DETAIL_TABS.length];
+    setBelowTab(next);
+    requestAnimationFrame(() => document.getElementById(`payroll-tab-${next}`)?.focus());
+  };
+
   const handleShowAdvances = () => {
     setBelowTab("advances");
     scrollToSection("advances");
@@ -279,6 +300,7 @@ export default function Payroll() {
       title={t("payroll.title")}
       subtitle={t("payroll.subtitle")}
       icon={Banknote}
+      className="payroll-shell"
       printHideHeader
       badge={
         <span className="inline-flex items-center gap-1.5 rounded-full border border-line-accent bg-accent-soft px-2.5 py-1 text-[11px] font-bold tabular-nums text-content-accent">
@@ -334,6 +356,8 @@ export default function Payroll() {
               <Archive size={14} className="me-1.5" aria-hidden />
               {t("payroll.archive")}
             </Button>
+            <PayrollDensityControl />
+            <PayrollPeriodLockControl period={period} />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -601,8 +625,11 @@ export default function Payroll() {
             key={id}
             type="button"
             role="tab"
+            id={`payroll-tab-${id}`}
             aria-selected={belowTab === id}
-            aria-pressed={belowTab === id}
+            aria-controls={id === "discharge" || id === "advances" ? id : `payroll-panel-${id}`}
+            tabIndex={belowTab === id ? 0 : -1}
+            onKeyDown={(event) => handleTabKeyDown(event, id)}
             onClick={() => setBelowTab(id)}
             className={cn(
               "flex h-10 flex-1 items-center justify-center rounded-xl px-3 text-[11px] font-black transition-colors sm:flex-none sm:px-4",
@@ -622,6 +649,7 @@ export default function Payroll() {
       </div>
 
       {belowTab === "insights" && (
+      <div id="payroll-panel-insights" role="tabpanel" aria-labelledby="payroll-tab-insights" tabIndex={0}>
       <PayrollInsights
         insights={insights}
         summary={summary}
@@ -630,15 +658,20 @@ export default function Payroll() {
         advancesTotal={pendingAdvancesTotal}
         advancesCount={advances.length}
       />
+      <div className="mt-4">
+        <PayrollAnomalies period={period} />
+      </div>
+      </div>
       )}
 
       {belowTab === "discharge" && (
-      <div id="discharge" className="scroll-mt-24">
+      <div id="discharge" role="tabpanel" aria-labelledby="payroll-tab-discharge" tabIndex={0} className="scroll-mt-24">
         <DischargePanel data={discharge} />
       </div>
       )}
 
       {belowTab === "staff" && (
+      <div id="payroll-panel-staff" role="tabpanel" aria-labelledby="payroll-tab-staff" tabIndex={0}>
       <StaffSnapshot
         employees={employees}
         recordsByEmployee={recordsByEmployee}
@@ -648,11 +681,12 @@ export default function Payroll() {
         setShowAllStaff={setShowAllStaff}
         navigate={navigate}
       />
+      </div>
       )}
 
       {/* Advances ledger */}
       {belowTab === "advances" && (
-      <div id="advances" className="scroll-mt-24">
+      <div id="advances" role="tabpanel" aria-labelledby="payroll-tab-advances" tabIndex={0} className="scroll-mt-24">
         <PremiumCard noPadding className={`${PAYROLL_CARD_SURFACE} overflow-hidden`} animate={false}>
           <div className="flex flex-col justify-between gap-4 border-b border-line bg-gradient-to-b from-danger-bg/40 to-transparent p-4 sm:flex-row sm:items-center sm:p-5">
             <div className="flex min-w-0 items-center gap-3">
@@ -742,7 +776,7 @@ export default function Payroll() {
                     const warning = age > 60;
                     return (
                       <tr key={String(advance.id)} className="group transition-colors hover:bg-sunken/40">
-                        <td className="px-4 py-3.5 sm:px-5">
+                        <td className="payroll-cell">
                           <div className="flex items-center gap-3">
                             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-sunken text-xs font-black text-content-accent transition-colors group-hover:border-line-accent group-hover:bg-accent-soft/30">
                               {String(advance.employee_name || "?").slice(0, 1).toUpperCase()}
@@ -755,15 +789,15 @@ export default function Payroll() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 text-end sm:px-5">
+                        <td className="payroll-cell text-end sm:px-5">
                           <span className="inline-flex rounded-lg bg-danger-bg px-2 py-1 text-sm font-black tabular-nums text-danger-content" dir="ltr">
                             {formatCurrency(advance.amount)}
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 text-xs font-bold tabular-nums text-content-secondary sm:px-5">
+                        <td className="payroll-cell text-xs font-bold tabular-nums text-content-secondary sm:px-5">
                           {advance.advance_date ? formatDate(advance.advance_date) : "—"}
                         </td>
-                        <td className="px-4 py-3.5 sm:px-5">
+                        <td className="payroll-cell">
                           <span
                             className={cn(
                               "inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-black tabular-nums",
@@ -777,10 +811,10 @@ export default function Payroll() {
                             {t("payroll.ageDays", { count: age })}
                           </span>
                         </td>
-                        <td className="max-w-[240px] truncate px-4 py-3.5 text-xs font-bold text-content-secondary sm:px-5" title={String(advance.description || "")}>
+                        <td className="max-w-[240px] truncate payroll-cell text-xs font-bold text-content-secondary sm:px-5" title={String(advance.description || "")}>
                           {String(advance.description || "—")}
                         </td>
-                        <td className="px-4 py-3.5 text-center print:hidden sm:px-5">
+                        <td className="payroll-cell text-center print:hidden sm:px-5">
                           <Button
                             variant="ghost"
                             size="icon"

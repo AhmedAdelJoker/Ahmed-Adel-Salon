@@ -67,7 +67,10 @@ def upgrade() -> None:
     for table_name in _TABLES:
         table = Base.metadata.tables.get(table_name)
         if table is None:
-            raise RuntimeError(f"ORM table is missing: {table_name}")
+            # Model retired after this revision shipped (e.g.
+            # attendance_archives): nothing to create — skip instead of
+            # breaking fresh provisioning.
+            continue
         table.create(bind=bind, checkfirst=True)
 
     _add_column(bind, "appointments", sa.Column("cancellation_reason", sa.Text(), nullable=True))

@@ -58,6 +58,29 @@ export default function CatalogHeader({
           }
         />
       )}
+      {hideHeader && (
+        <div className="flex items-center gap-3 rounded-2xl border border-line bg-raised p-4 shadow-elev1 sm:p-5">
+          {(() => {
+            const Icon = TABS[0].icon;
+            return (
+              <span
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/15 bg-accent/10 text-accent"
+                aria-hidden="true"
+              >
+                <Icon size={18} />
+              </span>
+            );
+          })()}
+          <div className="min-w-0">
+            <h3 className="font-display text-[15px] font-bold leading-snug text-content">
+              {t("catalog.header.title")}
+            </h3>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-content-secondary">
+              {t("catalog.header.subtitle")}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* One full-width toolbar: tabs, search, refresh, primary action. */}
       <div className="flex flex-col gap-3">

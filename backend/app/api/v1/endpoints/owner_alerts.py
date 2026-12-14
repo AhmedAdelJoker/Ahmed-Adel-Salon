@@ -208,6 +208,141 @@ def _open_shift_alerts(db: Session, now: datetime) -> list[dict[str, Any]]:
     return alerts
 
 
+def _budget_overrun_alerts(db: Session, now: datetime) -> list[dict[str, Any]]:
+    """Categories whose approved spend this month already passed the budget.
+
+    Same computation as the budgets panel (one helper), so the alert, the
+    panel and the needs-attention board can never disagree about whether a
+    category is over. Warn-level (>= 80%) stays on the panel; only a real
+    overrun interrupts the owner here.
+    """
+    from app.services.financial_summary import expense_budget_status
+
+    month_start = now.date().replace(day=1)
+    alerts = []
+    for row in expense_budget_status(db, month_start):
+        if row["status"] != "over":
+            continue
+        over = float(row["actual"] or 0) - float(row["budget"] or 0)
+        alerts.append(
+            {
+                "key": f"budget-overrun-{row['category']}",
+                "source": "expense_budgets",
+                "title": "تجاوزت مصروفات تصنيف الميزانية الشهرية",
+                "message": (
+                    f"«{row['label_ar']}»: صُرف {row['actual']:,.2f} من "
+                    f"ميزانية {float(row['budget'] or 0):,.2f} "
+                    f"(تجاوز {over:,.2f})"
+                ),
+                "priority": "high",
+                "occurred_at": None,
+                "_sort_at": None,
+                "destination": "/expenses?tab=analytics",
+            }
+        )
+    return alerts
+
+
+def _settlement_alerts(db: Session, now: datetime) -> list[dict[str, Any]]:
+    """Drawer settlements waiting on a person.
+
+    Two aggregated findings: closed shifts from earlier days whose drawer
+    was never counted, and counted settlements with a real variance still
+    awaiting approval a day later. Same-day rows are the desk's live
+    queue, not an owner interruption, so neither fires same-day.
+    """
+    from decimal import Decimal
+
+    from app.models.cash_settlement_audit import CashSettlementAudit
+    from app.services.cash_settlement_service import current_cycle_audits
+
+    alerts: list[dict[str, Any]] = []
+    today = now.date()
+
+    uncounted = (
+        db.query(PosShift)
+        .filter(
+            PosShift.status == "closed",
+            PosShift.actual_closing_cash.is_(None),
+            PosShift.closed_at.isnot(None),
+        )
+        .all()
+    )
+    stale = [
+        shift
+        for shift in uncounted
+        if (to_salon_wallclock(shift.closed_at) or now).date() < today
+    ]
+    if stale:
+        oldest = min(stale, key=lambda s: _sort_key(s.closed_at))
+        oldest_day = to_salon_wallclock(oldest.closed_at)
+        alerts.append(
+            {
+                "key": "settlement-uncounted",
+                "source": "pos_shift_settlements",
+                "title": "ورديات لم تُحصَد نقدية درجها بعد",
+                "message": (
+                    f"{len(stale)} وردية مغلقة من أيام سابقة لم تُحصَد نقديتها"
+                    + (f" — أقدمها {oldest_day:%Y-%m-%d}" if oldest_day else "")
+                ),
+                "priority": "high",
+                "occurred_at": _iso(oldest.closed_at), "_sort_at": oldest.closed_at,
+                "destination": "/owner/cashbox-settlement",
+            }
+        )
+
+    counted = (
+        db.query(PosShift)
+        .filter(
+            PosShift.status == "closed",
+            PosShift.actual_closing_cash.isnot(None),
+        )
+        .all()
+    )
+    if counted:
+        counted_ids = [shift.id for shift in counted]
+        audits_by_shift: dict[int, list[CashSettlementAudit]] = {}
+        for audit in (
+            db.query(CashSettlementAudit)
+            .filter(CashSettlementAudit.shift_id.in_(counted_ids))
+            .order_by(CashSettlementAudit.created_at, CashSettlementAudit.id)
+            .all()
+        ):
+            audits_by_shift.setdefault(audit.shift_id, []).append(audit)
+
+        cutoff = coerce_naive(now - timedelta(days=1))
+        aging = []
+        for audits in audits_by_shift.values():
+            settled, approved, _reopened = current_cycle_audits(audits)
+            if settled is None or approved is not None:
+                continue
+            if abs(settled.variance or Decimal("0")) <= Decimal("0.01"):
+                continue
+            settled_at = coerce_naive(settled.created_at)
+            if settled_at is not None and cutoff is not None and settled_at < cutoff:
+                aging.append(settled)
+
+        if aging:
+            total_variance = sum((a.variance for a in aging), Decimal("0"))
+            oldest_audit = min(aging, key=lambda a: _sort_key(a.created_at))
+            alerts.append(
+                {
+                    "key": "settlement-pending-approval",
+                    "source": "pos_shift_settlements",
+                    "title": "تسويات درج بانتظار الاعتماد منذ أكثر من يوم",
+                    "message": (
+                        f"{len(aging)} تسوية بها فارق بانتظار الاعتماد — "
+                        f"إجمالي الفارق {total_variance:,.2f}"
+                    ),
+                    "priority": "medium",
+                    "occurred_at": _iso(oldest_audit.created_at),
+                    "_sort_at": oldest_audit.created_at,
+                    "destination": "/owner/cashbox-settlement",
+                }
+            )
+    return alerts
+
+
 @router.get("/alerts", response_model=OwnerAlertsRead)
 def list_owner_alerts(
     limit: int = Query(50, ge=1, le=200),
@@ -309,6 +444,8 @@ def list_owner_alerts(
     alerts += _document_alerts(db, now)
     alerts += _low_stock_alerts(db)
     alerts += _open_shift_alerts(db, now)
+    alerts += _budget_overrun_alerts(db, now)
+    alerts += _settlement_alerts(db, now)
 
     # Highest severity first, newest first inside each severity.
     #
@@ -374,6 +511,8 @@ def list_owner_alerts(
             "employee_documents",
             "products",
             "pos_shifts",
+            "expense_budgets",
+            "pos_shift_settlements",
         ],
     }
 

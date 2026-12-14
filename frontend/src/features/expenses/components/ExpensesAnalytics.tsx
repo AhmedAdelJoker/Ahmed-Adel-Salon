@@ -159,13 +159,13 @@ export function ExpensesAnalytics({
       <article className="rounded-2xl border border-line bg-sunken/40 p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[11px] font-black text-content-secondary">{label}</p>
-          <Badge variant="outline" className={cn("rounded-full text-[10px] font-black tabular-nums", tone.badge)} dir="ltr">
+          <Badge variant="outline" className={cn("rounded-full text-[12px] font-black tabular-nums", tone.badge)} dir="ltr">
             {comparison.change_percent == null ? t("expenses.noBaseline") : `${comparison.change_percent > 0 ? "+" : ""}${comparison.change_percent}%`}
           </Badge>
         </div>
         <p className="mt-3 text-base font-black tabular-nums text-content" dir="ltr">{formatCurrency(comparison.amount)}</p>
-        <p className="mt-1 text-[10px] font-bold text-content-tertiary">{monthLabel(comparison.key, "long")} · {fmtDay(comparison.start)} — {fmtDay(comparison.end)}</p>
-        <p className={cn("mt-2 inline-flex items-center gap-1 text-[10px] font-black tabular-nums", tone.amount)} dir="ltr">
+        <p className="mt-1 text-[12px] font-bold text-content-tertiary">{monthLabel(comparison.key, "long")} · {fmtDay(comparison.start)} — {fmtDay(comparison.end)}</p>
+        <p className={cn("mt-2 inline-flex items-center gap-1 text-[12px] font-black tabular-nums", tone.amount)} dir="ltr">
           <Icon size={11} aria-hidden="true" />
           {comparison.change_amount > 0 ? "+" : ""}{formatCurrency(comparison.change_amount)}
         </p>
@@ -178,22 +178,22 @@ export function ExpensesAnalytics({
     return (
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-accent/20 bg-gradient-to-br from-accent/10 via-raised to-raised p-5">
         <div className="min-w-0">
-          <p className="text-[10px] font-black uppercase tracking-[0.16em] text-content-tertiary">{t("expenses.approvedPeriodSpend")}</p>
+          <p className="text-[12px] font-black uppercase tracking-[0.16em] text-content-tertiary">{t("expenses.approvedPeriodSpend")}</p>
           <p className="mt-1 text-2xl font-black tabular-nums text-content" dir="ltr">{formatCurrency(view.current.amount)}</p>
-          <p className="mt-1 text-[10px] font-bold text-content-secondary">
+          <p className="mt-1 text-[12px] font-bold text-content-secondary">
             {t("expenses.periodWindow", { start: fmtDay(view.current.start), end: fmtDay(view.current.end) })}
             <span aria-hidden="true"> · </span>
             {formatNumber(view.current.count)} {t("expenses.recordsSuffix")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="rounded-full text-[10px] font-black tabular-nums">
+          <Badge variant="outline" className="rounded-full text-[12px] font-black tabular-nums">
             {view.days} {t("expenses.daysSuffix")}
           </Badge>
-          <Badge variant="outline" className={cn("rounded-full text-[10px] font-black", view.complete ? "border-success-line bg-success-soft text-success" : "border-warning-line bg-warning-soft text-warning-content")}>
+          <Badge variant="outline" className={cn("rounded-full text-[12px] font-black", view.complete ? "border-success-line bg-success-soft text-success" : "border-warning-line bg-warning-soft text-warning-content")}>
             {view.complete ? t("expenses.periodComplete") : t("expenses.periodInProgress")}
           </Badge>
-          <Badge variant="outline" className="rounded-full text-[10px] font-black tabular-nums text-content-secondary">
+          <Badge variant="outline" className="rounded-full text-[12px] font-black tabular-nums text-content-secondary">
             {t("expenses.averagePerDay")}: <span dir="ltr">{formatCurrency(perDay)}</span>
           </Badge>
         </div>
@@ -224,7 +224,7 @@ export function ExpensesAnalytics({
           <h2 id="expenses-analytics-title" className="font-display text-lg font-bold tracking-tight text-content">{t("expenses.analyticsTitle")}</h2>
           <p className="mt-1 text-label-sm font-bold text-content-secondary">{t("expenses.analyticsSubtitle")}</p>
         </div>
-        <label className="space-y-1 text-[10px] font-black text-content-tertiary" htmlFor="expense-analytics-month">
+        <label className="space-y-1 text-[12px] font-black text-content-tertiary" htmlFor="expense-analytics-month">
           {t("expenses.analyticsMonthLabel")}
           <input
             id="expense-analytics-month"
@@ -255,7 +255,7 @@ export function ExpensesAnalytics({
             <>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-black text-content">{selectedMonthLabel}</p>
-                <p className="text-[10px] font-bold text-content-tertiary">{t("expenses.monthsIsolatedHint")}</p>
+                <p className="text-[12px] font-bold text-content-tertiary">{t("expenses.monthsIsolatedHint")}</p>
               </div>
               <PeriodHero view={periodAnalytics.month_view} />
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -280,9 +280,9 @@ export function ExpensesAnalytics({
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {quarterMonths.map((row) => (
                     <div key={row.key} className="rounded-xl border border-line bg-raised px-3 py-2.5">
-                      <p className="text-[10px] font-black text-content-tertiary">{monthLabel(row.key, "long")}</p>
+                      <p className="text-[12px] font-black text-content-tertiary">{monthLabel(row.key, "long")}</p>
                       <p className="mt-1 text-sm font-black tabular-nums text-content" dir="ltr">{row.future ? "—" : formatCurrency(row.amount)}</p>
-                      <p className="text-[9px] font-bold text-content-tertiary">{row.future ? t("expenses.monthNotStarted") : `${formatNumber(row.count)} ${t("expenses.recordsSuffix")}`}</p>
+                      <p className="text-[11px] font-bold text-content-tertiary">{row.future ? t("expenses.monthNotStarted") : `${formatNumber(row.count)} ${t("expenses.recordsSuffix")}`}</p>
                     </div>
                   ))}
                 </div>
@@ -301,7 +301,7 @@ export function ExpensesAnalytics({
                 <ComparisonCard label={t("expenses.comparePrevYear")} comparison={periodAnalytics.year_view.previous} />
                 <article className="rounded-2xl border border-line bg-sunken/40 p-4">
                   <p className="text-[11px] font-black text-content-secondary">{t("expenses.yearAtGlance")}</p>
-                  <dl className="mt-3 grid grid-cols-2 gap-2 text-[10px] font-bold text-content-tertiary">
+                  <dl className="mt-3 grid grid-cols-2 gap-2 text-[12px] font-bold text-content-tertiary">
                     <div className="rounded-xl bg-raised px-3 py-2">
                       <dt>{t("expenses.highestMonth")}</dt>
                       <dd className="mt-1 text-xs font-black text-content">{yearMonths.filter((row) => !row.future).reduce((best, row) => row.amount > (best?.amount ?? -1) ? row : best, yearMonths[0])?.label || "—"}</dd>
@@ -326,9 +326,9 @@ export function ExpensesAnalytics({
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-black text-content">{t("expenses.monthByMonthTitle")}</h3>
-                    <p className="mt-0.5 text-[10px] font-bold text-content-tertiary">{t("expenses.monthByMonthSub")}</p>
+                    <p className="mt-0.5 text-[12px] font-bold text-content-tertiary">{t("expenses.monthByMonthSub")}</p>
                   </div>
-                  <div className="flex items-center gap-3 text-[9px] font-black text-content-secondary">
+                  <div className="flex items-center gap-3 text-[11px] font-black text-content-secondary">
                     <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />{t("expenses.thisYear")}</span>
                     <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-line-strong" aria-hidden="true" />{t("expenses.lastYear")}</span>
                   </div>
@@ -356,7 +356,7 @@ export function ExpensesAnalytics({
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full min-w-[520px] border-collapse text-[11px]">
                     <thead>
-                      <tr className="border-b border-line text-[9px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+                      <tr className="border-b border-line text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">
                         <th className="px-2 py-2 text-start">{t("expenses.colMonth")}</th>
                         <th className="px-2 py-2 text-end">{t("expenses.thisYear")}</th>
                         <th className="px-2 py-2 text-end">{t("expenses.lastYear")}</th>
@@ -424,13 +424,13 @@ export function ExpensesAnalytics({
           <Landmark aria-hidden="true" size={110} strokeWidth={0.7} className="pointer-events-none absolute -bottom-6 -end-6 text-white/10" />
           <div className="relative flex h-full flex-col justify-between gap-5">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.2em] text-white/90">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-white/90">
                 <Zap size={10} aria-hidden="true" /> {t("expenses.autoIntegration")}
               </span>
               <h3 id="expenses-linkage-title" className="mt-3 text-lg font-black leading-snug text-white">{t("expenses.linkageTitle")}</h3>
               <p className="mt-1.5 max-w-[34ch] text-[11px] font-bold leading-relaxed text-white/80">{t("expenses.linkageSubtitle")}</p>
             </div>
-            <p className="flex items-center gap-2 border-t border-white/15 pt-3 text-[10px] font-black text-white/75">{t("expenses.linkageNote")}</p>
+            <p className="flex items-center gap-2 border-t border-white/15 pt-3 text-[12px] font-black text-white/75">{t("expenses.linkageNote")}</p>
           </div>
         </div>
 
@@ -452,7 +452,7 @@ export function ExpensesAnalytics({
                   {t(`expenses.systemLinks.${link.key}Label`)}
                   <span className={cn("inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[8px] font-black", tint.chip)}><Zap size={8} aria-hidden="true" />{t("expenses.linkAuto")}</span>
                 </span>
-                <span className="mt-1 block text-[10px] font-bold leading-snug text-content-secondary line-clamp-2">{t(`expenses.systemLinks.${link.key}Desc`)}</span>
+                <span className="mt-1 block text-[12px] font-bold leading-snug text-content-secondary line-clamp-2">{t(`expenses.systemLinks.${link.key}Desc`)}</span>
                 <span aria-hidden="true" className={cn("pointer-events-none absolute inset-x-0 bottom-0 h-0.5 opacity-60", tint.rail)} />
               </button>
             );
@@ -464,7 +464,7 @@ export function ExpensesAnalytics({
         <ChartCard
           title={t("expenses.categoryDistribution")}
           subtitle={t("expenses.categoryDistributionSub")}
-          badge={<Badge variant="outline" className="rounded-full text-[10px] font-black"><PieChartIcon size={11} className="me-1" aria-hidden="true" /><span dir="ltr">{formatCurrency(pieTotal)}</span></Badge>}
+          badge={<Badge variant="outline" className="rounded-full text-[12px] font-black"><PieChartIcon size={11} className="me-1" aria-hidden="true" /><span dir="ltr">{formatCurrency(pieTotal)}</span></Badge>}
           data={categoryData}
           height={300}
           emptyTitle={t("expenses.noCategoryData")}
@@ -481,13 +481,13 @@ export function ExpensesAnalytics({
                 </PieChart>
               </ResponsiveContainer>
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-[9px] font-black uppercase tracking-[0.18em] text-content-tertiary">{t("expenses.chartCenterLabel")}</span>
+                <span className="text-[11px] font-black uppercase tracking-[0.18em] text-content-tertiary">{t("expenses.chartCenterLabel")}</span>
                 <span className="mt-0.5 text-lg font-black tabular-nums text-content" dir="ltr">{formatCurrency(pieTotal)}</span>
               </div>
             </div>
             <div className="mt-2 max-h-24 space-y-1 overflow-y-auto pe-1">
               {topCategories.map((row) => (
-                <div key={row.name} className="flex items-center gap-2 text-[10px]">
+                <div key={row.name} className="flex items-center gap-2 text-[12px]">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
                   <span className="min-w-0 flex-1 truncate font-bold text-content-secondary">{row.name}</span>
                   <span dir="ltr" className="tabular-nums font-black text-content">{formatCurrency(row.value)}</span>
@@ -495,7 +495,7 @@ export function ExpensesAnalytics({
                 </div>
               ))}
               {otherCategories > 0 && (
-                <div className="flex items-center gap-2 text-[10px]">
+                <div className="flex items-center gap-2 text-[12px]">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-sunken" />
                   <span className="min-w-0 flex-1 truncate font-bold text-content-secondary">{t("expenses.chartOthers")}</span>
                   <span dir="ltr" className="tabular-nums font-black text-content">{formatCurrency(otherCategories)}</span>
@@ -509,7 +509,7 @@ export function ExpensesAnalytics({
         <ChartCard
           title={t("expenses.paymentMethodsChart")}
           subtitle={t("expenses.paymentMethodsChartSub")}
-          badge={<Badge variant="outline" className="rounded-full text-[10px] font-black">{t("expenses.paymentMethodsCount", { count: paymentData.length })}</Badge>}
+          badge={<Badge variant="outline" className="rounded-full text-[12px] font-black">{t("expenses.paymentMethodsCount", { count: paymentData.length })}</Badge>}
           data={paymentData}
           height={300}
           emptyTitle={t("expenses.noPaymentData")}
@@ -532,7 +532,7 @@ export function ExpensesAnalytics({
         <ChartCard
           title={t("expenses.statusBreakdownLabel")}
           subtitle={t("expenses.statusBreakdownSub")}
-          badge={<Badge variant="outline" className="rounded-full text-[10px] font-black">{formatNumber(statusRows.reduce((sum, row) => sum + row.count, 0))} {t("expenses.recordsSuffix")}</Badge>}
+          badge={<Badge variant="outline" className="rounded-full text-[12px] font-black">{formatNumber(statusRows.reduce((sum, row) => sum + row.count, 0))} {t("expenses.recordsSuffix")}</Badge>}
           data={statusRows}
           height={300}
           emptyTitle={t("expenses.noStatusData")}
@@ -543,14 +543,14 @@ export function ExpensesAnalytics({
               const max = Math.max(...statusRows.map((item) => item.amount), 1);
               return (
                 <button key={row.key} type="button" onClick={() => onStatusInspect(row.key)} className="group w-full rounded-xl px-2 py-2 text-start transition-colors hover:bg-sunken/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
-                  <span className="flex items-center justify-between gap-2 text-[10px] font-black text-content-secondary">
+                  <span className="flex items-center justify-between gap-2 text-[12px] font-black text-content-secondary">
                     <span className="inline-flex items-center gap-1.5"><span className={cn("h-2 w-2 rounded-full", row.dot)} aria-hidden="true" />{row.label}</span>
                     <span className="tabular-nums" dir="ltr">{formatCurrency(row.amount)}</span>
                   </span>
                   <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-sunken">
                     <span className={cn("block h-full rounded-full transition-all", row.dot)} style={{ width: `${Math.max((row.amount / max) * 100, row.amount > 0 ? 4 : 0)}%` }} />
                   </span>
-                  <span className="mt-1 block text-[9px] font-bold text-content-tertiary">{formatNumber(row.count)} {t("expenses.recordsSuffix")}</span>
+                  <span className="mt-1 block text-[11px] font-bold text-content-tertiary">{formatNumber(row.count)} {t("expenses.recordsSuffix")}</span>
                 </button>
               );
             })}

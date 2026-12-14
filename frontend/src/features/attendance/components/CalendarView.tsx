@@ -16,6 +16,7 @@ export default function CalendarView({
   locale,
   employees = [],
   allEmployeeIds = [],
+  refreshKey = 0,
   onSelectDay,
 }: {
   records: AttendanceRecord[];
@@ -26,6 +27,8 @@ export default function CalendarView({
   locale: string;
   employees?: EmployeeRecord[];
   allEmployeeIds?: Array<string | number>;
+  /** Bump after a punch correction so the displayed month refetches. */
+  refreshKey?: number;
   onSelectDay?: (day: CalendarDay) => void;
 }) {
   const now = new Date();
@@ -89,7 +92,7 @@ export default function CalendarView({
     return () => {
       cancelled = true;
     };
-  }, [calY, calM]);
+  }, [calY, calM, refreshKey]);
 
   const monthIdx = calY * 12 + calM;
   const canPrevMonth = monthIdx > earliestMonthIdx;
@@ -154,7 +157,7 @@ export default function CalendarView({
       <div className="overflow-hidden rounded-2xl border border-line bg-raised p-3 sm:p-4">
         <div className="grid grid-cols-7 gap-1.5">
           {weekDayKeys.map((d, i) => (
-            <div key={i} className="pb-1 text-center text-[10px] font-black uppercase tracking-wide text-content-secondary">
+            <div key={i} className="pb-1 text-center text-xs font-bold text-content-secondary">
               {d}
             </div>
           ))}
@@ -181,21 +184,21 @@ export default function CalendarView({
               >
                 <div className="flex items-center justify-between">
                   <span className={cn("text-sm font-black tabular-nums", day.isToday ? "text-accent" : "text-content")}>{day.day}</span>
-                  {closed && <span className="text-[9px] font-bold text-content-secondary">{t("attendance.dayOff")}</span>}
+                  {closed && <span className="text-[11px] font-bold text-content-secondary">{t("attendance.dayOff")}</span>}
                 </div>
                 <div className="mt-1 space-y-1">
                   {day.presentCount > 0 && (
-                    <div className="rounded-md bg-success-bg px-1.5 py-0.5 text-[10px] font-bold text-success">
+                    <div className="rounded-md bg-success-bg px-1.5 py-0.5 text-[11px] font-bold text-success">
                       {t("attendance.presentCount", { count: day.presentCount })}
                     </div>
                   )}
                   {day.lateCount > 0 && (
-                    <div className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[10px] font-bold text-warning">
+                    <div className="rounded-md bg-warning-soft px-1.5 py-0.5 text-[11px] font-bold text-warning">
                       {t("attendance.lateCount", { count: day.lateCount })}
                     </div>
                   )}
                   {day.absentCount > 0 && (
-                    <div className="rounded-md bg-danger-soft px-1.5 py-0.5 text-[10px] font-bold text-danger">
+                    <div className="rounded-md bg-danger-soft px-1.5 py-0.5 text-[11px] font-bold text-danger">
                       {t("attendance.absentCount", { count: day.absentCount })}
                     </div>
                   )}

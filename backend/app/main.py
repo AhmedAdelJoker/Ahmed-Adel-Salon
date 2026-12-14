@@ -343,6 +343,59 @@ def scheduled_daily_rollup_refresh():
             db.close()
 
 
+def scheduled_attendance_absence_digest():
+    """Notify management once the salon day has ended with absentees.
+
+    Hourly check; the service dedupes per salon date so restarts and
+    repeated passes cannot double-notify. Notification only — absence
+    penalties remain payroll/compute-absence territory.
+    """
+    with job_lock("attendance_absence_digest", ttl_seconds=600) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from app.services.attendance_service import notify_todays_absent
+
+            result = notify_todays_absent(db)
+            if result["notified"]:
+                logger.info(
+                    "[Scheduler] Absence digest for %s: %s",
+                    result["date"],
+                    ", ".join(result["absent"]),
+                )
+        except Exception:
+            logger.exception("[Scheduler] Absence digest failed")
+        finally:
+            db.close()
+
+
+def scheduled_open_shifts_digest():
+    """Notify management about employees still clocked in after close.
+
+    Hourly check alongside the absence digest; deduped per salon date in
+    the service so restarts cannot double-notify.
+    """
+    with job_lock("attendance_open_shifts", ttl_seconds=600) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from app.services.attendance_service import notify_open_shifts
+
+            result = notify_open_shifts(db)
+            if result["notified"]:
+                logger.info(
+                    "[Scheduler] Open shifts after close (%s): %s",
+                    result["date"],
+                    ", ".join(result["open"]),
+                )
+        except Exception:
+            logger.exception("[Scheduler] Open-shifts digest failed")
+        finally:
+            db.close()
+
+
 def scheduled_recurring_expenses():
     """Materialise due recurring-expense templates (Phase 3).
 
@@ -439,6 +492,26 @@ def _register_jobs() -> None:
         coalesce=True,
         misfire_grace_time=600,
         id="daily_rollup_refresh",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        scheduled_attendance_absence_digest,
+        "interval",
+        hours=1,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+        id="attendance_absence_digest",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        scheduled_open_shifts_digest,
+        "interval",
+        hours=1,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+        id="attendance_open_shifts",
         replace_existing=True,
     )
     # Send WhatsApp appointment reminders every 15 minutes.

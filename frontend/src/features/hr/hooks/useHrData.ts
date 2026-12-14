@@ -3,8 +3,7 @@ import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import api from "@/services/api";
-import { normalizeListResponse } from "@/services/apiAdapter";
-import { normalizeEmployeeRecord } from "@/features/hr/utils/helpers";
+import { getEmployeeStats, listEmployees } from "@/features/hr/api/employees";
 import type { EmployeeRecord } from "@/types/employee";
 import type { ServiceRecord } from "@/types/catalog";
 import type { HrStats, HrStatusFilter, HrViewMode } from "@/features/hr/types";
@@ -17,6 +16,9 @@ const EMPTY_STATS: HrStats = {
   resigned: 0,
   barbers: 0,
   assistants: 0,
+  onLeaveToday: 0,
+  contractsExpiring30: 0,
+  documentsExpired: 0,
 };
 
 // Stable empty fallbacks (same lesson as useAttendanceData): an inline
@@ -37,11 +39,16 @@ const VIEW_STORAGE_KEY = "hr.viewMode";
 const readStoredView = (): HrViewMode => {
   try {
     const stored = localStorage.getItem(VIEW_STORAGE_KEY);
-    return stored === "table" || stored === "cards" ? stored : "cards";
+    if (stored === "table" || stored === "cards") return stored;
   } catch {
-    // Private-mode Safari throws on localStorage access. Cards is a fine default.
-    return "cards";
+    // Private-mode Safari throws on localStorage access; fall through to the
+    // width-based default below.
   }
+  // No stored preference: the table is the working view on wide screens, and
+  // cards stay the default where rows would not fit.
+  return typeof window !== "undefined" && window.innerWidth >= 1024
+    ? "table"
+    : "cards";
 };
 
 /**
@@ -62,14 +69,35 @@ const readStoredView = (): HrViewMode => {
  * question) and returning to a visited filter hits the cache instead of the
  * network.
  */
-export function useHrData() {
+export function useHrData(options?: {
+  initialSearchTerm?: string;
+  initialStatusFilter?: HrStatusFilter;
+  initialJobTitle?: string;
+  initialPage?: number;
+}) {
   const { t } = useTranslation("owner");
 
-  const [searchTerm, setSearchTerm] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<HrStatusFilter>("all");
+  const [searchTerm, setSearchTerm] = useState(options?.initialSearchTerm ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState(
+    options?.initialSearchTerm ?? "",
+  );
+  const [statusFilter, setStatusFilter] = useState<HrStatusFilter>(
+    options?.initialStatusFilter === "active" ||
+      options?.initialStatusFilter === "suspended"
+      ? options.initialStatusFilter
+      : "all",
+  );
+  const [jobTitleFilter, setJobTitleFilter] = useState(
+    options?.initialJobTitle ?? "",
+  );
+  const [departmentFilter, setDepartmentFilter] = useState("");
+  const [contractSoonOnly, setContractSoonOnly] = useState(false);
+  const [documentState, setDocumentState] = useState("");
   const [activeView, setActiveViewState] = useState<HrViewMode>(readStoredView);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(() => {
+    const initial = options?.initialPage;
+    return initial && initial > 0 ? Math.floor(initial) : 1;
+  });
   const [size] = useState(TABLE_DENSE_PAGE_SIZE);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
@@ -88,7 +116,7 @@ export function useHrData() {
   // of the new one, and staying there shows an empty list under a count.
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, statusFilter]);
+  }, [debouncedSearch, statusFilter, jobTitleFilter, departmentFilter, contractSoonOnly, documentState]);
 
   const setActiveView = useCallback((view: HrViewMode) => {
     setActiveViewState(view);
@@ -100,34 +128,36 @@ export function useHrData() {
   }, []);
 
   const employeesQuery = useQuery({
-    queryKey: ["hr", "employees", page, size, debouncedSearch, statusFilter],
-    queryFn: async () => {
-      const response = await api.get("/employees", {
-        params: {
-          page,
-          page_size: size,
-          ...(debouncedSearch ? { q: debouncedSearch } : {}),
-          ...(statusFilter === "all"
-            ? { excludeStatus: "resigned" }
-            : { status: statusFilter }),
-        },
-      });
-      const normalized = normalizeListResponse<any>(response);
-      return {
-        items: normalized.items.map(
-          (row) => normalizeEmployeeRecord(row) as EmployeeRecord,
-        ),
-        total: normalized.total,
-      };
-    },
+    queryKey: [
+      "hr",
+      "employees",
+      page,
+      size,
+      debouncedSearch,
+      statusFilter,
+      jobTitleFilter,
+      departmentFilter,
+      contractSoonOnly,
+      documentState,
+    ],
+    queryFn: () =>
+      listEmployees({
+        page,
+        pageSize: size,
+        q: debouncedSearch || undefined,
+        jobTitle: jobTitleFilter || undefined,
+        department: departmentFilter || undefined,
+        contractEndWithinDays: contractSoonOnly ? 30 : undefined,
+        documentState: documentState || undefined,
+        ...(statusFilter === "all"
+          ? { excludeStatus: "resigned" }
+          : { status: statusFilter }),
+      }),
   });
 
   const statsQuery = useQuery({
     queryKey: ["hr", "stats"],
-    queryFn: async () => {
-      const response = await api.get("/employees/stats");
-      return { ...EMPTY_STATS, ...(response.data || {}) } as HrStats;
-    },
+    queryFn: async () => ({ ...EMPTY_STATS, ...(await getEmployeeStats()) }),
   });
 
   /**
@@ -189,6 +219,14 @@ export function useHrData() {
     setSearchTerm,
     statusFilter,
     setStatusFilter,
+    jobTitleFilter,
+    setJobTitleFilter,
+    departmentFilter,
+    setDepartmentFilter,
+    contractSoonOnly,
+    setContractSoonOnly,
+    documentState,
+    setDocumentState,
     activeView,
     setActiveView,
     filteredEmployees,

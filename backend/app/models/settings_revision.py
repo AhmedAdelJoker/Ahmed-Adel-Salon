@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, DateTime, ForeignKey, JSON
+from sqlalchemy import Column, Index, Integer, DateTime, ForeignKey, JSON
 from sqlalchemy.sql import func
 
 from app.db.base_class import Base
@@ -14,6 +14,11 @@ class SettingsRevision(Base):
     """
 
     __tablename__ = "settings_revisions"
+    # Timeline reads filter by actor and by settings row, newest first.
+    __table_args__ = (
+        Index("ix_settings_revisions_actor_created", "actor_user_id", "created_at"),
+        Index("ix_settings_revisions_bs_created", "business_settings_id", "created_at"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     business_settings_id = Column(Integer, nullable=False, default=1, index=True)

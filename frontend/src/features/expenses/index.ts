@@ -1,5 +1,6 @@
 export {
   CATEGORIES,
+  CATEGORY_CODES,
   PAYMENT_METHODS,
   SYSTEM_LINKS,
   categoryLabel,
@@ -30,4 +31,10 @@ export {
   printExpenseVoucher,
 } from "./print";
 export { ArchiveMonthGrid } from "./components/ArchiveMonthGrid";
+export { useExpensesArchive } from "./hooks/useExpensesArchive";
+export { useLockedMonths } from "./hooks/useLockedMonths";
+export { LockedMonthsStrip } from "./components/archive/LockedMonthsStrip";
+export { ArchiveKpiStrip } from "./components/archive/ArchiveKpiStrip";
+export { ArchiveFilters } from "./components/archive/ArchiveFilters";
+export { ArchiveLedger } from "./components/archive/ArchiveLedger";
 export { RecurringExpensesPanel } from "./components/RecurringExpensesPanel";

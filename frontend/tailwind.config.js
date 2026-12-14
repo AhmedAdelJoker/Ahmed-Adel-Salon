@@ -94,6 +94,9 @@ export default {
           900: 'var(--accent-900)',
           950: 'var(--accent-950)',
           DEFAULT: 'var(--accent-500)',
+          // `*-soft` utilities (`bg-accent-soft`, …) are used across the app;
+          // without this alias they generated nothing and painted transparent.
+          soft: 'var(--accent-soft)',
         },
         zinc: {
           50: 'var(--zinc-50)',
@@ -111,30 +114,35 @@ export default {
         success: {
           DEFAULT: 'var(--status-success)',
           bg: 'var(--status-success-bg)',
+          soft: 'var(--status-success-bg)',
           content: 'var(--status-success-content)',
           line: 'var(--status-success-line)',
         },
         warning: {
           DEFAULT: 'var(--status-warning)',
           bg: 'var(--status-warning-bg)',
+          soft: 'var(--status-warning-bg)',
           content: 'var(--status-warning-content)',
           line: 'var(--status-warning-line)',
         },
         danger: {
           DEFAULT: 'var(--status-danger)',
           bg: 'var(--status-danger-bg)',
+          soft: 'var(--status-danger-bg)',
           content: 'var(--status-danger-content)',
           line: 'var(--status-danger-line)',
         },
         info: {
           DEFAULT: 'var(--status-info)',
           bg: 'var(--status-info-bg)',
+          soft: 'var(--status-info-bg)',
           content: 'var(--status-info-content)',
           line: 'var(--status-info-line)',
         },
         neutral: {
           DEFAULT: 'var(--status-neutral)',
           bg: 'var(--status-neutral-bg)',
+          soft: 'var(--status-neutral-bg)',
           content: 'var(--status-neutral-content)',
           line: 'var(--status-neutral-line)',
         },

@@ -22,6 +22,7 @@ import { getDailySummaryLabels } from "@/features/daily-summary/labels";
 import {
   getSettlementApprovalStatus,
   getSettlementStatus,
+  SETTLEMENT_DENOMINATIONS,
   projectedSettlementVariance,
   settlementApprovalRequiresNote,
   settlementStatusLabel,
@@ -32,14 +33,13 @@ import type {
 } from "@/features/daily-summary/types";
 
 
-import { cn, formatCurrency, getApiErrorMessage } from "@/lib/core/utils";
+import { cn, formatMoneyExact, getApiErrorMessage } from "@/lib/core/utils";
 
 
 import { ApprovalBadge, Money, StatusBadge } from "./SettlementBadges";
 import { DetailMetric } from "./ShiftDetails";
 
-// Cash denominations the counter offers (EGP notes + common coins).
-const SETTLEMENT_DENOMINATIONS = [200, 100, 50, 20, 10, 5, 1, 0.5, 0.25];
+
 export function SettlementDialog({
   shift,
   labels,
@@ -51,14 +51,16 @@ export function SettlementDialog({
   labels: ReturnType<typeof getDailySummaryLabels>;
   pending: boolean;
   onClose: () => void;
-  onSubmit: (countedCash: number, note: string, denominationsJson?: string) => Promise<void>;
+  onSubmit: (countedCash: number, note: string, denominationsJson?: string, varianceReason?: string) => Promise<void>;
 }) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [varianceReason, setVarianceReason] = useState("");
   const [denominations, setDenominations] = useState<Record<string, number>>({});
   const [error, setError] = useState("");
   const amountId = useId();
   const noteId = useId();
+  const reasonId = useId();
   const variance = projectedSettlementVariance(shift.expected_closing_cash, amount);
   const denominationsTotal = SETTLEMENT_DENOMINATIONS.reduce(
     (sum, denomination) => sum + denomination * (denominations[String(denomination)] ?? 0),
@@ -75,6 +77,10 @@ export function SettlementDialog({
         : variance < -0.01 - 1e-9
           ? "overage"
           : "settled";
+  const needsReason = varianceStatus === "shortage" || varianceStatus === "overage";
+  const reasonInvalid =
+    needsReason &&
+    (!varianceReason || (varianceReason === "other" && !note.trim()));
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -83,12 +89,21 @@ export function SettlementDialog({
       setError(labels.settlementInvalidAmount);
       return;
     }
+    if (needsReason && !varianceReason) {
+      setError(labels.settlementReasonRequired);
+      return;
+    }
+    if (needsReason && varianceReason === "other" && !note.trim()) {
+      setError(labels.settlementReasonOtherNoteRequired);
+      return;
+    }
     setError("");
     try {
       await onSubmit(
         counted,
         note.trim(),
         hasDenominations ? JSON.stringify(denominations) : undefined,
+        varianceReason || undefined,
       );
     } catch (submitError) {
       setError(getApiErrorMessage(submitError, labels.settlementSaveError));
@@ -113,11 +128,11 @@ export function SettlementDialog({
         <form onSubmit={submit} className="space-y-4">
           <div className="grid grid-cols-2 gap-3 rounded-2xl border border-line bg-sunken/60 p-4">
             <div>
-              <p className="text-[10px] font-bold text-content-secondary">{labels.settlementExpected}</p>
+              <p className="text-xs font-bold text-content-secondary">{labels.settlementExpected}</p>
               <Money value={shift.expected_closing_cash} className="mt-1 block text-lg font-black" />
             </div>
             <div>
-              <p className="text-[10px] font-bold text-content-secondary">{labels.settlementStatus}</p>
+              <p className="text-xs font-bold text-content-secondary">{labels.settlementStatus}</p>
               <div className="mt-1"><StatusBadge status={getSettlementStatus(shift)} labels={labels} /></div>
             </div>
           </div>
@@ -143,7 +158,7 @@ export function SettlementDialog({
               className="h-12 text-lg tabular-nums"
               dir="ltr"
             />
-            <p className="text-[10px] font-bold leading-relaxed text-content-secondary">
+            <p className="text-xs font-bold leading-relaxed text-content-secondary">
               {labels.settlementCountedHint}
             </p>
           </div>
@@ -162,7 +177,7 @@ export function SettlementDialog({
             }}
           />
           {denominationsMismatch ? (
-            <p className="flex items-center gap-1.5 text-[10px] font-bold text-warning-content">
+            <p className="flex items-center gap-1.5 text-xs font-bold text-warning-content">
               <AlertTriangle size={12} aria-hidden />
               {labels.settlementDenominationsMismatch}
             </p>
@@ -190,16 +205,49 @@ export function SettlementDialog({
                   )}
                 />
               </div>
-              <p className="mt-1 text-[10px] font-bold text-content-secondary">
+              <p className="mt-1 text-xs font-bold text-content-secondary">
                 {settlementStatusLabel(varianceStatus, labels)} · {labels.settlementVarianceRule}
               </p>
             </div>
           ) : (
-            <p className="flex items-start gap-2 rounded-xl border border-line bg-sunken/60 p-3 text-[10px] font-bold leading-relaxed text-content-secondary">
+            <p className="flex items-start gap-2 rounded-xl border border-line bg-sunken/60 p-3 text-xs font-bold leading-relaxed text-content-secondary">
               <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
               {labels.settlementVarianceRule}
             </p>
           )}
+
+          {needsReason ? (
+            <div className="space-y-2">
+              <Label htmlFor={reasonId}>{labels.settlementVarianceReason}</Label>
+              <select
+                id={reasonId}
+                value={varianceReason}
+                onChange={(event) => {
+                  setVarianceReason(event.target.value);
+                  setError("");
+                }}
+                disabled={pending}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? `${amountId}-error` : undefined}
+                className="h-11 w-full rounded-xl border border-line bg-raised px-3 text-xs font-bold text-content outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <option value="" disabled>
+                  {labels.settlementVarianceReason}
+                </option>
+                <option value="counting_error">{labels.settlementReasonCountingError}</option>
+                <option value="unrecorded_expense">{labels.settlementReasonUnrecordedExpense}</option>
+                <option value="unrecorded_income">{labels.settlementReasonUnrecordedIncome}</option>
+                <option value="cash_missing">{labels.settlementReasonCashMissing}</option>
+                <option value="cash_surplus_found">{labels.settlementReasonCashSurplus}</option>
+                <option value="other">{labels.settlementReasonOther}</option>
+              </select>
+              {varianceReason === "other" ? (
+                <p className="text-xs font-bold leading-relaxed text-warning-content">
+                  {labels.settlementReasonOtherNoteRequired}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="space-y-2">
             <Label htmlFor={noteId}>{labels.settlementNote}</Label>
@@ -223,7 +271,7 @@ export function SettlementDialog({
             <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
               {labels.settlementCancel}
             </Button>
-            <Button type="submit" loading={pending} disabled={pending}>
+            <Button type="submit" loading={pending} disabled={pending || denominationsMismatch || reasonInvalid}>
               {pending ? labels.settlementSaving : labels.settlementConfirm}
             </Button>
           </DialogFooter>
@@ -327,7 +375,7 @@ export function ApprovalDialog({
             <p
               id={hintId}
               className={cn(
-                "text-[10px] font-bold leading-relaxed",
+                "text-xs font-bold leading-relaxed",
                 requiresNote ? "text-warning-content" : "text-content-secondary",
               )}
             >
@@ -335,7 +383,7 @@ export function ApprovalDialog({
             </p>
           </div>
 
-          <p className="flex items-start gap-2 rounded-xl border border-info-line bg-info-bg p-3 text-[10px] font-bold leading-relaxed text-content-secondary">
+          <p className="flex items-start gap-2 rounded-xl border border-info-line bg-info-bg p-3 text-xs font-bold leading-relaxed text-content-secondary">
             <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
             {labels.settlementApprovalHint}
           </p>
@@ -352,6 +400,114 @@ export function ApprovalDialog({
             </Button>
             <Button type="submit" loading={pending} disabled={pending}>
               {pending ? labels.settlementApproving : labels.settlementApproveButton}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+
+export function ReopenDialog({
+  shift,
+  labels,
+  pending,
+  onClose,
+  onSubmit,
+}: {
+  shift: CashSettlementShiftRead;
+  labels: ReturnType<typeof getDailySummaryLabels>;
+  pending: boolean;
+  onClose: () => void;
+  onSubmit: (reason: string) => Promise<void>;
+}) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const reasonId = useId();
+  const hintId = useId();
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (reason.trim().length < 3) {
+      setError(labels.settlementReopenReasonRequired);
+      return;
+    }
+    setError("");
+    try {
+      await onSubmit(reason.trim());
+    } catch (submitError) {
+      setError(getApiErrorMessage(submitError, labels.settlementReopenSaveError));
+    }
+  };
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !pending) onClose();
+      }}
+    >
+      <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{labels.settlementReopenTitle}</DialogTitle>
+          <DialogDescription>
+            {labels.settlementShift(shift.id)} · {shift.user?.full_name || shift.user?.username || "—"}
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={submit} className="space-y-4">
+          <div className="grid grid-cols-3 gap-2 rounded-2xl border border-line bg-sunken/60 p-4">
+            <DetailMetric label={labels.settlementExpected} value={<Money value={shift.expected_closing_cash} />} />
+            <DetailMetric label={labels.settlementActual} value={<Money value={shift.actual_closing_cash} />} />
+            <DetailMetric
+              label={labels.settlementVariance}
+              value={
+                <Money
+                  value={shift.variance} exact
+                  className={cn(
+                    getSettlementStatus(shift) === "shortage" && "text-danger-content",
+                    getSettlementStatus(shift) === "overage" && "text-warning-content",
+                  )}
+                />
+              }
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor={reasonId}>{labels.settlementReopenReason}</Label>
+            <Textarea
+              id={reasonId}
+              autoFocus
+              value={reason}
+              onChange={(event) => {
+                setReason(event.target.value);
+                setError("");
+              }}
+              maxLength={1000}
+              disabled={pending}
+              required
+              aria-invalid={Boolean(error)}
+              aria-describedby={`${hintId}${error ? ` ${reasonId}-error` : ""}`}
+              placeholder={labels.settlementReopenReasonRequired}
+            />
+            <p id={hintId} className="text-xs font-bold leading-relaxed text-content-secondary">
+              {labels.settlementReopenHint}
+            </p>
+          </div>
+
+          {error ? (
+            <p id={`${reasonId}-error`} role="alert" className="text-xs font-bold text-danger-content">
+              {error}
+            </p>
+          ) : null}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
+              {labels.settlementCancel}
+            </Button>
+            <Button type="submit" loading={pending} disabled={pending}>
+              {pending ? labels.settlementReopening : labels.settlementReopenButton}
             </Button>
           </DialogFooter>
         </form>
@@ -385,13 +541,13 @@ export function DenominationCounter({
           <button
             type="button"
             onClick={() => onChange({})}
-            className="text-[10px] font-black text-danger-content hover:underline"
+            className="text-xs font-black text-danger-content hover:underline"
           >
             {labels.settlementDenominationsClear}
           </button>
         ) : null}
       </div>
-      <p className="mt-1 text-[10px] font-bold leading-relaxed text-content-secondary">
+      <p className="mt-1 text-xs font-bold leading-relaxed text-content-secondary">
         {labels.settlementDenominationsHint}
       </p>
       <div className="mt-2.5 grid grid-cols-3 gap-2">
@@ -399,8 +555,8 @@ export function DenominationCounter({
           const key = String(denomination);
           return (
             <label key={key} className="min-w-0 rounded-lg border border-line bg-raised p-1.5">
-              <span className="block truncate text-[9px] font-black text-content-secondary" dir="ltr">
-                {formatCurrency(denomination)}
+              <span className="block truncate text-[11px] font-black text-content-secondary" dir="ltr">
+                {formatMoneyExact(denomination)}
               </span>
               <input
                 type="number"
@@ -416,7 +572,7 @@ export function DenominationCounter({
                   onChange(next);
                 }}
                 placeholder="0"
-                aria-label={`${formatCurrency(denomination)} · ${labels.settlementDenominationCount}`}
+                aria-label={`${formatMoneyExact(denomination)} · ${labels.settlementDenominationCount}`}
                 className="mt-0.5 h-8 w-full rounded-md border border-line bg-sunken/60 px-1.5 text-center font-mono text-xs font-bold tabular-nums text-content outline-none focus-visible:ring-2 focus-visible:ring-accent"
               />
             </label>
@@ -424,7 +580,7 @@ export function DenominationCounter({
         })}
       </div>
       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-line pt-2">
-        <span className="text-[10px] font-black text-content-secondary">{labels.settlementDenominationsTotal}</span>
+        <span className="text-xs font-black text-content-secondary">{labels.settlementDenominationsTotal}</span>
         <Money value={total} className="text-sm font-black text-content-accent" />
       </div>
     </div>

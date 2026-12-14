@@ -3,10 +3,13 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import {
+  AlertTriangle,
   ArrowRight,
   CalendarDays,
   Clock,
   Eye,
+  FileText,
+  History,
   Pencil,
   Phone,
   Save,
@@ -24,6 +27,7 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { EmployeePhoto } from "@/components/shared/EmployeePhoto";
 import {
   ArchiveEmployeeDialog,
+  OnboardingChecklist,
   AssistantTab,
   DocumentsTab,
   FinancialTab,
@@ -45,6 +49,20 @@ import {
 } from "@/features/hr";
 import { issuesForStep } from "@/features/hr/utils/formIssues";
 import type { EmployeeRecord } from "@/types/employee";
+import type {
+  EmployeeActivityItem,
+  EmployeeCompensationRecord,
+  EmployeeContractRecord,
+  OnboardingStepRecord,
+} from "@/features/hr/types";
+import {
+  archiveEmployee,
+  getEmployeeActivity,
+  getEmployeeCompensations,
+  getEmployeeContracts,
+  getOnboardingSteps,
+  setOnboardingStepStatus,
+} from "@/features/hr/api/employees";
 import type { ServiceRecord } from "@/types/catalog";
 
 type PayrollSnapshot = {
@@ -87,6 +105,10 @@ export default function EmployeeProfile() {
   const [allServices, setAllServices] = useState<ServiceRecord[]>([]);
   const [roster, setRoster] = useState<EmployeeRecord[]>([]);
   const [archiving, setArchiving] = useState(false);
+  const [activity, setActivity] = useState<EmployeeActivityItem[]>([]);
+  const [contracts, setContracts] = useState<EmployeeContractRecord[]>([]);
+  const [compensations, setCompensations] = useState<EmployeeCompensationRecord[]>([]);
+  const [onboardingSteps, setOnboardingSteps] = useState<OnboardingStepRecord[]>([]);
 
   // The form hook reloads through this ref after every successful save so
   // the page keeps the current step instead of resetting to "personal".
@@ -171,12 +193,18 @@ export default function EmployeeProfile() {
     let cancelled = false;
     const now = new Date();
     const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+    const employeeId = editingEmp.id;
+    void fetchDocuments(employeeId);
     void (async () => {
-      const [payrollResult, penaltiesResult] = await Promise.allSettled([
+      const [payrollResult, penaltiesResult, activityResult, contractsResult, compensationsResult, onboardingResult] = await Promise.allSettled([
         api.get("/payroll/expected-net", { params: { employee_id: editingEmp.id } }),
         api.get("/barber-presence/penalties", {
           params: { employee_id: editingEmp.id, start_date: monthStart },
         }),
+        getEmployeeActivity(employeeId),
+        getEmployeeContracts(employeeId),
+        getEmployeeCompensations(employeeId),
+        getOnboardingSteps(employeeId),
       ]);
       if (cancelled) return;
       if (payrollResult.status === "fulfilled") {
@@ -194,6 +222,18 @@ export default function EmployeeProfile() {
             .filter((row: any) => !row.is_excused)
             .reduce((sum: number, row: any) => sum + Number(row.penalty_amount || 0), 0),
         );
+      }
+      if (activityResult.status === "fulfilled") {
+        setActivity(activityResult.value);
+      }
+      if (contractsResult.status === "fulfilled") {
+        setContracts(contractsResult.value);
+      }
+      if (compensationsResult.status === "fulfilled") {
+        setCompensations(compensationsResult.value);
+      }
+      if (onboardingResult.status === "fulfilled") {
+        setOnboardingSteps(onboardingResult.value);
       }
     })();
     return () => {
@@ -245,9 +285,8 @@ export default function EmployeeProfile() {
     if (!editingEmp || archiving) return;
     setArchiving(true);
     try {
-      await api.post(`/employees/${editingEmp.id}/archive`, {
+      await archiveEmployee(editingEmp.id as string | number, {
         reason: archiveForm.reason || null,
-        effective_date: archiveForm.effectiveDate || null,
         effectiveDate: archiveForm.effectiveDate || null,
       });
       toast.success(t("hr.archivedToast"));
@@ -348,6 +387,13 @@ export default function EmployeeProfile() {
         ? "warning"
         : "secondary";
 
+  const activityLabel = (action: string) =>
+    action === "archive_employee"
+      ? t("hr.archiveEmployeeAction")
+      : action === "restore_employee"
+        ? t("empArch.restoreTitle")
+        : action;
+
   const facts: Array<[string, string]> = [
     [t("hr.jobTitleLabel"), jobTitleLabel(editingEmp.jobTitle, t)],
     [t("hr.employmentTypeLabel"), employmentTypeLabel(editingEmp.employmentType, t)],
@@ -395,6 +441,48 @@ export default function EmployeeProfile() {
               : formatEmployeeMoney(penaltyTotal, locale, i18n.resolvedLanguage || i18n.language),
         },
       ];
+
+  const handleToggleOnboarding = async (
+    step: OnboardingStepRecord,
+    next: "done" | "pending",
+  ) => {
+    if (!editingEmp?.id) return;
+    const previous = onboardingSteps;
+    setOnboardingSteps((prev) =>
+      prev.map((s) =>
+        s.id === step.id
+          ? {
+              ...s,
+              status: next,
+              completedAt: next === "done" ? new Date().toISOString() : null,
+              completedById: next === "done" ? s.completedById : null,
+            }
+          : s,
+      ),
+    );
+    try {
+      const updated = await setOnboardingStepStatus(editingEmp.id, step.id, next);
+      setOnboardingSteps((prev) => prev.map((s) => (s.id === step.id ? updated : s)));
+    } catch {
+      setOnboardingSteps(previous);
+      toast.error(t("hr.onboardingUpdateFailed"));
+    }
+  };
+
+  const attentionLimit = (days: number) => {
+    const d = new Date(`${today}T00:00:00`);
+    d.setDate(d.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const contractAttention =
+    !!editingEmp.contractEndDate &&
+    String(editingEmp.contractEndDate).slice(0, 10) <= attentionLimit(30);
+  const docAttentionCount = employeeDocs.filter((doc) => {
+    const record = doc as Record<string, unknown>;
+    const expiry = String(record.expiryDate ?? record.expiry_date ?? "").slice(0, 10);
+    return expiry !== "" && expiry <= attentionLimit(15);
+  }).length;
+  const showAttention = contractAttention || docAttentionCount > 0;
 
   const totalIssues = Object.values(form.stepIssues || {}).reduce(
     (sum: number, list: any) => sum + (Array.isArray(list) ? list.length : 0),
@@ -566,7 +654,7 @@ export default function EmployeeProfile() {
           <Pencil size={15} aria-hidden="true" />
           {t("hr.tabEdit")}
           {totalIssues > 0 && (
-            <span className="rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-black tabular-nums text-white">
+            <span className="rounded-full bg-danger px-1.5 py-0.5 text-xs font-black tabular-nums text-white">
               {totalIssues}
             </span>
           )}
@@ -575,11 +663,30 @@ export default function EmployeeProfile() {
 
       {viewTab === "overview" ? (
         <div className="space-y-5">
+          {showAttention && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-warning-line bg-warning-bg px-4 py-3 text-xs font-bold text-warning-content"
+            >
+              <AlertTriangle size={15} className="shrink-0 text-warning" aria-hidden="true" />
+              <span>{t("hr.attentionTitle")}</span>
+              {contractAttention && (
+                <span>
+                  {t("hr.attentionContractExpiring", {
+                    date: formatEmployeeDate(editingEmp.contractEndDate, locale),
+                  })}
+                </span>
+              )}
+              {docAttentionCount > 0 && (
+                <span>{t("hr.attentionDocExpired", { count: docAttentionCount })}</span>
+              )}
+            </div>
+          )}
           {tiles.length > 0 && (
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
               {tiles.map((tile) => (
                 <div key={tile.key} className="rounded-2xl border border-line bg-raised p-4">
-                  <div className="text-[11px] font-black text-content-tertiary">{tile.label}</div>
+                  <div className="text-xs font-black text-content-tertiary">{tile.label}</div>
                   <div className="mt-1 text-xl font-black tabular-nums text-content">{tile.value}</div>
                 </div>
               ))}
@@ -593,7 +700,7 @@ export default function EmployeeProfile() {
             <div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
               {facts.map(([label, value]) => (
                 <div key={label} className="rounded-xl border border-line bg-sunken px-3.5 py-2.5">
-                  <div className="text-[10px] font-black text-content-tertiary">{label}</div>
+                  <div className="text-xs font-black text-content-tertiary">{label}</div>
                   <div className="mt-0.5 break-words text-sm font-bold text-content">{value || "—"}</div>
                 </div>
               ))}
@@ -604,6 +711,120 @@ export default function EmployeeProfile() {
               </p>
             )}
           </div>
+          {activity.length > 0 && (
+            <div className="rounded-2xl border border-line bg-raised p-5">
+              <h2 className="mb-4 flex items-center gap-2 text-sm font-black text-content">
+                <History size={15} className="text-accent" aria-hidden="true" />
+                {t("hr.activityTitle")}
+              </h2>
+              <ol className="space-y-3">
+                {activity.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-s-2 border-line ps-3"
+                  >
+                    <span className="text-sm font-bold text-content">
+                      {activityLabel(item.action)}
+                    </span>
+                    <span className="text-xs text-content-secondary">
+                      {formatEmployeeDate(item.at, locale) || "—"}
+                    </span>
+                    {item.actor && (
+                      <span className="text-xs text-content-tertiary">{item.actor}</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          {contracts.length > 0 && (
+            <div className="rounded-2xl border border-line bg-raised p-5">
+              <h2 className="mb-4 flex items-center gap-2 text-sm font-black text-content">
+                <FileText size={15} className="text-accent" aria-hidden="true" />
+                {t("hr.contractsHistory")}
+              </h2>
+              <ol className="space-y-3">
+                {contracts.map((row) => (
+                  <li
+                    key={row.id}
+                    className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-s-2 border-line ps-3"
+                  >
+                    <span className="text-sm font-bold text-content">
+                      {employmentTypeLabel(row.contractType, t)}
+                    </span>
+                    <span className="text-xs text-content-secondary">
+                      {row.endDate
+                        ? t("hr.historyFromTo", {
+                            from: formatEmployeeDate(row.startDate, locale),
+                            to: formatEmployeeDate(row.endDate, locale),
+                          })
+                        : formatEmployeeDate(row.startDate, locale)}
+                    </span>
+                    <span className="text-xs font-bold text-content-tertiary">
+                      {row.status === "active"
+                        ? t("hr.statusActive")
+                        : row.status === "superseded"
+                          ? t("hr.contractSuperseded")
+                          : t("hr.statusArchived")}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          {compensations.length > 0 && (
+            <div className="rounded-2xl border border-line bg-raised p-5">
+              <h2 className="mb-4 flex items-center gap-2 text-sm font-black text-content">
+                <Wallet size={15} className="text-accent" aria-hidden="true" />
+                {t("hr.compensationHistory")}
+              </h2>
+              <ol className="space-y-3">
+                {compensations.map((row) => (
+                  <li
+                    key={row.id}
+                    className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-s-2 border-line ps-3"
+                  >
+                    <span className="text-sm font-bold tabular-nums text-content">
+                      {formatEmployeeMoney(
+                        Number(row.baseSalary),
+                        locale,
+                        i18n.resolvedLanguage || i18n.language,
+                      )}
+                    </span>
+                    <span className="text-xs text-content-secondary">
+                      {row.effectiveTo
+                        ? t("hr.historyFromTo", {
+                            from: formatEmployeeDate(row.effectiveFrom, locale),
+                            to: formatEmployeeDate(row.effectiveTo, locale),
+                          })
+                        : formatEmployeeDate(row.effectiveFrom, locale)}
+                    </span>
+                    {Number(row.commissionRate) > 0 && (
+                      <span className="text-xs text-content-secondary">
+                        {t("hr.commissionLabel")}: {row.commissionRate}%
+                      </span>
+                    )}
+                    {Number(row.fixedBonus) > 0 && (
+                      <span className="text-xs text-content-secondary">
+                        {t("hr.fixedBonus")}:{" "}
+                        {formatEmployeeMoney(
+                          Number(row.fixedBonus),
+                          locale,
+                          i18n.resolvedLanguage || i18n.language,
+                        )}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          {onboardingSteps.length > 0 && (
+            <OnboardingChecklist
+              steps={onboardingSteps}
+              onToggleStatus={handleToggleOnboarding}
+            />
+          )}
         </div>
       ) : (
         <div className="space-y-5">
@@ -622,7 +843,7 @@ export default function EmployeeProfile() {
                   className={cn(
                     "inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border px-3.5 text-xs font-black transition-colors",
                     isActive
-                      ? "border-accent bg-accent text-white shadow-md"
+                      ? "border-accent-600 bg-accent-600 text-white shadow-md"
                       : "border-line bg-raised text-content-secondary hover:border-accent hover:text-content",
                   )}
                 >
@@ -684,7 +905,7 @@ export default function EmployeeProfile() {
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-black text-content">{link.label}</span>
-              <span className="block truncate text-[11px] font-medium text-content-tertiary">{link.desc}</span>
+              <span className="block truncate text-xs font-medium text-content-tertiary">{link.desc}</span>
             </span>
           </button>
         ))}

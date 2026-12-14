@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Wallet } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Lock, Wallet } from "lucide-react";
 import { PremiumCard } from "@/components/shared/PremiumUI";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/core/utils";
 import { toNumber } from "@/features/payroll/hooks/usePayroll";
 import { monthDays, monthEndPassed, usePayrollDischarge } from "@/features/payroll/hooks/usePayrollDischarge";
+import payrollService from "@/services/payrollService";
 import { DischargeSheetCard } from "@/features/payroll/components/DischargeSheetCard";
 import { PAYROLL_CARD_SURFACE } from "@/features/payroll/payrollSurface";
 
@@ -49,6 +51,14 @@ function DischargePanelView({ data }: { data: DischargeHook }) {
   const totalMonthly = monthSheets.reduce((sum, sheet) => sum + toNumber(sheet.total_net_salary), 0);
   const monthFinished = monthEndPassed(period.year, period.month);
 
+  // Compliance lock for this period: the server refuses build/approve/pay
+  // while sealed; the badge makes that visible before the attempt.
+  const lockQuery = useQuery({
+    queryKey: ["payroll-period-lock", period.year, period.month],
+    queryFn: () => payrollService.periodLock(period.year, period.month),
+  });
+  const periodLocked = Boolean(lockQuery.data?.locked);
+
   const sheetsSorted = [...monthSheets]
     .slice()
     .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
@@ -79,6 +89,12 @@ function DischargePanelView({ data }: { data: DischargeHook }) {
                 <Badge variant={monthFinished ? "success" : "warning"} className="rounded-full text-[10px] font-black">
                   {monthFinished ? t("payroll.dischargeApprovable") : t("payroll.dischargeNotFinished")}
                 </Badge>
+                {periodLocked ? (
+                  <Badge variant="warning" className="rounded-full text-[10px] font-black" role="status">
+                    <Lock size={10} className="me-1" aria-hidden />
+                    {t("payroll.periodLocked")}
+                  </Badge>
+                ) : null}
                 <Badge
                   variant="outline"
                   className="rounded-full border border-line bg-transparent text-[10px] font-black text-content-tertiary"
@@ -94,7 +110,8 @@ function DischargePanelView({ data }: { data: DischargeHook }) {
                 type="button"
                 size="sm"
                 onClick={() => void buildSheet()}
-                disabled={building}
+                disabled={building || periodLocked}
+                title={periodLocked ? t("payroll.periodLocked") : undefined}
                 className="h-9 rounded-xl bg-accent font-black text-[11px] text-white hover:bg-accent-strong focus-visible:ring-2 focus-visible:ring-accent-500/60"
               >
                 {building ? t("payroll.dischargeBuilding") : t("payroll.dischargeBuildButton")}

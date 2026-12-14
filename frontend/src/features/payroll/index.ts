@@ -13,3 +13,15 @@ export { default as PayrollTable } from "@/features/payroll/components/PayrollTa
 export { default as PayrollModals } from "@/features/payroll/components/PayrollModals";
 export { DischargePanel } from "@/features/payroll/components/DischargePanel";
 export { PAYROLL_CARD_SURFACE } from "@/features/payroll/payrollSurface";
+export { PayrollStatusBadge } from "@/features/payroll/components/PayrollStatusBadge";
+export { PayrollDensityControl } from "@/features/payroll/components/PayrollDensityControl";
+export { PayrollPeriodLockControl } from "@/features/payroll/components/PayrollPeriodLockControl";
+export { PayrollExportBuilder } from "@/features/payroll/components/PayrollExportBuilder";
+export { PayrollAnomalies } from "@/features/payroll/components/PayrollAnomalies";
+export { usePayrollArchiveFilters } from "@/features/payroll/hooks/usePayrollArchiveFilters";
+export {
+  ARCHIVE_LIMITS,
+  ARCHIVE_MONTHS,
+  ARCHIVE_STATUSES,
+  type ArchiveFilters,
+} from "@/features/payroll/archiveFilters";

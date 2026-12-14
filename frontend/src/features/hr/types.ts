@@ -4,11 +4,18 @@
 export type HrStats = {
   total: number;
   active: number;
+  /** Administratively suspended. Never a synonym for on-leave. */
   suspended: number;
   /** People who left. The team list hides them; the archive page is them. */
   resigned: number;
   barbers: number;
   assistants: number;
+  /** Approved leave / time off covering the salon's today. */
+  onLeaveToday?: number;
+  /** Active contracts ending within the next 30 days. */
+  contractsExpiring30?: number;
+  /** Documents past expiry belonging to people still on the roster. */
+  documentsExpired?: number;
 };
 
 /**
@@ -18,6 +25,60 @@ export type HrStats = {
 export type HrStatusFilter = "all" | "active" | "suspended";
 
 export type HrViewMode = "cards" | "table";
+
+/** One row of `GET /employees/{id}/activity` (the audit trail, newest first). */
+export type EmployeeActivityItem = {
+  id: number;
+  action: string;
+  actor: string | null;
+  at: string | null;
+};
+
+/** One row of `GET /employees/{id}/contracts` (effective-dated history). */
+export type EmployeeContractRecord = {
+  id: number;
+  contractType: string;
+  startDate: string;
+  endDate: string | null;
+  status: string;
+  createdById: number | null;
+};
+
+/** One row of `GET /employees/{id}/compensations`. Money arrives as strings. */
+export type EmployeeCompensationRecord = {
+  id: number;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  baseSalary: string;
+  commissionRate: string;
+  fixedBonus: string;
+  approvedById: number | null;
+};
+
+/** A named roster filter set the owner can re-apply in one click. */
+export type SavedView = {
+  id: string;
+  name: string;
+  q: string;
+  status: HrStatusFilter;
+  jobTitle: string;
+  view: HrViewMode;
+  department?: string;
+  contractSoonOnly?: boolean;
+  documentState?: string;
+};
+
+/** One row of `GET /employees/{id}/onboarding`. */
+export type OnboardingStepRecord = {
+  id: number;
+  stepKey: string;
+  titleAr: string;
+  titleEn: string;
+  position: number;
+  status: string;
+  completedAt: string | null;
+  completedById: number | null;
+};
 
 /** The two things the archive dialog asks, before it writes a departure. */
 export type ArchiveForm = {

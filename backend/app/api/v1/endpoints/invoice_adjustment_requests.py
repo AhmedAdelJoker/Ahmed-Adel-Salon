@@ -19,6 +19,8 @@ from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest
 from app.models.month_closure import MonthClosure
 from app.models.notification import Notification
 from app.models.user import User
+from app.services.approval_events import record_approval_event
+from app.services.cash_settlement_service import invoice_shift_is_settled
 
 router = APIRouter()
 
@@ -88,6 +90,16 @@ def _month_is_locked(db: Session, invoice: Invoice) -> bool:
         .first()
         is not None
     )
+
+
+def _assert_invoice_shift_not_settled(db: Session, invoice: Invoice) -> None:
+    """A settled drawer's invoices are frozen: their amounts are already
+    inside the counted expected snapshot and the booked correction."""
+    if invoice_shift_is_settled(db, invoice):
+        raise HTTPException(
+            status_code=409,
+            detail="الفاتورة مرتبطة بوردية تمت تسوية درجها — لا يمكن تعديلها",
+        )
 
 
 def _parse_nonnegative_decimal(value: Any) -> Decimal:
@@ -511,6 +523,7 @@ def create_invoice_adjustment_request(
             status_code=400,
             detail="الشهر مقفل. أعد فتحه قبل طلب تعديل الفاتورة.",
         )
+    _assert_invoice_shift_not_settled(db, invoice)
     if not _request_is_within_edit_window(invoice):
         raise HTTPException(
             status_code=400,
@@ -624,6 +637,12 @@ def _decide_request(
                 status_code=400,
                 detail="الشهر مقفل. أعد فتحه قبل الموافقة على تعديل الفاتورة.",
             )
+        if invoice_shift_is_settled(db, row.invoice):
+            db.rollback()
+            raise HTTPException(
+                status_code=409,
+                detail="الفاتورة مرتبطة بوردية تمت تسوية درجها — لا يمكن تعديلها",
+            )
         _apply_approved_request(db, row, reviewer)
 
     row.status = "approved" if approved else "rejected"
@@ -653,6 +672,16 @@ def _decide_request(
         user_name=reviewer.full_name or reviewer.username,
         new_values={"status": row.status, "decision_note": row.decision_note},
         commit=False,
+    )
+    record_approval_event(
+        db,
+        kind="adjustments",
+        source_id=row.id,
+        action="approve" if approved else "reject",
+        from_status="pending",
+        to_status=row.status,
+        actor_id=reviewer.id,
+        note=row.decision_note,
     )
     db.commit()
     db.refresh(row)

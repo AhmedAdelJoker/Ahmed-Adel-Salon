@@ -41,7 +41,7 @@ export function OpOnboarding({ metrics }: { metrics: OpSummaryMetric[] }) {
       <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div>
           <h2 className="text-[13px] font-black text-content">{t("opRep.onboarding.title")}</h2>
-          <p className="mt-0.5 text-[10.5px] font-bold text-content-secondary">{t("opRep.onboarding.body")}</p>
+          <p className="mt-0.5 text-[11px] font-bold text-content-secondary">{t("opRep.onboarding.body")}</p>
         </div>
         <button
           type="button"
@@ -55,8 +55,8 @@ export function OpOnboarding({ metrics }: { metrics: OpSummaryMetric[] }) {
       <div className="grid grid-cols-2 gap-2 px-5 py-3 sm:grid-cols-3 lg:grid-cols-5">
         {metrics.map((metric, index) => (
           <div key={index} className="rounded-xl border border-line bg-sunken/30 px-3 py-2.5">
-            <dt className="text-[9.5px] font-black text-content-secondary">{metric.label}</dt>
-            <dd className="mt-0.5 text-[10px] font-bold leading-snug text-content">{metric.definition}</dd>
+            <dt className="text-[11px] font-black text-content-secondary">{metric.label}</dt>
+            <dd className="mt-0.5 text-[11px] font-bold leading-snug text-content">{metric.definition}</dd>
           </div>
         ))}
       </div>

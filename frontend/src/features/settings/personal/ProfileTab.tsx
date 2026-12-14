@@ -13,6 +13,10 @@ type ProfileTabProps = {
   setProfileData: Dispatch<SetStateAction<ProfileFormState>>;
   isBarber: boolean;
   loading: boolean;
+  /** Live email-format error, or null while empty/valid. */
+  emailError: string | null;
+  /** False when the form matches its loaded baseline. */
+  dirty: boolean;
   onSubmit: (e: React.FormEvent) => Promise<void>;
 };
 
@@ -26,11 +30,12 @@ export function ProfileTab({
   setProfileData,
   isBarber,
   loading,
+  emailError,
+  dirty,
   onSubmit,
 }: ProfileTabProps) {
   const { t } = useTranslation("common");
-  const fieldClassName =
-    "h-11 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised";
+  const fieldClassName = "h-11 rounded-xl bg-sunken border-line/60 font-medium px-4 focus:bg-raised";
 
   return (
     <ContentPanel
@@ -38,9 +43,13 @@ export function ProfileTab({
       subtitle={t("personalSettings.profileSubtitle")}
     >
       <form onSubmit={onSubmit} className="space-y-5">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <SettingsField id="account-fullname" label={t("personalSettings.fullName")}>
-            {() => (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <SettingsField
+            id="account-fullname"
+            label={t("personalSettings.fullName")}
+            required
+          >
+            {({ describedBy }) => (
               <Input
                 id="account-fullname"
                 value={profileData.fullName}
@@ -50,6 +59,7 @@ export function ProfileTab({
                 maxLength={255}
                 autoComplete="name"
                 placeholder={t("personalSettings.fullNamePlaceholder")}
+                aria-describedby={describedBy}
                 className={fieldClassName}
               />
             )}
@@ -59,22 +69,24 @@ export function ProfileTab({
             label={t("personalSettings.username")}
             hint={t("personalSettings.usernameManagedBy")}
           >
-            {() => (
+            {({ describedBy }) => (
               <Input
                 id="account-username"
                 value={profileData.username}
                 disabled
-                className="h-11 rounded-xl bg-sunken opacity-60 font-medium px-4"
                 dir="ltr"
+                aria-describedby={describedBy}
+                className="h-11 rounded-xl bg-sunken px-4 font-medium opacity-60"
               />
             )}
           </SettingsField>
           <SettingsField
             id="account-email"
             label={t("personalSettings.email")}
+            error={emailError}
             className="md:col-span-2"
           >
-            {() => (
+            {({ invalid, describedBy }) => (
               <Input
                 id="account-email"
                 type="email"
@@ -85,8 +97,10 @@ export function ProfileTab({
                 maxLength={255}
                 autoComplete="email"
                 placeholder="name@example.com"
-                className={fieldClassName}
                 dir="ltr"
+                aria-invalid={invalid}
+                aria-describedby={describedBy}
+                className={fieldClassName}
               />
             )}
           </SettingsField>
@@ -97,15 +111,19 @@ export function ProfileTab({
                 label={t("personalSettings.displayName")}
                 className="md:col-span-2"
               >
-                {() => (
+                {({ describedBy }) => (
                   <Input
                     id="account-displayname"
                     value={profileData.displayName}
                     onChange={(e) =>
-                      setProfileData({ ...profileData, displayName: e.target.value })
+                      setProfileData({
+                        ...profileData,
+                        displayName: e.target.value,
+                      })
                     }
                     maxLength={255}
                     placeholder={t("personalSettings.displayNamePlaceholder")}
+                    aria-describedby={describedBy}
                     className={fieldClassName}
                   />
                 )}
@@ -117,7 +135,7 @@ export function ProfileTab({
                 hint={`${profileData.bioAr.length}/1000`}
                 hintClassName="tabular-nums"
               >
-                {() => (
+                {({ describedBy }) => (
                   <Textarea
                     id="account-bio"
                     value={profileData.bioAr}
@@ -127,15 +145,27 @@ export function ProfileTab({
                     maxLength={1000}
                     rows={4}
                     placeholder={t("personalSettings.bioPlaceholder")}
-                    className="rounded-xl bg-sunken border-line/60 font-medium"
+                    aria-describedby={describedBy}
+                    className="rounded-xl border-line/60 bg-sunken font-medium"
                   />
                 )}
               </SettingsField>
             </>
           )}
         </div>
-        <div className="flex justify-end pt-4 border-t border-line/40">
-          <Button type="submit" loading={loading} className="h-11 rounded-xl px-8 text-xs font-black">
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/40 pt-4">
+          <p className="text-body-xs text-content-tertiary" role="status">
+            {dirty
+              ? t("personalSettings.unsavedHint")
+              : t("personalSettings.savedHint")}
+          </p>
+          <Button
+            type="submit"
+            loading={loading}
+            disabled={!dirty || Boolean(emailError)}
+            className="h-11 rounded-xl px-8 text-xs font-semibold"
+          >
             {t("personalSettings.saveProfile")}
           </Button>
         </div>

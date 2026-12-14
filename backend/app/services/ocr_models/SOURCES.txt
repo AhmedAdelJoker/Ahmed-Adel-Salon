@@ -1,0 +1,20 @@
+OCR model provenance (Phase 4)
+==============================
+
+arabic_PP-OCRv4_rec_mobile.onnx
+  Source : RapidAI RapidOCR model zoo (ModelScope)
+           https://www.modelscope.cn/models/RapidAI/RapidOCR
+           file: onnx/PP-OCRv4/rec/arabic_PP-OCRv4_rec_mobile.onnx
+  SHA256 : 4a9011bef71687bb84288dc86ad2471bd5d37b717ddf672dd156f9e7a5601bac
+  License: Apache-2.0 (PaddleOCR upstream weights, RapidOCR conversion;
+           see MODEL_LICENSES.md in the RapidOCR repository)
+
+arabic_dict.txt
+  Source : same zoo, paddle/PP-OCRv4/rec/arabic_PP-OCRv4_rec_mobile/arabic_dict.txt
+  Note   : reference only — the ONNX model embeds its character list, which
+           is what services/receipt_text.py actually consumes.
+
+Why bundled: the salon deployment is offline; the default wheel model
+(ch_PP-OCRv4_rec) reads Chinese/English only and returned digits-only for
+Arabic receipts. Detection/classification keep the wheel defaults.
+Override with the OCR_REC_MODEL_PATH environment variable.

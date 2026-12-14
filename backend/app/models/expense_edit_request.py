@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, JSON, String, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -11,6 +11,10 @@ from app.db.base_class import Base
 
 class ExpenseEditRequest(Base):
     __tablename__ = "expense_edit_requests"
+    __table_args__ = (
+        # The approvals inbox reads one status at a time, oldest first.
+        Index("ix_expense_edit_requests_status_created", "status", "created_at"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     expense_id = Column(

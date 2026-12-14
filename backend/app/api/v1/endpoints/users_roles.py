@@ -241,6 +241,7 @@ def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)
     if payload.permissions is not None:
         user.permissions = payload.permissions
 
+
     if payload.password:
         user.hashed_password = get_password_hash(payload.password)
         user.token_version = int(user.token_version or 0) + 1

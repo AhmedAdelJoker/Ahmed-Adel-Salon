@@ -95,6 +95,40 @@ def test_nothing_expiring_no_notifications(db_session):
     assert result == {"contracts": 0, "documents": 0, "notified": 0}
 
 
+def test_suspended_contracts_count_but_resigned_documents_do_not(db_session):
+    make_user(db_session, username="exp_owner4", role="owner")
+    today = salon_now().date()
+
+    suspended = _employee(
+        db_session,
+        name="عقد موقوف",
+        phone="01088888886",
+        contract_end=today + timedelta(days=7),
+        status="suspended",
+    )
+    resigned = _employee(
+        db_session,
+        name="مؤرشف له مستند",
+        phone="01088888887",
+        status="resigned",
+    )
+    db_session.add(
+        EmployeeDocument(
+            employee_id=resigned.id,
+            title="بطاقة مؤرشف",
+            file_url="/api/v1/employees/documents/2/download",
+            expiry_date=utc_now_naive() + timedelta(days=5),
+        )
+    )
+    db_session.commit()
+
+    result = send_expiry_reminders(db_session)
+
+    assert result["contracts"] == 1
+    assert result["documents"] == 0
+    assert suspended.full_name == "عقد موقوف"
+
+
 def test_consumption_endpoint_counts_recent_removals(client, db_session):
     from tests.helpers import auth_headers, make_user
     from app.models.inventory_log import InventoryLog

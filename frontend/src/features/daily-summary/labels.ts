@@ -87,6 +87,7 @@ export interface DailySummaryLabels {
   settlementTitle: string;
   settlementSubtitle: string;
   settlementExpected: string;
+  settlementExpectedCounted: string;
   settlementActual: string;
   settlementVariance: string;
   settlementNetFlow: string;
@@ -162,6 +163,8 @@ export interface DailySummaryLabels {
   settlementApprovedBy: string;
   settlementGeneratedAt: string;
   settlementLoadErrorTitle: string;
+  settlementStalePreviousDayData: string;
+  settlementStaleUpdateFailed: string;
   settlementNoMatch: string;
   settlementNoMatchHint: string;
   settlementNoShiftsHint: string;
@@ -220,6 +223,30 @@ export interface DailySummaryLabels {
   settlementDenominationsClear: string;
   settlementDenominationsMismatch: string;
   settlementDenominationCount: string;
+  settlementVarianceReason: string;
+  settlementReasonCountingError: string;
+  settlementReasonUnrecordedExpense: string;
+  settlementReasonUnrecordedIncome: string;
+  settlementReasonCashMissing: string;
+  settlementReasonCashSurplus: string;
+  settlementReasonOther: string;
+  settlementReasonRequired: string;
+  settlementReasonOtherNoteRequired: string;
+  settlementReopenButton: string;
+  settlementReopenTitle: string;
+  settlementReopenReason: string;
+  settlementReopenReasonRequired: string;
+  settlementReopenHint: string;
+  settlementReopened: string;
+  settlementReopenSaveError: string;
+  settlementReopening: string;
+  settlementReopenedBy: string;
+  settlementReopenedAt: string;
+  settlementTabOverview: string;
+  settlementTabLedgers: string;
+  settlementExpenses: string;
+  settlementNoInvoices: string;
+  settlementNoExpenses: string;
 }
 
 export type DailySummaryTranslate = (
@@ -319,6 +346,7 @@ export function getDailySummaryLabels(
     settlementTitle: s("settlementTitle"),
     settlementSubtitle: s("settlementSubtitle"),
     settlementExpected: s("settlementExpected"),
+    settlementExpectedCounted: s("settlementExpectedCounted"),
     settlementActual: s("settlementActual"),
     settlementVariance: s("settlementVariance"),
     settlementNetFlow: s("settlementNetFlow"),
@@ -398,6 +426,8 @@ export function getDailySummaryLabels(
     settlementApprovedBy: s("settlementApprovedBy"),
     settlementGeneratedAt: s("settlementGeneratedAt"),
     settlementLoadErrorTitle: s("settlementLoadErrorTitle"),
+    settlementStalePreviousDayData: s("settlementStalePreviousDayData"),
+    settlementStaleUpdateFailed: s("settlementStaleUpdateFailed"),
     settlementNoMatch: s("settlementNoMatch"),
     settlementNoMatchHint: s("settlementNoMatchHint"),
     settlementNoShiftsHint: s("settlementNoShiftsHint"),
@@ -463,5 +493,29 @@ export function getDailySummaryLabels(
     settlementDenominationsClear: s("settlementDenominationsClear"),
     settlementDenominationsMismatch: s("settlementDenominationsMismatch"),
     settlementDenominationCount: s("settlementDenominationCount"),
+    settlementVarianceReason: s("settlementVarianceReason"),
+    settlementReasonCountingError: s("settlementReasonCountingError"),
+    settlementReasonUnrecordedExpense: s("settlementReasonUnrecordedExpense"),
+    settlementReasonUnrecordedIncome: s("settlementReasonUnrecordedIncome"),
+    settlementReasonCashMissing: s("settlementReasonCashMissing"),
+    settlementReasonCashSurplus: s("settlementReasonCashSurplus"),
+    settlementReasonOther: s("settlementReasonOther"),
+    settlementReasonRequired: s("settlementReasonRequired"),
+    settlementReasonOtherNoteRequired: s("settlementReasonOtherNoteRequired"),
+    settlementReopenButton: s("settlementReopenButton"),
+    settlementReopenTitle: s("settlementReopenTitle"),
+    settlementReopenReason: s("settlementReopenReason"),
+    settlementReopenReasonRequired: s("settlementReopenReasonRequired"),
+    settlementReopenHint: s("settlementReopenHint"),
+    settlementReopened: s("settlementReopened"),
+    settlementReopenSaveError: s("settlementReopenSaveError"),
+    settlementReopening: s("settlementReopening"),
+    settlementReopenedBy: s("settlementReopenedBy"),
+    settlementReopenedAt: s("settlementReopenedAt"),
+    settlementTabOverview: s("settlementTabOverview"),
+    settlementTabLedgers: s("settlementTabLedgers"),
+    settlementExpenses: s("settlementExpenses"),
+    settlementNoInvoices: s("settlementNoInvoices"),
+    settlementNoExpenses: s("settlementNoExpenses"),
   };
 }

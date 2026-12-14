@@ -25,6 +25,7 @@ from app.crud.core_business import create_cash_transaction
 from app.models.expense import Expense
 from app.models.expense_recurring_template import ExpenseRecurringTemplate
 from app.models.user import User
+from app.services.expense_categories import resolve_category_id
 from app.services.expense_governance import requires_second_approver
 from app.services.financial_policy import get_financial_policy
 
@@ -136,6 +137,7 @@ def _create_expense_for_due(
         title=template.title,
         amount=amount,
         category=template.category,
+        category_id=resolve_category_id(db, template.category),
         description=template.description or "",
         recipient_name=template.recipient_name,
         payment_method=template.payment_method or "cash",

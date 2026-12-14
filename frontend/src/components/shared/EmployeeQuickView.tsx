@@ -1,10 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   Activity,
   AlertTriangle,
@@ -225,20 +220,21 @@ export const EmployeeQuickView = ({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        showCloseButton={false}
-        className="relative max-h-[92vh] overflow-hidden border border-line-strong/70 bg-raised p-0 shadow-premium sm:max-w-[680px] sm:rounded-2xl"
-        data-testid="employee-quick-view"
-      >
-        <DialogTitle className="sr-only">
-          {t("hr.fileTitle")}: {name}
-        </DialogTitle>
-        <DialogDescription className="sr-only">
-          {t("hr.fileSubtitle")}
-        </DialogDescription>
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in data-[state=closed]:fade-out" />
+        <DialogPrimitive.Content
+          data-testid="employee-quick-view"
+          className="fixed inset-y-0 end-0 z-50 flex h-full w-full max-w-[440px] flex-col overflow-hidden border-s border-line bg-raised shadow-premium duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in data-[state=closed]:fade-out data-[state=open]:slide-in-from-end data-[state=closed]:slide-out-to-end"
+        >
+          <DialogPrimitive.Title className="sr-only">
+            {t("hr.fileTitle")}: {name}
+          </DialogPrimitive.Title>
+          <DialogPrimitive.Description className="sr-only">
+            {t("hr.fileSubtitle")}
+          </DialogPrimitive.Description>
 
-        <div className="flex max-h-[92vh] flex-col">
+          <div className="flex min-h-0 flex-1 flex-col">
           <div
             className="relative border-b border-line px-4 pb-6 pt-4 sm:px-5"
             style={{
@@ -573,8 +569,9 @@ export const EmployeeQuickView = ({
             )}
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 };
 

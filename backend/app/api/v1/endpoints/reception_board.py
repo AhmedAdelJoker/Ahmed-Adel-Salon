@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.api.deps import require_any_staff
-from app.api.v1.endpoints.appointments import _appointment_to_read
+from app.services.appointments.serialization import appointment_to_read
 from app.core.booking_enums import AppointmentStatus
 from app.core.clock import salon_day_bounds_utc, salon_now
 from app.db.session import get_db
@@ -158,7 +158,7 @@ def reception_board(
         if status in _RELEASED:
             cancelled += 1
             continue
-        read = _appointment_to_read(db, row)
+        read = appointment_to_read(db, row)
         placed = False
         for key, statuses in _COLUMNS.items():
             if status in statuses:

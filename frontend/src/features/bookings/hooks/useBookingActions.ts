@@ -167,10 +167,25 @@ export function useBookingActions(deps: {
   );
 
   const handleRescheduleBooking = useCallback(
-    async (booking: BookingRecord, newDate: string, newTime: string) => {
+    async (
+      booking: BookingRecord,
+      newDate: string,
+      newTime: string,
+      newBarberId?: string | number,
+    ) => {
+      // The dialog lets the cashier pick another expert; dropping that choice
+      // silently moved the appointment in time only and kept the old barber.
+      const barberChanged =
+        newBarberId != null &&
+        newBarberId !== "" &&
+        Number(newBarberId) !== Number(booking.barber_id);
+      const barberPatch = barberChanged
+        ? { barber_id: Number(newBarberId) }
+        : {};
       const rollback = applyOptimisticPatch(booking.id, {
         appointment_date: newDate,
         appointment_time: newTime,
+        ...barberPatch,
         version: (booking.version || 1) + 1,
       });
       try {
@@ -178,6 +193,7 @@ export function useBookingActions(deps: {
         await api.patch(`/appointments/${booking.id}`, {
           appointment_date: newDate,
           appointment_time: newTime,
+          ...barberPatch,
           version: booking.version,
         });
         toast.success(t("toasts.rescheduled"));
@@ -192,6 +208,7 @@ export function useBookingActions(deps: {
           !queuePatch(`/appointments/${booking.id}`, {
             appointment_date: newDate,
             appointment_time: newTime,
+            ...barberPatch,
             version: booking.version,
           })
         ) {
@@ -345,9 +362,14 @@ export function useBookingActions(deps: {
     [invalidateAppointments, applyOptimisticPatch, queuePatch, isVersionConflict],
   );
 
-  const confirmCancellation = useCallback(async () => {
+  const confirmCancellation = useCallback(async (reasonOverride?: string) => {
     if (!bookingToCancel) return;
     const targetId = bookingToCancel.id;
+    // The dialog owns the choice + custom text; the store only holds the
+    // last chosen reason, so the final value is passed in when available.
+    const reason =
+      (reasonOverride || cancellationReason || "").trim() ||
+      t("toasts.noReasonGiven");
     const previousStatus = String(bookingToCancel.status || "pending").toLowerCase();
     const rollback = applyOptimisticPatch(targetId, {
       status: "cancelled",
@@ -357,7 +379,7 @@ export function useBookingActions(deps: {
       setSaving(true);
       await api.patch(`/appointments/${bookingToCancel.id}/status`, {
         status: "cancelled",
-        cancellation_reason: cancellationReason || t("toasts.noReasonGiven"),
+        cancellation_reason: reason,
         version: bookingToCancel.version,
       });
       setIsCancelDialogOpen(false);
@@ -386,7 +408,7 @@ export function useBookingActions(deps: {
         isRecoverableNetworkError(err) &&
         queuePatch(`/appointments/${targetId}/status`, {
           status: "cancelled",
-          cancellation_reason: cancellationReason || t("toasts.noReasonGiven"),
+          cancellation_reason: reason,
           version: bookingToCancel.version,
         })
       ) {

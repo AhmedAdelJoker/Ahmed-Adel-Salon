@@ -363,7 +363,7 @@ def test_expense_receipt_download_requires_auth_and_serves_the_file_inline(
     upload_root = tmp_path / "expenses"
     upload_root.mkdir()
     monkeypatch.setattr(
-        "app.api.v1.endpoints.expenses.get_upload_path",
+        "app.api.v1.endpoints.expenses.ledger.get_upload_path",
         lambda folder: upload_root,
     )
     pdf = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n"

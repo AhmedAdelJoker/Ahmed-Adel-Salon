@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -12,11 +12,9 @@ import {
   Clock3,
   Download,
   Eye,
-  FileText,
   Printer,
   RefreshCw,
   Search,
-  SlidersHorizontal,
   WalletCards,
   X,
 } from "lucide-react";
@@ -25,6 +23,8 @@ import { Button } from "@/components/ui/button";
 
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageShell } from "@/components/shared/PageShell";
+import { PageHeader } from "@/components/shared/PremiumUI";
+import { SavedViewsMenu } from "@/features/operational-reports";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -35,12 +35,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { getTypeLabel, getPaymentLabel } from "@/features/cashbox/utils/cashboxHelpers";
 import { DateCommandBar } from "@/features/daily-summary/DateCommandBar";
 import { KpiTile } from "@/features/daily-summary/KpiTile";
 import { getDailySummaryLabels } from "@/features/daily-summary/labels";
 import {
-  buildCashSettlementCsv,
+  aggregateSettlementStatus,
   buildSettlementSearchIndex,
   countSettlementApprovals,
   countSettlementStatuses,
@@ -61,14 +62,11 @@ import type {
   CashSettlementRead,
   CashSettlementShiftRead,
 } from "@/features/daily-summary/types";
-import {
-  downloadCsv,
-  todayKey,
-} from "@/features/daily-summary/utils";
-import { approveCashSettlement, settleShift, useCashSettlement } from "@/hooks/useApi";
-import { cn, formatCurrency, getApiErrorMessage } from "@/lib/core/utils";
+import { todayKey } from "@/features/daily-summary/utils";
+import { approveCashSettlement, fetchCashSettlementExport, reopenCashSettlement, settleShift, useCashSettlement } from "@/hooks/useApi";
+import { cn, formatMoneyExact, getApiErrorMessage } from "@/lib/core/utils";
 import { getIntlLocale } from "@/lib/format/locale";
-import { salonTime } from "@/lib/format/salonTime";
+import { salonTime, shiftDayKey } from "@/lib/format/salonTime";
 
 import {
   ApprovalBadge,
@@ -77,6 +75,7 @@ import {
   SettlementAction,
   SettlementDialog,
   ApprovalDialog,
+  ReopenDialog,
   SettlementSkeleton,
   ShiftDetails,
   ShiftIdentity,
@@ -95,13 +94,25 @@ export function CashboxSettlement() {
     const requested = searchParams.get("date");
     return requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ? requested : todayKey();
   });
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   const deferredQuery = useDeferredValue(query);
-  const [status, setStatus] = useState<SettlementStatusFilter>("all");
-  const [sort, setSort] = useState<SettlementSort>("latest");
-  const [selectedShiftId, setSelectedShiftId] = useState<number | null>(null);
+  const [status, setStatus] = useState<SettlementStatusFilter>(() => {
+    const requested = searchParams.get("status");
+    return requested === "unsettled" || requested === "shortage" || requested === "overage" || requested === "settled"
+      ? requested
+      : "all";
+  });
+  const [sort, setSort] = useState<SettlementSort>(() => {
+    const requested = searchParams.get("sort");
+    return requested === "shortage" || requested === "overage" ? requested : "latest";
+  });
+  const [selectedShiftId, setSelectedShiftId] = useState<number | null>(() => {
+    const requested = Number(searchParams.get("shift"));
+    return Number.isInteger(requested) && requested > 0 ? requested : null;
+  });
   const [settleShiftId, setSettleShiftId] = useState<number | null>(null);
   const [approvalShiftId, setApprovalShiftId] = useState<number | null>(null);
+  const [reopenShiftId, setReopenShiftId] = useState<number | null>(null);
   const [view, setView] = useState<"day" | "archive">(() =>
     searchParams.get("view") === "archive" ? "archive" : "day",
   );
@@ -136,16 +147,10 @@ export function CashboxSettlement() {
   const mobileShift = visibleShifts.find((shift) => shift.id === selectedShiftId) || null;
   const settlementShift = shifts.find((shift) => shift.id === settleShiftId) || null;
   const approvalShift = shifts.find((shift) => shift.id === approvalShiftId) || null;
+  const reopenShift = shifts.find((shift) => shift.id === reopenShiftId) || null;
   const summary = report?.summary;
   const totalVariance = Number(summary?.total_variance || 0);
-  const aggregateStatus: SettlementStatus =
-    shifts.length === 0
-      ? "unsettled"
-      : totalVariance > 0.01 + 1e-9
-        ? "shortage"
-        : totalVariance < -0.01 - 1e-9
-          ? "overage"
-          : "settled";
+  const aggregateStatus: SettlementStatus = aggregateSettlementStatus(shifts, totalVariance);
   const hasFilters = Boolean(query.trim()) || status !== "all";
 
   const typeLabel = (type: string) =>
@@ -157,8 +162,76 @@ export function CashboxSettlement() {
     next.set("date", date);
     next.set("view", view);
     next.set("archiveMonth", archiveMonth);
+    if (query) next.set("q", query);
+    else next.delete("q");
+    if (status !== "all") next.set("status", status);
+    else next.delete("status");
+    if (sort !== "latest") next.set("sort", sort);
+    else next.delete("sort");
+    if (selectedShiftId != null) next.set("shift", String(selectedShiftId));
+    else next.delete("shift");
     setSearchParams(next, { replace: true });
-  }, [date, view, archiveMonth, setSearchParams]);
+  }, [date, view, archiveMonth, query, status, sort, selectedShiftId, setSearchParams]);
+
+  // Back/forward navigation: re-apply URL state whenever it diverges from
+  // component state (the writer above converges it back to equality).
+  useEffect(() => {
+    const pDate = searchParams.get("date");
+    if (pDate && /^\d{4}-\d{2}-\d{2}$/.test(pDate) && pDate !== date) setDate(pDate);
+    const pView = searchParams.get("view") === "archive" ? "archive" : "day";
+    if (pView !== view) setView(pView);
+    const pMonth = searchParams.get("archiveMonth");
+    if (pMonth && /^\d{4}-\d{2}$/.test(pMonth) && pMonth !== archiveMonth) setArchiveMonth(pMonth);
+    const pQuery = searchParams.get("q") ?? "";
+    if (pQuery !== query) setQuery(pQuery);
+    const pStatusRaw = searchParams.get("status");
+    const pStatus: SettlementStatusFilter =
+      pStatusRaw === "unsettled" || pStatusRaw === "shortage" || pStatusRaw === "overage" || pStatusRaw === "settled"
+        ? pStatusRaw
+        : "all";
+    if (pStatus !== status) setStatus(pStatus);
+    const pSortRaw = searchParams.get("sort");
+    const pSort: SettlementSort =
+      pSortRaw === "shortage" || pSortRaw === "overage" ? pSortRaw : "latest";
+    if (pSort !== sort) setSort(pSort);
+    const pShiftRaw = Number(searchParams.get("shift"));
+    const pShift = Number.isInteger(pShiftRaw) && pShiftRaw > 0 ? pShiftRaw : null;
+    if (pShift !== selectedShiftId) setSelectedShiftId(pShift);
+    // State setters above are the point; deps stay searchParams-only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  // Day-view keyboard shortcuts (advertised by settlementKeyboardHint):
+  // arrows move days (mirrored in RTL), T jumps to today. Typing fields win.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (view !== "day" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const prevKey = isAr ? "ArrowRight" : "ArrowLeft";
+      const nextKey = isAr ? "ArrowLeft" : "ArrowRight";
+      if (event.key === prevKey) {
+        event.preventDefault();
+        changeDate(shiftDayKey(date, -1));
+      } else if (event.key === nextKey) {
+        event.preventDefault();
+        changeDate(shiftDayKey(date, 1));
+      } else if (event.key.toLowerCase() === "t") {
+        changeDate(todayKey());
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, date, isAr]);
 
   const changeDate = (next: string) => {
     if (!next || next === date) return;
@@ -168,7 +241,25 @@ export function CashboxSettlement() {
     setSelectedShiftId(null);
     setSettleShiftId(null);
     setApprovalShiftId(null);
+    setReopenShiftId(null);
   };
+
+  const applySettlementView = useCallback((payload: Record<string, unknown>) => {
+    setView(payload.view === "archive" ? "archive" : "day");
+    const nextStatus = payload.status;
+    setStatus(
+      nextStatus === "unsettled" || nextStatus === "shortage" || nextStatus === "overage" || nextStatus === "settled"
+        ? nextStatus
+        : "all",
+    );
+    const nextSort = payload.sort;
+    setSort(nextSort === "shortage" || nextSort === "overage" ? nextSort : "latest");
+    setQuery(typeof payload.q === "string" ? payload.q : "");
+    const nextShift = Number(payload.shift);
+    setSelectedShiftId(Number.isInteger(nextShift) && nextShift > 0 ? nextShift : null);
+    const nextMonth = payload.archiveMonth;
+    if (typeof nextMonth === "string" && /^\d{4}-\d{2}$/.test(nextMonth)) setArchiveMonth(nextMonth);
+  }, []);
 
   const openArchiveDay = (next: string) => {
     setView("day");
@@ -207,11 +298,24 @@ export function CashboxSettlement() {
     setApprovalShiftId(shift.id);
   };
 
+  const openReopen = (shift: CashSettlementShiftRead) => {
+    if (!actionsEnabled) {
+      toast.error(labels.archiveLoading);
+      return;
+    }
+    if (!report?.can_reopen) {
+      toast.error(labels.settlementPermissionDenied);
+      return;
+    }
+    setReopenShiftId(shift.id);
+  };
+
   const settlementMutation = useMutation({
-    mutationFn: ({ id, countedCash, note, denominationsJson }: { id: number; countedCash: number; note: string; denominationsJson?: string }) =>
+    mutationFn: ({ id, countedCash, note, denominationsJson, varianceReason }: { id: number; countedCash: number; note: string; denominationsJson?: string; varianceReason?: string }) =>
       settleShift(id, {
         counted_cash: countedCash,
         settlement_note: note || undefined,
+        variance_reason: varianceReason,
         denominations_json: denominationsJson,
       }),
     onSuccess: () => {
@@ -237,7 +341,20 @@ export function CashboxSettlement() {
     },
   });
 
-  const exportReport = () => {
+  const reopenMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) =>
+      reopenCashSettlement(id, { reason }),
+    onSuccess: () => {
+      toast.success(labels.settlementReopened);
+      setReopenShiftId(null);
+      void queryClient.invalidateQueries({ queryKey: ["reports", "daily-summary"] });
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, labels.settlementReopenSaveError));
+    },
+  });
+
+  const exportReport = async () => {
     if (!actionsEnabled) {
       toast.error(labels.archiveLoading);
       return;
@@ -247,10 +364,13 @@ export function CashboxSettlement() {
       return;
     }
     try {
-      downloadCsv(
-        `cash_settlement_${date}.csv`,
-        buildCashSettlementCsv(report, labels, typeLabel),
-      );
+      const blob = await fetchCashSettlementExport(date);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `cash_settlement_${date}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(url);
       toast.success(labels.settlementExportSuccess);
     } catch {
       toast.error(labels.settlementExportError);
@@ -302,76 +422,64 @@ export function CashboxSettlement() {
 
   return (
     <PageShell>
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between print:hidden">
-        <div className="flex min-w-0 items-start gap-3">
-          <span
-            aria-hidden="true"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-accent/20 bg-accent/10 text-content-accent shadow-soft"
-          >
-            <WalletCards size={23} strokeWidth={1.8} />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-content-accent">
-              {labels.settlementEyebrow}
-            </p>
-            <h1 className="mt-1 font-display text-2xl font-black tracking-tight text-content sm:text-3xl">
-              {labels.settlementTitle}
-            </h1>
-            <p className="mt-1 max-w-2xl text-xs font-bold leading-relaxed text-content-secondary sm:text-sm">
-              {labels.settlementSubtitle}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-line bg-sunken/50 p-1" role="group" aria-label={labels.settlementTitle}>
-            <button
-              type="button"
-              aria-pressed={view === "day"}
-              onClick={() => setView("day")}
-              className={[
-                "inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                view === "day" ? "bg-raised text-content-accent shadow-soft" : "text-content-secondary hover:text-content",
-              ].join(" ")}
+      <PageHeader
+        title={labels.settlementTitle}
+        subtitle={labels.settlementSubtitle}
+        badge={labels.settlementEyebrow}
+        icon={WalletCards}
+        className="mb-5 print:hidden"
+        actions={
+          <>
+            <div className="inline-flex rounded-xl border border-line bg-sunken/50 p-1" role="group" aria-label={labels.settlementTitle}>
+              <button
+                type="button"
+                aria-pressed={view === "day"}
+                onClick={() => setView("day")}
+                className={[
+                  "inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  view === "day" ? "bg-raised text-content-accent shadow-soft" : "text-content-secondary hover:text-content",
+                ].join(" ")}
+              >
+                <WalletCards size={13} aria-hidden />
+                {labels.settlementDayView}
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === "archive"}
+                onClick={() => {
+                  setArchiveMonth(date.slice(0, 7));
+                  setView("archive");
+                }}
+                className={[
+                  "inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  view === "archive" ? "bg-raised text-content-accent shadow-soft" : "text-content-secondary hover:text-content",
+                ].join(" ")}
+              >
+                <Archive size={13} aria-hidden />
+                {labels.settlementArchiveView}
+              </button>
+            </div>
+            <Button variant="outline" size="sm" onClick={exportReport} disabled={view !== "day" || !actionsEnabled || !shifts.length}>
+              <Download size={15} aria-hidden="true" />
+              {labels.settlementExport}
+            </Button>
+            <Button variant="outline" size="sm" onClick={printReport} disabled={view !== "day" || !actionsEnabled || !shifts.length}>
+              <Printer size={15} aria-hidden="true" />
+              {labels.settlementPrint}
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => void refetch()}
+              loading={isFetching}
+              aria-label={labels.refresh}
+              title={labels.refresh}
             >
-              <WalletCards size={13} aria-hidden />
-              {labels.settlementDayView}
-            </button>
-            <button
-              type="button"
-              aria-pressed={view === "archive"}
-              onClick={() => {
-                setArchiveMonth(date.slice(0, 7));
-                setView("archive");
-              }}
-              className={[
-                "inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                view === "archive" ? "bg-raised text-content-accent shadow-soft" : "text-content-secondary hover:text-content",
-              ].join(" ")}
-            >
-              <Archive size={13} aria-hidden />
-              {labels.settlementArchiveView}
-            </button>
-          </div>
-          <Button variant="outline" size="sm" onClick={exportReport} disabled={view !== "day" || !actionsEnabled || !shifts.length}>
-            <Download size={15} aria-hidden="true" />
-            {labels.settlementExport}
-          </Button>
-          <Button variant="outline" size="sm" onClick={printReport} disabled={view !== "day" || !actionsEnabled || !shifts.length}>
-            <Printer size={15} aria-hidden="true" />
-            {labels.settlementPrint}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => void refetch()}
-            loading={isFetching}
-            aria-label={labels.refresh}
-            title={labels.refresh}
-          >
-            <RefreshCw size={17} aria-hidden="true" />
-          </Button>
-        </div>
-      </header>
+              <RefreshCw size={17} aria-hidden="true" />
+            </Button>
+          </>
+        }
+      />
 
       {view === "day" ? (
         <div className="sticky top-0 z-sticky -mx-4 border-b border-line bg-canvas/95 px-4 py-3 backdrop-blur-md print:hidden sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
@@ -385,17 +493,29 @@ export function CashboxSettlement() {
               isToday={date === todayKey()}
               todayKeyValue={todayKey()}
             />
-            <p className="flex items-center gap-2 text-[11px] font-bold text-content-secondary xl:justify-end">
-              <FileText size={14} aria-hidden="true" />
-              {labels.settlementProgress(progress.counted, progress.total)}
-            </p>
           </div>
         </div>
       ) : null}
 
-      {isFetching && report?.date !== date ? (
-        <p role="status" className="text-xs font-bold text-content-secondary">
-          {labels.archiveLoading}
+      {view === "day" && isError && report ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-line bg-warning-bg px-4 py-3 print:hidden"
+        >
+          <p className="text-xs font-bold leading-relaxed text-warning-content">
+            {labels.settlementStaleUpdateFailed}
+          </p>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            <RefreshCw size={14} aria-hidden="true" />
+            {labels.retry}
+          </Button>
+        </div>
+      ) : view === "day" && isFetching && report?.date !== date ? (
+        <p
+          role="status"
+          className="rounded-xl border border-line bg-sunken px-4 py-3 text-xs font-bold leading-relaxed text-content-secondary print:hidden"
+        >
+          {labels.settlementStalePreviousDayData}
         </p>
       ) : null}
 
@@ -410,32 +530,31 @@ export function CashboxSettlement() {
         />
       ) : (
       <div aria-busy={isFetching} className="space-y-5 print:space-y-0">
-        <section>
-          <div className="relative overflow-hidden rounded-2xl border border-accent/15 bg-gradient-to-br from-accent/10 via-raised to-raised p-5 shadow-soft">
-            <div aria-hidden="true" className="absolute -end-10 -top-14 h-40 w-40 rounded-full bg-accent/5" />
-            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-[11px] font-black uppercase tracking-widest text-content-accent">
-                  {labels.settlementDaySummary}
-                </p>
-                <p className="mt-1 font-display text-xl font-black text-content">
-                  {labels.settlementProgress(progress.counted, progress.total)}
-                </p>
-                <p className="mt-1 text-xs font-bold text-content-secondary">
-                  {counts.unsettled > 0
-                    ? labels.settlementPending(counts.unsettled)
-                    : progress.total > 0
-                      ? labels.settlementRecordedHint
-                      : labels.settlementNoShiftsHint}
-                </p>
-                <p className="mt-2 flex items-center gap-1.5 text-[11px] font-black text-content-accent">
-                  <BadgeCheck size={14} aria-hidden="true" />
-                  {labels.settlementApprovalSummary(approvalCounts.approved, progress.counted)}
-                  {approvalCounts.pending > 0 ? ` · ${labels.settlementPendingApproval}: ${approvalCounts.pending}` : ""}
-                </p>
-              </div>
-              <div className="w-full sm:max-w-56">
-                <div className="mb-1.5 flex items-center justify-between text-[11px] font-black">
+        <section aria-label={labels.settlementDaySummary} className="rounded-2xl border border-line bg-raised p-4 shadow-soft print:hidden">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-content-accent">
+                {labels.settlementDaySummary}
+              </p>
+              <p className="mt-1 font-display text-lg font-bold text-content">
+                {labels.settlementProgress(progress.counted, progress.total)}
+              </p>
+              <p className="mt-0.5 text-xs font-bold text-content-secondary">
+                {counts.unsettled > 0
+                  ? labels.settlementPending(counts.unsettled)
+                  : progress.total > 0
+                    ? labels.settlementRecordedHint
+                    : labels.settlementNoShiftsHint}
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+              <p className="flex items-center gap-1.5 text-xs font-bold text-content-accent">
+                <BadgeCheck size={14} aria-hidden="true" />
+                {labels.settlementApprovalSummary(approvalCounts.approved, progress.counted)}
+                {approvalCounts.pending > 0 ? ` · ${labels.settlementPendingApproval}: ${approvalCounts.pending}` : ""}
+              </p>
+              <div className="w-full sm:w-48">
+                <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold">
                   <span className="text-content-secondary">{labels.settlementCountedProgress}</span>
                   <span className="tabular-nums text-content-accent">{progress.percent}%</span>
                 </div>
@@ -454,61 +573,60 @@ export function CashboxSettlement() {
                 </div>
               </div>
             </div>
-            <div className="relative mt-4 flex flex-wrap gap-2 print:hidden">
-              {(["all", "unsettled", "shortage", "overage", "settled"] as const).map((key) => {
-                const count = key === "all" ? shifts.length : counts[key];
-                const text = key === "all" ? labels.settlementAllStatuses : settlementStatusLabel(key, labels);
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={status === key}
-                    onClick={() => setStatus(key)}
-                    className={cn(
-                      "inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-[11px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                      status === key
-                        ? "border-accent/30 bg-accent/15 text-content-accent"
-                        : "border-line bg-raised text-content-secondary hover:border-line-strong hover:text-content",
-                    )}
-                  >
-                    {text}
-                    <span className="rounded-md bg-sunken px-1.5 py-0.5 tabular-nums">{count}</span>
-                  </button>
-                );
-              })}
-            </div>
           </div>
-
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+            {(["all", "unsettled", "shortage", "overage", "settled"] as const).map((key) => {
+              const count = key === "all" ? shifts.length : counts[key];
+              const text = key === "all" ? labels.settlementAllStatuses : settlementStatusLabel(key, labels);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={status === key}
+                  onClick={() => setStatus(key)}
+                  className={cn(
+                    "inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                    status === key
+                      ? "border-accent/30 bg-accent/15 text-content-accent"
+                      : "border-line bg-raised text-content-secondary hover:border-line-strong hover:text-content",
+                  )}
+                >
+                  {text}
+                  <span className="rounded-md bg-sunken px-1.5 py-0.5 tabular-nums">{count}</span>
+                </button>
+              );
+            })}
+          </div>
         </section>
 
-        <section aria-label={labels.settlementDaySummary} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <KpiTile
             label={labels.settlementExpected}
-            value={formatCurrency(summary?.total_expected)}
+            value={formatMoneyExact(summary?.total_expected)}
             icon={Banknote}
             tint="info"
-            context={labels.settlementProgress(shifts.length, shifts.length)}
+            context={labels.settlementArchiveShifts(shifts.length)}
           />
           <KpiTile
             label={labels.settlementActual}
-            value={formatCurrency(summary?.total_actual)}
+            value={formatMoneyExact(summary?.total_actual)}
             icon={WalletCards}
             tint="neutral"
             context={labels.settlementProgress(progress.counted, progress.total)}
           />
           <KpiTile
             label={labels.settlementVariance}
-            value={formatSettlementVariance(summary?.total_variance)}
+            value={progress.counted === 0 ? "—" : formatSettlementVariance(summary?.total_variance)}
             icon={ArrowRightLeft}
-            tint={aggregateStatus === "shortage" ? "danger" : aggregateStatus === "overage" ? "warning" : "success"}
+            tint={progress.counted === 0 ? "neutral" : aggregateStatus === "shortage" ? "danger" : aggregateStatus === "overage" ? "warning" : "success"}
             context={settlementStatusLabel(aggregateStatus, labels)}
           />
           <KpiTile
             label={labels.settlementNetFlow}
-            value={formatCurrency(summary?.net_flow)}
+            value={formatMoneyExact(summary?.net_flow)}
             icon={ArrowRightLeft}
             tint="neutral"
-            context={`${labels.settlementCashIn} ${formatCurrency(summary?.total_in)} − ${labels.settlementCashOut} ${formatCurrency(summary?.total_out)}`}
+            context={`${labels.settlementCashIn} ${formatMoneyExact(summary?.total_in)} − ${labels.settlementCashOut} ${formatMoneyExact(summary?.total_out)}`}
           />
         </section>
 
@@ -540,28 +658,13 @@ export function CashboxSettlement() {
                     type="button"
                     onClick={() => setQuery("")}
                     aria-label={labels.settlementClearFilters}
-                    className="absolute end-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-content-secondary hover:bg-sunken hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="absolute end-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-content-secondary hover:bg-sunken hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <X size={14} aria-hidden="true" />
                   </button>
                 ) : null}
               </div>
-              <div className="relative">
-                <SlidersHorizontal size={14} aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-content-secondary" />
-                <Label htmlFor="settlement-status" className="sr-only">{labels.settlementFilterStatus}</Label>
-                <select
-                  id="settlement-status"
-                  value={status}
-                  onChange={(event) => setStatus(event.target.value as SettlementStatusFilter)}
-                  className="h-11 w-full appearance-none rounded-xl border border-line bg-raised ps-9 pe-8 text-xs font-bold text-content outline-none focus-visible:ring-2 focus-visible:ring-accent sm:w-44"
-                >
-                  <option value="all">{labels.settlementAllStatuses}</option>
-                  <option value="unsettled">{labels.settlementUnsettled}</option>
-                  <option value="shortage">{labels.settlementShortage}</option>
-                  <option value="overage">{labels.settlementOverage}</option>
-                  <option value="settled">{labels.settlementSettled}</option>
-                </select>
-              </div>
+
               <div>
                 <Label htmlFor="settlement-sort" className="sr-only">{labels.settlementSort}</Label>
                 <select
@@ -575,6 +678,11 @@ export function CashboxSettlement() {
                   <option value="overage">{labels.settlementSortVarianceAsc}</option>
                 </select>
               </div>
+              <SavedViewsMenu
+                kind="cashbox_settlement"
+                current={{ view, status, sort, q: query, shift: selectedShiftId, archiveMonth }}
+                onApply={applySettlementView}
+              />
             </div>
           </div>
 
@@ -582,8 +690,11 @@ export function CashboxSettlement() {
             aria-busy={query !== deferredQuery}
             className="flex min-h-8 items-center justify-between gap-3"
           >
-            <p role="status" className="text-[11px] font-bold tabular-nums text-content-secondary">
-              {labels.settlementResults(visibleShifts.length, shifts.length)}
+            <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold tabular-nums text-content-secondary">
+              <span>{labels.settlementResults(visibleShifts.length, shifts.length)}</span>
+              <span className="hidden font-medium text-content-tertiary lg:inline">
+                {labels.settlementKeyboardHint}
+              </span>
             </p>
             {hasFilters ? (
               <Button
@@ -778,38 +889,54 @@ export function CashboxSettlement() {
                     paymentLabel={paymentLabel}
                     canSettle={actionsEnabled && Boolean(report?.can_settle)}
                     canApprove={actionsEnabled && Boolean(report?.can_approve)}
+                    canReopen={actionsEnabled && Boolean(report?.can_reopen)}
                     actionPending={
                       (settlementMutation.isPending && settleShiftId === selectedShift.id) ||
                       (approvalMutation.isPending && approvalShiftId === selectedShift.id)
                     }
                     onSettle={openSettlement}
                     onApprove={openApproval}
+                    onReopen={openReopen}
                   />
                 </div>
               ) : null}
             </div>
           )}
 
-          {mobileShift ? (
-            <div className="xl:hidden">
-              <ShiftDetails
-                shift={mobileShift}
-                labels={labels}
-                typeLabel={typeLabel}
-                paymentLabel={paymentLabel}
-                canSettle={actionsEnabled && Boolean(report?.can_settle)}
-                canApprove={actionsEnabled && Boolean(report?.can_approve)}
-                actionPending={
-                  (settlementMutation.isPending && settleShiftId === mobileShift.id) ||
-                  (approvalMutation.isPending && approvalShiftId === mobileShift.id)
-                }
-                onSettle={openSettlement}
-                onApprove={openApproval}
-                onClose={() => setSelectedShiftId(null)}
-                mobile
-              />
-            </div>
-          ) : null}
+          <Sheet
+            open={mobileShift !== null}
+            onOpenChange={(open) => {
+              if (!open) setSelectedShiftId(null);
+            }}
+          >
+            <SheetContent
+              side="bottom"
+              showCloseButton={false}
+              className="h-[92dvh] gap-0 rounded-t-[1.5rem] p-0 xl:hidden"
+            >
+              <SheetTitle className="sr-only">{labels.settlementDetailsTitle}</SheetTitle>
+              {mobileShift ? (
+                <ShiftDetails
+                  shift={mobileShift}
+                  labels={labels}
+                  typeLabel={typeLabel}
+                  paymentLabel={paymentLabel}
+                  canSettle={actionsEnabled && Boolean(report?.can_settle)}
+                  canApprove={actionsEnabled && Boolean(report?.can_approve)}
+                  canReopen={actionsEnabled && Boolean(report?.can_reopen)}
+                  actionPending={
+                    (settlementMutation.isPending && settleShiftId === mobileShift.id) ||
+                    (approvalMutation.isPending && approvalShiftId === mobileShift.id)
+                  }
+                  onSettle={openSettlement}
+                  onApprove={openApproval}
+                  onReopen={openReopen}
+                  onClose={() => setSelectedShiftId(null)}
+                  mobile
+                />
+              ) : null}
+            </SheetContent>
+          </Sheet>
         </section>
       </div>
       )}
@@ -820,8 +947,8 @@ export function CashboxSettlement() {
           labels={labels}
           pending={settlementMutation.isPending}
           onClose={() => setSettleShiftId(null)}
-          onSubmit={async (countedCash, note, denominationsJson) => {
-            await settlementMutation.mutateAsync({ id: settlementShift.id, countedCash, note, denominationsJson });
+          onSubmit={async (countedCash, note, denominationsJson, varianceReason) => {
+            await settlementMutation.mutateAsync({ id: settlementShift.id, countedCash, note, denominationsJson, varianceReason });
           }}
         />
       ) : null}
@@ -834,6 +961,18 @@ export function CashboxSettlement() {
           onClose={() => setApprovalShiftId(null)}
           onSubmit={async (note) => {
             await approvalMutation.mutateAsync({ id: approvalShift.id, note });
+          }}
+        />
+      ) : null}
+
+      {reopenShift ? (
+        <ReopenDialog
+          shift={reopenShift}
+          labels={labels}
+          pending={reopenMutation.isPending}
+          onClose={() => setReopenShiftId(null)}
+          onSubmit={async (reason) => {
+            await reopenMutation.mutateAsync({ id: reopenShift.id, reason });
           }}
         />
       ) : null}

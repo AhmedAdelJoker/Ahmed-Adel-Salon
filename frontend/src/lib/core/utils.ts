@@ -80,6 +80,26 @@ export function formatCurrency(
   return `${sign}${formatted} ${label}`;
 }
 
+/**
+ * Cent-exact money for financial reconciliation surfaces (drawer settlement,
+ * audit trails, printed statements): always two fraction digits so displayed
+ * amounts add up exactly as stored. General UI keeps formatCurrency's
+ * rounded whole units.
+ */
+export function formatMoneyExact(
+  value: unknown,
+  currencyCode?: string,
+): string {
+  const num = safeNumber(value, 0);
+  const formatted = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Math.abs(num));
+  const sign = num < 0 ? "-" : "";
+  const label = currencyLabel(currencyCode ?? getCurrency());
+  return `${sign}${formatted} ${label}`;
+}
+
 export function formatNumber(value: unknown): string {
   return new Intl.NumberFormat("en-US").format(safeNumber(value, 0));
 }
@@ -216,7 +236,13 @@ export function formatTime12h(timeStr: string | null | undefined): string {
 
   if (Number.isNaN(hours)) return timeStr;
 
-  const ampm = hours >= 12 ? "م" : "ص";
+  // The document language is the single source of truth for direction and
+  // script; fall back to Arabic when there is no DOM (unit tests, SSR).
+  const lang =
+    typeof document !== "undefined" ? document.documentElement.lang : "ar";
+  const isEnglish = String(lang || "ar").toLowerCase().startsWith("en");
+
+  const ampm = hours >= 12 ? (isEnglish ? "PM" : "م") : (isEnglish ? "AM" : "ص");
   const h12 = hours % 12 || 12; // the hour '0' should be '12'
 
   return `${h12}:${minutes.padStart(2, "0")} ${ampm}`;
@@ -228,15 +254,17 @@ export function formatTime12h(timeStr: string | null | undefined): string {
 export function parseTime12h(time12h: string | null | undefined): string {
   if (!time12h) return "";
 
-  const match = time12h.match(/(\d+):(\d+)\s*(ص|م)/);
+  const match = time12h.match(/(\d+):(\d+)\s*(ص|م|AM|PM)/i);
   if (!match) return time12h;
 
   const [, h, m, ampm] = match;
   let hours = parseInt(h, 10);
   const minutes = m.padStart(2, "0");
+  const isPm = ampm === "م" || ampm.toUpperCase() === "PM";
+  const isAm = ampm === "ص" || ampm.toUpperCase() === "AM";
 
-  if (ampm === "م" && hours < 12) hours += 12;
-  if (ampm === "ص" && hours === 12) hours = 0;
+  if (isPm && hours < 12) hours += 12;
+  if (isAm && hours === 12) hours = 0;
 
   return `${String(hours).padStart(2, "0")}:${minutes}`;
 }

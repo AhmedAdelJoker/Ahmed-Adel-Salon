@@ -374,3 +374,71 @@ def test_operational_ledger_pagination_filters_and_voided_totals(client, db_sess
     assert main.status_code == 200, main.text
     assert main.json()["cash"]["rows"] == []
     assert main.json()["cash"]["total"] == 9
+
+
+def test_employee_performance_employee_filter(client, db_session):
+    """The cockpit staff-table drill lands here: one employee, exact row."""
+    headers = _headers(client, db_session)
+    emp_a, _emp_b = _seed_period(db_session)
+    base = "/api/v1/reports/employee-performance?from_date=2026-11-01&to_date=2026-11-30"
+
+    all_rows = client.get(base, headers=headers)
+    assert all_rows.status_code == 200, all_rows.text
+    assert all_rows.json()["total"] >= 2
+
+    filtered = client.get(f"{base}&employee_id={emp_a.id}", headers=headers)
+    assert filtered.status_code == 200, filtered.text
+    body = filtered.json()
+    assert body["total"] == 1
+    assert body["items"][0]["employee_id"] == emp_a.id
+
+
+def test_cash_section_buckets_by_salon_day_not_utc(client, db_session):
+    """A 22:30 UTC movement is already tomorrow at the salon (UTC+2 in Nov).
+
+    The cash section aggregates in SQL now; the salon-day bucketing (PG
+    `timezone()::date`, Python `_salon_day` on SQLite) must land on the
+    same day the old per-row loop produced.
+    """
+    headers = _headers(client, db_session)
+    _cash(db_session, "TX-BND-1200", "in", "invoice_payment", "300", datetime(2026, 11, 10, 12, 0))
+    _cash(db_session, "TX-BND-2230", "in", "invoice_payment", "700", datetime(2026, 11, 10, 22, 30))
+
+    single = client.get(
+        "/api/v1/reports/operational?from_date=2026-11-10&to_date=2026-11-10&compare=false",
+        headers=headers,
+    )
+    assert single.status_code == 200, single.text
+    assert single.json()["cash"]["income"] == 300.0
+
+    both = client.get(
+        "/api/v1/reports/operational?from_date=2026-11-10&to_date=2026-11-11&compare=false",
+        headers=headers,
+    )
+    assert both.status_code == 200, both.text
+    timeline = {d["date"]: d for d in both.json()["cash"]["timeline"]}
+    assert timeline["2026-11-10"]["income"] == 300.0
+    assert timeline["2026-11-11"]["income"] == 700.0
+    assert both.json()["cash"]["income"] == 1000.0
+
+
+def test_cash_timeline_day_expression_compiles_for_postgres():
+    """The PostgreSQL timeline branch is SQL-only; SQLite cannot run it.
+
+    Compiling the day expression under the postgresql dialect is the closest
+    proof available in the SQLite test environment that the branch still
+    emits the DST-aware ``timezone(zone, ts)::date`` grouping the Python
+    bucketing mirrors, instead of silently optimizing to something else.
+    """
+    from sqlalchemy import select
+    from sqlalchemy.dialects import postgresql
+
+    from app.services.operational_report import _salon_day_expr
+
+    compiled = str(
+        select(_salon_day_expr(CashTransaction.transaction_date).label("day")).compile(
+            dialect=postgresql.dialect()
+        )
+    )
+    assert "timezone(" in compiled
+    assert "date(" in compiled

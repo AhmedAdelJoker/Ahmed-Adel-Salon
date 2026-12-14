@@ -1,11 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { useTranslation } from "react-i18next";
+import { useForm, useWatch, type FieldErrors, type Resolver } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 
 import api, { staticURL } from "@/services/api";
 import { setCachedBusinessSettings } from "@/services/businessSettingsService";
 import { useSeedBusinessSettingsCache } from "@/features/business-settings/hooks/useBusinessSettingsQuery";
 import { adaptObject } from "@/services/apiAdapter";
 import { toast } from "react-hot-toast";
+import { buildShopSettingsSchema } from "@/features/settings/schemas/shopSettings";
 import { validateImageSize } from "@/lib/media/upload";
 import {
   errorHeadline,
@@ -45,6 +56,32 @@ export type UseShopSettingsFormOptions = {
   isOwnerLike: boolean;
   settingsVersion: number | undefined;
   onSettingsVersionChange: (version: number | undefined) => void;
+};
+
+const INITIAL_SHOP_SETTINGS: ShopSettingsState = {
+  salon_name: "",
+  legal_name: "",
+  tax_id: "",
+  business_email: "",
+  shop_phone: "",
+  shop_whatsapp: "",
+  address: "",
+  address_country: "",
+  address_city: "",
+  address_area: "",
+  address_street: "",
+  address_building: "",
+  address_details: "",
+  logo_url: "",
+  logoUrl: "",
+  google_maps_url: "",
+  googleMapsUrl: "",
+  receipt_footer: "",
+  currency: "EGP",
+  tax_rate: "0",
+  cashier_discount_limit_type: "percent",
+  cashier_discount_limit_value: "0",
+  monthly_revenue_target: "0",
 };
 
 /**
@@ -130,31 +167,41 @@ export function useShopSettingsForm({
   const [sharedSettings, setSharedSettings] = useState<unknown>(null);
   const shopFormRef = useRef<HTMLFormElement>(null);
 
-  const [shopSettings, setShopSettings] = useState<ShopSettingsState>({
-    salon_name: "",
-    legal_name: "",
-    tax_id: "",
-    business_email: "",
-    shop_phone: "",
-    shop_whatsapp: "",
-    address: "",
-    address_country: "",
-    address_city: "",
-    address_area: "",
-    address_street: "",
-    address_building: "",
-    address_details: "",
-    logo_url: "",
-    logoUrl: "",
-    google_maps_url: "",
-    googleMapsUrl: "",
-    receipt_footer: "",
-    currency: "EGP",
-    tax_rate: "0",
-    cashier_discount_limit_type: "percent",
-    cashier_discount_limit_value: "0",
-    monthly_revenue_target: "0",
+  // React Hook Form owns the field values + Zod validation; the hook keeps
+  // exposing the same `shopSettings`/`setShopSettings` pair the tab renders
+  // against (controlled via useWatch), so conflict/draft/audit flows that
+  // replace the whole form object keep working through `form.reset`.
+  const shopResolver = useMemo(
+    () =>
+      zodResolver(buildShopSettingsSchema(t, ot)) as unknown as Resolver<
+        ShopSettingsState,
+        ShopSettingsState,
+        ShopSettingsState
+      >,
+    [t, ot, i18n.language],
+  );
+  const form = useForm<ShopSettingsState>({
+    defaultValues: INITIAL_SHOP_SETTINGS,
+    resolver: shopResolver,
+    mode: "onSubmit",
+    reValidateMode: "onSubmit",
   });
+  const watchedSettings = useWatch({ control: form.control });
+  const shopSettings: ShopSettingsState = {
+    ...INITIAL_SHOP_SETTINGS,
+    ...(watchedSettings ?? {}),
+  };
+  const setShopSettings = useCallback<Dispatch<SetStateAction<ShopSettingsState>>>(
+    (action) => {
+      const current = form.getValues();
+      const next =
+        typeof action === "function"
+          ? (action as (prev: ShopSettingsState) => ShopSettingsState)(current)
+          : action;
+      form.reset({ ...INITIAL_SHOP_SETTINGS, ...next });
+    },
+    [form],
+  );
 
   const getLogoPreviewUrl = () => {
     const logoPath = shopSettings.logo_url || shopSettings.logoUrl;
@@ -498,61 +545,25 @@ export function useShopSettingsForm({
     }
   };
 
-  const validateShopFields = useCallback((): ShopFieldErrors => {
-    const errors: ShopFieldErrors = {};
-    const salonName = shopSettings.salon_name.trim();
-    if (!salonName) errors.salon_name = ot("settings.vNameRequired");
-    else if (salonName.length > 255)
-      errors.salon_name = ot("settings.vNameTooLong");
-    if (shopSettings.shop_phone && shopSettings.shop_phone.trim().length > 30)
-      errors.shop_phone = ot("settings.vPhoneTooLong");
-    if (
-      shopSettings.shop_whatsapp &&
-      shopSettings.shop_whatsapp.trim().length > 30
-    )
-      errors.shop_whatsapp = ot("settings.vWhatsappTooLong");
-    if (shopSettings.address.trim().length > 500)
-      errors.address = ot("settings.vAddressTooLong");
-    const addressParts: Array<[ShopField, number]> = [
-      ["address_country", 100],
-      ["address_city", 100],
-      ["address_area", 100],
-      ["address_street", 200],
-      ["address_building", 50],
-      ["address_details", 500],
-    ];
-    for (const [field, max] of addressParts) {
-      if (shopSettings[field].trim().length > max)
-        errors[field] = ot("settings.vFieldTooLong", {
-          field: ot(`settings.addressPart.${field.replace("address_", "")}`),
-          max,
-        });
+  // Zod (via the RHF resolver) owns field validation now; onInvalid maps the
+  // resolver issues onto the same shopFieldErrors state the UI renders, in
+  // SHOP_FIELD_KEYS order, so summary/focus/toast behavior is unchanged.
+  const handleInvalidSubmit = (errors: FieldErrors<ShopSettingsState>) => {
+    const fieldErrors: ShopFieldErrors = {};
+    for (const field of SHOP_FIELD_KEYS) {
+      const message = errors[field]?.message;
+      if (typeof message === "string" && message) fieldErrors[field] = message;
     }
-    if (
-      composeAddress(shopSettings as unknown as Record<string, string>).length >
-      500
-    )
-      errors.address_details = ot("settings.vAddressTooLong");
-    const email = shopSettings.business_email.trim();
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      errors.business_email = ot("settings.vEmail");
-    if (shopSettings.google_maps_url) {
-      const v = shopSettings.google_maps_url.trim();
-      if (v && !/^https?:\/\//i.test(v))
-        errors.google_maps_url = ot("settings.vMapUrl");
-      else if (v.length > 1000)
-        errors.google_maps_url = ot("settings.vMapTooLong");
-    }
-    if (shopSettings.receipt_footer && shopSettings.receipt_footer.length > 500)
-      errors.receipt_footer = ot("settings.vFooterTooLong");
-    const tax = Number(shopSettings.tax_rate);
-    if (
-      shopSettings.tax_rate.trim() !== "" &&
-      (!Number.isFinite(tax) || tax < 0 || tax > 100)
-    )
-      errors.tax_rate = t("pos:settings_tax.invalid");
-    return errors;
-  }, [shopSettings, t, ot]);
+    setShopFieldErrors(fieldErrors);
+    setShopSaveErrors([]);
+    const firstInvalid = SHOP_FIELD_KEYS.find((key) => fieldErrors[key]);
+    toast.error(
+      (firstInvalid ? fieldErrors[firstInvalid] : undefined) ??
+        ot("settings.saveFailedFallback"),
+    );
+    setSubmitAttempt((attempt) => attempt + 1);
+    setShopSaveState("error");
+  };
 
   const buildConflictBaseValues = (): Record<string, unknown> => {
     const base: Record<string, unknown> = {};
@@ -566,27 +577,9 @@ export function useShopSettingsForm({
     return base;
   };
 
-  const handleShopSubmit = async (
-    e?: React.FormEvent,
-    opts?: { merge?: boolean },
-  ) => {
-    if (e) e.preventDefault();
-    if (!settingsReady) {
-      toast.error(ot("settings.notLoaded"));
-      return;
-    }
-    const fieldErrors = validateShopFields();
-    setShopFieldErrors(fieldErrors);
+  const performSave = async (opts?: { merge?: boolean }) => {
+    setShopFieldErrors({});
     setShopSaveErrors([]);
-    const firstInvalid = SHOP_FIELD_KEYS.find((key) => fieldErrors[key]);
-    if (firstInvalid) {
-      toast.error(
-        fieldErrors[firstInvalid] ?? ot("settings.saveFailedFallback"),
-      );
-      setSubmitAttempt((attempt) => attempt + 1);
-      setShopSaveState("error");
-      return;
-    }
     setLoading(true);
     setShopSaveState("saving");
     setShopConflict(null);
@@ -713,6 +706,25 @@ export function useShopSettingsForm({
     } finally {
       setLoading(false);
     }
+  };
+
+  // Form entry point (also used for the merge-confirmed retry): guards the
+  // not-loaded state first (historical toast order), then runs the RHF/Zod
+  // validation pipeline before performSave touches the network.
+  const handleShopSubmit = async (
+    e?: React.FormEvent,
+    opts?: { merge?: boolean },
+  ) => {
+    if (e) e.preventDefault();
+    if (!settingsReady) {
+      toast.error(ot("settings.notLoaded"));
+      return;
+    }
+    const submit = form.handleSubmit(
+      () => performSave(opts),
+      handleInvalidSubmit,
+    );
+    await submit(e as React.BaseSyntheticEvent | undefined);
   };
 
   const formatConflictMeta = (

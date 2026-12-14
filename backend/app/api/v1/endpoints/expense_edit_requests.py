@@ -35,6 +35,7 @@ from app.services.expense_governance import (
     reopen_month,
     snapshot_expense,
 )
+from app.services.approval_events import record_approval_event
 
 router = APIRouter()
 reviewer_guard = require_roles("owner", "admin", "manager")
@@ -342,6 +343,16 @@ def _decide(
         entity_type="expense_edit_request",
         entity_id=row.id,
         description=description,
+    )
+    record_approval_event(
+        db,
+        kind="expenseEdits",
+        source_id=row.id,
+        action=f"{'manager' if manager_stage else 'owner'}_{'approve' if approved else 'reject'}",
+        from_status=expected_status,
+        to_status=row.status,
+        actor_id=reviewer.id,
+        note=note,
     )
     db.commit()
     db.refresh(row)

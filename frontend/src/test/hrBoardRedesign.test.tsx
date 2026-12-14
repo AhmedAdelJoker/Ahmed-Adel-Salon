@@ -103,6 +103,9 @@ describe("the HR readouts", () => {
             resigned: 1,
             barbers: 2,
             assistants: 1,
+            onLeaveToday: 1,
+            contractsExpiring30: 2,
+            documentsExpired: 0,
           }}
         />
       </MemoryRouter>,
@@ -111,7 +114,12 @@ describe("the HR readouts", () => {
     // total 5 minus 1 resigned = 4 people on the team.
     expect(screen.getByText("4")).toBeTruthy();
     expect(screen.getByText("إجمالي الفريق")).toBeTruthy();
-    expect(screen.getByText("حساب نشط")).toBeTruthy();
+    expect(screen.getByText("نشط")).toBeTruthy();
+    // Leave is its own readout from the leave tables — never the suspended
+    // count wearing a different label.
+    expect(screen.getByText("إجازة اليوم")).toBeTruthy();
+    expect(screen.getByText("عقود تنتهي خلال 30 يومًا")).toBeTruthy();
+    expect(screen.getByText("موقوف")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /الأرشيف/ }),
     ).toBeTruthy();

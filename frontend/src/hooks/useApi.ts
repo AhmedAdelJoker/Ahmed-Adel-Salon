@@ -15,6 +15,7 @@ import type {
   ApproveSettlementResult,
   CashSettlementArchiveRead,
   CashSettlementRead,
+  ReopenSettlementResult,
   SettleShiftResult,
 } from "@/features/daily-summary/types";
 
@@ -67,7 +68,11 @@ function fetchCustomers(params?: PaginatedParams): Promise<PaginatedResult<AnyRe
 }
 
 function fetchExpenses(params?: PaginatedParams): Promise<unknown> {
-  return api.get("/expenses", { params }).then((r) => r.data);
+  // /expenses now answers the unified envelope ({items,total,total_amount});
+  // callers of this hook expect the rows array, so unwrap it here.
+  return api
+    .get("/expenses", { params })
+    .then((r) => normalizeListResponse(r).items);
 }
 
 function fetchEmployeePerformance(params: {
@@ -309,6 +314,7 @@ export function settleShift(
   payload: {
     counted_cash: number;
     settlement_note?: string;
+    variance_reason?: string;
     denominations_json?: string;
     discrepancy_note?: string;
   },
@@ -321,6 +327,22 @@ export function approveCashSettlement(
   payload: { review_note?: string },
 ): Promise<ApproveSettlementResult> {
   return api.post(`/pos-shifts/${shiftId}/settlement/approve`, payload).then((r) => r.data);
+}
+
+export function reopenCashSettlement(
+  shiftId: number,
+  payload: { reason: string },
+): Promise<ReopenSettlementResult> {
+  return api.post(`/pos-shifts/${shiftId}/settlement/reopen`, payload).then((r) => r.data);
+}
+
+export function fetchCashSettlementExport(date: string): Promise<Blob> {
+  return api
+    .get("/pos-shifts/cash-settlement/export.xlsx", {
+      params: { date_str: date },
+      responseType: "blob",
+    })
+    .then((r) => r.data);
 }
 
 export function useInvalidateEmployees(): () => void {

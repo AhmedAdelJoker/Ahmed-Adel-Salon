@@ -1113,6 +1113,15 @@ def _query_archive_expenses(
     return query.order_by(direction, id_direction).all()
 
 
+PAYROLL_SORT_COLUMNS = {
+    "net_salary": PayrollRecord.net_salary,
+    "base_salary": PayrollRecord.base_salary,
+    "employee_name_snapshot": PayrollRecord.employee_name_snapshot,
+    "status": PayrollRecord.status,
+    "created_at": PayrollRecord.created_at,
+}
+
+
 def _query_payroll(
     db: Session,
     *,
@@ -1123,8 +1132,28 @@ def _query_payroll(
     start_year: int | None = None,
     end_year: int | None = None,
     q: str | None = None,
+    ids: list[int] | None = None,
+    sort: str | None = None,
 ) -> list[PayrollRecord]:
-    query = db.query(PayrollRecord).order_by(PayrollRecord.id.desc())
+    if sort:
+        desc = sort.startswith("-")
+        field = sort[1:] if desc else sort
+        if field == "period":
+            order = (
+                [PayrollRecord.period_year.desc(), PayrollRecord.period_month.desc(), PayrollRecord.id.desc()]
+                if desc
+                else [PayrollRecord.period_year.asc(), PayrollRecord.period_month.asc(), PayrollRecord.id.asc()]
+            )
+        elif field in PAYROLL_SORT_COLUMNS:
+            column = PAYROLL_SORT_COLUMNS[field]
+            order = [column.desc() if desc else column.asc(), PayrollRecord.id.desc() if desc else PayrollRecord.id.asc()]
+        else:
+            raise HTTPException(status_code=400, detail=f"Unsupported payroll export sort field: {field}")
+        query = db.query(PayrollRecord).order_by(*order)
+    else:
+        query = db.query(PayrollRecord).order_by(PayrollRecord.id.desc())
+    if ids:
+        query = query.filter(PayrollRecord.id.in_(ids))
     if month:
         query = query.filter(PayrollRecord.period_month == month)
     if year:
@@ -1147,7 +1176,12 @@ def _query_payroll(
     return query.all()
 
 
-def _payroll_rows(records: list[PayrollRecord]) -> list[list]:
+def _payroll_rows(records: list[PayrollRecord], columns: list[str] | None = None) -> list[list]:
+    if columns:
+        return [
+            [PAYROLL_EXPORT_COLUMNS[key][1](record) for key in columns]
+            for record in records
+        ]
     return [
         [
             record.employee_name_snapshot,
@@ -1164,6 +1198,17 @@ def _payroll_rows(records: list[PayrollRecord]) -> list[list]:
         ]
         for record in records
     ]
+
+
+def _resolve_payroll_export_columns(raw: str | None) -> list[str]:
+    """Validates a comma-separated column key list against the registry."""
+    if not raw or not str(raw).strip():
+        return list(DEFAULT_PAYROLL_EXPORT_COLUMNS)
+    keys = [key.strip() for key in str(raw).split(",") if key.strip()]
+    unknown = [key for key in keys if key not in PAYROLL_EXPORT_COLUMNS]
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"Unknown payroll export columns: {unknown}")
+    return keys or list(DEFAULT_PAYROLL_EXPORT_COLUMNS)
 
 
 def _revenue_date_window(
@@ -1322,6 +1367,37 @@ PAYROLL_COLUMNS = [
     "الصافي",
     "الحالة",
     "تاريخ الصرف",
+]
+# Export-builder registry: stable keys the archive UI offers as columns.
+# The first eleven mirror PAYROLL_COLUMNS order exactly, so omitting the
+# `columns` param reproduces today's export byte-for-byte.
+PAYROLL_EXPORT_COLUMNS = {
+    "employee": ("الموظف", lambda r: r.employee_name_snapshot or ""),
+    "month": ("الشهر", lambda r: r.period_month),
+    "year": ("السنة", lambda r: r.period_year),
+    "base_salary": ("الراتب الأساسي", lambda r: _safe_float(r.base_salary)),
+    "commission": ("العمولة", lambda r: _safe_float(r.commission_amount)),
+    "bonus": ("المكافآت", lambda r: _safe_float(r.bonus_amount)),
+    "deductions": ("الخصومات", lambda r: _safe_float(r.deduction_amount)),
+    "advances": ("السلف", lambda r: _safe_float(r.advance_amount)),
+    "net": ("الصافي", lambda r: _safe_float(r.net_salary)),
+    "status": ("الحالة", lambda r: _clean_text(r.status)),
+    "payment_date": ("تاريخ الصرف", lambda r: r.payment_date.strftime("%Y-%m-%d") if r.payment_date else ""),
+    "role": ("الوظيفة", lambda r: _clean_text(r.role_snapshot)),
+    "payment_method": ("طريقة الدفع", lambda r: _clean_text(r.payment_method)),
+}
+DEFAULT_PAYROLL_EXPORT_COLUMNS = [
+    "employee",
+    "month",
+    "year",
+    "base_salary",
+    "commission",
+    "bonus",
+    "deductions",
+    "advances",
+    "net",
+    "status",
+    "payment_date",
 ]
 SERVICE_COLUMNS = [
     "اسم الخدمة",
@@ -1895,6 +1971,36 @@ def export_payroll_csv(
     )
 
 
+def _parse_export_ids(raw: str | None) -> list[int] | None:
+    if not raw or not str(raw).strip():
+        return None
+    ids = []
+    for part in str(raw).split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            ids.append(int(part))
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"Invalid export record id: {part}")
+    return ids or None
+
+
+def _export_payroll_archive_records(db, *, month, year, start_year, end_year, status, employee_id, q, ids, sort):
+    return _query_payroll(
+        db,
+        month=_parse_optional_int(month),
+        year=_parse_optional_int(year),
+        status=status,
+        employee_id=_parse_optional_int(employee_id),
+        start_year=_parse_optional_int(start_year),
+        end_year=_parse_optional_int(end_year),
+        q=q,
+        ids=_parse_export_ids(ids),
+        sort=sort,
+    )
+
+
 @router.get("/payroll/archive/excel")
 def export_payroll_archive_excel(
     month: str | None = Query(default=None),
@@ -1904,26 +2010,55 @@ def export_payroll_archive_excel(
     status: str | None = Query(default=None),
     employee_id: str | None = Query(default=None),
     q: str | None = Query(default=None),
+    columns: str | None = Query(default=None, description="Comma-separated export column keys"),
+    ids: str | None = Query(default=None, description="Comma-separated payroll record ids (selection scope)"),
+    sort: str | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager),
 ):
     suffix = _build_payroll_suffix(month, year)
-    records = _query_payroll(
-        db,
-        month=_parse_optional_int(month),
-        year=_parse_optional_int(year),
-        status=status,
-        employee_id=_parse_optional_int(employee_id),
-        start_year=_parse_optional_int(start_year),
-        end_year=_parse_optional_int(end_year),
-        q=q,
+    column_keys = _resolve_payroll_export_columns(columns)
+    records = _export_payroll_archive_records(
+        db, month=month, year=year, start_year=start_year, end_year=end_year,
+        status=status, employee_id=employee_id, q=q, ids=ids, sort=sort,
     )
     _guard_export_size(records, "كشف الرواتب")
-    rows = _payroll_rows(records)
+    rows = _payroll_rows(records, column_keys)
     log_activity(db, user_id=current_user.id, action="export", entity_type="payroll", description="تصدير كشف الرواتب")
     return _make_excel_response(
         sheet_name="PayrollArchive",
-        columns=PAYROLL_COLUMNS,
+        columns=[PAYROLL_EXPORT_COLUMNS[key][0] for key in column_keys],
+        rows=rows,
+        base_name="payroll_archive",
+        suffix=suffix,
+    )
+
+
+@router.get("/payroll/archive/csv")
+def export_payroll_archive_csv(
+    month: str | None = Query(default=None),
+    year: str | None = Query(default=None),
+    start_year: str | None = Query(default=None),
+    end_year: str | None = Query(default=None),
+    status: str | None = Query(default=None),
+    employee_id: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    columns: str | None = Query(default=None, description="Comma-separated export column keys"),
+    ids: str | None = Query(default=None, description="Comma-separated payroll record ids (selection scope)"),
+    sort: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_owner_or_manager),
+):
+    suffix = _build_payroll_suffix(month, year)
+    column_keys = _resolve_payroll_export_columns(columns)
+    records = _export_payroll_archive_records(
+        db, month=month, year=year, start_year=start_year, end_year=end_year,
+        status=status, employee_id=employee_id, q=q, ids=ids, sort=sort,
+    )
+    _guard_export_size(records, "كشف الرواتب")
+    rows = _payroll_rows(records, column_keys)
+    return _make_csv_response(
+        columns=[PAYROLL_EXPORT_COLUMNS[key][0] for key in column_keys],
         rows=rows,
         base_name="payroll_archive",
         suffix=suffix,
@@ -3514,6 +3649,21 @@ def _build_payslip_pdf(record: PayrollRecord) -> BytesIO:
         pdf.drawRightString(page_width - 20 * mm, y, f"ملاحظات: {record.notes}")
         y -= 10 * mm
 
+    # Digital signature over the payslip's financial fields (see
+    # payroll_service.payslip_signature_info): printed so any copy of this PDF
+    # can be verified with POST /payroll/verify-signature — or, in PKI mode,
+    # offline against the salon's public key. RSA signatures are long, so
+    # they print wrapped across lines under the algorithm label.
+    from app.services.payroll_service import payslip_signature_info
+
+    signature_info = payslip_signature_info(record)
+    pdf.setFont(font_name, 8)
+    pdf.drawCentredString(page_width / 2, 28 * mm, f"رمز التحقق الرقمي ({signature_info['algorithm']}):")
+    signature_text = signature_info["signature"]
+    sig_y = 24 * mm
+    for start in range(0, len(signature_text), 100):
+        pdf.drawCentredString(page_width / 2, sig_y, signature_text[start : start + 100])
+        sig_y -= 4 * mm
     pdf.setFont(font_name, 9)
     pdf.drawCentredString(page_width / 2, 20 * mm, "تم إنشاء هذا المستند آلياً بواسطة نظام إدارة الصالون")
 

@@ -38,8 +38,8 @@ vi.mock("@/features/security", () => ({
   TwoFactorPanel: () => <div>two-factor-panel</div>,
 }));
 
-vi.mock("@/components/shared/AppearancePanel", () => ({
-  AppearancePanel: () => <div>appearance-panel</div>,
+vi.mock("@/features/settings/personal/AppearanceTab", () => ({
+  AppearanceTab: () => <div>appearance-panel</div>,
 }));
 
 vi.mock("react-hot-toast", () => ({
@@ -93,7 +93,7 @@ beforeEach(() => {
 describe("Personal settings page", () => {
   it("loads the profile and marks the tab dirty after an edit", async () => {
     renderPersonalSettings();
-    const nameInput = await screen.findByLabelText("الاسم الكامل");
+    const nameInput = await screen.findByLabelText(/الاسم الكامل/);
     await waitFor(() => expect(nameInput).toHaveValue("Ahmed Adel"));
 
     fireEvent.change(nameInput, { target: { value: "Ahmed A." } });
@@ -104,9 +104,33 @@ describe("Personal settings page", () => {
     ).toHaveAccessibleName(/غير محفوظ/);
   });
 
+  it("serves appearance from its own tab, not from preferences", async () => {
+    renderPersonalSettings("/settings?tab=appearance");
+    expect(await screen.findByText("appearance-panel")).toBeInTheDocument();
+    expect(screen.getAllByRole("tab")).toHaveLength(4);
+
+    fireEvent.click(screen.getByRole("tab", { name: /التفضيلات/ }));
+    await waitFor(() => expect(screen.queryByText("appearance-panel")).toBeNull());
+  });
+
+  it("jumps to a section through settings search", async () => {
+    renderPersonalSettings();
+    await screen.findByLabelText(/الاسم الكامل/);
+
+    const search = screen.getByRole("combobox", {
+      name: /ابحث في إعدادات الحساب/,
+    });
+    fireEvent.change(search, { target: { value: "السمة" } });
+
+    const option = await screen.findByRole("option", { name: /السمة/ });
+    fireEvent.click(option);
+
+    expect(await screen.findByText("appearance-panel")).toBeInTheDocument();
+  });
+
   it("blocks leaving the page while the profile is dirty", async () => {
     renderPersonalSettings();
-    const nameInput = await screen.findByLabelText("الاسم الكامل");
+    const nameInput = await screen.findByLabelText(/الاسم الكامل/);
     await waitFor(() => expect(nameInput).toHaveValue("Ahmed Adel"));
     fireEvent.change(nameInput, { target: { value: "Ahmed A." } });
 

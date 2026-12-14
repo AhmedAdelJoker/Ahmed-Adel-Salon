@@ -20,7 +20,6 @@ from app.db.session import get_db
 from app.core.booking_status import (
     bump_appointment_version,
     holds_barber_time,
-    transition_permission_denied,
 )
 from app.core.errors import http_error
 from app.core.locking import lock_one
@@ -38,8 +37,25 @@ from app.core.clock import salon_now
 from app.core.pos import normalize_payment_instrument
 from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES, normalize_phone
 from app.core.working_hours import resolve_window
+from app.services.appointments.serialization import (
+    appointment_duration_minutes,
+    appointment_eager_options,
+    appointment_to_read,
+)
+from app.services.appointments.status import (
+    APPOINTMENT_STATUSES,
+    DONE_STATUSES,
+    RELEASED_STATUSES,
+    canonical_status,
+    ensure_status_transition,
+    ensure_transition_permission,
+)
 from app.models.service_session import ServiceSession
 from app.utils.arabic_pdf import fix_arabic, ensure_pdf_font
+
+# Backwards-compatible alias: bookings.py and reception_board.py still import
+# the serializer under its pre-refactor name.
+_appointment_to_read = appointment_to_read
 
 from app.schemas.appointment import (
     AppointmentAssignBarberPayload,
@@ -50,6 +66,7 @@ from app.schemas.appointment import (
     AppointmentServiceItemCreate,
     AppointmentStatusHistoryRead,
     AppointmentStatusUpdate,
+    AppointmentSummary,
     AppointmentUpdate,
     BarberAppointmentsResponse,
     BarberAppointmentStats,
@@ -122,131 +139,6 @@ def log_booking_change(db: Session, appointment_id: int, user_id: int | None, ac
     db.add(log)
 
 router = APIRouter(prefix="/appointments", tags=["Appointments"])
-
-APPOINTMENT_STATUSES = {
-    "pending",
-    "confirmed",
-    "waiting",
-    "in-service",
-    "in_service",
-    "in-progress",
-    "in_progress",
-    "ready_for_payment",
-    "ready_for_pos",
-    "completed",
-    "done",
-    "checked_out",
-    "paid",
-    "cancelled",
-    "auto_cancelled",
-    "no_show",
-}
-
-# Canonical stored vocabulary (enforced by ck_appointments_status): legacy
-# synonyms accepted as INPUT are folded to the canonical value before write,
-# mirroring the backfill in migration b9f1d5e6b7c2. Stored rows only ever
-# carry canonical values now.
-STATUS_CANONICAL = {
-    "in-service": "in_progress",
-    "in_service": "in_progress",
-    "in-progress": "in_progress",
-    "ready_for_pos": "ready_for_payment",
-    "at_cashier": "ready_for_payment",
-    "paid": "done",
-    "checked_out": "done",
-    "invoiced": "done",
-    "closed": "done",
-    "scheduled": "pending",
-    "at_reception": "completed",
-    "active_board": "waiting",
-}
-
-
-def _canonical_status(value) -> str:
-    raw = str(value or "").strip().lower()
-    return STATUS_CANONICAL.get(raw, raw)
-
-# --- Status transition table (PATCH /{id}/status) ---------------------------
-# Deliberately permissive for the working states: the schedule modal offers
-# waiting / in_progress / done / cancelled from any open appointment, and the
-# bookings board activates a released booking straight to `waiting`. What the
-# table actually forbids is the two moves that corrupt the record:
-#   * reopening a finished appointment (done/completed/checked_out/paid are
-#     terminal-ish — only a move within that finished family is allowed), and
-#   * jumping a released booking (cancelled/auto_cancelled/no_show) straight
-#     to finished. A released booking may be reactivated into a busy state
-#     (early / in-service / ready), and the handler slot-checks that path.
-_RELEASED_STATUSES = {"cancelled", "auto_cancelled", "no_show"}
-_DONE_STATUSES = {"completed", "done", "checked_out", "paid"}
-_EARLY_STATUSES = {"pending", "confirmed", "waiting"}
-_IN_SERVICE_STATUSES = {"in-service", "in_service", "in-progress", "in_progress"}
-_READY_STATUSES = {"ready_for_payment", "ready_for_pos"}
-
-
-def _allowed_status_transitions(current: str | None) -> set[str] | None:
-    """Allowed next statuses from `current`, or None for a legacy/unknown
-    current value (permissive fallback so a stuck legacy row stays correctable
-    instead of becoming unfixable through this endpoint)."""
-    cur = _canonical_status(current)
-    if cur == "":
-        return None
-    if cur in _DONE_STATUSES:
-        return set(_DONE_STATUSES)
-    if cur in _RELEASED_STATUSES:
-        return set(_EARLY_STATUSES) | set(_IN_SERVICE_STATUSES) | set(_READY_STATUSES)
-    if cur in _EARLY_STATUSES or cur in _IN_SERVICE_STATUSES or cur in _READY_STATUSES:
-        # Open states: any other known status, including cancelled/no_show
-        # reachable from every non-final state.
-        return set(APPOINTMENT_STATUSES)
-    return None
-
-
-def _ensure_transition_permission(
-    current_user: User, old_status: str | None, new_status: str
-) -> None:
-    """Granular transition gate (P2-10): the matrix itself lives in
-    `app.core.booking_status.transition_permission_denied` so the barber
-    board endpoint applies the identical rules."""
-    if transition_permission_denied(
-        getattr(current_user, "role", None),
-        _canonical_status(old_status),
-        _canonical_status(new_status),
-    ):
-        raise http_error(
-            403,
-            "APPOINTMENT_TRANSITION_FORBIDDEN",
-            "ليس لديك صلاحية لتنفيذ هذا الانتقال — يتطلب صلاحية مدير",
-            from_status=_canonical_status(old_status),
-            to_status=_canonical_status(new_status),
-        )
-
-
-def _ensure_status_transition(old_status: str | None, new_status: str) -> None:
-    if new_status == (old_status or "").strip().lower():
-        return
-    allowed = _allowed_status_transitions(old_status)
-    if allowed is None:
-        return
-    if new_status not in allowed:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"لا يمكن الانتقال من الحالة '{old_status}' إلى '{new_status}'. "
-                f"المسموح: {', '.join(sorted(allowed)) or 'لا شيء'}"
-            ),
-        )
-
-
-def _appointment_duration_minutes(appointment: Appointment) -> int:
-    total = getattr(appointment, "total_estimated_duration_minutes", None)
-    if total:
-        return int(total)
-    services_total = sum(
-        (getattr(s, "duration_snapshot_minutes", 0) or 0) * (getattr(s, "quantity", 1) or 1)
-        for s in (getattr(appointment, "services", None) or [])
-    )
-    return services_total or 30
-
 
 def _publish_appointment_event(event: str, appointment_id: int, **extra) -> None:
     """Sync publish for `def` endpoints (worker thread, no running loop).
@@ -417,76 +309,6 @@ def _parse_expected_version(payload: dict) -> int | None:
             detail="صيغة رقم نسخة الحجز غير صحيحة.",
         ) from None
 
-
-def appointment_eager_options() -> tuple:
-    """Eager-load options for any query whose rows go through `_appointment_to_read`.
-
-    A function rather than a module-level constant on purpose. Building the
-    options resolves the string-named relationships (`"Customer"`, `"Employee"`),
-    which touches SQLAlchemy's class registry. At import time the registry is
-    only partly populated and this raises `KeyError` for a model that has not
-    been reached yet. Deferring construction to call time means every model is
-    loaded and the lookup cannot fail.
-
-    `selectinload` rather than `joinedload` for the two many-to-one
-    relationships: joinedload would multiply rows by the number of appointments
-    per customer, so the paginated queries would then limit the wrong thing.
-    With selectinload the relationship costs two extra queries for the whole
-    page instead of two per row — a 500-row page goes from 1,001 queries to 3.
-
-    `invoices` is included because callers count it (the per-barber day view
-    reports how many appointments are invoiced). It is a has-many, so it costs
-    one batched query for the page; without it that caller would lazy-load per
-    row, and `.first()` on a has-many raises when more than one exists.
-    """
-    return (
-        joinedload(Appointment.services),
-        selectinload(Appointment.customer),
-        selectinload(Appointment.barber),
-        selectinload(Appointment.invoices),
-    )
-
-
-def _appointment_to_read(db: Session, appointment: Appointment) -> AppointmentRead:
-    """Serialises one appointment.
-
-    Reads `customer` and `barber` off the relationship rather than issuing a
-    query per row. The relationships were already declared; the serializer was
-    simply ignoring them, so every list endpoint paid two extra round trips per
-    appointment — up to a thousand on a 500-row page, and repeated at nine call
-    sites.
-
-    `db` is kept in the signature because it is part of a wider call-site
-    contract, and because a caller that has not eager-loaded will fall back to
-    SQLAlchemy's lazy load rather than erroring. List endpoints must use
-    `.options(*appointment_eager_options())` to get the batched behaviour.
-    """
-    customer = appointment.customer
-    barber = appointment.barber
-    return AppointmentRead(
-        id=appointment.id,
-        customer_id=appointment.customer_id,
-        barber_id=appointment.barber_id,
-        appointment_date=appointment.appointment_date,
-        appointment_time=appointment.appointment_time,
-        status=appointment.status,
-        version=getattr(appointment, "version", 1) or 1,
-        notes=appointment.notes,
-        booking_source=appointment.booking_source or "shop",
-        total_estimated_price=appointment.total_estimated_price,
-        total_estimated_duration_minutes=appointment.total_estimated_duration_minutes,
-        confirmation_sent=appointment.confirmation_sent,
-        reminder_24h_sent=appointment.reminder_24h_sent,
-        reminder_2h_sent=appointment.reminder_2h_sent,
-        created_at=appointment.created_at,
-        updated_at=appointment.updated_at,
-        started_at=getattr(appointment, "started_at", None),
-        checked_in_at=getattr(appointment, "checked_in_at", None),
-        customer_name=(f"{customer.first_name or ''} {customer.last_name or ''}".strip() if customer else "عميل مجهول"),
-        customer_phone=customer.phone if customer else None,
-        barber_name=(barber.display_name or barber.full_name) if barber else "غير محدد",
-        services=appointment.services or [],
-    )
 
 def _rebuild_appointment_services(db: Session, appointment: Appointment, items: list):
     total_price = Decimal("0.00")
@@ -698,6 +520,74 @@ def _generate_invoice_no(db: Session) -> str:
 
 # --- GET ENDPOINTS ---
 
+APPOINTMENT_SORTABLE_FIELDS = frozenset(
+    {
+        "id",
+        "appointment_date",
+        "appointment_time",
+        "status",
+        "booking_source",
+        "total_estimated_price",
+        "created_at",
+        "updated_at",
+        "barber_id",
+        "customer_id",
+    }
+)
+
+
+def _apply_appointment_date_filter(
+    query,
+    date_filter: str | None,
+    start_date: date | None,
+    end_date: date | None,
+):
+    """One date-range vocabulary shared by the list and the summary.
+
+    The board's presets reached the API as `tomorrow` / `this_week` / `all`,
+    but only `today` and `custom` were understood here: the backend returned
+    the whole table and the browser filtered it. Presets now resolve against
+    the salon clock, and an unknown value is a 422 instead of a silent
+    full-table scan.
+    """
+    today = salon_now().date()
+    if date_filter in (None, "", "all"):
+        return query
+    if date_filter == "today":
+        return query.filter(Appointment.appointment_date == today)
+    if date_filter == "tomorrow":
+        return query.filter(Appointment.appointment_date == today + timedelta(days=1))
+    if date_filter == "after_tomorrow":
+        return query.filter(Appointment.appointment_date == today + timedelta(days=2))
+    if date_filter == "this_week":
+        return query.filter(
+            Appointment.appointment_date >= today,
+            Appointment.appointment_date <= today + timedelta(days=7),
+        )
+    if date_filter == "custom":
+        if not start_date or not end_date:
+            raise http_error(
+                422,
+                "INVALID_DATE_RANGE",
+                "النطاق المخصص يتطلب تاريخ بداية ونهاية.",
+            )
+        if end_date < start_date:
+            raise http_error(
+                422,
+                "INVALID_DATE_RANGE",
+                "تاريخ النهاية يجب أن يكون بعد تاريخ البداية.",
+            )
+        return query.filter(
+            Appointment.appointment_date >= start_date,
+            Appointment.appointment_date <= end_date,
+        )
+    raise http_error(
+        422,
+        "INVALID_DATE_FILTER",
+        f"قيمة تاريخ غير مدعومة: {date_filter}",
+    )
+
+
 @router.get("", response_model=list[AppointmentRead])
 def list_appointments(
     response: Response = None,
@@ -722,10 +612,9 @@ def list_appointments(
     # with the count taken here before pagination is applied).
     query = db.query(Appointment)
 
-    if date_filter == "today":
-        query = query.filter(Appointment.appointment_date == salon_now().date())
-    elif date_filter == "custom" and start_date and end_date:
-        query = query.filter(Appointment.appointment_date >= start_date, Appointment.appointment_date <= end_date)
+    query = _apply_appointment_date_filter(
+        query, date_filter, start_date, end_date
+    )
 
     if customer_id is not None:
         query = query.filter(Appointment.customer_id == customer_id)
@@ -774,129 +663,92 @@ def list_appointments(
 
     rows_query = query.options(*appointment_eager_options())
 
-    # Phase 2: explicit sort handling
+    # Phase 2: explicit sort handling, restricted to real columns: the old
+    # getattr() accepted any attribute name and turned a typo into a 500.
     sort_column = None
     sort_desc = False
     if sort:
         sort_field = sort.lstrip("-")
         sort_desc = sort.startswith("-")
-        sort_column = getattr(Appointment, sort_field, None)
+        if sort_field not in APPOINTMENT_SORTABLE_FIELDS:
+            raise http_error(
+                422,
+                "INVALID_SORT_FIELD",
+                f"حقل ترتيب غير مدعوم: {sort_field}",
+            )
+        sort_column = getattr(Appointment, sort_field)
     if sort_column is not None:
         rows_query = rows_query.order_by(sort_column.desc() if sort_desc else sort_column.asc())
     else:
         rows_query = rows_query.order_by(Appointment.id.desc())
 
     rows = rows_query.offset(eff_skip).limit(eff_limit).all()
-    return [_appointment_to_read(db, row) for row in rows]
+    return [appointment_to_read(db, row) for row in rows]
 
 
-@router.get("/export/pdf")
-def export_schedule_pdf(
-    date: str = Query(..., description="Date YYYY-MM-DD"),
+@router.get("/summary", response_model=AppointmentSummary)
+def appointments_summary(
+    date_filter: str | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    barber_id: int | None = Query(None, description="Limit the counts to one barber"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_any_staff),
 ):
-    rows = (
-        db.query(Appointment)
-        .options(
-            joinedload(Appointment.customer),
-            joinedload(Appointment.barber),
-            selectinload(Appointment.services).joinedload(AppointmentService.service),
+    """Server-authoritative counts for the board's KPI strip.
+
+    The strip used to derive every number from whichever list page the browser
+    happened to hold, so it could disagree with the tab counters after
+    pagination or the fetch cap. One aggregate keeps all numbers on one source;
+    the vocabulary mirrors the board (`waiting`, `at_reception`, `cancelled`).
+    """
+    base = _apply_appointment_date_filter(
+        db.query(Appointment), date_filter, start_date, end_date
+    )
+    if barber_id is not None:
+        base = base.filter(Appointment.barber_id == barber_id)
+    if current_user.role == "barber":
+        own_barber_id = getattr(current_user, "barber_id", None) or getattr(
+            current_user, "employee_id", None
         )
-        .filter(Appointment.appointment_date == date)
-        .order_by(Appointment.appointment_time.asc())
+        if not own_barber_id:
+            return AppointmentSummary()
+        base = base.filter(Appointment.barber_id == own_barber_id)
+
+    rows = (
+        base.with_entities(Appointment.status, func.count(Appointment.id))
+        .group_by(Appointment.status)
         .all()
     )
-
-    buffer = io.BytesIO()
-    font_name = ensure_pdf_font()
-    pdf = canvas.Canvas(buffer, pagesize=A4)
-    page_width, page_height = A4
-
-    pdf.setFont(font_name, 16)
-    pdf.drawRightString(
-        page_width - 18 * mm, page_height - 20 * mm, fix_arabic("مخطط المواعيد اليومي")
+    by_status = {str(row_status or "unknown"): int(count) for row_status, count in rows}
+    now = salon_now()
+    waiting_statuses = ("pending", "confirmed", "waiting")
+    reception_statuses = (
+        "in_progress",
+        "in-service",
+        "ready_for_payment",
+        "ready_for_pos",
+        "completed",
     )
-    pdf.setFont(font_name, 10)
-    pdf.drawRightString(
-        page_width - 18 * mm, page_height - 35 * mm, fix_arabic(f"التاريخ: {date}")
+    closed_statuses = ("done", "cancelled", "auto_cancelled", "no_show")
+
+    return AppointmentSummary(
+        total=sum(by_status.values()),
+        by_status=by_status,
+        online=base.filter(
+            Appointment.booking_source == "online",
+            Appointment.status.notin_(closed_statuses),
+        ).count(),
+        waiting=sum(by_status.get(s, 0) for s in waiting_statuses),
+        at_reception=sum(by_status.get(s, 0) for s in reception_statuses),
+        cancelled=by_status.get("cancelled", 0) + by_status.get("auto_cancelled", 0),
+        late=base.filter(
+            Appointment.appointment_date == now.date(),
+            Appointment.appointment_time < now.time(),
+            Appointment.status.in_(waiting_statuses),
+        ).count(),
     )
 
-    y = page_height - 60 * mm
-    headers = ["الوقت", "اسم العميل", "الهاتف", "الموظف", "الحالة", "ملاحظات"]
-    col_x = [
-        page_width - 18 * mm,
-        page_width - 50 * mm,
-        page_width - 95 * mm,
-        page_width - 135 * mm,
-        page_width - 170 * mm,
-        page_width - 200 * mm,
-    ]
-    pdf.setFont(font_name, 10)
-    for h, x in zip(headers, col_x):
-        pdf.drawRightString(x, y, fix_arabic(h))
-    pdf.line(15 * mm, y - 4 * mm, page_width - 15 * mm, y - 4 * mm)
-
-    status_labels_ar = {
-        "WAITING": "قادم",
-        "CONFIRMED": "مؤكد",
-        "IN_PROGRESS": "قيد التنفيذ",
-        "AT_RECEPTION": "عند الاستقبال",
-        "AT_CASHIER": "عند الكاشير",
-        "DONE": "مكتمل",
-        "CANCELLED": "ملغي",
-        "NO_SHOW": "لم يحضر",
-        "LATE": "متأخر",
-    }
-
-    y -= 10 * mm
-    for row in rows:
-        if y < 40 * mm:
-            pdf.showPage()
-            pdf.setFont(font_name, 10)
-            y = page_height - 40 * mm
-        status_label = status_labels_ar.get(
-            (row.status or "WAITING").upper(), row.status
-        )
-        # `customer_name`/`barber_name` are serializer fields, not columns;
-        # reading them (or `service_name`/`employee_name`) 500'd on any row.
-        # Use the eager-loaded relationships / snapshot fields instead.
-        services = ", ".join(
-            (
-                getattr(s, "service_name_snapshot", None)
-                or getattr(s, "service_name", None)
-                or (s.service.name if getattr(s, "service", None) else None)
-                or "خدمة"
-            )
-            for s in (row.services or [])
-        )[:30]
-        customer = row.customer
-        barber = row.barber
-        values = [
-            str(row.appointment_time or ""),
-            (
-                f"{customer.first_name or ''} {customer.last_name or ''}".strip()
-                if customer
-                else "—"
-            ) or "—",
-            (customer.phone if customer else None) or "—",
-            ((barber.display_name or barber.full_name) if barber else None) or "—",
-            status_label,
-            row.notes or services or "—",
-        ]
-        for v, x in zip(values, col_x):
-            pdf.drawRightString(x, y, fix_arabic(str(v)[:28]))
-        y -= 7 * mm
-
-    pdf.save()
-    buffer.seek(0)
-    return StreamingResponse(
-        buffer,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": f'attachment; filename="schedule-{date}.pdf"'
-        },
-    )
 
 @router.get("/upcoming", response_model=list[AppointmentRead])
 def list_upcoming_appointments(
@@ -914,7 +766,7 @@ def list_upcoming_appointments(
         if barber_id:
             query = query.filter(Appointment.barber_id == barber_id)
             
-    return [_appointment_to_read(db, row) for row in query.all()]
+    return [appointment_to_read(db, row) for row in query.all()]
 
 @router.get("/ready-for-payment", response_model=list[AppointmentRead])
 def list_ready_appointments(db: Session = Depends(get_db), current_user: User = Depends(require_any_staff)):
@@ -956,7 +808,7 @@ def list_ready_appointments(db: Session = Depends(get_db), current_user: User = 
     if repaired:
         db.commit()
 
-    return [_appointment_to_read(db, row) for row in payable]
+    return [appointment_to_read(db, row) for row in payable]
 
 @router.get("/by-barber", response_model=List[BarberAppointmentsResponse])
 def get_appointments_by_barber(
@@ -1018,7 +870,7 @@ def get_appointments_by_barber(
                 "stats": BarberAppointmentStats()
             }
             
-        appt_read = _appointment_to_read(db, appt)
+        appt_read = appointment_to_read(db, appt)
         grouped[emp_id]["appointments"].append(appt_read)
         
         stats = grouped[emp_id]["stats"]
@@ -1169,7 +1021,7 @@ def get_appointment(appointment_id: int, db: Session = Depends(get_db), current_
     barber_id = getattr(current_user, "barber_id", None) or getattr(current_user, "employee_id", None)
     if current_user.role == "barber" and barber_id != appointment.barber_id:
         raise HTTPException(status_code=403, detail="ليس لديك صلاحية لهذا الحجز")
-    return _appointment_to_read(db, appointment)
+    return appointment_to_read(db, appointment)
 
 # --- POST/PUT/PATCH/DELETE ENDPOINTS ---
 
@@ -1251,7 +1103,7 @@ def create_appointment(payload: AppointmentCreate, db: Session = Depends(get_db)
         barber_id=appointment.barber_id,
         customer_id=appointment.customer_id,
     )
-    return _appointment_to_read(db, appointment)
+    return appointment_to_read(db, appointment)
 
 @router.post("/fast-walkin", response_model=AppointmentRead, status_code=status.HTTP_201_CREATED)
 def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depends(get_db), current_user: User = Depends(require_cashier_manager_owner)):
@@ -1446,7 +1298,7 @@ def create_fast_walkin(payload: AppointmentFastWalkinCreate, db: Session = Depen
         barber_id=appointment.barber_id,
         customer_id=appointment.customer_id,
     )
-    return _appointment_to_read(db, appointment)
+    return appointment_to_read(db, appointment)
 
 @router.put("/{appointment_id}", response_model=AppointmentRead)
 def update_appointment(
@@ -1535,7 +1387,7 @@ def update_appointment(
         barber_id=appointment.barber_id,
         customer_id=appointment.customer_id,
     )
-    return _appointment_to_read(db, appointment)
+    return appointment_to_read(db, appointment)
 
 @router.patch("/{appointment_id}", response_model=AppointmentRead)
 async def patch_appointment(
@@ -1578,9 +1430,9 @@ async def patch_appointment(
     if p_status is not None and str(p_status).lower() not in APPOINTMENT_STATUSES:
         raise HTTPException(status_code=400, detail="حالة الحجز غير صالحة")
     if p_status is not None:
-        payload["status"] = _canonical_status(p_status)
-        _ensure_status_transition(original_status, payload["status"])
-        _ensure_transition_permission(current_user, original_status, payload["status"])
+        payload["status"] = canonical_status(p_status)
+        ensure_status_transition(original_status, payload["status"])
+        ensure_transition_permission(current_user, original_status, payload["status"])
     p_date = payload.get("appointmentDate") or payload.get("appointment_date")
     p_time = payload.get("appointmentTime") or payload.get("appointment_time")
     p_barber = payload.get("employeeId") or payload.get("barber_id")
@@ -1634,8 +1486,8 @@ async def patch_appointment(
     if (
         not slot_fields_present
         and p_status is not None
-        and (original_status or "").strip().lower() in _RELEASED_STATUSES
-        and _canonical_status(p_status) not in _RELEASED_STATUSES
+        and (original_status or "").strip().lower() in RELEASED_STATUSES
+        and canonical_status(p_status) not in RELEASED_STATUSES
         and appointment.barber_id
     ):
         _ensure_available_slot(
@@ -1643,7 +1495,7 @@ async def patch_appointment(
             barber_id=appointment.barber_id,
             appointment_date=appointment.appointment_date,
             appointment_time=appointment.appointment_time,
-            duration_minutes=_appointment_duration_minutes(appointment),
+            duration_minutes=appointment_duration_minutes(appointment),
             exclude_appointment_id=appointment.id,
         )
 
@@ -1659,7 +1511,7 @@ async def patch_appointment(
     if p_status is not None:
         # Canonical form, not the raw alias: storing "in-service" here would
         # both split the vocabulary and trip ck_appointments_status.
-        appointment.status = _canonical_status(p_status)
+        appointment.status = canonical_status(p_status)
 
     for key, value in payload.items():
         if key in {"status", "services", "version", "expectedVersion"}:
@@ -1672,7 +1524,7 @@ async def patch_appointment(
         elif db_key == "appointment_time":
             value = _parse_patch_time(value)
         elif db_key == "status" and value is not None:
-            value = _canonical_status(value)
+            value = canonical_status(value)
         setattr(appointment, db_key, value)
             
     if "services" in payload:
@@ -1699,7 +1551,7 @@ async def patch_appointment(
         barber_id=appointment.barber_id,
         customer_id=appointment.customer_id,
     )
-    return _appointment_to_read(db, appointment)
+    return appointment_to_read(db, appointment)
 
 @router.patch("/{appointment_id}/status", response_model=AppointmentRead)
 async def update_appointment_status(appointment_id: int, payload: AppointmentStatusUpdate, db: Session = Depends(get_db), current_user: User = Depends(require_any_staff)):
@@ -1713,20 +1565,20 @@ async def update_appointment_status(appointment_id: int, payload: AppointmentSta
     
     _ensure_appointment_version(db, appointment, payload.version)
     old_status = appointment.status
-    new_status = _canonical_status(payload.status)
+    new_status = canonical_status(payload.status)
     if new_status not in APPOINTMENT_STATUSES:
         raise HTTPException(status_code=400, detail="حالة الحجز غير صالحة")
 
-    _ensure_status_transition(old_status, new_status)
-    _ensure_transition_permission(current_user, old_status, new_status)
+    ensure_status_transition(old_status, new_status)
+    ensure_transition_permission(current_user, old_status, new_status)
 
     # Reactivating a released booking puts it back on a barber's chair: the
     # slot must be re-checked (working hours + overlap, 409 on conflict)
     # before it can hold time again.
     old_status_lower = (old_status or "").strip().lower()
     if (
-        old_status_lower in _RELEASED_STATUSES
-        and new_status not in _RELEASED_STATUSES
+        old_status_lower in RELEASED_STATUSES
+        and new_status not in RELEASED_STATUSES
         and appointment.barber_id
     ):
         _ensure_available_slot(
@@ -1734,7 +1586,7 @@ async def update_appointment_status(appointment_id: int, payload: AppointmentSta
             barber_id=appointment.barber_id,
             appointment_date=appointment.appointment_date,
             appointment_time=appointment.appointment_time,
-            duration_minutes=_appointment_duration_minutes(appointment),
+            duration_minutes=appointment_duration_minutes(appointment),
             exclude_appointment_id=appointment.id,
         )
 
@@ -1783,7 +1635,7 @@ async def update_appointment_status(appointment_id: int, payload: AppointmentSta
         barber_id=appointment.barber_id,
     )
 
-    return _appointment_to_read(db, appointment)
+    return appointment_to_read(db, appointment)
 
 @router.get("/{appointment_id}/status-history", response_model=list[AppointmentStatusHistoryRead])
 def get_appointment_status_history(appointment_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_any_staff)):
@@ -1851,13 +1703,13 @@ async def assign_barber_to_appointment(
     # consume chair time in the same way, so reassigning their record is not
     # blocked by a live overlap.
     current_status = (appointment.status or "").strip().lower()
-    if current_status not in _RELEASED_STATUSES and current_status not in _DONE_STATUSES:
+    if current_status not in RELEASED_STATUSES and current_status not in DONE_STATUSES:
         _ensure_available_slot(
             db,
             barber_id=payload.employee_id,
             appointment_date=appointment.appointment_date,
             appointment_time=appointment.appointment_time,
-            duration_minutes=_appointment_duration_minutes(appointment),
+            duration_minutes=appointment_duration_minutes(appointment),
             exclude_appointment_id=appointment.id,
         )
 
@@ -1874,7 +1726,7 @@ async def assign_barber_to_appointment(
         old_barber_id=old_barber_id,
         customer_id=appointment.customer_id,
     )
-    return _appointment_to_read(db, appointment)
+    return appointment_to_read(db, appointment)
 
 @router.delete("/{appointment_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_appointment(
@@ -1890,7 +1742,7 @@ def delete_appointment(
         )
     # Soft-delete is a cancel: aborting a service under way needs elevation,
     # same matrix as PATCH /{id}/status.
-    _ensure_transition_permission(current_user, appointment.status, "cancelled")
+    ensure_transition_permission(current_user, appointment.status, "cancelled")
 
     # We implement "Soft Delete" by changing status to cancelled
     deleted_appointment_id = appointment.id

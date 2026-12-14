@@ -1,7 +1,7 @@
 import { useRef, useMemo, useState } from "react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { useAuth } from "@/context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Plus,
   Wallet,
@@ -79,6 +79,7 @@ const ExpensesPage = () => {
     currentPage,
     setCurrentPage,
     totalPages,
+    pageSize,
     expenseRows,
     categoryData,
     paymentData,
@@ -159,7 +160,31 @@ const ExpensesPage = () => {
   const [bulkConfirm, setBulkConfirm] = useState<"approve" | "reject" | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("ledger");
+  // The active tab lives in the URL (`?tab=…`) so a review link can point
+  // straight at الاعتمادات/التحليلات and survives a reload — the same source
+  // of truth the filters already use. Tabs the role cannot open fall back
+  // to the ledger instead of rendering an empty panel.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const activeTab =
+    requestedTab === "approvals" && canReviewEdits
+      ? "approvals"
+      : requestedTab === "analytics"
+        ? "analytics"
+        : requestedTab === "recurring" && canReviewEdits
+          ? "recurring"
+          : "ledger";
+  const setActiveTab = (tab: string) => {
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (tab === "ledger") next.delete("tab");
+        else next.set("tab", tab);
+        return next;
+      },
+      { replace: true },
+    );
+  };
 
   const categoryOptions = useMemo(
     () =>
@@ -487,10 +512,12 @@ const ExpensesPage = () => {
 
             {totalPages > 1 &&
               (() => {
+                // The page size the API actually served (X-Page-Size), not a
+                // guess derived from the totals — the two disagreed whenever
+                // the last page was short.
                 const paginator = createPaginationState({
                   page: currentPage,
-                  size:
-                    totalCount > 0 ? Math.ceil(totalCount / totalPages) : 25,
+                  size: pageSize,
                   total: totalCount,
                 });
                 return (

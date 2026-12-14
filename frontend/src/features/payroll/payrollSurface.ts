@@ -8,4 +8,4 @@
  * not, so the screen read as two different products. One surface now, on
  * every card of the page.
  */
-export const PAYROLL_CARD_SURFACE = "rounded-2xl border border-line bg-raised shadow-soft";
+export const PAYROLL_CARD_SURFACE = "payroll-card rounded-2xl border border-line bg-raised shadow-soft";

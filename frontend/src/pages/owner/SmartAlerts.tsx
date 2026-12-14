@@ -11,6 +11,7 @@ import {
   RefreshCw,
   ShieldCheck,
   AlertTriangle,
+  Scale,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -53,6 +54,7 @@ const SOURCE_ICONS: Record<string, typeof FileText> = {
   employee_documents: Clock,
   products: AlertTriangle,
   pos_shifts: AlertOctagon,
+  pos_shift_settlements: Scale,
 };
 
 function formatWhen(iso: string | null, t: (path: string, opts?: Record<string, unknown>) => string, locale: string): string {

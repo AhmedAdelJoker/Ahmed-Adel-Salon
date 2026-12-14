@@ -3,6 +3,7 @@ import { AlertTriangle, BadgePercent, Banknote, BellRing, Calculator, FileCheck2
 import { Button } from "@/components/ui/button";
 import { ContentPanel } from "@/components/shared/PremiumUI";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import InlineNotice from "@/components/shared/InlineNotice";
 import { cn } from "@/lib/core/utils";
 import { NumberField, ToggleRule } from "./primitives";
@@ -10,6 +11,7 @@ import { BracketsEditor } from "./BracketsEditor";
 import { PreviewPanel } from "./PreviewPanel";
 import {
   bracketsAreInvalid,
+  PAYROLL_TAX_PLUGINS,
   validateRulesForSave,
 } from "@/features/financial-rules/schema";
 import { FINANCIAL_RULE_SECTIONS, type FinancialRuleSectionId } from "@/features/financial-rules/constants";
@@ -190,6 +192,34 @@ export function RulesPanel({
               />
               <p className="text-[11px] leading-relaxed text-content-secondary">
                 {t("finRules.field.payrollEffectiveFromHint")}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="fr-payroll-tax-plugin" className="block text-xs font-bold text-content-secondary">
+                {t("finRules.field.payrollTaxPlugin")}
+              </label>
+              <Select
+                value={rules.payrollTaxPlugin || "egypt"}
+                onValueChange={(v) => updateRule("payrollTaxPlugin", v)}
+                disabled={!payrollEnabled}
+              >
+                <SelectTrigger
+                  id="fr-payroll-tax-plugin"
+                  aria-label={t("finRules.field.payrollTaxPlugin")}
+                  className="h-12 rounded-xl border-line/60 bg-sunken/40 px-4 font-bold shadow-sm focus-visible:ring-accent/30"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PAYROLL_TAX_PLUGINS.map((plugin) => (
+                    <SelectItem key={plugin} value={plugin}>
+                      {t(`finRules.field.payrollTaxPlugin_${plugin}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] leading-relaxed text-content-secondary">
+                {t("finRules.field.payrollTaxPluginHint")}
               </p>
             </div>
             {payrollEnabled && socialRangeInvalid && (

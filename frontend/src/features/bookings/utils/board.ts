@@ -1,5 +1,7 @@
-import { formatTime12h, getApiErrorMessage } from "@/lib/core/utils";
+import { formatDate, formatTime12h, getApiErrorMessage } from "@/lib/core/utils";
 import { toast } from "react-hot-toast";
+import i18n from "@/i18n";
+import { BRAND_NAME } from "@/lib/core/brand";
 import { toBoardStatusKey } from "@/features/appointments/status";
 
 export const TODAY = new Date().toISOString().slice(0, 10);
@@ -115,7 +117,9 @@ export const statusConfig = (status) => {
 };
 
 export const getBookingCustomerName = (booking) =>
-  booking?.customerName || booking?.customer_name || "عميل مجهول";
+  booking?.customerName ||
+  booking?.customer_name ||
+  i18n.t("bookings:card.unknownCustomer", { defaultValue: "عميل مجهول" });
 
 export const DATE_FILTERS = [
   { id: "today", label: "اليوم" },
@@ -181,21 +185,31 @@ export const emptyForm = {
 // WhatsApp Message Automation Helper
 export const sendWhatsAppMessage = (booking, type) => {
   const phone = String(booking.customer_phone || "").replace(/\D/g, "");
-  if (!phone) return toast.error("رقم هاتف العميل غير متوفر");
+  if (!phone) return toast.error(i18n.t("bookings:whatsapp.noPhone"));
 
   const name = getBookingCustomerName(booking);
   const time = formatTime12h(timeOnly(booking.appointment_time));
-  const date = booking.appointment_date;
-  const barber = booking.barber_name || "الخبير المختص";
+  const date = formatDate(booking.appointment_date);
+  const barber =
+    booking.barber_name || i18n.t("bookings:whatsapp.barberFallback");
 
-  let message = "";
-  if (type === "reminder") {
-    message = `مرحباً ${name} 👋✨\nنود تذكيرك بموعدك اليوم ${date} في تمام الساعة ${time} مع الخبير (${barber}) في صالون Salon Pro Pro.\nننتظر زيارتك بكل رحب وسرور! 💈✂️`;
-  } else if (type === "confirm") {
-    message = `أهلاً بك ${name} ✨\nتم تأكيد حجز موعدك بنجاح يوم ${date} الساعة ${time} مع الخبير (${barber}) في صالون Salon Pro Pro.\nيسعدنا دائماً تقديم أرقى الخدمات لك! ✂️🌟`;
-  } else if (type === "thank_you") {
-    message = `عزيزنا ${name} 🌟\nسعدنا جداً بزيارتك اليوم في صالون Salon Pro Pro!\nنأمل أن تكون التجربة والخدمة قد حازت على رضاك التام. نتطلع لرؤيتك مجدداً قريباً! ✨💈`;
-  }
+  const messageKey =
+    type === "reminder"
+      ? "reminder"
+      : type === "confirm"
+        ? "confirm"
+        : type === "thank_you"
+          ? "thankYou"
+          : null;
+  const message = messageKey
+    ? i18n.t(`bookings:whatsapp.${messageKey}`, {
+        name,
+        date,
+        time,
+        barber,
+        brand: BRAND_NAME,
+      })
+    : "";
 
   const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
   window.open(url, "_blank");

@@ -59,10 +59,17 @@ function BookingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const surfaceView = searchParams.get("view") === "timeline" ? "timeline" : "list";
   const setSurfaceView = (v: string) => {
-    const next = new URLSearchParams(searchParams);
-    if (v === "timeline") next.set("view", "timeline");
-    else next.delete("view");
-    setSearchParams(next, { replace: true });
+    // Functional update: the filter model also writes these params, and a
+    // stale copy of the current params would drop its latest changes.
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (v === "timeline") next.set("view", "timeline");
+        else next.delete("view");
+        return next;
+      },
+      { replace: true },
+    );
   };
 
   return (
@@ -76,7 +83,8 @@ function BookingsPage() {
         icon={Calendar}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <SavedViewsMenu
+            {surfaceView === "list" && (
+              <SavedViewsMenu
               kind="bookings"
               current={{
                 dateFilter,
@@ -102,6 +110,7 @@ function BookingsPage() {
                 setSurfaceView("list");
               }}
             />
+            )}
             <BookingsHeaderActions
               surfaceView={surfaceView}
               onSurfaceViewChange={setSurfaceView}

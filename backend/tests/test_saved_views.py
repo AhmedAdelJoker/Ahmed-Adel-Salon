@@ -155,3 +155,107 @@ def test_frontdesk_kinds_follow_page_roles(client, db_session):
 
     listed = client.get("/api/v1/saved-views?kind=bookings", headers=barber)
     assert [row["name"] for row in listed.json()] == ["متأخرة"]
+
+
+def test_attendance_views_are_per_user_and_management_only(client, db_session):
+    owner = _headers(client, db_session, "sv-att-owner")
+    other = _headers(client, db_session, "sv-att-other")
+    cashier = _headers(client, db_session, "sv-att-cashier", role="cashier")
+    payload = {
+        "area": "records",
+        "sub": "calendar",
+        "startDate": "2026-12-01",
+        "endDate": "2026-12-31",
+        "searchTerm": "",
+    }
+
+    created = client.post(
+        "/api/v1/saved-views",
+        json={"kind": "attendance", "name": "مراجعة ديسمبر", "payload": payload},
+        headers=owner,
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["payload"] == payload
+
+    mine = client.get("/api/v1/saved-views?kind=attendance", headers=owner)
+    assert [row["name"] for row in mine.json()] == ["مراجعة ديسمبر"]
+    assert client.get("/api/v1/saved-views?kind=attendance", headers=other).json() == []
+
+    denied = client.get("/api/v1/saved-views?kind=attendance", headers=cashier)
+    assert denied.status_code == 403, denied.text
+
+
+def test_saved_views_reject_malformed_reports_payload(client, db_session):
+    headers = _headers(client, db_session, "sv-malformed")
+
+    def post(payload, name="x"):
+        return client.post(
+            "/api/v1/saved-views",
+            json={"kind": "reports", "name": name, "payload": payload},
+            headers=headers,
+        )
+
+    assert post({"tab": "hacked"}).status_code == 422
+    assert post({"preset": "forever"}).status_code == 422
+    assert post({"view": "cockpit"}).status_code == 422
+    assert post({"range": {"from": "2026-12-10", "to": "2026-12-01"}}).status_code == 422
+    assert post({"range": {"from": "10/12/2026", "to": "2026-12-01"}}).status_code == 422
+    assert post({"range": "last-week"}).status_code == 422
+
+    ok = post(
+        {
+            "preset": "month",
+            "tab": "ledger",
+            "view": "overview",
+            "range": {"from": "2026-12-01", "to": "2026-12-07"},
+        },
+        name="valid",
+    )
+    assert ok.status_code == 201, ok.text
+
+
+def test_saved_views_reject_malformed_payroll_oversized_and_updates(client, db_session):
+    headers = _headers(client, db_session, "sv-malformed-2")
+
+    bad_period = client.post(
+        "/api/v1/saved-views",
+        json={
+            "kind": "payroll",
+            "name": "x",
+            "payload": {"period": {"month": 13, "year": 2026}},
+        },
+        headers=headers,
+    )
+    assert bad_period.status_code == 422
+
+    bad_view = client.post(
+        "/api/v1/saved-views",
+        json={"kind": "payroll", "name": "x", "payload": {"view": "kanban"}},
+        headers=headers,
+    )
+    assert bad_view.status_code == 422
+
+    huge = client.post(
+        "/api/v1/saved-views",
+        json={"kind": "reports", "name": "x", "payload": {"blob": "x" * 9000}},
+        headers=headers,
+    )
+    assert huge.status_code == 422
+
+    created = client.post(
+        "/api/v1/saved-views",
+        json={"kind": "reports", "name": "upd", "payload": {"preset": "week"}},
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    view_id = created.json()["id"]
+
+    bad_update = client.put(
+        f"/api/v1/saved-views/{view_id}",
+        json={"payload": {"tab": "nope"}},
+        headers=headers,
+    )
+    assert bad_update.status_code == 422
+    # The stored payload is untouched by the rejected update.
+    listed = client.get("/api/v1/saved-views?kind=reports", headers=headers)
+    assert listed.json()[0]["payload"] == {"preset": "week"}

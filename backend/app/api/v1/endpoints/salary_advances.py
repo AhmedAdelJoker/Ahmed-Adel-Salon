@@ -5,7 +5,9 @@ from sqlalchemy import func, and_, or_
 from typing import List, Optional
 
 from app.core.clock import salon_now, utc_now_naive
+from app.services import payroll_service
 from app.services.expense_governance import OPEN_EDIT_STATUSES, ensure_month_open
+from app.services.payroll_realtime import publish_payroll_event
 
 from app.db.session import get_db
 from app.api.deps import require_owner_or_manager
@@ -66,6 +68,12 @@ def create_salary_advance(
     advance_date = payload.advance_date or utc_now_naive()
     advance_day = (payload.advance_date or salon_now()).date()
     ensure_month_open(db, advance_day, "إضافة سلفة ومصروفها")
+    # A salary advance dated inside a locked payroll period would change a
+    # sealed payslip's deduction without touching the payslip itself.
+    try:
+        payroll_service.ensure_payroll_period_open(db, advance_day.year, advance_day.month)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
         
     db_obj = SalaryAdvance(
         **payload.model_dump(),
@@ -113,7 +121,14 @@ def create_salary_advance(
 
     db.commit()
     db.refresh(db_obj)
-    
+
+    publish_payroll_event(
+        "payroll_advance_created",
+        year=advance_day.year,
+        month=advance_day.month,
+        record_id=db_obj.id,
+        actor_id=current_user.id,
+    )
     db_obj.employee_name = employee.full_name
     return db_obj
 
@@ -136,6 +151,13 @@ def delete_salary_advance(
             status_code=400,
             detail="لا يمكن حذف سلفة تم خصمها بالفعل من الراتب"
         )
+
+    advance_day = db_obj.advance_date
+    if advance_day is not None:
+        try:
+            payroll_service.ensure_payroll_period_open(db, advance_day.year, advance_day.month)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     linked_expense = (
         db.query(Expense)
@@ -191,6 +213,14 @@ def delete_salary_advance(
 
     db.delete(db_obj)
     db.commit()
+    if advance_day is not None:
+        publish_payroll_event(
+            "payroll_advance_deleted",
+            year=advance_day.year,
+            month=advance_day.month,
+            record_id=advance_id,
+            actor_id=current_user.id,
+        )
     return None
 
 

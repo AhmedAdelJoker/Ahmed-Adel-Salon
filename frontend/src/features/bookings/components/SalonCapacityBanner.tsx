@@ -34,15 +34,15 @@ export default function SalonCapacityBanner() {
         </div>
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <h3 className="text-sm sm:text-base font-black text-content">
+            <h3 className="text-sm sm:text-base font-bold text-content">
               {t("capacity.title")}
             </h3>
             <Badge
               className={cn(
-                "text-label-sm font-black border-none px-2 h-5",
+                "text-label-sm font-bold px-2 h-5",
                 salonCapacity.isBusy
-                  ? "bg-danger text-white animate-pulse"
-                  : "bg-success text-white",
+                  ? "bg-danger-bg text-danger border border-danger-line animate-pulse"
+                  : "bg-success-bg text-success border border-success-line",
               )}
             >
               {salonCapacity.isBusy

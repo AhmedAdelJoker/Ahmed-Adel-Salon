@@ -39,25 +39,14 @@ ABSENCE_REASON = "غياب بدون إذن"
 DAY_RATE_QUANTUM = Decimal("0.01")
 
 
-def _employee_work_days(emp: Employee) -> list[int]:
-    raw = emp.work_days_json
-    if isinstance(raw, list) and raw:
-        try:
-            return sorted({int(d) for d in raw if str(d).isdigit() and 0 <= int(d) <= 6})
-        except (TypeError, ValueError):
-            pass
-    # Monday=0 ... Sunday=6; defaults to working all days except Friday(4).
-    return [0, 1, 2, 3, 5, 6]
-
-
 def employee_work_days(db: Session, emp: Employee) -> list[int]:
     """The weekdays this employee is scheduled to work (Python weekday()).
 
-    The per-employee table is the source: migration 7c1d9e2a4b6f backfilled
-    it from work_days_json and converted the legacy Sunday=0 rows, so every
-    reader (absence, payroll metrics, the late engine) now resolves through
-    the same rows. The JSON column remains only as a fallback for employees
-    the backfill could not reach.
+    The per-employee table is the only source: migration 7c1d9e2a4b6f
+    backfilled it from the legacy work-days JSON (and converted the Sunday=0
+    rows), and hrwd20261 backfilled any stragglers the same way before
+    dropping the column. An employee with no rows keeps the salon default
+    below — the same default the JSON fallback used when it was unset.
     """
     rows = (
         db.query(EmployeeWorkingHour.day_of_week)
@@ -72,7 +61,8 @@ def employee_work_days(db: Session, emp: Employee) -> list[int]:
     )
     if days:
         return days
-    return _employee_work_days(emp)
+    # Monday=0 ... Sunday=6; defaults to working all days except Friday(4).
+    return [0, 1, 2, 3, 5, 6]
 
 
 def _hire_date(emp: Employee) -> Optional[date]:
@@ -119,7 +109,7 @@ def ensure_absence_penalties(
         base = Decimal(str(emp.base_salary or 0))
         if base <= 0:
             continue
-        work_days = _employee_work_days(emp)
+        work_days = employee_work_days(db, emp)
         hire = _hire_date(emp)
 
         d = date(year, month, 1)

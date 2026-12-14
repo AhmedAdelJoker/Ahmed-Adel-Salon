@@ -118,6 +118,14 @@ const CATEGORY_GROUP_AR_LABEL: Record<string, string> = {
 export const CATEGORIES = Object.keys(CATEGORY_GROUP_BY_AR_LABEL);
 
 /**
+ * Canonical category codes in catalog order ("salaries", "rent", ...).
+ * Since Phase 2 these codes are what the API stores in `expenses.category`
+ * and what the form/filter dropdowns submit; the Arabic labels above stay
+ * as the display fallback for legacy rows.
+ */
+export const CATEGORY_CODES = Object.values(CATEGORY_GROUP_BY_AR_LABEL);
+
+/**
  * Payment methods and their translation keys.
  *
  * `labelKey` points at the shared `owner` namespace (`finFeat.pay.*`) so the

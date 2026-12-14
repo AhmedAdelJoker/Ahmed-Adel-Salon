@@ -97,7 +97,7 @@ function SchedulePage({ embedded = false }: { embedded?: boolean }) {
   };
 
   return (
-    <PageShell className="relative">
+    <PageShell className={cn("relative", embedded && "gap-4 pb-0 lg:pb-0")}>
       {!embedded && (
         <PageHeader
           title={t("page.title")}

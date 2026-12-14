@@ -7,10 +7,13 @@ export default function ArchiveView({
   t,
   locale,
   language,
+  searchTerm,
 }: {
   t: TranslateFn;
   locale: string;
   language?: string;
+  /** Command-bar employee search: narrows the expanded day detail rows. */
+  searchTerm?: string;
 }) {
   return (
     <div
@@ -25,13 +28,13 @@ export default function ArchiveView({
         icon={History}
         badge={t("attendance.archiveBadge")}
         actions={
-          <p className="max-w-[280px] text-[10px] font-semibold leading-relaxed text-content-secondary">
+          <p className="max-w-[280px] text-xs font-semibold leading-relaxed text-content-secondary">
             {t("attendance.archiveMonthlyNote")}
           </p>
         }
       />
 
-      <MonthlyRegister t={t} locale={locale} language={language} />
+      <MonthlyRegister t={t} locale={locale} language={language} searchTerm={searchTerm} />
     </div>
   );
 }

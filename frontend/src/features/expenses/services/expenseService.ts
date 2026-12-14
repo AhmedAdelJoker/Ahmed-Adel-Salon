@@ -5,6 +5,7 @@ const expenseService = {
   list: (params) =>
     api.get("/expenses", { params }).then(normalizeListResponse),
   creators: () => api.get("/expenses/creators").then(normalizeListResponse),
+  categories: () => api.get("/expenses/categories").then(normalizeListResponse),
   analytics: (params) =>
     api.get("/expenses/analytics", { params }).then(normalizeItemResponse),
   summary: () => api.get("/expenses/summary").then(normalizeItemResponse),

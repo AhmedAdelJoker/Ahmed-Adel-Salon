@@ -59,12 +59,17 @@ export function ErrorSummary({ title, items, focusKey, className }: ErrorSummary
       role="alert"
       aria-labelledby={headingId}
       className={cn(
-        "rounded-xl border border-danger-line bg-danger-bg px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/60",
+        "rounded-2xl border border-danger-line bg-danger-bg px-4 py-3.5 shadow-elev1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/60",
         className,
       )}
     >
-      <p id={headingId} className="flex items-center gap-2 text-label-sm font-semibold text-danger-content">
-        <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
+      <p id={headingId} className="flex items-center gap-2 text-sm font-bold text-danger-content">
+        <span
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-danger-bg text-danger-content ring-1 ring-danger-line"
+          aria-hidden="true"
+        >
+          <AlertTriangle size={14} />
+        </span>
         {title}
       </p>
       <ul className="mt-2 space-y-1 pe-4">

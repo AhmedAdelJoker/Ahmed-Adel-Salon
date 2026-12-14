@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Res
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session, joinedload
 from typing import List, Optional
+import csv
+import io
 import os
 import uuid
 import shutil
@@ -11,14 +13,18 @@ import shutil
 from app.db.session import get_db
 from app.api.deps import require_manage_employees, require_any_staff, require_view_employees
 from app.core.booking_status import holds_barber_time
-from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive, utc_to_salon_naive
+from app.core.clock import salon_now, utc_to_salon_naive
 from app.models.appointment import Appointment
 from app.models.employee import Employee
+from app.models.onboarding import EmployeeOnboardingStep
+from app.models.employment_history import EmployeeCompensation, EmploymentContract
+from app.models.activity_log import ActivityLog
 from app.models.service import Service
 from app.models.user import User
 from app.schemas.employee import (
     EmployeeArchiveRequest,
     EmployeeCreate,
+    OnboardingStepUpdate,
     EmployeeStats,
     EmployeeUpdate,
     EmployeeRead,
@@ -26,16 +32,28 @@ from app.schemas.employee import (
     EmployeePOSItem,
 )
 from app.utils.media import process_image_content, get_upload_path
-from app.core.employee_rules import (
-    SERVICE_PROVIDER_JOB_TITLES,
-    digits_only,
-    is_service_provider_job_title,
-)
+from app.core.employee_rules import is_service_provider_job_title
 from app.core.security import get_password_hash, validate_password_strength
 from app.core.rbac import can_access
 from app.core.roles import UserRole, normalize_role
 from app.core.upload_security import validate_image
 from app.core.audit import audit_log, audit_log_atomic
+from app.services.hr.employee_service import (
+    archive_employee_record,
+    compute_roster_stats,
+    ensure_employee_mutable,
+    ensure_identity_is_free,
+    apply_roster_filters,
+    purge_employee_record,
+    record_compensation_if_changed,
+    record_contract_if_changed,
+    record_initial_history,
+    restore_employee_record,
+)
+from app.services.hr.onboarding_service import (
+    ensure_onboarding_checklist,
+    set_onboarding_step_status,
+)
 
 router = APIRouter(prefix="/employees", tags=["Employees"])
 
@@ -62,64 +80,6 @@ def _bump_token_version(user: User) -> None:
     user.token_version = int(user.token_version or 0) + 1
 
 
-def _ensure_employee_mutable(
-    db: Session,
-    employee: Employee,
-    current_user: User,
-) -> None:
-    if not employee.user_id:
-        return
-    linked_user = db.query(User).filter(User.id == employee.user_id).first()
-    if linked_user and not can_access(linked_user.role, current_user.role):
-        raise HTTPException(
-            status_code=403,
-            detail="لا يمكنك تعديل موظف مرتبط بدور أعلى من دورك",
-        )
-
-
-def _ensure_identity_is_free(
-    db: Session,
-    *,
-    phone: Optional[str] = None,
-    national_id: Optional[str] = None,
-    exclude_id: Optional[int] = None,
-) -> None:
-    """One person, one primary number and one national id.
-
-    Two employees sharing a number means attendance and payouts land against
-    the wrong person, and two rows sharing a national id is the duplicate a
-    payroll audit finds months later. 409 rather than 400: the request is
-    well-formed, it just conflicts with a record that already exists, and the
-    message says exactly which one so the owner can go look.
-
-    `phone` and `national_id` are expected already normalized by the schema
-    (digits only, English numerals); they are normalized again here so a direct
-    caller cannot skip it.
-    """
-    if phone:
-        digits = digits_only(phone)
-        query = db.query(Employee).filter(Employee.phone_primary == digits)
-        if exclude_id is not None:
-            query = query.filter(Employee.id != exclude_id)
-        holder = query.first()
-        if holder:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"رقم الجوال مسجل بالفعل للموظف: {holder.full_name}",
-            )
-
-    if national_id:
-        digits = digits_only(national_id)
-        query = db.query(Employee).filter(Employee.national_id == digits)
-        if exclude_id is not None:
-            query = query.filter(Employee.id != exclude_id)
-        holder = query.first()
-        if holder:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"رقم الهوية مسجل بالفعل للموظف: {holder.full_name}",
-            )
-
 @router.post("/upload-image")
 async def upload_employee_image(
     file: UploadFile = File(...),
@@ -130,6 +90,22 @@ async def upload_employee_image(
     upload_dir = get_upload_path("profiles")
     filename = process_image_content(content, file.filename, upload_dir)
     return {"url": f"/uploads/profiles/{filename}"}
+
+@router.get("/departments")
+def list_departments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_view_employees),
+):
+    """Distinct departments present on the roster, for the filter dropdown."""
+    rows = (
+        db.query(Employee.department)
+        .filter(Employee.department.isnot(None), Employee.department != "")
+        .distinct()
+        .order_by(Employee.department.asc())
+        .all()
+    )
+    return [row[0] for row in rows]
+
 
 @router.get("", response_model=List[EmployeeListItem])
 def list_employees(
@@ -146,6 +122,9 @@ def list_employees(
     # dropped and the count above it disagrees with the list below it.
     exclude_status: Optional[str] = Query(None, alias="excludeStatus"),
     q: Optional[str] = Query(None),
+    department: Optional[str] = Query(None),
+    contract_end_within_days: Optional[int] = Query(None, ge=1, le=365, alias="contractEndWithinDays"),
+    document_state: Optional[str] = Query(None, alias="documentState"),
     limit: int = Query(2000, ge=1, le=2000),
     offset: int = Query(0, ge=0),
     page: Optional[int] = Query(None, ge=1),
@@ -153,23 +132,21 @@ def list_employees(
 ):
     query = db.query(Employee).options(joinedload(Employee.assistant_of), joinedload(Employee.services))
     
-    if job_title:
-        query = query.filter(Employee.job_title == job_title)
-    if status:
-        query = query.filter(Employee.status == status)
-    if exclude_status:
-        query = query.filter(Employee.status != exclude_status)
     # Free-text over name/phone/national id. Mirrors /employees/archive so the
     # two rosters answer the same "who is this number?" question; the
     # add-employee form uses it to catch a phone or a national id that is
     # already on file before saving.
-    if q:
-        like = f"%{q}%"
-        query = query.filter(
-            (Employee.full_name.ilike(like))
-            | (Employee.phone_primary.ilike(like))
-            | (Employee.national_id.ilike(like))
-        )
+    query = apply_roster_filters(
+        query,
+        db,
+        job_title=job_title,
+        status=status,
+        exclude_status=exclude_status,
+        q=q,
+        department=department,
+        contract_end_within_days=contract_end_within_days,
+        document_state=document_state,
+    )
     
     eff_offset = offset
     eff_limit = limit
@@ -212,9 +189,11 @@ def list_archived_employees(
 ):
     """List archived employees (resigned only). Owner and Manager can view.
 
-    An employee on leave (`suspended`) is NOT archived: the salon keeps them in
-    the team list with a "في إجازة" badge, one tap away from coming back. The
-    archive is for people who left (`resigned`).
+    A suspended employee is NOT archived: the salon keeps them in the team
+    list with a "suspended" badge, one tap away from coming back. Suspended
+    is an administrative state, not a leave — approved leave lives in
+    `leave_requests` / `employee_time_off`. The archive is for people who
+    left (`resigned`).
 
     Most recent departure first. Rows that left before the archive kept a date
     sort after every dated one rather than posing as the newest leaver, and the
@@ -274,34 +253,8 @@ def employee_stats(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_view_employees),
 ):
-    """Roster counts for the whole team, not for one page of it.
-
-    The HR board computed "total staff" from the 50 rows it was showing, so the
-    headline moved when the owner turned the page. One grouped query per number,
-    over the whole table, so the board and the pagination agree.
-    """
-    by_status = dict(
-        db.query(Employee.status, func.count(Employee.id)).group_by(Employee.status).all()
-    )
-    service_providers = list(SERVICE_PROVIDER_JOB_TITLES)
-
-    def _count(*conditions):
-        return (
-            db.query(func.count(Employee.id)).filter(*conditions).scalar() or 0
-        )
-
-    return EmployeeStats(
-        total=_count(),
-        active=by_status.get("active", 0),
-        suspended=by_status.get("suspended", 0),
-        resigned=by_status.get("resigned", 0),
-        barbers=_count(
-            Employee.job_title.in_(service_providers), Employee.status == "active"
-        ),
-        assistants=_count(
-            Employee.job_title == "barber_assistant", Employee.status == "active"
-        ),
-    )
+    """Roster counts for the whole team (see services.hr.employee_service)."""
+    return EmployeeStats(**compute_roster_stats(db))
 
 
 @router.get("/contracts-expiring")
@@ -342,6 +295,248 @@ def list_expiring_contracts(
         }
         for employee in rows
     ]
+
+
+@router.get("/{employee_id}/activity")
+def employee_activity(
+    employee_id: int,
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_view_employees),
+):
+    """The audit trail for one person, newest first.
+
+    Reads the same `activity_logs` rows the archive/restore/delete paths
+    write atomically with the change (`audit_log_atomic`), so the profile
+    timeline can never disagree with the trail. Dates and actor only — the
+    raw description stays in the audit screens, not in a form the owner
+    reads every day.
+    """
+    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="الموظف غير موجود")
+
+    rows = (
+        db.query(ActivityLog)
+        .options(joinedload(ActivityLog.user))
+        .filter(
+            ActivityLog.entity_type == "employee",
+            ActivityLog.entity_id == employee_id,
+        )
+        .order_by(ActivityLog.created_at.desc(), ActivityLog.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        {
+            "id": row.id,
+            "action": row.action,
+            "actor": row.user.full_name if row.user else None,
+            "at": row.created_at.isoformat() if row.created_at else None,
+        }
+        for row in rows
+    ]
+
+
+@router.get("/export")
+def export_employees(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_manage_employees),
+    job_title: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    exclude_status: Optional[str] = Query(None, alias="excludeStatus"),
+    q: Optional[str] = Query(None),
+    ids: Optional[str] = Query(None),
+    department: Optional[str] = Query(None),
+    contract_end_within_days: Optional[int] = Query(None, ge=1, le=365, alias="contractEndWithinDays"),
+    document_state: Optional[str] = Query(None, alias="documentState"),
+):
+    """The roster as CSV, honouring the same filters as the list.
+
+    Manage-permission on purpose: the file carries salary columns. The BOM
+    keeps Arabic headers readable when the salon opens it in Excel, which is
+    where this file will actually live.
+    """
+    query = db.query(Employee)
+    if ids:
+        selected = [int(x) for x in ids.split(",") if x.strip().isdigit()][:5000]
+        if selected:
+            query = query.filter(Employee.id.in_(selected))
+    query = apply_roster_filters(
+        query,
+        db,
+        job_title=job_title,
+        status=status,
+        exclude_status=exclude_status,
+        q=q,
+        department=department,
+        contract_end_within_days=contract_end_within_days,
+        document_state=document_state,
+    )
+
+    rows = (
+        query.order_by(Employee.display_order.asc(), Employee.id.desc())
+        .limit(5000)
+        .all()
+    )
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(
+        [
+            "الاسم",
+            "المسمى الوظيفي",
+            "الجوال",
+            "الحالة",
+            "نوع التعيين",
+            "تاريخ التعيين",
+            "انتهاء العقد",
+            "الراتب الأساسي",
+            "العمولة (%)",
+            "حوافز ثابتة",
+            "طريقة الصرف",
+        ]
+    )
+    for employee in rows:
+        writer.writerow(
+            [
+                employee.full_name,
+                employee.job_title or "",
+                employee.phone_primary or "",
+                employee.status or "",
+                employee.employment_type or "",
+                employee.hire_date.date().isoformat() if employee.hire_date else "",
+                employee.contract_end_date.isoformat() if employee.contract_end_date else "",
+                str(employee.base_salary or 0),
+                str(employee.commission_rate or 0),
+                str(employee.fixed_bonus or 0),
+                employee.payment_method or "",
+            ]
+        )
+
+    filename = f"employees-{salon_now().date().isoformat()}.csv"
+    return Response(
+        content="\ufeff" + buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{employee_id}/contracts")
+def employee_contracts(
+    employee_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_view_employees),
+):
+    """Agreed contract periods for one person, newest first."""
+    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="الموظف غير موجود")
+
+    rows = (
+        db.query(EmploymentContract)
+        .filter(EmploymentContract.employee_id == employee_id)
+        .order_by(EmploymentContract.start_date.desc(), EmploymentContract.id.desc())
+        .all()
+    )
+    return [
+        {
+            "id": row.id,
+            "contractType": row.contract_type,
+            "startDate": row.start_date.isoformat(),
+            "endDate": row.end_date.isoformat() if row.end_date else None,
+            "status": row.status,
+            "createdById": row.created_by_id,
+        }
+        for row in rows
+    ]
+
+
+@router.get("/{employee_id}/compensations")
+def employee_compensations(
+    employee_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_manage_employees),
+):
+    """Agreed pay packages for one person, newest first. Salaries stay gated."""
+    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="الموظف غير موجود")
+
+    rows = (
+        db.query(EmployeeCompensation)
+        .filter(EmployeeCompensation.employee_id == employee_id)
+        .order_by(EmployeeCompensation.effective_from.desc(), EmployeeCompensation.id.desc())
+        .all()
+    )
+    return [
+        {
+            "id": row.id,
+            "effectiveFrom": row.effective_from.isoformat(),
+            "effectiveTo": row.effective_to.isoformat() if row.effective_to else None,
+            "baseSalary": str(row.base_salary),
+            "commissionRate": str(row.commission_rate),
+            "fixedBonus": str(row.fixed_bonus),
+            "approvedById": row.approved_by_id,
+        }
+        for row in rows
+    ]
+
+
+def _onboarding_row(row: EmployeeOnboardingStep) -> dict:
+    return {
+        "id": row.id,
+        "stepKey": row.step_key,
+        "titleAr": row.title_ar,
+        "titleEn": row.title_en,
+        "position": row.position,
+        "status": row.status,
+        "completedAt": row.completed_at.isoformat() if row.completed_at else None,
+        "completedById": row.completed_by_id,
+    }
+
+
+@router.get("/{employee_id}/onboarding")
+def employee_onboarding(
+    employee_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_view_employees),
+):
+    """The hire's onboarding checklist (created lazily on first read)."""
+    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="الموظف غير موجود")
+
+    rows = ensure_onboarding_checklist(db, employee)
+    db.commit()
+    return [_onboarding_row(row) for row in rows]
+
+
+@router.put("/{employee_id}/onboarding/{step_id}")
+def update_employee_onboarding_step(
+    employee_id: int,
+    step_id: int,
+    payload: OnboardingStepUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_manage_employees),
+):
+    """Mark one onboarding step done / pending / skipped."""
+    employee = db.query(Employee).filter(Employee.id == employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="الموظف غير موجود")
+
+    step = (
+        db.query(EmployeeOnboardingStep)
+        .filter(
+            EmployeeOnboardingStep.id == step_id,
+            EmployeeOnboardingStep.employee_id == employee_id,
+        )
+        .first()
+    )
+    if not step:
+        raise HTTPException(status_code=404, detail="خطوة الإعداد غير موجودة")
+
+    return _onboarding_row(set_onboarding_step_status(db, step, payload.status, current_user))
 
 
 @router.get("/{employee_id}/archive-impact")
@@ -482,7 +677,7 @@ def set_employee_services(
     employee = db.query(Employee).filter(Employee.id == employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="Employee not found")
-    _ensure_employee_mutable(db, employee, current_user)
+    ensure_employee_mutable(db, employee, current_user)
     
     services = db.query(Service).filter(Service.id.in_(service_ids)).all()
     employee.services = services
@@ -536,7 +731,7 @@ def create_employee(
 
     # Identity conflicts next, before a login user is created or any row is
     # touched: a 409 must leave nothing half-written behind it.
-    _ensure_identity_is_free(
+    ensure_identity_is_free(
         db,
         phone=data.get("phone_primary"),
         national_id=data.get("national_id"),
@@ -575,6 +770,8 @@ def create_employee(
             employee.services = services
         except Exception:
             pass
+    record_initial_history(db, employee, current_user.id)
+    ensure_onboarding_checklist(db, employee)
     db.commit()
     db.refresh(employee)
     return employee
@@ -589,7 +786,7 @@ def update_employee(
     employee = db.query(Employee).filter(Employee.id == employee_id).first()
     if not employee:
         raise HTTPException(status_code=404, detail="الموظف غير موجود")
-    _ensure_employee_mutable(db, employee, current_user)
+    ensure_employee_mutable(db, employee, current_user)
 
     raw = payload.model_dump(exclude_unset=True)
     # Extract login-related fields before generic update
@@ -616,7 +813,7 @@ def update_employee(
     # An update must not be the side door around the create path's uniqueness —
     # and a number may collide with someone *other* than the row being edited,
     # hence the exclusion.
-    _ensure_identity_is_free(
+    ensure_identity_is_free(
         db,
         phone=update_data.get("phone_primary"),
         national_id=update_data.get("national_id"),
@@ -628,6 +825,15 @@ def update_employee(
         parent = db.query(Employee).filter(Employee.id == update_data["assistant_of_barber_id"]).first()
         if not parent:
             raise HTTPException(status_code=400, detail="الحلاق المسؤول غير موجود")
+
+    # Snapshot the effective-dated fields before the generic write, so the
+    # history rows below only appear when the terms actually changed.
+    previous_compensation = (
+        employee.base_salary,
+        employee.commission_rate,
+        employee.fixed_bonus,
+    )
+    previous_contract = (employee.employment_type, employee.contract_end_date)
 
     for field, value in update_data.items():
         if hasattr(employee, field):
@@ -720,54 +926,11 @@ def update_employee(
         except Exception:
             pass
 
+    record_compensation_if_changed(db, employee, current_user.id, previous_compensation)
+    record_contract_if_changed(db, employee, current_user.id, previous_contract)
     db.commit()
     db.refresh(employee)
     return employee
-
-def _set_staff_login_enabled(db: Session, employee: Employee, *, enabled: bool) -> bool:
-    """Open or close the staff login that travels with an employee row.
-
-    Archiving used to leave it standing: the person had left the salon, their
-    `users` row kept `is_active`, and every token they had already minted stayed
-    usable. Rotation on the way out kills those sessions; restoring re-opens the
-    account only because an owner asked for the person back by name.
-    """
-    if not employee.user_id:
-        return False
-    usr = db.query(User).filter(User.id == employee.user_id).first()
-    if not usr:
-        return False
-    usr.is_active = enabled
-    if not enabled:
-        usr.token_version = int(usr.token_version or 0) + 1
-    db.add(usr)
-    return True
-
-
-def _archive_instant(effective_date: Optional[_date], hire_date: Optional[datetime]) -> datetime:
-    """The instant to store as `archived_at` for an agreed last working day.
-
-    Kept as the shop's own midnight expressed in UTC, which is what every other
-    boundary in this codebase stores. A future date is rejected rather than
-    stored: leaving is a fact about a day that has happened, and a `resigned`
-    row with a future date silently hides the employee from today's schedule
-    while the owner believes they still have a shift to cover.
-    """
-    if effective_date is None:
-        return utc_now_naive()
-    today = salon_now().date()
-    if effective_date > today:
-        raise HTTPException(
-            status_code=400,
-            detail="تاريخ آخر يوم عمل لا يمكن أن يكون في المستقبل",
-        )
-    if hire_date is not None and effective_date < hire_date.date():
-        raise HTTPException(
-            status_code=400,
-            detail="تاريخ آخر يوم عمل لا يمكن أن يسبق تاريخ التعيين",
-        )
-    return salon_day_bounds_utc(effective_date)[0]
-
 
 @router.post("/{employee_id}/archive", response_model=EmployeeRead)
 def archive_employee(
@@ -777,56 +940,8 @@ def archive_employee(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_manage_employees),
 ):
-    """Move an employee to the archive: they left the salon.
-
-    Deliberately does **not** touch `show_in_pos` / `show_in_booking`. The old
-    flow switched both off "so a return starts clean", but every operational
-    surface already filters on `status == 'active'` and `is_active`, so the wipe
-    hid nothing extra -- and restore never switched them back, so an employee
-    who came back was invisible at the till and on the booking site until
-    someone found the two switches again. The switches stay what the owner set
-    them, because they describe a role, not an employment period.
-
-    The row is never deleted: payroll, invoices and attendance history all
-    point at it, and the archive is the record of who worked here.
-    """
-    employee = db.query(Employee).filter(Employee.id == employee_id).first()
-    if not employee:
-        raise HTTPException(status_code=404, detail="الموظف غير موجود")
-    _ensure_employee_mutable(db, employee, current_user)
-
-    if employee.status == "resigned":
-        raise HTTPException(status_code=400, detail="الموظف مؤرشف بالفعل")
-
-    archived_at = _archive_instant(payload.effective_date, employee.hire_date)
-    reason = (payload.reason or "").strip()[:500] or None
-
-    employee.status = "resigned"
-    employee.is_active = False
-    employee.archived_at = archived_at
-    employee.archive_reason = reason
-    employee.archived_by_user_id = current_user.id
-    login_closed = _set_staff_login_enabled(db, employee, enabled=False)
-
-    # Atomic audit: the trail commits with the archive, never after it.
-    audit_log_atomic(
-        db, request, current_user,
-        action="archive_employee",
-        entity_type="employee",
-        entity_id=employee_id,
-        description={
-            "archived_on": archived_at.isoformat(),
-            "reason": reason,
-            "login_closed": login_closed,
-            "visibility_preserved": {
-                "show_in_pos": bool(employee.show_in_pos),
-                "show_in_booking": bool(employee.show_in_booking),
-            },
-        },
-    )
-    db.commit()
-    db.refresh(employee)
-    return employee
+    """Archive an employee (see services.hr.employee_service)."""
+    return archive_employee_record(db, request, current_user, employee_id, payload)
 
 
 @router.post("/{employee_id}/restore", response_model=EmployeeRead)
@@ -836,50 +951,8 @@ def restore_employee(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_manage_employees),
 ):
-    """Bring an archived employee back to the team.
-
-    Only the employment decision is reversed. The visibility switches are left
-    exactly as the owner set them before the person left -- which is the whole
-    point of not wiping them on the way out -- and the login reopens with the
-    account it belonged to.
-    """
-    employee = db.query(Employee).filter(Employee.id == employee_id).first()
-    if not employee:
-        raise HTTPException(status_code=404, detail="الموظف غير موجود")
-    _ensure_employee_mutable(db, employee, current_user)
-
-    if employee.status != "resigned":
-        raise HTTPException(status_code=400, detail="الموظف ليس في الأرشيف")
-
-    restored_from = {
-        "archived_on": employee.archived_at.isoformat() if employee.archived_at else None,
-        "reason": employee.archive_reason,
-    }
-
-    employee.status = "active"
-    employee.is_active = True
-    employee.archived_at = None
-    employee.archive_reason = None
-    employee.archived_by_user_id = None
-    login_opened = _set_staff_login_enabled(db, employee, enabled=True)
-
-    audit_log_atomic(
-        db, request, current_user,
-        action="restore_employee",
-        entity_type="employee",
-        entity_id=employee_id,
-        description={
-            "restored_from": restored_from,
-            "login_reopened": login_opened,
-            "visibility": {
-                "show_in_pos": bool(employee.show_in_pos),
-                "show_in_booking": bool(employee.show_in_booking),
-            },
-        },
-    )
-    db.commit()
-    db.refresh(employee)
-    return employee
+    """Restore an archived employee (see services.hr.employee_service)."""
+    return restore_employee_record(db, request, current_user, employee_id)
 
 
 @router.delete("/{employee_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -889,49 +962,5 @@ def delete_employee(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_manage_employees),
 ):
-    employee = db.query(Employee).filter(Employee.id == employee_id).first()
-    if not employee:
-        raise HTTPException(status_code=404, detail="الموظف غير موجود")
-    _ensure_employee_mutable(db, employee, current_user)
-
-    # The archive is the way out of the roster; a hard delete is not. This
-    # endpoint still exists for rows that never accumulated history, but the
-    # ORM cascades would silently erase the attendance/penalty record on
-    # success — and blow up as a 500 on the payroll/invoice foreign keys.
-    # Refuse with 409 instead of either outcome.
-    from app.models.employee_presence_log import AttendancePenalty, EmployeePresenceLog
-    from app.models.payroll_record import PayrollRecord
-
-    has_history = (
-        db.query(PayrollRecord.id)
-        .filter(PayrollRecord.employee_id == employee_id)
-        .first()
-        or db.query(EmployeePresenceLog.id)
-        .filter(EmployeePresenceLog.employee_id == employee_id)
-        .first()
-        or db.query(AttendancePenalty.id)
-        .filter(AttendancePenalty.employee_id == employee_id)
-        .first()
-    )
-    if has_history:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="لا يمكن حذف موظف له سجل تاريخي (رواتب أو حضور أو جزاءات) — استخدم الأرشفة",
-        )
-
-    # Snapshot before delete — after `db.delete()` the ORM state is expunged.
-    snapshot = {
-        "full_name": employee.full_name,
-        "job_title": employee.job_title,
-        "phone": employee.phone_primary,
-    }
-    db.delete(employee)
-    audit_log_atomic(
-        db, request, current_user,
-        action="delete_employee",
-        entity_type="employee",
-        entity_id=employee_id,
-        description={"deleted": snapshot},
-    )
-    db.commit()
+    purge_employee_record(db, request, current_user, employee_id)
     return None

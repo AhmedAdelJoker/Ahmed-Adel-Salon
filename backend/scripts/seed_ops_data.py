@@ -191,8 +191,6 @@ def _ensure_staff(db) -> list[Employee]:
             is_active=True,
             show_in_pos=True,
             show_in_booking=True,
-            allow_online_booking=True,
-            allow_walk_in_assignment=True,
             base_salary=money(salary),
             commission_rate=Decimal(rate),
             fixed_bonus=money(bonus),

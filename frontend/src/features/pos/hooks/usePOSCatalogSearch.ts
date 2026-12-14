@@ -84,8 +84,9 @@ export async function searchCatalogItems(
 
   if (selectedBarberId) {
     const barber = barbers.find((b) => String(b.id) === String(selectedBarberId));
-    if (barber && Array.isArray(barber.service_ids) && barber.service_ids.length > 0) {
-      services = services.filter((s) => barber.service_ids.includes(s.id));
+    const barberServiceIds = barber?.serviceIds ?? barber?.service_ids;
+    if (barber && Array.isArray(barberServiceIds) && barberServiceIds.length > 0) {
+      services = services.filter((s) => barberServiceIds.includes(s.id));
     }
   }
 

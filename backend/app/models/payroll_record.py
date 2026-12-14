@@ -1,5 +1,3 @@
-from datetime import datetime
-from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import Column, Integer, String, Numeric, Text, DateTime, ForeignKey, UniqueConstraint, CheckConstraint, Index
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
@@ -51,6 +49,7 @@ class PayrollRecord(Base):
         Index("ix_payroll_records_created_at", "created_at"),
         Index("ix_payroll_records_employee_period", "employee_id", "period_year", "period_month"),
         Index("ix_payroll_records_status", "status"),
+        Index("ix_payroll_records_status_created", "status", "created_at"),
         CheckConstraint(
             "status IN ('draft', 'calculated', 'audited', 'paid', 'cancelled')",
             name="ck_payroll_records_status",

@@ -7,6 +7,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
     CheckConstraint,
 )
@@ -70,6 +71,15 @@ class Expense(Base):
     title = Column(String(255), nullable=True)
     amount = Column(Numeric(12, 2), nullable=False)
     category = Column(String(100), nullable=False, index=True)
+    # Phase 3: FK to the category catalog (by canonical code). The string
+    # column stays the denormalized code the reports group by; this pointer
+    # keeps the catalog join honest and lets a rename stay a one-row edit.
+    category_id = Column(Integer, ForeignKey("expense_categories.id"), nullable=True, index=True)
+    # Best-effort text layer extracted from a born-digital PDF receipt at
+    # save time (see services/receipt_text). NULL for images/scans — there
+    # is no OCR engine in the deployment yet, and an empty snippet must
+    # never look like "the receipt had no text".
+    receipt_text = Column(Text, nullable=True)
     description = Column(String(500), nullable=True)
     recipient_name = Column(String(255), nullable=True)
     payment_method = Column(String(50), nullable=True, default="cash")
@@ -94,6 +104,7 @@ class Expense(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
     created_by_user = relationship("User")
+    category_ref = relationship("ExpenseCategory", foreign_keys=[category_id])
 
     @property
     def created_by(self):

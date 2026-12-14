@@ -10,7 +10,7 @@ from app.models.customer import Customer
 from app.models.employee import Employee
 
 from app.api.deps import require_any_staff
-from app.api.v1.endpoints.appointments import _appointment_to_read
+from app.services.appointments.serialization import appointment_to_read
 from app.db.session import get_db
 from app.models.appointment import Appointment
 from app.models.user import User
@@ -196,7 +196,7 @@ def get_customer_active_bookings(
         .order_by(Appointment.appointment_date.desc(), Appointment.appointment_time.desc())
         .all()
     )
-    return [_appointment_to_read(db, b) for b in bookings]
+    return [appointment_to_read(db, b) for b in bookings]
 
 
 @router.get("/{booking_id}", response_model=AppointmentRead)
@@ -218,7 +218,7 @@ def get_booking(
     barber_id = getattr(current_user, "barber_id", None) or getattr(current_user, "employee_id", None)
     if current_user.role == "barber" and barber_id != booking.barber_id:
         raise HTTPException(status_code=403, detail="ليس لديك صلاحية لهذا الحجز")
-    return _appointment_to_read(db, booking)
+    return appointment_to_read(db, booking)
 
 
 

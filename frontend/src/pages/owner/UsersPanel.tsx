@@ -92,19 +92,29 @@ export default function UsersPanel({ embedded = false, onDirtyChange }: { embedd
         />
       )}
       {embedded && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-line">
-          <div>
-            <h3 className="text-sm font-black text-content flex items-center gap-2">
-              <ShieldCheck size={16} className="text-accent" /> {t("usersPanel.embeddedTitle")}
-            </h3>
-            <p className="text-[11px] font-bold text-content-secondary mt-1">{t("usersPanel.embeddedDesc")}</p>
+        <div className="flex flex-col gap-3 rounded-2xl border border-line bg-raised p-4 shadow-elev1 sm:p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/15 bg-accent/10 text-accent"
+              aria-hidden="true"
+            >
+              <ShieldCheck size={18} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-display text-[15px] font-bold leading-snug text-content">
+                {t("usersPanel.embeddedTitle")}
+              </h3>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-content-secondary">
+                {t("usersPanel.embeddedDesc")}
+              </p>
+            </div>
           </div>
           <Button
             onClick={() => {
               resetForm();
               setIsModalOpen(true);
             }}
-            className="h-10 rounded-xl px-5 font-black shrink-0"
+            className="h-10 shrink-0 rounded-xl px-5 font-black shadow-glow"
           >
             <Plus size={16} className="ms-1.5" /> {t("usersPanel.issue")}
           </Button>

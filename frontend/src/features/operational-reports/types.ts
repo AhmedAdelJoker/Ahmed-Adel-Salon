@@ -15,12 +15,19 @@
 
 import type { LucideIcon } from "lucide-react";
 
-export type OpTabId = "overview" | "performance" | "operations" | "ledger";
+export type OpTabId = "overview" | "performance" | "operations" | "ledger" | "customers";
 export type OpPresetId = "today" | "week" | "month" | "quarter" | "custom";
 
 export interface OpRange {
   from: string;
   to: string;
+}
+
+/** The shareable state of the reports hub (kept in the URL). */
+export interface OperationalUrlState {
+  range: OpRange;
+  preset: OpPresetId;
+  tab: OpTabId;
 }
 
 export interface OpSummaryMetric {
@@ -168,3 +175,69 @@ export interface SourceFailures {
   invoices: boolean;
   appointments: boolean;
 }
+
+/**
+ * Zero-value sections for a degraded source.
+ *
+ * These lived in the browser-side aggregation module until Phase A/B moved
+ * every figure to the server; only the empty shapes survived, because the
+ * panels render "unavailable" from the failure flags, not from missing
+ * numbers. Keep them next to the types they complete.
+ */
+export const EMPTY_CASH: CashSummary = {
+  income: 0,
+  expenses: 0,
+  net: 0,
+  marginPct: 0,
+  ownerDeposits: 0,
+  ownerWithdrawals: 0,
+  internalNet: 0,
+  voidedCount: 0,
+  voidedValue: 0,
+  timeline: [],
+  categories: [],
+  methods: [],
+  rows: [],
+  truncated: false,
+  fetched: 0,
+  total: 0,
+};
+
+export const EMPTY_INVOICES: InvoiceSummary = {
+  count: 0,
+  revenue: 0,
+  grossRevenue: 0,
+  discount: 0,
+  tax: 0,
+  productCount: 0,
+  productRevenue: 0,
+  unattributedRevenue: 0,
+  bridgeDifference: 0,
+  avgTicket: 0,
+  customers: 0,
+  services: 0,
+  voided: 0,
+  voidedValue: 0,
+  timeline: [],
+  serviceRanking: [],
+  staffRanking: [],
+  paymentMethods: [],
+  truncated: false,
+  fetched: 0,
+  total: 0,
+};
+
+export const EMPTY_APPOINTMENTS: AppointmentSummary = {
+  booked: 0,
+  completed: 0,
+  cancelled: 0,
+  noShow: 0,
+  scheduled: 0,
+  completionPct: 0,
+  attendancePct: 0,
+  cancelledPct: 0,
+  noShowPct: 0,
+  byHour: [],
+  byStatus: [],
+  truncated: false,
+};

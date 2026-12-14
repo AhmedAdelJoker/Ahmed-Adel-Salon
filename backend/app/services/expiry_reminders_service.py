@@ -34,23 +34,27 @@ def send_expiry_reminders(db: Session, *, window_days: int = WINDOW_DAYS) -> dic
     now_utc = utc_now_naive()
     horizon_utc = now_utc + timedelta(days=window_days)
 
+    # Suspended employees still have contracts that expire (and payroll
+    # consequences when they lapse) — only leavers drop out of both lists.
     contracts = (
         db.query(Employee)
         .filter(
             Employee.contract_end_date.isnot(None),
             Employee.contract_end_date >= today,
             Employee.contract_end_date <= horizon_date,
-            Employee.status == "active",
+            Employee.status != "resigned",
         )
         .order_by(Employee.contract_end_date.asc())
         .all()
     )
     documents = (
         db.query(EmployeeDocument)
+        .join(Employee, EmployeeDocument.employee_id == Employee.id)
         .filter(
             EmployeeDocument.expiry_date.isnot(None),
             EmployeeDocument.expiry_date >= now_utc,
             EmployeeDocument.expiry_date <= horizon_utc,
+            Employee.status != "resigned",
         )
         .order_by(EmployeeDocument.expiry_date.asc())
         .all()

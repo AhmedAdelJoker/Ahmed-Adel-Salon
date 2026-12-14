@@ -1,4 +1,4 @@
-import { currencyLabel, getCurrency } from "@/lib/core/currency";
+import { formatMoneyExact } from "@/lib/core/utils";
 import type { DailySummaryLabels } from "./labels";
 import { csvCell, csvRawNumber } from "./utils";
 import type {
@@ -14,18 +14,16 @@ export type SettlementApprovalStatus = "not_counted" | "pending" | "approved";
 
 export const SETTLEMENT_TOLERANCE = 0.01;
 
+/** Cash denominations the counter offers (EGP notes + common coins). */
+export const SETTLEMENT_DENOMINATIONS = [200, 100, 50, 20, 10, 5, 1, 0.5, 0.25];
+
 export function settlementNumber(value: unknown): number {
   const number = Number(value ?? 0);
   return Number.isFinite(number) ? number : 0;
 }
 
 export function formatSettlementVariance(value: unknown): string {
-  const number = settlementNumber(value);
-  const amount = new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Math.abs(number));
-  return `${number < 0 ? "-" : ""}${amount} ${currencyLabel(getCurrency())}`;
+  return formatMoneyExact(value);
 }
 
 export function isWithinSettlementTolerance(value: unknown): boolean {
@@ -39,6 +37,21 @@ export function isShiftCounted(shift: CashSettlementShiftRead): boolean {
 export function getSettlementStatus(shift: CashSettlementShiftRead): SettlementStatus {
   if (!isShiftCounted(shift)) return "unsettled";
   const variance = settlementNumber(shift.variance);
+  if (variance > SETTLEMENT_TOLERANCE + 1e-9) return "shortage";
+  if (variance < -SETTLEMENT_TOLERANCE - 1e-9) return "overage";
+  return "settled";
+}
+
+/**
+ * Aggregate day status from counted shifts only. A zero total variance with
+ * nothing counted is "unsettled", never a false "settled".
+ */
+export function aggregateSettlementStatus(
+  shifts: CashSettlementShiftRead[],
+  totalVariance: unknown,
+): SettlementStatus {
+  if (!shifts.some(isShiftCounted)) return "unsettled";
+  const variance = settlementNumber(totalVariance);
   if (variance > SETTLEMENT_TOLERANCE + 1e-9) return "shortage";
   if (variance < -SETTLEMENT_TOLERANCE - 1e-9) return "overage";
   return "settled";
@@ -206,6 +219,7 @@ export function buildCashSettlementCsv(
   const rows: unknown[][] = [
     [labels.settlementDate, data.date],
     [labels.settlementExpected, rawNumber(summary.total_expected)],
+    [labels.settlementExpectedCounted, rawNumber(summary.total_expected_counted ?? summary.total_expected)],
     [labels.settlementActual, rawNumber(summary.total_actual)],
     [labels.settlementVariance, rawNumber(summary.total_variance)],
     [labels.settlementCashIn, rawNumber(summary.total_in)],

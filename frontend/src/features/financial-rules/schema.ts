@@ -55,6 +55,17 @@ export function normalizePayrollEffectiveFrom(
   return `${match[1]}-${match[2]}-01`;
 }
 
+/** Registered statutory engines (mirrors backend payroll_plugins registry). */
+export const PAYROLL_TAX_PLUGINS = ["generic", "egypt", "saudi_gosi"] as const;
+export type PayrollTaxPlugin = (typeof PAYROLL_TAX_PLUGINS)[number];
+
+export function normalizePayrollTaxPlugin(value: unknown): string {
+  const name = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return (PAYROLL_TAX_PLUGINS as readonly string[]).includes(name)
+    ? name
+    : DEFAULT_FINANCIAL_RULES.payrollTaxPlugin;
+}
+
 export function sanitizeFinancialRules(input: unknown = {}): FinancialRules {
   const source: AnyRecord =
     input && typeof input === "object" ? (input as AnyRecord) : {};
@@ -138,6 +149,7 @@ export function sanitizeFinancialRules(input: unknown = {}): FinancialRules {
       merged.incomeTaxAnnualExemption,
       DEFAULT_FINANCIAL_RULES.incomeTaxAnnualExemption,
     ),
+    payrollTaxPlugin: normalizePayrollTaxPlugin(merged.payrollTaxPlugin),
     payrollEffectiveFrom: normalizePayrollEffectiveFrom(
       merged.payrollEffectiveFrom,
     ),

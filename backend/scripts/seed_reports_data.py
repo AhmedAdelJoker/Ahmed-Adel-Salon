@@ -96,6 +96,7 @@ if os.path.exists(_env_file):
 # --------------------------------------------------------------------------
 
 from app.core.clock import salon_timezone  # noqa: E402
+from app.core.pos import normalize_payment_instrument  # noqa: E402
 # `app.db.base` imports every model module, which is what registers them with
 # SQLAlchemy's mapper registry. Importing the models one by one is not enough:
 # `Invoice` declares a relationship to `DiscountApprovalRequest`, and a
@@ -121,6 +122,9 @@ RNG = random.Random(SEED)
 #: comparison window in front of it, and enough shoulder for a 90-day preset.
 DAYS = int(os.environ.get("SEED_REPORT_DAYS", "75"))
 
+# Rail spellings as the till offers them. Invoices keep these; cashbox
+# movements are normalised to canonical instruments (see the cash entry
+# below), because ck_cash_transactions_payment_method only allows those.
 PAYMENT_METHODS = ("cash", "cash", "cash", "card", "vodafone_cash", "instapay")
 
 #: (transaction type, label, amount range, how often per day)
@@ -326,7 +330,9 @@ def main() -> None:
                             type="invoice_payment",
                             amount=total,
                             balance_after=running_balance,
-                            payment_method=payment_method,
+                            # Canonical instrument, exactly as the POS books it:
+                            # `vodafone_cash` -> wallet, `instapay` -> bank_transfer.
+                            payment_method=normalize_payment_instrument(payment_method).value,
                             reference_type="invoice",
                             reference_id=invoice.id,
                             reference_no=invoice.invoice_no,
@@ -553,7 +559,7 @@ def main() -> None:
             f"(approved={approved}, pending={len(expenses) - approved})"
         )
         print(f"[seed-reports] active revenue across the window: {revenue}")
-        print(f"[seed-reports] window: {first_day} → {today} ({DAYS} days), seed={SEED}")
+        print(f"[seed-reports] window: {first_day} -> {today} ({DAYS} days), seed={SEED}")
     except SystemExit:
         raise
     except Exception:

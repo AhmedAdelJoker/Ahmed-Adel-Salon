@@ -143,7 +143,7 @@ export function ExpenseDetailsPanel({
               <DialogDescription className="text-xs font-bold text-content-on-accent/75">{t("expenses.readOnlyNotice")}</DialogDescription>
             </div>
           </div>
-          <Badge className={cn("rounded-full px-3 py-1 text-[10px] font-black border-0 shrink-0", statusBadge.cls)}>
+          <Badge className={cn("rounded-full px-3 py-1 text-[12px] font-black border-0 shrink-0", statusBadge.cls)}>
             {statusBadge.label}
           </Badge>
         </div>
@@ -160,23 +160,23 @@ export function ExpenseDetailsPanel({
                 {creatorName}
               </div>
               <div className="flex items-center gap-2 mt-1">
-                <Badge className={cn("h-5 rounded-full border-0 px-2 text-[9px] font-black", roleUpper === "OWNER" ? "bg-primary text-primary-foreground" : roleUpper === "MANAGER" ? "bg-accent/15 text-content-accent" : "bg-sunken text-content-secondary")}>
+                <Badge className={cn("h-5 rounded-full border-0 px-2 text-[11px] font-black", roleUpper === "OWNER" ? "bg-primary text-primary-foreground" : roleUpper === "MANAGER" ? "bg-accent/15 text-content-accent" : "bg-sunken text-content-secondary")}>
                   {creatorRole}
                 </Badge>
                 <span className="text-[11px] font-bold text-content-secondary flex items-center gap-1"><Clock size={10} /><DateText value={viewItem.created_at as string} /></span>
               </div>
             </div>
-            <div className="text-[10px] font-black text-content-secondary">{t("expenses.creatorLabel")}</div>
+            <div className="text-[12px] font-black text-content-secondary">{t("expenses.creatorLabel")}</div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-2xl bg-sunken border border-line p-4 min-w-0">
-              <div className="text-[9px] font-black text-content-secondary mb-1">{t("expenses.amountLabel")}</div>
+              <div className="text-[11px] font-black text-content-secondary mb-1">{t("expenses.amountLabel")}</div>
               <div className="text-lg font-black text-content truncate"><CurrencyText value={viewItem.amount} /></div>
               <div className="text-[11px] font-bold text-content-secondary truncate">{paymentMethodLabel(t, viewItem.payment_method)}</div>
             </div>
             <div className="rounded-2xl bg-sunken border border-line p-4">
-              <div className="text-[9px] font-black text-content-secondary mb-1">{t("expenses.categoryLabel")}</div>
+              <div className="text-[11px] font-black text-content-secondary mb-1">{t("expenses.categoryLabel")}</div>
               <div className="text-sm font-black text-content flex items-center gap-2">
                 <span className="h-7 w-7 rounded-lg flex items-center justify-center text-white text-xs" style={{ backgroundColor: categoryColor(viewItem.category, categoryLabels?.[viewItem.category ?? ""]) }}>{String(viewItem.category || "?")[0]}</span>
                 {categoryLabel(t, viewItem.category, categoryLabels?.[viewItem.category ?? ""])}
@@ -187,11 +187,11 @@ export function ExpenseDetailsPanel({
 
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div className="rounded-xl bg-raised border border-line p-3 min-w-0">
-              <div className="text-[9px] font-black text-content-secondary uppercase">{t("expenses.dateLabel")}</div>
+              <div className="text-[11px] font-black text-content-secondary uppercase">{t("expenses.dateLabel")}</div>
               <div className="font-black text-content mt-1 flex items-center gap-1.5"><Calendar size={12} /><DateText value={viewItem.expense_date as string} /></div>
             </div>
             <div className="rounded-xl bg-raised border border-line p-3">
-              <div className="text-[9px] font-black text-content-secondary uppercase">{t("expenses.paymentMethodLabel")}</div>
+              <div className="text-[11px] font-black text-content-secondary uppercase">{t("expenses.paymentMethodLabel")}</div>
               <div className="font-black text-content mt-1">{paymentMethodLabel(t, viewItem.payment_method)}</div>
             </div>
           </div>
@@ -199,9 +199,9 @@ export function ExpenseDetailsPanel({
           {/* Reference + Cashbox linkage */}
           {(viewItem.reference_type || viewItem.reference_id) && (
             <div className="space-y-2 rounded-2xl border border-info-line bg-info-soft/50 p-4">
-              <div className="flex items-center gap-2 text-[10px] font-black text-info-content"><ArrowUpRight size={12} aria-hidden="true" /> {t("expenses.linkedTo")}</div>
+              <div className="flex items-center gap-2 text-[12px] font-black text-info-content"><ArrowUpRight size={12} aria-hidden="true" /> {t("expenses.linkedTo")}</div>
               <div className="flex items-center gap-2">
-                <Badge className="rounded-full border border-info-line bg-info-soft text-[10px] font-black text-info-content">{String(viewItem.reference_type)}</Badge>
+                <Badge className="rounded-full border border-info-line bg-info-soft text-[12px] font-black text-info-content">{String(viewItem.reference_type)}</Badge>
                 <span className="text-sm font-black tabular-nums text-content">#{String(viewItem.reference_id)}</span>
                 <button onClick={() => {
                   const ty = String(viewItem.reference_type);
@@ -223,7 +223,7 @@ export function ExpenseDetailsPanel({
 
           {viewItem.description ? (
             <div className="space-y-2">
-              <div className="text-[10px] font-black text-content-secondary">{t("expenses.descriptionLabel")}</div>
+              <div className="text-[12px] font-black text-content-secondary">{t("expenses.descriptionLabel")}</div>
               <div className="rounded-2xl border border-line bg-sunken/50 p-4">
                 <p className="text-sm font-bold leading-relaxed text-content whitespace-pre-wrap">{String(viewItem.description)}</p>
               </div>
@@ -231,7 +231,7 @@ export function ExpenseDetailsPanel({
           ) : null}
           {viewItem.internal_notes ? (
             <div className="space-y-2">
-              <div className="text-[10px] font-black text-warning-content flex items-center gap-1"><ShieldCheck size={12} /> {t("expenses.internalNotesLabel")}</div>
+              <div className="text-[12px] font-black text-warning-content flex items-center gap-1"><ShieldCheck size={12} /> {t("expenses.internalNotesLabel")}</div>
               <div className="rounded-2xl border border-warning/30 bg-warning-soft p-4">
                 <p className="text-sm font-bold leading-relaxed text-warning-content whitespace-pre-wrap">{String(viewItem.internal_notes)}</p>
               </div>
@@ -239,7 +239,7 @@ export function ExpenseDetailsPanel({
           ) : null}
           {viewItem.invoice_image_url ? (
             <div className="space-y-2">
-              <div className="text-[10px] font-black text-content-secondary">{t("expenses.invoiceLabel")}</div>
+              <div className="text-[12px] font-black text-content-secondary">{t("expenses.invoiceLabel")}</div>
               {invoiceLoading ? (
                 <p role="status" className="rounded-2xl border border-line bg-sunken p-4 text-xs font-bold text-content-secondary">
                   {t("expenses.invoiceLoading")}
@@ -272,6 +272,12 @@ export function ExpenseDetailsPanel({
                   </a>
                 </>
               )}
+            </div>
+          ) : null}
+          {viewItem.receipt_text ? (
+            <div className="space-y-2">
+              <div className="text-[12px] font-black text-content-secondary flex items-center gap-1"><FileText size={12} /> {t("expenses.receiptTextLabel")}</div>
+              <p dir="auto" className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-2xl border border-line bg-sunken p-4 text-xs font-bold leading-relaxed text-content-secondary">{String(viewItem.receipt_text)}</p>
             </div>
           ) : null}
           <div className="rounded-2xl bg-warning-soft border border-warning-line p-3 flex gap-3">

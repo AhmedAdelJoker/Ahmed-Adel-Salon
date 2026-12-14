@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from app.crud.core_business import create_cash_transaction, get_cash_balance
 from app.models.activity_log import ActivityLog
+from app.models.approval_event import ApprovalEvent
 from app.models.cash_transaction import CashTransaction
 from app.models.employee import Employee
 from app.models.expense import Expense
@@ -321,6 +322,12 @@ def test_audit_endpoint_is_logged_and_locks_paid(client, db_session):
     assert (
         db_session.query(ActivityLog)
         .filter(ActivityLog.action == "audit_payroll", ActivityLog.entity_id == record.id)
+        .count()
+        == 1
+    )
+    assert (
+        db_session.query(ApprovalEvent)
+        .filter(ApprovalEvent.kind == "payroll", ApprovalEvent.source_id == record.id)
         .count()
         == 1
     )

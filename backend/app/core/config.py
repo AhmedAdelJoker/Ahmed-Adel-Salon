@@ -24,6 +24,14 @@ class Settings(BaseSettings):
     DATABASE_URL: str
 
     SECRET_KEY: str
+
+    # Payslip digital signing (PKI): when a private key PEM is configured,
+    # payslips are RSA-signed (PKCS1v15/SHA-256) and anyone holding the
+    # matching public key can verify them offline; without it the engine
+    # falls back to HMAC-SHA256 with SECRET_KEY (internal verification only).
+    PAYROLL_SIGNING_PRIVATE_KEY: str = ""
+    PAYROLL_SIGNING_PUBLIC_KEY: str = ""
+
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60  # Short-lived access tokens (1 hour)
     REFRESH_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days for refresh
 

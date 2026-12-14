@@ -30,7 +30,7 @@ export function StatStrip({ items }: { items: StatStripItem[] }) {
         const Icon = item.icon;
         const inner = (
           <>
-            <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-bold text-content-secondary">
+            <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-content-secondary">
               {Icon && (
                 <Icon
                   size={13}
@@ -57,7 +57,7 @@ export function StatStrip({ items }: { items: StatStripItem[] }) {
             aria-pressed={item.ariaPressed}
             className={cn(
               className,
-              "text-start transition-colors hover:bg-sunken/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50",
+              "text-start transition-colors hover:bg-sunken/60 aria-pressed:bg-sunken/70 aria-pressed:shadow-inner-top focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50",
             )}
           >
             {inner}

@@ -1245,6 +1245,7 @@ def employee_performance(
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=200),
     search: str = Query("", description="بحث بالاسم أو الخدمة"),
+    employee_id: int | None = Query(None, description="حصر النتيجة في موظف واحد"),
 ):
     """
     تقرير أداء الموظفين مع الترقيم (pagination).
@@ -1293,6 +1294,11 @@ def employee_performance(
     if search:
         search_lower = search.lower()
         results = [r for r in results if search_lower in r["employee_name"].lower() or (r["top_service_name"] and search_lower in r["top_service_name"].lower())]
+
+    # One-employee drill-down (the operational cockpit's staff table lands
+    # here): filtered per request off the cached window, like search.
+    if employee_id is not None:
+        results = [r for r in results if r["employee_id"] == employee_id]
 
     # Sort by sales desc (a copy: `results` may be the cached list)
     results = sorted(results, key=lambda x: x["sales"], reverse=True)

@@ -105,7 +105,7 @@ export function PayrollHero({
               </>
             ) : (
               <>
-                <p className="mt-4 font-display text-[clamp(2.25rem,1.5rem+3.5vw,3.5rem)] font-black leading-[1.08] tracking-tight tabular-nums" dir="ltr">
+                <p className="payroll-money mt-4 font-display text-[clamp(2.25rem,1.5rem+3.5vw,3.5rem)] font-black leading-[1.08] tracking-tight tabular-nums" dir="ltr">
                   {formatCurrency(total)}
                 </p>
                 {filtersActive ? (

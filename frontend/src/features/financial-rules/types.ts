@@ -53,6 +53,8 @@ export interface FinancialRules {
   defaultPaymentMethod: string;
   enabledPaymentMethods: EnabledPaymentMethods;
   payrollTaxEnabled: boolean;
+  /** Statutory engine selection (backend payroll_plugins registry). */
+  payrollTaxPlugin: string;
   payrollEffectiveFrom: string | null;
   socialInsuranceEmployeeRate: number;
   socialInsuranceMonthlyCap: number;

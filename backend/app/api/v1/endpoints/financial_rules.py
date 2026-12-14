@@ -109,7 +109,7 @@ class FinancialRulesPayload(BaseModel):
     default_payment_method: str = "cash"
     enabled_payment_methods: EnabledPaymentMethodsPayload = EnabledPaymentMethodsPayload()
     payroll_tax_enabled: bool = False
-    payroll_tax_plugin: str = Field(default="generic", max_length=32)
+    payroll_tax_plugin: str = Field(default="egypt", max_length=32)
     payroll_effective_from: str | None = Field(
         default=None, max_length=10, pattern=r"^\d{4}-\d{2}(-\d{2})?$"
     )

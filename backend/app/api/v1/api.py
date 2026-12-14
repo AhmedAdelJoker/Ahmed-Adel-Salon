@@ -1,6 +1,8 @@
 from app.api.v1.endpoints import booking_pos_bridge
 from app.api.v1.endpoints import invoice_adjustment_requests
 from app.api.v1.endpoints import expense_edit_requests
+from app.api.v1.endpoints import discount_approvals
+from app.api.v1.endpoints import approvals
 from fastapi import APIRouter
 
 from app.api.v1.endpoints.auth import router as auth_router
@@ -14,6 +16,7 @@ from app.api.v1.endpoints.customers_merge import router as customers_merge_route
 from app.api.v1.endpoints.services import router as services_router
 from app.api.v1.endpoints.barbers import router as barbers_router
 from app.api.v1.endpoints.appointments import router as appointments_router
+from app.api.v1.endpoints.appointments_export import router as appointments_export_router
 from app.api.v1.endpoints.reception_board import router as reception_board_router
 from app.api.v1.endpoints.bookings import router as bookings_router
 from app.api.v1.endpoints.sessions import router as sessions_router
@@ -72,6 +75,8 @@ api_router.include_router(employee_documents_router)
 api_router.include_router(booking_pos_bridge.router, tags=['bookings-pos-bridge'])
 api_router.include_router(invoice_adjustment_requests.router, tags=['invoice-adjustment-requests'])
 api_router.include_router(expense_edit_requests.router, tags=['expense-edit-requests'])
+api_router.include_router(discount_approvals.router, tags=['discount-approvals'])
+api_router.include_router(approvals.router)
 
 # Include general routers
 api_router.include_router(auth_router)
@@ -89,6 +94,7 @@ api_router.include_router(services_router)
 api_router.include_router(barbers_router)
 
 api_router.include_router(appointments_router)
+api_router.include_router(appointments_export_router)
 api_router.include_router(reception_board_router)
 api_router.include_router(bookings_router)
 api_router.include_router(sessions_router)

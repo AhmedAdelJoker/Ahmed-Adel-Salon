@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getDailySummaryLabels } from "@/features/daily-summary/labels";
 import {
+  aggregateSettlementStatus,
   buildCashSettlementCsv,
   buildSettlementSearchIndex,
   countSettlementApprovals,
@@ -56,6 +57,7 @@ function report(shifts: CashSettlementShiftRead[]): CashSettlementRead {
     shifts,
     summary: {
       total_expected: "1000.00",
+      total_expected_counted: "1000.00",
       total_actual: "900.00",
       total_variance: "100.00",
       total_in: "300.00",
@@ -71,6 +73,7 @@ function report(shifts: CashSettlementShiftRead[]): CashSettlementRead {
     },
     can_settle: true,
     can_approve: true,
+    can_reopen: true,
   };
 }
 
@@ -98,6 +101,14 @@ describe("drawer settlement status", () => {
     expect(getSettlementStatus(shift())).toBe("unsettled");
     expect(getSettlementStatus(shift({ actual_closing_cash: "500", variance: "0" }))).toBe("settled");
     expect(isShiftCounted(shift({ actual_closing_cash: "400", variance: "100" }))).toBe(true);
+  });
+
+  it("never reports a balanced day when nothing was counted", () => {
+    expect(aggregateSettlementStatus([], 0)).toBe("unsettled");
+    expect(aggregateSettlementStatus([shift()], 0)).toBe("unsettled");
+    expect(aggregateSettlementStatus([shift({ actual_closing_cash: "500", variance: "0" })], 0)).toBe("settled");
+    expect(aggregateSettlementStatus([shift({ actual_closing_cash: "400", variance: "100" })], 100)).toBe("shortage");
+    expect(aggregateSettlementStatus([shift({ actual_closing_cash: "600", variance: "-100" })], -100)).toBe("overage");
   });
 
   it("uses the backend tolerance without treating a counted shortage as unsettled", () => {
@@ -282,6 +293,7 @@ describe("drawer settlement exports", () => {
       typeLabel: (type) => type,
     });
     expect(html).toContain("0.02");
+    expect(html).toContain("499.98");
   });
 
   it("includes settlement and approval accountability in CSV and print", () => {
@@ -311,6 +323,8 @@ describe("drawer settlement exports", () => {
     expect(html).toContain(labels.settlementAuditTitle);
     expect(html).toContain("مراجع الصندوق");
     expect(html).toContain("تمت مراجعة قيد التصحيح");
+    expect(html).toContain(labels.settlementPreparedBy);
+    expect(html).toContain(labels.settlementApprovedBy);
   });
 
   it("builds a localized, escaped A4 report instead of printing app chrome", () => {

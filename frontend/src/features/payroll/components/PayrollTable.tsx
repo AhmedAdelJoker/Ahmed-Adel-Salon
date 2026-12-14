@@ -317,13 +317,13 @@ export default function PayrollTable({
                   onClick={() => changeSort("base")}
                   align="end"
                 />
-                <th scope="col" className="px-4 py-3.5 text-end text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+                <th scope="col" className="payroll-cell text-end text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">
                   {t("payroll.commissionHeader")}
                 </th>
-                <th scope="col" className="px-4 py-3.5 text-end text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+                <th scope="col" className="payroll-cell text-end text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">
                   {t("payroll.extrasHeader")}
                 </th>
-                <th scope="col" className="px-4 py-3.5 text-end text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+                <th scope="col" className="payroll-cell text-end text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">
                   {t("payroll.deductionsHeader")}
                 </th>
                 <SortableHeader
@@ -347,7 +347,7 @@ export default function PayrollTable({
                   onClick={() => changeSort("payment_date", "desc")}
                   align="center"
                 />
-                <th scope="col" className="px-4 py-3.5 text-center text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary print:hidden">
+                <th scope="col" className="payroll-cell text-center text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary print:hidden">
                   {t("payroll.actionHeader")}
                 </th>
               </tr>
@@ -388,7 +388,7 @@ export default function PayrollTable({
                         isSelected && "bg-warning-bg/60",
                       )}
                     >
-                      <td className="px-3 py-3.5 text-center">
+                      <td className="payroll-cell-tight text-center">
                         <button
                           type="button"
                           disabled={!canPay}
@@ -404,7 +404,7 @@ export default function PayrollTable({
                           {isSelected ? <CheckSquare size={14} aria-hidden /> : <Square size={14} aria-hidden />}
                         </button>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="payroll-cell">
                         <EmployeeAvatar
                           imageUrl={employee?.profile_image_url || employee?.profileImageUrl}
                           name={String(row.employee_name_snapshot || "")}
@@ -413,16 +413,16 @@ export default function PayrollTable({
                           showInfo
                         />
                       </td>
-                      <td className="px-4 py-3.5 text-end text-sm font-bold tabular-nums text-content" dir="ltr">
+                      <td className="payroll-cell text-end text-sm font-bold tabular-nums text-content" dir="ltr">
                         {formatCurrency(row.base_salary)}
                       </td>
-                      <td className="px-4 py-3.5 text-end text-sm font-black tabular-nums text-info-content" dir="ltr">
+                      <td className="payroll-cell text-end text-sm font-black tabular-nums text-info-content" dir="ltr">
                         {formatCurrency(row.commission_amount)}
                       </td>
-                      <td className="px-4 py-3.5 text-end text-sm font-black tabular-nums text-success-content" dir="ltr">
+                      <td className="payroll-cell text-end text-sm font-black tabular-nums text-success-content" dir="ltr">
                         +{formatCurrency(row.bonus_amount)}
                       </td>
-                      <td className="px-4 py-3.5 text-end">
+                      <td className="payroll-cell text-end">
                         <div className="text-sm font-black tabular-nums text-danger-content" dir="ltr">
                           -{formatCurrency(deductions)}
                         </div>
@@ -431,18 +431,18 @@ export default function PayrollTable({
                           {t("payroll.advanceShort")} {formatCurrency(row.advance_amount)}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-end">
-                        <span className="inline-block rounded-full bg-content px-3 py-1 text-sm font-black tabular-nums text-canvas" dir="ltr">
+                      <td className="payroll-cell text-end">
+                        <span className="payroll-money inline-block rounded-full bg-content px-3 py-1 text-sm font-black tabular-nums text-canvas" dir="ltr">
                           {formatCurrency(row.net_salary)}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-center">
+                      <td className="payroll-cell text-center">
                         <PayrollStatusBadge status={String(row.status || "")} />
                       </td>
-                      <td className="px-4 py-3.5 text-center">
+                      <td className="payroll-cell text-center">
                         <PaymentCell row={row} />
                       </td>
-                      <td className="px-4 py-3.5 print:hidden">
+                      <td className="payroll-cell print:hidden">
                         <div className="flex items-center justify-center gap-1">
                           {canPay ? (
                             <Button
@@ -696,7 +696,7 @@ function SortableHeader({
       scope="col"
       aria-sort={active ? (direction === "asc" ? "ascending" : "descending") : "none"}
       className={cn(
-        "px-4 py-3.5 text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary",
+        "payroll-cell text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary",
         align === "end" && "text-end",
         align === "center" && "text-center",
         align === "start" && "text-start",

@@ -16,6 +16,7 @@ import {
   effectiveShift,
   filterArchiveRecords,
   normalizeCurrentRecords,
+  todayKey,
   type TranslateFn,
 } from "@/features/attendance/utils/attendance";
 
@@ -56,12 +57,12 @@ export function useAttendanceData(opts?: { t?: TranslateFn }) {
   const employeeIdFilter = searchParams.get("employeeId");
 
   const [searchTerm, setSearchTerm] = useState("");
-  const [startDate, setStartDate] = useState(
-    new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-      .toISOString()
-      .split("T")[0],
+  // Local salon-day keys (not toISOString's UTC date, which shifted the
+  // month boundary back a day in UTC+ timezones).
+  const [startDate, setStartDate] = useState(() =>
+    todayKey(new Date(new Date().getFullYear(), new Date().getMonth(), 1)),
   );
-  const [endDate, setEndDate] = useState(new Date().toISOString().split("T")[0]);
+  const [endDate, setEndDate] = useState(() => todayKey());
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [leaveFilter, setLeaveFilter] = useState("all");
   const [archivePage, setArchivePage] = useState(1);
@@ -90,7 +91,7 @@ export function useAttendanceData(opts?: { t?: TranslateFn }) {
       return adaptList<any>(res).map((emp) => ({
         ...emp,
         id: emp.id,
-        full_name: emp.full_name || emp.display_name || emp.name || "—",
+        full_name: emp.fullName || emp.full_name || emp.displayName || emp.display_name || emp.name || "—",
       })) as EmployeeRecord[];
     },
     retry: 1,
@@ -154,6 +155,41 @@ export function useAttendanceData(opts?: { t?: TranslateFn }) {
     enabled: leavesEnabled,
     retry: 1,
   });
+
+  // Penalty money from the ledger — the AttendancePenalty rows payroll
+  // actually deducts — keyed by employee over the same window as the
+  // history read. The monthly view used to recompute minutes × rate,
+  // which disagrees with every waiver and PIN-edited amount.
+  const ledgerQuery = useQuery({
+    queryKey: ["attendance", "penalty-ledger", startDate, endDate],
+    queryFn: async () => {
+      const res = await api.get("/barber-presence/penalties", {
+        params: {
+          start_date: startDate || undefined,
+          end_date: endDate || undefined,
+          scope: "all",
+          limit: 5000,
+        },
+      });
+      return Array.isArray(res.data) ? res.data : [];
+    },
+    retry: 1,
+  });
+
+  const penaltyByEmployee = useMemo(() => {
+    if (!ledgerQuery.data) return undefined;
+    const map: Record<string, number> = {};
+    for (const p of ledgerQuery.data as Array<{
+      employee_id: number | string;
+      penalty_amount?: number;
+      is_excused?: boolean;
+    }>) {
+      if (p.is_excused) continue;
+      const id = String(p.employee_id);
+      map[id] = (map[id] ?? 0) + Number(p.penalty_amount || 0);
+    }
+    return map;
+  }, [ledgerQuery.data]);
 
   const employees = employeesQuery.data ?? EMPTY_EMPLOYEES;
   const workingHours: WorkingHours =
@@ -237,8 +273,9 @@ export function useAttendanceData(opts?: { t?: TranslateFn }) {
       deriveMonthlyData(historyRecords, employees, {
         shift: effectiveShift(workingHours),
         penaltyPerMinute: penaltyRate,
+        penaltyByEmployee,
       }),
-    [historyRecords, employees, workingHours, penaltyRate],
+    [historyRecords, employees, workingHours, penaltyRate, penaltyByEmployee],
   );
 
   const filteredArchiveRecords = useMemo(

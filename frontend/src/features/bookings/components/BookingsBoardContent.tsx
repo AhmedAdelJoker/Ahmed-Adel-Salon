@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
-import { formatCurrency } from "@/lib/core/utils";
+import { formatCurrency, formatDate, formatTime12h } from "@/lib/core/utils";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { Button } from "@/components/ui/button";
 import { Calendar, Clock, Edit3 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatTime12h } from "@/lib/core/utils";
 import {
   getBookingCustomerName,
   timeOnly,
@@ -23,6 +23,7 @@ export default function BookingsBoardContent() {
     filteredBookings,
     employees,
     openEdit,
+    openCreate,
     handleChangeBookingStatus,
     handleActivateBooking,
     handleTransferToPOS,
@@ -33,6 +34,7 @@ export default function BookingsBoardContent() {
     handleDragStart,
     handleDrop,
     handleDragOver,
+    resetFilters,
   } = useBookings();
   const isLoading = appointmentsQuery.isLoading;
   const isError = appointmentsQuery.isError;
@@ -47,7 +49,8 @@ export default function BookingsBoardContent() {
   useEffect(() => setVisibleCount(PAGE_SIZE), [filteredBookings]);
 
   const handleRescheduleSave = (bookingId: string | number, newDate: string, newTime: string, barberId?: string | number) => {
-    handleRescheduleBooking(rescheduleBooking, newDate, newTime);
+    if (!rescheduleBooking) return;
+    handleRescheduleBooking(rescheduleBooking, newDate, newTime, barberId);
     setRescheduleBooking(null);
     setIsRescheduleOpen(false);
   };
@@ -65,7 +68,7 @@ export default function BookingsBoardContent() {
                 <button
                   type="button"
                   onClick={onRetry}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-4 text-xs font-black text-primary-foreground transition-colors hover:bg-accent-strong"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-4 text-xs font-bold text-primary-foreground transition-colors hover:bg-accent-strong"
                 >
                   {t("board.loadFailedRetry")}
                 </button>
@@ -110,7 +113,29 @@ export default function BookingsBoardContent() {
               <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 sm:gap-6">
                 {filteredBookings.length === 0 ? (
-                  <EmptyState variant="section" icon={Calendar} title={t("board.gridEmptyTitle")} message={t("board.gridEmptyMessage")} />
+                  <EmptyState
+                    variant="section"
+                    icon={Calendar}
+                    title={t("board.gridEmptyTitle")}
+                    message={t("board.gridEmptyMessage")}
+                    action={
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <Button
+                          onClick={() => openCreate()}
+                          className="h-10 rounded-xl px-4 text-xs font-bold"
+                        >
+                          {t("header.newBooking")}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={resetFilters}
+                          className="h-10 rounded-xl px-4 text-xs font-bold"
+                        >
+                          {t("toolbar.clearFilters")}
+                        </Button>
+                      </div>
+                    }
+                  />
                 ) : (
                   filteredBookings.slice(0, visibleCount).map((b: any) => (
                     <BookingCardFull
@@ -136,7 +161,7 @@ export default function BookingsBoardContent() {
                 <div className="flex justify-center">
                   <button
                     onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-                    className="h-10 px-6 rounded-xl bg-sunken text-content font-black text-xs border border-line hover:border-accent hover:text-accent transition-all"
+                    className="h-10 px-6 rounded-xl bg-sunken text-content font-bold text-xs border border-line hover:border-accent hover:text-accent transition-all"
                     aria-label={t("board.showMoreAria", {
                       count: filteredBookings.length - visibleCount,
                     })}
@@ -177,7 +202,7 @@ export default function BookingsBoardContent() {
                             className={undefined}
                           />
                           <div className="flex flex-col min-w-0">
-                            <span className="text-xs font-black text-content truncate">
+                            <span className="text-xs font-bold text-content truncate">
                               {emp.display_name || emp.full_name}
                             </span>
                             <span className="text-label-sm font-bold text-content-secondary">
@@ -189,7 +214,7 @@ export default function BookingsBoardContent() {
                         </div>
                         <Badge
                           variant="outline"
-                          className="bg-raised text-label-sm font-black shrink-0"
+                          className="bg-raised text-label-sm font-bold shrink-0"
                         >
                           {empBookings.length}
                         </Badge>
@@ -207,17 +232,17 @@ export default function BookingsBoardContent() {
                               className="bg-raised p-4 rounded-2xl border border-line shadow-sm cursor-grab active:cursor-grabbing transition-all hover:shadow-md group relative space-y-3"
                             >
                               <div className="flex justify-between items-start gap-2">
-                                <span className="text-xs font-black text-content break-words min-w-0">
+                                <span className="text-xs font-bold text-content break-words min-w-0">
                                   {getBookingCustomerName(b)}
                                 </span>
-                                <Badge className="text-label-sm font-black h-5 px-2 bg-accent text-white border-none shrink-0 dir-ltr">
+                                <Badge className="text-label-sm font-bold h-5 px-2 bg-accent text-content-on-accent border-none shrink-0 dir-ltr">
                                   {formatTime12h(timeOnly(b.appointment_time))}
                                 </Badge>
                               </div>
 
                               <div className="flex items-center justify-between text-content-secondary text-label-sm font-bold border-t border-b border-line/30 py-2 gap-2">
                                 <span className="flex items-center gap-1 min-w-0 truncate">
-                                  <Calendar size={12} /> {b.appointment_date}
+                                  <Calendar size={12} /> {formatDate(b.appointment_date)}
                                 </span>
                                 <span className="flex items-center gap-1 text-accent shrink-0">
                                   <Clock size={12} />{" "}
@@ -240,7 +265,7 @@ export default function BookingsBoardContent() {
                                 </div>
                                 <button
                                   onClick={() => openEdit(b)}
-                                  className="p-1.5 rounded-lg bg-sunken text-content-secondary hover:bg-accent hover:text-white transition-all shrink-0"
+                                  className="p-1.5 rounded-lg bg-sunken text-content-secondary hover:bg-accent hover:text-content-on-accent transition-all shrink-0"
                                   title={t("card.edit")}
                                   aria-label={t("card.edit")}
                                 >
@@ -252,7 +277,7 @@ export default function BookingsBoardContent() {
                         )}
                       </div>
 
-                      <div className="pt-3 mt-1 border-t border-line/40 flex items-center justify-between text-label-sm font-black text-content-secondary shrink-0">
+                      <div className="pt-3 mt-1 border-t border-line/40 flex items-center justify-between text-label-sm font-bold text-content-secondary shrink-0">
                         <span>{t("board.expectedRevenue")}</span>
                         <span className="text-accent tabular-nums">
                           {formatCurrency(empRevenue)}

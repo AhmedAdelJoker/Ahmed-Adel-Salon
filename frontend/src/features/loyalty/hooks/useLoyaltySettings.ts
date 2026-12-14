@@ -1,6 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+import { useForm, useWatch, type FieldErrors, type Resolver } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 
 import { businessSettingsService } from "@/services/businessSettingsService";
 import {
@@ -14,8 +24,8 @@ import {
   LOYALTY_LIMITS,
   normalizeLoyaltySettings,
   toLoyaltyPayload,
-  validateLoyaltySettings,
 } from "@/features/loyalty/utils/loyaltyHelpers";
+import { buildLoyaltySettingsSchema } from "@/features/loyalty/schemas/loyaltySettings";
 
 export interface LoyaltyImpactPreview {
   customersWithPoints: number;
@@ -38,13 +48,80 @@ function cloneSettings(value: LoyaltySettings): LoyaltySettings {
   return JSON.parse(JSON.stringify(value)) as LoyaltySettings;
 }
 
+/** First resolver message in the legacy validator's order (tiers, then rates). */
+function firstLoyaltyError(errors: FieldErrors<LoyaltySettings>): string | undefined {
+  const asRecord = (value: unknown): Record<string, unknown> | undefined =>
+    value && typeof value === "object" ? (value as Record<string, unknown>) : undefined;
+  const messageOf = (value: unknown): string | undefined => {
+    const msg = asRecord(value)?.message;
+    return typeof msg === "string" && msg ? msg : undefined;
+  };
+
+  const tiersError = errors.tiers as unknown;
+  const rootMessage =
+    messageOf(asRecord(tiersError)?.root) ?? messageOf(tiersError);
+  if (rootMessage && !Array.isArray(tiersError)) return rootMessage;
+  if (Array.isArray(tiersError)) {
+    for (const tierError of tiersError) {
+      const record = asRecord(tierError);
+      if (!record) continue;
+      for (const field of ["name", "min_visits", "discount_percent", "color"]) {
+        const message = messageOf(record[field]);
+        if (message) return message;
+      }
+    }
+    const arrayRoot = messageOf(asRecord(tiersError)?.root);
+    if (arrayRoot) return arrayRoot;
+  }
+  return (
+    messageOf(errors.points_per_egp) ??
+    messageOf(errors.redemption_rate) ??
+    messageOf(errors.points_expiry_months) ??
+    messageOf(errors.enabled)
+  );
+}
+
 export function useLoyaltySettings() {
-  const { t } = useTranslation("owner");
-  const [settings, setSettings] = useState<LoyaltySettings>(DEFAULT_LOYALTY_SETTINGS);
+  const { t, i18n } = useTranslation("owner");
   const [initial, setInitial] = useState<LoyaltySettings>(DEFAULT_LOYALTY_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [draftAvailable, setDraftAvailable] = useState<LoyaltySettings | null>(null);
+
+  // RHF owns the editable copy (controlled via useWatch); the hook keeps the
+  // same `settings`/`setSettings` pair every consumer already uses, so the
+  // tier/rule mutators below and the draft flow are unchanged.
+  const loyaltyResolver = useMemo(
+    () =>
+      zodResolver(buildLoyaltySettingsSchema(t)) as unknown as Resolver<
+        LoyaltySettings,
+        LoyaltySettings,
+        LoyaltySettings
+      >,
+    [t, i18n.language],
+  );
+  const form = useForm<LoyaltySettings>({
+    defaultValues: DEFAULT_LOYALTY_SETTINGS,
+    resolver: loyaltyResolver,
+    mode: "onSubmit",
+    reValidateMode: "onSubmit",
+  });
+  const watchedSettings = useWatch({ control: form.control });
+  const settings = {
+    ...cloneSettings(DEFAULT_LOYALTY_SETTINGS),
+    ...(watchedSettings ?? {}),
+  } as unknown as LoyaltySettings;
+  const setSettings = useCallback<Dispatch<SetStateAction<LoyaltySettings>>>(
+    (action) => {
+      const current = form.getValues();
+      const next =
+        typeof action === "function"
+          ? (action as (prev: LoyaltySettings) => LoyaltySettings)(current)
+          : action;
+      form.reset(cloneSettings(next));
+    },
+    [form],
+  );
 
   const settingsQuery = useBusinessSettingsQuery();
   const invalidateSettings = useInvalidateBusinessSettings();
@@ -133,32 +210,44 @@ export function useLoyaltySettings() {
     setDraftAvailable(null);
   }, []);
 
-  const save = useCallback(async () => {
-    const error = validateLoyaltySettings(settings, t);
-    if (error) {
-      toast.error(error);
-      return false;
-    }
-    try {
-      setSaving(true);
-      await businessSettingsService.updateLoyalty(toLoyaltyPayload(settings));
-      invalidateSettings();
+  const performSave = useCallback(
+    async (values: LoyaltySettings): Promise<boolean> => {
       try {
-        window.localStorage.removeItem(LOYALTY_DRAFT_STORAGE_KEY);
-      } catch {
-        /* storage unavailable */
+        setSaving(true);
+        await businessSettingsService.updateLoyalty(toLoyaltyPayload(values));
+        invalidateSettings();
+        try {
+          window.localStorage.removeItem(LOYALTY_DRAFT_STORAGE_KEY);
+        } catch {
+          /* storage unavailable */
+        }
+        setDraftAvailable(null);
+        setInitial(cloneSettings(values));
+        toast.success(t("loyalty.saved"));
+        return true;
+      } catch (err) {
+        toast.error(getApiErrorMessage(err, t("loyalty.saveFailed")));
+        return false;
+      } finally {
+        setSaving(false);
       }
-      setDraftAvailable(null);
-      setInitial(cloneSettings(settings));
-      toast.success(t("loyalty.saved"));
-      return true;
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, t("loyalty.saveFailed")));
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }, [settings, t, invalidateSettings]);
+    },
+    [t, invalidateSettings],
+  );
+
+  const save = useCallback(async (): Promise<boolean> => {
+    let saved = false;
+    const submit = form.handleSubmit(
+      async (values) => {
+        saved = await performSave(values);
+      },
+      (errors) => {
+        toast.error(firstLoyaltyError(errors) ?? t("loyalty.saveFailed"));
+      },
+    );
+    await submit();
+    return saved;
+  }, [form, performSave, t]);
 
   const previewImpact = useCallback(async (): Promise<LoyaltyImpactPreview | null> => {
     try {

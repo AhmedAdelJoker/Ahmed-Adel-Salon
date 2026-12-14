@@ -104,7 +104,7 @@ export function ExpenseExportDialog({
 
         <div className="max-h-[64vh] space-y-5 overflow-y-auto p-5">
           <div>
-            <p className="mb-2 text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">{t("expenses.exportFormat")}</p>
+            <p className="mb-2 text-[12px] font-black uppercase tracking-[0.14em] text-content-tertiary">{t("expenses.exportFormat")}</p>
             <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t("expenses.exportFormat")}>
               {FORMAT_OPTIONS.map((option) => {
                 const active = format === option.id;
@@ -124,7 +124,7 @@ export function ExpenseExportDialog({
                   >
                     <option.icon size={17} aria-hidden="true" />
                     {t(`expenses.exportFormat_${option.id}`)}
-                    <span className="text-[9px] font-bold text-content-tertiary">{t(`expenses.${option.hint}`)}</span>
+                    <span className="text-[11px] font-bold text-content-tertiary">{t(`expenses.${option.hint}`)}</span>
                   </button>
                 );
               })}
@@ -133,16 +133,16 @@ export function ExpenseExportDialog({
 
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[10px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+              <p className="text-[12px] font-black uppercase tracking-[0.14em] text-content-tertiary">
                 {t("expenses.exportColumns")}
-                <span className="ms-1.5 rounded-full bg-accent-soft px-1.5 py-0.5 text-[9px] text-content-accent tabular-nums">{selected.length}/{columns.length}</span>
+                <span className="ms-1.5 rounded-full bg-accent-soft px-1.5 py-0.5 text-[11px] text-content-accent tabular-nums">{selected.length}/{columns.length}</span>
               </p>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setSelected(columns.map((column) => column.key))}
                   disabled={allSelected}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[10px] font-black text-content-secondary transition-colors hover:bg-sunken hover:text-content disabled:opacity-40"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[12px] font-black text-content-secondary transition-colors hover:bg-sunken hover:text-content disabled:opacity-40"
                 >
                   <CheckCheck size={12} aria-hidden="true" /> {t("expenses.selectAllColumns")}
                 </button>
@@ -150,7 +150,7 @@ export function ExpenseExportDialog({
                   type="button"
                   onClick={() => setSelected([])}
                   disabled={selected.length === 0}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[10px] font-black text-content-secondary transition-colors hover:bg-sunken hover:text-content disabled:opacity-40"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-[12px] font-black text-content-secondary transition-colors hover:bg-sunken hover:text-content disabled:opacity-40"
                 >
                   <X size={12} aria-hidden="true" /> {t("expenses.clearColumns")}
                 </button>

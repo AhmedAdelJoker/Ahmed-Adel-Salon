@@ -165,7 +165,7 @@ export function ExpenseLedger({
   const statusPill = (s: string) => {
     const Icon = STATUS_ICON[s] ?? CheckCircle2;
     return (
-      <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-black", STATUS_STYLE[s] || STATUS_STYLE.approved)}>
+      <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] font-black", STATUS_STYLE[s] || STATUS_STYLE.approved)}>
         <Icon size={11} strokeWidth={2.4} aria-hidden="true" />
         {statusLabel(s)}
       </span>
@@ -174,7 +174,7 @@ export function ExpenseLedger({
 
   const categoryChip = (exp: ExpenseRecord, catColor: string) => (
     <span
-      className="rounded-md px-1.5 py-0.5 text-[9px] font-black"
+      className="rounded-md px-1.5 py-0.5 text-[11px] font-black"
       style={{
         color: catColor,
         backgroundColor: `color-mix(in srgb, ${catColor} 10%, transparent)`,
@@ -186,7 +186,7 @@ export function ExpenseLedger({
   );
 
   const footerStrip = (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-sunken/50 px-4 py-2.5 text-[10px] font-bold text-content-secondary sm:px-5">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-sunken/50 px-4 py-2.5 text-[12px] font-bold text-content-secondary sm:px-5">
       <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="inline-flex items-center gap-1.5">
           <CheckCircle2 size={11} className="text-success" aria-hidden="true" />
@@ -222,10 +222,10 @@ export function ExpenseLedger({
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent/25 bg-accent/10 text-content-accent"><CreditCard size={16} /></span>
             <div>
               <h2 className="text-xs font-black text-content">{t("expenses.ledgerTitle")}</h2>
-              <p className="text-[10px] font-bold text-content-tertiary">{rows.length} {t("expenses.recordsSuffix")} · {formatCurrency(netSum)}</p>
+              <p className="text-[12px] font-bold text-content-tertiary">{rows.length} {t("expenses.recordsSuffix")} · {formatCurrency(netSum)}</p>
             </div>
           </div>
-          <Badge variant="outline" className="rounded-full border-accent/30 bg-accent/5 text-[10px] font-black text-content-accent">
+          <Badge variant="outline" className="rounded-full border-accent/30 bg-accent/5 text-[12px] font-black text-content-accent">
             {formatNumber(rows.length)} {t("expenses.recordsSuffix")}
           </Badge>
         </div>
@@ -240,7 +240,7 @@ export function ExpenseLedger({
       <div className="hidden overflow-x-auto md:block">
         <Table>
           <TableHeader>
-            <TableRow className="border-b border-line bg-sunken/60 text-[10px] font-black uppercase tracking-[0.18em] text-content-tertiary hover:bg-transparent">
+            <TableRow className="border-b border-line bg-sunken/60 text-[12px] font-black uppercase tracking-[0.18em] text-content-tertiary hover:bg-transparent">
               {selectionEnabled && (
                 <TableHead className="w-12">
                   <label className="inline-flex min-h-11 items-center justify-center" title={t("expenses.bulkSelectPage")}>
@@ -293,7 +293,7 @@ export function ExpenseLedger({
                         <p className={cn("truncate text-[13px] font-black text-content", isRejected && "line-through decoration-danger")}>{exp.title}</p>
                         <div className="mt-1 flex items-center gap-1.5">
                           {categoryChip(exp, catColor)}
-                          {exp.recipient_name ? <span className="inline-flex items-center gap-1 truncate text-[10px] font-semibold text-content-secondary"><User size={9} aria-hidden="true" />{exp.recipient_name}</span> : null}
+                          {exp.recipient_name ? <span className="inline-flex items-center gap-1 truncate text-[12px] font-semibold text-content-secondary"><User size={9} aria-hidden="true" />{exp.recipient_name}</span> : null}
                         </div>
                       </div>
                     </div>
@@ -345,7 +345,7 @@ export function ExpenseLedger({
                       <p className={cn("truncate text-[13px] font-black text-content", isRejected && "line-through")}>{exp.title}</p>
                       <span className={cn("shrink-0 text-[12px] font-black tabular-nums", isRejected ? "text-content-tertiary" : "text-danger")}><CurrencyText value={exp.amount} tone={isRejected ? "muted" : "danger"} /></span>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-content-secondary">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] font-bold text-content-secondary">
                       <DateText value={exp.expense_date} />
                       <span aria-hidden="true" className="h-0.5 w-0.5 rounded-full bg-line-strong" />
                       <span>{paymentMethodLabel(t, exp.payment_method)}</span>
@@ -354,7 +354,7 @@ export function ExpenseLedger({
                     </div>
                     <div className="mt-1.5 flex items-center gap-1.5">
                       {categoryChip(exp, catColor)}
-                      {exp.recipient_name ? <span className="inline-flex items-center gap-1 truncate text-[9px] font-semibold text-content-secondary"><User size={9} aria-hidden="true" />{exp.recipient_name}</span> : null}
+                      {exp.recipient_name ? <span className="inline-flex items-center gap-1 truncate text-[11px] font-semibold text-content-secondary"><User size={9} aria-hidden="true" />{exp.recipient_name}</span> : null}
                     </div>
                   </div>
                 </div>

@@ -30,7 +30,7 @@ export default function BookingsHeaderActions({
       <Button
         variant="outline"
         onClick={() => navigate("/reception-board")}
-        className="h-10 sm:h-11 px-3 text-xs font-black shadow-sm flex items-center gap-1.5 shrink-0"
+        className="h-10 sm:h-11 px-3 text-xs font-bold shadow-sm flex items-center gap-1.5 shrink-0"
         title={t("header.goReceptionAria")}
       >
         <Users size={16} className="text-accent shrink-0" />
@@ -40,7 +40,7 @@ export default function BookingsHeaderActions({
       <Button
         variant="outline"
         onClick={() => navigate("/pos")}
-        className="h-10 sm:h-11 px-3 text-xs font-black shadow-sm flex items-center gap-1.5 shrink-0"
+        className="h-10 sm:h-11 px-3 text-xs font-bold shadow-sm flex items-center gap-1.5 shrink-0"
         title={t("header.goPosAria")}
       >
         <CreditCard size={16} className="text-success shrink-0" />
@@ -52,7 +52,7 @@ export default function BookingsHeaderActions({
           variant={(viewMode === "board" ? "default" : "outline") as any}
           onClick={() => setViewMode(viewMode === "grid" ? "board" : "grid")}
           aria-pressed={viewMode === "board"}
-          className="h-10 sm:h-11 px-3 sm:px-4 text-xs font-black shadow-sm flex items-center gap-2 shrink-0"
+          className="h-10 sm:h-11 px-3 sm:px-4 text-xs font-bold shadow-sm flex items-center gap-2 shrink-0"
         >
           {viewMode === "grid" ? (
             <LayoutGrid size={16} />
@@ -79,7 +79,7 @@ export default function BookingsHeaderActions({
             variant={surfaceView === "list" ? "primary" : "ghost"}
             onClick={() => onSurfaceViewChange("list")}
             aria-pressed={surfaceView === "list"}
-            className="h-8 px-3 text-xs font-black flex items-center gap-1.5"
+            className="h-8 px-3 text-xs font-bold flex items-center gap-1.5"
           >
             <LayoutList size={15} />
             <span className="whitespace-nowrap">{t("views.list")}</span>
@@ -88,7 +88,7 @@ export default function BookingsHeaderActions({
             variant={surfaceView === "timeline" ? "primary" : "ghost"}
             onClick={() => onSurfaceViewChange("timeline")}
             aria-pressed={surfaceView === "timeline"}
-            className="h-8 px-3 text-xs font-black flex items-center gap-1.5"
+            className="h-8 px-3 text-xs font-bold flex items-center gap-1.5"
           >
             <CalendarClock size={15} />
             <span className="whitespace-nowrap">{t("views.timeline")}</span>
@@ -98,7 +98,7 @@ export default function BookingsHeaderActions({
 
       <Button
         onClick={() => openCreate()}
-        className="h-10 sm:h-11 px-5 sm:px-8 text-xs font-black shadow-accent flex items-center gap-2 shrink-0"
+        className="h-10 sm:h-11 px-5 sm:px-8 text-xs font-bold shadow-accent flex items-center gap-2 shrink-0"
       >
         <Plus size={18} />
         <span className="whitespace-nowrap">{t("header.newBooking")}</span>

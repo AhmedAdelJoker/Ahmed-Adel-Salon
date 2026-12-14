@@ -9,10 +9,16 @@ import type { CashSettlementRead } from "@/features/daily-summary/types";
 import { approveCashSettlement, settleShift, useCashSettlement } from "@/hooks/useApi";
 import CashboxSettlement from "@/pages/owner/CashboxSettlement";
 
+vi.mock("@/features/operational-reports", () => ({
+  SavedViewsMenu: () => null,
+}));
+
 vi.mock("@/hooks/useApi", () => ({
   useCashSettlement: vi.fn(),
   settleShift: vi.fn(),
   approveCashSettlement: vi.fn(),
+  reopenCashSettlement: vi.fn(),
+  fetchCashSettlementExport: vi.fn(),
 }));
 
 vi.mock("react-hot-toast", () => ({
@@ -26,8 +32,10 @@ function reportFor(date: string): CashSettlementRead {
     date,
     can_settle: true,
     can_approve: true,
+    can_reopen: false,
     summary: {
-      total_expected: 100,
+      total_expected: 200,
+      total_expected_counted: 100,
       total_actual: 100,
       total_variance: 0,
       total_in: 100,

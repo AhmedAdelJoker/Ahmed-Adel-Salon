@@ -21,7 +21,10 @@ from app.models.expense_edit_request import ExpenseEditRequest
 from app.models.invoice import Invoice
 from app.models.month_closure import MonthClosure
 from app.models.user import User
+from app.services.expense_categories import resolve_category_id
 from app.services.financial_summary import expense_scope
+from app.services.receipt_text import extract_receipt_text_for_url
+from app.utils.expense_labels import expense_label_ar
 
 ALLOWED_PAYMENT_METHODS = {"cash", "card", "bank_transfer", "wallet"}
 OPEN_EDIT_STATUSES = ("pending_manager", "pending_owner", "pending")
@@ -124,8 +127,10 @@ def normalize_expense_values(
     if "category" in clean and not clean["category"]:
         raise HTTPException(status_code=400, detail="التصنيف مطلوب")
 
+    # Canonical-label comparison: catalog codes ("rent") and Arabic
+    # spellings ("إيجار") must trigger the rule identically.
     requiring = {"إيجار", "مشتريات"}
-    category = str(clean.get("category", expense.category or ""))
+    category = expense_label_ar(clean.get("category", expense.category or ""))
     recipient = str(clean.get("recipient_name", expense.recipient_name or ""))
     if category in requiring and not recipient.strip():
         raise HTTPException(status_code=400, detail="اسم المستفيد/المورد مطلوب لهذه الفئة")
@@ -140,6 +145,16 @@ def apply_expense_values(
     actor: User,
     notes_prefix: str,
 ) -> dict[str, Any]:
+    # A settled shift's expenses are frozen with its counted drawer:
+    # swapping their cash movement would rewrite the reconciliation.
+    from app.services.cash_settlement_service import shift_is_settled
+
+    if shift_is_settled(db, expense.shift_id):
+        raise HTTPException(
+            status_code=409,
+            detail="المصروف مرتبط بوردية تمت تسوية درجها — لا يمكن تعديله",
+        )
+
     before = snapshot_expense(expense)
     amount = Decimal(str(values.get("amount", expense.amount or 0)))
     payment = str(values.get("payment_method", expense.payment_method or "cash")).strip().lower() or "cash"
@@ -178,6 +193,12 @@ def apply_expense_values(
             value = parse_expense_date(value)
             expense.business_date = value.date()
         setattr(expense, field, value)
+    # Keep the catalog pointer and the extracted receipt text in step with
+    # the fields the edit actually changed (Phase 3 columns).
+    if "category" in values:
+        expense.category_id = resolve_category_id(db, expense.category)
+    if "invoice_image_url" in values:
+        expense.receipt_text = extract_receipt_text_for_url(expense.invoice_image_url)
     db.add(expense)
 
     if cash_swap:

@@ -86,7 +86,7 @@ const LITERAL_COLOR_ALLOWLIST = new Set([
   "pages/cashier/POS/components/SuccessOverlay.tsx", // canvas confetti
   "components/layout/DynamicBackground.tsx", // decorative gradient
   "components/shared/ThemeSwitcher.tsx", // inline preview swatches
-  "components/shared/AppearancePanel.tsx", // accent swatches must show the colour they select
+  "features/settings/personal/AppearanceTab.tsx", // accent swatches must show the colour they select
   "lib/export/utils.ts", // builds HTML/PDF strings outside the DOM
   "lib/export/customerPDF.ts", // standalone print document outside the app CSS scope
   "features/attendance/utils/attendance.ts", // standalone print document outside the app CSS scope

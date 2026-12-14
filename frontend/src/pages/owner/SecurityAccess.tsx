@@ -184,15 +184,22 @@ export default function SecurityAccess({
           actions={headerActions}
         />
       ) : (
-        <div className="flex flex-col gap-3 border-b border-line pb-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="flex items-center gap-2 text-sm font-black text-content">
-              <ShieldCheck size={16} className="text-accent" />
-              {t("security.title")}
-            </h3>
-            <p className="mt-1 text-[11px] font-bold text-content-secondary">
-              {t("security.embeddedDesc")}
-            </p>
+        <div className="flex flex-col gap-3 rounded-2xl border border-line bg-raised p-4 shadow-elev1 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent/15 bg-accent/10 text-accent"
+              aria-hidden="true"
+            >
+              <ShieldCheck size={18} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-display text-[15px] font-bold leading-snug text-content">
+                {t("security.title")}
+              </h3>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-content-secondary">
+                {t("security.embeddedDesc")}
+              </p>
+            </div>
           </div>
           {headerActions}
         </div>

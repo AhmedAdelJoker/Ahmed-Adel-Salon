@@ -10,7 +10,7 @@ recording one punch — is now defined here and nowhere else.
 
 from __future__ import annotations
 
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Optional
 
 from fastapi import HTTPException
@@ -23,7 +23,7 @@ from app.core.clock import (
     salon_to_utc_naive,
     utc_to_salon_naive,
 )
-from app.core.working_hours import day_key, normalize_working_hours
+from app.core.working_hours import closing_datetime, day_key, normalize_working_hours
 from app.models.business_settings import BusinessSettings
 from app.models.employee import Employee
 from app.models.employee_presence_log import EmployeePresenceLog, AttendancePenalty
@@ -165,21 +165,13 @@ def _log_entry(log: EmployeePresenceLog) -> dict:
     }
 
 
-def get_employee_status(db: Session, employee_id: int) -> dict:
-    """Get current employee status based on today's logs."""
-    today = salon_now().date()
-    day_start, day_end = salon_day_bounds_utc(today)
-    logs = (
-        db.query(EmployeePresenceLog)
-        .filter(EmployeePresenceLog.employee_id == employee_id)
-        # The column holds naive UTC: `func.date()` would split the shop's
-        # day at UTC midnight and lose the first/last hours of the shift.
-        .filter(EmployeePresenceLog.created_at >= day_start)
-        .filter(EmployeePresenceLog.created_at <= day_end)
-        .order_by(EmployeePresenceLog.created_at.asc())
-        .all()
-    )
+def _summarize_day_logs(logs) -> dict:
+    """Fold one employee's salon-day logs (ascending) into current status.
 
+    Extracted so the single-employee read and the bulk board read share the
+    exact same state machine — the board used to run 2+ queries per employee
+    on every refresh.
+    """
     status = "out"
     last_log = None
     total_minutes = 0
@@ -218,6 +210,47 @@ def get_employee_status(db: Session, employee_id: int) -> dict:
         "is_late": last_log.is_late if last_log and last_log.status == "in" else False,
         "late_reason": last_log.late_reason if last_log and last_log.is_late else None,
     }
+
+
+def get_employee_status(db: Session, employee_id: int) -> dict:
+    """Get current employee status based on today's logs."""
+    today = salon_now().date()
+    day_start, day_end = salon_day_bounds_utc(today)
+    logs = (
+        db.query(EmployeePresenceLog)
+        .filter(EmployeePresenceLog.employee_id == employee_id)
+        # The column holds naive UTC: `func.date()` would split the shop's
+        # day at UTC midnight and lose the first/last hours of the shift.
+        .filter(EmployeePresenceLog.created_at >= day_start)
+        .filter(EmployeePresenceLog.created_at <= day_end)
+        .order_by(EmployeePresenceLog.created_at.asc())
+        .all()
+    )
+    return _summarize_day_logs(logs)
+
+
+def get_employees_status(db: Session, employee_ids) -> dict:
+    """Current status for many employees in ONE query (the board refresh)."""
+    ids = [int(eid) for eid in employee_ids]
+    if not ids:
+        return {}
+    today = salon_now().date()
+    day_start, day_end = salon_day_bounds_utc(today)
+    logs = (
+        db.query(EmployeePresenceLog)
+        .filter(EmployeePresenceLog.employee_id.in_(ids))
+        .filter(EmployeePresenceLog.created_at >= day_start)
+        .filter(EmployeePresenceLog.created_at <= day_end)
+        .order_by(
+            EmployeePresenceLog.employee_id.asc(),
+            EmployeePresenceLog.created_at.asc(),
+        )
+        .all()
+    )
+    grouped: dict[int, list] = {}
+    for log in logs:
+        grouped.setdefault(log.employee_id, []).append(log)
+    return {eid: _summarize_day_logs(grouped.get(eid, [])) for eid in ids}
 
 
 def apply_punch(
@@ -349,9 +382,605 @@ def apply_punch(
 
     db.commit()
 
+    # A late arrival is an operational signal for management: notify every
+    # active owner/admin/manager, plus a repeat alert when this punch is
+    # the third late arrival inside the rolling window. Best-effort by
+    # design — the punch is already committed, so a notification failure
+    # must never fail it.
+    if is_late and late_minutes > 0:
+        try:
+            _notify_managers(
+                db,
+                title="تأخير موظف",
+                message=(
+                    f"{employee.full_name} تأخر {late_minutes} دقيقة "
+                    f"عن موعد {expected_time} اليوم"
+                ),
+            )
+            if _recent_late_count(db, employee.id) == REPEAT_LATE_THRESHOLD:
+                _notify_managers(
+                    db,
+                    title="تكرار تأخير",
+                    message=(
+                        f"{employee.full_name} تأخر {REPEAT_LATE_THRESHOLD} مرات "
+                        f"خلال آخر {REPEAT_LATE_WINDOW_DAYS} يومًا"
+                    ),
+                )
+        except Exception:
+            db.rollback()
+
     return {
         "message": "تم التسجيل بنجاح",
         "is_late": is_late,
         "late_minutes": late_minutes if is_late else 0,
         "employee_name": employee.full_name,
     }
+
+
+# ---------------------------------------------------------------------------
+# Punch correction / removal
+#
+# A wrong punch (forgotten check-in, tapped "out" instead of "break", a
+# mis-stamped hour) used to be fixable only by hand-editing the database.
+# Corrections now go through the same engine rules as recording: the
+# resulting day must still satisfy the state machine, lateness is
+# recomputed from the corrected stamp, and the auto-penalty the original
+# punch created is healed (created / resized / removed) so payroll, the
+# penalties tab and analytics keep reading one consistent ledger. A
+# reason is mandatory, the endpoint audit-logs a before/after snapshot,
+# and locked months stay frozen.
+# ---------------------------------------------------------------------------
+
+
+def _require_correction_reason(reason) -> str:
+    text = str(reason or "").strip()
+    if len(text) < 5:
+        raise HTTPException(
+            status_code=400,
+            detail="سبب التصحيح مطلوب (5 أحرف على الأقل) — التصحيح يُسجَّل في سجل النشاط",
+        )
+    return text
+
+
+def _log_snapshot(log: EmployeePresenceLog) -> dict:
+    return {
+        "status": log.status,
+        "at": utc_to_salon_naive(log.created_at).isoformat() if log.created_at else None,
+        "is_late": bool(log.is_late),
+        "late_minutes": int(log.late_minutes or 0),
+        "late_reason": log.late_reason,
+    }
+
+
+def _validate_sequence(pairs, day) -> None:
+    """Replay apply_punch's guards over one salon day's resulting punches."""
+    current = "out"
+    for status, _stamp in pairs:
+        if status == "in" and current == "in":
+            problem = "حضور مكرر"
+        elif status == "out" and current == "out":
+            problem = "انصراف بدون حضور"
+        elif status == "break" and current != "in":
+            problem = "استراحة بدون حضور"
+        elif status == "break_end" and current != "break":
+            problem = "نهاية استراحة بدون استراحة"
+        else:
+            problem = None
+        if problem:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"التصحيح يجعل تسجيلات يوم {day} غير متسقة ({problem}). "
+                    "راجع ترتيب البصمات قبل التصحيح."
+                ),
+            )
+        current = status
+
+
+def _salon_day_logs(db: Session, employee_id: int, day) -> list:
+    day_start, day_end = salon_day_bounds_utc(day)
+    return (
+        db.query(EmployeePresenceLog)
+        .filter(EmployeePresenceLog.employee_id == employee_id)
+        .filter(EmployeePresenceLog.created_at >= day_start)
+        .filter(EmployeePresenceLog.created_at <= day_end)
+        .order_by(EmployeePresenceLog.created_at.asc())
+        .all()
+    )
+
+
+def _find_auto_penalty(db: Session, employee_id: int, day, late_minutes: int):
+    candidates = (
+        db.query(AttendancePenalty)
+        .filter(
+            AttendancePenalty.employee_id == employee_id,
+            AttendancePenalty.date == day,
+            AttendancePenalty.source == "auto",
+        )
+        .order_by(AttendancePenalty.id.asc())
+        .all()
+    )
+    for cand in candidates:
+        if int(cand.late_minutes or 0) == int(late_minutes):
+            return cand
+    return candidates[0] if candidates else None
+
+
+def _heal_auto_penalty(
+    db: Session,
+    *,
+    employee_id: int,
+    old_day,
+    old_late_minutes: int,
+    new_day,
+    new_late_minutes: int,
+    reason,
+    policy: dict,
+) -> str:
+    """Bring the auto-penalty a punch created in line with its correction.
+
+    Only a punch that was itself late can own a penalty row; when it was
+    not late we never touch another punch's row from the same day.
+    """
+    penalty = None
+    if old_late_minutes > 0:
+        penalty = _find_auto_penalty(db, employee_id, old_day, old_late_minutes)
+
+    if penalty is not None:
+        if new_late_minutes <= 0:
+            note = f"حذف جزاء #{penalty.id} ({penalty.penalty_amount})"
+            db.delete(penalty)
+            db.flush()
+            return note
+        if new_late_minutes == old_late_minutes and new_day == old_day:
+            return f"جزاء #{penalty.id} بدون تغيير"
+        # Preserve the row's effective per-minute rate (it may carry a
+        # PIN-approved amount edit); fall back to the policy rate.
+        if penalty.penalty_amount:
+            rate = float(penalty.penalty_amount) / old_late_minutes
+        else:
+            rate = policy["late_penalty_per_minute"]
+        penalty.late_minutes = new_late_minutes
+        penalty.date = new_day
+        penalty.penalty_amount = round(new_late_minutes * rate, 2)
+        if reason:
+            penalty.reason = reason
+        db.flush()
+        return f"تعديل جزاء #{penalty.id} إلى {penalty.penalty_amount}"
+
+    if new_late_minutes > 0 and policy["auto_penalty_enabled"]:
+        created = AttendancePenalty(
+            employee_id=employee_id,
+            date=new_day,
+            late_minutes=new_late_minutes,
+            reason=reason,
+            penalty_amount=round(
+                new_late_minutes * policy["late_penalty_per_minute"], 2
+            ),
+            source="auto",
+        )
+        db.add(created)
+        db.flush()
+        return f"إنشاء جزاء #{created.id} ({created.penalty_amount})"
+    return "بدون جزاء"
+
+
+def correct_punch(
+    db: Session,
+    log_id: int,
+    *,
+    new_status=None,
+    new_dt=None,
+    late_reason=None,
+    reason=None,
+) -> dict:
+    """Correct one recorded punch (status and/or stamp), healing its penalty.
+
+    The row keeps its identity; the caller audit-logs the before/after
+    snapshot returned here. Validations (month lock, resulting day
+    sequences, duplicate window, late-reason policy) all run BEFORE any
+    write, so a rejected correction changes nothing.
+    """
+    _require_correction_reason(reason)
+    log = (
+        db.query(EmployeePresenceLog)
+        .filter(EmployeePresenceLog.id == log_id)
+        .first()
+    )
+    if not log:
+        raise HTTPException(status_code=404, detail="البصمة غير موجودة")
+    employee = db.query(Employee).filter(Employee.id == log.employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="الموظف غير موجود")
+
+    before = _log_snapshot(log)
+    old_dt = utc_to_salon_naive(log.created_at)
+    old_day = old_dt.date()
+
+    eff_status = new_status or log.status
+    if eff_status not in VALID_STATUSES:
+        raise HTTPException(status_code=400, detail="نوع العملية غير صحيح")
+    eff_dt = new_dt or old_dt
+    new_day = eff_dt.date()
+
+    if month_is_locked(db, old_day) or month_is_locked(db, new_day):
+        raise HTTPException(
+            status_code=409,
+            detail="الشهر مقفول في الأرشيف — لا يمكن تصحيح بصمات عليه",
+        )
+
+    # Every affected salon day must still satisfy the state machine.
+    for day in {old_day, new_day}:
+        pairs = []
+        for row in _salon_day_logs(db, log.employee_id, day):
+            if row.id == log.id:
+                if day == new_day:
+                    pairs.append((eff_status, eff_dt))
+            else:
+                pairs.append((row.status, utc_to_salon_naive(row.created_at)))
+        pairs.sort(key=lambda p: p[1])
+        _validate_sequence(pairs, day)
+
+    # Duplicate window, only when the identity of the punch changes
+    # (pre-existing imported pairs must not block unrelated edits).
+    if eff_status != log.status or eff_dt != old_dt:
+        for row in _salon_day_logs(db, log.employee_id, new_day):
+            if row.id == log.id or row.status != eff_status:
+                continue
+            delta = abs(
+                (utc_to_salon_naive(row.created_at) - eff_dt).total_seconds()
+            )
+            if delta <= DUPLICATE_WINDOW_SECONDS:
+                raise HTTPException(
+                    status_code=400,
+                    detail="نفس العملية مسجلة قبل ثوانٍ في اليوم نفسه. لن يتم التصحيح.",
+                )
+
+    is_late, _expected, late_minutes = is_late_for_shift(
+        db, eff_dt, employee_id=log.employee_id
+    )
+    is_late = bool(is_late and eff_status == "in")
+    eff_reason = (
+        str(late_reason).strip()
+        if late_reason and str(late_reason).strip()
+        else (log.late_reason if is_late and log.is_late else None)
+    )
+    if is_late and not eff_reason:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"تسجيل متأخر {late_minutes} دقيقة بعد التصحيح. "
+                "يرجى كتابة سبب التأخير."
+            ),
+        )
+
+    old_late_minutes = int(log.late_minutes or 0) if log.is_late else 0
+    log.status = eff_status
+    log.created_at = salon_to_utc_naive(eff_dt)
+    log.is_late = is_late
+    log.late_minutes = late_minutes if is_late else 0
+    log.late_reason = eff_reason if is_late else None
+    db.flush()
+
+    penalty_note = _heal_auto_penalty(
+        db,
+        employee_id=log.employee_id,
+        old_day=old_day,
+        old_late_minutes=old_late_minutes,
+        new_day=new_day,
+        new_late_minutes=late_minutes if is_late else 0,
+        reason=eff_reason,
+        policy=attendance_policy(db),
+    )
+    db.commit()
+
+    return {
+        "message": "تم تصحيح البصمة",
+        "log_id": log.id,
+        "employee_id": log.employee_id,
+        "employee_name": employee.full_name,
+        "before": before,
+        "after": _log_snapshot(log),
+        "penalty": penalty_note,
+        "reason": str(reason).strip(),
+    }
+
+
+def remove_punch(db: Session, log_id: int, *, reason=None) -> dict:
+    """Remove one punch outright (it never happened), healing its penalty.
+
+    The remaining punches of the day must still satisfy the state machine,
+    so removing e.g. a lone check-in whose check-out remains is refused —
+    correct the status instead, or remove the pair.
+    """
+    _require_correction_reason(reason)
+    log = (
+        db.query(EmployeePresenceLog)
+        .filter(EmployeePresenceLog.id == log_id)
+        .first()
+    )
+    if not log:
+        raise HTTPException(status_code=404, detail="البصمة غير موجودة")
+    employee = db.query(Employee).filter(Employee.id == log.employee_id).first()
+    if not employee:
+        raise HTTPException(status_code=404, detail="الموظف غير موجود")
+
+    before = _log_snapshot(log)
+    old_day = utc_to_salon_naive(log.created_at).date()
+    if month_is_locked(db, old_day):
+        raise HTTPException(
+            status_code=409,
+            detail="الشهر مقفول في الأرشيف — لا يمكن حذف بصمات منه",
+        )
+
+    pairs = [
+        (row.status, utc_to_salon_naive(row.created_at))
+        for row in _salon_day_logs(db, log.employee_id, old_day)
+        if row.id != log.id
+    ]
+    _validate_sequence(pairs, old_day)
+
+    old_late_minutes = int(log.late_minutes or 0) if log.is_late else 0
+    employee_id = log.employee_id
+    employee_name = employee.full_name
+    db.delete(log)
+    db.flush()
+
+    penalty_note = _heal_auto_penalty(
+        db,
+        employee_id=employee_id,
+        old_day=old_day,
+        old_late_minutes=old_late_minutes,
+        new_day=old_day,
+        new_late_minutes=0,
+        reason=None,
+        policy=attendance_policy(db),
+    )
+    db.commit()
+
+    return {
+        "message": "تم حذف البصمة",
+        "log_id": log_id,
+        "employee_id": employee_id,
+        "employee_name": employee_name,
+        "before": before,
+        "penalty": penalty_note,
+        "reason": str(reason).strip(),
+    }
+
+
+def compute_absence_today(db: Session) -> dict:
+    """Today's roster states — the TODAY tab payload and the scheduler digest.
+
+    An employee scheduled to work today who has produced zero punches is
+    "pending" while the door is still open and flips to "absent" once the
+    shop closes. Employees on leave or not scheduled are labelled
+    accordingly and never count as absent.
+    """
+    from app.models.employee_time_off import EmployeeTimeOff
+    from app.models.employee_working_hour import EmployeeWorkingHour
+    from app.models.leave_request import LeaveRequest
+    from app.services.absence_service import _hire_date
+
+    today = salon_now().date()
+    now = salon_now()
+
+    settings = db.query(BusinessSettings).first()
+    wh = normalize_working_hours(getattr(settings, "working_hours", None)) if settings else {}
+    cfg = wh.get(day_key(today)) or {}
+    day_open = bool(cfg.get("is_open"))
+    closes_at = closing_datetime(today, cfg) if day_open else None
+    day_ended = bool(closes_at is not None and now >= closes_at)
+
+    leaves_today = {
+        r[0]
+        for r in db.query(EmployeeTimeOff.employee_id)
+        .filter(EmployeeTimeOff.off_date == today)
+        .all()
+    }
+    approved_leaves = (
+        db.query(LeaveRequest)
+        .filter(
+            LeaveRequest.start_date <= today,
+            LeaveRequest.end_date >= today,
+            LeaveRequest.status == "approved",
+        )
+        .all()
+    )
+    leaves_today.update(r.employee_id for r in approved_leaves)
+
+    punched_today = {
+        r[0]
+        for r in db.query(EmployeePresenceLog.employee_id)
+        .filter(
+            EmployeePresenceLog.created_at >= salon_day_bounds_utc(today)[0],
+            EmployeePresenceLog.created_at < salon_day_bounds_utc(today + timedelta(days=1))[0],
+        )
+        .distinct()
+        .all()
+    }
+
+    employees = db.query(Employee).filter(Employee.is_active == True).all()
+    # Bulk schedule load — same semantics as absence_service.employee_work_days
+    # (active rows only, valid 0-6, salon default Mon-Thu+Sat+Sun).
+    ids = [emp.id for emp in employees]
+    grouped: dict[int, set] = {}
+    if ids:
+        for emp_id, dow in (
+            db.query(EmployeeWorkingHour.employee_id, EmployeeWorkingHour.day_of_week)
+            .filter(
+                EmployeeWorkingHour.employee_id.in_(ids),
+                EmployeeWorkingHour.is_active.is_(True),
+            )
+            .all()
+        ):
+            if dow is not None and 0 <= int(dow) <= 6:
+                grouped.setdefault(emp_id, set()).add(int(dow))
+    default_days = [0, 1, 2, 3, 5, 6]
+
+    rows = []
+    for emp in employees:
+        hire = _hire_date(emp)
+        work_days = sorted(grouped[emp.id]) if grouped.get(emp.id) else default_days
+        scheduled = today.weekday() in work_days
+        if hire is not None and today < hire:
+            scheduled = False
+        if not scheduled:
+            state = "off"
+        elif emp.id in leaves_today:
+            state = "leave"
+        elif emp.id in punched_today:
+            state = "present"
+        elif not day_open or not day_ended:
+            state = "pending"
+        else:
+            state = "absent"
+        rows.append(
+            {
+                "employee_id": emp.id,
+                "employee_name": emp.full_name,
+                "scheduled": scheduled,
+                "state": state,
+            }
+        )
+
+    return {
+        "day_open": day_open,
+        "day_ended": day_ended if day_open else None,
+        "closes_at": closes_at.isoformat() if closes_at else None,
+        "rows": rows,
+    }
+
+
+def notify_todays_absent(db: Session) -> dict:
+    """Notify management once today's salon day has ended with absentees.
+
+    Notification-only: absence *penalties* stay owned by payroll and the
+    compute-absence endpoint. Deduped per salon date so the hourly
+    scheduler pass (and restarts) cannot double-notify.
+    """
+    payload = compute_absence_today(db)
+    absent_names = [
+        r["employee_name"] for r in payload["rows"] if r["state"] == "absent"
+    ]
+    today_str = salon_now().date().isoformat()
+    if not absent_names:
+        return {"date": today_str, "absent": [], "notified": False}
+
+    from app.models.notification import Notification
+
+    already = (
+        db.query(Notification)
+        .filter(
+            Notification.title == "غياب اليوم",
+            Notification.message.contains(today_str),
+        )
+        .first()
+    )
+    if already:
+        return {"date": today_str, "absent": absent_names, "notified": False}
+
+    notified = _notify_managers(
+        db,
+        title="غياب اليوم",
+        message=(
+            f"غياب اليوم {today_str}: {len(absent_names)} موظف — "
+            f"{', '.join(absent_names)}"
+        ),
+    )
+    return {"date": today_str, "absent": absent_names, "notified": notified > 0}
+
+
+REPEAT_LATE_THRESHOLD = 3
+REPEAT_LATE_WINDOW_DAYS = 30
+
+
+def _recent_late_count(db: Session, employee_id: int) -> int:
+    """Late check-ins inside the rolling window (including the just-committed one)."""
+    today = salon_now().date()
+    start = salon_day_bounds_utc(today - timedelta(days=REPEAT_LATE_WINDOW_DAYS - 1))[0]
+    return (
+        db.query(func.count(EmployeePresenceLog.id))
+        .filter(
+            EmployeePresenceLog.employee_id == employee_id,
+            EmployeePresenceLog.is_late.is_(True),
+            EmployeePresenceLog.created_at >= start,
+        )
+        .scalar()
+        or 0
+    )
+
+
+def _notify_managers(db: Session, *, title: str, message: str) -> int:
+    """Create one notification per active owner/admin/manager; returns count."""
+    from app.models.user import User as _User
+    from app.services.notification_service import create_notification
+
+    managers = (
+        db.query(_User)
+        .filter(_User.is_active.is_(True))
+        .filter(func.lower(_User.role).in_(["owner", "admin", "manager"]))
+        .all()
+    )
+    for mgr in managers:
+        create_notification(
+            db, user_id=mgr.id, title=title, message=message, commit=False
+        )
+    if managers:
+        db.commit()
+    return len(managers)
+
+
+def notify_open_shifts(db: Session) -> dict:
+    """Notify management about employees still clocked in after close.
+
+    A forgotten check-out silently inflates worked hours and breaks the
+    next day's state machine, so once the salon day has ended we name
+    everyone whose current status is still in/break. Notification-only
+    (no auto check-out is invented — a human decides), deduped per date.
+    """
+    payload = compute_absence_today(db)
+    today_str = salon_now().date().isoformat()
+    if not payload["day_open"] or not payload["day_ended"]:
+        return {"date": today_str, "open": [], "notified": False}
+
+    names_by_id = {
+        r["employee_id"]: r["employee_name"] for r in payload["rows"]
+    }
+    present_ids = [
+        r["employee_id"] for r in payload["rows"] if r["state"] == "present"
+    ]
+    if not present_ids:
+        return {"date": today_str, "open": [], "notified": False}
+
+    statuses = get_employees_status(db, present_ids)
+    open_names = [
+        names_by_id[eid]
+        for eid in present_ids
+        if statuses[eid]["current_status"] in ("in", "break", "break_end")
+    ]
+    if not open_names:
+        return {"date": today_str, "open": [], "notified": False}
+
+    from app.models.notification import Notification
+
+    already = (
+        db.query(Notification)
+        .filter(
+            Notification.title == "ورديات مفتوحة",
+            Notification.message.contains(today_str),
+        )
+        .first()
+    )
+    if already:
+        return {"date": today_str, "open": open_names, "notified": False}
+
+    notified = _notify_managers(
+        db,
+        title="ورديات مفتوحة",
+        message=(
+            f"ورديات مفتوحة بعد الإغلاق {today_str}: {len(open_names)} موظف — "
+            f"{', '.join(open_names)}"
+        ),
+    )
+    return {"date": today_str, "open": open_names, "notified": notified > 0}

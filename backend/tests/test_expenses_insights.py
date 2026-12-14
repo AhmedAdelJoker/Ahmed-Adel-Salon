@@ -153,7 +153,7 @@ def test_period_analytics_keeps_month_quarter_and_year_views_separate(
         )
 
     monkeypatch.setattr(
-        "app.api.v1.endpoints.expenses.salon_now",
+        "app.api.v1.endpoints.expenses.analytics.salon_now",
         lambda: datetime(2026, 6, 15, 12),
     )
 

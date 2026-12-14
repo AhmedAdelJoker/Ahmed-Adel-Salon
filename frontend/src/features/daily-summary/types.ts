@@ -108,16 +108,55 @@ export interface CashSettlementMovement {
 }
 
 export interface CashSettlementAudit {
-  action: "settled" | "approved";
+  action: "settled" | "approved" | "reopened";
   expected_closing_cash: number | string;
   actual_closing_cash: number | string;
   variance: number | string;
+  variance_reason?: string | null;
   note?: string | null;
   correction_transaction_id?: number | null;
   created_at: string;
   created_by_user_id?: number | null;
   created_by_name?: string | null;
   created_by_username?: string | null;
+}
+
+export interface CashSettlementInvoiceItem {
+  name: string;
+  item_type: "service" | "product";
+  quantity: number;
+  unit_price: number | string;
+  total_price: number | string;
+  employee_name?: string | null;
+}
+
+export interface CashSettlementInvoice {
+  id: number;
+  invoice_no: string;
+  created_at: string;
+  payment_method: string;
+  subtotal_amount: number | string;
+  discount_amount: number | string;
+  tax_amount: number | string;
+  total_amount: number | string;
+  service_count: number;
+  product_count: number;
+  cashier_name?: string | null;
+  items: CashSettlementInvoiceItem[];
+}
+
+export interface CashSettlementExpense {
+  id: number;
+  title?: string | null;
+  category: string;
+  amount: number | string;
+  payment_method?: string | null;
+  status: string;
+  business_date?: string | null;
+  created_at?: string | null;
+  recipient_name?: string | null;
+  cash_transaction_id?: number | null;
+  created_by_name?: string | null;
 }
 
 export interface CashSettlementShiftRead {
@@ -137,15 +176,22 @@ export interface CashSettlementShiftRead {
   cash_out_total: number | string | null;
   net_cash_flow: number | string | null;
   denominations?: Array<{ denomination: number | string; count: number; total: number | string }>;
+  invoices?: CashSettlementInvoice[];
+  expenses?: CashSettlementExpense[];
+  pending_expenses?: CashSettlementExpense[];
+  pending_expenses_total?: number | string | null;
   movements: CashSettlementMovement[];
   is_settled: boolean;
   settlement_audit?: CashSettlementAudit | null;
   approval_audit?: CashSettlementAudit | null;
+  reopen_audit?: CashSettlementAudit | null;
   approval_status: "not_counted" | "pending" | "approved";
 }
 
 export interface CashSettlementSummary {
   total_expected: number | string | null;
+  /** Expected cash of counted shifts only — basis of total_variance. */
+  total_expected_counted?: number | string | null;
   total_actual: number | string | null;
   total_variance: number | string | null;
   total_in: number | string | null;
@@ -166,6 +212,7 @@ export interface CashSettlementRead {
   summary: CashSettlementSummary;
   can_settle: boolean;
   can_approve: boolean;
+  can_reopen: boolean;
 }
 
 export type CashSettlementArchiveStatus =
@@ -186,6 +233,8 @@ export interface CashSettlementArchiveDay {
   shortage_count: number;
   overage_count: number;
   expected_total: number | string;
+  /** Expected cash of counted shifts only — basis of variance_total. */
+  expected_counted_total?: number | string;
   actual_total: number | string;
   variance_total: number | string;
   status: CashSettlementArchiveStatus;
@@ -212,4 +261,10 @@ export interface ApproveSettlementResult {
   shift_id: number;
   approval_status: "approved";
   approval_audit: CashSettlementAudit;
+}
+
+export interface ReopenSettlementResult {
+  shift_id: number;
+  approval_status: "not_counted";
+  reopen_audit: CashSettlementAudit;
 }

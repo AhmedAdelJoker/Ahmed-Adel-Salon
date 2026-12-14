@@ -33,10 +33,13 @@ def list_assignable_barbers(
         Employee.status == "active",
     )
 
+    # The HR form toggles `show_in_booking` / `show_in_pos`; the legacy
+    # `allow_*` columns were never written by any UI, so filtering on them
+    # let a barber hidden from online booking stay assignable here.
     if online_only:
-        query = query.filter(Employee.allow_online_booking == True)
+        query = query.filter(Employee.show_in_booking == True)
     if walk_in_only:
-        query = query.filter(Employee.allow_walk_in_assignment == True)
+        query = query.filter(Employee.show_in_pos == True)
 
     employees = query.order_by(Employee.display_order.asc(), Employee.id.asc()).all()
 

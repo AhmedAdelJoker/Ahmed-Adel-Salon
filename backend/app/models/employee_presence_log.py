@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Boolean, Numeric, Text, Date, Float, Index, text
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Boolean, Numeric, Text, Date, Float, Index, JSON, text
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 
@@ -12,6 +12,7 @@ class EmployeePresenceLog(Base):
         # Every presence query filters employee + salon-day window; the
         # single-column employee index could not serve the created_at range.
         Index("ix_presence_employee_created", "employee_id", "created_at"),
+        Index("ix_presence_created", "created_at"),
         Index("ix_presence_status", "status"),
     )
 
@@ -25,26 +26,6 @@ class EmployeePresenceLog(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     employee = relationship("Employee", back_populates="presence_logs")
-
-
-class AttendanceArchive(Base):
-    """Monthly attendance archive with summary data."""
-    __tablename__ = "attendance_archives"
-
-    id = Column(Integer, primary_key=True, index=True)
-    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
-    year_month = Column(String(7), nullable=False)  # YYYY-MM format
-    total_work_days = Column(Integer, default=0)
-    total_work_hours = Column(Float, default=0.0)
-    total_late_count = Column(Integer, default=0)
-    total_late_minutes = Column(Integer, default=0)
-    total_break_minutes = Column(Integer, default=0)
-    avg_daily_hours = Column(Float, default=0.0)
-    penalty_amount = Column(Numeric(10, 2), default=0)
-    archive_data = Column(Text, nullable=True)  # JSON string with daily details
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-
-    employee = relationship("Employee", back_populates="attendance_archives")
 
 
 class AttendancePenalty(Base):
@@ -63,6 +44,7 @@ class AttendancePenalty(Base):
             sqlite_where=text("source = 'absence'"),
             postgresql_where=text("source = 'absence'"),
         ),
+        Index("ix_penalties_date", "date"),
     )
 
     id = Column(Integer, primary_key=True, index=True)
@@ -78,3 +60,24 @@ class AttendancePenalty(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     employee = relationship("Employee", back_populates="attendance_penalties")
+
+
+class AttendanceIdempotencyKey(Base):
+    """Completed-response store for unattended punch writers (fingerprint).
+
+    A device that retries a punch (flaky network) replays the stored
+    response instead of recording a second punch. Only successful
+    responses are stored; failures stay retryable. The 120-second
+    duplicate window in the engine remains as a second line of defense
+    for writers that send no key.
+    """
+
+    __tablename__ = "attendance_idempotency_keys"
+
+    id = Column(Integer, primary_key=True, index=True)
+    idempotency_key = Column(String(128), nullable=False, unique=True, index=True)
+    endpoint = Column(String(50), nullable=False, default="fingerprint", server_default="fingerprint")
+    employee_id = Column(Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
+    status_type = Column(String(20), nullable=False)
+    response_json = Column(JSON, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

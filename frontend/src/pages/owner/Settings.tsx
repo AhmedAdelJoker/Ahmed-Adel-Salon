@@ -11,7 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import {
-  ChevronRight,
+  AlertTriangle,
   ShieldCheck,
   Settings as SettingsIcon,
   Globe,
@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { useSeedBusinessSettingsCache } from "@/features/business-settings/hooks/useBusinessSettingsQuery";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/core/utils";
 
 import { motion, useReducedMotion } from "framer-motion";
 
@@ -52,7 +51,7 @@ import { AnimatePresence } from "framer-motion";
 import {
   SETTINGS_TABS,
   SETTINGS_TAB_GROUPS,
-  SettingsSearch,
+  SettingsSidebar,
   ShopTab,
   SHOP_FIELD_KEYS,
   SHOP_FIELD_LABEL_KEYS,
@@ -325,6 +324,26 @@ const Settings = () => {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [anyDirty]);
 
+  // Ctrl/Cmd+K jumps straight to settings search (Linear-style), wherever
+  // focus is on the page. Focusing the search box is exactly what the
+  // shortcut promises, so no typing-context guard is needed.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        const input = document.getElementById(
+          "settings-search-input",
+        ) as HTMLInputElement | null;
+        if (input) {
+          event.preventDefault();
+          input.focus();
+          input.select?.();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     const keys = [
       "ArrowDown",
@@ -463,18 +482,30 @@ const Settings = () => {
         }
       />
       {!isOwnerLike && (
-        <div className="rounded-2xl border border-warning-line bg-warning-bg px-4 py-3 flex items-center gap-3 text-label-sm font-semibold text-warning-content">
-          <Clock size={16} className="shrink-0" />
-          {ot("settings.managerOnlyNote")}
+        <div className="flex items-center gap-3 rounded-2xl border border-warning-line bg-warning-bg px-4 py-3.5 shadow-elev1">
+          <span
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-warning/15 text-warning-content"
+            aria-hidden="true"
+          >
+            <Clock size={16} />
+          </span>
+          <p className="text-sm font-semibold leading-relaxed text-warning-content">
+            {ot("settings.managerOnlyNote")}
+          </p>
         </div>
       )}
 
       {isOwnerLike && publicSiteStale && (
         <div
           role="status"
-          className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-info-line bg-info-bg px-4 py-3"
+          className="flex flex-col gap-3 rounded-2xl border border-info-line bg-info-bg px-4 py-3.5 shadow-elev1 sm:flex-row sm:items-center"
         >
-          <Globe size={16} className="shrink-0 text-info" />
+          <span
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-info/15 text-info-content"
+            aria-hidden="true"
+          >
+            <Globe size={16} />
+          </span>
           <div className="flex-1 space-y-1">
             <p className="text-label-sm font-semibold leading-relaxed text-info-content">
               {ot("settings.staleNote")}
@@ -501,117 +532,62 @@ const Settings = () => {
         </div>
       )}
 
-      <div className="flex flex-col lg:flex-row gap-10">
-        {/* Advanced Settings Navigation Sidebar */}
-        <aside className="w-full lg:w-[320px] shrink-0">
-          <SettingsSearch
-            destinations={searchDestinations}
-            placeholder={ot("settings.searchPlaceholder")}
-            ariaLabel={ot("settings.searchPlaceholder")}
-            noResultsLabel={ot("settings.searchNoResults")}
-            tabSuffix={(tabId) =>
+      <div className="flex flex-col items-start gap-6 lg:flex-row">
+        <SettingsSidebar
+          groupedTabs={groupedTabs}
+          activeTab={activeTab}
+          isRtl={isRtl}
+          tabIsDirty={tabIsDirty}
+          onSelect={(tabId) => requestTab(tabId)}
+          onTabKeyDown={handleTabKeyDown}
+          tabListRef={tabListRef}
+          labels={{
+            tabsAria: ot("settings.tabsAria"),
+            unsavedBadge: ot("settings.unsavedBadge"),
+            tabLabel: (tab) => ot(tab.key),
+            tabDescLabel: (tab) => (tab.descKey ? ot(tab.descKey) : null),
+            groupLabel: (group) => ot(group.labelKey),
+          }}
+          search={{
+            destinations: searchDestinations,
+            placeholder: ot("settings.searchPlaceholder"),
+            ariaLabel: ot("settings.searchPlaceholder"),
+            noResultsLabel: ot("settings.searchNoResults"),
+            clearLabel: ot("settings.searchClear"),
+            tabSuffix: (tabId) =>
               ot("settings.searchIn", {
                 tab: ot(
                   SETTINGS_TABS.find((tab) => tab.id === tabId)?.key ??
                     "settings.tabShop",
                 ),
-              })
-            }
-            onNavigate={goToSettingsDestination}
-            className="mb-3"
-          />
-          <div
-            ref={tabListRef}
-            role="tablist"
-            aria-label={ot("settings.tabsAria")}
-            aria-orientation="vertical"
-            className="sticky top-24 flex lg:flex-col gap-2 overflow-x-auto pb-4 lg:pb-2 no-scrollbar snap-x snap-mandatory bg-raised/60 lg:bg-raised/60 p-2 rounded-2xl border border-line lg:p-3 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)] lg:[mask-image:none]"
-          >
-            {groupedTabs.map((group) => (
+              }),
+            onNavigate: goToSettingsDestination,
+          }}
+          footer={
+            anyDirty ? (
               <div
-                key={group.id}
-                role="group"
-                aria-labelledby={`settings-group-${group.id}`}
-                className="contents lg:flex lg:flex-col lg:gap-1.5"
+                role="status"
+                className="hidden items-center gap-2.5 rounded-2xl border border-warning-line bg-warning-bg px-3.5 py-3 shadow-elev1 print:hidden lg:flex"
               >
                 <span
-                  id={`settings-group-${group.id}`}
-                  className="hidden lg:block px-2 pt-2 pb-1 text-[11px] font-bold text-content-tertiary"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-warning/15 text-warning-content"
+                  aria-hidden="true"
                 >
-                  {ot(group.labelKey)}
+                  <AlertTriangle size={15} />
                 </span>
-                {group.tabs.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = activeTab === tab.id;
-                  const isTabDirty = tabIsDirty(tab.id);
-                  return (
-                    <button
-                      key={tab.id}
-                      id={`settings-tab-${tab.id}`}
-                      role="tab"
-                      type="button"
-                      aria-selected={isActive}
-                      aria-controls={
-                        isActive ? `settings-panel-${tab.id}` : undefined
-                      }
-                      tabIndex={isActive ? 0 : -1}
-                      onKeyDown={handleTabKeyDown}
-                      onClick={() => requestTab(tab.id)}
-                      className={cn(
-                        "relative flex items-center justify-between min-w-[205px] lg:min-w-full px-4 py-3 rounded-xl transition-colors duration-base group snap-start border",
-                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                        isActive
-                          ? "bg-accent/10 text-accent border-accent/25 z-10"
-                          : "bg-transparent text-content-secondary hover:bg-sunken hover:text-accent border-transparent",
-                      )}
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div
-                          className={cn(
-                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors",
-                            isActive
-                              ? "bg-accent/15 text-accent"
-                              : "bg-sunken text-content-secondary group-hover:bg-accent/10 group-hover:text-accent",
-                          )}
-                        >
-                          <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
-                        </div>
-                        <span className="whitespace-nowrap text-label-sm font-semibold">
-                          {ot(tab.key)}
-                        </span>
-                        {isTabDirty && (
-                          <>
-                            <span
-                              className="h-2.5 w-2.5 shrink-0 rounded-full bg-warning"
-                              aria-hidden="true"
-                            />
-                            <span className="sr-only">
-                              {ot("settings.unsavedBadge")}
-                            </span>
-                          </>
-                        )}
-                      </div>
-
-                      <div
-                        className={cn(
-                          "h-6 w-6 shrink-0 rounded-lg flex items-center justify-center transition-colors",
-                          isActive
-                            ? cn(
-                                "bg-accent/15 text-accent",
-                                isRtl && "rotate-180",
-                              )
-                            : "opacity-0",
-                        )}
-                      >
-                        <ChevronRight size={14} strokeWidth={3} />
-                      </div>
-                    </button>
-                  );
-                })}
+                <div className="min-w-0">
+                  <p className="text-sm font-bold leading-tight text-warning-content">
+                    {ot("settings.unsavedBadge")} ·{" "}
+                    <span className="tabular-nums">{dirtyTabsCount}</span>
+                  </p>
+                  <p className="mt-0.5 truncate text-xs leading-tight text-warning-content/80">
+                    {dirtyLabel ?? ot("settings.unsavedChanges")}
+                  </p>
+                </div>
               </div>
-            ))}
-          </div>
-        </aside>
+            ) : undefined
+          }
+        />
 
         {/* Dynamic Content Workspace */}
         <main

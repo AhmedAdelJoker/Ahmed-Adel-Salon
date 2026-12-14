@@ -76,9 +76,9 @@ def test_late_checkin_creates_penalty_with_configured_rate(client, db_session):
 
     # 12:00 is unambiguously after a 09:00 opening + 15-minute threshold and
     # stays "today" for the state machine.
-    now = salon_now()
-    late_ts = now.replace(hour=12, minute=0, second=0, microsecond=0) if now.hour >= 12 \
-        else now - timedelta(minutes=30)
+    # Fixed midday stamp: deterministically late at any test-run hour
+    # (the old now-30min branch fell before the 09:00 opening on mornings).
+    late_ts = salon_now().replace(hour=12, minute=0, second=0, microsecond=0)
 
     resp = client.post(
         "/api/v1/barber-presence/register",
@@ -108,7 +108,15 @@ def test_late_checkin_without_reason_rejected(client, db_session):
 
     resp = client.post(
         "/api/v1/barber-presence/register",
-        params={"employee_id": barber.id, "status_type": "in"},
+        params={
+            "employee_id": barber.id,
+            "status_type": "in",
+            # Explicit midday stamp so the check-in is late (threshold 0)
+            # regardless of the hour the suite runs at.
+            "timestamp": salon_now()
+            .replace(hour=12, minute=0, second=0, microsecond=0)
+            .isoformat(),
+        },
         headers=headers,
     )
     assert resp.status_code == 400, resp.text
@@ -190,9 +198,9 @@ def test_penalties_endpoint_lists_late_penalties_with_employee(client, db_sessio
     barber = _seed_barber(db_session)
     headers = auth_headers(client)
 
-    now = salon_now()
-    late_ts = now.replace(hour=12, minute=0, second=0, microsecond=0) if now.hour >= 12 \
-        else now - timedelta(minutes=30)
+    # Fixed midday stamp: deterministically late at any test-run hour
+    # (the old now-30min branch fell before the 09:00 opening on mornings).
+    late_ts = salon_now().replace(hour=12, minute=0, second=0, microsecond=0)
     client.post(
         "/api/v1/barber-presence/register",
         params={
@@ -439,9 +447,9 @@ def test_auto_penalty_switch_off_records_late_without_penalty(client, db_session
     barber = _seed_barber(db_session)
     headers = auth_headers(client)
 
-    now = salon_now()
-    late_ts = now.replace(hour=12, minute=0, second=0, microsecond=0) if now.hour >= 12 \
-        else now - timedelta(minutes=30)
+    # Fixed midday stamp: deterministically late at any test-run hour
+    # (the old now-30min branch fell before the 09:00 opening on mornings).
+    late_ts = salon_now().replace(hour=12, minute=0, second=0, microsecond=0)
     resp = client.post(
         "/api/v1/barber-presence/register",
         params={
@@ -532,3 +540,118 @@ def test_fingerprint_device_uses_same_state_machine(client, db_session):
         headers=headers,
     )
     assert dup.status_code == 400, dup.text
+
+
+def test_penalties_paginated_envelope_and_totals(client, db_session):
+    make_user(db_session, username="owner-page", role="owner")
+    settings = _seed_settings(db_session, late_threshold=15, penalty=0.5)
+    settings.penalty_cancel_pin_hash = get_password_hash("1234")
+    db_session.commit()
+    barber = _seed_barber(db_session)
+    headers = auth_headers(client, username="owner-page", password="Cashier123")
+
+    ids = []
+    for amount in (10, 20, 30):
+        created = client.post(
+            "/api/v1/barber-presence/penalties",
+            json={"employee_id": barber.id, "penalty_amount": amount, "reason": "اختبار تصفح"},
+            headers=headers,
+        )
+        assert created.status_code == 200, created.text
+        ids.append(created.json()["id"])
+
+    # Waive the middle one so totals exclude it from the amount.
+    waived = client.patch(
+        f"/api/v1/barber-presence/penalties/{ids[1]}",
+        json={"is_excused": True, "pin": "1234"},
+        headers=headers,
+    )
+    assert waived.status_code == 200, waived.text
+
+    page1 = client.get(
+        "/api/v1/barber-presence/penalties?page=1&page_size=2",
+        headers=headers,
+    )
+    assert page1.status_code == 200, page1.text
+    body = page1.json()
+    assert body["total"] == 3
+    assert body["page"] == 1 and body["page_size"] == 2 and body["total_pages"] == 2
+    assert len(body["items"]) == 2
+    assert body["totals"] == {"count": 3, "amount": 40.0, "waived": 1}
+
+    page2 = client.get(
+        "/api/v1/barber-presence/penalties?page=2&page_size=2",
+        headers=headers,
+    )
+    assert len(page2.json()["items"]) == 1
+
+    # Legacy bare-array shape preserved without `page`.
+    legacy = client.get("/api/v1/barber-presence/penalties", headers=headers)
+    assert legacy.status_code == 200, legacy.text
+    assert isinstance(legacy.json(), list)
+    assert len(legacy.json()) == 3
+
+
+def test_fingerprint_idempotency_key_replays_without_duplicate(client, db_session):
+    make_user(db_session, role="owner")
+    _seed_settings(db_session)
+    barber = _seed_barber(db_session)
+    headers = auth_headers(client)
+
+    first = client.post(
+        "/api/v1/attendance/fingerprint",
+        params={"employee_id": barber.id, "type": "in"},
+        headers={**headers, "Idempotency-Key": "punch-key-1"},
+    )
+    assert first.status_code == 200, first.text
+
+    replay = client.post(
+        "/api/v1/attendance/fingerprint",
+        params={"employee_id": barber.id, "type": "in"},
+        headers={**headers, "Idempotency-Key": "punch-key-1"},
+    )
+    assert replay.status_code == 200, replay.text
+    assert replay.json() == first.json()
+
+    logs = (
+        db_session.query(EmployeePresenceLog)
+        .filter(EmployeePresenceLog.employee_id == barber.id)
+        .all()
+    )
+    assert len(logs) == 1
+
+    # Same key, different punch -> conflict, nothing recorded.
+    conflict = client.post(
+        "/api/v1/attendance/fingerprint",
+        params={"employee_id": barber.id, "type": "out"},
+        headers={**headers, "Idempotency-Key": "punch-key-1"},
+    )
+    assert conflict.status_code == 409
+
+
+def test_fingerprint_idempotency_key_query_and_header_share_store(client, db_session):
+    make_user(db_session, role="owner")
+    _seed_settings(db_session)
+    barber = _seed_barber(db_session)
+    headers = auth_headers(client)
+
+    first = client.post(
+        "/api/v1/attendance/fingerprint",
+        params={"employee_id": barber.id, "type": "in", "idempotency_key": "punch-key-2"},
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+
+    replay = client.post(
+        "/api/v1/attendance/fingerprint",
+        params={"employee_id": barber.id, "type": "in"},
+        headers={**headers, "Idempotency-Key": "punch-key-2"},
+    )
+    assert replay.status_code == 200, replay.text
+
+    logs = (
+        db_session.query(EmployeePresenceLog)
+        .filter(EmployeePresenceLog.employee_id == barber.id)
+        .all()
+    )
+    assert len(logs) == 1

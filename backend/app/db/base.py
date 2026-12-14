@@ -12,6 +12,8 @@ from app.models.notification_log import NotificationLog  # noqa
 from app.models.activity_log import ActivityLog  # noqa
 from app.models.audit_log_core import AuditLog  # noqa
 from app.models.employee_document import EmployeeDocument  # noqa
+from app.models.employment_history import EmploymentContract, EmployeeCompensation  # noqa
+from app.models.onboarding import EmployeeOnboardingStep  # noqa
 
 # Core business models
 from app.models.service import Service  # noqa
@@ -39,15 +41,19 @@ from app.models.public_site_content import PublicSiteContent  # noqa
 from app.models.runtime_setting import RuntimeSetting  # noqa
 from app.models.user_session import UserSession  # noqa
 from app.models.settings_revision import SettingsRevision  # noqa
+from app.models.settings_section import LoyaltyConfig, PrintConfig  # noqa
 from app.models.alert_acknowledgement import AlertAcknowledgement  # noqa
 from app.models.financial_rule_version import FinancialRuleVersion  # noqa
 from app.models.daily_rollup import DailyRollup  # noqa
 from app.models.expense import Expense  # noqa
+from app.models.expense_category import ExpenseCategory  # noqa
 from app.models.expense_budget import ExpenseBudget  # noqa
 from app.models.expense_recurring_template import ExpenseRecurringTemplate  # noqa
 from app.models.expense_edit_request import ExpenseEditRequest  # noqa
+from app.models.approval_event import ApprovalEvent  # noqa
 from app.models.saved_view import SavedView  # noqa
 from app.models.payroll_record import PayrollRecord  # noqa
+from app.models.payroll_period_lock import PayrollPeriodLock  # noqa
 from app.models.salary_advance import SalaryAdvance  # noqa
 # Same reason as `invoice_counter` and `discount_approval_request` above, and
 # the same bug it warns about: `PayrollRecord.discharge_id` is a foreign key

@@ -156,7 +156,7 @@ export function RecurringExpensesPanel({ canManage }: RecurringExpensesPanelProp
               <span dir="ltr" className="font-mono text-sm font-black tabular-nums text-content">
                 {formatCurrency(tpl.amount)}
               </span>
-              <Badge variant={tpl.is_active ? "success" : "secondary"} className="rounded-full px-2.5 py-1 text-[10px] font-black">
+              <Badge variant={tpl.is_active ? "success" : "secondary"} className="rounded-full px-2.5 py-1 text-[12px] font-black">
                 {tpl.is_active ? t("expenses.recurringActive") : t("expenses.recurringInactive")}
               </Badge>
               {canManage ? (
@@ -200,7 +200,7 @@ export function RecurringExpensesPanel({ canManage }: RecurringExpensesPanelProp
           <h3 className="text-sm font-black text-content">{t("expenses.recurringAdd")}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="recurring-title" className="text-[10px] font-black text-content-secondary">
+              <Label htmlFor="recurring-title" className="text-[12px] font-black text-content-secondary">
                 {t("expenses.fieldTitle")}
               </Label>
               <Input
@@ -212,7 +212,7 @@ export function RecurringExpensesPanel({ canManage }: RecurringExpensesPanelProp
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="recurring-amount" className="text-[10px] font-black text-content-secondary">
+              <Label htmlFor="recurring-amount" className="text-[12px] font-black text-content-secondary">
                 {t("expenses.fieldAmount")}
               </Label>
               <Input
@@ -228,7 +228,7 @@ export function RecurringExpensesPanel({ canManage }: RecurringExpensesPanelProp
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="recurring-category" className="text-[10px] font-black text-content-secondary">
+              <Label htmlFor="recurring-category" className="text-[12px] font-black text-content-secondary">
                 {t("expenses.fieldCategory")}
               </Label>
               <Select value={category} onValueChange={setCategory}>
@@ -245,7 +245,7 @@ export function RecurringExpensesPanel({ canManage }: RecurringExpensesPanelProp
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="recurring-payment" className="text-[10px] font-black text-content-secondary">
+              <Label htmlFor="recurring-payment" className="text-[12px] font-black text-content-secondary">
                 {t("expenses.fieldPayment")}
               </Label>
               <Select value={paymentMethod} onValueChange={setPaymentMethod}>
@@ -262,7 +262,7 @@ export function RecurringExpensesPanel({ canManage }: RecurringExpensesPanelProp
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="recurring-recipient" className="text-[10px] font-black text-content-secondary">
+              <Label htmlFor="recurring-recipient" className="text-[12px] font-black text-content-secondary">
                 {t("expenses.fieldRecipient")}
                 {receiptRequired ? <span className="text-danger"> *</span> : null}
               </Label>
@@ -276,7 +276,7 @@ export function RecurringExpensesPanel({ canManage }: RecurringExpensesPanelProp
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="recurring-frequency" className="text-[10px] font-black text-content-secondary">
+              <Label htmlFor="recurring-frequency" className="text-[12px] font-black text-content-secondary">
                 {t("expenses.recurringFrequency")}
               </Label>
               <Select value={frequency} onValueChange={(value) => setFrequency(value as "weekly" | "monthly")}>
@@ -291,7 +291,7 @@ export function RecurringExpensesPanel({ canManage }: RecurringExpensesPanelProp
             </div>
             {frequency === "monthly" ? (
               <div className="space-y-1.5">
-                <Label htmlFor="recurring-day" className="text-[10px] font-black text-content-secondary">
+                <Label htmlFor="recurring-day" className="text-[12px] font-black text-content-secondary">
                   {t("expenses.recurringDayOfMonth")}
                 </Label>
                 <Input
@@ -307,7 +307,7 @@ export function RecurringExpensesPanel({ canManage }: RecurringExpensesPanelProp
               </div>
             ) : (
               <div className="space-y-1.5">
-                <Label htmlFor="recurring-weekday" className="text-[10px] font-black text-content-secondary">
+                <Label htmlFor="recurring-weekday" className="text-[12px] font-black text-content-secondary">
                   {t("expenses.recurringWeekday")}
                 </Label>
                 <Select value={weekday} onValueChange={setWeekday}>
@@ -325,7 +325,7 @@ export function RecurringExpensesPanel({ canManage }: RecurringExpensesPanelProp
               </div>
             )}
             <div className="space-y-1.5">
-              <Label htmlFor="recurring-start" className="text-[10px] font-black text-content-secondary">
+              <Label htmlFor="recurring-start" className="text-[12px] font-black text-content-secondary">
                 {t("expenses.recurringStart")}
               </Label>
               <Input

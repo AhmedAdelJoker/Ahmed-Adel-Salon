@@ -16,6 +16,7 @@ import { toast } from "react-hot-toast";
 import api from "../services/api";
 import { useI18n } from "../context/I18nContext";
 import { resolveTheme, applyThemeMode } from "../lib/theme";
+import ThemeToggle from "../components/landing/ThemeToggle";
 import { useAppearance } from "../lib/useAppearance";
 import {
   buildPublicBookingPath,
@@ -578,14 +579,17 @@ export default function PublicBooking() {
               <span className="sk-brand-sub">{t("booking.secure")}</span>
             </span>
           </button>
-          <button
-            type="button"
-            className="sk-btn sk-btn-line sk-btn-sm"
-            onClick={() => navigate(homePath)}
-          >
-            <ArrowLeft size={15} aria-hidden="true" className="rtl-flip" />
-            {t("nav.home")}
-          </button>
+          <div className="sk-bhead-tools">
+            <ThemeToggle />
+            <button
+              type="button"
+              className="sk-btn sk-btn-line sk-btn-sm"
+              onClick={() => navigate(homePath)}
+            >
+              <ArrowLeft size={15} aria-hidden="true" className="rtl-flip" />
+              {t("nav.home")}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -632,13 +636,6 @@ export default function PublicBooking() {
                     {t(currentStep.hintKey)}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="sk-btn sk-btn-line sk-btn-sm"
-                  onClick={() => navigate(homePath)}
-                >
-                  ← {t("nav.home")}
-                </button>
               </div>
 
               <div className="sk-progress">

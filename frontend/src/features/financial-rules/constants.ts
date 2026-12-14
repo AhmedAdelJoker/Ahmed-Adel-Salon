@@ -25,6 +25,8 @@ export const DEFAULT_FINANCIAL_RULES: FinancialRules = {
   enableAutoShiftClose: true,
   defaultPaymentMethod: "cash",
   payrollTaxEnabled: false,
+  // Egypt-only market: the Egyptian statutory engine is the default.
+  payrollTaxPlugin: "egypt",
   payrollEffectiveFrom: null,
   // Egyptian statutory defaults (Law 7/2024 brackets; NOSI 2026 caps).
   // The engine switch stays off until the owner enables it.
@@ -90,6 +92,7 @@ export const SENSITIVE_RULE_KEYS = [
   "serviceChargeRate",
   "serviceChargeTaxable",
   "payrollTaxEnabled",
+  "payrollTaxPlugin",
   "payrollEffectiveFrom",
   "socialInsuranceEmployeeRate",
   "socialInsuranceMonthlyCap",
@@ -137,6 +140,7 @@ export const FIELD_META: Record<
   serviceChargeTaxable: { tab: "rules", controlId: "fr-switch-serviceChargeTaxable", labelKey: "finRules.rulesPanel.serviceChargeTaxableTitle", sensitive: true },
   payrollTaxEnabled: { tab: "rules", controlId: "fr-switch-payrollTaxEnabled", labelKey: "finRules.rulesPanel.payrollTaxTitle", sensitive: true },
   payrollEffectiveFrom: { tab: "rules", controlId: "fr-payroll-effective-from", labelKey: "finRules.field.payrollEffectiveFrom", sensitive: true },
+  payrollTaxPlugin: { tab: "rules", controlId: "fr-payroll-tax-plugin", labelKey: "finRules.field.payrollTaxPlugin", sensitive: true },
   enabledPaymentMethods: { tab: "payments", controlId: "fr-channel-card", labelKey: "finRules.cash.channelsTitle", sensitive: true },
   enableSuspiciousDiscountAlerts: { tab: "rules", controlId: "fr-switch-enableSuspiciousDiscountAlerts", labelKey: "finRules.check.suspicious" },
   requireDiscountReason: { tab: "rules", controlId: "fr-switch-requireDiscountReason", labelKey: "finRules.check.reason" },
@@ -188,6 +192,7 @@ export const FINANCIAL_RULE_SECTIONS = {
     labelKey: "finRules.rulesPanel.groupPayroll",
     keys: [
       "payrollTaxEnabled",
+      "payrollTaxPlugin",
       "payrollEffectiveFrom",
       "socialInsuranceEmployeeRate",
       "socialInsuranceMonthlyCap",

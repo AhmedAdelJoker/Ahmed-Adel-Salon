@@ -45,6 +45,20 @@ const payrollService = {
     api.post(`/payroll/${id}/cancel`).then(normalizeItemResponse).then(normalizeKeysToSnake),
   expectedNet: (params: Params) =>
     api.get("/payroll/expected-net", { params }).then(normalizeItemResponse).then(normalizeKeysToSnake),
+  periodLock: (year: number, month: number) =>
+    api.get(`/payroll/periods/${year}/${month}/lock`).then(normalizeItemResponse).then(normalizeKeysToSnake),
+  lockPeriod: (year: number, month: number, reason?: string) =>
+    api.post(`/payroll/periods/${year}/${month}/lock`, { reason }).then(normalizeItemResponse).then(normalizeKeysToSnake),
+  unlockPeriod: (year: number, month: number) =>
+    api.post(`/payroll/periods/${year}/${month}/unlock`, {}).then(normalizeItemResponse).then(normalizeKeysToSnake),
+  periodLocks: () =>
+    api.get("/payroll/period-locks").then(normalizeItemResponse).then(normalizeKeysToSnake),
+  bulkDeleteArchive: (ids: Array<number | string>) =>
+    api.post("/payroll/archive/bulk-delete", { ids }).then(normalizeItemResponse).then(normalizeKeysToSnake),
+  anomalies: (params: Params) =>
+    api.get("/payroll/anomalies", { params }).then(normalizeListResponse).then(normalizeKeysToSnake),
+  createReportSchedule: (payload: Params) =>
+    api.post("/report-schedules", payload).then(normalizeItemResponse).then(normalizeKeysToSnake),
 };
 
 export default payrollService;

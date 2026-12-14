@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/core/utils";
@@ -10,6 +10,8 @@ type SettingsSearchProps = {
   placeholder: string;
   ariaLabel: string;
   noResultsLabel: string;
+  /** Accessible name for the clear-query button; falls back to the aria label. */
+  clearLabel?: string;
   /** Renders the "in <tab>" suffix for a destination. */
   tabSuffix: (tabId: string) => string;
   onNavigate: (dest: SettingsSearchDestination) => void;
@@ -27,6 +29,7 @@ export function SettingsSearch({
   placeholder,
   ariaLabel,
   noResultsLabel,
+  clearLabel,
   tabSuffix,
   onNavigate,
   className,
@@ -105,12 +108,14 @@ export function SettingsSearch({
         }
       }}
     >
-      <Search
-        size={15}
-        className="absolute start-3.5 top-1/2 -translate-y-1/2 text-content-secondary"
+      <span
+        className="pointer-events-none absolute start-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md bg-sunken text-content-secondary"
         aria-hidden="true"
-      />
+      >
+        <Search size={13} />
+      </span>
       <Input
+        id="settings-search-input"
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -127,13 +132,35 @@ export function SettingsSearch({
         aria-activedescendant={activeId}
         aria-autocomplete="list"
         autoComplete="off"
-        className="h-11 ps-10 rounded-xl bg-raised border-line/60 font-medium"
+        className="h-11 rounded-xl border-line/60 bg-sunken/60 pe-4 ps-11 font-medium transition-colors focus:bg-raised md:pe-[4.5rem]"
       />
+      {query ? (
+        <button
+          type="button"
+          aria-label={clearLabel ?? ariaLabel}
+          onClick={() => {
+            setQuery("");
+            setActiveIndex(0);
+            rootRef.current?.querySelector<HTMLInputElement>("#settings-search-input")?.focus();
+          }}
+          className="absolute end-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-content-secondary transition-colors hover:bg-sunken hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        >
+          <X size={14} aria-hidden="true" />
+        </button>
+      ) : (
+        <kbd
+          dir="ltr"
+          aria-hidden="true"
+          className="pointer-events-none absolute end-3 top-1/2 hidden -translate-y-1/2 items-center gap-1 rounded-md border border-line bg-raised px-1.5 py-0.5 font-mono text-[10px] font-bold text-content-tertiary md:inline-flex"
+        >
+          Ctrl K
+        </kbd>
+      )}
       {showList && (
         <div
           id={listboxId}
           role="listbox"
-          className="absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-2xl border border-line bg-raised p-1.5 shadow-premium"
+          className="absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-2xl border border-line bg-raised p-1.5 shadow-elev3"
         >
           {filtered.length === 0 ? (
             <p className="px-3 py-2 text-label-sm font-semibold text-content-secondary">
@@ -150,8 +177,10 @@ export function SettingsSearch({
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => choose(dest)}
                 className={cn(
-                  "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-start text-label-sm font-semibold text-content transition-colors",
-                  index === clampedIndex ? "bg-sunken" : "hover:bg-sunken",
+                  "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-start text-sm font-medium text-content transition-colors",
+                  index === clampedIndex
+                    ? "bg-accent/10 text-accent"
+                    : "hover:bg-sunken",
                 )}
               >
                 <span className="min-w-0 truncate">{dest.label}</span>

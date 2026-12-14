@@ -136,7 +136,7 @@ export function ExpenseApprovalsPanel({
               <h2 className="flex items-center gap-2 text-sm font-black text-content">
                 {t("expenses.editRequestsTitle")}
                 {requests.length > 0 && (
-                  <Badge className="rounded-full bg-warning-soft text-warning-content text-[9px] font-black">
+                  <Badge className="rounded-full bg-warning-soft text-warning-content text-[11px] font-black">
                     {formatNumber(requests.length)}
                   </Badge>
                 )}
@@ -144,7 +144,7 @@ export function ExpenseApprovalsPanel({
               <p className="mt-0.5 text-[11px] font-bold text-content-tertiary">{t("expenses.editRequestsSubtitle")}</p>
             </div>
           </div>
-          <Badge variant="outline" className="rounded-full gap-1.5 text-[10px] font-black text-content-secondary">
+          <Badge variant="outline" className="rounded-full gap-1.5 text-[12px] font-black text-content-secondary">
             <Clock3 size={12} /> {formatNumber(requests.length)}
           </Badge>
         </div>
@@ -164,21 +164,21 @@ export function ExpenseApprovalsPanel({
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-black text-content">{req.expense_title || `#${req.expense_id}`}</p>
-                      <p className="mt-0.5 text-[10px] font-bold text-content-tertiary">
+                      <p className="mt-0.5 text-[12px] font-bold text-content-tertiary">
                         {t("expenses.editRequestedBy")}: <span className="text-content">{req.requested_by_name || `#${req.requested_by_user_id}`}</span>
-                        {req.requested_by_role && <span className="ms-1 rounded-full bg-sunken px-1.5 py-0.5 text-[9px] text-content-secondary">{req.requested_by_role}</span>}
+                        {req.requested_by_role && <span className="ms-1 rounded-full bg-sunken px-1.5 py-0.5 text-[11px] text-content-secondary">{req.requested_by_role}</span>}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <Badge variant="outline" className="rounded-full text-[9px] font-black">{stageLabel(req.status)}</Badge>
-                    <Badge variant="outline" className="rounded-full text-[9px] font-black">#{req.id}</Badge>
+                    <Badge variant="outline" className="rounded-full text-[11px] font-black">{stageLabel(req.status)}</Badge>
+                    <Badge variant="outline" className="rounded-full text-[11px] font-black">#{req.id}</Badge>
                   </div>
                   </div>
 
                   <div className="mt-3 rounded-xl border border-warning-line bg-warning-soft/60 p-3">
-                    <p className="text-[9px] font-black text-warning-content">{t("expenses.editReasonLabel")}</p>
+                    <p className="text-[11px] font-black text-warning-content">{t("expenses.editReasonLabel")}</p>
                     <p className="mt-1 text-xs font-bold leading-relaxed text-content">{req.reason}</p>
-                    {req.notes && <p className="mt-1 text-[10px] font-bold text-content-tertiary">{req.notes}</p>}
+                    {req.notes && <p className="mt-1 text-[12px] font-bold text-content-tertiary">{req.notes}</p>}
                   </div>
 
                   {changes.length > 0 && (
@@ -197,7 +197,7 @@ export function ExpenseApprovalsPanel({
                   )}
 
               {req.manager_reviewed_by_name && (
-                <div className="mt-3 rounded-xl border border-info-line bg-info-soft/40 p-3 text-[10px] font-bold text-info-content">
+                <div className="mt-3 rounded-xl border border-info-line bg-info-soft/40 p-3 text-[12px] font-bold text-info-content">
                   <p>{t("expenses.managerReviewComplete")}: <span className="text-content">{req.manager_reviewed_by_name}</span></p>
                   {req.manager_reviewed_at && <p className="mt-1 text-content-secondary"><DateText value={parseServerStamp(req.manager_reviewed_at)} withTime /></p>}
                   {req.manager_decision_note && <p className="mt-1 leading-relaxed text-content-secondary">{req.manager_decision_note}</p>}
@@ -207,10 +207,10 @@ export function ExpenseApprovalsPanel({
               {(() => {
                 const access = canReview ? reviewability(req) : { allowed: false };
                 const note = decisionNotes[String(req.id)] || "";
-                if (!access.allowed) return access.reason ? <p className="mt-3 text-[10px] font-bold text-content-tertiary">{access.reason}</p> : null;
+                if (!access.allowed) return access.reason ? <p className="mt-3 text-[12px] font-bold text-content-tertiary">{access.reason}</p> : null;
                 return (
                   <div className="mt-4 space-y-2">
-                    <label className="block text-[10px] font-black text-content-tertiary" htmlFor={`decision-note-${req.id}`}>
+                    <label className="block text-[12px] font-black text-content-tertiary" htmlFor={`decision-note-${req.id}`}>
                       {t("expenses.decisionNoteLabel")}
                     </label>
                     <textarea
@@ -221,7 +221,7 @@ export function ExpenseApprovalsPanel({
                       rows={2}
                       className="w-full resize-none rounded-xl border border-line bg-raised px-3 py-2 text-xs font-bold text-content outline-none focus:border-accent"
                     />
-                    <p className="text-[10px] font-bold text-content-tertiary">
+                    <p className="text-[12px] font-bold text-content-tertiary">
                       {req.status === "pending_owner" ? t("expenses.finalApprovalNote") : t("expenses.managerApprovalNote")}
                     </p>
                     <div className="flex gap-2">
@@ -269,7 +269,7 @@ export function ExpenseApprovalsPanel({
         <div className="p-4">
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex-1 space-y-1">
-              <span className="text-[10px] font-black text-content-tertiary">{t("expenses.approveMonth")}</span>
+              <span className="text-[12px] font-black text-content-tertiary">{t("expenses.approveMonth")}</span>
               <input
                 type="month"
                 value={monthDraft}
@@ -286,7 +286,7 @@ export function ExpenseApprovalsPanel({
           </div>
 
           <div className="mt-4">
-            <p className="mb-2 text-[10px] font-black text-content-tertiary">{t("expenses.lockedMonths")}</p>
+            <p className="mb-2 text-[12px] font-black text-content-tertiary">{t("expenses.lockedMonths")}</p>
             {lockedMonths.length === 0 ? (
               <p className="text-xs font-bold text-content-tertiary">{t("expenses.noLockedMonths")}</p>
             ) : (
@@ -296,7 +296,7 @@ export function ExpenseApprovalsPanel({
                     <LockKeyhole size={11} className="text-danger" aria-hidden="true" />
                     <span>{m.key}</span>
                     {m.reopen_deadline && (
-                      <span className={cn("text-[9px]", m.reopen_allowed === false ? "text-danger" : "text-content-tertiary")}>
+                      <span className={cn("text-[11px]", m.reopen_allowed === false ? "text-danger" : "text-content-tertiary")}>
                         {m.reopen_allowed === false ? t("expenses.reopenExpired") : `${t("expenses.reopenDeadline")}: `}
                         {m.reopen_allowed !== false && <DateText value={parseServerStamp(m.reopen_deadline)} withTime />}
                       </span>
@@ -306,7 +306,7 @@ export function ExpenseApprovalsPanel({
                         type="button"
                         onClick={() => { setReopenTarget(m); setReopenReason(""); }}
                         disabled={!!reviewBusy || !reopenWindowOpen(m)}
-                        className="ms-1 inline-flex min-h-11 items-center rounded-lg px-2 text-[10px] font-black text-accent hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="ms-1 inline-flex min-h-11 items-center rounded-lg px-2 text-[12px] font-black text-accent hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-40"
                         aria-label={t("expenses.reopenMonth")}
                       >
                         <UnlockKeyhole size={11} className="me-1" aria-hidden="true" />{t("expenses.reopenMonth")}

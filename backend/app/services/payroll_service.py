@@ -377,6 +377,243 @@ def calculate_expected_net_salary(
     }
 
 
+def payslip_canonical_payload(record) -> str:
+    """Stable string form of a payslip's legal/financial fields.
+
+    Every figure that appears on the printed payslip is included, so any
+    later edit to amounts, period, status or payment details changes the
+    payload — and therefore the signature — while pure notes do not.
+    """
+    def _money2(value) -> str:
+        return str(Decimal(str(value or 0)).quantize(Decimal("0.01")))
+
+    payment_date = record.payment_date
+    return "|".join(
+        [
+            str(record.id or ""),
+            str(record.employee_id or ""),
+            str(record.employee_name_snapshot or ""),
+            str(record.period_year or ""),
+            str(record.period_month or ""),
+            _money2(record.base_salary),
+            _money2(record.commission_amount),
+            _money2(record.bonus_amount),
+            _money2(record.deduction_amount),
+            _money2(record.advance_amount),
+            _money2(record.net_salary),
+            str(record.status or ""),
+            str(record.payment_method or ""),
+            payment_date.isoformat() if payment_date is not None else "",
+        ]
+    )
+
+
+def _load_signing_private_key():
+    """The configured PKI signing key, or None (→ HMAC fallback)."""
+    from app.core.config import settings
+
+    pem = str(getattr(settings, "PAYROLL_SIGNING_PRIVATE_KEY", "") or "").strip()
+    if not pem:
+        return None
+    from cryptography.hazmat.primitives.serialization import load_pem_private_key
+
+    return load_pem_private_key(pem.encode(), password=None)
+
+
+def _load_verifying_public_key():
+    """Public key for verification: explicit setting, else derived from the
+    configured private key. None when neither is available."""
+    from app.core.config import settings
+
+    pem = str(getattr(settings, "PAYROLL_SIGNING_PUBLIC_KEY", "") or "").strip()
+    if pem:
+        from cryptography.hazmat.primitives.serialization import load_pem_public_key
+
+        return load_pem_public_key(pem.encode())
+    private = _load_signing_private_key()
+    return private.public_key() if private is not None else None
+
+
+def payslip_signature_info(record) -> dict:
+    """Signs the canonical payslip payload. Returns {algorithm, signature}.
+
+    PKI mode (PAYROLL_SIGNING_PRIVATE_KEY configured): RSA PKCS1v15 +
+    SHA-256, signature returned as ``rsa:<base64>`` — verifiable offline by
+    anyone holding the public key, which is what makes it evidence outside
+    this server. Without a key: HMAC-SHA256 with the deployment secret,
+    returned as ``hmac:<hex>`` (internal verification only).
+    """
+    payload = payslip_canonical_payload(record).encode()
+    private = _load_signing_private_key()
+    if private is not None:
+        import base64
+
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import padding
+
+        signature = private.sign(payload, padding.PKCS1v15(), hashes.SHA256())
+        return {"algorithm": "RSA-PKCS1v15-SHA256", "signature": "rsa:" + base64.b64encode(signature).decode()}
+    return {"algorithm": "HMAC-SHA256", "signature": "hmac:" + _hmac_signature(payload)}
+
+
+def _hmac_signature(payload: bytes) -> str:
+    import hashlib
+    import hmac
+
+    from app.core.config import settings
+
+    return hmac.new(str(settings.SECRET_KEY).encode(), payload, hashlib.sha256).hexdigest()
+
+
+def payslip_signature(record) -> str:
+    """The signature string as printed on the PDF (prefixed by algorithm)."""
+    return payslip_signature_info(record)["signature"]
+
+
+def verify_payslip_signature(record, signature: str | None) -> bool:
+    """Verifies a printed signature. Accepts the prefixed form and the
+    legacy bare HMAC hex printed by earlier builds."""
+    if not signature:
+        return False
+    value = str(signature).strip()
+    payload = payslip_canonical_payload(record).encode()
+
+    if value.startswith("rsa:"):
+        import base64
+
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import padding
+
+        public = _load_verifying_public_key()
+        if public is None:
+            return False
+        try:
+            public.verify(base64.b64decode(value[4:]), payload, padding.PKCS1v15(), hashes.SHA256())
+            return True
+        except Exception:
+            return False
+
+    import hmac
+
+    bare = value[5:] if value.startswith("hmac:") else value
+    return hmac.compare_digest(_hmac_signature(payload), bare.lower())
+
+
+def payroll_anomalies(db: Session, *, year: int, month: int) -> list[dict]:
+    """Smart-alert bulletin for one payroll period (advisory only).
+
+    Rule-based findings against each employee's trailing three-month
+    baseline — deliberately not a money gate: nothing here blocks a
+    calculation or a payment, it only surfaces what deserves a human look
+    before the period is locked:
+
+    - net_spike / net_drop: net moves ≥40% vs the 3-month average.
+    - commission_spike: commission at least doubles the 3-month average.
+    - zero_net_with_advances: net is 0 while advances are still pending.
+    - old_pending_advances: oldest pending advance is over 90 days old.
+    """
+    from app.models.payroll_record import PayrollRecord
+    from app.models.salary_advance import SalaryAdvance
+
+    def _shift(year_: int, month_: int, back: int) -> tuple[int, int]:
+        total = (year_ * 12 + (month_ - 1)) - back
+        return total // 12, total % 12 + 1
+
+    baseline_months = [_shift(year, month, back) for back in (1, 2, 3)]
+    findings: list[dict] = []
+
+    current = (
+        db.query(PayrollRecord)
+        .filter(
+            PayrollRecord.period_year == year,
+            PayrollRecord.period_month == month,
+            PayrollRecord.status != "cancelled",
+        )
+        .all()
+    )
+    if not current:
+        return findings
+
+    # Baseline aggregates per employee over the trailing three months.
+    baseline: dict[int, dict] = {}
+    for base_year, base_month in baseline_months:
+        rows = (
+            db.query(PayrollRecord)
+            .filter(
+                PayrollRecord.period_year == base_year,
+                PayrollRecord.period_month == base_month,
+                PayrollRecord.status != "cancelled",
+            )
+            .all()
+        )
+        for row in rows:
+            entry = baseline.setdefault(row.employee_id, {"net": Decimal("0"), "commission": Decimal("0"), "months": 0})
+            entry["net"] += Decimal(str(row.net_salary or 0))
+            entry["commission"] += Decimal(str(row.commission_amount or 0))
+            entry["months"] += 1
+
+    today = salon_now().date()
+    for record in current:
+        entry = baseline.get(record.employee_id)
+        months = entry["months"] if entry else 0
+        base_net = (entry["net"] / months) if entry and months else Decimal("0")
+        base_commission = (entry["commission"] / months) if entry and months else Decimal("0")
+        net = Decimal(str(record.net_salary or 0))
+        commission = Decimal(str(record.commission_amount or 0))
+
+        def _finding(kind, severity, **extra):
+            findings.append(
+                {
+                    "employee_id": record.employee_id,
+                    "employee_name": record.employee_name_snapshot,
+                    "kind": kind,
+                    "severity": severity,
+                    "current_net": net,
+                    "baseline_net": base_net if months else None,
+                    **extra,
+                }
+            )
+
+        if months and base_net > 0:
+            change_pct = ((net - base_net) / base_net * Decimal("100")).quantize(Decimal("0.01"))
+            if change_pct >= Decimal("40"):
+                _finding("net_spike", "warning", change_pct=change_pct)
+            elif change_pct <= Decimal("-40"):
+                _finding("net_drop", "warning", change_pct=change_pct)
+
+        if months and base_commission > 0 and commission >= base_commission * 2 and commission > 0:
+            _finding(
+                "commission_spike",
+                "warning",
+                detail_amount=commission,
+                baseline_net=base_commission,
+            )
+
+        pending = (
+            db.query(SalaryAdvance)
+            .filter(
+                SalaryAdvance.employee_id == record.employee_id,
+                SalaryAdvance.is_deducted == False,  # noqa: E712
+            )
+            .order_by(SalaryAdvance.advance_date.asc())
+            .all()
+        )
+        pending = [a for a in pending if Decimal(str(a.amount or 0)) - Decimal(str(getattr(a, "settled_amount", 0) or 0)) > 0]
+        if net == 0 and pending:
+            total_pending = sum(
+                (Decimal(str(a.amount or 0)) - Decimal(str(getattr(a, "settled_amount", 0) or 0)) for a in pending),
+                Decimal("0"),
+            )
+            _finding("zero_net_with_advances", "danger", detail_amount=total_pending, detail_count=len(pending))
+        if pending and pending[0].advance_date is not None:
+            oldest = pending[0].advance_date
+            oldest_day = oldest.date() if isinstance(oldest, datetime) else oldest
+            if (today - oldest_day).days > 90:
+                _finding("old_pending_advances", "warning", detail_count=len(pending))
+
+    return findings
+
+
 def _monthly_summary_row(period_year, period_month, total_records, paid_count, paid_total, active_net_total, average_net):
     def _dec(value):
         return Decimal(str(value or 0)).quantize(Decimal("0.01"))

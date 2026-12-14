@@ -21,6 +21,28 @@ function auditActor(audit?: CashSettlementShiftRead["settlement_audit"]): string
   return audit?.created_by_name || audit?.created_by_username || "—";
 }
 
+function varianceReasonLabel(
+  code: string,
+  labels: ReturnType<typeof getDailySummaryLabels>,
+): string {
+  switch (code) {
+    case "counting_error":
+      return labels.settlementReasonCountingError;
+    case "unrecorded_expense":
+      return labels.settlementReasonUnrecordedExpense;
+    case "unrecorded_income":
+      return labels.settlementReasonUnrecordedIncome;
+    case "cash_missing":
+      return labels.settlementReasonCashMissing;
+    case "cash_surplus_found":
+      return labels.settlementReasonCashSurplus;
+    case "other":
+      return labels.settlementReasonOther;
+    default:
+      return code;
+  }
+}
+
 export function AuditTrail({
   shift,
   labels,
@@ -49,6 +71,14 @@ export function AuditTrail({
             </dd>
           </div>
         </div>
+        {settlement?.variance_reason ? (
+          <div>
+            <dt className="font-bold text-content-secondary">{labels.settlementVarianceReason}</dt>
+            <dd className="mt-0.5 font-black text-content">
+              {varianceReasonLabel(settlement.variance_reason, labels)}
+            </dd>
+          </div>
+        ) : null}
         <div className="grid grid-cols-2 gap-3">
           <div>
             <dt className="font-bold text-content-secondary">{labels.settlementApprovedBy}</dt>
@@ -61,6 +91,20 @@ export function AuditTrail({
             </dd>
           </div>
         </div>
+        {shift.reopen_audit ? (
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <dt className="font-bold text-content-secondary">{labels.settlementReopenedBy}</dt>
+              <dd className="mt-0.5 font-black text-content">{auditActor(shift.reopen_audit)}</dd>
+            </div>
+            <div>
+              <dt className="font-bold text-content-secondary">{labels.settlementReopenedAt}</dt>
+              <dd className="mt-0.5 font-black tabular-nums text-content" dir="ltr">
+                {shift.reopen_audit.created_at ? salonTime(shift.reopen_audit.created_at) : "—"}
+              </dd>
+            </div>
+          </div>
+        ) : null}
         {settlement?.note || approval?.note ? (
           <div>
             <dt className="font-bold text-content-secondary">{labels.settlementNotes}</dt>
@@ -71,7 +115,7 @@ export function AuditTrail({
         ) : null}
       </dl>
       {!settlement && isShiftCounted(shift) ? (
-        <p className="mt-3 rounded-lg border border-warning-line bg-warning-bg p-2 text-[10px] font-bold leading-relaxed text-warning-content">
+        <p className="mt-3 rounded-lg border border-warning-line bg-warning-bg p-2 text-xs font-bold leading-relaxed text-warning-content">
           {labels.settlementLegacyAudit}
         </p>
       ) : null}

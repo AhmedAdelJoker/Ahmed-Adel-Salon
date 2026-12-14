@@ -84,7 +84,7 @@ export default function AppointmentOfflineQueueDialog({
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning-bg text-warning">
             <CloudOff size={18} />
           </span>
-          <DialogTitle className="text-base font-black text-content">
+          <DialogTitle className="text-base font-bold text-content">
             {t("offlineQueue.title")}
           </DialogTitle>
         </div>
@@ -101,7 +101,7 @@ export default function AppointmentOfflineQueueDialog({
                 className="rounded-2xl border border-line bg-sunken/50 p-3 space-y-1"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-black text-content truncate">
+                  <p className="text-sm font-bold text-content truncate">
                     {describe(entry)}
                   </p>
                   <Button
@@ -142,7 +142,7 @@ export default function AppointmentOfflineQueueDialog({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="h-10 px-4 text-xs font-black"
+            className="h-10 px-4 text-xs font-bold"
           >
             {t("offlineQueue.close")}
           </Button>
@@ -150,7 +150,7 @@ export default function AppointmentOfflineQueueDialog({
             type="button"
             onClick={() => void handleRetryAll()}
             disabled={retrying || entries.length === 0}
-            className="h-10 px-4 text-xs font-black gap-1.5"
+            className="h-10 px-4 text-xs font-bold gap-1.5"
           >
             <RefreshCw size={13} className={retrying ? "animate-spin" : undefined} />
             {t("offlineQueue.retryAll")}

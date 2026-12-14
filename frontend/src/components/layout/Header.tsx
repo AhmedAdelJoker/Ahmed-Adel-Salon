@@ -60,10 +60,10 @@ export default function Header({
   const navigate = useNavigate();
   const { t } = useTranslation("common");
   const { user, logout, loading } = useAuth();
-  const { preferences, toggleTheme } = usePreferences();
+  const { darkMode, toggleTheme } = usePreferences();
   const { valutBalance, vaultCashBalance } = useSalon();
 
-  const isDark = preferences?.theme !== "light";
+  const isDark = darkMode;
   const role = normalizeRole(user?.role);
   const roleLabel = t(roleTranslationKey(user?.role));
   const displayName = user?.full_name || user?.username || t("role.user");
@@ -243,7 +243,6 @@ export default function Header({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
-                aria-label={t("user_menu")}
                 aria-haspopup="menu"
                 className="flex h-12 min-w-12 items-center gap-2 rounded-2xl border border-transparent p-1.5 transition-all hover:border-line/40 hover:bg-white/5 sm:gap-4 sm:ps-4 group">
                 <div className="relative">

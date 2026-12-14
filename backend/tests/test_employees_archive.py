@@ -53,7 +53,7 @@ def test_archive_returns_only_resigned(client, db_session):
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert [e["status"] for e in body] == ["resigned"]
-    assert body[0]["full_name"] == "Resigned One"
+    assert body[0]["fullName"] == "Resigned One"
 
 
 def test_archive_status_filter_and_search(client, db_session):
@@ -65,7 +65,7 @@ def test_archive_status_filter_and_search(client, db_session):
         "/api/v1/employees/archive", params={"status": "resigned"}, headers=headers
     )
     assert resp.status_code == 200, resp.text
-    assert [e["full_name"] for e in resp.json()] == ["Resigned One"]
+    assert [e["fullName"] for e in resp.json()] == ["Resigned One"]
 
     # "suspended" is no longer an archived status, so the filter cannot carve a
     # vacationer out of the archive — there is nothing of them in it to begin
@@ -74,7 +74,7 @@ def test_archive_status_filter_and_search(client, db_session):
         "/api/v1/employees/archive", params={"status": "suspended"}, headers=headers
     )
     assert resp.status_code == 200, resp.text
-    assert [e["full_name"] for e in resp.json()] == ["Resigned One"]
+    assert [e["fullName"] for e in resp.json()] == ["Resigned One"]
 
     resp = client.get(
         "/api/v1/employees/archive", params={"q": "Resigned"}, headers=headers
@@ -241,7 +241,7 @@ def test_effective_date_is_a_day_that_already_happened(client, db_session):
     # archive page has to print -- an instant converts to a different calendar
     # day in every timezone that is not the shop's.
     rows = client.get("/api/v1/employees/archive", params={"q": "Dated"}, headers=headers).json()
-    assert [r["archived_on"] for r in rows] == ["2025-09-01"]
+    assert [r["archivedOn"] for r in rows] == ["2025-09-01"]
 
 
 def test_archive_impact_counts_bookings_that_have_not_happened_yet(
@@ -290,10 +290,10 @@ def test_archive_list_totals_and_shows_a_date_not_an_instant(client, db_session)
     assert resp.status_code == 200, resp.text
     assert resp.headers["X-Total-Count"] == "3"
     rows = resp.json()
-    assert all(r["archived_on"] for r in rows)
+    assert all(r["archivedOn"] for r in rows)
     # A date, not an instant: an ISO timestamp is what made the page print the
     # day before the real one when read from another zone.
-    assert all(len(r["archived_on"]) == 10 for r in rows)
+    assert all(len(r["archivedOn"]) == 10 for r in rows)
 
 
 def test_legacy_resigned_row_keeps_an_empty_departure_date(client, db_session):
@@ -306,16 +306,16 @@ def test_legacy_resigned_row_keeps_an_empty_departure_date(client, db_session):
     _seed(db_session, "Old Leaver", "01000000045", "resigned")
 
     rows = client.get("/api/v1/employees/archive", headers=headers).json()
-    assert [r["full_name"] for r in rows] == ["Old Leaver"]
-    assert rows[0]["archived_at"] is None
-    assert rows[0]["archived_on"] is None
+    assert [r["fullName"] for r in rows] == ["Old Leaver"]
+    assert rows[0]["archivedAt"] is None
+    assert rows[0]["archivedOn"] is None
 
 
 def test_stats_count_the_roster_and_not_the_page_being_shown(client, db_session):
     headers = _owner_headers(client, db_session)
     _seed(db_session, "A One", "01000000051", "active")
     _seed(db_session, "A Two", "01000000052", "active")
-    _seed(db_session, "On Leave", "01000000053", "suspended")
+    _seed(db_session, "Suspended One", "01000000053", "suspended")
     _seed(db_session, "Left", "01000000054", "resigned")
 
     resp = client.get("/api/v1/employees/stats", headers=headers)
@@ -328,6 +328,11 @@ def test_stats_count_the_roster_and_not_the_page_being_shown(client, db_session)
         "resigned": 1,
         "barbers": 2,
         "assistants": 0,
+        # Derived from the leave/contract/document tables — the suspended
+        # row above is counted as suspended only, never as on-leave.
+        "onLeaveToday": 0,
+        "contractsExpiring30": 0,
+        "documentsExpired": 0,
     }
 
     # Turning the page must not move the headline.
@@ -348,7 +353,7 @@ def test_team_list_can_drop_leavers_on_the_server(client, db_session):
         "/api/v1/employees", params={"excludeStatus": "resigned"}, headers=headers
     )
     assert resp.status_code == 200, resp.text
-    assert [e["full_name"] for e in resp.json()] == ["Still Here"]
+    assert [e["fullName"] for e in resp.json()] == ["Still Here"]
     assert resp.headers["X-Total-Count"] == "1"
 
 
@@ -364,6 +369,6 @@ def test_roster_rows_carry_the_fields_the_board_displays(client, db_session):
 
     rows = client.get("/api/v1/employees", headers=headers).json()
     me = [r for r in rows if r["id"] == emp.id][0]
-    assert me["hire_date"] is not None
-    assert me["show_in_pos"] is True
-    assert me["show_in_booking"] is True
+    assert me["hireDate"] is not None
+    assert me["showInPos"] is True
+    assert me["showInBooking"] is True

@@ -1,46 +1,45 @@
+import { useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import {
-  Activity,
   ChevronRight,
-  Clock,
   Lock,
   ShieldCheck,
   Store,
   User,
-  Settings as SettingsIcon,
 } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
-import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/core/utils";
+import { Button } from "@/components/ui/button";
+import { PageHeader, PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { usePreferences } from "@/context/PreferencesContext";
 import {
-  PageHeader,
-  PremiumCard,
-  SkeletonCard,
-} from "@/components/shared/PremiumUI";
-import ConfirmDialog from "@/components/shared/ConfirmDialog";
-import {
   AccountHero,
+  AppearanceTab,
+  PERSONAL_SETTINGS_GROUPS,
   PreferencesTab,
   ProfileTab,
   SecurityTab,
+  SettingsSearch,
   usePersonalSettingsForm,
   useUnsavedChangesBlocker,
   type PersonalTabId,
+  type SettingsSearchDestination,
 } from "@/features/settings";
+import { cn } from "@/lib/core/utils";
 
 /**
- * Personal settings shell (`/settings`, every role). All form logic lives in
- * `usePersonalSettingsForm`; the three sections are shared components. The
- * tab strip, dirty indicators and navigation blocker intentionally mirror
- * the business settings surface (`/owner/settings`) so both settings pages
- * behave as one system.
+ * Personal settings: one surface for every role.
+ *
+ * The shell owns URL state, keyboard navigation, dirty guards and the identity
+ * strip; each tab owns its form. Appearance is a tab here (not a second page),
+ * and preferences covers language and notifications only.
  */
 export default function Settings() {
-  const { t } = useTranslation("common");
+  const { t, i18n } = useTranslation("common");
+  const { t: at } = useTranslation("appearance");
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const {
@@ -62,71 +61,258 @@ export default function Settings() {
     roleLabel,
   } = form;
 
-  const setActiveTab = (tab: string) => setSearchParams({ tab });
-  const isRtl = document.documentElement.dir === "rtl";
+  const isRtl = i18n.dir() === "rtl";
+  const reducedMotion = useReducedMotion();
+  const tabListRef = useRef<HTMLDivElement>(null);
 
-  // Profile/password state is kept at page level, so switching tabs never
-  // loses edits; leaving the page does. The blocker covers that case with
-  // the same confirm dialog the business settings use.
+  const setActiveTab = (tab: string) => setSearchParams({ tab });
+
+  // Profile/password edits live at page level, so switching tabs keeps them;
+  // leaving the page would lose them. Same guard pattern as business settings.
   const navigationBlocker = useUnsavedChangesBlocker(
     form.isDirty && !enrollmentPending,
   );
   const dirtyLabel = form.profileDirty
     ? t("personalSettings.tabProfile")
     : t("personalSettings.tabSecurity");
-
-  const tabIsDirty = (id: string): boolean =>
-    id === "profile"
-      ? form.profileDirty
-      : id === "security"
-        ? form.passwordDirty
-        : false;
   const dirtyTabsCount = visibleTabs.filter((tab) =>
-    tabIsDirty(tab.id),
+    tab.id === "profile"
+      ? form.profileDirty
+      : tab.id === "security"
+        ? form.passwordDirty
+        : false,
   ).length;
+
+  const groupedTabs = PERSONAL_SETTINGS_GROUPS.map((group) => ({
+    ...group,
+    tabs: visibleTabs.filter((tab) => tab.group === group.id),
+  })).filter((group) => group.tabs.length > 0);
+
+  const orderedTabIds = groupedTabs.flatMap((group) =>
+    group.tabs.map((tab) => tab.id),
+  );
+
+  // Search index: every visible tab plus the fields/sections worth jumping
+  // to. Labels reuse the strings already on screen, so search speaks the
+  // active language with no second dictionary to keep in sync.
+  const searchDestinations: SettingsSearchDestination[] = [
+    ...visibleTabs.map((tab) => ({
+      id: `tab-${tab.id}`,
+      label: t(tab.label),
+      tab: tab.id,
+      fieldId: null,
+    })),
+    ...(enrollmentPending
+      ? []
+      : [
+          {
+            id: "profile-fullname",
+            label: t("personalSettings.fullName"),
+            tab: "profile",
+            fieldId: "account-fullname",
+          },
+          {
+            id: "profile-email",
+            label: t("personalSettings.email"),
+            tab: "profile",
+            fieldId: "account-email",
+          },
+          ...(form.isBarber
+            ? [
+                {
+                  id: "profile-displayname",
+                  label: t("personalSettings.displayName"),
+                  tab: "profile",
+                  fieldId: "account-displayname",
+                },
+              ]
+            : []),
+        ]),
+    {
+      id: "security-password",
+      label: t("personalSettings.newPassword"),
+      tab: "security",
+      fieldId: "account-new-password",
+    },
+    ...(!enrollmentPending
+      ? [
+          {
+            id: "appearance-theme",
+            label: at("sections.theme.title"),
+            tab: "appearance",
+            fieldId: "appearance-theme",
+          },
+          {
+            id: "appearance-accent",
+            label: at("sections.accent.title"),
+            tab: "appearance",
+            fieldId: "appearance-accent",
+          },
+          {
+            id: "appearance-density",
+            label: at("sections.density.title"),
+            tab: "appearance",
+            fieldId: "appearance-density",
+          },
+          {
+            id: "appearance-motion",
+            label: at("sections.motion.title"),
+            tab: "appearance",
+            fieldId: "appearance-motion",
+          },
+          {
+            id: "appearance-contrast",
+            label: at("sections.contrast.title"),
+            tab: "appearance",
+            fieldId: "appearance-contrast",
+          },
+          {
+            id: "preferences-language",
+            label: t("personalSettings.languageTitle"),
+            tab: "preferences",
+            fieldId: "preferences-language",
+          },
+          {
+            id: "preferences-notifications",
+            label: t("personalSettings.notificationsTitle"),
+            tab: "preferences",
+            fieldId: "preferences-notifications",
+          },
+        ]
+      : []),
+  ];
+
+  const focusSearchDestination = (fieldId: string) => {
+    const target = document.getElementById(fieldId);
+    if (!target) return;
+    if (typeof target.scrollIntoView === "function") {
+      target.scrollIntoView({
+        behavior: reducedMotion ? "auto" : "smooth",
+        block: "center",
+      });
+    }
+    if (typeof target.focus === "function") {
+      target.focus({ preventScroll: true });
+    }
+  };
+
+  const goToSearchDestination = (dest: SettingsSearchDestination) => {
+    setActiveTab(dest.tab);
+    if (!dest.fieldId) return;
+    const fieldId = dest.fieldId;
+    // Panels mount after the URL change (and the exit animation), so retry
+    // once the target exists instead of assuming it is already in the DOM.
+    window.setTimeout(() => focusSearchDestination(fieldId), 250);
+    window.setTimeout(() => focusSearchDestination(fieldId), 700);
+  };
+
+  // Ctrl/Cmd+K focuses settings search, wherever focus is on this page.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        const input = document.getElementById(
+          "settings-search-input",
+        ) as HTMLInputElement | null;
+        if (input) {
+          event.preventDefault();
+          input.focus();
+          input.select?.();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Roving-tabindex arrow navigation (APG tabs pattern), RTL-aware.
   const handleTabKeyDown = (e: React.KeyboardEvent, currentId: string) => {
-    const ids = visibleTabs.map((tab) => tab.id);
-    const idx = ids.indexOf(currentId as PersonalTabId);
+    const idx = orderedTabIds.indexOf(currentId as PersonalTabId);
     if (idx < 0) return;
-    const rtl = document.documentElement.dir === "rtl";
     let nextIdx: number | null = null;
     if (
       e.key === "ArrowDown" ||
-      (e.key === "ArrowRight" && !rtl) ||
-      (e.key === "ArrowLeft" && rtl)
+      (e.key === "ArrowRight" && !isRtl) ||
+      (e.key === "ArrowLeft" && isRtl)
     ) {
-      nextIdx = (idx + 1) % ids.length;
+      nextIdx = (idx + 1) % orderedTabIds.length;
     } else if (
       e.key === "ArrowUp" ||
-      (e.key === "ArrowRight" && rtl) ||
-      (e.key === "ArrowLeft" && !rtl)
+      (e.key === "ArrowRight" && isRtl) ||
+      (e.key === "ArrowLeft" && !isRtl)
     ) {
-      nextIdx = (idx - 1 + ids.length) % ids.length;
+      nextIdx = (idx - 1 + orderedTabIds.length) % orderedTabIds.length;
     } else if (e.key === "Home") {
       nextIdx = 0;
     } else if (e.key === "End") {
-      nextIdx = ids.length - 1;
+      nextIdx = orderedTabIds.length - 1;
     }
     if (nextIdx === null) return;
     e.preventDefault();
-    const nextId = ids[nextIdx];
+    const nextId = orderedTabIds[nextIdx];
     setActiveTab(nextId);
     requestAnimationFrame(() => {
       document.getElementById(`account-tab-${nextId}`)?.focus();
     });
   };
 
+  // Keep the selected pill in view on the mobile strip. Only scrolls when the
+  // strip actually overflows, so the desktop vertical rail is untouched.
+  useEffect(() => {
+    const strip = tabListRef.current;
+    const selected = document.getElementById(`account-tab-${activeTab}`);
+    if (!strip || !selected || strip.scrollWidth <= strip.clientWidth) return;
+    selected.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+  }, [activeTab, reducedMotion]);
+
+  const header = (
+    <PageHeader
+      title={t("personalSettings.title")}
+      subtitle={
+        isOwnerLike
+          ? t("personalSettings.subtitleOwner")
+          : t("personalSettings.subtitlePlain")
+      }
+      badge={t("personalSettings.badge")}
+      icon={User}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {form.isDirty ? (
+            <Badge
+              variant="warning"
+              className="h-9 rounded-xl px-4 text-label-sm font-semibold tabular-nums"
+            >
+              {t("personalSettings.unsavedBadge")} · {dirtyTabsCount}
+            </Badge>
+          ) : null}
+          <Badge
+            variant="primary"
+            className="h-9 gap-1.5 rounded-xl px-4 text-label-sm font-semibold"
+          >
+            <ShieldCheck size={14} aria-hidden="true" /> {roleLabel}
+          </Badge>
+          {isOwnerLike ? (
+            <Button
+              variant="outline"
+              onClick={() => navigate("/owner/settings")}
+              className="h-9 rounded-xl px-4 text-xs font-semibold"
+            >
+              <Store size={14} className="ms-1.5" aria-hidden="true" />
+              {t("personalSettings.shopSettings")}
+            </Button>
+          ) : null}
+        </div>
+      }
+    />
+  );
+
   if (initialLoading) {
     return (
       <div className="erp-page-container space-y-6 pb-16">
-        <PageHeader
-          title={t("personalSettings.title")}
-          subtitle={t("personalSettings.subtitle")}
-          badge={t("personalSettings.badge")}
-          icon={SettingsIcon}
-        />
+        {header}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <SkeletonCard variant="stats" />
           <SkeletonCard variant="stats" />
@@ -139,22 +325,17 @@ export default function Settings() {
   if (loadError) {
     return (
       <div className="erp-page-container space-y-6 pb-16">
-        <PageHeader
-          title={t("personalSettings.title")}
-          subtitle={t("personalSettings.subtitle")}
-          badge={t("personalSettings.badge")}
-          icon={SettingsIcon}
-        />
-        <PremiumCard className="border-dashed">
+        {header}
+        <PremiumCard className="border-dashed" hoverable={false}>
           <div className="flex flex-col items-center gap-4 py-14 text-center">
-            <p className="text-lg font-black text-content">
+            <p className="text-lg font-bold text-content">
               {t("personalSettings.loadErrorTitle")}
             </p>
-            <p className="max-w-md text-sm font-bold text-content-secondary">
+            <p className="max-w-md text-sm font-semibold text-content-secondary">
               {loadError}
             </p>
             <Button onClick={form.fetchProfile} loading={form.loading}>
-              <Activity size={16} /> {t("personalSettings.retry")}
+              {t("personalSettings.retry")}
             </Button>
           </div>
         </PremiumCard>
@@ -164,44 +345,7 @@ export default function Settings() {
 
   return (
     <div className="erp-page-container space-y-6 pb-16">
-      <PageHeader
-        title={t("personalSettings.title")}
-        subtitle={
-          isOwnerLike
-            ? t("personalSettings.subtitleOwner")
-            : t("personalSettings.subtitlePlain")
-        }
-        badge={t("personalSettings.badge")}
-        icon={User}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {form.isDirty && (
-              <Badge
-                variant="warning"
-                className="h-9 rounded-xl px-4 text-[11px] font-black tabular-nums"
-              >
-                {t("personalSettings.unsavedBadge")} · {dirtyTabsCount}
-              </Badge>
-            )}
-            <Badge
-              variant="primary"
-              className="h-9 rounded-xl px-4 text-[11px] font-black gap-1.5"
-            >
-              <ShieldCheck size={14} /> {roleLabel}
-            </Badge>
-            {isOwnerLike && (
-              <Button
-                variant="outline"
-                onClick={() => navigate("/owner/settings")}
-                className="h-9 rounded-xl px-4 text-xs font-black"
-              >
-                <Store size={14} className="ms-1.5" />{" "}
-                {t("personalSettings.shopSettings")}
-              </Button>
-            )}
-          </div>
-        }
-      />
+      {header}
 
       <AccountHero
         profileData={form.profileData}
@@ -213,203 +357,230 @@ export default function Settings() {
         onAvatarUpload={form.handleAvatarUpload}
       />
 
-      {/* Tabs + content */}
-      <div className="flex flex-col lg:flex-row gap-6">
-        <aside className="w-full lg:w-[280px] shrink-0">
-          <div
-            role="tablist"
-            aria-label={t("personalSettings.tabsAria")}
-            aria-orientation="vertical"
-            className="sticky top-24 flex lg:flex-col gap-2 overflow-x-auto pb-4 lg:pb-2 no-scrollbar snap-x snap-mandatory bg-raised/60 p-2 rounded-2xl border border-line lg:p-3"
-          >
-            {visibleTabs.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              const isTabDirty = tabIsDirty(tab.id);
-              return (
-                <button
-                  key={tab.id}
-                  id={`account-tab-${tab.id}`}
-                  role="tab"
-                  type="button"
-                  aria-selected={isActive}
-                  aria-controls={`account-panel-${tab.id}`}
-                  tabIndex={isActive ? 0 : -1}
-                  onKeyDown={(e) => handleTabKeyDown(e, tab.id)}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={cn(
-                    "relative flex items-center justify-between min-w-[205px] lg:min-w-full px-4 py-3 rounded-xl transition-colors duration-base group snap-start border text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                    isActive
-                      ? "bg-accent/10 text-accent border-accent/25 z-10"
-                      : "bg-transparent text-content-secondary hover:bg-sunken hover:text-accent border-transparent",
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span
-                      className={cn(
-                        "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors",
-                        isActive
-                          ? "bg-accent/15 text-accent"
-                          : "bg-sunken text-content-secondary group-hover:bg-accent/10 group-hover:text-accent",
-                      )}
-                    >
-                      <Icon size={18} strokeWidth={isActive ? 2.5 : 2} />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block whitespace-nowrap text-label-sm font-semibold leading-none">
-                        {t(tab.label)}
-                      </span>
-                      <span
-                        className={cn(
-                          "block text-[11px] font-semibold mt-1",
-                          isActive ? "text-accent/70" : "text-content-tertiary",
-                        )}
-                      >
-                        {t(tab.desc)}
-                      </span>
-                    </span>
-                    {isTabDirty && (
-                      <>
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full bg-warning"
-                          aria-hidden="true"
-                        />
-                        <span className="sr-only">
-                          {t("personalSettings.unsavedBadge")}
-                        </span>
-                      </>
-                    )}
-                  </span>
-                  <span
-                    className={cn(
-                      "h-6 w-6 shrink-0 rounded-lg flex items-center justify-center transition-colors",
-                      isActive
-                        ? cn("bg-accent/15 text-accent", isRtl && "rotate-180")
-                        : "opacity-0",
-                    )}
-                    aria-hidden="true"
+      <div className="flex flex-col items-start gap-6 lg:flex-row">
+        <aside className="w-full shrink-0 lg:w-[272px]">
+          <div className="space-y-3 lg:sticky lg:top-[calc(var(--header-h)+1rem)]">
+            <div className="rounded-2xl border border-line bg-raised/80 p-2 shadow-elev1 backdrop-blur-sm">
+              <SettingsSearch
+                destinations={searchDestinations}
+                placeholder={t("personalSettings.searchPlaceholder")}
+                ariaLabel={t("personalSettings.searchPlaceholder")}
+                noResultsLabel={t("personalSettings.searchNoResults")}
+                clearLabel={t("personalSettings.searchClear")}
+                tabSuffix={(tabId) =>
+                  t("personalSettings.searchIn", {
+                    tab: t(
+                      visibleTabs.find((tab) => tab.id === tabId)?.label ??
+                        "personalSettings.tabProfile",
+                    ),
+                  })
+                }
+                onNavigate={goToSearchDestination}
+                className="mb-1.5"
+              />
+              <div
+                ref={tabListRef}
+                role="tablist"
+                aria-label={t("personalSettings.tabsAria")}
+                aria-orientation="vertical"
+                className="flex snap-x snap-mandatory gap-1.5 overflow-x-auto pb-1 no-scrollbar lg:flex-col lg:overflow-visible lg:pb-0"
+              >
+                {groupedTabs.map((group) => (
+                  <div
+                    key={group.id}
+                    role="group"
+                    aria-labelledby={`account-group-${group.id}`}
+                    className="contents lg:block"
                   >
-                    <ChevronRight size={14} strokeWidth={3} />
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <PremiumCard
-            className="hidden lg:block mt-6 bg-gradient-to-br from-accent/5 to-transparent border-dashed p-5"
-            hoverable={false}
-          >
-            <div className="flex items-center gap-2 text-[10px] font-black tracking-widest text-accent mb-2">
-              <Clock size={14} /> {t("personalSettings.unifiedPathTitle")}
+                    <span
+                      id={`account-group-${group.id}`}
+                      className="hidden items-center gap-2 px-2 pb-1 pt-3 text-label-sm font-semibold tracking-wide text-content-tertiary lg:flex"
+                    >
+                      {t(group.label)}
+                      <span className="h-px flex-1 bg-line/60" aria-hidden="true" />
+                    </span>
+                    {group.tabs.map((tab) => {
+                      const Icon = tab.icon;
+                      const isActive = activeTab === tab.id;
+                      const isTabDirty =
+                        (tab.id === "profile" && form.profileDirty) ||
+                        (tab.id === "security" && form.passwordDirty);
+                      return (
+                        <button
+                          key={tab.id}
+                          id={`account-tab-${tab.id}`}
+                          role="tab"
+                          type="button"
+                          aria-selected={isActive}
+                          aria-controls={
+                            isActive ? `account-panel-${tab.id}` : undefined
+                          }
+                          tabIndex={isActive ? 0 : -1}
+                          onKeyDown={(e) => handleTabKeyDown(e, tab.id)}
+                          onClick={() => setActiveTab(tab.id)}
+                          className={cn(
+                            "group relative flex shrink-0 snap-start items-center gap-3 rounded-xl border px-3 py-2.5 text-start transition-colors duration-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 lg:w-full",
+                            isActive
+                              ? "border-accent/30 bg-accent/10 text-accent"
+                              : "border-transparent text-content-secondary hover:bg-sunken hover:text-content",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors",
+                              isActive
+                                ? "bg-accent/15 text-accent"
+                                : "bg-sunken text-content-secondary group-hover:text-content",
+                            )}
+                          >
+                            <Icon size={16} aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block whitespace-nowrap text-label-md font-semibold">
+                              {t(tab.label)}
+                            </span>
+                            <span
+                              className={cn(
+                                "mt-0.5 hidden text-body-xs lg:block",
+                                isActive
+                                  ? "text-accent/80"
+                                  : "text-content-tertiary",
+                              )}
+                            >
+                              {t(tab.desc)}
+                            </span>
+                          </span>
+                          {isTabDirty ? (
+                            <>
+                              <span
+                                className="ms-auto size-2 shrink-0 rounded-full bg-warning"
+                                aria-hidden="true"
+                              />
+                              <span className="sr-only">
+                                {t("personalSettings.unsavedBadge")}
+                              </span>
+                            </>
+                          ) : null}
+                          <ChevronRight
+                            size={14}
+                            className={cn(
+                              "ms-auto hidden shrink-0 transition-opacity lg:block",
+                              isActive ? "opacity-100" : "opacity-0",
+                              isRtl && "rotate-180",
+                            )}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
             </div>
-            <p className="text-xs font-bold leading-relaxed text-content-secondary">
-              {t("personalSettings.unifiedPathStart")}{" "}
-              <span className="text-content font-black" dir="ltr">
-                /settings
-              </span>{" "}
-              {t("personalSettings.unifiedPathMiddle")}{" "}
+
+            {isOwnerLike ? (
               <button
                 type="button"
                 onClick={() => navigate("/owner/settings")}
-                className="text-accent underline font-black"
+                className="flex w-full items-center gap-3 rounded-xl border border-line bg-raised/60 px-3.5 py-3 text-start transition-colors duration-base hover:border-accent/30 hover:bg-sunken/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
               >
-                {t("personalSettings.adminPanel")}
-              </button>{" "}
-              {t("personalSettings.unifiedPathOwnerOnly")}
-            </p>
-          </PremiumCard>
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
+                  <Store size={15} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-label-md font-semibold text-content">
+                    {t("personalSettings.shopSettings")}
+                  </span>
+                  <span className="block truncate text-body-xs text-content-tertiary">
+                    {t("personalSettings.shopSettingsHint")}
+                  </span>
+                </span>
+                <ChevronRight
+                  size={14}
+                  className={cn("shrink-0 text-content-tertiary", isRtl && "rotate-180")}
+                  aria-hidden="true"
+                />
+              </button>
+            ) : null}
+          </div>
         </aside>
 
-        <main className="flex-1 min-w-0">
-          {enrollmentPending && (
+        <main
+          role="tabpanel"
+          id={`account-panel-${activeTab}`}
+          aria-labelledby={`account-tab-${activeTab}`}
+          tabIndex={-1}
+          className="min-w-0 flex-1 focus-visible:outline-none"
+        >
+          {enrollmentPending ? (
             <div
               role="status"
-              className="mb-5 flex items-start gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4"
+              className="mb-5 flex items-start gap-3 rounded-2xl border border-warning-line bg-warning-bg p-4"
             >
               <Lock
                 size={18}
-                className="mt-0.5 shrink-0 text-warning"
+                className="mt-0.5 shrink-0 text-warning-content"
                 aria-hidden="true"
               />
               <div className="space-y-1">
-                <p className="text-sm font-black text-content">
+                <p className="text-sm font-semibold text-warning-content">
                   {t("personalSettings.enrollmentTitle")}
                 </p>
-                <p className="text-xs font-bold text-content-secondary">
+                <p className="text-xs font-semibold leading-relaxed text-warning-content/80">
                   {t("personalSettings.enrollmentBody")}
                 </p>
               </div>
             </div>
-          )}
-          <AnimatePresence>
-            {activeTab === "profile" && !enrollmentPending && (
-              <motion.div
-                key="profile"
-                role="tabpanel"
-                id="account-panel-profile"
-                aria-labelledby="account-tab-profile"
-                tabIndex={-1}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="space-y-6 focus-visible:outline-none"
-              >
+          ) : null}
+
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={reducedMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: reducedMotion ? 0.01 : 0.16, ease: "easeOut" }}
+            >
+              {activeTab === "profile" && !enrollmentPending ? (
                 <ProfileTab
                   profileData={form.profileData}
                   setProfileData={form.setProfileData}
                   isBarber={form.isBarber}
                   loading={form.loading}
+                  emailError={form.emailError}
+                  dirty={form.profileDirty}
                   onSubmit={form.handleProfileSubmit}
                 />
-              </motion.div>
-            )}
+              ) : null}
 
-            {activeTab === "security" && (
-              <motion.div
-                key="security"
-                role="tabpanel"
-                id="account-panel-security"
-                aria-labelledby="account-tab-security"
-                tabIndex={-1}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="focus-visible:outline-none"
-              >
+              {activeTab === "security" ? (
                 <SecurityTab
                   passwordData={form.passwordData}
                   setPasswordData={form.setPasswordData}
                   loading={form.loading}
+                  errors={form.passwordErrors}
+                  onClearError={form.clearPasswordError}
                   onSubmit={form.handlePasswordSubmit}
                 />
-              </motion.div>
-            )}
+              ) : null}
 
-            {activeTab === "preferences" && (
-              <motion.div
-                key="preferences"
-                role="tabpanel"
-                id="account-panel-preferences"
-                aria-labelledby="account-tab-preferences"
-                tabIndex={-1}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="space-y-6 focus-visible:outline-none"
-              >
+              {activeTab === "appearance" ? <AppearanceTab /> : null}
+
+              {activeTab === "preferences" ? (
                 <PreferencesTab
                   language={preferences.language}
                   notificationsEnabled={preferences.notifications_enabled}
-                  notificationsSaving={preferencesSaving}
-                  onLanguageChange={(lang) => setLanguage(lang)}
+                  saving={preferencesSaving}
+                  onLanguageChange={(lang) => void setLanguage(lang)}
                   onNotificationsChange={(enabled) =>
-                    updatePreferences({ notifications_enabled: enabled })
+                    void updatePreferences({ notifications_enabled: enabled })
                   }
-                  onOpenShopSettings={() => navigate("/owner/settings")}
+                  onOpenShopSettings={
+                    isOwnerLike ? () => navigate("/owner/settings") : undefined
+                  }
                 />
-              </motion.div>
-            )}
+              ) : null}
+            </motion.div>
           </AnimatePresence>
         </main>
       </div>

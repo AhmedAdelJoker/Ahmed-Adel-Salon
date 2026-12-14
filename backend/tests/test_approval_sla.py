@@ -9,11 +9,14 @@ from decimal import Decimal
 
 from app.core.clock import utc_now_naive
 from app.models.customer import Customer
+from app.models.discount_approval_request import DiscountApprovalRequest
+from app.models.employee import Employee
 from app.models.expense import Expense
 from app.models.expense_edit_request import ExpenseEditRequest
 from app.models.invoice import Invoice
 from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest
 from app.models.notification import Notification
+from app.models.payroll_record import PayrollRecord
 from app.services.approval_sla_service import SLA_TITLE, escalate_stale_approvals
 from tests.helpers import make_user
 
@@ -146,5 +149,56 @@ def test_no_stale_items_no_notifications(db_session):
         "adjustments": 0,
         "expenses": 0,
         "expense_edits": 0,
+        "discounts": 0,
+        "payroll": 0,
         "notified": 0,
     }
+
+
+def test_escalates_discount_and_payroll_queues(db_session):
+    """The two queues the approvals center shows but the sweep ignored."""
+    owner, manager, cashier, invoice = _seed(db_session)
+    employee = Employee(
+        full_name="SLA Employee",
+        phone_primary="01077777772",
+        job_title="barber",
+        is_active=True,
+    )
+    db_session.add(employee)
+    db_session.flush()
+    db_session.add_all(
+        [
+            DiscountApprovalRequest(
+                invoice_id=invoice.id,
+                requested_by_user_id=cashier.id,
+                requested_discount_amount=Decimal("25"),
+                status="pending",
+                created_at=_stale(),
+            ),
+            PayrollRecord(
+                employee_id=employee.id,
+                employee_name_snapshot=employee.full_name,
+                period_month=11,
+                period_year=2026,
+                base_salary=Decimal("1000"),
+                net_salary=Decimal("1000"),
+                status="draft",
+                created_at=_stale(),
+            ),
+        ]
+    )
+    db_session.commit()
+
+    result = escalate_stale_approvals(db_session)
+
+    assert result["discounts"] == 1
+    assert result["payroll"] == 1
+    assert result["stale"] == 2
+    assert result["notified"] == 2
+
+    notes = db_session.query(Notification).filter(Notification.title == SLA_TITLE).all()
+    by_user = {note.user_id: note for note in notes}
+    assert set(by_user) == {owner.id, manager.id}
+    for note in by_user.values():
+        assert "اعتمادات خصم" in note.message
+        assert "كشوف رواتب" in note.message

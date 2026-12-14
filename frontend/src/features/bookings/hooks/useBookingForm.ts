@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
 import api from "@/services/api";
@@ -58,6 +58,10 @@ export function useBookingForm(deps: {
     setSlotsError,
     setCustomerSuggestions,
   } = deps.ui;
+
+  // The phone prefix the latest search was started for: a slower response
+  // for an older prefix must not overwrite newer suggestions.
+  const lastPhoneQueryRef = useRef("");
 
   useEffect(() => {
     return () => clearTimeout(phoneTimerRef.current);
@@ -191,15 +195,23 @@ export function useBookingForm(deps: {
         return;
       }
 
+      lastPhoneQueryRef.current = cleanPhone;
       try {
         const res = await api.get("/customers/search", {
           params: { phone: cleanPhone },
         });
+        // Ignore a stale response: the cashier may have typed more digits
+        // since this request left, and its results no longer describe the field.
+        if (lastPhoneQueryRef.current !== cleanPhone) return;
         const results = adaptList(res);
         setCustomerSuggestions(results);
         if (results.length === 1) {
           const matched = results[0];
           selectSuggestedCustomer(matched);
+        } else if (results.length === 0) {
+          // Walk-ins are first-class: an unknown phone is a new customer,
+          // not a dead end with a disabled save button.
+          setCustomerMode("new");
         }
       } catch (err) {
         // Keep the failure visible instead of an empty suggestion list that
@@ -217,7 +229,22 @@ export function useBookingForm(deps: {
       // Egyptian mobile numbers are 11 digits; the cap is enforced here too so
       // a pasted longer value is trimmed even though maxLength guards typing.
       const val = String(value || "").replace(/\D/g, "").slice(0, 11);
-      setFormData((prev: any) => ({ ...prev, customerPhone: val }));
+      // Editing the phone invalidates a previous match: keeping its hidden
+      // customerId would book the appointment against the wrong customer.
+      const staleMatch =
+        foundCustomer &&
+        String(foundCustomer.phone || "").replace(/\D/g, "") !== val;
+      setFormData((prev: any) => ({
+        ...prev,
+        customerPhone: val,
+        ...(staleMatch
+          ? { customerId: "", customerName: "", customerLastName: "" }
+          : {}),
+      }));
+      if (staleMatch) {
+        setFoundCustomer(null);
+        setCustomerMode("search");
+      }
       clearTimeout(phoneTimerRef.current);
       if (val.length < 8) {
         setCustomerSuggestions([]);
@@ -227,7 +254,7 @@ export function useBookingForm(deps: {
         handlePhoneSearch(val);
       }, 350);
     },
-    [handlePhoneSearch],
+    [handlePhoneSearch, foundCustomer],
   );
 
   const selectSuggestedCustomer = useCallback(
@@ -260,6 +287,11 @@ export function useBookingForm(deps: {
       return toast.error(t("toasts.phoneRequiredSearch"));
     if (customerMode === "new" && !formData.customerName)
       return toast.error(t("toasts.nameRequired"));
+    if (
+      customerMode === "new" &&
+      String(formData.customerPhone || "").length < 8
+    )
+      return toast.error(t("toasts.phoneRequiredNew"));
     if (!formData.employeeId || formData.employeeId === "")
       return toast.error(t("toasts.barberRequired"));
     if (!formData.appointmentTime)
@@ -402,6 +434,7 @@ export function useBookingForm(deps: {
     setConflictMsg("");
     setDuplicateBooking(null);
     setAvailableSlots([]);
+    setCustomerSuggestions([]);
     setIsModalOpen(true);
     setTimeout(() => phoneInputRef.current?.focus(), 100);
   }, []);

@@ -89,6 +89,17 @@ def _normalize_loyalty_settings(raw):
 
 
 def get_loyalty_settings(db: Session):
+    # Normalized table first (setsec20261); JSON column is the fallback for
+    # installs that have not run that migration yet.
+    from app.services.settings_sections import (
+        get_loyalty_config_row,
+        loyalty_raw_from_row,
+    )
+
+    config_row = get_loyalty_config_row(db)
+    if config_row is not None:
+        return _normalize_loyalty_settings(loyalty_raw_from_row(config_row))
+
     settings = db.query(BusinessSettings).first()
     if settings and settings.loyalty_settings:
         raw = settings.loyalty_settings

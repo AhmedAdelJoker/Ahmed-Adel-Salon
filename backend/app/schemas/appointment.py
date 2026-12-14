@@ -162,3 +162,20 @@ class BarberAppointmentsResponse(BaseModel):
     barber: Optional[dict] = None
     appointments: List[AppointmentRead] = []
     stats: BarberAppointmentStats
+
+
+class AppointmentSummary(BaseModel):
+    """Aggregate counts for the board KPI strip (`GET /appointments/summary`).
+
+    The vocabulary mirrors the board: `waiting` = pending/confirmed/waiting,
+    `at_reception` = the in-service family, `cancelled` includes
+    auto-cancelled, and `late` = today's still-open slots past their time.
+    """
+
+    total: int = 0
+    by_status: dict[str, int] = {}
+    online: int = 0
+    waiting: int = 0
+    at_reception: int = 0
+    cancelled: int = 0
+    late: int = 0

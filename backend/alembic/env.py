@@ -121,65 +121,6 @@ def _include_object(object, name, type_, reflected, compare_to):
     return True
 
 
-# Columns whose nullable drift is a known artifact of being added to
-# migrated databases via `ALTER TABLE ... ADD COLUMN` without NOT NULL
-# (invoices booleans, presence-log counters, customers.cancellation_count,
-# business_settings.monthly_revenue_target) or of SQLite reflecting
-# INTEGER PRIMARY KEY columns as nullable (the three `id` columns).
-# The models keep the stricter declaration for fresh databases; the
-# migrated databases keep their historical shape. Both are intentional,
-# so the nullable-only ops for exactly these columns are stripped.
-_KNOWN_NULLABLE_DRIFT = frozenset({
-    ("invoices", "is_voided"),
-    ("invoices", "is_draft"),
-    ("business_settings", "monthly_revenue_target"),
-    ("customers", "cancellation_count"),
-    ("employee_presence_logs", "is_late"),
-    ("employee_presence_logs", "late_minutes"),
-    # Opposite direction: migrated databases are NOT NULL here while the
-    # model stays nullable (fixtures/legacy rows may omit the description;
-    # the API schema requires it, so live rows always carry one).
-    ("expenses", "description"),
-    ("offer_products", "id"),
-    ("salary_discharge_items", "id"),
-    ("salary_discharges", "id"),
-})
-
-
-def _register_known_nullable_plugin() -> str:
-    """Register a comparator that skips nullable checks for the columns
-    above. `process_revision_directives` cannot do this job: `alembic
-    check` never runs it, so the plugin system is the supported hook.
-    Runs at FIRST priority and STOPs dispatch for known columns only;
-    every other column falls through to the built-in comparator.
-    """
-    from alembic.runtime.plugins import Plugin
-    from alembic.util import DispatchPriority, PriorityDispatchResult
-
-    try:
-        plugin = Plugin("salon.known_nullable")
-    except ValueError:
-        return "salon.known_nullable"
-
-    def _skip_known_nullable(
-        autogen_context, alter_column_op, schema, tname, cname, conn_col, metadata_col
-    ):
-        if (tname, cname) in _KNOWN_NULLABLE_DRIFT:
-            return PriorityDispatchResult.STOP
-        return PriorityDispatchResult.CONTINUE
-
-    plugin.add_autogenerate_comparator(
-        _skip_known_nullable,
-        "column",
-        "nullable",
-        priority=DispatchPriority.FIRST,
-    )
-    return "salon.known_nullable"
-
-
-_KNOWN_NULLABLE_PLUGIN = _register_known_nullable_plugin()
-
-
 def run_migrations_offline() -> None:
     """Run migrations in offline mode."""
     url = _database_url()
@@ -197,7 +138,6 @@ def run_migrations_offline() -> None:
         compare_type=False,
         compare_server_default=False,
         include_object=_include_object,
-        autogenerate_plugins=["alembic.autogenerate.*", _KNOWN_NULLABLE_PLUGIN],
         render_as_batch=True,
     )
 
@@ -238,7 +178,6 @@ def run_migrations_online() -> None:
             compare_type=False,
             compare_server_default=False,
             include_object=_include_object,
-            autogenerate_plugins=["alembic.autogenerate.*", _KNOWN_NULLABLE_PLUGIN],
             render_as_batch=True,
             # One transaction per migration, rather than one for the whole run.
             #

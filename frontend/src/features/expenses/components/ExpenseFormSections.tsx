@@ -13,7 +13,7 @@ import {
 import { cn } from "@/lib/core/utils";
 import { useExpenseReceipt } from "@/features/expenses/hooks/useExpenseReceipt";
 import {
-  CATEGORIES,
+  CATEGORY_CODES,
   PAYMENT_METHODS,
   categoryLabel,
   paymentMethodLabel,
@@ -52,7 +52,7 @@ export function ExpenseFormSections({
   onInvoiceUpload,
 }: ExpenseFormSectionsProps) {
   const { t } = useTranslation("owner");
-  const receiptRequired = ["إيجار", "مشتريات"].includes(formData.category);
+  const receiptRequired = ["rent", "purchases", "إيجار", "مشتريات"].includes(formData.category);
   const readOnlyForVisitor = isEditing && !canEdit;
   const invoiceSource = formData.invoice_image_url || "";
   const invoiceIsPdf = /\.pdf(?:[?#]|$)/i.test(invoiceSource);
@@ -63,7 +63,7 @@ export function ExpenseFormSections({
       {/* Section 1: Basic */}
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <div className="flex h-6 w-6 items-center justify-center rounded-lg border border-accent/25 bg-accent/10 text-[10px] font-black text-content-accent">
+          <div className="flex h-6 w-6 items-center justify-center rounded-lg border border-accent/25 bg-accent/10 text-[12px] font-black text-content-accent">
             1
           </div>
           <span className="text-[11px] font-black text-content-secondary">
@@ -73,7 +73,7 @@ export function ExpenseFormSections({
         <div className="space-y-1.5">
           <label
             htmlFor="expense-title"
-            className="text-[10px] font-black text-content-secondary"
+            className="text-[12px] font-black text-content-secondary"
           >
             {t("expenses.fieldTitle")}
           </label>
@@ -90,7 +90,7 @@ export function ExpenseFormSections({
             aria-describedby={errors?.title ? "expense-title-error" : undefined}
           />
           {errors?.title ? (
-            <p id="expense-title-error" role="alert" className="text-[10px] font-bold text-danger">
+            <p id="expense-title-error" role="alert" className="text-[12px] font-bold text-danger">
               {errors.title}
             </p>
           ) : null}
@@ -99,7 +99,7 @@ export function ExpenseFormSections({
           <div className="space-y-1.5">
             <label
               htmlFor="expense-category"
-              className="text-[10px] font-black text-content-secondary"
+              className="text-[12px] font-black text-content-secondary"
             >
               {t("expenses.fieldCategory")}
             </label>
@@ -115,7 +115,7 @@ export function ExpenseFormSections({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
-                {CATEGORIES.map((c) => (
+                {CATEGORY_CODES.map((c) => (
                   <SelectItem key={c} value={c} className="font-bold">
                     {categoryLabel(t, c)}
                   </SelectItem>
@@ -126,7 +126,7 @@ export function ExpenseFormSections({
           <div className="space-y-1.5">
             <label
               htmlFor="expense-amount"
-              className="text-[10px] font-black text-content-secondary"
+              className="text-[12px] font-black text-content-secondary"
             >
               {t("expenses.fieldAmount")}
             </label>
@@ -146,12 +146,12 @@ export function ExpenseFormSections({
                 aria-invalid={Boolean(errors?.amount)}
                 aria-describedby={errors?.amount ? "expense-amount-error" : undefined}
               />
-              <span className="absolute start-3 top-1/2 -translate-y-1/2 text-[10px] font-black text-content-secondary">
+              <span className="absolute start-3 top-1/2 -translate-y-1/2 text-[12px] font-black text-content-secondary">
                 {currencyLabel()}
               </span>
             </div>
             {errors?.amount ? (
-              <p id="expense-amount-error" role="alert" className="text-[10px] font-bold text-danger">
+              <p id="expense-amount-error" role="alert" className="text-[12px] font-bold text-danger">
                 {errors.amount}
               </p>
             ) : null}
@@ -160,7 +160,7 @@ export function ExpenseFormSections({
         <div className="space-y-1.5">
           <label
             htmlFor="expense-recipient"
-            className="text-[10px] font-black text-content-secondary"
+            className="text-[12px] font-black text-content-secondary"
           >
             {t("expenses.fieldRecipient")}{" "}
             {receiptRequired && <span className="text-danger">*</span>}
@@ -191,7 +191,7 @@ export function ExpenseFormSections({
             }
           />
           {errors?.recipient_name || (receiptRequired && !formData.recipient_name?.trim()) ? (
-            <p id="expense-recipient-error" role="alert" className="text-[10px] font-bold text-danger">
+            <p id="expense-recipient-error" role="alert" className="text-[12px] font-bold text-danger">
               {errors?.recipient_name ?? t("expenses.recipientRequiredHint")}
             </p>
           ) : null}
@@ -201,7 +201,7 @@ export function ExpenseFormSections({
       {/* Section 2: Payment */}
       <div className="space-y-3 pt-3 border-t border-line/40">
         <div className="flex items-center gap-2">
-          <div className="flex h-6 w-6 items-center justify-center rounded-lg border border-info-line bg-info-soft text-[10px] font-black text-info-content">
+          <div className="flex h-6 w-6 items-center justify-center rounded-lg border border-info-line bg-info-soft text-[12px] font-black text-info-content">
             2
           </div>
           <span className="text-[11px] font-black text-content-secondary">
@@ -212,7 +212,7 @@ export function ExpenseFormSections({
           <div className="space-y-1.5">
             <label
               htmlFor="expense-payment"
-              className="text-[10px] font-black text-content-secondary"
+              className="text-[12px] font-black text-content-secondary"
             >
               {t("expenses.fieldPaymentMethod")}
             </label>
@@ -245,7 +245,7 @@ export function ExpenseFormSections({
           <div className="space-y-1.5">
             <label
               htmlFor="expense-date"
-              className="text-[10px] font-black text-content-secondary"
+              className="text-[12px] font-black text-content-secondary"
             >
               {t("expenses.fieldExpenseDate")}
             </label>
@@ -264,7 +264,7 @@ export function ExpenseFormSections({
         <div className="space-y-1.5">
           <label
             htmlFor="expense-description"
-            className="text-[10px] font-black text-content-secondary"
+            className="text-[12px] font-black text-content-secondary"
           >
             {t("expenses.fieldDescription")}
           </label>
@@ -284,7 +284,7 @@ export function ExpenseFormSections({
       {/* Section 3: Linking + Internal */}
       <div className="space-y-3 pt-3 border-t border-line/40">
         <div className="flex items-center gap-2">
-          <div className="flex h-6 w-6 items-center justify-center rounded-lg border border-warning-line bg-warning-soft text-[10px] font-black text-warning-content">
+          <div className="flex h-6 w-6 items-center justify-center rounded-lg border border-warning-line bg-warning-soft text-[12px] font-black text-warning-content">
             3
           </div>
           <span className="text-[11px] font-black text-content-secondary">
@@ -292,7 +292,7 @@ export function ExpenseFormSections({
           </span>
           <Badge
             variant="outline"
-            className="me-auto rounded-full text-[9px] font-black"
+            className="me-auto rounded-full text-[11px] font-black"
           >
             {t("expenses.optionalBadge")}
           </Badge>
@@ -301,7 +301,7 @@ export function ExpenseFormSections({
           <div className="space-y-1.5">
             <label
               htmlFor="expense-reference-type"
-              className="text-[10px] font-black text-content-secondary"
+              className="text-[12px] font-black text-content-secondary"
             >
               {t("expenses.fieldReferenceType")}
             </label>
@@ -344,7 +344,7 @@ export function ExpenseFormSections({
           <div className="space-y-1.5">
             <label
               htmlFor="expense-reference-id"
-              className="text-[10px] font-black text-content-secondary"
+              className="text-[12px] font-black text-content-secondary"
             >
               {t("expenses.fieldReferenceId")}
             </label>
@@ -366,13 +366,13 @@ export function ExpenseFormSections({
           </div>
         </div>
         {isEditing && (
-          <p className="text-[10px] font-bold text-content-tertiary">{t("expenses.referenceLockedOnEdit")}</p>
+          <p className="text-[12px] font-bold text-content-tertiary">{t("expenses.referenceLockedOnEdit")}</p>
         )}
         {canEditPrivateNotes && (
           <div className="space-y-1.5">
             <label
               htmlFor="expense-internal-notes"
-              className="text-[10px] font-black text-content-secondary"
+              className="text-[12px] font-black text-content-secondary"
             >
               {t("expenses.fieldInternalNotes")}
             </label>
@@ -393,7 +393,7 @@ export function ExpenseFormSections({
       <div className="space-y-1.5">
         <label
           htmlFor="expense-invoice-input"
-          className="text-[10px] font-black text-content-secondary"
+          className="text-[12px] font-black text-content-secondary"
         >
           {t("expenses.fieldInvoiceImage")}
         </label>
@@ -443,7 +443,7 @@ export function ExpenseFormSections({
                 ? t("expenses.invoiceAttachedReplace")
                 : t("expenses.invoiceUploadCta")}
             </p>
-            <p className="mt-1 text-[10px] font-bold text-content-secondary">
+            <p className="mt-1 text-[12px] font-bold text-content-secondary">
               {uploading
                 ? t("expenses.uploading")
                 : t("expenses.invoiceUploadHint")}

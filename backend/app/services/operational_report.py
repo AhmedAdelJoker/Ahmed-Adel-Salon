@@ -24,26 +24,32 @@ mirroring the per-source degradation the page already had.
 
 from __future__ import annotations
 
+import logging
 import re
 import unicodedata
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import or_
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import and_, case, func, or_
+from sqlalchemy.orm import Session
 
-from app.core.clock import salon_now, utc_to_salon_naive
+from app.core.clock import DEFAULT_TIMEZONE, salon_now, salon_timezone, utc_to_salon_naive
 from app.models.appointment import Appointment
 from app.models.business_settings import BusinessSettings
 from app.models.cash_transaction import CashTransaction
 from app.models.employee import Employee
 from app.models.invoice import Invoice
+from app.models.invoice_item import InvoiceItem
+from app.models.invoice_payment import InvoicePayment
+from app.services.daily_rollup import MAX_ROLLUP_RANGE_DAYS, list_daily_rollups
 from app.services.financial_summary import day_span, money_bounds, previous_window, window_days
 
 MAX_RANGE_DAYS = 366
 DEFAULT_LEDGER_LIMIT = 2000
+
+logger = logging.getLogger(__name__)
 
 INTERNAL_TRANSFER_TYPES = {
     "manual_deposit",
@@ -181,16 +187,52 @@ def _normalize_name(name: Any) -> str:
 # --------------------------------------------------------------------------- #
 # cashbox
 # --------------------------------------------------------------------------- #
-def _cash_rows_in_window(db: Session, start: date, end: date) -> list:
+def _cash_window_clause(start: date, end: date):
+    """The window predicate shared by every cashbox read.
+
+    transaction_date is the business day and carries the composite index;
+    created_at only covers rows older than that column. Filtering each
+    column on its own terms keeps the predicate index-friendly instead of
+    coalescing them into a full scan.
+    """
     start_utc, end_utc = money_bounds(start, end)
+    return or_(
+        CashTransaction.transaction_date.between(start_utc, end_utc),
+        and_(
+            CashTransaction.transaction_date.is_(None),
+            CashTransaction.created_at.between(start_utc, end_utc),
+        ),
+    )
+
+
+def _salon_day_expr(column):
+    """SQL expression for the salon calendar day of a stored UTC instant.
+
+    PostgreSQL only — mirrors `financial_summary._postgres_salon_day`
+    (the same day rule `_salon_day` applies in Python): the IANA zone
+    honours DST. SQLite callers bucket light columns in Python instead.
+    """
+    tz_key = getattr(salon_timezone(), "key", None) or DEFAULT_TIMEZONE
+    return func.date(func.timezone(tz_key, column))
+
+
+def _cash_rows_in_window(db: Session, start: date, end: date) -> list:
+    # Column-only reads: the ledger search path reduces these in Python
+    # (it matches translated labels), but it never needs full ORM objects.
     return (
-        db.query(CashTransaction)
-        .filter(
-            or_(
-                CashTransaction.created_at.between(start_utc, end_utc),
-                CashTransaction.transaction_date.between(start_utc, end_utc),
-            )
+        db.query(
+            CashTransaction.id,
+            CashTransaction.transaction_date,
+            CashTransaction.created_at,
+            CashTransaction.direction,
+            CashTransaction.type,
+            CashTransaction.payment_method,
+            CashTransaction.amount,
+            CashTransaction.notes,
+            CashTransaction.reference_no,
+            CashTransaction.is_voided,
         )
+        .filter(_cash_window_clause(start, end))
         .all()
     )
 
@@ -215,70 +257,168 @@ def _ledger_row(tx, day: date, direction: str, type_key: str, method_key: str, v
 
 
 def _cash_section(db: Session, start: date, end: date, ledger_limit: int) -> dict[str, Any]:
-    rows = _cash_rows_in_window(db, start, end)
+    """Operating cash flow, aggregated in SQL.
 
-    timeline: dict[date, dict[str, Decimal]] = {}
-    categories: dict[str, Decimal] = defaultdict(Decimal)
-    methods: dict[str, Decimal] = defaultdict(Decimal)
-    ledger_rows: list[tuple[date, Any, dict[str, Any]]] = []
+    Totals, categories, methods and voided figures are conditional SUMs
+    over one classified CASE whose precedence is the old Python loop's:
+    voided, salary-advance reversal, owner deposits/withdrawals, internal
+    transfers, then plain in/out. The timeline groups by salon day in SQL
+    on PostgreSQL; on SQLite (no tz database) it buckets light
+    (stamp, amount, kind) columns in Python — the same split
+    `financial_summary.daily_series` uses, landing on the same day rule.
+    Ledger rows, when the caller asks for them, come from the same SQL
+    page the ledger endpoint serves.
+    """
+    window = _cash_window_clause(start, end)
+    stamp = func.coalesce(CashTransaction.transaction_date, CashTransaction.created_at)
+    raw_type = func.trim(func.lower(func.coalesce(CashTransaction.type, "")))
+    is_in = func.lower(func.coalesce(CashTransaction.direction, "")) == "in"
+    kind = case(
+        (CashTransaction.is_voided.is_(True), "voided"),
+        (
+            raw_type == "salary_advance_reversal",
+            case((is_in, "reversal_in"), else_="reversal_out"),
+        ),
+        (raw_type == "manual_deposit", "owner_deposit"),
+        (raw_type == "manual_withdraw", "owner_withdraw"),
+        (
+            raw_type.in_(INTERNAL_TRANSFER_TYPES),
+            case((is_in, "internal_in"), else_="internal_out"),
+        ),
+        (is_in, "income"),
+        else_="expense",
+    )
+    amount = CashTransaction.amount
 
-    income = expenses = owner_deposits = owner_withdrawals = internal_net = Decimal("0")
-    voided_count = 0
-    voided_value = Decimal("0")
+    def sum_kind(*kinds: str):
+        return func.coalesce(func.sum(case((kind.in_(kinds), amount), else_=0)), 0)
 
-    def bucket(day: date) -> dict[str, Decimal]:
-        return timeline.setdefault(day, {"income": Decimal("0"), "expenses": Decimal("0")})
-
-    for tx in rows:
-        stamp = tx.transaction_date or tx.created_at
-        day = _salon_day(stamp)
-        if day is None or not (start <= day <= end):
-            continue
-        amount = _dec(tx.amount)
-        direction = "in" if str(tx.direction or "").lower() == "in" else "out"
-        raw_type = str(tx.type or "").strip().lower()
-        type_key = _type_key(raw_type)
-        method_key = _payment_key(tx.payment_method)
-        voided = bool(tx.is_voided)
-
-        ledger_rows.append(
-            (day, tx.created_at, _ledger_row(tx, day, direction, type_key, method_key, voided, amount))
+    (
+        income_v,
+        owner_deposits_v,
+        owner_withdrawals_v,
+        internal_net_v,
+        expenses_v,
+        voided_count_v,
+        voided_value_v,
+        total_rows_v,
+    ) = (
+        db.query(
+            sum_kind("income"),
+            sum_kind("owner_deposit"),
+            sum_kind("owner_withdraw"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (kind == "internal_in", amount),
+                        (kind == "internal_out", -amount),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (kind == "expense", amount),
+                        (kind == "reversal_in", -amount),
+                        (kind == "reversal_out", amount),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+            func.count(case((kind == "voided", CashTransaction.id))),
+            func.coalesce(func.sum(case((kind == "voided", amount), else_=0)), 0),
+            func.count(CashTransaction.id),
         )
+        .filter(window)
+        .one()
+    )
+    income = _dec(income_v)
+    expenses = _dec(expenses_v)
+    owner_deposits = _dec(owner_deposits_v)
+    owner_withdrawals = _dec(owner_withdrawals_v)
+    internal_net = _dec(internal_net_v)
+    voided_count = int(voided_count_v or 0)
+    voided_value = _dec(voided_value_v)
+    total_rows = int(total_rows_v or 0)
 
-        if voided:
-            voided_count += 1
-            voided_value += amount
-            continue
+    # Expense categories: plain outflows plus signed reversals, grouped by
+    # raw type in SQL and mapped to label keys here (several raw types can
+    # share one key).
+    categories: dict[str, Decimal] = defaultdict(Decimal)
+    for raw, amount_sum in (
+        db.query(
+            raw_type.label("t"),
+            func.coalesce(
+                func.sum(case((kind == "reversal_in", -amount), else_=amount)), 0
+            ),
+        )
+        .filter(window, kind.in_(("expense", "reversal_in", "reversal_out")))
+        .group_by(raw_type)
+        .all()
+    ):
+        categories[_type_key(raw)] += _dec(amount_sum)
 
-        if raw_type == "salary_advance_reversal":
-            signed = -amount if direction == "in" else amount
-            expenses += signed
-            bucket(day)["expenses"] += signed
-            categories[type_key] += signed
-            continue
-        if raw_type == "manual_deposit":
-            owner_deposits += amount
-            continue
-        if raw_type == "manual_withdraw":
-            owner_withdrawals += amount
-            continue
-        if raw_type in INTERNAL_TRANSFER_TYPES:
-            internal_net += amount if direction == "in" else -amount
-            continue
+    # Collection methods: income side only, grouped by raw method in SQL.
+    methods: dict[str, Decimal] = defaultdict(Decimal)
+    method_expr = func.trim(func.lower(func.coalesce(CashTransaction.payment_method, "")))
+    for raw, amount_sum in (
+        db.query(method_expr.label("m"), func.coalesce(func.sum(amount), 0))
+        .filter(window, kind == "income")
+        .group_by(method_expr)
+        .all()
+    ):
+        methods[_payment_key(raw)] += _dec(amount_sum)
 
-        day_bucket = bucket(day)
-        if direction == "in":
-            income += amount
-            day_bucket["income"] += amount
-            methods[method_key] += amount
+    # Timeline: income/expense buckets per salon day, zero-filled.
+    timeline: dict[date, dict[str, Decimal]] = {
+        day: {"income": Decimal("0"), "expenses": Decimal("0")} for day in day_span(start, end)
+    }
+
+    def add_to_timeline(day: date | None, k: str, signed: Decimal) -> None:
+        if day is None:
+            return
+        bucket = timeline.get(day)
+        if bucket is None:
+            return
+        if k == "income":
+            bucket["income"] += signed
         else:
-            expenses += amount
-            day_bucket["expenses"] += amount
-            categories[type_key] += amount
+            bucket["expenses"] += signed
+
+    timeline_kinds = ("income", "expense", "reversal_in", "reversal_out")
+    dialect = db.bind.dialect.name if db.bind is not None else ""
+    if dialect == "postgresql":
+        day_expr = _salon_day_expr(stamp)
+        for day, k, amount_sum in (
+            db.query(
+                day_expr.label("day"),
+                kind.label("k"),
+                func.coalesce(func.sum(amount), 0),
+            )
+            .filter(window, kind.in_(timeline_kinds))
+            .group_by(day_expr, kind)
+            .all()
+        ):
+            if day is None:
+                continue
+            salon_day = day.date() if isinstance(day, datetime) else day
+            signed = -_dec(amount_sum) if k == "reversal_in" else _dec(amount_sum)
+            add_to_timeline(salon_day, k, signed)
+    else:
+        for stamp_v, amount_v, k in (
+            db.query(stamp, amount, kind)
+            .filter(window, kind.in_(timeline_kinds))
+            .all()
+        ):
+            signed = -_dec(amount_v) if k == "reversal_in" else _dec(amount_v)
+            add_to_timeline(_salon_day(stamp_v), k, signed)
 
     series = []
     for day in day_span(start, end):
-        b = timeline.get(day, {"income": Decimal("0"), "expenses": Decimal("0")})
+        b = timeline[day]
         series.append(
             {
                 "date": day.isoformat(),
@@ -290,11 +430,15 @@ def _cash_section(db: Session, start: date, end: date, ledger_limit: int) -> dic
         )
 
     net = income - expenses
-    ledger_rows.sort(key=lambda item: (item[0].isoformat(), item[2]["_sort_stamp"]), reverse=True)
-    total_rows = len(ledger_rows)
-    capped = ledger_rows[:ledger_limit] if ledger_limit > 0 else []
-    for _, _, row in capped:
-        row.pop("_sort_stamp", None)
+
+    if ledger_limit > 0:
+        page = _ledger_page_from_sql(
+            db, start, end, page=1, page_size=ledger_limit, direction=None
+        )
+        capped = page["items"]
+        total_rows = int(page["total"])
+    else:
+        capped = []
 
     return {
         "income": _money(income),
@@ -315,7 +459,7 @@ def _cash_section(db: Session, start: date, end: date, ledger_limit: int) -> dic
             {"key": k, "label_key": k, "value": _money(v)}
             for k, v in sorted(methods.items(), key=lambda kv: kv[1], reverse=True)
         ],
-        "rows": [row for _, _, row in capped],
+        "rows": capped,
         "truncated": total_rows > len(capped),
         "fetched": len(capped),
         "total": total_rows,
@@ -352,15 +496,61 @@ def _allocate(lines_gross: list[Decimal], invoice_total: Decimal) -> list[Decima
 
 def _invoices_section(db: Session, start: date, end: date) -> dict[str, Any]:
     start_utc, end_utc = money_bounds(start, end)
-    invoices = (
-        db.query(Invoice)
-        .options(selectinload(Invoice.items), selectinload(Invoice.payments))
+    # Columnar reads: the report needs a fixed set of fields, so hydrating an
+    # ORM object (plus every line and payment through selectinload) for a
+    # whole year is pure overhead. The arithmetic below is unchanged.
+    invoice_rows = (
+        db.query(
+            Invoice.id,
+            Invoice.created_at,
+            Invoice.total_amount,
+            Invoice.discount_amount,
+            Invoice.tax_amount,
+            Invoice.customer_id,
+            Invoice.barber_id,
+            Invoice.payment_method,
+            Invoice.is_voided,
+        )
         .filter(
             Invoice.is_draft.is_(False),
             Invoice.created_at.between(start_utc, end_utc),
         )
         .all()
     )
+
+    items_by_invoice: dict[int, list] = defaultdict(list)
+    for item in (
+        db.query(
+            InvoiceItem.invoice_id,
+            InvoiceItem.service_id,
+            InvoiceItem.product_id,
+            InvoiceItem.service_name,
+            InvoiceItem.employee_id,
+            InvoiceItem.quantity,
+            InvoiceItem.unit_price,
+            InvoiceItem.total_price,
+            InvoiceItem.commission_amount,
+        )
+        .join(Invoice, Invoice.id == InvoiceItem.invoice_id)
+        .filter(Invoice.is_draft.is_(False), Invoice.created_at.between(start_utc, end_utc))
+        .order_by(InvoiceItem.id)
+        .all()
+    ):
+        items_by_invoice[item.invoice_id].append(item)
+
+    payments_by_invoice: dict[int, list] = defaultdict(list)
+    for payment in (
+        db.query(
+            InvoicePayment.invoice_id,
+            InvoicePayment.payment_method,
+            InvoicePayment.amount,
+        )
+        .join(Invoice, Invoice.id == InvoicePayment.invoice_id)
+        .filter(Invoice.is_draft.is_(False), Invoice.created_at.between(start_utc, end_utc))
+        .all()
+    ):
+        payments_by_invoice[payment.invoice_id].append(payment)
+
     employee_names = {
         e.id: (e.full_name or e.display_name or f"#{e.id}")
         for e in db.query(Employee.id, Employee.full_name, Employee.display_name).all()
@@ -390,7 +580,7 @@ def _invoices_section(db: Session, start: date, end: date) -> dict[str, Any]:
             }
         return staff_map[emp_id]
 
-    for invoice in invoices:
+    for invoice in invoice_rows:
         day = _salon_day(invoice.created_at)
         if day is None or not (start <= day <= end):
             continue
@@ -406,20 +596,30 @@ def _invoices_section(db: Session, start: date, end: date) -> dict[str, Any]:
         if invoice.customer_id is not None:
             customers.add(str(invoice.customer_id))
 
-        items = invoice.items or []
+        items = items_by_invoice.get(invoice.id, [])
         lines_gross = [max(Decimal("0"), _item_revenue(item)) for item in items]
         gross_total = sum(lines_gross, Decimal("0"))
         discount += _dec(invoice.discount_amount)
         tax += _dec(invoice.tax_amount)
         gross_revenue += gross_total if items else invoice_total
 
-        day_bucket = day_map.setdefault(day, {"revenue": Decimal("0"), "count": Decimal("0")})
+        day_bucket = day_map.setdefault(
+            day,
+            {
+                "revenue": Decimal("0"),
+                "count": Decimal("0"),
+                "discount": Decimal("0"),
+                "tax": Decimal("0"),
+            },
+        )
         day_bucket["revenue"] += invoice_total
         day_bucket["count"] += 1
+        day_bucket["discount"] += _dec(invoice.discount_amount)
+        day_bucket["tax"] += _dec(invoice.tax_amount)
 
         splits = [
             (p.payment_method, _dec(p.amount))
-            for p in (invoice.payments or [])
+            for p in payments_by_invoice.get(invoice.id, [])
             if _dec(p.amount) > 0
         ]
         if not splits:
@@ -487,6 +687,59 @@ def _invoices_section(db: Session, start: date, end: date) -> dict[str, Any]:
     staff_ranking.sort(key=lambda r: r["revenue"], reverse=True)
     staff_revenue = sum(Decimal(str(r["revenue"])) for r in staff_ranking)
 
+    # Closed days come from the daily rollup (computed once per salon day,
+    # backfilled on read); today is still trading, so it stays live. The
+    # rollup's per-day revenue/count and its discount/tax columns are
+    # definitionally identical to this loop's (pinned by
+    # tests/test_rollup_equivalence.py), so the timeline and the section
+    # totals follow the same source and can never disagree on screen.
+    # Anything the rollup cannot prove — a failure, a span over its cap —
+    # falls back to the live values computed above. Rankings, products,
+    # payment splits and the cash section always stay live: the rollup
+    # has no counterpart for them.
+    timeline_revenue: dict[date, Decimal] = {}
+    timeline_count: dict[date, int] = {}
+    rollup_discount = Decimal("0")
+    rollup_tax = Decimal("0")
+    use_rollup = False
+    try:
+        today = salon_now().date()
+        closed_end = min(end, today - timedelta(days=1))
+        if closed_end >= start and (closed_end - start).days + 1 <= MAX_ROLLUP_RANGE_DAYS:
+            rows = list_daily_rollups(db, start, closed_end)
+            if len(rows) == (closed_end - start).days + 1:
+                use_rollup = True
+                for row in rows:
+                    timeline_revenue[row.rollup_date] = _dec(row.total_sales)
+                    timeline_count[row.rollup_date] = int(row.invoice_count or 0)
+                    rollup_discount += _dec(row.discounts)
+                    rollup_tax += _dec(row.tax_total)
+    except Exception:
+        logger.exception(
+            "operational invoices: rollup timeline unavailable, live timeline kept"
+        )
+        use_rollup = False
+        timeline_revenue = {}
+        timeline_count = {}
+        rollup_discount = Decimal("0")
+        rollup_tax = Decimal("0")
+
+    for day in day_span(start, end):
+        if day in timeline_revenue:
+            continue
+        bucket = day_map.get(day)
+        timeline_revenue[day] = bucket["revenue"] if bucket else Decimal("0")
+        timeline_count[day] = int(bucket["count"]) if bucket else 0
+        if use_rollup and bucket:
+            rollup_discount += bucket["discount"]
+            rollup_tax += bucket["tax"]
+
+    if use_rollup:
+        revenue = sum(timeline_revenue.values(), Decimal("0"))
+        count = sum(timeline_count.values())
+        discount = rollup_discount
+        tax = rollup_tax
+
     return {
         "count": count,
         "revenue": _money(revenue),
@@ -506,8 +759,8 @@ def _invoices_section(db: Session, start: date, end: date) -> dict[str, Any]:
             {
                 "date": day.isoformat(),
                 "label": _day_label(day),
-                "revenue": _money(day_map.get(day, {}).get("revenue", Decimal("0"))),
-                "count": int(day_map.get(day, {}).get("count", 0)),
+                "revenue": _money(timeline_revenue.get(day, Decimal("0"))),
+                "count": timeline_count.get(day, 0),
             }
             for day in day_span(start, end)
         ],
@@ -521,8 +774,8 @@ def _invoices_section(db: Session, start: date, end: date) -> dict[str, Any]:
             for k, v in sorted(method_totals.items(), key=lambda kv: kv[1], reverse=True)
         ],
         "truncated": False,
-        "fetched": len(invoices),
-        "total": len(invoices),
+        "fetched": len(invoice_rows),
+        "total": len(invoice_rows),
     }
 
 
@@ -654,7 +907,10 @@ def build_operational_report(
         try:
             return fn()
         except Exception:
+            # The page degrades this section to "unavailable" on its own; the
+            # log is the only place an operator can find out *why* it failed.
             failures[key] = True
+            logger.exception("operational report section %s failed", key)
             return None
 
     cash = safe("cash", lambda: _cash_section(db, start, end, ledger_limit))
@@ -682,6 +938,89 @@ def build_operational_report(
     }
 
 
+def _ledger_filters(start: date, end: date, direction: str | None) -> list:
+    """SQL predicate shared by the fast ledger page path.
+
+    transaction_date is the business day and carries the index; created_at
+    only covers rows older than that column. Direction mirrors the row
+    mapping exactly: ``"in"`` is the literal value, everything else
+    (including NULL) is ``"out"``.
+    """
+    clauses = [_cash_window_clause(start, end)]
+    if direction == "in":
+        clauses.append(func.lower(CashTransaction.direction) == "in")
+    elif direction == "out":
+        clauses.append(
+            or_(
+                CashTransaction.direction.is_(None),
+                func.lower(CashTransaction.direction) != "in",
+            )
+        )
+    return clauses
+
+
+def _ledger_page_from_sql(
+    db: Session,
+    start: date,
+    end: date,
+    *,
+    page: int,
+    page_size: int,
+    direction: str | None,
+) -> dict[str, Any]:
+    """One page without free-text search: count, voided totals and page in SQL.
+
+    The previous version loaded every movement of the window into Python to
+    slice one page out of it. Ordering by the business stamp desc matches the
+    Python sort (salon day is monotonic in the stamp; created_at breaks ties).
+    """
+    clauses = _ledger_filters(start, end, direction)
+    total = db.query(func.count(CashTransaction.id)).filter(*clauses).scalar() or 0
+    voided_count, voided_value = (
+        db.query(
+            func.count(CashTransaction.id),
+            func.coalesce(func.sum(CashTransaction.amount), 0),
+        )
+        .filter(*clauses, CashTransaction.is_voided.is_(True))
+        .one()
+    )
+    stamp = func.coalesce(CashTransaction.transaction_date, CashTransaction.created_at)
+    rows = (
+        db.query(CashTransaction)
+        .filter(*clauses)
+        .order_by(stamp.desc(), CashTransaction.created_at.desc(), CashTransaction.id.desc())
+        .offset(max(0, (page - 1) * page_size))
+        .limit(page_size)
+        .all()
+    )
+
+    items = []
+    for tx in rows:
+        day = _salon_day(tx.transaction_date or tx.created_at)
+        if day is None:
+            continue
+        row = _ledger_row(
+            tx,
+            day,
+            "in" if str(tx.direction or "").lower() == "in" else "out",
+            _type_key(tx.type),
+            _payment_key(tx.payment_method),
+            bool(tx.is_voided),
+            _dec(tx.amount),
+        )
+        row.pop("_sort_stamp", None)
+        items.append(row)
+
+    return {
+        "items": items,
+        "total": int(total),
+        "page": page,
+        "page_size": page_size,
+        "voided_count": int(voided_count or 0),
+        "voided_value": _money(_dec(voided_value)),
+    }
+
+
 def build_operational_ledger(
     db: Session,
     from_day: date | None,
@@ -702,6 +1041,13 @@ def build_operational_ledger(
     if (end - start).days + 1 > MAX_RANGE_DAYS:
         raise OperationalRangeTooLarge(
             f"Range exceeds {MAX_RANGE_DAYS} days; request a shorter window."
+        )
+
+    if not (q or "").strip():
+        # No free-text search: everything (direction, totals, ordering,
+        # paging) is expressible in SQL, so the window never enters Python.
+        return _ledger_page_from_sql(
+            db, start, end, page=page, page_size=page_size, direction=direction
         )
 
     entries: list[tuple[date, Any, dict[str, Any]]] = []
@@ -749,7 +1095,6 @@ def build_operational_ledger(
             return needle in haystack
 
         entries = [entry for entry in entries if _matches(entry[2])]
-
     entries.sort(key=lambda item: (item[0].isoformat(), item[2]["_sort_stamp"]), reverse=True)
     total = len(entries)
     voided_rows = [row for _, _, row in entries if row["voided"]]

@@ -60,7 +60,7 @@ export function OpPanel({
         <div className="flex flex-col items-center gap-2.5 px-5 py-12 text-center">
           <AlertTriangle size={26} className="text-warning" aria-hidden="true" />
           <p className="text-[13px] font-black text-content">{t("opRep.panel.unavailable")}</p>
-          <p className="max-w-sm text-[10px] font-bold leading-relaxed text-content-secondary">{t("opRep.panel.unavailableHint")}</p>
+          <p className="max-w-sm text-[11px] font-bold leading-relaxed text-content-secondary">{t("opRep.panel.unavailableHint")}</p>
         </div>
       ) : (
         <div className={cn("space-y-3 p-5", bodyClassName)}>{children}</div>
@@ -129,7 +129,7 @@ export function OpKpiCell({
     <span
       dir="ltr"
       className={cn(
-        "shrink-0 text-[10px] font-black tabular-nums",
+        "shrink-0 text-[11px] font-black tabular-nums",
         positive ? "text-success" : "text-danger",
       )}
       aria-label={t("opRep.definitions.delta", { value: `${delta?.toFixed(1)}%` })}
@@ -151,7 +151,7 @@ export function OpKpiCell({
       sparkline={series}
       footer={
         definition ? (
-          <details className="mt-1 text-[10px] font-bold text-content-secondary">
+          <details className="mt-1 text-[11px] font-bold text-content-secondary">
             <summary className="w-fit cursor-pointer list-none underline-offset-2 hover:text-content hover:underline">
               {t("opRep.definitions.open")}
             </summary>
@@ -202,7 +202,7 @@ export function OpEmpty({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
       <p className="text-[12px] font-black text-content">{title}</p>
-      {hint && <p className="max-w-sm text-[10px] font-bold text-content-secondary">{hint}</p>}
+      {hint && <p className="max-w-sm text-[11px] font-bold text-content-secondary">{hint}</p>}
     </div>
   );
 }
@@ -217,7 +217,7 @@ export function OpTruncationNotice({ rows, total }: { rows: number; total: numbe
   const { t } = useTranslation("owner");
   if (!total || rows >= total) return null;
   return (
-    <p className="mt-2 flex items-start gap-1.5 text-[10px] font-bold text-warning">
+    <p className="mt-2 flex items-start gap-1.5 text-[11px] font-bold text-warning">
       <AlertTriangle size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
       {t("opRep.truncated", { rows, total })}
     </p>
@@ -304,7 +304,7 @@ export function RevenueBridge({
         <h4 className="text-[11px] font-black text-content">{t("opRep.bridge.title")}</h4>
         <span
           className={cn(
-            "rounded-full px-3 py-1 text-[10px] font-black",
+            "rounded-full px-3 py-1 text-[11px] font-black",
             reconciled ? "bg-success-bg text-success-content" : "bg-warning-bg text-warning-content",
           )}
         >
@@ -314,12 +314,12 @@ export function RevenueBridge({
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {cells.map((cell) => (
           <div key={cell.label} className="rounded-lg border border-line bg-raised px-3 py-2">
-            <dt className="truncate text-[10px] font-bold text-content-secondary">{cell.label}</dt>
+            <dt className="truncate text-[11px] font-bold text-content-secondary">{cell.label}</dt>
             <dd className="mt-0.5 text-xs font-black tabular-nums text-content">{formatCurrency(cell.value)}</dd>
           </div>
         ))}
       </dl>
-      <p className="text-[10px] font-bold leading-relaxed text-content-secondary">
+      <p className="text-[11px] font-bold leading-relaxed text-content-secondary">
         {t("opRep.bridge.note", { staff: formatCurrency(staff), net: formatCurrency(net) })}
       </p>
     </div>

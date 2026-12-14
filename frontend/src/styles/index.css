@@ -54,6 +54,7 @@
   --color-accent-800: var(--accent-800);
   --color-accent-900: var(--accent-900);
   --color-accent-950: var(--accent-950);
+  --color-accent-soft: var(--accent-soft);
 
   /* ---- Neutral ramp ---- */
   --color-zinc-50: var(--zinc-50);
@@ -92,18 +93,23 @@
   /* ---- Status ---- */
   --color-success: var(--status-success);
   --color-success-bg: var(--status-success-bg);
+  --color-success-soft: var(--status-success-bg);
   --color-success-content: var(--status-success-content);
   --color-warning: var(--status-warning);
   --color-warning-bg: var(--status-warning-bg);
+  --color-warning-soft: var(--status-warning-bg);
   --color-warning-content: var(--status-warning-content);
   --color-danger: var(--status-danger);
   --color-danger-bg: var(--status-danger-bg);
+  --color-danger-soft: var(--status-danger-bg);
   --color-danger-content: var(--status-danger-content);
   --color-info: var(--status-info);
   --color-info-bg: var(--status-info-bg);
+  --color-info-soft: var(--status-info-bg);
   --color-info-content: var(--status-info-content);
   --color-neutral: var(--status-neutral);
   --color-neutral-bg: var(--status-neutral-bg);
+  --color-neutral-soft: var(--status-neutral-bg);
   --color-neutral-content: var(--status-neutral-content);
 
   /* ---- Chart series ---- */

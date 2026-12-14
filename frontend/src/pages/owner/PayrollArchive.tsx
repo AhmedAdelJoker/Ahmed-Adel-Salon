@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import payrollService from "@/services/payrollService";
 import { adaptApiResponse } from "@/services/apiAdapter";
@@ -23,11 +24,13 @@ import {
   Trash2,
   RotateCcw,
   BadgeCheck,
+  CheckSquare,
   FileText,
+  Lock,
+  Square,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
-import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -41,39 +44,69 @@ import { getToday } from "@/lib/format/date";
 import { useTranslation } from "react-i18next";
 import { getIntlLocale } from "@/lib/format/locale";
 import { cn } from "@/lib/core/utils";
-
-const MONTH_VALUES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
-const LIMITS = [10, 20, 25, 30];
-const STATUSES = ["all", "paid", "calculated", "audited", "cancelled"] as const;
+import {
+  ARCHIVE_LIMITS,
+  ARCHIVE_MONTHS,
+  ARCHIVE_STATUSES,
+  PayrollDensityControl,
+  PayrollExportBuilder,
+  PayrollStatusBadge,
+  usePayrollArchiveFilters,
+  type ArchiveFilters,
+} from "@/features/payroll";
+import { statusIcon } from "@/features/payroll/payrollStatus";
+import "@/features/payroll/styles/payroll.css";
 
 type SortKey = "period" | "net" | "name" | "status";
 type SortDir = "asc" | "desc";
 
-type ArchiveFilters = {
-  start_year: number | string;
-  end_year: number | string;
-  period_month: number | string;
-  status: string;
-  q: string;
-  page: number;
-  limit: number;
-};
-
 type ArchiveRow = Record<string, unknown>;
 
-function buildCleanParams(filters: ArchiveFilters) {
-  const skip = (Math.max(1, filters.page) - 1) * filters.limit;
+interface ArchiveSummary {
+  netTotal: number;
+  paidTotal: number;
+  paidCount: number;
+  activeCount: number;
+  averageNet: number;
+}
+
+interface ArchiveBundle {
+  items: ArchiveRow[];
+  total: number;
+  filteredSummary: ArchiveSummary;
+  /** Opaque keyset cursor for the next window (null when exhausted). */
+  nextCursor: string | null;
+}
+
+const EMPTY_ARCHIVE_SUMMARY: ArchiveSummary = {
+  netTotal: 0,
+  paidTotal: 0,
+  paidCount: 0,
+  activeCount: 0,
+  averageNet: 0,
+};
+
+const SORT_FIELD_BY_KEY: Record<SortKey, string> = {
+  period: "period",
+  net: "net_salary",
+  name: "employee_name_snapshot",
+  status: "status",
+};
+
+function buildCleanParams(filters: ArchiveFilters, cursor?: string | null, sort?: string) {
   const out: Record<string, unknown> = {
-    skip,
     limit: filters.limit,
   };
-  if (filters.start_year !== "all" && filters.start_year !== "" && filters.start_year !== null) {
+  // Keyset paging: the cursor replaces the old skip/offset arithmetic.
+  if (cursor) out.cursor = cursor;
+  if (sort) out.sort = sort;
+  if (filters.start_year !== "all") {
     out.start_year = Number(filters.start_year);
   }
-  if (filters.end_year !== "all" && filters.end_year !== "" && filters.end_year !== null) {
+  if (filters.end_year !== "all") {
     out.end_year = Number(filters.end_year);
   }
-  if (filters.period_month !== "all" && filters.period_month !== "" && filters.period_month !== null) {
+  if (filters.period_month !== "all") {
     // Single-month dimension across the selected year range.
     out.month = Number(filters.period_month);
   }
@@ -90,42 +123,22 @@ const toNum = (v: unknown) => {
 const PayrollArchive = () => {
   const { t, i18n } = useTranslation("owner");
   const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
-  const lang: "ar" | "en" = (i18n.resolvedLanguage || i18n.language || "ar").startsWith("en") ? "en" : "ar";
   const { user } = useAuth();
   const isOwner = useMemo(
     () => ["OWNER", "ADMIN"].includes(String(user?.role || "").toUpperCase()),
     [user?.role],
   );
 
-  const [items, setItems] = useState<ArchiveRow[]>([]);
-  const [total, setTotal] = useState(0);
-  // Whole-filter aggregates from the server (the KPI strip must never again
-  // present the current page's subtotal as the archive total).
-  const [filteredSummary, setFilteredSummary] = useState({
-    netTotal: 0,
-    paidTotal: 0,
-    paidCount: 0,
-    activeCount: 0,
-    averageNet: 0,
-  });
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailItem, setDetailItem] = useState<ArchiveRow | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("period");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
 
-  const [filters, setFilters] = useState<ArchiveFilters>({
-    start_year: Number(getToday().slice(0, 4)),
-    end_year: "all",
-    period_month: "all",
-    status: "all",
-    q: "",
-    page: 1,
-    limit: 20,
-  });
-  const [qDraft, setQDraft] = useState("");
+  // Filters live in the URL (initialised from it, written back on change) —
+  // a shared archive link now lands on the same filtered view.
+  const { filters, setFilters, qDraft, setQDraft, hasActiveFilters } = usePayrollArchiveFilters();
 
   const monthLabel = (v: unknown): string => {
     const n = Number(v);
@@ -149,53 +162,63 @@ const PayrollArchive = () => {
     return s ? s : t("payrollArch.statusDraft");
   };
 
-  // debounce search draft -> filters.q
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setFilters((prev) => (prev.q === qDraft.trim() ? prev : { ...prev, q: qDraft.trim(), page: 1 }));
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [qDraft]);
+  // Server-side sort: the API owns ordering (and the cursor minted for it),
+  // so accumulated windows stay globally sorted instead of page-local.
+  const archiveSort = `${sortDir === "desc" ? "-" : ""}${SORT_FIELD_BY_KEY[sortKey]}`;
 
-  const fetchArchive = useCallback(
-    async (activeFilters: ArchiveFilters) => {
-      try {
-        setLoading(true);
-        const res = await payrollService.archive(buildCleanParams(activeFilters));
-        const adapted = adaptApiResponse(res as unknown as Record<string, unknown>);
-        setItems((adapted.items as ArchiveRow[]) || []);
-        setTotal(
-          Number((adapted as unknown as { total?: number }).total ?? (adapted.items as ArchiveRow[])?.length ?? 0),
-        );
-        const agg = adapted as unknown as Record<string, unknown>;
-        const aggNum = (...keys: string[]) => {
-          for (const key of keys) {
-            const v = Number(agg[key]);
-            if (Number.isFinite(v)) return v;
-          }
-          return 0;
-        };
-        setFilteredSummary({
+  // Server data on React Query (same migration the payroll screen already
+  // made): the query key owns staleness, placeholder data keeps the previous
+  // page on screen while filters change, and the delete mutation invalidates
+  // instead of hand-refetching. `i18n.language` belongs to the key because
+  // the payload adaptation is language-aware.
+  const archiveQuery = useInfiniteQuery({
+    queryKey: ["payroll-archive", filters, archiveSort, i18n.language],
+    placeholderData: keepPreviousData,
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }): Promise<ArchiveBundle> => {
+      const res = await payrollService.archive(buildCleanParams(filters, pageParam, archiveSort));
+      const adapted = adaptApiResponse(res as unknown as Record<string, unknown>);
+      const items = (adapted.items as ArchiveRow[]) || [];
+      const agg = adapted as unknown as Record<string, unknown>;
+      const aggNum = (...keys: string[]) => {
+        for (const key of keys) {
+          const v = Number(agg[key]);
+          if (Number.isFinite(v)) return v;
+        }
+        return 0;
+      };
+      return {
+        items,
+        total: Number((adapted as unknown as { total?: number }).total ?? items.length ?? 0),
+        // Whole-filter aggregates from the server (the KPI strip must never
+        // again present the current page's subtotal as the archive total).
+        filteredSummary: {
           netTotal: aggNum("filtered_net_total", "filteredNetTotal"),
           paidTotal: aggNum("filtered_paid_total", "filteredPaidTotal"),
           paidCount: aggNum("filtered_paid_count", "filteredPaidCount"),
           activeCount: aggNum("filtered_active_count", "filteredActiveCount"),
           averageNet: aggNum("filtered_average_net", "filteredAverageNet"),
-        });
-      } catch {
-        toast.error(t("payrollArch.loadFailed"));
-      } finally {
-        setLoading(false);
-      }
+        },
+        nextCursor: (agg.next_cursor as string | null | undefined) ?? (agg.nextCursor as string | null | undefined) ?? null,
+      };
     },
-    [t],
-  );
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+  });
 
+  const { errorUpdatedAt } = archiveQuery;
   useEffect(() => {
-    void fetchArchive(filters);
-  }, [fetchArchive, filters]);
+    if (errorUpdatedAt > 0 && archiveQuery.error) {
+      toast.error(t("payrollArch.loadFailed"));
+    }
+  }, [errorUpdatedAt]);
 
-  const totalPages = useMemo(() => Math.max(1, Math.ceil(total / filters.limit)), [total, filters.limit]);
+  // Loaded windows accumulate; the first page carries the whole-filter
+  // total/aggregates every later window repeats.
+  const archivePages = archiveQuery.data?.pages ?? [];
+  const items = useMemo(() => archivePages.flatMap((page) => page.items), [archivePages]);
+  const total = archivePages[0]?.total ?? 0;
+  const filteredSummary = archivePages[0]?.filteredSummary ?? EMPTY_ARCHIVE_SUMMARY;
+  const loading = archiveQuery.isLoading;
 
   // The year options come from the records on screen plus the salon's current
   // year. A hardcoded list offered 2027 before 2027 existed and hid every year
@@ -208,16 +231,6 @@ const PayrollArchive = () => {
     });
     return [...years].sort((a, b) => b - a);
   }, [items]);
-
-  const hasActiveFilters = useMemo(
-    () =>
-      filters.start_year !== "all" ||
-      filters.end_year !== "all" ||
-      filters.period_month !== "all" ||
-      filters.status !== "all" ||
-      Boolean(filters.q),
-    [filters],
-  );
 
   const kpis = useMemo(() => {
     // Server aggregates over the whole filtered set; the page-local fallbacks
@@ -251,25 +264,8 @@ const PayrollArchive = () => {
     return counts;
   }, [items]);
 
-  const sortedItems = useMemo(() => {
-    const copy = [...items];
-    const dir = sortDir === "asc" ? 1 : -1;
-    copy.sort((a, b) => {
-      if (sortKey === "net") return (toNum(a.net_salary) - toNum(b.net_salary)) * dir;
-      if (sortKey === "name") {
-        return String(a.employee_name_snapshot || "").localeCompare(String(b.employee_name_snapshot || "")) * dir;
-      }
-      if (sortKey === "status") {
-        return String(a.status || "").localeCompare(String(b.status || "")) * dir;
-      }
-      // period
-      const ay = toNum(a.period_year);
-      const by = toNum(b.period_year);
-      if (ay !== by) return (ay - by) * dir;
-      return (toNum(a.period_month) - toNum(b.period_month)) * dir;
-    });
-    return copy;
-  }, [items, sortKey, sortDir]);
+  // Server-sorted: accumulated windows arrive in the requested order.
+  const sortedItems = items;
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -287,7 +283,6 @@ const PayrollArchive = () => {
       period_month: "all",
       status: "all",
       q: "",
-      page: 1,
       limit: 20,
     });
   };
@@ -295,43 +290,95 @@ const PayrollArchive = () => {
   const applyQuickYear = (mode: "current" | "all") => {
     const current = Number(getToday().slice(0, 4));
     if (mode === "current") {
-      setFilters((p) => ({ ...p, start_year: current, end_year: current, page: 1 }));
+      setFilters((p) => ({ ...p, start_year: current, end_year: current }));
     } else {
-      setFilters((p) => ({ ...p, start_year: "all", end_year: "all", page: 1 }));
+      setFilters((p) => ({ ...p, start_year: "all", end_year: "all" }));
     }
   };
 
   const handlePrint = () => window.print();
 
-  const handleDelete = async () => {
-    if (!deleteId) return;
-    try {
-      setDeleting(true);
-      await payrollService.remove(deleteId);
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => payrollService.remove(id),
+    onSuccess: () => {
       toast.success(t("payrollArch.deleteSuccess"));
       setDeleteId(null);
-      void fetchArchive(filters);
-    } catch (err: unknown) {
+      void queryClient.invalidateQueries({ queryKey: ["payroll-archive"] });
+    },
+    onError: (err: unknown) => {
       const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      if (msg && String(msg).includes("Cannot delete paid")) toast.error(t("payrollArch.cannotDeletePaid"));
+      // The API rejects paid records in Arabic ("لا يمكن رفض راتب مدفوع");
+      // the old check looked for an English phrase that never arrives.
+      if (msg && (String(msg).includes("مدفوع") || String(msg).includes("Cannot delete paid")))
+        toast.error(t("payrollArch.cannotDeletePaid"));
       else toast.error(t("payrollArch.deleteFailed"));
-    } finally {
-      setDeleting(false);
-    }
+    },
+  });
+  const deleting = deleteMutation.isPending;
+  const handleDelete = () => {
+    if (deleteId) deleteMutation.mutate(deleteId);
   };
+
+  // Compliance locks for the visible periods (badges + delete gating).
+  const locksQuery = useQuery({
+    queryKey: ["payroll-period-locks"],
+    queryFn: () => payrollService.periodLocks(),
+  });
+  const lockedPeriods = useMemo(() => {
+    const locks = (locksQuery.data as { locks?: Array<Record<string, unknown>> } | undefined)?.locks ?? [];
+    return new Set(locks.map((lock) => `${Number(lock.period_year)}-${Number(lock.period_month)}`));
+  }, [locksQuery.data]);
+  const isRowLocked = (row: ArchiveRow) =>
+    lockedPeriods.has(`${Number(row.period_year)}-${Number(row.period_month)}`);
+
+  // Row selection for bulk actions; a filter/sort change starts fresh.
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [exportBuilderOpen, setExportBuilderOpen] = useState(false);
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [filters, sortKey, sortDir]);
+
+  const toggleSelect = (id: string | number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      const key = String(id);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+  const allLoadedSelected = items.length > 0 && items.every((row) => selectedIds.has(String(row.id)));
+  const toggleSelectAllLoaded = () => {
+    setSelectedIds(allLoadedSelected ? new Set() : new Set(items.map((row) => String(row.id))));
+  };
+  const selectedPaidCount = useMemo(
+    () => items.filter((row) => selectedIds.has(String(row.id)) && String(row.status) === "paid").length,
+    [items, selectedIds],
+  );
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: (ids: string[]) => payrollService.bulkDeleteArchive(ids),
+    onSuccess: () => {
+      toast.success(t("payrollArch.bulkDeleteSuccess"));
+      setBulkDeleteOpen(false);
+      setSelectedIds(new Set());
+      void queryClient.invalidateQueries({ queryKey: ["payroll-archive"] });
+    },
+    onError: () => toast.error(t("payrollArch.bulkDeleteFailed")),
+  });
 
   // Exports carry the filters only — never the pagination window: an export
   // that silently contained just the visible page would be a wrong payroll file.
-  const exportParams = buildCleanParams(filters) as Record<string, unknown>;
-  delete exportParams.skip;
+  const exportParams = buildCleanParams(filters, null, archiveSort) as Record<string, unknown>;
   delete exportParams.limit;
-  const paginator = createPaginationState({ page: filters.page, size: filters.limit, total });
 
   return (
     <ReportShell
       title={t("payrollArch.title")}
       subtitle={t("payrollArch.subtitle")}
       icon={Archive}
+      className="payroll-shell"
       printHideHeader
       badge={
         <span className="inline-flex items-center gap-1.5 rounded-full border border-line-accent bg-accent-soft px-2.5 py-1 text-[11px] font-bold tabular-nums text-content-accent">
@@ -343,13 +390,11 @@ const PayrollArchive = () => {
           <Button
             variant="outline"
             size="sm"
-            onClick={() =>
-              exportService.downloadExcel("/exports/payroll/archive/excel", "payroll_archive", exportParams)
-            }
+            onClick={() => setExportBuilderOpen(true)}
             className="h-9 rounded-xl px-3 text-[11px] font-bold"
           >
             <FileSpreadsheet size={14} className="me-1.5 text-success" aria-hidden />
-            Excel
+            {t("payrollArch.exportBuilder")}
           </Button>
           <Button variant="outline" size="sm" onClick={handlePrint} className="h-9 rounded-xl px-3 text-[11px] font-bold">
             <Printer size={14} className="me-1.5" aria-hidden />
@@ -373,8 +418,26 @@ const PayrollArchive = () => {
         loading={deleting}
       />
 
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        onOpenChange={(o) => !o && setBulkDeleteOpen(false)}
+        title={t("payrollArch.bulkDeleteTitle")}
+        description={t("payrollArch.bulkDeleteDesc", { count: selectedIds.size })}
+        onConfirm={() => bulkDeleteMutation.mutate([...selectedIds])}
+        confirmText={t("payrollArch.bulkDeleteSelected")}
+        cancelText={t("payrollArch.close")}
+        loading={bulkDeleteMutation.isPending}
+      />
+
+      <PayrollExportBuilder
+        open={exportBuilderOpen}
+        onOpenChange={setExportBuilderOpen}
+        baseParams={exportParams}
+        selectedIds={[...selectedIds]}
+      />
+
       {/* KPI strip */}
-      <section aria-label={t("payrollArch.filterTitle")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           icon={Wallet}
           label={t("payrollArch.statTotal")}
@@ -417,23 +480,27 @@ const PayrollArchive = () => {
           </span>
           {Object.entries(statusBreakdown)
             .sort((a, b) => b[1] - a[1])
-            .map(([s, count]) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setFilters((p) => ({ ...p, status: s, page: 1 }))}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60",
-                  filters.status === s
-                    ? "border-line-accent bg-accent-soft text-content-accent"
-                    : "border-line bg-raised text-content-secondary hover:border-line-strong hover:text-content",
-                )}
-              >
-                <StatusDot status={s} />
-                <span>{statusLabel(s)}</span>
-                <span className="tabular-nums text-content-tertiary">{count}</span>
-              </button>
-            ))}
+            .map(([s, count]) => {
+              const ChipIcon = statusIcon(s);
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={filters.status === s}
+                  onClick={() => setFilters((p) => ({ ...p, status: s }))}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60",
+                    filters.status === s
+                      ? "border-line-accent bg-accent-soft text-content-accent"
+                      : "border-line bg-raised text-content-secondary hover:border-line-strong hover:text-content",
+                  )}
+                >
+                  {ChipIcon ? <ChipIcon size={11} aria-hidden /> : null}
+                  <span>{statusLabel(s)}</span>
+                  <span className="tabular-nums text-content-tertiary">{count}</span>
+                </button>
+              );
+            })}
         </div>
       ) : null}
 
@@ -451,9 +518,11 @@ const PayrollArchive = () => {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <PayrollDensityControl />
               <div className="inline-flex rounded-xl border border-line bg-sunken p-1">
                 <button
                   type="button"
+                  aria-pressed={String(filters.start_year) === getToday().slice(0, 4) && String(filters.end_year) === getToday().slice(0, 4)}
                   onClick={() => applyQuickYear("current")}
                   className={cn(
                     "h-7 rounded-lg px-2.5 text-[11px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60",
@@ -466,6 +535,7 @@ const PayrollArchive = () => {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={filters.start_year === "all" && filters.end_year === "all"}
                   onClick={() => applyQuickYear("all")}
                   className={cn(
                     "h-7 rounded-lg px-2.5 text-[11px] font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60",
@@ -496,10 +566,10 @@ const PayrollArchive = () => {
               <Select
                 value={String(filters.start_year)}
                 onValueChange={(v) =>
-                  setFilters((p) => ({ ...p, start_year: v === "all" ? "all" : Number(v), page: 1 }))
+                  setFilters((p) => ({ ...p, start_year: v === "all" ? "all" : Number(v) }))
                 }
               >
-                <SelectTrigger className="h-10 rounded-xl border-line bg-sunken font-black">
+                <SelectTrigger aria-label={t("payrollArch.fromYear")} className="h-10 rounded-xl border-line bg-sunken font-black">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -516,10 +586,10 @@ const PayrollArchive = () => {
               <Select
                 value={String(filters.end_year)}
                 onValueChange={(v) =>
-                  setFilters((p) => ({ ...p, end_year: v === "all" ? "all" : Number(v), page: 1 }))
+                  setFilters((p) => ({ ...p, end_year: v === "all" ? "all" : Number(v) }))
                 }
               >
-                <SelectTrigger className="h-10 rounded-xl border-line bg-sunken font-black">
+                <SelectTrigger aria-label={t("payrollArch.toYear")} className="h-10 rounded-xl border-line bg-sunken font-black">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -536,15 +606,15 @@ const PayrollArchive = () => {
               <Select
                 value={String(filters.period_month)}
                 onValueChange={(v) =>
-                  setFilters((p) => ({ ...p, period_month: v === "all" ? "all" : Number(v), page: 1 }))
+                  setFilters((p) => ({ ...p, period_month: v === "all" ? "all" : Number(v) }))
                 }
               >
-                <SelectTrigger className="h-10 rounded-xl border-line bg-sunken font-black">
+                <SelectTrigger aria-label={t("payrollArch.month")} className="h-10 rounded-xl border-line bg-sunken font-black">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t("payrollArch.allMonths")}</SelectItem>
-                  {MONTH_VALUES.map((n) => (
+                  {ARCHIVE_MONTHS.map((n) => (
                     <SelectItem key={String(n)} value={String(n)}>
                       {monthLabel(n)}
                     </SelectItem>
@@ -553,12 +623,12 @@ const PayrollArchive = () => {
               </Select>
             </Field>
             <Field label={t("payrollArch.status")}>
-              <Select value={filters.status} onValueChange={(v) => setFilters((p) => ({ ...p, status: v, page: 1 }))}>
-                <SelectTrigger className="h-10 rounded-xl border-line bg-sunken font-black">
+              <Select value={filters.status} onValueChange={(v) => setFilters((p) => ({ ...p, status: v }))}>
+                <SelectTrigger aria-label={t("payrollArch.status")} className="h-10 rounded-xl border-line bg-sunken font-black">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {STATUSES.map((s) => (
+                  {ARCHIVE_STATUSES.map((s) => (
                     <SelectItem key={s} value={s}>
                       {s === "all" ? t("payrollArch.all") : statusLabel(s)}
                     </SelectItem>
@@ -569,13 +639,13 @@ const PayrollArchive = () => {
             <Field label={t("payrollArch.fieldLimit")}>
               <Select
                 value={String(filters.limit)}
-                onValueChange={(v) => setFilters((p) => ({ ...p, limit: Number(v), page: 1 }))}
+                onValueChange={(v) => setFilters((p) => ({ ...p, limit: Number(v) }))}
               >
-                <SelectTrigger className="h-10 rounded-xl border-line bg-sunken font-black">
+                <SelectTrigger aria-label={t("payrollArch.fieldLimit")} className="h-10 rounded-xl border-line bg-sunken font-black">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {LIMITS.map((n) => (
+                  {ARCHIVE_LIMITS.map((n) => (
                     <SelectItem key={n} value={String(n)}>
                       {t("payrollArch.perPage", { n })}
                     </SelectItem>
@@ -595,6 +665,7 @@ const PayrollArchive = () => {
               <Input
                 value={qDraft}
                 onChange={(e) => setQDraft(e.target.value)}
+                aria-label={t("payrollArch.searchField")}
                 placeholder={t("payrollArch.searchPlaceholder")}
                 className="h-10 rounded-xl border-line bg-sunken pe-9 ps-9 font-bold"
               />
@@ -613,10 +684,57 @@ const PayrollArchive = () => {
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-content-tertiary">
             <span>{t("payrollArch.autoUpdate")}</span>
-            <span className="tabular-nums">{t("payrollArch.pageOf", { total, page: filters.page, totalPages })}</span>
+            <span className="tabular-nums">{t("payrollArch.loadedCount", { loaded: items.length, total })}</span>
           </div>
         </div>
       </PremiumCard>
+
+      {/* Bulk actions bar (visible once rows are selected) */}
+      {selectedIds.size > 0 ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warning-line bg-warning-bg px-3 py-2 print:hidden"
+          role="region"
+          aria-label={t("payrollArch.bulkActions")}
+        >
+          <span className="text-sm font-black tabular-nums text-warning-content">
+            {t("payrollArch.bulkSelectedCount", { count: selectedIds.size })}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setExportBuilderOpen(true)}
+              className="h-9 rounded-xl bg-raised px-3 text-[11px] font-black"
+            >
+              <FileSpreadsheet size={13} className="me-1.5 text-success" aria-hidden />
+              {t("payrollArch.exportSelected")}
+            </Button>
+            {isOwner ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setBulkDeleteOpen(true)}
+                disabled={selectedPaidCount > 0}
+                title={selectedPaidCount > 0 ? t("payrollArch.cannotDeletePaid") : undefined}
+                className="h-9 rounded-xl bg-danger px-3 text-[11px] font-black text-white hover:bg-danger/85 disabled:opacity-50 dark:text-zinc-950"
+              >
+                <Trash2 size={13} className="me-1.5" aria-hidden />
+                {t("payrollArch.bulkDeleteSelected")}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setSelectedIds(new Set())}
+              className="h-9 rounded-xl text-[11px] font-black text-warning-content hover:text-warning-content"
+            >
+              {t("payrollArch.clearSelection")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       {/* Table / Cards */}
       <TableCard
@@ -624,7 +742,8 @@ const PayrollArchive = () => {
         count={total}
       >
         {loading ? (
-          <div className="space-y-3 p-4 sm:p-6" role="status" aria-busy="true">
+          <div className="space-y-3 p-4 sm:p-6" role="status" aria-busy="true" aria-live="polite">
+            <span className="sr-only">{t("payrollArch.loading")}</span>
             <SkeletonCard variant="stats" />
             <SkeletonCard variant="stats" />
             <SkeletonCard variant="stats" />
@@ -636,6 +755,18 @@ const PayrollArchive = () => {
               <table className="w-full min-w-[980px] text-start">
                 <thead className="sticky top-0 z-10">
                   <tr className="border-b border-line bg-sunken/80 backdrop-blur-sm">
+                    <th scope="col" className="payroll-cell-tight text-center print:hidden">
+                      <button
+                        type="button"
+                        onClick={toggleSelectAllLoaded}
+                        disabled={items.length === 0}
+                        aria-pressed={allLoadedSelected}
+                        aria-label={t("payrollArch.selectAllLoaded")}
+                        className="mx-auto flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-raised transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60 disabled:opacity-40"
+                      >
+                        {allLoadedSelected ? <CheckSquare size={14} aria-hidden /> : <Square size={14} aria-hidden />}
+                      </button>
+                    </th>
                     <SortableTh
                       label={t("payrollArch.thEmployee")}
                       active={sortKey === "name"}
@@ -655,10 +786,10 @@ const PayrollArchive = () => {
                       onClick={() => toggleSort("net")}
                       align="end"
                     />
-                    <th scope="col" className="px-5 py-3.5 text-start text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+                    <th scope="col" className="payroll-cell-wide text-start text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">
                       {t("payrollArch.thMethod")}
                     </th>
-                    <th scope="col" className="px-5 py-3.5 text-start text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">
+                    <th scope="col" className="payroll-cell-wide text-start text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary">
                       {t("payrollArch.thPaidDate")}
                     </th>
                     <SortableTh
@@ -668,7 +799,7 @@ const PayrollArchive = () => {
                       onClick={() => toggleSort("status")}
                       align="center"
                     />
-                    <th scope="col" className="px-5 py-3.5 text-center text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary print:hidden">
+                    <th scope="col" className="payroll-cell-wide text-center text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary print:hidden">
                       {t("payrollArch.thActions")}
                     </th>
                   </tr>
@@ -677,9 +808,28 @@ const PayrollArchive = () => {
                   {sortedItems.map((item) => {
                     const status = String(item.status || "");
                     const name = String(item.employee_name_snapshot || t("payrollArch.unspecified"));
+                    const rowId = String(item.id);
+                    const isSelected = selectedIds.has(rowId);
+                    const rowLocked = isRowLocked(item);
                     return (
-                      <tr key={String(item.id)} className="group transition-colors hover:bg-sunken/40">
-                        <td className="px-5 py-4">
+                      <tr key={rowId} className={cn("group transition-colors hover:bg-sunken/40", isSelected && "bg-warning-bg/50")}>
+                        <td className="payroll-cell-tight text-center print:hidden">
+                          <button
+                            type="button"
+                            onClick={() => toggleSelect(item.id as string | number)}
+                            aria-pressed={isSelected}
+                            aria-label={t("payrollArch.selectRow", { name })}
+                            className={cn(
+                              "mx-auto flex h-8 w-8 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60",
+                              isSelected
+                                ? "border-transparent bg-accent text-white"
+                                : "border-line bg-raised hover:border-line-strong",
+                            )}
+                          >
+                            {isSelected ? <CheckSquare size={13} aria-hidden /> : <Square size={13} aria-hidden />}
+                          </button>
+                        </td>
+                        <td className="payroll-cell-lg">
                           <div className="flex min-w-0 items-center gap-3">
                             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-sunken text-xs font-black text-content-accent transition-colors group-hover:border-line-accent group-hover:bg-accent-soft/30">
                               {(name || "U").slice(0, 1).toUpperCase()}
@@ -692,7 +842,7 @@ const PayrollArchive = () => {
                             </div>
                           </div>
                         </td>
-                        <td className="px-5 py-4">
+                        <td className="payroll-cell-lg">
                           <div className="flex items-center gap-2 text-xs font-black tabular-nums text-content">
                             <Calendar size={13} className="text-content-tertiary" aria-hidden />
                             <span>
@@ -700,17 +850,25 @@ const PayrollArchive = () => {
                             </span>
                           </div>
                         </td>
-                        <td className="px-5 py-4 text-end">
+                        <td className="payroll-cell-lg text-end">
                           <Money value={Number(item.net_salary) || 0} signed className="rounded-lg bg-sunken px-2 py-1 text-sm font-black" />
                         </td>
-                        <td className="px-5 py-4 text-xs font-bold text-content-secondary">{methodLabel(item.payment_method)}</td>
-                        <td className="px-5 py-4 text-xs font-bold tabular-nums text-content-tertiary">
+                        <td className="payroll-cell-lg text-xs font-bold text-content-secondary">{methodLabel(item.payment_method)}</td>
+                        <td className="payroll-cell-lg text-xs font-bold tabular-nums text-content-tertiary">
                           {item.payment_date ? new Date(String(item.payment_date)).toLocaleDateString(locale) : "—"}
                         </td>
-                        <td className="px-5 py-4 text-center">
-                          <StatusBadge status={status} label={statusLabel(status)} />
+                        <td className="payroll-cell-lg text-center">
+                          <div className="flex flex-col items-center gap-1">
+                            <PayrollStatusBadge status={status} label={statusLabel(status)} />
+                            {rowLocked ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-warning-line bg-warning-bg px-2 py-px text-[9px] font-black text-warning-content">
+                                <Lock size={9} aria-hidden />
+                                {t("payroll.periodLocked")}
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
-                        <td className="px-5 py-4 text-center print:hidden">
+                        <td className="payroll-cell-lg text-center print:hidden">
                           <div className="flex items-center justify-center gap-1.5">
                             <Button
                               variant="outline"
@@ -742,8 +900,14 @@ const PayrollArchive = () => {
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => setDeleteId(String(item.id))}
-                                disabled={status === "paid"}
-                                title={status === "paid" ? t("payrollArch.cannotDeletePaid") : t("payrollArch.deleteFromArchive")}
+                                disabled={status === "paid" || rowLocked}
+                                title={
+                                  status === "paid"
+                                    ? t("payrollArch.cannotDeletePaid")
+                                    : rowLocked
+                                      ? t("payroll.periodLocked")
+                                      : t("payrollArch.deleteFromArchive")
+                                }
                                 className="h-8 w-8 rounded-xl text-content-tertiary hover:bg-danger-bg hover:text-danger-content disabled:opacity-40"
                                 aria-label={t("payrollArch.deleteFromArchive")}
                               >
@@ -757,7 +921,7 @@ const PayrollArchive = () => {
                   })}
                   {sortedItems.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-6 py-16">
+                      <td colSpan={8} className="px-6 py-16">
                         <div className="flex flex-col items-center gap-2 text-center">
                           <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-sunken text-content-tertiary">
                             <Archive size={22} aria-hidden />
@@ -782,10 +946,32 @@ const PayrollArchive = () => {
               {sortedItems.map((item) => {
                 const status = String(item.status || "");
                 const name = String(item.employee_name_snapshot || "—");
+                const rowId = String(item.id);
+                const isSelected = selectedIds.has(rowId);
+                const rowLocked = isRowLocked(item);
                 return (
-                  <PremiumCard key={String(item.id)} className="space-y-3 p-4" animate={false} hoverable={false}>
+                  <PremiumCard
+                    key={rowId}
+                    className={cn("space-y-3 p-4", isSelected && "ring-2 ring-warning-line")}
+                    animate={false}
+                    hoverable={false}
+                  >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleSelect(item.id as string | number)}
+                          aria-pressed={isSelected}
+                          aria-label={t("payrollArch.selectRow", { name })}
+                          className={cn(
+                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/60",
+                            isSelected
+                              ? "border-transparent bg-accent text-white"
+                              : "border-line bg-raised hover:border-line-strong",
+                          )}
+                        >
+                          {isSelected ? <CheckSquare size={15} aria-hidden /> : <Square size={15} aria-hidden />}
+                        </button>
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-sunken text-sm font-black text-content-accent">
                           {(name || "U").slice(0, 1).toUpperCase()}
                         </span>
@@ -796,7 +982,15 @@ const PayrollArchive = () => {
                           </div>
                         </div>
                       </div>
-                      <StatusBadge status={status} label={statusLabel(status)} />
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <PayrollStatusBadge status={status} label={statusLabel(status)} />
+                        {rowLocked ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-warning-line bg-warning-bg px-2 py-px text-[9px] font-black text-warning-content">
+                            <Lock size={9} aria-hidden />
+                            {t("payroll.periodLocked")}
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
@@ -838,7 +1032,8 @@ const PayrollArchive = () => {
                           variant="ghost"
                           size="icon"
                           onClick={() => setDeleteId(String(item.id))}
-                          disabled={status === "paid"}
+                          disabled={status === "paid" || rowLocked}
+                          title={rowLocked ? t("payroll.periodLocked") : undefined}
                           className="h-9 w-9 shrink-0 rounded-xl text-content-tertiary hover:bg-danger-bg hover:text-danger-content disabled:opacity-40"
                           aria-label={t("payrollArch.deleteFromArchive")}
                         >
@@ -854,19 +1049,26 @@ const PayrollArchive = () => {
               ) : null}
             </div>
 
-            {/* Pagination */}
+            {/* Keyset paging: windows accumulate behind one button instead of
+                numbered pages — no offset scans, no drifting rows. */}
             {total > 0 ? (
-              <div className="border-t border-line bg-sunken/30 px-2 py-3 print:hidden">
-                <Pagination
-                  paginator={paginator}
-                  onPageChange={(p) => setFilters((prev) => ({ ...prev, page: p }))}
-                  onSizeChange={(s) => setFilters((prev) => ({ ...prev, limit: s, page: 1 }))}
-                  locale={lang}
-                />
-                <div className="flex items-center justify-center gap-2 px-3 pb-1 text-[11px] font-bold text-content-tertiary">
-                  <span className="tabular-nums">{t("payrollArch.pageOnly", { page: filters.page, total: totalPages })}</span>
-                  <span aria-hidden className="hidden h-1 w-1 rounded-full bg-line-strong sm:inline-block" />
-                  <span className="tabular-nums">{t("payrollArch.recordCount", { count: total })}</span>
+              <div className="border-t border-line bg-sunken/30 px-3 py-3 print:hidden">
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <span className="tabular-nums text-[11px] font-bold text-content-tertiary">
+                    {t("payrollArch.loadedCount", { loaded: items.length, total })}
+                  </span>
+                  {archiveQuery.hasNextPage ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void archiveQuery.fetchNextPage()}
+                      disabled={archiveQuery.isFetchingNextPage}
+                      className="h-9 rounded-xl px-4 text-[11px] font-black"
+                      aria-busy={archiveQuery.isFetchingNextPage}
+                    >
+                      {archiveQuery.isFetchingNextPage ? t("payrollArch.loading") : t("payrollArch.loadMore")}
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             ) : null}
@@ -901,7 +1103,7 @@ const PayrollArchive = () => {
                 ) : null}
               </div>
               {detailItem ? (
-                <StatusBadge status={String(detailItem.status || "")} label={statusLabel(String(detailItem.status || ""))} light />
+                <PayrollStatusBadge status={String(detailItem.status || "")} label={statusLabel(String(detailItem.status || ""))} light />
               ) : null}
             </div>
           </div>
@@ -921,7 +1123,7 @@ const PayrollArchive = () => {
 
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-content p-4 text-canvas shadow-inner-top">
                 <span className="text-[11px] font-black uppercase tracking-[0.16em] text-canvas/60">{t("payrollArch.net")}</span>
-                <span className="text-xl font-black tabular-nums" dir="ltr">{formatCurrency(detailItem.net_salary)}</span>
+                <span className="payroll-money text-xl font-black tabular-nums" dir="ltr">{formatCurrency(detailItem.net_salary)}</span>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -999,47 +1201,6 @@ function KpiCard({
   );
 }
 
-function StatusDot({ status }: { status: string }) {
-  const cls =
-    status === "paid"
-      ? "bg-success"
-      : status === "cancelled"
-        ? "bg-danger"
-        : status === "audited"
-          ? "bg-info"
-          : status === "calculated"
-            ? "bg-warning"
-            : "bg-neutral";
-  return <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", cls)} />;
-}
-
-function StatusBadge({ status, label, light }: { status: string; label: string; light?: boolean }) {
-  if (light) {
-    return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[11px] font-black text-white backdrop-blur-sm">
-        <StatusDot status={status} />
-        {label}
-      </span>
-    );
-  }
-  const tone =
-    status === "paid"
-      ? "border-success-line bg-success-bg text-success-content"
-      : status === "cancelled"
-        ? "border-danger-line bg-danger-bg text-danger-content"
-        : status === "audited"
-          ? "border-info-line bg-info-bg text-info-content"
-          : status === "calculated"
-            ? "border-warning-line bg-warning-bg text-warning-content"
-            : "border-line bg-sunken text-content-secondary";
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-black", tone)}>
-      <StatusDot status={status} />
-      {label}
-    </span>
-  );
-}
-
 function SortableTh({
   label,
   active,
@@ -1058,7 +1219,7 @@ function SortableTh({
       scope="col"
       aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}
       className={cn(
-        "px-5 py-3.5 text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary",
+        "payroll-cell-wide text-[11px] font-black uppercase tracking-[0.14em] text-content-tertiary",
         align === "end" && "text-end",
         align === "center" && "text-center",
       )}
