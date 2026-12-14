@@ -34,7 +34,13 @@ export {
   previewFinancialRules,
   downloadFinancialRulesExport,
 } from "./services/financialRulesService";
-export { formatCurrency, formatDate, todayKey } from "./utils/format";
+export {
+  diffArrow,
+  formatCurrency,
+  formatDate,
+  formatRuleValue,
+  todayKey,
+} from "./utils/format";
 export { OverviewPanel } from "./components/OverviewPanel";
 export { RulesPanel } from "./components/RulesPanel";
 export { PaymentsPanel } from "./components/PaymentsPanel";

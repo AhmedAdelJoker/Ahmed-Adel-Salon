@@ -90,6 +90,38 @@ describe("HistoryPanel", () => {
     expect(screen.queryByText(/\{/)).not.toBeInTheDocument();
   });
 
+  it("identifies the restore target and its before/after values", async () => {
+    vi.mocked(getFinancialRulesHistory).mockResolvedValue([
+      {
+        id: 12,
+        version: 8,
+        changed_by_id: 2,
+        changed_by_name: "أحمد المالك",
+        reason: "تعديل",
+        old_values: { taxRate: 0, allowNegativeInventory: false },
+        new_values: { taxRate: 14, allowNegativeInventory: true },
+        created_at: "2026-12-03T09:30:00",
+      },
+    ] as never);
+
+    renderPanel();
+    expect(await screen.findByText("أحمد المالك")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("finRules.restoreAction"));
+
+    expect(
+      await screen.findByText("finRules.restoreTarget"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("finRules.field.taxRate")).toBeInTheDocument();
+    expect(screen.getByText("14")).toBeInTheDocument();
+    expect(
+      screen.getByText("finRules.protection.off"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("finRules.protection.on"),
+    ).toBeInTheDocument();
+  });
+
   it("shows the empty state when there is no history", async () => {
     vi.mocked(getFinancialRulesHistory).mockResolvedValue([] as never);
 

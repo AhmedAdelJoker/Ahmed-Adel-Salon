@@ -17,7 +17,7 @@ import InlineNotice from "@/components/shared/InlineNotice";
 import { TableCard } from "@/components/shared/TableCard";
 import { SkeletonCard } from "@/components/shared/PremiumUI";
 import { cn } from "@/lib/core/utils";
-import { FIELD_META, paymentLabels } from "@/features/financial-rules/constants";
+import { FIELD_META } from "@/features/financial-rules/constants";
 import { diffRuleKeys, errorCodeOf } from "@/features/financial-rules/schema";
 import { restoreFinancialRules } from "@/features/financial-rules/services/financialRulesService";
 import { managerApprovalService } from "@/services/managerApprovalService";
@@ -25,47 +25,17 @@ import {
   useFinancialRulesHistory,
   useInvalidateFinancialRulesHistory,
 } from "@/features/financial-rules/hooks/useFinancialRulesQuery";
-import { formatDate } from "@/features/financial-rules/utils/format";
+import {
+  diffArrow,
+  formatDate,
+  formatRuleValue,
+} from "@/features/financial-rules/utils/format";
 import type {
   AnyRecord,
   FinancialRuleVersionRow,
-  IncomeTaxBracket,
 } from "@/features/financial-rules/types";
 
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
-
-function formatValue(
-  value: unknown,
-  key: string,
-  t: TranslateFn,
-): string {
-  if (value === null || value === undefined) {
-    return key === "incomeTaxBrackets" ? t("finRules.brackets.openEnded") : "—";
-  }
-  if (typeof value === "boolean") {
-    return value ? t("finRules.protection.on") : t("finRules.protection.off");
-  }
-  if (Array.isArray(value)) {
-    if (key === "incomeTaxBrackets") {
-      const parts = (value as IncomeTaxBracket[]).map(
-        (b) =>
-          `${b.upTo === null ? t("finRules.brackets.openEnded") : b.upTo}: ${b.rate}%`,
-      );
-      return parts.length ? parts.join("؛ ") : "—";
-    }
-    return value.map((v) => formatValue(v, key, t)).join("، ");
-  }
-  if (typeof value === "object") {
-    if (key === "enabledPaymentMethods") {
-      const enabled = Object.entries(value as Record<string, unknown>)
-        .filter(([, v]) => v)
-        .map(([k]) => t(paymentLabels[k] || k));
-      return enabled.length ? enabled.join("، ") : "—";
-    }
-    return JSON.stringify(value);
-  }
-  return String(value);
-}
 
 function rowDiffs(row: FinancialRuleVersionRow) {
   const before = (row.old_values || {}) as AnyRecord;
@@ -308,14 +278,14 @@ export function HistoryPanel({
                                   <span className="text-content">
                                     {meta ? t(meta.labelKey) : diff.key}
                                   </span>
-                                  <span className="text-danger line-through" dir="ltr">
-                                    {formatValue(diff.before, diff.key, t)}
+                                  <span className="text-danger line-through">
+                                    {formatRuleValue(diff.before, diff.key, t)}
                                   </span>
                                   <span aria-hidden="true" className="text-content-tertiary">
-                                    ←
+                                    {diffArrow()}
                                   </span>
-                                  <span className="text-success" dir="ltr">
-                                    {formatValue(diff.after, diff.key, t)}
+                                  <span className="text-success">
+                                    {formatRuleValue(diff.after, diff.key, t)}
                                   </span>
                                 </li>
                               );
@@ -386,6 +356,39 @@ export function HistoryPanel({
       onConfirm={handleRestore}
     >
       <div className="space-y-2">
+        {pendingRestore && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-black text-content">
+              {t("finRules.restoreTarget", {
+                version: pendingRestore.version,
+                date: formatDate(pendingRestore.created_at, locale),
+              })}
+            </p>
+            <ul className="max-h-40 space-y-1 overflow-y-auto">
+              {rowDiffs(pendingRestore).map((diff) => (
+                <li
+                  key={diff.key}
+                  className="flex flex-wrap items-center gap-2 rounded-lg border border-line/50 bg-sunken/40 px-3 py-1.5 text-[11px] font-bold"
+                >
+                  <span className="text-content">
+                    {FIELD_META[diff.key]
+                      ? t(FIELD_META[diff.key].labelKey)
+                      : diff.key}
+                  </span>
+                  <span className="text-danger line-through">
+                    {formatRuleValue(diff.before, diff.key, t)}
+                  </span>
+                  <span aria-hidden="true" className="text-content-tertiary">
+                    {diffArrow()}
+                  </span>
+                  <span className="text-success">
+                    {formatRuleValue(diff.after, diff.key, t)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="space-y-1">
           <label htmlFor="restore-approver-username" className="block text-xs font-bold text-content-secondary">
             {t("finRules.approverUsernameLabel")}
@@ -408,7 +411,7 @@ export function HistoryPanel({
             type="password"
             value={approverPassword}
             onChange={(e) => setApproverPassword(e.target.value)}
-            autoComplete="current-password"
+            autoComplete="off"
             className="h-10 rounded-xl"
           />
         </div>

@@ -33,6 +33,7 @@ import {
   OverviewPanel,
   PaymentsPanel,
   RulesPanel,
+  formatRuleValue,
   useFinancialRules,
   validateRulesForSave,
   type FinancialRuleSectionId,
@@ -290,7 +291,7 @@ export default function FinancialRules() {
                   value={approverPassword}
                   onChange={(event) => setApproverPassword(event.target.value)}
                   placeholder={t("finRules.approverPasswordPlaceholder")}
-                  autoComplete="current-password"
+                  autoComplete="off"
                   className="h-11 w-full rounded-xl sm:w-44"
                 />
               </div>
@@ -434,9 +435,26 @@ export default function FinancialRules() {
               )
             : sensitiveChangedEntries
           ).map(({ key, meta }) => (
-            <li key={key} className="flex items-center gap-2 rounded-lg border border-warning-line bg-warning-bg px-3 py-2 text-sm font-bold text-content">
+            <li key={key} className="flex flex-wrap items-center gap-2 rounded-lg border border-warning-line bg-warning-bg px-3 py-2 text-sm font-bold text-content">
               <ShieldAlert size={15} className="shrink-0 text-warning" aria-hidden="true" />
-              {meta ? t(meta.labelKey) : key}
+              <span>{meta ? t(meta.labelKey) : key}</span>
+              <span className="text-xs font-bold text-danger line-through">
+                {formatRuleValue(
+                  (savedRules as unknown as Record<string, unknown>)[key],
+                  key,
+                  t,
+                )}
+              </span>
+              <span aria-hidden="true" className="text-xs text-content-tertiary">
+                ←
+              </span>
+              <span className="text-xs font-bold text-success">
+                {formatRuleValue(
+                  (rules as unknown as Record<string, unknown>)[key],
+                  key,
+                  t,
+                )}
+              </span>
             </li>
           ))}
         </ul>
