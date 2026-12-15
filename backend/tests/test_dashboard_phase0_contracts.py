@@ -12,7 +12,7 @@ Each test pins a defect found in the pre-execution audit:
 - `/barber/stats` carried no presence fact, so the barber badge was a constant.
 """
 
-from datetime import time
+from datetime import datetime, time
 from decimal import Decimal
 
 from app.core.clock import salon_now, utc_now_naive
@@ -68,7 +68,15 @@ def _employee(db_session, name, phone, job_title="barber"):
     return employee
 
 
-def test_manager_summary_contract(client, db_session):
+def test_manager_summary_contract(client, db_session, monkeypatch):
+    # Freeze "now" at 15:00 salon time so both seeded appointments (09:00
+    # completed, 10:00 waiting) are due regardless of when the suite runs —
+    # before 10:00 the efficiency contract legitimately reports null.
+    today = salon_now().date()
+    monkeypatch.setattr(
+        "app.api.v1.endpoints.dashboard.salon_now",
+        lambda: datetime.combine(today, time(15, 0)),
+    )
     headers = _headers(client, db_session, "mgr_phase0", "manager")
     manager = db_session.query(User).filter(User.username == "mgr_phase0").first()
     barber = _employee(db_session, "Barber One", "01090000001")
