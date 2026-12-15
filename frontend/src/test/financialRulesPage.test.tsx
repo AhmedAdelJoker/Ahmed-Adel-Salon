@@ -1,0 +1,144 @@
+import React from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import i18n from "@/i18n";
+import FinancialRules from "@/pages/owner/FinancialRules";
+import {
+  DEFAULT_FINANCIAL_RULES,
+  FINANCIAL_RULES_STORAGE_KEY,
+} from "@/features/financial-rules";
+
+/**
+ * Page-level guards for the approval ceremony. These behaviors were once
+ * lost in a parallel rewrite while every unit test stayed green, so they
+ * are pinned from the page itself: the review step must show the old and
+ * new values, and Undo must ask before it throws the draft away.
+ */
+
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ user: { id: 1, role: "owner", full_name: "Owner" } }),
+}));
+
+vi.mock("@/services/api", () => ({
+  default: { get: vi.fn(), put: vi.fn() },
+}));
+
+vi.mock("@/services/managerApprovalService", () => ({
+  managerApprovalService: { issue: vi.fn() },
+}));
+
+vi.mock("react-hot-toast", () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+import api from "@/services/api";
+
+const apiGet = vi.mocked(api.get);
+const apiPut = vi.mocked(api.put);
+
+const t = (key: string) => i18n.t(key, { ns: "owner" });
+const byId = (id: string) => document.getElementById(id) as HTMLElement | null;
+
+function seedStoredDraft(saved: object, draft: object) {
+  const stored = { saved, draft, version: 3 };
+  vi.mocked(window.localStorage.getItem).mockImplementation((key: string) =>
+    key === `${FINANCIAL_RULES_STORAGE_KEY}.u1`
+      ? JSON.stringify(stored)
+      : key === "language"
+        ? "ar"
+        : null,
+  );
+}
+
+function renderPage() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/",
+        element: (
+          <QueryClientProvider client={client}>
+            <FinancialRules />
+          </QueryClientProvider>
+        ),
+      },
+    ],
+    { initialEntries: ["/"] },
+  );
+  return render(<RouterProvider router={router} />);
+}
+
+describe("financial rules approval ceremony", () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await i18n.changeLanguage("ar");
+    apiGet.mockImplementation(async (url: string) => {
+      if (url === "/financial-rules") {
+        return { data: { ...DEFAULT_FINANCIAL_RULES, version: 3 } } as never;
+      }
+      return { data: [] } as never;
+    });
+    apiPut.mockResolvedValue({
+      data: { ...DEFAULT_FINANCIAL_RULES, version: 4 },
+    } as never);
+  });
+
+  it("shows the saved and draft values in the sensitive-save review", async () => {
+    // The approver gate is on in the saved copy; only the VAT rate is a draft.
+    seedStoredDraft(
+      { ...DEFAULT_FINANCIAL_RULES, requireSecondApproverForSensitiveRules: true },
+      {
+        ...DEFAULT_FINANCIAL_RULES,
+        requireSecondApproverForSensitiveRules: true,
+        taxRate: 14,
+      },
+    );
+    renderPage();
+
+    await waitFor(() => expect(byId("dock-save-btn")).not.toBeDisabled());
+
+    fireEvent.change(byId("dock-change-reason")!, {
+      target: { value: "VAT increase" },
+    });
+    fireEvent.change(byId("dock-approver-username")!, {
+      target: { value: "manager" },
+    });
+    fireEvent.change(byId("dock-approver-password")!, {
+      target: { value: "secret" },
+    });
+    fireEvent.click(byId("dock-save-btn")!);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(t("finRules.sensitiveTitle"))).toBeInTheDocument();
+    // formatRuleValue renders the numeric values as-is: saved 0 → draft 14.
+    expect(within(dialog).getByText("0")).toBeInTheDocument();
+    expect(within(dialog).getByText("14")).toBeInTheDocument();
+    expect(apiPut).not.toHaveBeenCalled();
+  });
+
+  it("asks before Undo discards the draft", async () => {
+    seedStoredDraft(DEFAULT_FINANCIAL_RULES, {
+      ...DEFAULT_FINANCIAL_RULES,
+      taxRate: 14,
+    });
+    renderPage();
+
+    await waitFor(() => expect(byId("dock-save-btn")).not.toBeDisabled());
+
+    fireEvent.click(screen.getAllByRole("button", { name: t("finRules.undo") })[0]);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(t("finRules.undoConfirmTitle"))).toBeInTheDocument();
+    // Still dirty while the confirmation is open.
+    expect(byId("dock-save-btn")).not.toBeDisabled();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: t("finRules.undo") }));
+
+    await waitFor(() => expect(byId("dock-save-btn")).toBeDisabled());
+  });
+});

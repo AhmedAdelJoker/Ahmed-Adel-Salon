@@ -256,4 +256,36 @@ describe("useFinancialRules maker–checker gate", () => {
     expect(result.current.isDirty).toBe(true);
     expect(result.current.rulesVersion).toBe(3);
   });
+
+  // Also last: overrides the localStorage mock on purpose.
+  it("reads the signed-in user's draft before the legacy shared draft", async () => {
+    const legacy = {
+      saved: { ...DEFAULT_FINANCIAL_RULES, taxRate: 5 },
+      draft: null,
+      version: 2,
+    };
+    const scoped = {
+      saved: { ...DEFAULT_FINANCIAL_RULES },
+      draft: { ...DEFAULT_FINANCIAL_RULES, taxRate: 14 },
+      version: 3,
+    };
+    vi.mocked(window.localStorage.getItem).mockImplementation((key: string) =>
+      key === `${FINANCIAL_RULES_STORAGE_KEY}.u42`
+        ? JSON.stringify(scoped)
+        : key === FINANCIAL_RULES_STORAGE_KEY
+          ? JSON.stringify(legacy)
+          : key === "language"
+            ? "ar"
+            : null,
+    );
+
+    const hook = renderHook(() => useFinancialRules({ storageUserId: 42 }), {
+      wrapper,
+    });
+    await waitFor(() => expect(hook.result.current.loading).toBe(false));
+
+    // If the legacy shared key won, taxRate would fall back to the server 0.
+    expect(hook.result.current.rules.taxRate).toBe(14);
+    expect(hook.result.current.isDirty).toBe(true);
+  });
 });
