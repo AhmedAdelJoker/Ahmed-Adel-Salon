@@ -595,11 +595,15 @@ def test_payroll_effective_from_gates_earlier_periods(db_session):
     assert get_financial_policy(db_session)["payrollEffectiveFrom"] == "2026-06-01"
 
 
-def test_amount_mode_discount_cap_converts_to_percent_on_rules_save(
+def test_amount_mode_discount_cap_is_preserved_on_rules_save(
     client, db_session, tmp_path, monkeypatch
 ):
-    """Amount mode is retired: a rules save always fans out as percent
-    (the settings UI is read-only; migration phase7 converts rows)."""
+    """Amount-mode rows keep their EGP cap on a rules save.
+
+    The rules document is a PERCENT cap; rewriting an amount-mode row to
+    percent would turn a 100 EGP cap into 100% (unlimited). Only
+    percent-mode rows follow the rules document (see _sync_policy_to_engine).
+    """
     monkeypatch.setattr(
         "app.services.runtime_settings_service._RUNTIME_SETTINGS_PATH",
         tmp_path / "runtime_settings.json",
@@ -622,6 +626,21 @@ def test_amount_mode_discount_cap_converts_to_percent_on_rules_save(
     )
     assert saved.status_code == 200, saved.text
 
+    db_session.refresh(row)
+    # Legacy EGP amount cap is preserved untouched by the percent rules save.
+    assert row.cashier_discount_limit_type == "amount"
+    assert float(row.cashier_discount_limit_value) == 100
+
+    # A percent-mode row does follow the rules document.
+    row.cashier_discount_limit_type = "percent"
+    db_session.commit()
+    version = _rules_version(client, headers)
+    saved_again = client.put(
+        "/api/v1/financial-rules",
+        json={"cashierDiscountLimit": 25, "expectedVersion": version},
+        headers=headers,
+    )
+    assert saved_again.status_code == 200, saved_again.text
     db_session.refresh(row)
     assert row.cashier_discount_limit_type == "percent"
     assert float(row.cashier_discount_limit_value) == 25

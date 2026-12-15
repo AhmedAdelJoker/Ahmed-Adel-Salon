@@ -161,14 +161,20 @@ def _sync_policy_to_engine(db: Session, rules: dict) -> None:
     settings.tax_rate = Decimal(str(rules.get("taxRate", 0) or 0))
     settings.service_charge_rate = Decimal(str(rules.get("serviceChargeRate", 0) or 0))
     settings.service_charge_taxable = bool(rules.get("serviceChargeTaxable", False))
-    # The rules key is the single percent cap. The legacy EGP amount mode
-    # was retired (settings UI is read-only with a link here; migration
-    # phase7fin20261 converts any remaining amount rows), so every save
-    # fans out as percent — one door, one meaning.
-    settings.cashier_discount_limit_type = "percent"
-    settings.cashier_discount_limit_value = Decimal(
-        str(rules.get("cashierDiscountLimit", 50) or 0)
-    )
+    # The rules key is a PERCENT cap. Shops that configured an EGP amount
+    # cap through business settings keep it: silently rewriting their
+    # type to "percent" turned a 100 EGP cap into 100% (unlimited). Only
+    # percent-mode rows follow the rules document.
+    from app.core.pos import PERCENT_LIMIT_TYPES
+
+    _limit_type = str(
+        getattr(settings, "cashier_discount_limit_type", "percent") or "percent"
+    ).strip().lower()
+    if _limit_type in PERCENT_LIMIT_TYPES:
+        settings.cashier_discount_limit_type = "percent"
+        settings.cashier_discount_limit_value = Decimal(
+            str(rules.get("cashierDiscountLimit", 50) or 0)
+        )
     try:
         settings.shift_auto_close_grace_period = int(
             rules.get("shiftAutoCloseGracePeriod", 30) or 0
