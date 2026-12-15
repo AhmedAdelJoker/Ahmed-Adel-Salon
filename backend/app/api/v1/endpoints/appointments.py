@@ -2,7 +2,7 @@ import logging
 from pathlib import Path
 from datetime import date, datetime, timedelta, time
 from decimal import Decimal
-from typing import List, Optional
+from typing import List, Optional, Union
 import io
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status, Query
@@ -20,6 +20,7 @@ from app.db.session import get_db
 from app.core.booking_status import (
     bump_appointment_version,
     holds_barber_time,
+    transition_permission_denied,
 )
 from app.core.errors import http_error
 from app.core.locking import lock_one
@@ -36,19 +37,11 @@ from app.models.business_settings import BusinessSettings
 from app.core.clock import salon_now
 from app.core.pos import normalize_payment_instrument
 from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES, normalize_phone
-from app.core.working_hours import resolve_window
+from app.core.working_hours import day_key, resolve_window, window_minutes
 from app.services.appointments.serialization import (
     appointment_duration_minutes,
     appointment_eager_options,
     appointment_to_read,
-)
-from app.services.appointments.status import (
-    APPOINTMENT_STATUSES,
-    DONE_STATUSES,
-    RELEASED_STATUSES,
-    canonical_status,
-    ensure_status_transition,
-    ensure_transition_permission,
 )
 from app.models.service_session import ServiceSession
 from app.utils.arabic_pdf import fix_arabic, ensure_pdf_font
@@ -61,6 +54,7 @@ from app.schemas.appointment import (
     AppointmentAssignBarberPayload,
     AppointmentCreate,
     AppointmentFastWalkinCreate,
+    AppointmentListEnvelope,
     AppointmentMovePayload,
     AppointmentRead,
     AppointmentServiceItemCreate,
@@ -139,6 +133,120 @@ def log_booking_change(db: Session, appointment_id: int, user_id: int | None, ac
     db.add(log)
 
 router = APIRouter(prefix="/appointments", tags=["Appointments"])
+
+APPOINTMENT_STATUSES = {
+    "pending",
+    "confirmed",
+    "waiting",
+    "in-service",
+    "in_service",
+    "in-progress",
+    "in_progress",
+    "ready_for_payment",
+    "ready_for_pos",
+    "completed",
+    "done",
+    "checked_out",
+    "paid",
+    "cancelled",
+    "auto_cancelled",
+    "no_show",
+}
+
+# Canonical stored vocabulary (enforced by ck_appointments_status): legacy
+# synonyms accepted as INPUT are folded to the canonical value before write,
+# mirroring the backfill in migration b9f1d5e6b7c2. Stored rows only ever
+# carry canonical values now.
+STATUS_CANONICAL = {
+    "in-service": "in_progress",
+    "in_service": "in_progress",
+    "in-progress": "in_progress",
+    "ready_for_pos": "ready_for_payment",
+    "at_cashier": "ready_for_payment",
+    "paid": "done",
+    "checked_out": "done",
+    "invoiced": "done",
+    "closed": "done",
+    "scheduled": "pending",
+    "at_reception": "completed",
+    "active_board": "waiting",
+}
+
+
+def _canonical_status(value) -> str:
+    raw = str(value or "").strip().lower()
+    return STATUS_CANONICAL.get(raw, raw)
+
+# --- Status transition table (PATCH /{id}/status) ---------------------------
+# Deliberately permissive for the working states: the schedule modal offers
+# waiting / in_progress / done / cancelled from any open appointment, and the
+# bookings board activates a released booking straight to `waiting`. What the
+# table actually forbids is the two moves that corrupt the record:
+#   * reopening a finished appointment (done/completed/checked_out/paid are
+#     terminal-ish — only a move within that finished family is allowed), and
+#   * jumping a released booking (cancelled/auto_cancelled/no_show) straight
+#     to finished. A released booking may be reactivated into a busy state
+#     (early / in-service / ready), and the handler slot-checks that path.
+_RELEASED_STATUSES = {"cancelled", "auto_cancelled", "no_show"}
+_DONE_STATUSES = {"completed", "done", "checked_out", "paid"}
+_EARLY_STATUSES = {"pending", "confirmed", "waiting"}
+_IN_SERVICE_STATUSES = {"in-service", "in_service", "in-progress", "in_progress"}
+_READY_STATUSES = {"ready_for_payment", "ready_for_pos"}
+
+
+def _allowed_status_transitions(current: str | None) -> set[str] | None:
+    """Allowed next statuses from `current`, or None for a legacy/unknown
+    current value (permissive fallback so a stuck legacy row stays correctable
+    instead of becoming unfixable through this endpoint)."""
+    cur = _canonical_status(current)
+    if cur == "":
+        return None
+    if cur in _DONE_STATUSES:
+        return set(_DONE_STATUSES)
+    if cur in _RELEASED_STATUSES:
+        return set(_EARLY_STATUSES) | set(_IN_SERVICE_STATUSES) | set(_READY_STATUSES)
+    if cur in _EARLY_STATUSES or cur in _IN_SERVICE_STATUSES or cur in _READY_STATUSES:
+        # Open states: any other known status, including cancelled/no_show
+        # reachable from every non-final state.
+        return set(APPOINTMENT_STATUSES)
+    return None
+
+
+def _ensure_transition_permission(
+    current_user: User, old_status: str | None, new_status: str
+) -> None:
+    """Granular transition gate (P2-10): the matrix itself lives in
+    `app.core.booking_status.transition_permission_denied` so the barber
+    board endpoint applies the identical rules."""
+    if transition_permission_denied(
+        getattr(current_user, "role", None),
+        _canonical_status(old_status),
+        _canonical_status(new_status),
+    ):
+        raise http_error(
+            403,
+            "APPOINTMENT_TRANSITION_FORBIDDEN",
+            "ليس لديك صلاحية لتنفيذ هذا الانتقال — يتطلب صلاحية مدير",
+            from_status=_canonical_status(old_status),
+            to_status=_canonical_status(new_status),
+        )
+
+
+def _ensure_status_transition(old_status: str | None, new_status: str) -> None:
+    if new_status == (old_status or "").strip().lower():
+        return
+    allowed = _allowed_status_transitions(old_status)
+    if allowed is None:
+        return
+    if new_status not in allowed:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"لا يمكن الانتقال من الحالة '{old_status}' إلى '{new_status}'. "
+                f"المسموح: {', '.join(sorted(allowed)) or 'لا شيء'}"
+            ),
+        )
+
 
 def _publish_appointment_event(event: str, appointment_id: int, **extra) -> None:
     """Sync publish for `def` endpoints (worker thread, no running loop).
@@ -588,7 +696,7 @@ def _apply_appointment_date_filter(
     )
 
 
-@router.get("", response_model=list[AppointmentRead])
+@router.get("", response_model=Union[list[AppointmentRead], AppointmentListEnvelope])
 def list_appointments(
     response: Response = None,
     date_filter: str | None = None,
@@ -598,6 +706,7 @@ def list_appointments(
     status_filter: Optional[str] = Query(None, alias="status", description="Filter by appointment status"),
     barber_id: int | None = Query(None, description="Filter appointments of one barber/employee"),
     q: Optional[str] = Query(None, description="Search by customer name or phone"),
+    envelope: bool = Query(False, description="Opt-in paginated envelope {items,total,page,page_size,total_pages}"),
     # Phase 2: enforce pagination on a previously unbounded list endpoint
     skip: int = Query(0, ge=0, description="Records to skip"),
     limit: int = Query(100, ge=1, le=1000, description="Max records to return"),
@@ -643,6 +752,10 @@ def list_appointments(
         if not own_barber_id:
             if response is not None:
                 response.headers["X-Total-Count"] = "0"
+            if envelope:
+                return AppointmentListEnvelope(
+                    items=[], total=0, page=page or 1, page_size=page_size or limit, total_pages=0
+                )
             return []
         query = query.filter(Appointment.barber_id == own_barber_id)
 
@@ -683,7 +796,16 @@ def list_appointments(
         rows_query = rows_query.order_by(Appointment.id.desc())
 
     rows = rows_query.offset(eff_skip).limit(eff_limit).all()
-    return [appointment_to_read(db, row) for row in rows]
+    items = [appointment_to_read(db, row) for row in rows]
+    if envelope:
+        return AppointmentListEnvelope(
+            items=items,
+            total=int(total or 0),
+            page=page or 1,
+            page_size=eff_limit,
+            total_pages=((int(total or 0) + eff_limit - 1) // eff_limit) if eff_limit else 0,
+        )
+    return items
 
 
 @router.get("/summary", response_model=AppointmentSummary)
@@ -732,7 +854,65 @@ def appointments_summary(
     )
     closed_statuses = ("done", "cancelled", "auto_cancelled", "no_show")
 
+    # Capacity/board utilization for a concrete single day: real working
+    # hours x active providers (capped by chairs), against booked minutes.
+    # Range views ("all", this_week, multi-day custom) report None.
+    capacity_minutes: int | None = None
+    booked_minutes: int | None = None
+    utilization_percent: int | None = None
+    target_date = None
+    if date_filter == "today":
+        target_date = now.date()
+    elif date_filter == "tomorrow":
+        target_date = now.date() + timedelta(days=1)
+    elif date_filter == "after_tomorrow":
+        target_date = now.date() + timedelta(days=2)
+    elif date_filter == "custom" and start_date is not None and end_date is not None and start_date == end_date:
+        target_date = start_date
+    elif date_filter is None and start_date is not None and end_date is None:
+        target_date = start_date
+
+    if target_date is not None:
+        settings_row = db.query(BusinessSettings).first()
+        raw_hours = getattr(settings_row, "working_hours", None) if settings_row else None
+        day_cfg = raw_hours.get(day_key(target_date)) if isinstance(raw_hours, dict) else None
+        per_provider = window_minutes(day_cfg) if day_cfg and day_cfg.get("is_open") else 0
+        if barber_id is not None:
+            provider = (
+                db.query(Employee)
+                .filter(Employee.id == barber_id, Employee.is_active == True)  # noqa: E712
+                .first()
+            )
+            providers = 1 if provider and provider.job_title in SERVICE_PROVIDER_JOB_TITLES else 0
+        elif current_user.role == "barber":
+            providers = 1
+        else:
+            providers = (
+                db.query(Employee)
+                .filter(
+                    Employee.is_active == True,  # noqa: E712
+                    Employee.job_title.in_(list(SERVICE_PROVIDER_JOB_TITLES)),
+                )
+                .count()
+            )
+        chairs = getattr(settings_row, "chairs_count", None) if settings_row else None
+        effective_providers = min(providers, chairs) if chairs else providers
+        capacity_minutes = per_provider * effective_providers
+        booked_rows = base.filter(
+            Appointment.appointment_date == target_date,
+            Appointment.status.notin_(["cancelled", "auto_cancelled", "no_show"]),
+        ).all()
+        booked_minutes = sum(
+            int(getattr(row, "total_estimated_duration_minutes", 0) or 0) for row in booked_rows
+        )
+        utilization_percent = (
+            round(booked_minutes * 100 / capacity_minutes) if capacity_minutes else None
+        )
+
     return AppointmentSummary(
+        capacity_minutes=capacity_minutes,
+        booked_minutes=booked_minutes,
+        utilization_percent=utilization_percent,
         total=sum(by_status.values()),
         by_status=by_status,
         online=base.filter(
@@ -1430,9 +1610,9 @@ async def patch_appointment(
     if p_status is not None and str(p_status).lower() not in APPOINTMENT_STATUSES:
         raise HTTPException(status_code=400, detail="حالة الحجز غير صالحة")
     if p_status is not None:
-        payload["status"] = canonical_status(p_status)
-        ensure_status_transition(original_status, payload["status"])
-        ensure_transition_permission(current_user, original_status, payload["status"])
+        payload["status"] = _canonical_status(p_status)
+        _ensure_status_transition(original_status, payload["status"])
+        _ensure_transition_permission(current_user, original_status, payload["status"])
     p_date = payload.get("appointmentDate") or payload.get("appointment_date")
     p_time = payload.get("appointmentTime") or payload.get("appointment_time")
     p_barber = payload.get("employeeId") or payload.get("barber_id")
@@ -1486,8 +1666,8 @@ async def patch_appointment(
     if (
         not slot_fields_present
         and p_status is not None
-        and (original_status or "").strip().lower() in RELEASED_STATUSES
-        and canonical_status(p_status) not in RELEASED_STATUSES
+        and (original_status or "").strip().lower() in _RELEASED_STATUSES
+        and _canonical_status(p_status) not in _RELEASED_STATUSES
         and appointment.barber_id
     ):
         _ensure_available_slot(
@@ -1511,7 +1691,7 @@ async def patch_appointment(
     if p_status is not None:
         # Canonical form, not the raw alias: storing "in-service" here would
         # both split the vocabulary and trip ck_appointments_status.
-        appointment.status = canonical_status(p_status)
+        appointment.status = _canonical_status(p_status)
 
     for key, value in payload.items():
         if key in {"status", "services", "version", "expectedVersion"}:
@@ -1524,7 +1704,7 @@ async def patch_appointment(
         elif db_key == "appointment_time":
             value = _parse_patch_time(value)
         elif db_key == "status" and value is not None:
-            value = canonical_status(value)
+            value = _canonical_status(value)
         setattr(appointment, db_key, value)
             
     if "services" in payload:
@@ -1565,20 +1745,20 @@ async def update_appointment_status(appointment_id: int, payload: AppointmentSta
     
     _ensure_appointment_version(db, appointment, payload.version)
     old_status = appointment.status
-    new_status = canonical_status(payload.status)
+    new_status = _canonical_status(payload.status)
     if new_status not in APPOINTMENT_STATUSES:
         raise HTTPException(status_code=400, detail="حالة الحجز غير صالحة")
 
-    ensure_status_transition(old_status, new_status)
-    ensure_transition_permission(current_user, old_status, new_status)
+    _ensure_status_transition(old_status, new_status)
+    _ensure_transition_permission(current_user, old_status, new_status)
 
     # Reactivating a released booking puts it back on a barber's chair: the
     # slot must be re-checked (working hours + overlap, 409 on conflict)
     # before it can hold time again.
     old_status_lower = (old_status or "").strip().lower()
     if (
-        old_status_lower in RELEASED_STATUSES
-        and new_status not in RELEASED_STATUSES
+        old_status_lower in _RELEASED_STATUSES
+        and new_status not in _RELEASED_STATUSES
         and appointment.barber_id
     ):
         _ensure_available_slot(
@@ -1703,7 +1883,7 @@ async def assign_barber_to_appointment(
     # consume chair time in the same way, so reassigning their record is not
     # blocked by a live overlap.
     current_status = (appointment.status or "").strip().lower()
-    if current_status not in RELEASED_STATUSES and current_status not in DONE_STATUSES:
+    if current_status not in _RELEASED_STATUSES and current_status not in _DONE_STATUSES:
         _ensure_available_slot(
             db,
             barber_id=payload.employee_id,
@@ -1742,7 +1922,7 @@ def delete_appointment(
         )
     # Soft-delete is a cancel: aborting a service under way needs elevation,
     # same matrix as PATCH /{id}/status.
-    ensure_transition_permission(current_user, appointment.status, "cancelled")
+    _ensure_transition_permission(current_user, appointment.status, "cancelled")
 
     # We implement "Soft Delete" by changing status to cancelled
     deleted_appointment_id = appointment.id
@@ -1764,289 +1944,3 @@ def delete_appointment(
     )
 
 
-def _appointment_checkout_payload(
-    appointment: Appointment,
-    appointment_services: list,
-    canonical_method: str,
-) -> InvoiceManualCreate:
-    """Carrier payload for the shared checkout steps.
-
-    `calculate_totals`/`record_payments` read discount and payment fields off
-    an InvoiceManualCreate. The appointment's own lines are priced from the
-    booking snapshots by the endpoint, so the payload's items only need to
-    satisfy the schema; a snapshot row whose catalogue service is gone keeps
-    its line on the invoice but carries no catalogue reference here.
-    """
-    items = [
-        InvoiceItemManualCreate(
-            item_type="service",
-            service_id=item.service_id,
-            quantity=item.quantity or 1,
-            employee_id=appointment.barber_id,
-        )
-        for item in appointment_services
-        if item.service_id
-    ]
-    if items:
-        return InvoiceManualCreate(
-            customer_id=appointment.customer_id,
-            payment_method=canonical_method,
-            appointment_id=appointment.id,
-            items=items,
-        )
-    return InvoiceManualCreate.model_construct(
-        customer_id=appointment.customer_id,
-        payment_method=canonical_method,
-        appointment_id=appointment.id,
-        items=[],
-        discount_amount=Decimal("0.00"),
-        points_redeemed=Decimal("0.00"),
-        discount_reason=None,
-        split_payments=None,
-        approval_token=None,
-    )
-
-
-@router.post("/{appointment_id}/issue-invoice", response_model=IssueInvoiceResponse, status_code=status.HTTP_201_CREATED)
-def issue_invoice_from_appointment(
-    appointment_id: int,
-    payment_method: str = "cash",
-    approval_token: Optional[str] = None,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_cashier_manager_owner_write),
-):
-    """Issue the invoice for a finished appointment through the SAME money
-    rules as POST /invoices/manual.
-
-    This endpoint used to be a second, divergent checkout: snapshot prices
-    went in untaxed, no shift was stamped on the invoice or its payment, the
-    stock deduction was skipped whenever a service session existed, and the
-    follow-up work (PDF, WhatsApp) happened inline. It now runs the shared
-    PosCheckoutService steps — totals with VAT/service charge/loyalty,
-    shift-stamped payments, stock, loyalty, status history — keeping the one
-    appointment-specific trait: lines are priced from the prices snapshotted
-    at booking time, because a booking is a price commitment. WhatsApp
-    delivery is deliberately not done here; POST /invoices/{id}/send-whatsapp-pdf
-    is the one explicit path for that, exactly as after a manual sale.
-
-    One invoice per appointment is enforced by the DB unique index, which is
-    also this endpoint's idempotency story: a retry after a timeout answers
-    the structured APPOINTMENT_ALREADY_INVOICED 409 naming the invoice that
-    was created, instead of billing twice. Above the owner's approval limit a
-    cashier passes `approval_token` (POST /auth/manager-approval), like the
-    manual sale.
-    """
-    appointment = db.query(Appointment).options(*appointment_eager_options()).filter(Appointment.id == appointment_id).first()
-    if not appointment:
-        raise HTTPException(status_code=404, detail="الحجز غير موجود")
-    ensure_appointment_not_invoiced(db, appointment.id)
-
-    appointment_services = [item for item in (appointment.services or []) if item.is_active]
-    if not appointment_services:
-        raise HTTPException(status_code=400, detail="لا توجد خدمات فعالة داخل هذا الحجز لإصدار الفاتورة")
-
-    try:
-        canonical_method = normalize_payment_instrument(payment_method).value
-    except ValueError:
-        raise HTTPException(status_code=400, detail="طريقة الدفع غير صحيحة")
-    if canonical_method == "split":
-        raise HTTPException(status_code=400, detail="الدفع المقسوم متاح من نقطة البيع فقط")
-
-    # Same gates as the manual sale: closed month, financial policy, channel.
-    ensure_month_open(db, salon_now().date(), "إنشاء فواتير جديدة")
-    business_settings = db.query(BusinessSettings).first()
-    policy = get_financial_policy(db)
-    canonical_method = PosCheckoutService.validate_payment_channel(
-        policy, business_settings, canonical_method
-    )
-
-    # Same shift gate as the manual sale (invoices.py): the security
-    # setting OR the financial rule can require an open shift. Without
-    # this, appointment invoicing silently bypassed the owner's toggle.
-    try:
-        from app.services.runtime_settings_service import get_runtime_settings
-        from app.api.v1.endpoints.security_settings import DEFAULT_SECURITY_SETTINGS
-        from app.core.config import settings as _cfg
-        from app.api.deps import get_current_active_shift
-
-        sec_settings = get_runtime_settings(
-            "security_settings", DEFAULT_SECURITY_SETTINGS, db=db
-        )
-        is_test_db = bool(getattr(_cfg, "TESTING", False))
-        if (
-            sec_settings.get("requireShiftForSales", True)
-            or policy.get("requireOpenShiftForInvoices", True)
-        ) and not is_test_db:
-            get_current_active_shift(db=db, current_user=current_user)
-    except HTTPException:
-        raise
-    except Exception:
-        pass
-
-    # Snapshot subtotal, with the line validations this path always had.
-    subtotal = Decimal("0.00")
-    for item in appointment_services:
-        qty = item.quantity or 0
-        if qty <= 0:
-            raise HTTPException(status_code=400, detail="كمية خدمة الموعد يجب أن تكون أكبر من صفر")
-        unit_price = Decimal(str(item.price_snapshot or 0))
-        if unit_price < 0:
-            raise HTTPException(status_code=400, detail="سعر الخدمة في الموعد غير صالح")
-        subtotal += unit_price * qty
-    subtotal = subtotal.quantize(Decimal("0.01"))
-
-    payload = _appointment_checkout_payload(appointment, appointment_services, canonical_method)
-    totals = PosCheckoutService.calculate_totals(
-        db,
-        payload=payload,
-        current_user=current_user,
-        customer_id=appointment.customer_id,
-        subtotal=subtotal,
-        business_settings=business_settings,
-        policy=policy,
-    )
-
-    # Manager approval above the owner limit, same gate as the manual sale.
-    approval_limit = Decimal(str(policy.get("maxInvoiceWithoutApproval", 0) or 0))
-    approver_user_id: int | None = None
-    if (
-        policy.get("requireManagerApprovalAboveLimit")
-        and approval_limit > 0
-        and totals.final_amount > approval_limit
-        and normalize_role(current_user.role) == "cashier"
-    ):
-        approver = consume_manager_approval(
-            db,
-            approval_token,
-            purpose=PURPOSE_INVOICE_CREATE,
-            requester_id=int(current_user.id),
-        )
-        approver_user_id = approver.id
-
-    shift = current_shift_for(db, current_user)
-    customer = db.query(Customer).filter(Customer.customer_id == appointment.customer_id).first()
-    barber = db.query(Employee).filter(Employee.id == appointment.barber_id).first()
-
-    invoice = Invoice(
-        invoice_no=_generate_invoice_no(db),
-        appointment_id=appointment.id,
-        customer_id=appointment.customer_id,
-        customer_name_snapshot=(f"{customer.first_name or ''} {customer.last_name or ''}".strip() if customer else None),
-        barber_id=appointment.barber_id,
-        payment_method=canonical_method,
-        subtotal_amount=subtotal,
-        discount_amount=totals.total_discount,
-        points_redeemed=totals.points_redeemed,
-        redemption_discount_amount=totals.redemption_discount,
-        tax_rate=totals.tax_rate,
-        tax_amount=totals.tax_amount,
-        service_charge_amount=totals.service_charge_amount,
-        total_amount=totals.final_amount,
-        shift_id=shift.id if shift else None,
-        created_by_user_id=getattr(current_user, "id", None),
-    )
-    if approver_user_id and hasattr(Invoice, "approver_user_id"):
-        invoice.approver_user_id = approver_user_id
-    db.add(invoice)
-    try:
-        # The flush is where the one-invoice-per-appointment unique index
-        # fires; asking here (not at commit) keeps the loser of a double-issue
-        # race on the same structured 409 the pre-check above returns.
-        db.flush()
-    except IntegrityError:
-        db.rollback()
-        existing = existing_invoice_for_appointment(db, appointment.id)
-        if existing is not None:
-            raise_appointment_already_invoiced(existing)
-        raise
-
-    invoice_items = []
-    for item in appointment_services:
-        qty = item.quantity or 0
-        unit_price = Decimal(str(item.price_snapshot or 0))
-        line_total = unit_price * qty
-        invoice_items.append(
-            InvoiceItem(
-                invoice_id=invoice.id,
-                service_id=item.service_id,
-                service_name=item.service_name_snapshot,
-                quantity=qty,
-                unit_price=unit_price,
-                total_price=line_total,
-                employee_id=appointment.barber_id,
-                commission_amount=line_commission_amount(barber, line_total),
-            )
-        )
-    db.add_all(invoice_items)
-    db.flush()
-
-    update_customer_loyalty(db, appointment.customer_id, totals.final_amount, invoice_id=invoice.id)
-    # Always deduct: the old `session is None` gate silently skipped stock for
-    # session-based appointments; remove_stock's per-(source, product) guard
-    # makes a repeat call a no-op (same reasoning as the manual sale).
-    deduct_stock_for_invoice(db, invoice_id=invoice.id, created_by_user_id=getattr(current_user, "id", None))
-
-    PosCheckoutService.record_payments(
-        db,
-        invoice=invoice,
-        shift=shift,
-        current_user=current_user,
-        customer_id=appointment.customer_id,
-        main_barber_id=appointment.barber_id,
-        items=invoice_items,
-        payload=payload,
-        final_amount=totals.final_amount,
-    )
-
-    session = db.query(ServiceSession).filter(ServiceSession.appointment_id == appointment.id).first()
-    if session:
-        session.status = "completed"
-        db.add(session)
-
-    old_status = appointment.status
-    appointment.status = "done"
-    bump_appointment_version(appointment)
-    from app.services.appointment_status_history import record_status_change
-
-    record_status_change(
-        db,
-        appointment,
-        from_status=old_status,
-        to_status="done",
-        changed_by_user_id=getattr(current_user, "id", None),
-        source="invoice_payment",
-        reason=f"invoice {invoice.id}",
-    )
-
-    # PDF is best-effort, as on the manual path: a rendering failure must not
-    # fail a committed sale.
-    try:
-        pdf_path = generate_invoice_pdf(
-            invoice=invoice,
-            items=invoice_items,
-            customer=customer,
-            barber=barber,
-            shop_name=business_settings.salon_name if business_settings else "SalonPro",
-            shop_phone=business_settings.shop_phone if business_settings else None,
-        )
-        invoice.pdf_path = pdf_path
-    except Exception:
-        logger.exception("Error generating invoice PDF for appointment %s", appointment.id)
-
-    db.commit()
-    db.refresh(invoice)
-
-    _publish_appointment_event(
-        "appointment_status_changed",
-        appointment.id,
-        status="done",
-        old_status=old_status,
-        barber_id=appointment.barber_id,
-        customer_id=appointment.customer_id,
-    )
-
-    return IssueInvoiceResponse(
-        message="تم إصدار الفاتورة بنجاح",
-        invoice_id=invoice.id,
-        invoice_no=invoice.invoice_no,
-    )
