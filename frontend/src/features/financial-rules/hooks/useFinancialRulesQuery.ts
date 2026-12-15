@@ -26,14 +26,28 @@ export const FINANCIAL_RULES_HISTORY_QUERY_KEY = [
   "financial-rules-history",
 ] as const;
 
+export interface FinancialRulesHistoryFilters {
+  actor?: string;
+  fromDate?: string;
+  toDate?: string;
+}
+
 export function useFinancialRulesHistory(
   limit = 30,
   q = "",
+  filters?: FinancialRulesHistoryFilters,
   enabled = true,
 ) {
   return useQuery({
-    queryKey: [...FINANCIAL_RULES_HISTORY_QUERY_KEY, limit, q.trim()],
-    queryFn: () => getFinancialRulesHistory(limit, q),
+    queryKey: [
+      ...FINANCIAL_RULES_HISTORY_QUERY_KEY,
+      limit,
+      q.trim(),
+      filters?.actor?.trim() || "",
+      filters?.fromDate || "",
+      filters?.toDate || "",
+    ],
+    queryFn: () => getFinancialRulesHistory(limit, q, filters),
     staleTime: 30_000,
     retry: 1,
     enabled,

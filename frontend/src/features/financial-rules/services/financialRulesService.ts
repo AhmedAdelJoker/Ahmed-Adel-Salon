@@ -29,9 +29,16 @@ export async function saveFinancialRules(
 export async function getFinancialRulesHistory(
   limit = 30,
   q?: string,
+  filters?: { actor?: string; fromDate?: string; toDate?: string },
 ): Promise<FinancialRuleVersionRow[]> {
   const response = await api.get("/financial-rules/history", {
-    params: { limit, ...(q && q.trim() ? { q: q.trim() } : {}) },
+    params: {
+      limit,
+      ...(q && q.trim() ? { q: q.trim() } : {}),
+      ...(filters?.actor?.trim() ? { actor: filters.actor.trim() } : {}),
+      ...(filters?.fromDate ? { from_date: filters.fromDate } : {}),
+      ...(filters?.toDate ? { to_date: filters.toDate } : {}),
+    },
   });
   const data = response.data;
   if (Array.isArray(data)) return data as FinancialRuleVersionRow[];

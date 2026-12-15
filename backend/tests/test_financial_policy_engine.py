@@ -694,6 +694,53 @@ def test_history_search_filters_by_reason_and_actor(
     assert paged[0]["reason"] == "VAT increase"
 
 
+def test_history_filters_by_actor_and_date_range(
+    client, db_session, tmp_path, monkeypatch
+):
+    """actor + from_date/to_date narrow the history server-side."""
+    from datetime import date, timedelta
+
+    monkeypatch.setattr(
+        "app.services.runtime_settings_service._RUNTIME_SETTINGS_PATH",
+        tmp_path / "runtime_settings.json",
+    )
+    headers = _owner(client, db_session)
+    version = _rules_version(client, headers)
+    first = client.put(
+        "/api/v1/financial-rules",
+        json={"taxRate": 14, "expectedVersion": version},
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+    second = client.put(
+        "/api/v1/financial-rules",
+        json={"cashierDiscountLimit": 20, "expectedVersion": first.json()["version"]},
+        headers=headers,
+    )
+    assert second.status_code == 200, second.text
+
+    today = date.today()
+    by_actor = client.get(
+        "/api/v1/financial-rules/history?actor=policy_owner", headers=headers
+    ).json()
+    assert len(by_actor) >= 2
+    no_actor = client.get(
+        "/api/v1/financial-rules/history?actor=nobody_matches", headers=headers
+    ).json()
+    assert no_actor == []
+    range_in = client.get(
+        f"/api/v1/financial-rules/history?from_date={(today - timedelta(days=1)).isoformat()}"
+        f"&to_date={(today + timedelta(days=1)).isoformat()}",
+        headers=headers,
+    ).json()
+    assert len(range_in) >= 2
+    range_out = client.get(
+        f"/api/v1/financial-rules/history?to_date={(today - timedelta(days=2)).isoformat()}",
+        headers=headers,
+    ).json()
+    assert range_out == []
+
+
 def test_payroll_deductions_use_policy_as_of_period(
     client, db_session, tmp_path, monkeypatch
 ):

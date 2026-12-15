@@ -347,6 +347,14 @@ export default function useFinancialRules({
     writeStoredFinancialRules(savedRules, null, rulesVersion, storageUserId);
   }
 
+  /** Revert one field to its saved value, keeping every other draft. */
+  function revertField(key: string) {
+    setRules((previous) => ({
+      ...previous,
+      [key]: (savedRules as unknown as AnyRecord)[key],
+    }));
+  }
+
   async function executeSave(sectionKeys?: readonly string[]) {
     try {
       setSaving(true);
@@ -575,6 +583,7 @@ export default function useFinancialRules({
     updateRule,
     updatePaymentMethod,
     discardChanges,
+    revertField,
     saveRules,
     saveSection,
     exportRules,

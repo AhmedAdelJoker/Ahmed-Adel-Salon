@@ -3,7 +3,9 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import String, cast, or_
+from datetime import date
+
+from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import require_owner, require_owner_or_manager
@@ -484,18 +486,35 @@ def read_financial_rules_history(
     limit: int = Query(default=30, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     q: str | None = Query(default=None, max_length=100),
+    actor: str | None = Query(default=None, max_length=100),
+    from_date: date | None = Query(default=None),
+    to_date: date | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner),
 ):
     """Newest-first structured history of rule saves (before/after + reason).
 
     `q` filters server-side across the reason, the actor's name/username
-    and the version number, so search stays correct beyond one page.
+    and the version number; `actor` and the `from_date`/`to_date` range
+    narrow it further, so search stays correct beyond one page.
     """
     del current_user
     query = db.query(FinancialRuleVersion).options(
         joinedload(FinancialRuleVersion.changed_by)
     )
+    if from_date is not None:
+        query = query.filter(func.date(FinancialRuleVersion.created_at) >= from_date)
+    if to_date is not None:
+        query = query.filter(func.date(FinancialRuleVersion.created_at) <= to_date)
+    if actor and actor.strip():
+        term = f"%{actor.strip()}%"
+        query = query.filter(
+            FinancialRuleVersion.changed_by_id.in_(
+                db.query(User.id).filter(
+                    or_(User.username.ilike(term), User.full_name.ilike(term))
+                )
+            )
+        )
     if q and q.strip():
         term = f"%{q.strip()}%"
         actor_match = (

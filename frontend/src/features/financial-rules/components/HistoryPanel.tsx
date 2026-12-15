@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ChevronDown, FileLock2, RotateCcw, Search } from "lucide-react";
+import { ChevronDown, Download, FileLock2, RotateCcw, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,13 +84,25 @@ export function HistoryPanel({
   const [approverPassword, setApproverPassword] = useState("");
   const invalidateHistory = useInvalidateFinancialRulesHistory();
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [actor, setActor] = useState("");
+  const [debouncedActor, setDebouncedActor] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [limit, setLimit] = useState(30);
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQuery(searchTerm), 300);
     return () => window.clearTimeout(timer);
   }, [searchTerm]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedActor(actor), 300);
+    return () => window.clearTimeout(timer);
+  }, [actor]);
   const { data, isLoading, isFetching, isError, refetch } =
-    useFinancialRulesHistory(limit, debouncedQuery);
+    useFinancialRulesHistory(limit, debouncedQuery, {
+      actor: debouncedActor,
+      fromDate,
+      toDate,
+    });
 
   async function handleRestore() {
     if (!pendingRestore) return;
@@ -126,8 +138,56 @@ export function HistoryPanel({
     }
   }
 
-  // Filtering happens server-side (debounced q); rows arrive page-ready.
+  // Filtering happens server-side (debounced q/actor + date range);
+  // rows arrive page-ready.
   const rows = data || [];
+  const hasFilters = Boolean(
+    searchTerm || actor || fromDate || toDate,
+  );
+  function clearFilters() {
+    setSearchTerm("");
+    setActor("");
+    setFromDate("");
+    setToDate("");
+  }
+
+  // Export exactly what the audit view shows (filtered rows + diffs),
+  // as CSV with a BOM so Excel opens Arabic correctly.
+  function exportHistoryCsv() {
+    const header = [
+      t("finRules.thWhen"),
+      t("finRules.thActor"),
+      t("finRules.thReason"),
+      t("finRules.thEdit"),
+    ];
+    const cell = (value: unknown) =>
+      `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const lines = rows.map((row) => {
+      const changed = rowDiffs(row)
+        .map((diff) => {
+          const meta = FIELD_META[diff.key];
+          const label = meta ? t(meta.labelKey) : diff.key;
+          return `${label}: ${formatRuleValue(diff.before, diff.key, t)} ${diffArrow()} ${formatRuleValue(diff.after, diff.key, t)}`;
+        })
+        .join(" | ");
+      return [
+        row.created_at,
+        row.changed_by_name || "",
+        row.reason || "",
+        changed,
+      ].map(cell);
+    });
+    const csv = "\uFEFF" + [header.map(cell), ...lines].map((line) => line.join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `financial_rules_history_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
 
   if (isLoading) {
     return <SkeletonCard variant="content" />;
@@ -144,21 +204,71 @@ export function HistoryPanel({
       }
       description={t("finRules.historySubtitle")}
       count={rows.length}
-      countLabel={t("finRules.audit.count", { n: rows.length })}
+      countLabel={t("finRules.historyCount", { count: rows.length })}
       tools={
-        <div className="relative w-full sm:w-72">
-          <Search
-            size={16}
-            className="pointer-events-none absolute end-3.5 top-1/2 -translate-y-1/2 text-content-secondary"
-            aria-hidden="true"
-          />
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-64">
+            <Search
+              size={16}
+              className="pointer-events-none absolute end-3.5 top-1/2 -translate-y-1/2 text-content-secondary"
+              aria-hidden="true"
+            />
+            <Input
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder={t("finRules.historySearchPlaceholder")}
+              aria-label={t("finRules.historySearchAria")}
+              className="h-10 rounded-xl border-line/60 bg-raised pe-10 ps-4 text-xs font-semibold shadow-sm focus-visible:ring-accent/30"
+            />
+          </div>
           <Input
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={t("finRules.audit.searchPlaceholder")}
-            aria-label={t("finRules.audit.searchAria")}
-            className="h-10 rounded-xl border-line/60 bg-raised pe-10 ps-4 text-xs font-semibold shadow-sm focus-visible:ring-accent/30"
+            value={actor}
+            onChange={(e) => setActor(e.target.value)}
+            placeholder={t("finRules.historyActorPlaceholder")}
+            aria-label={t("finRules.thActor")}
+            className="h-10 w-full rounded-xl border-line/60 bg-raised px-4 text-xs font-semibold shadow-sm focus-visible:ring-accent/30 sm:w-44"
           />
+          <label className="flex items-center gap-1.5 text-[11px] font-bold text-content-secondary">
+            {t("finRules.historyFrom")}
+            <Input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="h-10 rounded-xl border-line/60 bg-raised px-3 text-xs font-semibold shadow-sm focus-visible:ring-accent/30"
+            />
+          </label>
+          <label className="flex items-center gap-1.5 text-[11px] font-bold text-content-secondary">
+            {t("finRules.historyTo")}
+            <Input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="h-10 rounded-xl border-line/60 bg-raised px-3 text-xs font-semibold shadow-sm focus-visible:ring-accent/30"
+            />
+          </label>
+          {hasFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={clearFilters}
+              className="min-h-11 gap-1 text-[11px] font-black text-content-secondary"
+            >
+              <X size={13} aria-hidden="true" />
+              {t("finRules.historyClearFilters")}
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={exportHistoryCsv}
+            disabled={rows.length === 0}
+            className="min-h-11 gap-1.5 text-[11px] font-black"
+          >
+            <Download size={13} aria-hidden="true" />
+            {t("finRules.historyExport")}
+          </Button>
         </div>
       }
     >
