@@ -152,7 +152,11 @@ export const FIELD_META: Record<
   requireOpenShiftForInvoices: { tab: "payments", controlId: "fr-switch-requireOpenShiftForInvoices", labelKey: "finRules.check.shiftBinding" },
   lockInvoicesAfterShiftClose: { tab: "payments", controlId: "fr-switch-lockInvoicesAfterShiftClose", labelKey: "finRules.check.lockClosed" },
   enableAutoShiftClose: { tab: "payments", controlId: "fr-switch-enableAutoShiftClose", labelKey: "finRules.autoClose.toggleTitle" },
-  defaultPaymentMethod: { tab: "payments", labelKey: "finRules.pref.title" },
+  defaultPaymentMethod: {
+    tab: "payments",
+    labelKey: "finRules.pref.title",
+    controlId: "fr-default-payment",
+  },
   shiftAutoCloseGracePeriod: { tab: "payments", controlId: "fr-num-shiftAutoCloseGracePeriod", labelKey: "finRules.field.grace" },
   autoLockShiftHours: { tab: "payments", controlId: "fr-num-autoLockShiftHours", labelKey: "finRules.field.autoLock" },
   shiftCloseWarningMinutes: { tab: "payments", controlId: "fr-num-shiftCloseWarningMinutes", labelKey: "finRules.field.closeWarning" },

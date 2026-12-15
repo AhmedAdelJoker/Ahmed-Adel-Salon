@@ -78,7 +78,7 @@ export function PaymentsPanel({
 
         <div className="border-t border-line/50 px-6 pb-6 pt-5">
           <h3 className="mb-2 text-[11px] font-black text-content-secondary">{t("finRules.pref.title")}</h3>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div id="fr-default-payment" tabIndex={-1} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {methods.map((method) => {
               const selected = rules.defaultPaymentMethod === method;
               const channelEnabled = Boolean(rules.enabledPaymentMethods?.[method]);

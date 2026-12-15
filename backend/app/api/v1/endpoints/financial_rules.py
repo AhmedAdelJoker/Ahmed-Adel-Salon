@@ -3,9 +3,9 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 from fastapi import APIRouter, Depends, HTTPException, Query
-from datetime import date
+from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import String, cast, func, or_
+from sqlalchemy import String, cast, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import require_owner, require_owner_or_manager
@@ -502,10 +502,19 @@ def read_financial_rules_history(
     query = db.query(FinancialRuleVersion).options(
         joinedload(FinancialRuleVersion.changed_by)
     )
+    # Half-open ranges keep the created_at index usable (func.date() would
+    # force a scan): [from 00:00, to+1d 00:00) in the session timezone is
+    # exactly the day comparison these filters promise.
     if from_date is not None:
-        query = query.filter(func.date(FinancialRuleVersion.created_at) >= from_date)
+        query = query.filter(
+            FinancialRuleVersion.created_at
+            >= datetime.combine(from_date, time.min)
+        )
     if to_date is not None:
-        query = query.filter(func.date(FinancialRuleVersion.created_at) <= to_date)
+        query = query.filter(
+            FinancialRuleVersion.created_at
+            < datetime.combine(to_date + timedelta(days=1), time.min)
+        )
     if actor and actor.strip():
         term = f"%{actor.strip()}%"
         query = query.filter(

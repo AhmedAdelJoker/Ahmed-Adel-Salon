@@ -44,7 +44,7 @@ export {
 export { OverviewPanel } from "./components/OverviewPanel";
 export { RulesPanel } from "./components/RulesPanel";
 export { PaymentsPanel } from "./components/PaymentsPanel";
-export { HistoryPanel } from "./components/HistoryPanel";
+export { HistoryPanel, historyCsvCell } from "./components/HistoryPanel";
 export { PreviewPanel } from "./components/PreviewPanel";
 export { BracketsEditor } from "./components/BracketsEditor";
 export { ToggleRule, NumberField } from "./components/primitives";

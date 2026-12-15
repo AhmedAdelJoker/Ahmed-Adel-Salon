@@ -7,6 +7,7 @@ import { managerApprovalService } from "@/services/managerApprovalService";
 import {
   DEFAULT_FINANCIAL_RULES,
   DEFAULT_FINANCIAL_SYNC_STATUS,
+  FIELD_META,
   FINANCIAL_RULE_SECTIONS,
   FINANCIAL_RULES_STORAGE_KEY,
   PAYMENT_METHOD_ORDER,
@@ -359,7 +360,26 @@ export default function useFinancialRules({
     try {
       setSaving(true);
       const sanitizedRules = sanitizeFinancialRules(rules);
-      setRules(sanitizedRules);
+      // Repair is never silent: values outside their range are clamped, and
+      // the owner is told which fields moved. Scoped saves only write back
+      // their own slice, so an unrelated invalid section can never rewrite
+      // (or block) the draft being saved.
+      const adjustedKeys = diffRuleKeys(rules, sanitizedRules).filter(
+        (key) => !sectionKeys || sectionKeys.includes(key),
+      );
+      setRules((previous) =>
+        sectionKeys
+          ? {
+              ...previous,
+              ...Object.fromEntries(
+                sectionKeys.map((key) => [
+                  key,
+                  (sanitizedRules as unknown as AnyRecord)[key],
+                ]),
+              ),
+            }
+          : sanitizedRules,
+      );
       // Coherence gate: invalid brackets / inverted social range /
       // all-channels-off block the save instead of being silently
       // repaired by sanitization. Scoped saves only validate their slice.
@@ -369,6 +389,19 @@ export default function useFinancialRules({
       );
       if (validationErrors.length > 0) {
         const message = t(validationErrors[0]);
+        toast.error(message);
+        setSyncStatus((current) => ({
+          ...current,
+          lastMessage: message,
+          lastMessageTone: "warning" as const,
+        }));
+        return false;
+      }
+      if (adjustedKeys.length > 0) {
+        const fields = adjustedKeys
+          .map((key) => (FIELD_META[key] ? t(FIELD_META[key].labelKey) : key))
+          .join(" · ");
+        const message = t("finRulesHook.valuesAdjusted", { fields });
         toast.error(message);
         setSyncStatus((current) => ({
           ...current,

@@ -37,6 +37,19 @@ import type {
 
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 
+/**
+ * One CSV cell: quoted/escaped, and formula-leading text neutralized so a
+ * reason or actor cannot execute when the export is opened in Excel.
+ * Signed plain numbers keep their sign (they are data, not formulas).
+ */
+export function historyCsvCell(value: unknown): string {
+  let text = String(value ?? "");
+  if (/^[=+\-@\t\r]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text)) {
+    text = `'${text}`;
+  }
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
 function rowDiffs(row: FinancialRuleVersionRow) {
   const before = (row.old_values || {}) as AnyRecord;
   const after = (row.new_values || {}) as AnyRecord;
@@ -65,12 +78,16 @@ export function HistoryPanel({
   t,
   locale,
   currentVersion,
+  currentRules,
   draftDirty = false,
   onRestored,
 }: {
   t: TranslateFn;
   locale: string;
   currentVersion: number;
+  /** Live saved rules: the restore dialog diffs against these, not the
+   *  target version's own old_values (which may be stale by now). */
+  currentRules?: AnyRecord;
   draftDirty?: boolean;
   onRestored?: () => void;
 }) {
@@ -160,8 +177,7 @@ export function HistoryPanel({
       t("finRules.thReason"),
       t("finRules.thEdit"),
     ];
-    const cell = (value: unknown) =>
-      `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const cell = historyCsvCell;
     const lines = rows.map((row) => {
       const changed = rowDiffs(row)
         .map((diff) => {
@@ -204,7 +220,7 @@ export function HistoryPanel({
       }
       description={t("finRules.historySubtitle")}
       count={rows.length}
-      countLabel={t("finRules.historyCount", { count: rows.length })}
+      countLabel={t("finRules.historyUnit", { count: rows.length })}
       tools={
         <div className="flex w-full flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-64">
@@ -218,7 +234,7 @@ export function HistoryPanel({
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={t("finRules.historySearchPlaceholder")}
               aria-label={t("finRules.historySearchAria")}
-              className="h-10 rounded-xl border-line/60 bg-raised pe-10 ps-4 text-xs font-semibold shadow-sm focus-visible:ring-accent/30"
+              className="h-11 rounded-xl border-line/60 bg-raised pe-10 ps-4 text-xs font-semibold shadow-sm focus-visible:ring-accent/30"
             />
           </div>
           <Input
@@ -226,7 +242,7 @@ export function HistoryPanel({
             onChange={(e) => setActor(e.target.value)}
             placeholder={t("finRules.historyActorPlaceholder")}
             aria-label={t("finRules.thActor")}
-            className="h-10 w-full rounded-xl border-line/60 bg-raised px-4 text-xs font-semibold shadow-sm focus-visible:ring-accent/30 sm:w-44"
+            className="h-11 w-full rounded-xl border-line/60 bg-raised px-4 text-xs font-semibold shadow-sm focus-visible:ring-accent/30 sm:w-44"
           />
           <label className="flex items-center gap-1.5 text-[11px] font-bold text-content-secondary">
             {t("finRules.historyFrom")}
@@ -234,7 +250,7 @@ export function HistoryPanel({
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="h-10 rounded-xl border-line/60 bg-raised px-3 text-xs font-semibold shadow-sm focus-visible:ring-accent/30"
+              className="h-11 rounded-xl border-line/60 bg-raised px-3 text-xs font-semibold shadow-sm focus-visible:ring-accent/30"
             />
           </label>
           <label className="flex items-center gap-1.5 text-[11px] font-bold text-content-secondary">
@@ -243,7 +259,7 @@ export function HistoryPanel({
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="h-10 rounded-xl border-line/60 bg-raised px-3 text-xs font-semibold shadow-sm focus-visible:ring-accent/30"
+              className="h-11 rounded-xl border-line/60 bg-raised px-3 text-xs font-semibold shadow-sm focus-visible:ring-accent/30"
             />
           </label>
           {hasFilters && (
@@ -475,27 +491,35 @@ export function HistoryPanel({
               })}
             </p>
             <ul className="max-h-40 space-y-1 overflow-y-auto">
-              {rowDiffs(pendingRestore).map((diff) => (
-                <li
-                  key={diff.key}
-                  className="flex flex-wrap items-center gap-2 rounded-lg border border-line/50 bg-sunken/40 px-3 py-1.5 text-[11px] font-bold"
-                >
-                  <span className="text-content">
-                    {FIELD_META[diff.key]
-                      ? t(FIELD_META[diff.key].labelKey)
-                      : diff.key}
-                  </span>
-                  <span className="text-danger line-through">
-                    {formatRuleValue(diff.before, diff.key, t)}
-                  </span>
-                  <span aria-hidden="true" className="text-content-tertiary">
-                    {diffArrow()}
-                  </span>
-                  <span className="text-success">
-                    {formatRuleValue(diff.after, diff.key, t)}
-                  </span>
-                </li>
-              ))}
+              {rowDiffs(pendingRestore).map((diff) => {
+                // What the restore actually replaces is the LIVE value,
+                // not the one recorded in this version's old_values
+                // (intermediate saves may have moved it since).
+                const liveBefore = currentRules?.[diff.key];
+                const before =
+                  liveBefore === undefined ? diff.before : liveBefore;
+                return (
+                  <li
+                    key={diff.key}
+                    className="flex flex-wrap items-center gap-2 rounded-lg border border-line/50 bg-sunken/40 px-3 py-1.5 text-[11px] font-bold"
+                  >
+                    <span className="text-content">
+                      {FIELD_META[diff.key]
+                        ? t(FIELD_META[diff.key].labelKey)
+                        : diff.key}
+                    </span>
+                    <span className="text-danger line-through">
+                      {formatRuleValue(before, diff.key, t)}
+                    </span>
+                    <span aria-hidden="true" className="text-content-tertiary">
+                      {diffArrow()}
+                    </span>
+                    <span className="text-success">
+                      {formatRuleValue(diff.after, diff.key, t)}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   HistoryPanel,
   getFinancialRulesHistory,
+  historyCsvCell,
 } from "@/features/financial-rules";
 
 // Mock by resolved module path: the component imports the service
@@ -21,13 +22,18 @@ vi.mock("@/features/financial-rules/services/financialRulesService", () => ({
 const t = (key: string, options?: Record<string, unknown>) =>
   options?.count !== undefined ? `${key}:${options.count}` : key;
 
-function renderPanel() {
+function renderPanel(currentRules?: Record<string, unknown>) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <HistoryPanel t={t} locale="ar-EG" currentVersion={6} />
+      <HistoryPanel
+        t={t}
+        locale="ar-EG"
+        currentVersion={6}
+        currentRules={currentRules}
+      />
     </QueryClientProvider>,
   );
 }
@@ -104,7 +110,9 @@ describe("HistoryPanel", () => {
       },
     ] as never);
 
-    renderPanel();
+    // The live saved rules are the restore's real "before": the target
+    // version's own old_values (0) are stale here.
+    renderPanel({ taxRate: 7, allowNegativeInventory: false });
     expect(await screen.findByText("أحمد المالك")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("finRules.restoreAction"));
@@ -113,6 +121,8 @@ describe("HistoryPanel", () => {
       await screen.findByText("finRules.restoreTarget"),
     ).toBeInTheDocument();
     expect(screen.getByText("finRules.field.taxRate")).toBeInTheDocument();
+    expect(screen.getByText("7")).toBeInTheDocument();
+    expect(screen.queryByText("0")).not.toBeInTheDocument();
     expect(screen.getByText("14")).toBeInTheDocument();
     expect(
       screen.getByText("finRules.protection.off"),
@@ -120,6 +130,14 @@ describe("HistoryPanel", () => {
     expect(
       screen.getByText("finRules.protection.on"),
     ).toBeInTheDocument();
+  });
+
+  it("neutralizes spreadsheet formulas in CSV cells but keeps signed numbers", () => {
+    expect(historyCsvCell("=SUM(A1:A2)")).toBe("\"'=SUM(A1:A2)\"");
+    expect(historyCsvCell("+cmd | ' /C calc'")).toBe("\"'+cmd | ' /C calc'\"");
+    expect(historyCsvCell("@import")).toBe("\"'@import\"");
+    expect(historyCsvCell("-12.34")).toBe("\"-12.34\"");
+    expect(historyCsvCell('say "hi"')).toBe("\"say \"\"hi\"\"\"");
   });
 
   it("shows the empty state when there is no history", async () => {

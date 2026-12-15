@@ -1,8 +1,8 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import i18n from "@/i18n";
 import FinancialRules from "@/pages/owner/FinancialRules";
@@ -70,12 +70,22 @@ function renderPage() {
     ],
     { initialEntries: ["/"] },
   );
-  return render(<RouterProvider router={router} />);
+  return { router, ...render(<RouterProvider router={router} />) };
 }
 
 describe("financial rules approval ceremony", () => {
+  // This project does not enable vitest globals, so RTL cannot register
+  // its automatic cleanup: an open dialog from one test would hide the
+  // next test's page behind the modal.
+  afterEach(cleanup);
+
   beforeEach(async () => {
     vi.clearAllMocks();
+    // clearAllMocks keeps implementations: restore the setup default so a
+    // stored draft from one test never leaks into the next.
+    vi.mocked(window.localStorage.getItem).mockImplementation((key: string) =>
+      key === "language" ? "ar" : null,
+    );
     await i18n.changeLanguage("ar");
     apiGet.mockImplementation(async (url: string) => {
       if (url === "/financial-rules") {
@@ -119,6 +129,12 @@ describe("financial rules approval ceremony", () => {
     expect(within(dialog).getByText("0")).toBeInTheDocument();
     expect(within(dialog).getByText("14")).toBeInTheDocument();
     expect(apiPut).not.toHaveBeenCalled();
+
+    // Close properly: an open Radix modal keeps the scroll lock on body,
+    // which would hide the next test's page from the a11y tree.
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: t("finRules.cancelAction") }),
+    );
   });
 
   it("asks before Undo discards the draft", async () => {
@@ -140,5 +156,28 @@ describe("financial rules approval ceremony", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: t("finRules.undo") }));
 
     await waitFor(() => expect(byId("dock-save-btn")).toBeDisabled());
+  });
+
+  it("writes the tab to the URL only after the owner picks one", async () => {
+    // A clean draft on purpose: an unsaved draft activates the navigation
+    // blocker, which (correctly) refuses the URL update as a navigation.
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.body.hasAttribute("data-scroll-locked")).toBe(false);
+    const { router } = renderPage();
+
+    await waitFor(() => expect(byId("dock-save-btn")).toBeInTheDocument());
+    expect(router.state.location.search).toBe("");
+
+    fireEvent.focusIn(
+      screen.getByRole("tab", { name: t("finRules.tabs.payments") }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("tab", { name: t("finRules.tabs.payments") }),
+      ).toHaveAttribute("aria-selected", "true"),
+    );
+    await waitFor(() =>
+      expect(router.state.location.search).toBe("?tab=payments"),
+    );
   });
 });

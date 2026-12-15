@@ -34,7 +34,6 @@ import {
   HistoryPanel,
   OverviewPanel,
   PaymentsPanel,
-  PreviewPanel,
   RulesPanel,
   useFinancialRules,
   validateRulesForSave,
@@ -101,7 +100,11 @@ export default function FinancialRules() {
     if (TABS.some((tab) => tab.id === tabParam)) setActiveTab(tabParam);
   }, [searchParams, setActiveTab]);
   useEffect(() => {
-    if (searchParams.get("tab") === activeTab) return;
+    const currentParam = searchParams.get("tab");
+    if (currentParam === activeTab) return;
+    // The default tab on first paint is not a choice: do not stamp
+    // ?tab=overview into a URL that never asked for it.
+    if (!currentParam && activeTab === "overview") return;
     lastAppliedTabParam.current = activeTab;
     const next = new URLSearchParams(searchParams);
     next.set("tab", activeTab);
@@ -423,10 +426,7 @@ export default function FinancialRules() {
         </TabsList>
 
         <TabsContent value="overview" className="mt-5">
-          <div className="space-y-6">
-            <OverviewPanel rules={rules} savedRules={savedRules} metrics={metrics} isDirty={isDirty} t={t} onJump={jumpToControl} />
-            <PreviewPanel draftRules={rules} t={t} />
-          </div>
+          <OverviewPanel rules={rules} savedRules={savedRules} metrics={metrics} isDirty={isDirty} t={t} onJump={jumpToControl} />
         </TabsContent>
         <TabsContent value="rules" className="mt-5">
           <RulesPanel rules={rules} savedRules={savedRules} updateRule={updateRule} onSaveSection={handleSaveSection} saving={saving} t={t} />
@@ -439,6 +439,7 @@ export default function FinancialRules() {
             t={t}
             locale={locale}
             currentVersion={rulesVersion}
+            currentRules={savedRules as unknown as Record<string, unknown>}
             draftDirty={isDirty}
             onRestored={() => void loadData({ background: true })}
           />

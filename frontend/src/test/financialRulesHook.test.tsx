@@ -233,6 +233,37 @@ describe("useFinancialRules maker–checker gate", () => {
     expect(enabled[result.current.rules.defaultPaymentMethod]).toBe(true);
   });
 
+  it("clamps out-of-range values, reports them, and never saves silently", async () => {
+    const { result } = await renderLoadedHook();
+
+    act(() => result.current.updateRule("taxRate", 150));
+    await act(async () => {
+      await result.current.saveRules();
+    });
+
+    expect(result.current.rules.taxRate).toBe(100);
+    expect(apiPut).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it("a scoped save leaves an unrelated out-of-range draft untouched", async () => {
+    const { result } = await renderLoadedHook();
+
+    act(() => {
+      result.current.updateRule("taxRate", 150);
+      result.current.updateRule("allowNegativeInventory", true);
+    });
+    await act(async () => {
+      await result.current.saveSection("inventory");
+    });
+
+    expect(apiPut).toHaveBeenCalledTimes(1);
+    // The inventory slice saved; the taxes draft is neither clamped nor sent.
+    expect(result.current.rules.taxRate).toBe(150);
+    const payload = vi.mocked(apiPut).mock.calls[0][1] as Record<string, unknown>;
+    expect(payload.taxRate).toBeUndefined();
+  });
+
   // Last on purpose: it overrides the shared localStorage mock's impl.
   it("restores an offline draft as unsaved work instead of overwriting it", async () => {
     const stored = {
