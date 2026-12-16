@@ -81,9 +81,11 @@ export function TableCard({
             {count != null && (
               <span
                 className="inline-flex shrink-0 items-center rounded-full border border-line bg-accent/5 px-2 py-0.5 text-[11px] font-bold tabular-nums text-content-tertiary"
-                aria-label={typeof countLabel === "string" ? countLabel : String(count)}
               >
                 {count}
+                {typeof countLabel === "string" && (
+                  <span className="sr-only"> {countLabel}</span>
+                )}
               </span>
             )}
           </div>

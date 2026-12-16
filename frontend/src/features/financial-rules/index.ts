@@ -31,6 +31,7 @@ export {
   getFinancialRules,
   saveFinancialRules,
   getFinancialRulesHistory,
+  restoreFinancialRules,
   previewFinancialRules,
   downloadFinancialRulesExport,
 } from "./services/financialRulesService";

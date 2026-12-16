@@ -67,14 +67,17 @@ function readStoredFinancialRules(
     // key is still read once so existing drafts survive the change.
     const scoped = scopedStorageKey(userId);
     let raw = localStorage.getItem(scoped);
-    if (!raw && scoped !== FINANCIAL_RULES_STORAGE_KEY) {
-      // One-time migration: the legacy shared key must not stay readable
-      // forever on a shared terminal, or one user's unsaved sensitive
-      // draft gets adopted by the next user.
+    if (scoped !== FINANCIAL_RULES_STORAGE_KEY) {
       const legacy = localStorage.getItem(FINANCIAL_RULES_STORAGE_KEY);
       if (legacy) {
-        raw = legacy;
-        localStorage.setItem(scoped, legacy);
+        if (!raw) {
+          // One-time migration: the legacy shared key must not stay
+          // readable forever on a shared terminal, or one user's unsaved
+          // sensitive draft gets adopted by the next user.
+          raw = legacy;
+          localStorage.setItem(scoped, legacy);
+        }
+        // Even when a scoped draft already won, the shared key is stale.
         localStorage.removeItem(FINANCIAL_RULES_STORAGE_KEY);
       }
     }
@@ -297,6 +300,11 @@ export default function useFinancialRules({
         ...previous.enabledPaymentMethods,
         [key]: value,
       };
+      // Never leave an all-off tender set in the draft: the till cannot
+      // take a payment, and the sanitizer would repair it later anyway.
+      if (!Object.values(enabledPaymentMethods).some(Boolean)) {
+        enabledPaymentMethods.cash = true;
+      }
       // A disabled channel can never stay the default tender: if the
       // default is not enabled after this change (turned off, or it was
       // already pointing at a disabled one), move it to an enabled
@@ -500,10 +508,24 @@ export default function useFinancialRules({
           })
         : sanitizedRules;
       setSavedRules(nextSaved);
+      // Store the draft as it exists in memory: a scoped save leaves the
+      // other sections exactly as they were, so the cache must not carry
+      // the full sanitized document.
+      const draftAfterSave = sectionKeys
+        ? ({
+            ...rules,
+            ...Object.fromEntries(
+              sectionKeys.map((key) => [
+                key,
+                (sanitizedRules as unknown as AnyRecord)[key],
+              ]),
+            ),
+          } as unknown as FinancialRules)
+        : sanitizedRules;
       writeStoredFinancialRules(
         nextSaved,
-        diffRuleKeys(sanitizedRules, nextSaved).length
-          ? sanitizedRules
+        diffRuleKeys(draftAfterSave, nextSaved).length
+          ? draftAfterSave
           : null,
         newVersion,
         storageUserId,

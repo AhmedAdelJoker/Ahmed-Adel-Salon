@@ -108,7 +108,11 @@ def _policy_as_of(db: Session, period_year: int, period_month: int) -> dict:
     # the oldest save overall (its before-document is the fallback for
     # periods that predate the first recorded save). Keep the original
     # day comparison: created_at's calendar date <= period_end.
-    cutoff = datetime.combine(period_end + timedelta(days=1), datetime.min.time())
+    # The period end is a salon date: convert it like every other stored
+    # instant, or a save after local midnight lands on the wrong period.
+    cutoff = salon_to_utc_naive(
+        datetime.combine(period_end + timedelta(days=1), datetime.min.time())
+    )
     row = (
         db.query(FinancialRuleVersion)
         .filter(

@@ -170,15 +170,25 @@ export function HistoryPanel({
     return Object.keys(target)
       .map((key) => ({
         key,
-        before: currentRules?.[key] ?? previous[key],
+        // Own-property check, not ??: a live null is a real value.
+        before:
+          currentRules && key in currentRules ? currentRules[key] : previous[key],
         after: target[key],
       }))
       .filter(
         (diff) => JSON.stringify(diff.before) !== JSON.stringify(diff.after),
       );
   })();
+  // The backend gates on the live gate flag OR the target's, so a restore
+  // that turns the gate on can still need a co-signer here.
+  const restoreGateActive =
+    Boolean(currentRules?.requireSecondApproverForSensitiveRules) ||
+    Boolean(
+      ((pendingRestore?.new_values || {}) as AnyRecord)
+        .requireSecondApproverForSensitiveRules,
+    );
   const restoreNeedsApprover =
-    Boolean(currentRules?.requireSecondApproverForSensitiveRules) &&
+    restoreGateActive &&
     restoreDiffs.some((diff) =>
       (SENSITIVE_RULE_KEYS as readonly string[]).includes(diff.key),
     );
@@ -312,13 +322,6 @@ export function HistoryPanel({
         </div>
       }
     >
-      {restoreErrorKey && (
-        <div className="p-4 pb-0">
-          <InlineNotice tone="warning" className="rounded-xl">
-            {t(restoreErrorKey)}
-          </InlineNotice>
-        </div>
-      )}
       {isError ? (
         <div className="space-y-3 p-4">
           <InlineNotice tone="warning" className="rounded-xl">
@@ -506,6 +509,7 @@ export function HistoryPanel({
       confirmText={t("finRules.restoreAction")}
       cancelText={t("finRules.cancelAction")}
       loading={restoring}
+      confirmDisabled={restoreDiffs.length === 0}
       onConfirm={handleRestore}
     >
       <div className="space-y-2">
@@ -517,6 +521,11 @@ export function HistoryPanel({
                 date: formatDate(pendingRestore.created_at, locale),
               })}
             </p>
+            {restoreDiffs.length === 0 ? (
+              <p className="text-xs font-bold text-content-secondary">
+                {t("finRules.restoreNoChanges")}
+              </p>
+            ) : (
             <ul className="max-h-40 space-y-1 overflow-y-auto">
               {restoreDiffs.map((diff) => (
                 <li
@@ -528,6 +537,7 @@ export function HistoryPanel({
                       ? t(FIELD_META[diff.key].labelKey)
                       : diff.key}
                   </span>
+                  <span className="sr-only">{t("finRules.diffBefore")}</span>
                   <span className="text-danger line-through">
                     {formatRuleValue(diff.before, diff.key, t)}
                   </span>
@@ -541,6 +551,7 @@ export function HistoryPanel({
                 </li>
               ))}
             </ul>
+            )}
           </div>
         )}
         {restoreErrorKey && (

@@ -21,6 +21,7 @@ export const ConfirmDialog = ({
   cancelText = "إلغاء",
   variant = "danger",
   loading = false,
+  confirmDisabled = false,
   children,
 }: {
   open: boolean;
@@ -32,6 +33,7 @@ export const ConfirmDialog = ({
   cancelText?: string;
   variant?: string;
   loading?: boolean;
+  confirmDisabled?: boolean;
   children?: React.ReactNode;
 }) => {
   const isDanger = variant === "danger";
@@ -83,7 +85,7 @@ export const ConfirmDialog = ({
           <Button
             type="button"
             variant={isDanger ? "danger" : "primary"}
-            disabled={loading}
+            disabled={loading || confirmDisabled}
             onClick={onConfirm}
             loading={loading}
           >

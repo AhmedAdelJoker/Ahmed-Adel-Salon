@@ -1,11 +1,12 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   HistoryPanel,
   getFinancialRulesHistory,
   historyCsvCell,
+  restoreFinancialRules,
 } from "@/features/financial-rules";
 
 // Mock by resolved module path: the component imports the service
@@ -130,6 +131,42 @@ describe("HistoryPanel", () => {
     expect(
       screen.getByText("finRules.protection.on"),
     ).toBeInTheDocument();
+  });
+
+  it("sends the edited restore reason with the restore", async () => {
+    vi.mocked(restoreFinancialRules).mockClear();
+    vi.mocked(getFinancialRulesHistory).mockResolvedValue([
+      {
+        id: 12,
+        version: 8,
+        changed_by_id: 2,
+        changed_by_name: "أحمد المالك",
+        reason: "تعديل",
+        old_values: { taxRate: 0 },
+        new_values: { taxRate: 14 },
+        created_at: "2026-12-03T09:30:00",
+      },
+    ] as never);
+
+    renderPanel({ taxRate: 7 });
+    expect(await screen.findByText("أحمد المالك")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("finRules.restoreAction"));
+    await screen.findByText("finRules.restoreTarget");
+    fireEvent.change(screen.getByLabelText("finRules.restoreReasonLabel"), {
+      target: { value: "سبب مخصص" },
+    });
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "finRules.restoreAction" }),
+    );
+
+    await waitFor(() =>
+      expect(restoreFinancialRules).toHaveBeenCalledWith(12, {
+        expectedVersion: 6,
+        reason: "سبب مخصص",
+      }),
+    );
   });
 
   it("neutralizes spreadsheet formulas in CSV cells but keeps signed numbers", () => {

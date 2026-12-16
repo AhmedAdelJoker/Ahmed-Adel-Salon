@@ -302,7 +302,7 @@ export default function FinancialRules() {
               className="h-11 w-full rounded-xl sm:w-56"
             />
           </div>
-          {secondApproverRequired && (
+          {secondApproverRequired && hasSensitiveChanges && (
             <>
               <div className="space-y-1">
                 <label htmlFor="dock-approver-username" className="block text-[11px] font-bold text-content-secondary">
