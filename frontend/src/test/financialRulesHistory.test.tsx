@@ -1,6 +1,6 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   HistoryPanel,
@@ -138,6 +138,34 @@ describe("HistoryPanel", () => {
     expect(historyCsvCell("@import")).toBe("\"'@import\"");
     expect(historyCsvCell("-12.34")).toBe("\"-12.34\"");
     expect(historyCsvCell('say "hi"')).toBe("\"say \"\"hi\"\"\"");
+  });
+
+  it("shows every key the restore changes, including ones changed after the target", async () => {
+    vi.mocked(getFinancialRulesHistory).mockResolvedValue([
+      {
+        id: 13,
+        version: 5,
+        changed_by_id: 2,
+        changed_by_name: "أحمد المالك",
+        reason: "تعديل",
+        old_values: { taxRate: 0, discountRate: 50 },
+        new_values: { taxRate: 14, discountRate: 50 },
+        created_at: "2026-12-04T09:30:00",
+      },
+    ] as never);
+
+    // v6 moved the discount after v5: restoring v5 must show 25 -> 50.
+    renderPanel({ taxRate: 14, discountRate: 25 });
+    expect(await screen.findByText("أحمد المالك")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("finRules.restoreAction"));
+    await screen.findByText("finRules.restoreTarget");
+    const dialog = screen.getByRole("dialog");
+
+    // taxRate already equals the target: a no-op row is noise.
+    expect(within(dialog).queryByText("14")).not.toBeInTheDocument();
+    expect(within(dialog).getByText("25")).toBeInTheDocument();
+    expect(within(dialog).getByText("50")).toBeInTheDocument();
   });
 
   it("shows the empty state when there is no history", async () => {

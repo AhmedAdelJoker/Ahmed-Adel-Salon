@@ -17,7 +17,7 @@ import InlineNotice from "@/components/shared/InlineNotice";
 import { TableCard } from "@/components/shared/TableCard";
 import { SkeletonCard } from "@/components/shared/PremiumUI";
 import { cn } from "@/lib/core/utils";
-import { FIELD_META } from "@/features/financial-rules/constants";
+import { FIELD_META, SENSITIVE_RULE_KEYS } from "@/features/financial-rules/constants";
 import { diffRuleKeys, errorCodeOf } from "@/features/financial-rules/schema";
 import { restoreFinancialRules } from "@/features/financial-rules/services/financialRulesService";
 import { managerApprovalService } from "@/services/managerApprovalService";
@@ -129,7 +129,7 @@ export function HistoryPanel({
       // Same maker–checker ceremony as a save: when a second approver
       // co-signs, mint their purpose-bound token here and send only it.
       let approvalToken: string | undefined;
-      if (approverUsername.trim()) {
+      if (restoreNeedsApprover && approverUsername.trim()) {
         const approval = await managerApprovalService.issue(
           approverUsername,
           approverPassword,
@@ -148,8 +148,8 @@ export function HistoryPanel({
       invalidateHistory();
       onRestored?.();
     } catch (error) {
+      // Keep the dialog open: the error explains what to fix before retry.
       setRestoreErrorKey(restoreErrorKeyOf(error));
-      setPendingRestore(null);
     } finally {
       setRestoring(false);
     }
@@ -158,6 +158,29 @@ export function HistoryPanel({
   // Filtering happens server-side (debounced q/actor + date range);
   // rows arrive page-ready.
   const rows = data || [];
+  // What restoring this version really changes: the live saved rules against
+  // the target snapshot, not the version's own old_values (stale after later
+  // saves). Keys the target did not touch are not part of the restore.
+  const restoreDiffs = (() => {
+    if (!pendingRestore) return [];
+    const target = (pendingRestore.new_values || {}) as AnyRecord;
+    if (!Object.keys(target).length) return rowDiffs(pendingRestore);
+    const previous = (pendingRestore.old_values || {}) as AnyRecord;
+    return Object.keys(target)
+      .map((key) => ({
+        key,
+        before: currentRules?.[key] ?? previous[key],
+        after: target[key],
+      }))
+      .filter(
+        (diff) => JSON.stringify(diff.before) !== JSON.stringify(diff.after),
+      );
+  })();
+  const restoreNeedsApprover =
+    Boolean(currentRules?.requireSecondApproverForSensitiveRules) &&
+    restoreDiffs.some((diff) =>
+      (SENSITIVE_RULE_KEYS as readonly string[]).includes(diff.key),
+    );
   const hasFilters = Boolean(
     searchTerm || actor || fromDate || toDate,
   );
@@ -220,7 +243,7 @@ export function HistoryPanel({
       }
       description={t("finRules.historySubtitle")}
       count={rows.length}
-      countLabel={t("finRules.historyUnit", { count: rows.length })}
+      countLabel={t("finRules.historyCount", { count: rows.length })}
       tools={
         <div className="flex w-full flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-64">
@@ -404,12 +427,14 @@ export function HistoryPanel({
                                   <span className="text-content">
                                     {meta ? t(meta.labelKey) : diff.key}
                                   </span>
+                                  <span className="sr-only">{t("finRules.diffBefore")}</span>
                                   <span className="text-danger line-through">
                                     {formatRuleValue(diff.before, diff.key, t)}
                                   </span>
                                   <span aria-hidden="true" className="text-content-tertiary">
                                     {diffArrow()}
                                   </span>
+                                  <span className="sr-only">{t("finRules.diffAfter")}</span>
                                   <span className="text-success">
                                     {formatRuleValue(diff.after, diff.key, t)}
                                   </span>
@@ -450,7 +475,7 @@ export function HistoryPanel({
               )}
             </TableBody>
           </Table>
-          {rows.length >= limit && (
+          {rows.length >= limit && limit < 100 && (
             <div className="flex justify-center p-4">
               <Button
                 type="button"
@@ -458,7 +483,7 @@ export function HistoryPanel({
                 size="sm"
                 loading={isFetching}
                 disabled={isFetching}
-                onClick={() => setLimit((current) => current + 30)}
+                onClick={() => setLimit((current) => Math.min(100, current + 30))}
                 className="min-h-11 font-bold"
               >
                 {t("finRules.loadMore")}
@@ -491,67 +516,69 @@ export function HistoryPanel({
               })}
             </p>
             <ul className="max-h-40 space-y-1 overflow-y-auto">
-              {rowDiffs(pendingRestore).map((diff) => {
-                // What the restore actually replaces is the LIVE value,
-                // not the one recorded in this version's old_values
-                // (intermediate saves may have moved it since).
-                const liveBefore = currentRules?.[diff.key];
-                const before =
-                  liveBefore === undefined ? diff.before : liveBefore;
-                return (
-                  <li
-                    key={diff.key}
-                    className="flex flex-wrap items-center gap-2 rounded-lg border border-line/50 bg-sunken/40 px-3 py-1.5 text-[11px] font-bold"
-                  >
-                    <span className="text-content">
-                      {FIELD_META[diff.key]
-                        ? t(FIELD_META[diff.key].labelKey)
-                        : diff.key}
-                    </span>
-                    <span className="text-danger line-through">
-                      {formatRuleValue(before, diff.key, t)}
-                    </span>
-                    <span aria-hidden="true" className="text-content-tertiary">
-                      {diffArrow()}
-                    </span>
-                    <span className="text-success">
-                      {formatRuleValue(diff.after, diff.key, t)}
-                    </span>
-                  </li>
-                );
-              })}
+              {restoreDiffs.map((diff) => (
+                <li
+                  key={diff.key}
+                  className="flex flex-wrap items-center gap-2 rounded-lg border border-line/50 bg-sunken/40 px-3 py-1.5 text-[11px] font-bold"
+                >
+                  <span className="text-content">
+                    {FIELD_META[diff.key]
+                      ? t(FIELD_META[diff.key].labelKey)
+                      : diff.key}
+                  </span>
+                  <span className="text-danger line-through">
+                    {formatRuleValue(diff.before, diff.key, t)}
+                  </span>
+                  <span aria-hidden="true" className="text-content-tertiary">
+                    {diffArrow()}
+                  </span>
+                  <span className="sr-only">{t("finRules.diffAfter")}</span>
+                  <span className="text-success">
+                    {formatRuleValue(diff.after, diff.key, t)}
+                  </span>
+                </li>
+              ))}
             </ul>
           </div>
         )}
-        <div className="space-y-1">
-          <label htmlFor="restore-approver-username" className="block text-xs font-bold text-content-secondary">
-            {t("finRules.approverUsernameLabel")}
-          </label>
-          <Input
-            id="restore-approver-username"
-            value={approverUsername}
-            onChange={(e) => setApproverUsername(e.target.value)}
-            autoComplete="off"
-            maxLength={100}
-            className="h-11 rounded-xl"
-          />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="restore-approver-password" className="block text-xs font-bold text-content-secondary">
-            {t("finRules.approverPasswordLabel")}
-          </label>
-          <Input
-            id="restore-approver-password"
-            type="password"
-            value={approverPassword}
-            onChange={(e) => setApproverPassword(e.target.value)}
-            autoComplete="off"
-            className="h-11 rounded-xl"
-          />
-        </div>
-        <p className="text-[11px] leading-relaxed text-content-secondary">
-          {t("finRules.restoreApproverHint")}
-        </p>
+        {restoreErrorKey && (
+          <p role="alert" className="text-xs font-bold text-danger">
+            {t(restoreErrorKey)}
+          </p>
+        )}
+        {restoreNeedsApprover && (
+          <>
+            <div className="space-y-1">
+              <label htmlFor="restore-approver-username" className="block text-xs font-bold text-content-secondary">
+                {t("finRules.approverUsernameLabel")}
+              </label>
+              <Input
+                id="restore-approver-username"
+                value={approverUsername}
+                onChange={(e) => setApproverUsername(e.target.value)}
+                autoComplete="off"
+                maxLength={100}
+                className="h-11 rounded-xl"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="restore-approver-password" className="block text-xs font-bold text-content-secondary">
+                {t("finRules.approverPasswordLabel")}
+              </label>
+              <Input
+                id="restore-approver-password"
+                type="password"
+                value={approverPassword}
+                onChange={(e) => setApproverPassword(e.target.value)}
+                autoComplete="off"
+                className="h-11 rounded-xl"
+              />
+            </div>
+            <p className="text-[11px] leading-relaxed text-content-secondary">
+              {t("finRules.restoreApproverHint")}
+            </p>
+          </>
+        )}
       </div>
     </ConfirmDialog>
     </>

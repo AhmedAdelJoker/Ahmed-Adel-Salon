@@ -104,22 +104,29 @@ def _policy_as_of(db: Session, period_year: int, period_month: int) -> dict:
     period_end = date(
         period_year, period_month, calendar.monthrange(period_year, period_month)[1]
     )
-    rows = (
+    # Only two rows are ever needed: the newest save inside the period and
+    # the oldest save overall (its before-document is the fallback for
+    # periods that predate the first recorded save). Keep the original
+    # day comparison: created_at's calendar date <= period_end.
+    cutoff = datetime.combine(period_end + timedelta(days=1), datetime.min.time())
+    row = (
         db.query(FinancialRuleVersion)
+        .filter(
+            FinancialRuleVersion.created_at < cutoff,
+            FinancialRuleVersion.new_values.isnot(None),
+        )
         .order_by(FinancialRuleVersion.id.desc())
-        .all()
+        .first()
     )
-    for row in rows:
-        created = row.created_at
-        created_date = created.date() if isinstance(created, datetime) else None
-        if (
-            created_date is not None
-            and created_date <= period_end
-            and isinstance(row.new_values, dict)
-        ):
-            return sanitize_financial_rules(row.new_values)
-    if rows and isinstance(rows[-1].old_values, dict):
-        return sanitize_financial_rules(rows[-1].old_values)
+    if row is not None and isinstance(row.new_values, dict):
+        return sanitize_financial_rules(row.new_values)
+    first_row = (
+        db.query(FinancialRuleVersion)
+        .order_by(FinancialRuleVersion.id.asc())
+        .first()
+    )
+    if first_row is not None and isinstance(first_row.old_values, dict):
+        return sanitize_financial_rules(first_row.old_values)
     return current
 
 

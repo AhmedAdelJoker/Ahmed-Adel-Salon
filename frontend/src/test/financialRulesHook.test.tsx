@@ -319,4 +319,33 @@ describe("useFinancialRules maker–checker gate", () => {
     expect(hook.result.current.rules.taxRate).toBe(14);
     expect(hook.result.current.isDirty).toBe(true);
   });
+
+  it("migrates the legacy shared draft to the user's key exactly once", async () => {
+    const legacy = {
+      saved: { ...DEFAULT_FINANCIAL_RULES },
+      draft: { ...DEFAULT_FINANCIAL_RULES, taxRate: 14 },
+      version: 3,
+    };
+    vi.mocked(window.localStorage.getItem).mockImplementation((key: string) =>
+      key === FINANCIAL_RULES_STORAGE_KEY
+        ? JSON.stringify(legacy)
+        : key === "language"
+          ? "ar"
+          : null,
+    );
+
+    const hook = renderHook(() => useFinancialRules({ storageUserId: 42 }), {
+      wrapper,
+    });
+    await waitFor(() => expect(hook.result.current.loading).toBe(false));
+
+    expect(hook.result.current.rules.taxRate).toBe(14);
+    expect(window.localStorage.setItem).toHaveBeenCalledWith(
+      `${FINANCIAL_RULES_STORAGE_KEY}.u42`,
+      JSON.stringify(legacy),
+    );
+    expect(window.localStorage.removeItem).toHaveBeenCalledWith(
+      FINANCIAL_RULES_STORAGE_KEY,
+    );
+  });
 });

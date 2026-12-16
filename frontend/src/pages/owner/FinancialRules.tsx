@@ -112,9 +112,13 @@ export default function FinancialRules() {
   }, [activeTab, searchParams, setSearchParams]);
 
   // Unsaved-changes guard: in-app navigation asks first (ConfirmDialog
-  // below), closing/refreshing the tab warns via beforeunload. The badge
-  // alone used to be the only signal — a misclick lost the whole edit.
-  const blocker = useBlocker(isDirty);
+  // below), closing/refreshing the tab warns via beforeunload. Query-only
+  // updates (the ?tab sync) are not navigation away: only a pathname
+  // change should raise the dialog.
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      isDirty && currentLocation.pathname !== nextLocation.pathname,
+  );
   useEffect(() => {
     if (!isDirty) return;
     const handler = (event: BeforeUnloadEvent) => {
@@ -363,7 +367,11 @@ export default function FinancialRules() {
           {isDirty ? t("finRules.unsavedCount", { count: changedEntries.length }) : t("finRules.savedState")}
         </span>
       </span>
-      {changedEntries.map(({ key, meta }) => {
+      {changedEntries.length > 0 && (
+        // Bounded: a gated draft with many chips must not push the dock
+        // over the viewport. Every chip (and its revert) stays reachable.
+        <div className="flex max-h-24 max-w-full min-w-0 flex-wrap items-center gap-2 overflow-y-auto overscroll-contain">
+          {changedEntries.map(({ key, meta }) => {
         const label = meta ? t(meta.labelKey) : key;
         return (
           <span
@@ -389,6 +397,8 @@ export default function FinancialRules() {
           </span>
         );
       })}
+        </div>
+      )}
       {validationErrors.length > 0 && (
         <span role="alert" className="w-full text-[11px] font-black text-warning">
           {t(validationErrors[0])}
@@ -471,7 +481,7 @@ export default function FinancialRules() {
         cancelText={t("finRules.cancelAction")}
         onConfirm={confirmSensitiveSave}
       >
-        <ul className="space-y-1.5">
+        <ul className="max-h-40 space-y-1.5 overflow-y-auto">
           {(pendingSensitiveSave?.kind === "section"
             ? changedEntries.filter(
                 (e) =>
@@ -487,6 +497,7 @@ export default function FinancialRules() {
             <li key={key} className="flex flex-wrap items-center gap-2 rounded-lg border border-warning-line bg-warning-bg px-3 py-2 text-sm font-bold text-content">
               <ShieldAlert size={15} className="shrink-0 text-warning" aria-hidden="true" />
               <span>{meta ? t(meta.labelKey) : key}</span>
+              <span className="sr-only">{t("finRules.diffBefore")}</span>
               <span className="text-xs font-bold text-danger line-through">
                 {formatRuleValue(
                   (savedRules as unknown as Record<string, unknown>)[key],
@@ -497,6 +508,7 @@ export default function FinancialRules() {
               <span aria-hidden="true" className="text-xs text-content-tertiary">
                 {diffArrow()}
               </span>
+              <span className="sr-only">{t("finRules.diffAfter")}</span>
               <span className="text-xs font-bold text-success">
                 {formatRuleValue(
                   (rules as unknown as Record<string, unknown>)[key],

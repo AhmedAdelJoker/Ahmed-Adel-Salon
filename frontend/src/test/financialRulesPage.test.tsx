@@ -158,14 +158,17 @@ describe("financial rules approval ceremony", () => {
     await waitFor(() => expect(byId("dock-save-btn")).toBeDisabled());
   });
 
-  it("writes the tab to the URL only after the owner picks one", async () => {
-    // A clean draft on purpose: an unsaved draft activates the navigation
-    // blocker, which (correctly) refuses the URL update as a navigation.
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(document.body.hasAttribute("data-scroll-locked")).toBe(false);
+  it("keeps the tab in the URL while a draft is dirty (query is not navigation)", async () => {
+    // A dirty draft must not turn ?tab= into a blocked navigation: only a
+    // pathname change should raise the leave dialog.
+    seedStoredDraft(DEFAULT_FINANCIAL_RULES, {
+      ...DEFAULT_FINANCIAL_RULES,
+      taxRate: 14,
+    });
     const { router } = renderPage();
 
-    await waitFor(() => expect(byId("dock-save-btn")).toBeInTheDocument());
+    await waitFor(() => expect(byId("dock-save-btn")).not.toBeDisabled());
+    // First paint on the default tab must not stamp ?tab=overview.
     expect(router.state.location.search).toBe("");
 
     fireEvent.focusIn(

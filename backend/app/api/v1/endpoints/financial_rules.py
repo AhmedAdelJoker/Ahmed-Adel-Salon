@@ -9,6 +9,7 @@ from sqlalchemy import String, cast, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import require_owner, require_owner_or_manager
+from app.core.clock import salon_to_utc_naive
 from app.core.errors import http_error
 from app.db.session import get_db
 from app.models.business_settings import BusinessSettings
@@ -503,17 +504,19 @@ def read_financial_rules_history(
         joinedload(FinancialRuleVersion.changed_by)
     )
     # Half-open ranges keep the created_at index usable (func.date() would
-    # force a scan): [from 00:00, to+1d 00:00) in the session timezone is
-    # exactly the day comparison these filters promise.
+    # force a scan), and the bounds are salon days converted to the stored
+    # naive-UTC convention: a Cairo event after midnight stays on its day.
     if from_date is not None:
         query = query.filter(
             FinancialRuleVersion.created_at
-            >= datetime.combine(from_date, time.min)
+            >= salon_to_utc_naive(datetime.combine(from_date, time.min))
         )
     if to_date is not None:
         query = query.filter(
             FinancialRuleVersion.created_at
-            < datetime.combine(to_date + timedelta(days=1), time.min)
+            < salon_to_utc_naive(
+                datetime.combine(to_date + timedelta(days=1), time.min)
+            )
         )
     if actor and actor.strip():
         term = f"%{actor.strip()}%"

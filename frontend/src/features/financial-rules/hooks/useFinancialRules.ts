@@ -66,11 +66,18 @@ function readStoredFinancialRules(
     // cashier's unsaved sensitive draft to another); the legacy shared
     // key is still read once so existing drafts survive the change.
     const scoped = scopedStorageKey(userId);
-    const raw =
-      localStorage.getItem(scoped) ??
-      (scoped !== FINANCIAL_RULES_STORAGE_KEY
-        ? localStorage.getItem(FINANCIAL_RULES_STORAGE_KEY)
-        : null);
+    let raw = localStorage.getItem(scoped);
+    if (!raw && scoped !== FINANCIAL_RULES_STORAGE_KEY) {
+      // One-time migration: the legacy shared key must not stay readable
+      // forever on a shared terminal, or one user's unsaved sensitive
+      // draft gets adopted by the next user.
+      const legacy = localStorage.getItem(FINANCIAL_RULES_STORAGE_KEY);
+      if (legacy) {
+        raw = legacy;
+        localStorage.setItem(scoped, legacy);
+        localStorage.removeItem(FINANCIAL_RULES_STORAGE_KEY);
+      }
+    }
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === "object" && "saved" in parsed) {
@@ -510,8 +517,6 @@ export default function useFinancialRules({
       return true;
     } catch (error) {
       console.error("Financial rules save error:", error);
-      const sanitizedRules = sanitizeFinancialRules(rules);
-      setRules(sanitizedRules);
       const status =
         (error as { response?: { status?: number } })?.response?.status;
       const code = errorCodeOf(error);
@@ -555,7 +560,7 @@ export default function useFinancialRules({
         // copy untouched) so a reload restores it visibly unsaved.
         writeStoredFinancialRules(
           savedRules,
-          sanitizedRules,
+          rules,
           rulesVersion,
           storageUserId,
         );
