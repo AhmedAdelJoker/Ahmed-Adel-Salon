@@ -179,3 +179,19 @@ class AppointmentSummary(BaseModel):
     at_reception: int = 0
     cancelled: int = 0
     late: int = 0
+
+
+class AppointmentListEnvelope(BaseModel):
+    """`GET /appointments?envelope=true` response.
+
+    The list endpoint historically returned a bare array with pagination in
+    `X-Total-Count`/`X-Page` headers, while newer modules (cashbox) use this
+    envelope. Opt-in keeps every existing caller working while clients migrate
+    one at a time; the legacy headers stay on the response either way.
+    """
+
+    items: List[AppointmentRead] = []
+    total: int = 0
+    page: int = 1
+    page_size: int = 100
+    total_pages: int = 0

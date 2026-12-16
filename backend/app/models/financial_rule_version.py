@@ -23,6 +23,6 @@ class FinancialRuleVersion(Base):
     reason = Column(Text, nullable=True)
     old_values = Column(JSON, nullable=True)
     new_values = Column(JSON, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
 
     changed_by = relationship("User", foreign_keys=[changed_by_id])

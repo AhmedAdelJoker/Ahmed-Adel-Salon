@@ -99,6 +99,7 @@ export function HistoryPanel({
   const [restoreErrorKey, setRestoreErrorKey] = useState<string | null>(null);
   const [approverUsername, setApproverUsername] = useState("");
   const [approverPassword, setApproverPassword] = useState("");
+  const [restoreReason, setRestoreReason] = useState("");
   const invalidateHistory = useInvalidateFinancialRulesHistory();
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [actor, setActor] = useState("");
@@ -139,7 +140,7 @@ export function HistoryPanel({
       }
       await restoreFinancialRules(pendingRestore.id, {
         expectedVersion: currentVersion,
-        reason: t("finRules.restoreReason"),
+        reason: restoreReason.trim() || t("finRules.restoreReason"),
         ...(approvalToken ? { approvalToken } : {}),
       });
       setPendingRestore(null);
@@ -403,6 +404,7 @@ export function HistoryPanel({
                           title={draftDirty ? t("finRules.restoreWhileDirty") : undefined}
                           onClick={() => {
                             setRestoreErrorKey(null);
+                            setRestoreReason(t("finRules.restoreReason"));
                             setPendingRestore(row);
                           }}
                           className="min-h-11 gap-1.5 px-3 text-[11px] font-black"
@@ -546,6 +548,18 @@ export function HistoryPanel({
             {t(restoreErrorKey)}
           </p>
         )}
+        <div className="space-y-1">
+          <label htmlFor="restore-reason" className="block text-xs font-bold text-content-secondary">
+            {t("finRules.restoreReasonLabel")}
+          </label>
+          <Input
+            id="restore-reason"
+            value={restoreReason}
+            onChange={(e) => setRestoreReason(e.target.value)}
+            maxLength={500}
+            className="h-11 rounded-xl"
+          />
+        </div>
         {restoreNeedsApprover && (
           <>
             <div className="space-y-1">

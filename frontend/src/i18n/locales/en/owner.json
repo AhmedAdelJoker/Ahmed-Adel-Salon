@@ -707,6 +707,7 @@
     "restoreTitle": "Restore this version?",
     "restoreDesc": "The rules will return to this version's values as a new recorded save, reversible by restoring a later version.",
     "restoreReason": "Restore from change history",
+    "restoreReasonLabel": "Restore reason (shown in the history)",
     "restoreFailed": "Restore failed — reload the page and try again.",
     "restoreApproverHint": "If two-person approval is on and this restore needs a co-signer, enter the second approver's credentials (a different owner/admin).",
     "restoreTarget": "Restoring version {{version}} · {{date}}",
