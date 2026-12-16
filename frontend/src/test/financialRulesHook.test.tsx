@@ -8,6 +8,7 @@ import { managerApprovalService } from "@/services/managerApprovalService";
 import {
   DEFAULT_FINANCIAL_RULES,
   FINANCIAL_RULES_STORAGE_KEY,
+  sanitizeFinancialRules,
   useFinancialRules,
 } from "@/features/financial-rules";
 
@@ -262,6 +263,54 @@ describe("useFinancialRules maker–checker gate", () => {
     expect(result.current.rules.taxRate).toBe(150);
     const payload = vi.mocked(apiPut).mock.calls[0][1] as Record<string, unknown>;
     expect(payload.taxRate).toBeUndefined();
+  });
+
+  it("repairs an incoherent tender policy", () => {
+    const onDisabled = sanitizeFinancialRules({
+      ...DEFAULT_FINANCIAL_RULES,
+      defaultPaymentMethod: "card",
+      enabledPaymentMethods: {
+        ...DEFAULT_FINANCIAL_RULES.enabledPaymentMethods,
+        card: false,
+      },
+    });
+    expect(onDisabled.defaultPaymentMethod).not.toBe("card");
+
+    const allOff = sanitizeFinancialRules({
+      ...DEFAULT_FINANCIAL_RULES,
+      enabledPaymentMethods: {
+        cash: false,
+        card: false,
+        wallet: false,
+        instapay: false,
+        mada: false,
+      },
+    });
+    expect(allOff.enabledPaymentMethods.cash).toBe(true);
+  });
+
+  it("reports which section is saving while its PUT is in flight", async () => {
+    const { result } = await renderLoadedHook();
+    let resolvePut!: (value: unknown) => void;
+    apiPut.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePut = resolve;
+        }) as never,
+    );
+
+    act(() => result.current.updateRule("allowNegativeInventory", true));
+    act(() => {
+      void result.current.saveSection("inventory");
+    });
+
+    await waitFor(() =>
+      expect(result.current.savingSection).toBe("inventory"),
+    );
+    await act(async () => {
+      resolvePut({ data: { ...DEFAULT_FINANCIAL_RULES, version: 4 } });
+    });
+    await waitFor(() => expect(result.current.savingSection).toBeNull());
   });
 
   // Last on purpose: it overrides the shared localStorage mock's impl.

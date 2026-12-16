@@ -292,6 +292,21 @@ def sanitize_financial_rules(data: dict | None) -> dict[str, Any]:
     merged["defaultPaymentMethod"] = (
         default_method if default_method in ALLOWED_PAYMENT_METHODS else "cash"
     )
+    # Coherence is part of the policy, not of the screen that edited it:
+    # an all-off tender set or a default on a disabled channel must not be
+    # persisted by any path (save, restore, API).
+    enabled_methods = merged["enabledPaymentMethods"]
+    if not any(enabled_methods.values()):
+        enabled_methods["cash"] = True
+    if not enabled_methods.get(merged["defaultPaymentMethod"]):
+        merged["defaultPaymentMethod"] = next(
+            (
+                method
+                for method in DEFAULT_FINANCIAL_RULES["enabledPaymentMethods"]
+                if enabled_methods.get(method)
+            ),
+            "cash",
+        )
     return merged
 
 

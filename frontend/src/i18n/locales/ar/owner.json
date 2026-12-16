@@ -680,7 +680,7 @@
     "historyFrom": "من",
     "historyTo": "إلى",
     "historyClearFilters": "مسح الفلاتر",
-    "historyExport": "تصدير السجل CSV",
+    "historyExport": "تصدير الصفوف المعروضة (CSV)",
     "revertField": "تراجع عن هذا الحقل",
     "historySubtitle": "كل حفظ موثّق: من غيّر، متى، ولماذا، وبماذا تغيّرت القيم.",
     "thWhen": "التوقيت",

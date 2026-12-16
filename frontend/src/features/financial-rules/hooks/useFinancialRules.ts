@@ -116,6 +116,8 @@ export default function useFinancialRules({
   const invalidateHistory = useInvalidateFinancialRulesHistory();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingSection, setSavingSection] =
+    useState<FinancialRuleSectionId | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
   const [initialStored] = useState(() => readStoredFinancialRules(storageUserId));
@@ -585,7 +587,14 @@ export default function useFinancialRules({
   async function saveSection(sectionId: FinancialRuleSectionId) {
     const section = FINANCIAL_RULE_SECTIONS[sectionId];
     if (!section) return;
-    await executeSave(section.keys);
+    // Which section is in flight, so its own button spins while the
+    // others are merely disabled (one PUT at a time, expectedVersion).
+    setSavingSection(sectionId);
+    try {
+      await executeSave(section.keys);
+    } finally {
+      setSavingSection(null);
+    }
   }
 
   async function exportRules() {
@@ -601,6 +610,7 @@ export default function useFinancialRules({
   return {
     loading,
     saving,
+    savingSection,
     refreshing,
     activeTab,
     setActiveTab,

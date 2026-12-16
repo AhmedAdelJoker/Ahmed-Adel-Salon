@@ -680,7 +680,7 @@
     "historyFrom": "From",
     "historyTo": "To",
     "historyClearFilters": "Clear filters",
-    "historyExport": "Export history CSV",
+    "historyExport": "Export loaded rows (CSV)",
     "revertField": "Revert this field",
     "historySubtitle": "Every save recorded: who changed it, when, why, and how the values moved.",
     "thWhen": "Time",

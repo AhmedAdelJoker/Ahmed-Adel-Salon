@@ -97,6 +97,18 @@ export function sanitizeFinancialRules(input: unknown = {}): FinancialRules {
     ]),
   ) as unknown as EnabledPaymentMethods;
 
+  // A tender policy must be coherent no matter how it arrived (load,
+  // restore, API): never an all-off set, never a default on a disabled
+  // channel.
+  const enabledRecord = enabledPaymentMethods as unknown as AnyRecord;
+  if (!Object.values(enabledRecord).some(Boolean)) {
+    enabledRecord.cash = true;
+  }
+  const requestedDefault = String(merged.defaultPaymentMethod ?? "cash");
+  const defaultPaymentMethod = enabledRecord[requestedDefault]
+    ? requestedDefault
+    : (Object.keys(enabledRecord).find((key) => enabledRecord[key]) ?? "cash");
+
   return {
     ...merged,
     ...coercedBooleans,
@@ -153,6 +165,7 @@ export function sanitizeFinancialRules(input: unknown = {}): FinancialRules {
     payrollEffectiveFrom: normalizePayrollEffectiveFrom(
       merged.payrollEffectiveFrom,
     ),
+    defaultPaymentMethod,
     enabledPaymentMethods,
   } as FinancialRules;
 }

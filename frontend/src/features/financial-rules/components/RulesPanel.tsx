@@ -28,6 +28,7 @@ export function RulesPanel({
   updateRule,
   onSaveSection,
   saving = false,
+  savingSection = null,
   t,
 }: {
   rules: FinancialRules;
@@ -35,6 +36,7 @@ export function RulesPanel({
   updateRule: FinancialRuleUpdater;
   onSaveSection: (sectionId: FinancialRuleSectionId) => void;
   saving?: boolean;
+  savingSection?: FinancialRuleSectionId | null;
   t: TranslateFn;
 }) {
   const sectionDirty = (sectionId: FinancialRuleSectionId) =>
@@ -119,6 +121,7 @@ export function RulesPanel({
                     dirty={sectionDirty(group.sectionId)}
                     invalid={sectionInvalid(group.sectionId)}
                     saving={saving}
+                    savingNow={savingSection === group.sectionId}
                     onSaveSection={onSaveSection}
                     t={t}
                   />
@@ -152,7 +155,7 @@ export function RulesPanel({
           <div className="space-y-5">
             <div className="flex items-center justify-between">
               <h3 className="text-[11px] font-black text-content-secondary">{t("finRules.rulesPanel.groupTaxes")}</h3>
-              <SectionSaveButton sectionId="taxes" dirty={sectionDirty("taxes")} invalid={sectionInvalid("taxes")} saving={saving} onSaveSection={onSaveSection} t={t} />
+              <SectionSaveButton sectionId="taxes" dirty={sectionDirty("taxes")} invalid={sectionInvalid("taxes")} saving={saving} savingNow={savingSection === "taxes"} onSaveSection={onSaveSection} t={t} />
             </div>
             <NumberField id="fr-num-taxRate" label={t("finRules.field.taxRate")} value={rules.taxRate} onChange={(v) => updateRule("taxRate", v)} icon={Percent} max={100} hint={t("finRules.field.taxRateHint")} />
             <NumberField id="fr-num-serviceChargeRate" label={t("finRules.field.serviceChargeRate")} value={rules.serviceChargeRate} onChange={(v) => updateRule("serviceChargeRate", v)} icon={Percent} max={100} hint={t("finRules.field.serviceChargeRateHint")} />
@@ -166,7 +169,7 @@ export function RulesPanel({
           <div className={cn("space-y-5 border-t border-line/50 pt-5", !payrollEnabled && "opacity-60")}>
             <div className="flex items-center justify-between">
               <h3 className="text-[11px] font-black text-content-secondary">{t("finRules.rulesPanel.groupPayroll")}</h3>
-              <SectionSaveButton sectionId="payroll" dirty={sectionDirty("payroll")} invalid={sectionInvalid("payroll")} saving={saving} onSaveSection={onSaveSection} t={t} />
+              <SectionSaveButton sectionId="payroll" dirty={sectionDirty("payroll")} invalid={sectionInvalid("payroll")} saving={saving} savingNow={savingSection === "payroll"} onSaveSection={onSaveSection} t={t} />
             </div>
             {!payrollEnabled && (
               <p className="text-[11px] leading-relaxed text-content-secondary">{t("finRules.payrollOffNote")}</p>
@@ -262,13 +265,17 @@ function SectionSaveButton({
   dirty,
   invalid = false,
   saving = false,
+  savingNow = false,
   onSaveSection,
   t,
 }: {
   sectionId: FinancialRuleSectionId;
   dirty: boolean;
   invalid?: boolean;
+  /** Any save in flight: every section button is disabled. */
   saving?: boolean;
+  /** This section's own save: only this button spins. */
+  savingNow?: boolean;
   onSaveSection: (sectionId: FinancialRuleSectionId) => void;
   t: TranslateFn;
 }) {
@@ -277,7 +284,7 @@ function SectionSaveButton({
       type="button"
       variant="outline"
       size="sm"
-      loading={saving}
+      loading={savingNow}
       disabled={!dirty || invalid || saving}
       onClick={() => onSaveSection(sectionId)}
       className="min-h-11 gap-1.5 px-3 text-[11px] font-black"

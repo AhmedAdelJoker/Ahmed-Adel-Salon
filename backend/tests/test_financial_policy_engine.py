@@ -802,3 +802,42 @@ def test_payroll_deductions_use_policy_as_of_period(
         db_session, Decimal("20000"), period_year=2026, period_month=7
     )
     assert july[0] == Decimal("3340.00")
+
+def test_payment_policy_is_coherent_however_it_arrives(client, db_session):
+    """A default on a disabled channel or an all-off tender set is repaired."""
+    if db_session.query(BusinessSettings).first() is None:
+        db_session.add(BusinessSettings(salon_name="SalonPro"))
+        db_session.commit()
+    headers = _owner(client, db_session)
+    version = client.get("/api/v1/financial-rules", headers=headers).json()["version"]
+
+    resp = client.put(
+        "/api/v1/financial-rules",
+        json={
+            "expectedVersion": version,
+            "defaultPaymentMethod": "card",
+            "enabledPaymentMethods": {"cash": True, "card": False},
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    body = client.get("/api/v1/financial-rules", headers=headers).json()
+    assert body["defaultPaymentMethod"] == "cash"
+
+    resp = client.put(
+        "/api/v1/financial-rules",
+        json={
+            "expectedVersion": body["version"],
+            "enabledPaymentMethods": {
+                "cash": False,
+                "card": False,
+                "wallet": False,
+                "instapay": False,
+                "mada": False,
+            },
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    body = client.get("/api/v1/financial-rules", headers=headers).json()
+    assert body["enabledPaymentMethods"]["cash"] is True

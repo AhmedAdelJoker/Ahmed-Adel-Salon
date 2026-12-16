@@ -61,6 +61,7 @@ export default function FinancialRules() {
     loading,
     saving,
     refreshing,
+    savingSection,
     activeTab,
     setActiveTab,
     rules,
@@ -439,7 +440,7 @@ export default function FinancialRules() {
           <OverviewPanel rules={rules} savedRules={savedRules} metrics={metrics} isDirty={isDirty} t={t} onJump={jumpToControl} />
         </TabsContent>
         <TabsContent value="rules" className="mt-5">
-          <RulesPanel rules={rules} savedRules={savedRules} updateRule={updateRule} onSaveSection={handleSaveSection} saving={saving} t={t} />
+          <RulesPanel rules={rules} savedRules={savedRules} updateRule={updateRule} onSaveSection={handleSaveSection} saving={saving} savingSection={savingSection} t={t} />
         </TabsContent>
         <TabsContent value="payments" className="mt-5">
           <PaymentsPanel rules={rules} updateRule={updateRule} updatePaymentMethod={updatePaymentMethod} t={t} />
