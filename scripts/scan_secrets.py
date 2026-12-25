@@ -49,6 +49,25 @@ SKIP_DIRS = {
     "dist-electron", "test-results", "playwright-report", ".archive", "SalonPro_External",
 }
 
+# Exact files skipped, each justified here. A file-level exemption is the wrong
+# tool for a source file -- it would hide a real secret pasted into it later --
+# so this set is reserved for machine-written manifests whose every line is a
+# digest of something public, and which change on every tool release.
+SKIP_FILES = {
+    # SHA256 digests of the impeccable skill's published engine binaries
+    # (darwin/linux/windows x64/arm64). Written by
+    # `node scripts/check-engine-release.mjs --record` after each engine
+    # release and verified by the launchers against that release's own
+    # checksums.txt. Same category as the gitleaks tarball digest in
+    # ALLOWED_LITERALS below -- an integrity pin on a publicly downloadable
+    # artifact -- except that it holds one digest per platform and is
+    # rewritten wholesale on every engine version bump, so exact-literal
+    # exemption would need a scanner edit per release. Every line of this
+    # file has the shape `<version> <asset-name> <sha256>`; there is no
+    # place a credential would semantically live.
+    ".opencode/skills/impeccable/scripts/engine-checksums.txt",
+}
+
 # (name, regex, why this is a real credential shape)
 RULES: list[tuple[str, re.Pattern[str], str]] = [
     (
@@ -135,6 +154,21 @@ ALLOWED_LITERALS = {
     # digest that appears in a file is not the problem here; an unverifiable one
     # would be, and this is the value the gate compares the download against.
     "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+    # A pytest parametr fixture in tests/test_database_url_resolution.py: the
+    # test asserts that a postgres URL is passed through untouched by
+    # resolve_database_url, so it needs a URL-shaped string, and the fixture
+    # is the cheapest honest one -- user `salon`, password `secret`, host
+    # `localhost`, a database name that does not exist. Gitleaks already
+    # allowlists the whole backend/tests/ tree for fixture credentials (see
+    # .gitleaks.toml notes 2-6); this is the same category, exempted here by
+    # exact value so a real URL with a real password anywhere else still trips
+    # the rule.
+    #
+    # The entry is the scheme+userinfo prefix, not the whole URL: the
+    # connection-string rule's match stops at the `@`, and the check against
+    # this set compares that exact matched text. A real credential in any
+    # other URL has a different userinfo and still matches the rule.
+    "postgresql://salon:secret@",
 }
 
 # Lines that are a check *about* a secret rather than a secret.
@@ -163,6 +197,13 @@ ALLOWED_LINE_MARKERS = (
     "discarded",
     "rejected",
     "CI_ONLY",
+    # The impeccable audit reports under .impeccable/ fingerprint the file they
+    # critique with its sha256 (`target_fingerprint: "sha256:..."`) so a later
+    # run can tell whether the target changed since the review. It is a digest
+    # of this repository's own source, machine-written into YAML frontmatter,
+    # and the key name is what identifies it. Matched by key, not by path, so
+    # a real secret on any other line of those reports is still reported.
+    "target_fingerprint",
 )
 
 
@@ -184,6 +225,8 @@ def iter_files(root: Path):
             if suffix not in TEXT_SUFFIXES and filename not in {
                 ".env", ".env.example", ".gitleaks.toml", "Dockerfile", ".gitignore",
             }:
+                continue
+            if path.relative_to(root).as_posix() in SKIP_FILES:
                 continue
             # A credential is a line in a source file. A multi-megabyte dump is
             # a data problem, not a secret-scanning one, and the row-by-row hex
