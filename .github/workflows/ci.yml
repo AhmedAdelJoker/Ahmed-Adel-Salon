@@ -477,18 +477,20 @@ jobs:
   # CodeQL runs as its own job because it needs the security-events write
   # permission and a matrix over languages, and because a language that has no
   # CodeQL support should not block the one that does.
+  #
+  # It deliberately has no `needs:` gate. It used to wait on all six other
+  # jobs, which meant the scan was skipped whenever any of them was red -- and
+  # this repository accumulated zero CodeQL analyses that way, because
+  # `npm audit` (and later a frontend typecheck broken on main) failed ahead of
+  # it on every run. A quality gate being red is a reason to fix the gate, not
+  # a reason to stop scanning for security defects: the scan is the one check
+  # here that has to run *because* the pipeline is unhealthy, especially when
+  # the breakage is unrelated to the code being scanned. Cost is the only
+  # argument for gating it, and the matrix is two languages on a public
+  # repository where Actions is free.
   codeql:
     name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
-    needs:
-      [
-        root-dependency-audit,
-        backend-tests,
-        frontend-lint,
-        public-site,
-        e2e-smoke,
-        security-sast,
-      ]
     permissions:
       contents: read
       security-events: write
