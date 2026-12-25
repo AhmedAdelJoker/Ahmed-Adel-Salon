@@ -65,7 +65,18 @@ jobs:
           grep -E '^(cryptography|PyJWT|pyotp)==' requirements.txt
           echo "::endgroup::"
           python -m pip install pip-audit
-          pip-audit -r requirements.txt
+          # CVE-2026-137940 (pillow) is ignored on applicability, not severity:
+          # it is a SIGFPE crash inside ImageMath's integer divide/modulo when a
+          # mode-I pixel holds INT32_MIN and the other operand is -1, reachable
+          # only from a crafted TIFF through an ImageMath call. The backend
+          # never calls ImageMath -- zero hits in a repo-wide grep -- and uses
+          # Pillow only for open/load, ImageOps.exif_transpose and thumbnail
+          # (app/utils/media.py, app/core/image_thumbs.py), none of which enter
+          # that code path. No fixed release exists to upgrade to: 13.0.0 is the
+          # newest Pillow on PyPI, and it already clears the nineteen other
+          # advisories 12.3.0 carried. Remove this flag the day Pillow ships a
+          # fix, and re-examine it the day any ImageMath call appears.
+          pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
       - name: Run tests
         run: |
@@ -194,7 +205,15 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          # 24, not 20: the contract tests run `node --test` over a .mjs runner
+          # that imports src/lib/ical.ts directly, and Node only strips types
+          # from 23.6 on by default. On Node 20 the runner dies with
+          # `Unknown file extension ".ts"` -- a failure that was invisible until
+          # the dependency audit below started passing, because this job never
+          # reached test:contracts before. The other jobs stay on 20 on purpose:
+          # vitest, esbuild and vite carry their own TypeScript handling, and
+          # moving the Electron build's floor is a separate decision.
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: public-site/package-lock.json
 
