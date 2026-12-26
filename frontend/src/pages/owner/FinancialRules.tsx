@@ -29,6 +29,8 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import {
   FIELD_META,
   FINANCIAL_RULE_SECTIONS,
+  diffArrow,
+  formatRuleValue,
   HistoryPanel,
   OverviewPanel,
   PaymentsPanel,
@@ -119,6 +121,9 @@ export default function FinancialRules() {
   // navigation blocker does not guard in-page buttons, so the same
   // protection moves here: a dirty draft asks before it is discarded.
   const [reloadConfirmOpen, setReloadConfirmOpen] = useState(false);
+  // Undo discards the whole draft the same way Reload does -- it asked for
+  // nothing before, so one misclick on the dock lost every edit.
+  const [undoConfirmOpen, setUndoConfirmOpen] = useState(false);
   function handleReloadSaved() {
     if (isDirty) {
       setReloadConfirmOpen(true);
@@ -318,7 +323,7 @@ export default function FinancialRules() {
               </div>
             </>
           )}
-          <Button onClick={discardChanges} disabled={saving} variant="ghost" size="sm" className="min-h-11 gap-2 font-bold text-content-secondary">
+          <Button onClick={() => setUndoConfirmOpen(true)} disabled={saving} variant="ghost" size="sm" className="min-h-11 gap-2 font-bold text-content-secondary">
             <Undo2 size={15} aria-hidden="true" />
             {t("finRules.undo")}
           </Button>
@@ -371,7 +376,7 @@ export default function FinancialRules() {
               onClick={() => revertField(key)}
               aria-label={`${t("finRules.revertField")}: ${label}`}
               title={t("finRules.revertField")}
-              className="inline-flex min-h-11 min-w-9 items-center justify-center border-s border-line px-1.5 text-content-tertiary transition-colors hover:bg-danger-bg hover:text-danger-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center border-s border-line px-1.5 text-content-tertiary transition-colors hover:bg-danger-bg hover:text-danger-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               <Undo2 size={12} aria-hidden="true" />
             </button>
@@ -475,9 +480,18 @@ export default function FinancialRules() {
               )
             : sensitiveChangedEntries
           ).map(({ key, meta }) => (
-            <li key={key} className="flex items-center gap-2 rounded-lg border border-warning-line bg-warning-bg px-3 py-2 text-sm font-bold text-content">
+            <li key={key} className="flex flex-wrap items-center gap-2 rounded-lg border border-warning-line bg-warning-bg px-3 py-2 text-sm font-bold text-content">
               <ShieldAlert size={15} className="shrink-0 text-warning" aria-hidden="true" />
-              {meta ? t(meta.labelKey) : key}
+              <span>{meta ? t(meta.labelKey) : key}</span>
+              <span className="text-danger line-through">
+                {formatRuleValue(savedRules[key], key, t)}
+              </span>
+              <span aria-hidden="true" className="text-content-tertiary">
+                {diffArrow()}
+              </span>
+              <span className="text-success">
+                {formatRuleValue(rules[key], key, t)}
+              </span>
             </li>
           ))}
         </ul>
@@ -493,6 +507,21 @@ export default function FinancialRules() {
         confirmText={t("finRules.sync")}
         cancelText={t("finRules.cancelAction")}
         onConfirm={confirmReloadSaved}
+      />
+
+      <ConfirmDialog
+        open={undoConfirmOpen}
+        onOpenChange={(open) => {
+          if (!open) setUndoConfirmOpen(false);
+        }}
+        title={t("finRules.undoTitle")}
+        description={t("finRules.undoDesc")}
+        confirmText={t("finRules.undo")}
+        cancelText={t("finRules.cancelAction")}
+        onConfirm={() => {
+          setUndoConfirmOpen(false);
+          discardChanges();
+        }}
       />
     </>
   );
