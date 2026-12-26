@@ -12,10 +12,7 @@
 export type AnyRecord = Record<string, any>;
 
 /** Loose translator shape panels accept (i18next's TFunction satisfies it). */
-export type TranslateFn = (
-  key: string,
-  options?: Record<string, unknown>,
-) => string;
+export type { TranslateFn } from "@/i18n";
 
 /** Setter passed from the page hook into every editable panel. */
 export type FinancialRuleUpdater = (key: string, value: unknown) => void;

@@ -28,6 +28,7 @@ import type { OwnerAlert, OwnerAlertsPayload } from "@/features/owner-alerts/typ
 import type { AlertPriority as Priority } from "@/features/owner-alerts/types";
 import { useTranslation } from "react-i18next";
 import { getIntlLocale } from "@/lib/format/locale";
+import type { TranslateFn } from "@/i18n";
 
 const PRIORITY_STYLES: Record<Priority, { key: string; className: string }> = {
   high: {
@@ -57,7 +58,7 @@ const SOURCE_ICONS: Record<string, typeof FileText> = {
   pos_shift_settlements: Scale,
 };
 
-function formatWhen(iso: string | null, t: (path: string, opts?: Record<string, unknown>) => string, locale: string): string {
+function formatWhen(iso: string | null, t: TranslateFn, locale: string): string {
   if (!iso) return t("smartAlerts.noDate");
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return t("smartAlerts.noDate");

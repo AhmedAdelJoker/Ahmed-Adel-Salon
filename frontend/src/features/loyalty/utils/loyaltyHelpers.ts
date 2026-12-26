@@ -1,4 +1,5 @@
 import type { LoyaltySavePayload, LoyaltySettings, LoyaltyTier } from "@/types/loyalty";
+import type { TranslateFn } from "@/i18n";
 
 /** حدود القيم المسموحة — تُفرض قبل الحفظ لتطابق منطق حساب الخصم في الباك */
 export const LOYALTY_LIMITS = {
@@ -23,7 +24,7 @@ export const LOYALTY_TIER_COLORS = [
   { value: "bg-violet-500", key: "colorViolet" },
 ] as const;
 
-type LoyaltyTranslator = (key: string, opts?: Record<string, unknown>) => string;
+type LoyaltyTranslator = TranslateFn;
 
 /** أمثلة المعاينة الحية داخل PreviewCard */
 export const LOYALTY_PREVIEW = { amount: 500, visits: 7 } as const;
@@ -98,7 +99,7 @@ function isInRange(value: number, min: number, max: number): boolean {
 
 function tr(t: LoyaltyTranslator | undefined, key: string, fallback: string, opts?: Record<string, unknown>): string {
   if (!t) return fallback;
-  const value = t(key, opts);
+  const value = opts ? t(key, opts) : t(key);
   return value && value !== key ? value : fallback;
 }
 

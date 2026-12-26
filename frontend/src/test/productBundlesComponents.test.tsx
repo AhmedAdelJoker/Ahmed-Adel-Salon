@@ -8,7 +8,9 @@ import { BundleStats } from "@/features/product-bundles";
 import type { OfferRow } from "@/features/product-bundles/hooks/useProductBundles";
 
 const t = (key: string, options?: Record<string, unknown>) =>
-  i18n.t(`owner:productBundles.${key}`, options);
+  options
+    ? i18n.t(`owner:productBundles.${key}`, options)
+    : i18n.t(`owner:productBundles.${key}`);
 
 function offer(overrides: Partial<OfferRow> = {}): OfferRow {
   return {

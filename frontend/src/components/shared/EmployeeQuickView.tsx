@@ -36,6 +36,7 @@ import {
   tenureLabel,
 } from "@/features/hr/utils/helpers";
 import type { EmployeeRecord } from "@/types/employee";
+import type { TranslateFn } from "@/i18n";
 
 interface PayrollSnapshot {
   net_salary?: number | string;
@@ -582,7 +583,7 @@ function VisibilityChip({
 }: {
   on: boolean;
   label: string;
-  t: (key: string, options?: Record<string, unknown>) => string;
+  t: TranslateFn;
 }) {
   return (
     <span

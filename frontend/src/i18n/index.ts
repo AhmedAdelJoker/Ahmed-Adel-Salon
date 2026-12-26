@@ -1,4 +1,5 @@
 import i18n from "i18next";
+import type { TFunction } from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 import arCommon from "@/i18n/locales/ar/common.json";
@@ -62,6 +63,16 @@ export const SUPPORTED_LANGUAGES = ["ar", "en"] as const;
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
 export const DEFAULT_LANGUAGE: SupportedLanguage = "ar";
+
+/**
+ * The loose translator shape feature modules pass around: i18next's own
+ * TFunction, aliased once here. The per-feature copies of
+ * `(key: string, options?: Record<string, unknown>) => string` each forked
+ * the signature, and the forks stopped being assignable from
+ * `useTranslation().t` when i18next v27 tightened the overloads -- redefine
+ * nothing locally; import this.
+ */
+export type TranslateFn = TFunction;
 
 /** Maps an arbitrary BCP-47 tag onto a language this app ships. */
 export function resolveLanguageTag(

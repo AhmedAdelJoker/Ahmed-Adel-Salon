@@ -10,8 +10,7 @@ import { sanitizeFinancialRules } from "@/features/financial-rules/schema";
 import { useFinancialRulesPreview } from "@/features/financial-rules/hooks/useFinancialRulesQuery";
 import { formatCurrency } from "@/features/financial-rules/utils/format";
 import type { FinancialRules } from "@/features/financial-rules/types";
-
-type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
+import type { TranslateFn } from "@/i18n";
 
 /**
  * Live what-if simulation of the current DRAFT against one sample sale,

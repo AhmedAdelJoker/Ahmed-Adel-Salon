@@ -1,5 +1,6 @@
 import { formatCurrency } from "@/lib/core/utils";
 import i18n from "@/i18n";
+import type { TranslateFn } from "@/i18n";
 
 /**
  * Daily-summary / drawer-settlement labels.
@@ -249,10 +250,7 @@ export interface DailySummaryLabels {
   settlementNoExpenses: string;
 }
 
-export type DailySummaryTranslate = (
-  key: string,
-  options?: Record<string, unknown>,
-) => string;
+export type DailySummaryTranslate = TranslateFn;
 
 export function getDailySummaryLabels(
   isArabic: boolean,

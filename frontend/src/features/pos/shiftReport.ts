@@ -2,14 +2,45 @@ import { toast } from "react-hot-toast";
 
 import { formatCurrency } from "@/lib/core/utils";
 import { printReceiptNative } from "@/lib/print/thermal";
-import type { POSRecord } from "@/features/pos/types";
+import type { TranslateFn } from "@/i18n";
+import type {
+  BusinessSettingsRecord,
+  POSRecord,
+  ShiftRecord,
+} from "@/features/pos/types";
 
-type TranslateFn = (key: string, opts?: Record<string, unknown>) => string;
+/** The money figures a shift report reads off `/pos-shifts/{id}/stats`. */
+interface ShiftReportStats extends POSRecord {
+  cashier_name?: string;
+  cash_sales?: number;
+  card_sales?: number;
+  split_sales?: number;
+  total_expenses?: number;
+  service_count?: number;
+  product_count?: number;
+}
+
+/**
+ * Escape a value before it is concatenated into the fallback print document.
+ *
+ * Every field below comes from the database (employee names, shop identity),
+ * and the print window is same-origin with an opener holding the JWT in
+ * localStorage -- an unescaped `<img onerror>` in a cashier's name would be
+ * script execution on the till. Mirrors `receipt.ts`.
+ */
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 export interface ShiftReportContext {
   t: TranslateFn;
   locale: string;
-  businessSettings: POSRecord | null | undefined;
+  businessSettings: BusinessSettingsRecord | null | undefined;
 }
 
 /**
@@ -26,8 +57,8 @@ export async function printShiftReport(
   data: POSRecord,
   { t, locale, businessSettings }: ShiftReportContext,
 ): Promise<void> {
-  const shift = (data.shift || data) as POSRecord;
-  const stats = (data.stats || {}) as POSRecord;
+  const shift = (data.shift ?? data) as ShiftRecord;
+  const stats = (data.stats ?? {}) as ShiftReportStats;
 
   const receiptData = {
     invoiceId: `shift-${shift.id}`,
@@ -97,8 +128,9 @@ export async function printShiftReport(
     console.error("Shift report print error:", error);
     toast.error(t("shift_sidebar.toasts.report_print_failed"));
     // Fallback to browser print. The document is generated in the active UI
-    // language rather than a hardcoded Arabic page.
-    const lang = locale.split("-")[0];
+    // language rather than a hardcoded Arabic page. Every database-sourced
+    // value goes through escapeHtml: this window is same-origin with the till.
+    const lang = escapeHtml(locale.split("-")[0]);
     const reportHtml = `
         <html lang="${lang}">
           <head>
@@ -129,52 +161,60 @@ export async function printShiftReport(
           </head>
           <body>
             <div class="header">
-              <h1>${t("shift_sidebar.report.close_title")}</h1>
-              <div class="header-meta">${t("shift_sidebar.report.staff_line", { name: stats.cashier_name || "—" })}</div>
-              <div class="header-meta">${t("shift_sidebar.report.shift_no_line", { id: shift.id, date: new Date().toLocaleString(locale) })}</div>
+              <h1>${escapeHtml(t("shift_sidebar.report.close_title"))}</h1>
+              <div class="header-meta">${escapeHtml(t("shift_sidebar.report.staff_line", { name: stats.cashier_name || "—" }))}</div>
+              <div class="header-meta">${escapeHtml(t("shift_sidebar.report.shift_no_line", { id: shift.id, date: new Date().toLocaleString(locale) }))}</div>
             </div>
 
-            <div class="section-title">${t("shift_sidebar.report.cash_summary_title")}</div>
+            <div class="section-title">${escapeHtml(t("shift_sidebar.report.cash_summary_title"))}</div>
             <div class="grid">
               <div class="item">
-                <div class="label">${t("shift_sidebar.report.opening_balance")}</div>
-                <div class="value">${formatCurrency(shift.opening_cash || 0)}</div>
+                <div class="label">${escapeHtml(t("shift_sidebar.report.opening_balance"))}</div>
+                <div class="value">${escapeHtml(formatCurrency(shift.opening_cash || 0))}</div>
               </div>
               <div class="item">
-                <div class="label">${t("shift_sidebar.report.cash_sales")}</div>
-                <div class="value" style="color: #059669">${formatCurrency(stats.cash_sales || 0)}</div>
+                <div class="label">${escapeHtml(t("shift_sidebar.report.cash_sales"))}</div>
+                <div class="value" style="color: #059669">${escapeHtml(formatCurrency(stats.cash_sales || 0))}</div>
               </div>
               <div class="item" style="grid-column: span 2; background: #f3f4f6; border: 2px solid #D4AF37;">
-                <div class="label">${t("shift_sidebar.report.expected_drawer")}</div>
-                <div class="value" style="font-size: 24px;">${formatCurrency(shift.expected_closing_cash || 0)}</div>
+                <div class="label">${escapeHtml(t("shift_sidebar.report.expected_drawer"))}</div>
+                <div class="value" style="font-size: 24px;">${escapeHtml(formatCurrency(shift.expected_closing_cash || 0))}</div>
               </div>
               <div class="item" style="grid-column: span 2; background: #fff; border: 2px solid #111827;">
-                <div class="label">${t("shift_sidebar.report.counted_drawer")}</div>
-                <div class="value" style="font-size: 24px;">${formatCurrency(shift.actual_closing_cash || 0)}</div>
+                <div class="label">${escapeHtml(t("shift_sidebar.report.counted_drawer"))}</div>
+                <div class="value" style="font-size: 24px;">${escapeHtml(formatCurrency(shift.actual_closing_cash || 0))}</div>
               </div>
             </div>
 
-            <div class="section-title">${t("shift_sidebar.report.operations_title")}</div>
+            <div class="section-title">${escapeHtml(t("shift_sidebar.report.operations_title"))}</div>
             <table class="stats-table">
-              <tr><td>${t("shift_sidebar.report.all_sales")}</td><td>${formatCurrency(shift.total_sales || 0)}</td></tr>
-              <tr><td>${t("shift_sidebar.report.card_sales")}</td><td>${formatCurrency(stats.card_sales || 0)}</td></tr>
-              <tr><td>${t("shift_sidebar.report.split_sales")}</td><td>${formatCurrency(stats.split_sales || 0)}</td></tr>
-              <tr><td>${t("shift_sidebar.report.discounts_total")}</td><td style="color: #dc2626">${formatCurrency(shift.discount_total || 0)}</td></tr>
-              <tr><td>${t("shift_sidebar.report.services_count")}</td><td>${stats.service_count || 0}</td></tr>
-              <tr><td>${t("shift_sidebar.report.products_count")}</td><td>${stats.product_count || 0}</td></tr>
-              <tr><td>${t("shift_sidebar.report.expenses_during_shift")}</td><td style="color: #dc2626">${formatCurrency(stats.total_expenses || 0)}</td></tr>
+              <tr><td>${escapeHtml(t("shift_sidebar.report.all_sales"))}</td><td>${escapeHtml(formatCurrency(shift.total_sales || 0))}</td></tr>
+              <tr><td>${escapeHtml(t("shift_sidebar.report.card_sales"))}</td><td>${escapeHtml(formatCurrency(stats.card_sales || 0))}</td></tr>
+              <tr><td>${escapeHtml(t("shift_sidebar.report.split_sales"))}</td><td>${escapeHtml(formatCurrency(stats.split_sales || 0))}</td></tr>
+              <tr><td>${escapeHtml(t("shift_sidebar.report.discounts_total"))}</td><td style="color: #dc2626">${escapeHtml(formatCurrency(shift.discount_total || 0))}</td></tr>
+              <tr><td>${escapeHtml(t("shift_sidebar.report.services_count"))}</td><td>${escapeHtml(stats.service_count || 0)}</td></tr>
+              <tr><td>${escapeHtml(t("shift_sidebar.report.products_count"))}</td><td>${escapeHtml(stats.product_count || 0)}</td></tr>
+              <tr><td>${escapeHtml(t("shift_sidebar.report.expenses_during_shift"))}</td><td style="color: #dc2626">${escapeHtml(formatCurrency(stats.total_expenses || 0))}</td></tr>
             </table>
 
             <div class="footer">
-              ${t("shift_sidebar.report.footer", { year: new Date().getFullYear() })}
-              <br/>${t("shift_sidebar.report.auto_generated", { name: stats.cashier_name || t("shift_sidebar.report.system_fallback") })}
+              ${escapeHtml(t("shift_sidebar.report.footer", { year: new Date().getFullYear() }))}
+              <br/>${escapeHtml(t("shift_sidebar.report.auto_generated", { name: stats.cashier_name || t("shift_sidebar.report.system_fallback") }))}
             </div>
-            <script>window.onload = () => { window.focus(); setTimeout(() => { window.print(); window.close(); }, 500); };</script>
           </body>
         </html>
       `;
     const win = window.open("", "_blank", "width=800,height=600");
-    win!.document.write(reportHtml);
-    win!.document.close();
+    if (!win) {
+      toast.error(t("shift_sidebar.toasts.report_print_failed"));
+      return;
+    }
+    win.document.write(reportHtml);
+    win.document.close();
+    // Print explicitly from the opener instead of an inline <script> in the
+    // generated document: the CSP (and the Electron file:// origin) can block
+    // inline script, which left the fallback window silently unprinted.
+    win.focus();
+    win.print();
   }
 }

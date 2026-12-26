@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { TranslateFn } from "@/i18n";
 
 import { buildLoyaltySettingsSchema } from "@/features/loyalty/schemas/loyaltySettings";
 import type { LoyaltySettings } from "@/types/loyalty";
 
-const t = (key: string, options?: Record<string, unknown>) =>
-  options?.name ? `${key}|${options.name}` : key;
+const t = ((key: string, options?: Record<string, unknown>) =>
+  options?.name ? `${key}|${options.name}` : key) as unknown as TranslateFn;
 const schema = buildLoyaltySettingsSchema(t);
 
 const valid: LoyaltySettings = {

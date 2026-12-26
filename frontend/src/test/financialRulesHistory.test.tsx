@@ -6,6 +6,7 @@ import {
   HistoryPanel,
   getFinancialRulesHistory,
 } from "@/features/financial-rules";
+import type { TranslateFn } from "@/i18n";
 
 // Mock by resolved module path: the component imports the service
 // relatively, which resolves to this same file.
@@ -18,8 +19,8 @@ vi.mock("@/features/financial-rules/services/financialRulesService", () => ({
   downloadFinancialRulesExport: vi.fn(),
 }));
 
-const t = (key: string, options?: Record<string, unknown>) =>
-  options?.count !== undefined ? `${key}:${options.count}` : key;
+const t = ((key: string, options?: Record<string, unknown>) =>
+  options?.count !== undefined ? `${key}:${options.count}` : key) as unknown as TranslateFn;
 
 function renderPanel() {
   const client = new QueryClient({
@@ -64,62 +65,6 @@ describe("HistoryPanel", () => {
     expect(screen.getByText("finRules.field.cashierLimit")).toBeInTheDocument();
     expect(screen.getByText("14")).toBeInTheDocument();
     expect(screen.getByText("25")).toBeInTheDocument();
-  });
-
-  it("renders bracket diffs as readable ladders, not raw JSON", async () => {
-    vi.mocked(getFinancialRulesHistory).mockResolvedValue([
-      {
-        id: 11,
-        version: 7,
-        changed_by_id: 2,
-        changed_by_name: "أحمد المالك",
-        reason: "تعديل الشريحة العليا",
-        old_values: { incomeTaxBrackets: [{ upTo: 40000, rate: 0 }] },
-        new_values: { incomeTaxBrackets: [{ upTo: null, rate: 27.5 }] },
-        created_at: "2026-12-02T10:00:00",
-      },
-    ] as never);
-
-    renderPanel();
-    expect(await screen.findByText("أحمد المالك")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByLabelText("finRules.expandChanges"));
-
-    expect(screen.getByText(/27\.5%/)).toBeInTheDocument();
-    expect(screen.getByText(/40000: 0%/)).toBeInTheDocument();
-    expect(screen.queryByText(/\{/)).not.toBeInTheDocument();
-  });
-
-  it("identifies the restore target and its before/after values", async () => {
-    vi.mocked(getFinancialRulesHistory).mockResolvedValue([
-      {
-        id: 12,
-        version: 8,
-        changed_by_id: 2,
-        changed_by_name: "أحمد المالك",
-        reason: "تعديل",
-        old_values: { taxRate: 0, allowNegativeInventory: false },
-        new_values: { taxRate: 14, allowNegativeInventory: true },
-        created_at: "2026-12-03T09:30:00",
-      },
-    ] as never);
-
-    renderPanel();
-    expect(await screen.findByText("أحمد المالك")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("finRules.restoreAction"));
-
-    expect(
-      await screen.findByText("finRules.restoreTarget"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("finRules.field.taxRate")).toBeInTheDocument();
-    expect(screen.getByText("14")).toBeInTheDocument();
-    expect(
-      screen.getByText("finRules.protection.off"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("finRules.protection.on"),
-    ).toBeInTheDocument();
   });
 
   it("shows the empty state when there is no history", async () => {

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { TranslateFn } from "@/i18n";
 
 import { buildShopSettingsSchema } from "@/features/settings/schemas/shopSettings";
 import type { ShopSettingsState } from "@/features/settings/types";
 
-const ot = (key: string, options?: Record<string, unknown>) =>
-  options?.field ? `${key}|${options.field}|${options.max}` : key;
-const t = (key: string) => key;
+const ot = ((key: string, options?: Record<string, unknown>) =>
+  options?.field ? `${key}|${options.field}|${options.max}` : key) as unknown as TranslateFn;
+const t = ((key: string) => key) as unknown as TranslateFn;
 
 const schema = buildShopSettingsSchema(t, ot);
 

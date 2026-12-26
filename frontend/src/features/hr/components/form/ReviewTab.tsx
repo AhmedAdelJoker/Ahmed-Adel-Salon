@@ -10,6 +10,7 @@ import {
   employmentTypeLabel,
 } from "@/features/hr/utils/helpers";
 import { useTranslation } from "react-i18next";
+import type { TranslateFn } from "@/i18n";
 import { getIntlLocale } from "@/lib/format/locale";
 
 /** `yyyy-mm-dd` (or an ISO datetime) as a short readable date, local time. */
@@ -32,7 +33,7 @@ function formatReviewDate(value: unknown, locale: string = "ar"): string {
  * silently corrected: the most likely causes are a contract already renewed, or
  * a typo the owner should see now rather than discover at payroll.
  */
-function contractEndSummary(value: unknown, t: (key: string, opts?: any) => string, locale: string = "ar"): { text: string; imminent: boolean } | null {
+function contractEndSummary(value: unknown, t: TranslateFn, locale: string = "ar"): { text: string; imminent: boolean } | null {
   const raw = String(value ?? "").trim();
   if (!raw) return null;
   const parsed = new Date(`${raw.slice(0, 10)}T00:00:00`);

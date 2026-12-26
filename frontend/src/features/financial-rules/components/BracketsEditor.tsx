@@ -5,8 +5,7 @@ import { Input } from "@/components/ui/input";
 import InlineNotice from "@/components/shared/InlineNotice";
 import { cn } from "@/lib/core/utils";
 import type { IncomeTaxBracket } from "@/features/financial-rules/types";
-
-type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
+import type { TranslateFn } from "@/i18n";
 
 /**
  * Income-tax bracket ladder editor. Inputs keep local text while editing

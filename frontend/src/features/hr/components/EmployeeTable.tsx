@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
+import { toast } from "react-hot-toast";
 import {
   Archive,
   CalendarOff,
@@ -27,8 +28,19 @@ import {
 import { PremiumCard } from "@/components/shared/PremiumUI";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { EmployeePhoto } from "@/components/shared/EmployeePhoto";
+import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "react-i18next";
+import { businessSettingsService } from "@/services/businessSettingsService";
+import {
+  useBusinessSettingsQuery,
+  useInvalidateBusinessSettings,
+} from "@/features/business-settings/hooks/useBusinessSettingsQuery";
 import { useBulkSelection } from "@/features/hr/hooks/useBulkSelection";
+import {
+  readHideSalariesInHr,
+  useCanManageSalaryPrivacy,
+  useHideSalaries,
+} from "@/features/hr/hooks/useHideSalaries";
 import { getIntlLocale } from "@/lib/format/locale";
 import {
   employmentTypeLabel,
@@ -37,6 +49,7 @@ import {
   jobTitleLabel,
 } from "@/features/hr/utils/helpers";
 import type { EmployeeRecord } from "@/types/employee";
+import type { TranslateFn } from "@/i18n";
 
 /**
  * Status chip for the team list: active (green), on vacation (amber — still on
@@ -77,7 +90,7 @@ function VisibilityCell({
 }: {
   showInPos: boolean;
   showInBooking: boolean;
-  t: (key: string, options?: Record<string, unknown>) => string;
+  t: TranslateFn;
 }) {
   const parts = [
     { key: "pos", on: showInPos, label: t("hr.rolePos") },
@@ -108,6 +121,58 @@ function VisibilityCell({
           {part.label}
         </span>
       ))}
+    </div>
+  );
+}
+
+/**
+ * F-10 privacy toggle — fallback placement (documented choice).
+ *
+ * The settings shell has no HR/privacy section, and the attendance policy
+ * dialog persists to a different backend domain (barber-presence), so the
+ * owner/admin switch lives at the top of the roster card — right where the
+ * masking it controls is visible. It writes through the shared
+ * business-settings service (the shop-domain PATCH, the endpoint whose
+ * contract carries `hide_salaries_in_hr`) and invalidates the shared
+ * settings query, so the tables re-mask without a reload. Owner/admin only:
+ * the caller gates rendering with `useCanManageSalaryPrivacy`, and the
+ * backend gates the write the same way.
+ */
+function HideSalariesToggle() {
+  const { t } = useTranslation("owner");
+  const settingsQuery = useBusinessSettingsQuery();
+  const invalidateSettings = useInvalidateBusinessSettings();
+  const [saving, setSaving] = useState(false);
+  const enabled = readHideSalariesInHr(settingsQuery.data);
+
+  const handleToggle = async (next: boolean) => {
+    setSaving(true);
+    try {
+      await businessSettingsService.updateShop({ hide_salaries_in_hr: next });
+      invalidateSettings();
+    } catch {
+      toast.error(t("settings.hideSalariesInHrSaveFailed"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-line bg-sunken/40 px-4 py-2.5">
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-content">
+          {t("settings.hideSalariesInHr")}
+        </p>
+        <p className="mt-0.5 text-xs font-medium text-content-tertiary">
+          {t("settings.hideSalariesInHrHint")}
+        </p>
+      </div>
+      <Switch
+        checked={enabled}
+        onCheckedChange={(checked: boolean) => void handleToggle(checked)}
+        disabled={saving || settingsQuery.isPending}
+        aria-label={t("settings.hideSalariesInHr")}
+      />
     </div>
   );
 }
@@ -150,6 +215,12 @@ export default function EmployeeTable({
   const navigate = useNavigate();
   const { openEmployeeQuickView } = useUI();
   const reduceMotion = useReducedMotion();
+
+  // F-10 privacy: mask salary cells for non-owner/admin viewers when the
+  // owner enabled the setting; the toggle itself is owner/admin only. Both
+  // hooks fail open when their providers are absent (embedded renders).
+  const { salaryHidden } = useHideSalaries();
+  const canToggleSalaryPrivacy = useCanManageSalaryPrivacy();
 
   // Bulk selection survives paging (ids + row snapshots), and is cleared by
   // the parent changing `selectionResetKey` — a new filter/page, or after a
@@ -226,6 +297,7 @@ export default function EmployeeTable({
   return (
     <motion.div {...enterProps}>
       <PremiumCard noPadding className="overflow-hidden">
+        {canToggleSalaryPrivacy && <HideSalariesToggle />}
         {selectedList.length > 0 && (onBulkArchive || onBulkExport) && (
           <div className="flex flex-wrap items-center gap-2 border-b border-line bg-sunken px-4 py-2.5">
             <span className="text-sm font-bold text-content">
@@ -388,15 +460,30 @@ export default function EmployeeTable({
                       />
                     </TableCell>
                     <TableCell className="px-4 py-2.5 text-end">
-                      <div className="font-mono text-xs font-semibold tabular-nums text-content">
-                        {formatEmployeeMoney(emp.baseSalary, locale, language)}
-                      </div>
-                      <div
-                        className="text-xs font-medium tabular-nums text-content-tertiary"
-                        title={t("hr.commissionLabel")}
-                      >
-                        {emp.commissionRate ?? 0}%
-                      </div>
+                      {salaryHidden ? (
+                        <span
+                          className="text-xs font-semibold text-content-tertiary"
+                          title={t("hr.salaryHiddenHint")}
+                        >
+                          {t("hr.salaryHidden")}
+                        </span>
+                      ) : (
+                        <>
+                          <div className="font-mono text-xs font-semibold tabular-nums text-content">
+                            {formatEmployeeMoney(
+                              emp.baseSalary,
+                              locale,
+                              language,
+                            )}
+                          </div>
+                          <div
+                            className="text-xs font-medium tabular-nums text-content-tertiary"
+                            title={t("hr.commissionLabel")}
+                          >
+                            {emp.commissionRate ?? 0}%
+                          </div>
+                        </>
+                      )}
                     </TableCell>
                     <TableCell className="px-4 py-2.5">
                       <div className="flex items-center justify-center gap-1">
@@ -525,12 +612,21 @@ export default function EmployeeTable({
                     showInBooking={emp.showInBooking !== false}
                     t={t}
                   />
-                  <span className="text-end font-mono text-xs font-semibold tabular-nums text-content">
-                    {formatEmployeeMoney(emp.baseSalary, locale, language)}
-                    <span className="block text-xs font-medium text-content-tertiary">
-                      {emp.commissionRate ?? 0}%
+                  {salaryHidden ? (
+                    <span
+                      className="text-end text-xs font-semibold text-content-tertiary"
+                      title={t("hr.salaryHiddenHint")}
+                    >
+                      {t("hr.salaryHidden")}
                     </span>
-                  </span>
+                  ) : (
+                    <span className="text-end font-mono text-xs font-semibold tabular-nums text-content">
+                      {formatEmployeeMoney(emp.baseSalary, locale, language)}
+                      <span className="block text-xs font-medium text-content-tertiary">
+                        {emp.commissionRate ?? 0}%
+                      </span>
+                    </span>
+                  )}
                 </div>
                 <div className="mt-3 flex gap-2">
                   <Button

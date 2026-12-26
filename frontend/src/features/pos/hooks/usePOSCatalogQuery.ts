@@ -6,13 +6,21 @@ import api from "@/services/api";
 import { adaptList } from "@/services/apiAdapter";
 import { loadErrorMessage } from "@/lib/core/asyncError";
 import { posQueryKeys } from "@/features/pos/api/posQueryKeys";
-import type { POSRecord } from "@/features/pos/types";
+import type { TranslateFn } from "@/i18n";
+import type {
+  BarberRecord,
+  BusinessSettingsRecord,
+  CategoryRecord,
+  OfferRecord,
+  ProductRecord,
+  ServiceRecord,
+} from "@/features/pos/types";
 
 interface CatalogCore {
-  services: POSRecord[];
-  barbers: POSRecord[];
-  categories: POSRecord[];
-  businessSettings: POSRecord | null;
+  services: ServiceRecord[];
+  barbers: BarberRecord[];
+  categories: CategoryRecord[];
+  businessSettings: BusinessSettingsRecord | null;
 }
 
 /**
@@ -43,24 +51,24 @@ async function fetchCatalogCore(): Promise<CatalogCore> {
     services: adaptList(servicesRes),
     barbers: adaptList(employeesRes),
     categories: adaptList(categoriesRes),
-    businessSettings: (settingsRes?.data || settingsRes || null) as POSRecord | null,
+    businessSettings: (settingsRes?.data || settingsRes || null) as BusinessSettingsRecord | null,
   };
 }
 
-async function fetchCatalogProducts(): Promise<POSRecord[]> {
+async function fetchCatalogProducts(): Promise<ProductRecord[]> {
   const response = await api.get("/products", { params: { limit: 1000 } });
-  return adaptList(response).map((p: POSRecord) => ({
+  return adaptList(response).map((p: ProductRecord) => ({
     ...p,
     price: p.sell_price ?? p.price ?? 0,
   }));
 }
 
-async function fetchCatalogOffers(): Promise<POSRecord[]> {
+async function fetchCatalogOffers(): Promise<OfferRecord[]> {
   const response = await api.get("/offers/active", { params: { limit: 1000 } });
   return adaptList(response);
 }
 
-export function usePOSCatalogQuery(t: (key: string, opts?: Record<string, unknown>) => string) {
+export function usePOSCatalogQuery(t: TranslateFn) {
   const queryClient = useQueryClient();
 
   const coreQuery = useQuery({

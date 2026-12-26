@@ -7,6 +7,7 @@ import {
 } from "@/lib/domain/attendance";
 import { buildA4Sheet, printA4Document } from "@/lib/print/a4";
 import { salonDayKey } from "@/lib/format/salonTime";
+import type { TranslateFn } from "@/i18n";
 import type {
   AttendanceArea,
   AttendanceRecord,
@@ -39,10 +40,7 @@ tbody tr { break-inside: avoid; }
 @media print { body { padding: 0; } }
 `;
 
-export type TranslateFn = (
-  key: string,
-  options?: Record<string, unknown>,
-) => string;
+export type { TranslateFn } from "@/i18n";
 
 export interface PenaltyExportRow {
   date?: string;

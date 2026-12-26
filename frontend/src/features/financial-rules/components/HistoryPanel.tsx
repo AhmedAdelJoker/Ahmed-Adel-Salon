@@ -21,6 +21,7 @@ import { FIELD_META } from "@/features/financial-rules/constants";
 import { diffRuleKeys, errorCodeOf } from "@/features/financial-rules/schema";
 import { restoreFinancialRules } from "@/features/financial-rules/services/financialRulesService";
 import { managerApprovalService } from "@/services/managerApprovalService";
+import type { TranslateFn } from "@/i18n";
 import {
   useFinancialRulesHistory,
   useInvalidateFinancialRulesHistory,
@@ -34,8 +35,6 @@ import type {
   AnyRecord,
   FinancialRuleVersionRow,
 } from "@/features/financial-rules/types";
-
-type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 
 function rowDiffs(row: FinancialRuleVersionRow) {
   const before = (row.old_values || {}) as AnyRecord;

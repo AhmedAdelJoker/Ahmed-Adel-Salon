@@ -2,8 +2,9 @@ import { z } from "zod";
 
 import { composeAddress } from "@/features/settings/utils";
 import type { ShopSettingsState } from "@/features/settings/types";
+import type { TranslateFn } from "@/i18n";
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
+type Translate = TranslateFn;
 
 /**
  * Zod schema for the shop identity form — the single validation contract

@@ -1,11 +1,12 @@
 import { CheckCircle2 } from "lucide-react";
+import type { TranslateFn } from "@/i18n";
 import {
   hiddenFormSteps,
   visibleFormTabs,
   type FormStep,
 } from "@/features/hr/utils/constants";
 
-type Translator = (key: string, options?: Record<string, unknown>) => string;
+type Translator = TranslateFn;
 
 const TAB_LABEL_KEYS: Record<string, string> = {
   personal: "hr.tabPersonal",

@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { posShiftService } from "@/services/posShiftService";
 import { loadErrorMessage } from "@/lib/core/asyncError";
 import { posQueryKeys } from "@/features/pos/api/posQueryKeys";
-import type { POSRecord } from "@/features/pos/types";
+import type { ShiftRecord } from "@/features/pos/types";
+import type { TranslateFn } from "@/i18n";
 
 /**
  * The operator's open shift.
@@ -16,7 +17,7 @@ import type { POSRecord } from "@/features/pos/types";
  * callers (open/close flows) keep working during the migration.
  */
 export function usePOSShiftQuery(
-  t: (key: string, opts?: Record<string, unknown>) => string,
+  t: TranslateFn,
 ) {
   const queryClient = useQueryClient();
   const queryKey = posQueryKeys.currentShift();
@@ -35,13 +36,13 @@ export function usePOSShiftQuery(
   const setCurrentShift = useCallback(
     (
       value:
-        | POSRecord | null
-        | ((previous: POSRecord | null) => POSRecord | null),
+        | ShiftRecord | null
+        | ((previous: ShiftRecord | null) => ShiftRecord | null),
     ) => {
-      queryClient.setQueryData<POSRecord | null>(posQueryKeys.currentShift(), (previous) => {
+      queryClient.setQueryData<ShiftRecord | null>(posQueryKeys.currentShift(), (previous) => {
         const current = previous ?? null;
         return typeof value === "function"
-          ? (value as (prev: POSRecord | null) => POSRecord | null)(current)
+          ? (value as (prev: ShiftRecord | null) => ShiftRecord | null)(current)
           : value;
       });
     },
@@ -49,7 +50,7 @@ export function usePOSShiftQuery(
   );
 
   return {
-    currentShift: (shiftQuery.data ?? null) as POSRecord | null,
+    currentShift: (shiftQuery.data ?? null) as ShiftRecord | null,
     setCurrentShift,
     shiftLoading: shiftQuery.isPending,
     shiftError: shiftQuery.error

@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 import { LOYALTY_LIMITS } from "@/features/loyalty/utils/loyaltyHelpers";
+import type { TranslateFn } from "@/i18n";
 
-type Translate = (key: string, options?: Record<string, unknown>) => string;
+type Translate = TranslateFn;
 
 /**
  * Zod schema for the loyalty settings form. Rules and messages mirror

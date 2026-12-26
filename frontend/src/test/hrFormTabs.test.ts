@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { getDynamicTabs, getHiddenSteps } from "@/features/hr/utils/formTabs";
+import type { TranslateFn } from "@/i18n";
 
-const fakeT = (key: string, options?: Record<string, unknown>) =>
-  (options?.defaultValue as string | undefined) ?? key;
+const fakeT = ((key: string, options?: Record<string, unknown>) =>
+  (options?.defaultValue as string | undefined) ?? key) as unknown as TranslateFn;
 
 describe("getDynamicTabs", () => {
   it("pins the review step last for a barber", () => {

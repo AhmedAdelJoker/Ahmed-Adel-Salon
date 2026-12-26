@@ -34,6 +34,7 @@ import { getIntlLocale } from "@/lib/format/locale";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { cn } from "@/lib/core/utils";
 import { useBulkSelection } from "@/features/hr/hooks/useBulkSelection";
+import { useHideSalaries } from "@/features/hr/hooks/useHideSalaries";
 import {
   employmentTypeLabel,
   formatEmployeeDate,
@@ -42,6 +43,7 @@ import {
   tenureLabel,
 } from "@/features/hr/utils/helpers";
 import type { EmployeeRecord } from "@/types/employee";
+import type { TranslateFn } from "@/i18n";
 
 /** Local calendar day, so tenure does not drift across a UTC boundary. */
 const todayDateOnly = () => {
@@ -58,7 +60,7 @@ function VisibilityFlag({
 }: {
   on: boolean;
   label: string;
-  t: (key: string, options?: Record<string, unknown>) => string;
+  t: TranslateFn;
 }) {
   return (
     <span
@@ -120,6 +122,9 @@ export default function EmployeeCardGrid({
   const navigate = useNavigate();
   const { openEmployeeQuickView } = useUI();
   const reduceMotion = useReducedMotion();
+  // F-10 privacy: mask the salary and commission tiles for non-owner/admin
+  // viewers when the owner enabled the setting (fails open without providers).
+  const { salaryHidden } = useHideSalaries();
   const today = todayDateOnly();
   const {
     selectedList,
@@ -430,8 +435,20 @@ export default function EmployeeCardGrid({
                       <Wallet size={11} className="text-success" aria-hidden="true" />
                       {t("hr.salaryLabel")}
                     </div>
-                    <div className="mt-1 truncate font-mono text-xs font-semibold tabular-nums text-content">
-                      {formatEmployeeMoney(emp.baseSalary, locale, language)}
+                    <div
+                      className={cn(
+                        "mt-1 truncate text-xs font-semibold text-content",
+                        salaryHidden
+                          ? "text-content-tertiary"
+                          : "font-mono tabular-nums",
+                      )}
+                      title={
+                        salaryHidden ? t("hr.salaryHiddenHint") : undefined
+                      }
+                    >
+                      {salaryHidden
+                        ? t("hr.salaryHidden")
+                        : formatEmployeeMoney(emp.baseSalary, locale, language)}
                     </div>
                   </div>
                   <div className="rounded-xl border border-line bg-sunken/50 px-2.5 py-2.5 text-center">
@@ -443,8 +460,20 @@ export default function EmployeeCardGrid({
                       />
                       {t("hr.commissionLabel")}
                     </div>
-                    <div className="mt-1 font-mono text-xs font-semibold tabular-nums text-content">
-                      {emp.commissionRate ?? 0}%
+                    <div
+                      className={cn(
+                        "mt-1 text-xs font-semibold text-content",
+                        salaryHidden
+                          ? "text-content-tertiary"
+                          : "font-mono tabular-nums",
+                      )}
+                      title={
+                        salaryHidden ? t("hr.salaryHiddenHint") : undefined
+                      }
+                    >
+                      {salaryHidden
+                        ? t("hr.salaryHidden")
+                        : `${emp.commissionRate ?? 0}%`}
                     </div>
                   </div>
                 </div>
