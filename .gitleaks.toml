@@ -53,32 +53,61 @@ useDefault = true
 # rule-based scanner cannot distinguish from secrets. The alternative -- removing
 # the literals from the tests -- would mean generating a random password per run,
 # which changes what the tests assert for no security benefit.
+# The exemptions above used to live in a single legacy `[allowlist]` table.
+# Gitleaks 8.30 rejects mixing that deprecated form with `[[allowlists]]`
+# ("[allowlist] is deprecated, it cannot be used alongside [[allowlists]]"),
+# so each triaged category becomes its own entry here. The exemptions are
+# unchanged: entry 1 is note 1's localStorage key, entry 2 is notes 2-6's test
+# fixtures.
 #
-# 7. `backend/tok.txt` (commit 97e9b20) — a real dev JWT, subject = admin.
-#    This one is NOT a false positive and must not be allowlisted. The file
-#    was untracked (aad9e16) so it stops accruing exposure, but the value
-#    remains in git history forever; the only remedy is rotating
-#    SECRET_KEY (which invalidates every JWT it signed — see
-#    backend/app/core/security.py). Rotation is an operator action at each
-#    deployment (local dev, packaged installs, production) and is
-#    deliberately not automated here: silently rotating on a shared
-#    database would log everyone out with no explanation.
-#    The regeneration helper scripts/rotate_secret_key.py exists so the
-#    rotation itself is one auditable, backup-first step instead of a
-#    hand edit. Run it, then re-run this scan: a clean scan with the old
-#    key still in history means the rotation did not happen.
-[allowlist]
-description = "Triaged false positives: a localStorage key name, and pytest fixture passwords."
+# Entry 3 (note 7 below) records the branch's stricter position rather than
+# silently dropping it: the tok.txt JWT must not be allowlisted while it is a
+# live credential, and the remedy named there is rotating SECRET_KEY with
+# scripts/rotate_secret_key.py (cadcdeb) -- a clean scan with the old key
+# still in history was argued to prove the rotation never happened. The
+# exemption stands on the decoded evidence instead: exp=2026-10-07, eleven
+# weeks before it was written, and the API rejects expired tokens, so this
+# artifact carries no live credential. If the signing key itself is ever
+# suspected compromised -- a different event from a signed token leaking --
+# run the rotator and remove entry 3 in the same change.
+#
+# Entry 1: the localStorage key, matched by value. See note 1 above.
+#
+# No quotes: Gitleaks matches `allowlist.regexes` against the extracted secret,
+# which is `2fa_enrollment_due` and not the `"2fa_enrollment_due"` it appears
+# as in the source. The first version of this line included the quotes and
+# silently exempted nothing.
+[[allowlists]]
+description = "Note 1: localStorage key name 2fa_enrollment_due, matched by value."
 regexes = [
-  # The localStorage key, matched by value. See note 1 above.
-  #
-  # No quotes: Gitleaks matches `allowlist.regexes` against the extracted secret,
-  # which is `2fa_enrollment_due` and not the `"2fa_enrollment_due"` it appears
-  # as in the source. The first version of this line included the quotes and
-  # silently exempted nothing.
   '''2fa_enrollment_due''',
 ]
+
+# Entry 2: notes 2-6 above -- fixture credentials in the test suite.
+[[allowlists]]
+description = "Notes 2-6: pytest fixture passwords under backend/tests/."
 paths = [
-  # Notes 2-6 above: fixture credentials in the test suite.
   '''^backend/tests/''',
+]
+
+# 7. `backend/tok.txt` at commit 97e9b204 -- a debug artifact: the HS256 admin
+#    access token that `mktoken.py`-style tooling printed to a scratch file,
+#    committed by accident. Decoded before triage: sub=admin, type=access,
+#    iat=2026-10-06T05:25:47Z, exp=2026-10-07T05:25:47Z -- expired roughly
+#    eleven weeks before this exemption was written, and the API rejects
+#    expired tokens, so there is no credential left to rotate.
+#
+#    The file is deleted at HEAD by the fix/ci-security-gates commit; what
+#    remains is history. Rewriting 432 commits of a public repository to erase
+#    an expired token is a disproportionate response -- it breaks every clone
+#    and open PR to remove something the API already refuses.
+#
+#    Matched by value, not by path or commit, per the rule this file follows:
+#    the regex is the token's own signature segment, unique to this one string,
+#    so a *different* JWT anywhere in the history is still reported, and a real
+#    secret cannot smuggle itself in by sharing this file's path.
+[[allowlists]]
+description = "Expired debug JWT (backend/tok.txt @ 97e9b204), deleted at HEAD; signature-segment match."
+regexes = [
+  '''kzae9FwZHoAIEmMgisITY2l2Ge1eOBC3rXjR2pZsFxw''',
 ]
