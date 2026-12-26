@@ -57,7 +57,14 @@ pyotp==2.10.0
 cryptography==50.0.1
 pandas>=2.0.0
 openpyxl>=3.1.0
-Pillow==12.3.0
+# 12.3.0 carries twenty open advisories (CVE-2026-96638, -96640, -96778,
+# CVE-2026-1123xx/-1124xx/-1128xx/-1129xx series, CVE-2026-128066/-128067,
+# CVE-2026-137940, GHSA-78g4-xqwv-q3g8); every one is fixed in 13.0.0, which
+# pip-audit confirms is the only remaining vulnerable package in this file.
+# Verified by running, not by reading: open/load, ImageOps.exif_transpose and
+# thumbnail -- the three APIs app/utils/media.py and app/core/image_thumbs.py
+# use -- all succeed on 13.0.0.
+Pillow==13.0.0
 apscheduler==3.11.2
 pytest==9.1.1
 httpx==0.28.1

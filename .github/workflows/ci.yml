@@ -65,7 +65,18 @@ jobs:
           grep -E '^(cryptography|PyJWT|pyotp)==' requirements.txt
           echo "::endgroup::"
           python -m pip install pip-audit
-          pip-audit -r requirements.txt
+          # CVE-2026-137940 (pillow) is ignored on applicability, not severity:
+          # it is a SIGFPE crash inside ImageMath's integer divide/modulo when a
+          # mode-I pixel holds INT32_MIN and the other operand is -1, reachable
+          # only from a crafted TIFF through an ImageMath call. The backend
+          # never calls ImageMath -- zero hits in a repo-wide grep -- and uses
+          # Pillow only for open/load, ImageOps.exif_transpose and thumbnail
+          # (app/utils/media.py, app/core/image_thumbs.py), none of which enter
+          # that code path. No fixed release exists to upgrade to: 13.0.0 is the
+          # newest Pillow on PyPI, and it already clears the nineteen other
+          # advisories 12.3.0 carried. Remove this flag the day Pillow ships a
+          # fix, and re-examine it the day any ImageMath call appears.
+          pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
       - name: Run tests
         run: |
@@ -194,7 +205,15 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          # 24, not 20: the contract tests run `node --test` over a .mjs runner
+          # that imports src/lib/ical.ts directly, and Node only strips types
+          # from 23.6 on by default. On Node 20 the runner dies with
+          # `Unknown file extension ".ts"` -- a failure that was invisible until
+          # the dependency audit below started passing, because this job never
+          # reached test:contracts before. The other jobs stay on 20 on purpose:
+          # vitest, esbuild and vite carry their own TypeScript handling, and
+          # moving the Electron build's floor is a separate decision.
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: public-site/package-lock.json
 
@@ -477,18 +496,20 @@ jobs:
   # CodeQL runs as its own job because it needs the security-events write
   # permission and a matrix over languages, and because a language that has no
   # CodeQL support should not block the one that does.
+  #
+  # It deliberately has no `needs:` gate. It used to wait on all six other
+  # jobs, which meant the scan was skipped whenever any of them was red -- and
+  # this repository accumulated zero CodeQL analyses that way, because
+  # `npm audit` (and later a frontend typecheck broken on main) failed ahead of
+  # it on every run. A quality gate being red is a reason to fix the gate, not
+  # a reason to stop scanning for security defects: the scan is the one check
+  # here that has to run *because* the pipeline is unhealthy, especially when
+  # the breakage is unrelated to the code being scanned. Cost is the only
+  # argument for gating it, and the matrix is two languages on a public
+  # repository where Actions is free.
   codeql:
     name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
-    needs:
-      [
-        root-dependency-audit,
-        backend-tests,
-        frontend-lint,
-        public-site,
-        e2e-smoke,
-        security-sast,
-      ]
     permissions:
       contents: read
       security-events: write
@@ -519,6 +540,56 @@ jobs:
         uses: github/codeql-action/analyze@v3
         with:
           category: /language:${{ matrix.language }}
+
+  # unslop-anything: the design detector, uploaded to code scanning as SARIF so
+  # its alerts sit next to CodeQL's in the Security tab. Like CodeQL it has no
+  # `needs:` gate and `production-boot` deliberately does not wait on it: it
+  # reports, it does not block. `fail-on: critical` is the only tier that can
+  # turn the job red, and the detector's current 57 rules are all minor or
+  # noticeable, so today it never fails -- check that assumption when bumping
+  # the pin below, because a new critical rule would start gating merges.
+  #
+  # Tuning lives in .unslop-anything/config.json, which is tracked on purpose
+  # despite the rest of that directory being gitignored (see .gitignore): the
+  # 39 minor (taste) rules are ignored there, so the tab carries the
+  # noticeable tier (~145 alerts on the current tree, mostly rtl-physical)
+  # instead of ~1,240 style opinions that would bury CodeQL's real findings.
+  #
+  # The action is pinned to a full commit SHA, not a tag: this upstream is a
+  # single-author repository, and a floating major tag would let it move code
+  # into this pipeline unreviewed -- the same reason the Gitleaks CLI in the
+  # security-sast job is checksum-pinned. Bump deliberately, after reviewing
+  # the diff between the two SHAs. c4e489b is post-v4.0.0 main.
+  unslop:
+    name: Unslop (design detector)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run unslop-anything detector
+        uses: erkamyaman/unslop-anything@c4e489b4ecbde472c88236e1f27ed430acd78f0e
+        with:
+          path: frontend/src public-site/src
+          platform: web
+          fail-on: critical
+          sarif: unslop.sarif
+
+      # Runs even when the detector step fails: a critical finding is exactly
+      # when the SARIF most needs to reach the Security tab.
+      - name: Upload SARIF to code scanning
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: unslop.sarif
+          category: unslop-anything
 
   production-boot:
     runs-on: ubuntu-latest
