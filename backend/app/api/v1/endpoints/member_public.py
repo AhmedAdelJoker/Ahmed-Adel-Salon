@@ -9,6 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.api.deps import require_owner_or_manager
+from app.core.clock import salon_now
 from app.db.session import get_db
 from app.core.rate_limit import rate_limit
 from app.core.security import (
@@ -23,7 +24,9 @@ from app.core.security import (
     verify_and_maybe_rehash,
 )
 from app.models.appointment import Appointment
-from app.models.customer import Customer
+from app.core.booking_status import bump_appointment_version
+from app.models.customer import Customer, normalize_phone
+from app.services.customer_archive_service import find_active_phone_conflict
 from app.models.customer_cancellation_log import CustomerCancellationLog
 from app.models.member_account import MemberAccount
 from app.models.user import User
@@ -201,8 +204,8 @@ def _member_user(
     streak = 0
     if bookings_count > 0:
         # Count completed appointments in the last 60 days as a simple activity metric
-        from datetime import datetime, timedelta
-        cutoff = datetime.now() - timedelta(days=60)
+        from datetime import timedelta
+        cutoff = salon_now() - timedelta(days=60)
         recent_completed = (
             db.query(func.count(Appointment.id))
             .filter(
@@ -253,11 +256,11 @@ def register_member(
         .first()
     )
     if customer is None:
-        customer = (
-            db.query(Customer)
-            .filter(Customer.phone == payload.phone)
-            .order_by(Customer.customer_id.asc())
-            .first()
+        # Same canonical normalized identity as the upfront conflict check:
+        # raw equality missed the same number in another spelling, and the
+        # insert below then failed on the phone_norm unique index.
+        customer = find_active_phone_conflict(
+            db, phone=payload.phone, normalized_phone=normalize_phone(payload.phone)
         )
 
     if customer is not None:
@@ -446,7 +449,7 @@ def cancel_member_booking(
     scheduled = datetime.combine(
         appointment.appointment_date, appointment.appointment_time
     )
-    if scheduled <= datetime.now():
+    if scheduled <= salon_now():
         raise HTTPException(
             status_code=400,
             detail="لا يمكن إلغاء موعد في الماضي",
@@ -457,6 +460,7 @@ def cancel_member_booking(
     # Recorded so the salon can see why a slot opened up and whether the client
     # is a habitual canceller.
     appointment.cancellation_reason = payload.reason or "إلغاء بواسطة العميل"
+    bump_appointment_version(appointment)
     logger.info(
         "Member %s cancelled appointment %s (%s -> cancelled)",
         customer.customer_id,
@@ -526,7 +530,7 @@ def reschedule_member_booking(
     )
 
     slot_start = datetime.combine(payload.appointment_date, payload.appointment_time)
-    if slot_start <= datetime.now():
+    if slot_start <= salon_now():
         raise HTTPException(status_code=400, detail="الوقت الجديد في الماضي")
 
     # Only the appointment's current barber is re-checked, and the conflict
@@ -554,6 +558,7 @@ def reschedule_member_booking(
     # Back to pending: the slot changed, so staff need to reconfirm rather than
     # inherit the old confirmation.
     appointment.status = "pending"
+    bump_appointment_version(appointment)
     db.add(appointment)
     db.commit()
 

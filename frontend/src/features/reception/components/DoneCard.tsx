@@ -10,18 +10,18 @@ export default function DoneCard({ appt, t }: { appt: any; t: any }) {
         <CheckCheck size={16} className="hidden sm:block" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] sm:text-xs font-black text-content truncate" title={appt.customer_name || ""}>
+        <p className="text-[11px] sm:text-xs font-black text-content truncate" title={appt.customer_name || ""}>
           {appt.customer_name || t("card.unknown_customer")}
         </p>
-        <p className="text-[8px] sm:text-[10px] font-bold text-content-secondary truncate" title={appt.barber_name || ""}>
+        <p className="text-[8px] sm:text-[11px] font-bold text-content-secondary truncate" title={appt.barber_name || ""}>
           {appt.barber_name || t("card.barber_auto")}
         </p>
       </div>
       <div className="text-left shrink-0">
-        <p className="text-[10px] sm:text-xs font-black text-success tabular-nums">
+        <p className="text-[11px] sm:text-xs font-black text-success tabular-nums">
           {formatCurrency(appt.total_estimated_price)}
         </p>
-        <p className="text-[8px] sm:text-[9px] font-bold text-content-secondary">
+        <p className="text-[8px] sm:text-[11px] font-bold text-content-secondary">
           {appt.appointment_time
             ? formatTime12h(String(appt.appointment_time).slice(0, 5))
             : "—"}

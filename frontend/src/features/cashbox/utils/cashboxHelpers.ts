@@ -13,6 +13,7 @@ export const TYPE_LABELS: Record<string, string> = {
   refund: "استرداد",
   payroll_payment: "صرف راتب",
   salary_advance: "سلفة",
+  settlement_correction: "تسوية درج",
 };
 
 /** Transaction type → owner namespace key. UI code passes `t` to localize. */
@@ -26,6 +27,7 @@ export const TYPE_LABEL_KEYS: Record<string, string> = {
   refund: "typeRefund",
   payroll_payment: "typePayroll",
   salary_advance: "typeAdvance",
+  settlement_correction: "typeCorrection",
 };
 
 /** Payment method → owner namespace key. */
@@ -121,9 +123,24 @@ export function salonDayLabel(day?: string | null): string {
   return key ? longDayLabel(key) : raw;
 }
 
+/**
+ * Direct cashbox → drawer-settlement shortcut for the salon-local day a
+ * movement belongs to. The settlement page reads `date` as the day view and
+ * `archiveMonth` so returning to the archive lands in the same month.
+ */
+export function cashSettlementHrefForTransaction(
+  row: Pick<Transaction, "transaction_date" | "created_at">,
+): string | undefined {
+  const day = salonDayKey(row.transaction_date ?? row.created_at);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+  return `/owner/cashbox-settlement?date=${day}&view=day&archiveMonth=${day.slice(0, 7)}`;
+}
+
 export function escapeCsvCell(value: unknown): string {
   const s = String(value ?? "");
-  const escaped = s.replace(/"/g, '""');
+  // Formula-injection guard for free-text cells (notes, references).
+  const safe = typeof value === "string" && /^[\s\uFEFF]*[=+\-@|]/.test(s) ? `'${s}` : s;
+  const escaped = safe.replace(/"/g, '""');
   return `"${escaped}"`;
 }
 
@@ -248,7 +265,59 @@ export function insightsDaysFor(period: VaultPeriod, from?: string, to?: string)
     const span = daySpan(from, to);
     if (span > 0) return Math.min(365, span);
   }
-  return 365;
+  // "All" is a recent-activity pulse, not a lifetime average: a 365-day mean
+  // hid the salon's current run-rate behind last year's numbers.
+  return 30;
+}
+
+/** One explicit date window for the whole cashbox page. */
+export interface ScopeRange {
+  from?: string;
+  to?: string;
+}
+
+/**
+ * Resolve the page scope (preset + anchor month + custom dates) into the
+ * single explicit range every surface consumes — summary, insights, ledger,
+ * recent movements and CSV export all slice the same window.
+ *
+ * The range is sent to the backend as from_date/to_date rather than as a
+ * preset name: the backend's own "month"/"year" presets mean month/year
+ * *to date* for the current calendar period, which cannot express an
+ * archived anchor month. Explicit bounds keep the summary figures and the
+ * ledger rows describing exactly the same slice.
+ */
+export function resolveScopeRange(
+  period: VaultPeriod,
+  anchor: { year: number; month: number },
+  customFrom?: string,
+  customTo?: string,
+  todayKey: string = salonDayKey(new Date()),
+): ScopeRange {
+  const fmt = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  switch (period) {
+    case "day":
+      return { from: todayKey, to: todayKey };
+    case "week": {
+      const [y, m, d] = todayKey.split("-").map(Number);
+      const today = new Date(y, m - 1, d);
+      const monday = new Date(today);
+      monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+      return { from: fmt(monday), to: todayKey };
+    }
+    case "month": {
+      const { start, end } = monthDateRange(anchor.year, anchor.month);
+      return { from: start, to: end };
+    }
+    case "year":
+      return { from: `${anchor.year}-01-01`, to: `${anchor.year}-12-31` };
+    case "custom":
+      return { from: customFrom || undefined, to: customTo || undefined };
+    case "all":
+    default:
+      return {};
+  }
 }
 
 /** Stable key for a calendar month, used to match a report to a month row. */
@@ -260,6 +329,14 @@ export function monthKey(year: number, month: number): string {
 export function shiftMonth(year: number, month: number, delta: number): { year: number; month: number } {
   const index = year * 12 + (month - 1) + delta;
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
+
+/** Inclusive salon-date bounds for a complete calendar month. */
+export function monthDateRange(year: number, month: number): { start: string; end: string } {
+  const start = new Date(year, month - 1, 1);
+  const end = new Date(year, month, 0);
+  const fmt = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return { start: fmt(start), end: fmt(end) };
 }
 
 /** Full month name in the interface language, e.g. "أكتوبر ٢٠٢٦". */
@@ -295,25 +372,6 @@ export function getCreator(tx: Transaction): { name: string; role?: string | nul
     return { name, role: u.role ?? null, avatar: u.profile_image_url ?? null };
   }
   return { name: "النظام", role: null, avatar: null };
-}
-
-export function parseRecipientNotes(notes?: string | null): { cleanNotes: string; recipient?: string; reference?: string } {
-  if (!notes) return { cleanNotes: "" };
-  let clean = notes;
-  let recipient: string | undefined;
-  let reference: string | undefined;
-  const recMatch = notes.match(/المستفيد:\s*([^\n]+)/);
-  if (recMatch) {
-    recipient = recMatch[1].trim();
-    clean = clean.replace(recMatch[0], "").trim();
-  }
-  const refMatch = notes.match(/المرجع:\s*([^\n]+)/);
-  if (refMatch) {
-    reference = refMatch[1].trim();
-    clean = clean.replace(refMatch[0], "").trim();
-  }
-  clean = clean.replace(/\n{2,}/g, "\n").trim();
-  return { cleanNotes: clean, recipient, reference };
 }
 
 export function getLinkedEntity(tx: Transaction): { label: string; href?: string } | null {

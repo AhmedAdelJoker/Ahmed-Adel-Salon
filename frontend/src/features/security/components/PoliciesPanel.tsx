@@ -1,5 +1,5 @@
 import React from "react";
-import { Activity, AlertTriangle, Download, FileLock2, KeyRound, Lock, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Download, KeyRound, Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,13 +31,14 @@ type BooleanPolicy = {
 
 export default function PoliciesPanel({ settings, updateSetting }: PoliciesPanelProps) {
   const { t } = useTranslation("owner");
+  // Only policies the backend actually enforces are presented as toggles.
+  // lockClosedShiftEdits / enableActivityLogs / requireDiscountApproval used
+  // to appear here while nothing consumed them — a false sense of security.
+  // (Audit logging is now non-negotiable server-side; see Overview.)
   const booleanPolicies: BooleanPolicy[] = [
     { key: "enforceStrongPasswords", title: t("securityHub.policies.p1t"), description: t("securityHub.policies.p1d"), icon: KeyRound },
     { key: "requireShiftForSales", title: t("securityHub.policies.p2t"), description: t("securityHub.policies.p2d"), icon: Lock },
-    { key: "lockClosedShiftEdits", title: t("securityHub.policies.p3t"), description: t("securityHub.policies.p3d"), icon: FileLock2 },
-    { key: "enableActivityLogs", title: t("securityHub.policies.p4t"), description: t("securityHub.policies.p4d"), icon: Activity },
     { key: "restrictExportsToManagers", title: t("securityHub.policies.p5t"), description: t("securityHub.policies.p5d"), icon: Download },
-    { key: "requireDiscountApproval", title: t("securityHub.policies.p6t"), description: t("securityHub.policies.p6d"), icon: ShieldAlert },
   ];
 
   return (
@@ -91,6 +92,7 @@ export default function PoliciesPanel({ settings, updateSetting }: PoliciesPanel
             <Input
               type="number"
               min="5"
+              max="1440"
               value={settings.sessionTimeoutMinutes || ""}
               onChange={(event) =>
                 updateSetting("sessionTimeoutMinutes", Number(event.target.value || 0))
@@ -105,6 +107,7 @@ export default function PoliciesPanel({ settings, updateSetting }: PoliciesPanel
             <Input
               type="number"
               min="1"
+              max="20"
               value={settings.maxFailedLoginAttempts || ""}
               onChange={(event) =>
                 updateSetting("maxFailedLoginAttempts", Number(event.target.value || 0))

@@ -403,7 +403,7 @@ export const ARCHIVE_REASON_LABEL_KEY: Record<string, string> = {
 };
 
 export const FIELD_LABEL_CLASS =
-  "flex items-center gap-2 text-[10px] font-black tracking-widest text-content-secondary uppercase";
+  "flex items-center gap-2 text-xs font-black tracking-widest text-content-secondary uppercase";
 export const FIELD_INPUT_CLASS =
   "h-12 rounded-xl border-line bg-sunken px-4 font-bold text-content shadow-sm transition-all focus:border-accent focus:bg-raised focus:ring-4 focus:ring-accent/10";
 export const FIELD_TEXTAREA_CLASS =

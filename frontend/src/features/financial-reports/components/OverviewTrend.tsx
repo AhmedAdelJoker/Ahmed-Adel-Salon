@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Activity, History } from "lucide-react";
 import {
   Area,
@@ -15,7 +15,8 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { ChartCard } from "@/components/shared/DisplayComponents";
-import { FinanceTooltip, compactTick } from "@/features/financial-reports";
+import { FinanceTooltip, GranularitySwitch, TrendDataTable, compactTick } from "@/features/financial-reports";
+import { useTrendGranularity } from "@/features/financial-reports/hooks/useTrendGranularity";
 import type { TrendPoint } from "@/types/reports";
 
 /**
@@ -36,9 +37,18 @@ export interface OverviewTrendProps {
 export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
   const { t } = useTranslation("owner");
   const [showPrev, setShowPrev] = useState(true);
+  const { granularity, setGranularity, bucketed, bucketedPrevious } = useTrendGranularity(trends, previousTrends);
 
-  const hasData = trends.some((point) => point.rev > 0 || point.exp > 0);
-  const hasPrevious = previousTrends.length > 0;
+  const chartData = useMemo(
+    () => bucketed.map((point, index) => ({
+      ...point,
+      previousRevenue: bucketedPrevious[index]?.rev,
+      previousExpenses: bucketedPrevious[index]?.exp,
+    })),
+    [bucketed, bucketedPrevious],
+  );
+  const hasData = bucketed.some((point) => point.rev > 0 || point.exp > 0);
+  const hasPrevious = bucketedPrevious.length === bucketed.length && bucketed.length > 0;
 
   return (
     <ChartCard
@@ -48,8 +58,8 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
         </span>
       }
       subtitle={t("finRep.trend.subtitle")}
-      data={trends}
-      height={300}
+      data={chartData}
+      height={320}
       emptyTitle={t("finRep.trend.emptyTitle")}
       emptyHint={t("finRep.trend.emptyHint")}
       className="overflow-hidden"
@@ -61,26 +71,39 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
           <Badge variant="outline" className="gap-1.5">
             <span className="h-2 w-2 rounded-full bg-chart-7" /> {t("finFeat.cashflow.expenses")}
           </Badge>
+          {showPrev && hasPrevious ? (
+            <>
+              <Badge variant="outline" className="gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-chart-3 opacity-50" /> {t("finFeat.cashflow.prevRevenue")}
+              </Badge>
+              <Badge variant="outline" className="gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-chart-7 opacity-50" /> {t("finFeat.cashflow.prevExpenses")}
+              </Badge>
+            </>
+          ) : null}
         </div>
       }
       actions={
-        hasPrevious ? (
-          <label className="flex shrink-0 items-center gap-1.5 rounded-xl border border-line bg-sunken/60 px-2.5 py-1.5 text-label-sm font-bold text-content-secondary">
-            <History size={12} aria-hidden="true" />
-            <Switch
-              checked={showPrev}
-              onCheckedChange={setShowPrev}
-              aria-label={t("finRep.trend.prevToggle")}
-            />
-            {t("finRep.trend.prevToggle")}
-          </label>
-        ) : undefined
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <GranularitySwitch value={granularity} onChange={setGranularity} />
+          {hasPrevious ? (
+            <label className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-sunken/60 px-2.5 py-1.5 text-label-sm font-bold text-content-secondary">
+              <History size={12} aria-hidden="true" />
+              <Switch
+                checked={showPrev}
+                onCheckedChange={setShowPrev}
+                aria-label={t("finRep.trend.prevToggle")}
+              />
+              {t("finRep.trend.prevToggle")}
+            </label>
+          ) : null}
+        </div>
       }
     >
       {!hasData ? null : (
-        <div className="h-[280px] w-full sm:h-[300px]" dir="ltr">
+        <div className="h-[300px] w-full sm:h-[320px]" dir="ltr">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={trends} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+            <ComposedChart data={chartData} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
               <defs>
                 <linearGradient id="ovRev" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="var(--chart-3)" stopOpacity={0.28} />
@@ -91,7 +114,7 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
                   <stop offset="95%" stopColor="var(--chart-7)" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="8 8" vertical={false} stroke="var(--border)" opacity={0.5} />
+              <CartesianGrid strokeDasharray="8 8" vertical={false} stroke="var(--line-subtle)" opacity={0.5} />
               <XAxis
                 dataKey="label"
                 axisLine={false}
@@ -107,26 +130,26 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
                 tickFormatter={compactTick}
                 tick={{ fontSize: 10, fontWeight: 800, fill: "var(--color-content-secondary)" }}
               />
-              <ReTooltip content={<FinanceTooltip />} cursor={{ stroke: "var(--border)" }} />
+              <ReTooltip content={<FinanceTooltip />} cursor={{ stroke: "var(--line-subtle)" }} />
 
               {showPrev && hasPrevious && (
                 <>
                   <Line
                     type="monotone"
-                    data={previousTrends}
-                    dataKey="rev"
+                    dataKey="previousRevenue"
                     name={t("finFeat.cashflow.prevRevenue")}
-                    stroke="var(--chart-6)"
+                    stroke="var(--chart-3)"
+                    strokeOpacity={0.45}
                     strokeWidth={1.5}
                     strokeDasharray="6 4"
                     dot={false}
                   />
                   <Line
                     type="monotone"
-                    data={previousTrends}
-                    dataKey="exp"
+                    dataKey="previousExpenses"
                     name={t("finFeat.cashflow.prevExpenses")}
-                    stroke="var(--chart-6)"
+                    stroke="var(--chart-7)"
+                    strokeOpacity={0.45}
                     strokeWidth={1.5}
                     strokeDasharray="6 4"
                     dot={false}
@@ -158,6 +181,7 @@ export function OverviewTrend({ trends, previousTrends }: OverviewTrendProps) {
           </ResponsiveContainer>
         </div>
       )}
+      {hasData && <TrendDataTable points={bucketed} />}
     </ChartCard>
   );
 }

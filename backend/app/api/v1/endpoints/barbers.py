@@ -9,7 +9,7 @@ from app.api.deps import (
     require_barber_or_manager,
 )
 from app.core.employee_rules import SERVICE_PROVIDER_JOB_TITLES
-from app.core.upload_security import validate_image
+from app.core.upload_security import delete_replaced_upload, validate_image
 from app.models.user import User
 from app.models.employee import Employee
 from app.schemas.employee import EmployeeListItem, EmployeeRead
@@ -88,12 +88,35 @@ def update_barber_profile(
         "commission_rate": "commission_rate",
         "avatar_url": "profile_image_url",
     }
+    previous_image_url = barber.profile_image_url
     for field, col in mapping.items():
         value = getattr(payload, field, None)
         if value is not None and hasattr(barber, col):
             setattr(barber, col, value)
     db.commit()
     db.refresh(barber)
+
+    # Same replaced-photo cleanup as the upload and HR-update routes: only
+    # when the avatar actually changed and nothing else references the file.
+    if previous_image_url and previous_image_url != barber.profile_image_url:
+        still_referenced = (
+            db.query(User)
+            .filter(User.profile_image_url == previous_image_url)
+            .first()
+            is not None
+            or db.query(Employee)
+            .filter(
+                Employee.profile_image_url == previous_image_url,
+                Employee.id != barber.id,
+            )
+            .first()
+            is not None
+        )
+        if not still_referenced:
+            delete_replaced_upload(
+                previous_image_url, barber.profile_image_url or ""
+            )
+
     return barber
 
 
@@ -127,8 +150,22 @@ async def upload_barber_image(
     if target_id is not None:
         barber = db.query(Employee).filter(Employee.id == target_id).first()
         if barber is not None:
+            replaced_url = barber.profile_image_url
             barber.profile_image_url = url
             db.add(barber)
             db.commit()
+
+            # Same cleanup as the personal avatar route, with one guard the
+            # personal route does not need: the linked user row may still
+            # reference the old file (this endpoint only writes the employee
+            # row), and deleting a referenced avatar would break it.
+            still_referenced = (
+                db.query(User)
+                .filter(User.profile_image_url == replaced_url)
+                .first()
+                is not None
+            )
+            if not still_referenced:
+                delete_replaced_upload(replaced_url, url)
 
     return {"url": url}

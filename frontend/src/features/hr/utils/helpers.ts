@@ -4,6 +4,7 @@ import {
   JOB_TITLE_BLUEPRINTS,
 } from "@/features/hr/utils/constants";
 import { currencyLabel, getCurrency } from "@/lib/core/currency";
+import type { TranslateFn } from "@/i18n";
 
 /**
  * Who serves customers directly — the twin of `SERVICE_PROVIDER_JOB_TITLES` in
@@ -52,7 +53,7 @@ const JOB_TITLE_LABEL_KEY: Record<string, string> = {
 
 export const jobTitleLabel = (
   value: unknown,
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: TranslateFn,
 ): string => {
   const raw = String(value ?? "").trim();
   const key = JOB_TITLE_LABEL_KEY[raw.toLowerCase()];
@@ -68,7 +69,7 @@ const EMPLOYMENT_TYPE_LABEL_KEY: Record<string, string> = {
 
 export const employmentTypeLabel = (
   value: unknown,
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: TranslateFn,
 ): string => {
   const raw = String(value ?? "").trim();
   const key = EMPLOYMENT_TYPE_LABEL_KEY[raw.toLowerCase()];
@@ -103,9 +104,8 @@ export const currencyLabelForLanguage = (language?: string): string =>
 /**
  * Salary/commission in the active language.
  *
- * `formatCurrency` always prints the Arabic currency label and two decimals;
- * that is correct for receipts, but in the English roster it produced
- * "7,000.00 ج.م". This keeps the amount and the label on the same language.
+ * `formatCurrency` keeps the Arabic currency label; this helper keeps the
+ * amount and the label on the same language as the roster.
  */
 export const formatEmployeeMoney = (
   value: unknown,
@@ -116,7 +116,7 @@ export const formatEmployeeMoney = (
   const safe = Number.isFinite(num) ? num : 0;
   const formatted = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 0,
   }).format(safe);
   return `${formatted} ${currencyLabelForLanguage(language)}`;
 };
@@ -157,7 +157,7 @@ export type BlueprintText = {
 
 export const blueprintText = (
   jobTitle: string | null | undefined,
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: TranslateFn,
 ): BlueprintText => {
   const key = String(jobTitle ?? "other");
   const prefix = `hr.blueprint.${key}`;
@@ -213,7 +213,7 @@ export const deriveDateOnly = (value: any) => {
 export const tenureLabel = (
   from?: string | null,
   to?: string | null,
-  t?: (key: string, options?: Record<string, unknown>) => string,
+  t?: TranslateFn,
 ): string | null => {
   const tenure = tenureBetween(from, to);
   if (!tenure || !t) return null;

@@ -16,6 +16,10 @@ export interface AuthUser {
   id?: ID;
   user_id?: ID;
   employee_id?: ID;
+  barber_id?: ID;
+  phone?: string;
+  avatar_url?: string;
+  commission_rate?: number | string;
   username?: string;
   email?: string;
   full_name?: string;

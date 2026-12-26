@@ -11,6 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/core/utils";
+import { useTranslation } from "react-i18next";
 
 export interface UserFormData {
   username: string;
@@ -41,6 +42,7 @@ export function UserFormModal({
   onSubmit,
   isActionLoading,
 }: UserFormModalProps) {
+  const { t } = useTranslation("owner");
   return (
     <>
       {/* Premium Modal: Edit/Add User */}
@@ -55,13 +57,11 @@ export function UserFormModal({
                 <UserIcon size={32} />
               </div>
               <div>
-                <DialogTitle className="text-2xl font-black tracking-tight">
-                  {editingUser
-                    ? "تخصيص الهوية الأمنية"
-                    : "إصدار هوية وصول جديدة"}
+                <DialogTitle className="text-2xl font-black tracking-tight text-white dark:text-white">
+                  {editingUser ? t("usersPanel.formEditTitle") : t("usersPanel.formNewTitle")}
                 </DialogTitle>
                 <p className="text-xs text-white/50 mt-1 font-bold">
-                  إدارة بيانات الوصول والبيانات الأساسية للموظف بدقة.
+                  {t("usersPanel.formSubtitle")}
                 </p>
               </div>
             </div>
@@ -71,7 +71,7 @@ export function UserFormModal({
             <div className="grid grid-cols-2 gap-6">
               <div className="space-y-2.5">
                 <label className="text-[10px] font-black text-content-secondary me-2">
-                  معرف الدخول
+                  {t("usersPanel.usernameLabel")}
                 </label>
                 <div className="relative group">
                   <Fingerprint
@@ -90,7 +90,7 @@ export function UserFormModal({
               </div>
               <div className="space-y-2.5">
                 <label className="text-[10px] font-black text-content-secondary me-2">
-                  كلمة المرور
+                  {t("usersPanel.passwordLabel")}
                 </label>
                 <div className="relative group">
                   <Lock
@@ -106,7 +106,7 @@ export function UserFormModal({
                     className="h-12 ps-4 pe-12 rounded-xl bg-sunken border-line focus:bg-white focus:border-accent font-black shadow-sm"
                     placeholder={
                       editingUser
-                        ? "اتركه فارغاً للاحتفاظ بالقديمة"
+                        ? t("usersPanel.passwordPlaceholderKeep")
                         : "••••••••"
                     }
                     dir="ltr"
@@ -117,7 +117,7 @@ export function UserFormModal({
 
             <div className="space-y-2.5">
               <label className="text-[10px] font-black text-content-secondary me-2">
-                الاسم الكامل للموظف
+                {t("usersPanel.fullNameLabel")}
               </label>
               <div className="relative group">
                 <UserIcon
@@ -129,7 +129,7 @@ export function UserFormModal({
                   onChange={(e) =>
                     setFormData({ ...formData, full_name: e.target.value })
                   }
-                  placeholder="الاسم كما يظهر في النظام"
+                  placeholder={t("usersPanel.fullNamePlaceholder")}
                   className="h-12 ps-4 pe-12 rounded-xl bg-sunken border-line focus:bg-white focus:border-accent font-black shadow-sm"
                 />
               </div>
@@ -138,7 +138,7 @@ export function UserFormModal({
             <div className="grid grid-cols-2 gap-6">
               <div className="space-y-2.5">
                 <label className="text-[10px] font-black text-content-secondary me-2">
-                  الرتبة الوظيفية
+                  {t("usersPanel.roleLabel")}
                 </label>
                 <select
                   value={formData.role}
@@ -147,17 +147,17 @@ export function UserFormModal({
                   }
                   className="premium-native-select w-full h-12 bg-sunken border border-line rounded-xl px-5 text-sm font-black focus:border-accent focus:bg-white outline-none appearance-none text-right cursor-pointer shadow-sm transition-all"
                 >
-                  <option value="OWNER">المالك (Owner)</option>
-                  <option value="ADMIN">مسؤول (Admin)</option>
-                  <option value="MANAGER">مدير (Manager)</option>
-                  <option value="CASHIER">كاشير (Cashier)</option>
-                  <option value="ACCOUNTANT">محاسب (Accountant)</option>
-                  <option value="BARBER">حلاق (Barber)</option>
+                  <option value="OWNER">{t("usersPanel.role_OWNER")}</option>
+                  <option value="ADMIN">{t("usersPanel.role_ADMIN")}</option>
+                  <option value="MANAGER">{t("usersPanel.role_MANAGER")}</option>
+                  <option value="CASHIER">{t("usersPanel.role_CASHIER")}</option>
+                  <option value="ACCOUNTANT">{t("usersPanel.role_ACCOUNTANT")}</option>
+                  <option value="BARBER">{t("usersPanel.role_BARBER")}</option>
                 </select>
               </div>
               <div className="space-y-2.5">
                 <label className="text-[10px] font-black text-content-secondary me-2">
-                  حالة الوصول
+                  {t("usersPanel.accessStatus")}
                 </label>
                 <div className="h-12 flex items-center justify-between px-5 border border-line rounded-xl bg-sunken shadow-sm">
                   <span
@@ -166,7 +166,7 @@ export function UserFormModal({
                       formData.is_active ? "text-success" : "text-danger",
                     )}
                   >
-                    {formData.is_active ? "نشط الآن" : "موقوف مؤقتاً"}
+                    {formData.is_active ? t("usersPanel.activeNow") : t("usersPanel.inactiveNow")}
                   </span>
                   <Switch
                     checked={formData.is_active}
@@ -185,14 +185,14 @@ export function UserFormModal({
               onClick={() => onOpenChange(false)}
               className="rounded-xl h-11 px-8 font-black text-content-secondary hover:text-content transition-all"
             >
-              إلغاء
+              {t("usersPanel.cancel")}
             </Button>
             <Button
               onClick={onSubmit}
               disabled={isActionLoading}
               className="rounded-xl h-11 px-10 bg-accent text-white hover:scale-[1.02] font-black shadow-lg shadow-accent/20 transition-all"
             >
-              {isActionLoading ? "جاري الحفظ..." : "اعتماد الهوية"}
+              {isActionLoading ? t("usersPanel.saving") : t("usersPanel.save")}
             </Button>
           </DialogFooter>
         </DialogContent>

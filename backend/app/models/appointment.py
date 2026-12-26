@@ -10,6 +10,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    CheckConstraint,
     text,
 )
 from sqlalchemy.sql import func
@@ -38,6 +39,39 @@ class Appointment(Base):
         # express "these two intervals overlap", which needs an exclusion
         # constraint with a gist index; the overlap case stays with the
         # scheduler plus the row lock taken before it.
+        # Canonical status vocabulary (migration b9f1d5e6b7c2): the values in
+        # `app.core.booking_enums.AppointmentStatus` plus `no_show`, which
+        # `app.core.booking_status.RELEASED_BOOKING_STATUSES` and the partial
+        # unique index below treat as a stored terminal status. Synonyms such
+        # as `in-service` / `ready_for_pos` / `paid` are backfilled to these
+        # values by the migration and rejected here from then on.
+        CheckConstraint(
+            "status IN ('pending', 'confirmed', 'waiting', 'in_progress', "
+            "'completed', 'ready_for_payment', 'done', 'cancelled', "
+            "'auto_cancelled', 'no_show')",
+            name="ck_appointments_status",
+        ),
+        # Booking origin vocabulary: every writer stores one of these
+        # (shop = desk-created, online = public booking, walk_in = queue
+        # conversion); anything else is a typo that reports would miss.
+        CheckConstraint(
+            "booking_source IS NULL OR booking_source IN ('shop', 'online', 'walk_in')",
+            name="ck_appointments_booking_source",
+        ),
+        # Day view / auto-cancel sweep and per-customer history. Created by
+        # migration c4d7e9f1a3b5 on migrated databases; declared here for
+        # `create_all` parity.
+        Index(
+            "ix_appointments_date_status_barber",
+            "appointment_date",
+            "status",
+            "barber_id",
+        ),
+        Index(
+            "ix_appointments_customer_date",
+            "customer_id",
+            "appointment_date",
+        ),
         Index(
             "uq_appointments_barber_slot",
             "barber_id",
@@ -51,10 +85,14 @@ class Appointment(Base):
 
     id = Column(Integer, primary_key=True, index=True)
 
-    customer_id = Column(Integer, ForeignKey("customers.customer_id"), nullable=False, index=True)
-    barber_id = Column(Integer, ForeignKey("employees.id"), nullable=False, index=True)
+    # No single-column indexes here: the composites in __table_args__
+    # (barber_date, date_status_barber, customer_date) lead with these
+    # columns already. The former ix_appointments_customer /
+    # ix_appointments_time singles were dropped by migration.
+    customer_id = Column(Integer, ForeignKey("customers.customer_id"), nullable=False)
+    barber_id = Column(Integer, ForeignKey("employees.id"), nullable=False)
 
-    appointment_date = Column(Date, nullable=False, index=True)
+    appointment_date = Column(Date, nullable=False)
     appointment_time = Column(Time, nullable=False)
 
     status = Column(String(30), nullable=False, default="pending", index=True)
@@ -70,6 +108,17 @@ class Appointment(Base):
     # work started even if the appointment later moves on.
     started_at = Column(DateTime(timezone=True), nullable=True)
 
+    # When the customer actually arrived / was checked in at reception.
+    # The board's waiting-time badge must measure from arrival, not from the
+    # scheduled slot: a 10:00 booking who arrives at 10:25 has waited 0
+    # minutes at 10:25, not 25. Set on the transition into `waiting`.
+    checked_in_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Optimistic-locking counter: starts at 1, incremented by every
+    # mutation path. Staff endpoints optionally require the version the
+    # client read and 409 on a mismatch (APPOINTMENT_VERSION_CONFLICT).
+    version = Column(Integer, nullable=False, default=1, server_default="1")
+
     total_estimated_price = Column(Numeric(10, 2), nullable=False, default=0)
     total_estimated_duration_minutes = Column(Integer, nullable=False, default=0)
 
@@ -78,7 +127,14 @@ class Appointment(Base):
     reminder_2h_sent = Column(Boolean, nullable=False, default=False)
 
     converted_to_session = Column(Boolean, nullable=False, default=False)
-    session_id = Column(Integer, nullable=True)
+    session_id = Column(
+        Integer,
+        ForeignKey(
+            "service_sessions.id",
+            name="fk_appointments_session_id_service_sessions",
+        ),
+        nullable=True,
+    )
 
     created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     updated_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
@@ -107,4 +163,8 @@ class Appointment(Base):
 
     invoices = relationship("Invoice", back_populates="appointment")
 
-    sessions = relationship("ServiceSession", back_populates="appointment")
+    # Two FK paths join appointments/service_sessions (this side's
+    # session_id and the session's appointment_id); name ours explicitly.
+    sessions = relationship(
+        "ServiceSession", back_populates="appointment", foreign_keys=[session_id]
+    )

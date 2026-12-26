@@ -1,4 +1,6 @@
 import { Clock, CheckCircle, Zap, Scissors, Activity, UserCheck, RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { KpiStrip } from "@/components/shared/DashboardKit";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,42 +33,53 @@ export const QueueTab = ({
   fetchDashboardData,
   handleStatusChange,
 }: QueueTabProps) => {
+  const { t } = useTranslation("dashboards");
   const { locale } = useAppLocale();
 
   return (
     <div className="space-y-4">
       {/* Quick Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <div className="rounded-xl border border-warning/20 bg-warning/5 p-3">
-          <div className="flex items-center gap-2">
-            <Clock size={14} className="text-warning" />
-            <span className="text-[10px] font-bold text-content-secondary">في الانتظار</span>
-          </div>
-          <p className="text-2xl font-black text-warning mt-1">{waitingCount}</p>
-        </div>
-        <div className="rounded-xl border border-success/20 bg-success/5 p-3">
-          <div className="flex items-center gap-2">
-            <CheckCircle size={14} className="text-success" />
-            <span className="text-[10px] font-bold text-content-secondary">مكتمل</span>
-          </div>
-          <p className="text-2xl font-black text-success mt-1">{completedCount}</p>
-        </div>
-        <div className="rounded-xl border border-accent/20 bg-accent/5 p-3 col-span-2 md:col-span-1">
-          <div className="flex items-center gap-2">
-            <UserCheck size={14} className="text-accent" />
-            <span className="text-[10px] font-bold text-content-secondary">الإجمالي</span>
-          </div>
-          <p className="text-2xl font-black text-accent mt-1">{queueRows.length}</p>
-        </div>
-      </div>
+      <KpiStrip
+        gridClassName="grid-cols-3"
+        items={[
+          {
+            key: "waiting",
+            label: t("barber.queue.waiting"),
+            value: waitingCount,
+            icon: Clock,
+            tone: "warning",
+          },
+          {
+            key: "completed",
+            label: t("barber.queue.completed"),
+            value: completedCount,
+            icon: CheckCircle,
+            tone: "success",
+          },
+          {
+            key: "total",
+            label: t("barber.queue.total"),
+            value: queueRows.length,
+            icon: UserCheck,
+            tone: "accent",
+          },
+        ]}
+      />
 
       {/* Queue Table */}
       <div className="rounded-2xl border border-line bg-raised shadow-soft overflow-hidden">
         <div className="p-4 border-b border-line flex items-center justify-between">
           <h3 className="text-sm font-black text-content flex items-center gap-2">
-            <Zap size={16} className="text-accent animate-pulse" /> قائمة العمليات المباشرة
+            <Zap size={16} className="text-accent animate-pulse" /> {t("barber.queue.liveTitle")}
           </h3>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={fetchDashboardData}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9"
+            onClick={fetchDashboardData}
+            aria-label={t("barber.queue.refresh")}
+            title={t("barber.queue.refresh")}
+          >
             <RefreshCw size={14} />
           </Button>
         </div>
@@ -81,8 +94,8 @@ export const QueueTab = ({
                   transition={{ delay: i * 0.05 }}
                   className="p-4 hover:bg-sunken/50 transition-colors"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 items-center gap-3">
                       <div
                         className={cn(
                           "h-10 w-10 rounded-xl flex items-center justify-center",
@@ -101,15 +114,15 @@ export const QueueTab = ({
                           <CheckCircle size={18} />
                         )}
                       </div>
-                      <div>
-                        <p className="text-sm font-black text-content">
-                          {item.customer_name || "عميل نقدي"}
+                      <div className="min-w-0">
+                        <p className="text-sm font-black text-content truncate">
+                          {item.customer_name || t("barber.queue.walkInCustomer")}
                         </p>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          <Badge variant="outline" className="h-5 px-2 text-[8px] font-black">
-                            {item.service_name || "خدمة صالون"}
+                        <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                          <Badge variant="outline" className="h-6 px-2 text-[11px] font-black">
+                            {item.service_name || t("barber.queue.salonService")}
                           </Badge>
-                          <span className="text-[10px] font-bold text-content-secondary">
+                          <span className="text-[11px] font-bold text-content-secondary tabular-nums">
                             {/*
                               The API already sends `"HH:MM"` — a pre-formatted
                               wall-clock string, not a timestamp. Running it
@@ -143,8 +156,8 @@ export const QueueTab = ({
           ) : (
             <div className="p-8 text-center">
               <Activity size={40} className="mx-auto mb-3 text-content-secondary" />
-              <p className="text-sm font-black text-content">لا توجد حجوزات</p>
-              <p className="text-xs font-bold text-content-secondary">لم يتم إسناد أي عملاء لقائمتك حالياً</p>
+              <p className="text-sm font-black text-content">{t("barber.queue.emptyTitle")}</p>
+              <p className="text-xs font-bold text-content-secondary">{t("barber.queue.emptyDesc")}</p>
             </div>
           )}
         </div>

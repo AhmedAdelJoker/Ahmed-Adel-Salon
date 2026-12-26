@@ -1,13 +1,14 @@
 import { useTranslation } from "react-i18next";
-import { Wallet } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Lock, Wallet } from "lucide-react";
 import { PremiumCard } from "@/components/shared/PremiumUI";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency } from "@/lib/core/utils";
 import { toNumber } from "@/features/payroll/hooks/usePayroll";
 import { monthDays, monthEndPassed, usePayrollDischarge } from "@/features/payroll/hooks/usePayrollDischarge";
+import payrollService from "@/services/payrollService";
 import { DischargeSheetCard } from "@/features/payroll/components/DischargeSheetCard";
 import { PAYROLL_CARD_SURFACE } from "@/features/payroll/payrollSurface";
 
@@ -25,18 +26,15 @@ interface DischargePanelProps {
    * owner picked.
    */
   data: DischargeHook;
-  /** The years the period picker offers — the same list the hero offers. */
-  years: number[];
 }
 
-export function DischargePanel({ data, years }: DischargePanelProps) {
-  return <DischargePanelView data={data} years={years} />;
+export function DischargePanel({ data }: DischargePanelProps) {
+  return <DischargePanelView data={data} />;
 }
 
-function DischargePanelView({ data, years }: { data: DischargeHook; years: number[] }) {
+function DischargePanelView({ data }: { data: DischargeHook }) {
   const {
     period,
-    setPeriod,
     monthSheets,
     loading,
     building,
@@ -53,6 +51,14 @@ function DischargePanelView({ data, years }: { data: DischargeHook; years: numbe
   const totalMonthly = monthSheets.reduce((sum, sheet) => sum + toNumber(sheet.total_net_salary), 0);
   const monthFinished = monthEndPassed(period.year, period.month);
 
+  // Compliance lock for this period: the server refuses build/approve/pay
+  // while sealed; the badge makes that visible before the attempt.
+  const lockQuery = useQuery({
+    queryKey: ["payroll-period-lock", period.year, period.month],
+    queryFn: () => payrollService.periodLock(period.year, period.month),
+  });
+  const periodLocked = Boolean(lockQuery.data?.locked);
+
   const sheetsSorted = [...monthSheets]
     .slice()
     .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
@@ -65,10 +71,6 @@ function DischargePanelView({ data, years }: { data: DischargeHook; years: numbe
         animate={false}
       >
         <div className="relative p-5 sm:p-6">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -end-16 -top-16 h-44 w-44 rounded-full bg-[image:var(--gradient-accent)] opacity-10 blur-3xl"
-          />
           <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div className="min-w-0">
               <div className="flex items-center gap-3">
@@ -87,6 +89,12 @@ function DischargePanelView({ data, years }: { data: DischargeHook; years: numbe
                 <Badge variant={monthFinished ? "success" : "warning"} className="rounded-full text-[10px] font-black">
                   {monthFinished ? t("payroll.dischargeApprovable") : t("payroll.dischargeNotFinished")}
                 </Badge>
+                {periodLocked ? (
+                  <Badge variant="warning" className="rounded-full text-[10px] font-black" role="status">
+                    <Lock size={10} className="me-1" aria-hidden />
+                    {t("payroll.periodLocked")}
+                  </Badge>
+                ) : null}
                 <Badge
                   variant="outline"
                   className="rounded-full border border-line bg-transparent text-[10px] font-black text-content-tertiary"
@@ -98,41 +106,12 @@ function DischargePanelView({ data, years }: { data: DischargeHook; years: numbe
             </div>
 
             <div className="flex flex-wrap items-center gap-2 lg:gap-3">
-              <Select value={String(period.month)} onValueChange={(v) => setPeriod({ ...period, month: Number(v) })}>
-                <SelectTrigger
-                  aria-label={t("payroll.monthField")}
-                  className="h-9 w-[7rem] rounded-xl border-line bg-raised font-black text-[11px]"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
-                    <SelectItem key={m} value={String(m)}>
-                      {t(`payroll.months.m${m}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={String(period.year)} onValueChange={(v) => setPeriod({ ...period, year: Number(v) })}>
-                <SelectTrigger
-                  aria-label={t("payroll.yearField")}
-                  className="h-9 w-[4.5rem] rounded-xl border-line bg-raised font-black tabular-nums text-[11px]"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {years.map((y) => (
-                    <SelectItem key={y} value={String(y)}>
-                      {y}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
               <Button
                 type="button"
                 size="sm"
                 onClick={() => void buildSheet()}
-                disabled={building}
+                disabled={building || periodLocked}
+                title={periodLocked ? t("payroll.periodLocked") : undefined}
                 className="h-9 rounded-xl bg-accent font-black text-[11px] text-white hover:bg-accent-strong focus-visible:ring-2 focus-visible:ring-accent-500/60"
               >
                 {building ? t("payroll.dischargeBuilding") : t("payroll.dischargeBuildButton")}

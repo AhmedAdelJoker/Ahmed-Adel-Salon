@@ -1,4 +1,3 @@
-from fastapi.middleware.cors import CORSMiddleware
 from datetime import date
 from io import BytesIO
 
@@ -9,11 +8,15 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_owner
+from app.services.financial_policy import get_financial_policy
 from app.db.session import get_db
 from app.models.activity_log import ActivityLog
 from app.models.user import User
 from app.services.activity_service import log_activity
-from app.services.runtime_settings_service import get_runtime_settings
+from app.services.runtime_settings_service import (
+    SECURITY_SETTINGS_DEFAULTS,
+    get_security_settings,
+)
 from app.core.clock import salon_now
 
 router = APIRouter(prefix="/exports", tags=["Runtime Exports"])
@@ -22,36 +25,9 @@ EXCEL_MEDIA_TYPE = (
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 )
 
-DEFAULT_SECURITY_SETTINGS = {
-    "enforceStrongPasswords": True,
-    "requireShiftForSales": True,
-    "lockClosedShiftEdits": True,
-    "enableActivityLogs": True,
-    "restrictExportsToManagers": True,
-    "requireDiscountApproval": True,
-    "sessionTimeoutMinutes": 60,
-    "maxFailedLoginAttempts": 5,
-}
+# Single definition lives in runtime_settings_service (was a third copy here).
+DEFAULT_SECURITY_SETTINGS = SECURITY_SETTINGS_DEFAULTS
 
-DEFAULT_FINANCIAL_RULES = {
-    "taxRate": 0,
-    "cashierDiscountLimit": 50,
-    "requireDiscountReason": True,
-    "requireManagerApprovalAboveLimit": True,
-    "requireOpenShiftForInvoices": True,
-    "lockInvoicesAfterShiftClose": True,
-    "allowNegativeInventory": False,
-    "enableProductCostTracking": True,
-    "enableExpenseApproval": True,
-    "maxCashDiscrepancyWithoutNote": 0,
-    "defaultPaymentMethod": "cash",
-    "enabledPaymentMethods": {
-        "cash": True,
-        "card": True,
-        "wallet": True,
-        "instapay": True,
-    },
-}
 
 
 def _workbook_response(workbook: Workbook, filename: str) -> StreamingResponse:
@@ -103,7 +79,7 @@ def export_security_audit(
     settings_sheet.title = "Security Settings"
     _apply_header_style(settings_sheet, ["الإعداد", "القيمة"])
 
-    settings_data = get_runtime_settings("security_settings", DEFAULT_SECURITY_SETTINGS)
+    settings_data = get_security_settings(db)
     for key, value in settings_data.items():
         settings_sheet.append([key, str(value)])
 
@@ -155,7 +131,7 @@ def export_financial_rules(
     sheet.title = "Financial Rules"
     _apply_header_style(sheet, ["الإعداد", "القيمة"])
 
-    rules_data = get_runtime_settings("financial_rules", DEFAULT_FINANCIAL_RULES)
+    rules_data = get_financial_policy(db)
     for key, value in rules_data.items():
         sheet.append([key, str(value)])
 

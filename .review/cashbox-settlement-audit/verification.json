@@ -1,0 +1,87 @@
+{
+  "populatedDate": "2026-11-27",
+  "interactions": {
+    "noMatch": true,
+    "filterWorked": true,
+    "sortWorked": true,
+    "exportWorked": true,
+    "dialogChecked": true
+  },
+  "exportFeedback": [
+    "تصدير CSV",
+    "تم تصدير تقرير التسوية"
+  ],
+  "layouts": [
+    {
+      "label": "empty-desktop-ar",
+      "title": "تسوية الدرج | Salon Pro Pro",
+      "width": 1440,
+      "scrollWidth": 1430,
+      "duplicateIds": [],
+      "decimalCurrency": [],
+      "text": "المركز المالي · تسوية الصندوق\n\nتسوية الدرج\n\nتسوية الدرج اليومي مقابل دفتر الصندوق — راجع المتوقع والفعلي والحركات، ثم اعتمد النقدية المحصودة.\n\nتصدير CSV\nطباعة التقرير\nنوفمبر\n28\n\nاليوم\n\nالسبت، 28 نوفمبر 2026\n\n2026-11-28\n\nاختر التاريخ\nاليوم\n\n0 من 0 ورديات\n\nملخص التسوية\n\n0 من 0 ورديات\n\nاختر يومًا آخر لعرض الورديات التي أُغلقت فيه.\n\nتم عد النقدية\n0%\nكل الحالات\n0\nغير مُسوّى\n0\nعجز\n0\nفائض\n0\nمُسوّى\n0\n\nداخل\n\n0 ج.م\n\nخارج\n\n0 ج.م\nالمتوقع\n0 ج.م\n0 من 0 ورديات\nالمحصول عليه\n0 ج.م\n0 من 0 ورديات\nالفارق\n0 ج.م\nغير مُسوّى\nصافي تدفق النقدية\n0 ج.م\nداخل − خارج\nتفاصيل كل ورديات اليوم\n\nكل مبلغ ومرجع وملاحظة مرتبط بفترة الوردية.\n\nابحث بالموظف أو رقم الوردية أو الحركة…\nتصفية حسب الحالة\nكل الحالات\nغير مُسوّى\nعجز\nفائض\nمُسوّى\nترتيب الورديات\nالأحدث إغلاقًا\nالأكبر عجزًا\nالأكبر فائضًا\n\n0 من 0 وردية\n\nلا توجد ورديات لهذا اليوم\n\nاختر يومًا آخر لعرض الورديات التي أُغلقت فيه."
+    },
+    {
+      "label": "populated-desktop-ar",
+      "title": "تسوية الدرج | Salon Pro Pro",
+      "width": 1440,
+      "scrollWidth": 1430,
+      "duplicateIds": [],
+      "decimalCurrency": [],
+      "text": "المركز المالي · تسوية الصندوق\n\nتسوية الدرج\n\nتسوية الدرج اليومي مقابل دفتر الصندوق — راجع المتوقع والفعلي والحركات، ثم اعتمد النقدية المحصودة.\n\nتصدير CSV\nطباعة التقرير\nنوفمبر\n27\n\nالجمعة، 27 نوفمبر 2026\n\n2026-11-27\n\nاختر التاريخ\nاليوم\n\n1 من 1 ورديات\n\nملخص التسوية\n\n1 من 1 ورديات\n\nتم حفظ النقدية المحصودة، وأي فرق مسجل كقيد تصحيح. لا يمكن إعادة التسوية مرتين.\n\nتم عد النقدية\n100%\nكل الحالات\n1\nغير مُسوّى\n0\nعجز\n0\nفائض\n0\nمُسوّى\n1\n\nداخل\n\n265 ج.م\n\nخارج\n\n0 ج.م\nالمتوقع\n265 ج.م\n1 من 1 ورديات\nالمحصول عليه\n265 ج.م\n1 من 1 ورديات\nالفارق\n0 ج.م\nمُسوّى\nصافي تدفق النقدية\n265 ج.م\nداخل − خارج\nتفاصيل كل ورديات اليوم\n\nكل مبلغ ومرجع وملاحظة مرتبط بفترة الوردية.\n\nابحث بالموظف أو رقم الوردية أو الحركة…\nتصفية حسب الحالة\nكل الحالات\nغير مُسوّى\nعجز\nفائض\nمُسوّى\nترتيب الورديات\nالأحدث إغلاقًا\nالأكبر عجزًا\nالأكبر فائضًا\n\n1 من 1 وردية\n\nالموظف\tالفتح / الإغلاق\tالمتوقع\tالمحصول عليه\tالفارق\tالحالة\tعرض التفاصيل\n\nOT\n\nowner touches admin\n\nوردية #50\n\n\t19:54 — 22:13\t265 ج.م\t265 ج.م\t0 ج.م\tمُسوّى\t\nتم العد\nOT\n\nowner touches admin\n\nوردية #50\n\nمُسوّى\n\nالمتوقع\n\n265 ج.م\n\nالمحصول عليه\n\n265 ج.م\n\nالفارق\n\n0 ج.م\n\nالمدة\n\n26س 18د\n\nالنقدية عند الافتتاح\n0 ج.م\nالمبيعات\n265 ج.م\nالفواتير\n2\nخصم\n15 ج.م\nالفتح\n19:54\nالإغلاق\n22:13\n\nداخل\n\n265 ج.م\n\nخارج\n\n0 ج.م\n\nصافي تدفق النقدية\n\n265 ج.م\nحركات النقدية\n\nالحركات غير الملغاة خلال فترة الوردية.\n\n2\n\nمبيعات\n\n19:55 · نقدي\n\n130 ج.م\nداخل\n\nالمرجع: INV-20261126-0001\n\nتحصيل فاتورة INV-20261126-0001 - شعر وذقن (نقدي)\n\nمبيعات\n\n19:55 · نقدي\n\n135 ج.م\nداخل\n\nالمرجع: INV-20261126-0002\n\nتحصيل فاتورة INV-20261126-0002 - حلاقة شعر (نقدي)\n\nتم العد\n\nتم حفظ النقدية المحصودة، وأي فرق مسجل كقيد تصحيح. لا يمكن إعادة التسوية مرتين."
+    },
+    {
+      "label": "populated-mobile-ar",
+      "title": "تسوية الدرج | Salon Pro Pro",
+      "width": 390,
+      "scrollWidth": 380,
+      "duplicateIds": [],
+      "decimalCurrency": [],
+      "text": "المركز المالي · تسوية الصندوق\n\nتسوية الدرج\n\nتسوية الدرج اليومي مقابل دفتر الصندوق — راجع المتوقع والفعلي والحركات، ثم اعتمد النقدية المحصودة.\n\nتصدير CSV\nطباعة التقرير\nنوفمبر\n27\n\nالجمعة، 27 نوفمبر 2026\n\n2026-11-27\n\nاختر التاريخ\nاليوم\n\n1 من 1 ورديات\n\nملخص التسوية\n\n1 من 1 ورديات\n\nتم حفظ النقدية المحصودة، وأي فرق مسجل كقيد تصحيح. لا يمكن إعادة التسوية مرتين.\n\nتم عد النقدية\n100%\nكل الحالات\n1\nغير مُسوّى\n0\nعجز\n0\nفائض\n0\nمُسوّى\n1\n\nداخل\n\n265 ج.م\n\nخارج\n\n0 ج.م\nالمتوقع\n265 ج.م\n1 من 1 ورديات\nالمحصول عليه\n265 ج.م\n1 من 1 ورديات\nالفارق\n0 ج.م\nمُسوّى\nصافي تدفق النقدية\n265 ج.م\nداخل − خارج\nتفاصيل كل ورديات اليوم\n\nكل مبلغ ومرجع وملاحظة مرتبط بفترة الوردية.\n\nابحث بالموظف أو رقم الوردية أو الحركة…\nتصفية حسب الحالة\nكل الحالات\nغير مُسوّى\nعجز\nفائض\nمُسوّى\nترتيب الورديات\nالأحدث إغلاقًا\nالأكبر عجزًا\nالأكبر فائضًا\n\n1 من 1 وردية\n\nOT\n\nowner touches admin\n\nوردية #50\n\nمُسوّى\n\nالمتوقع\n\n265 ج.م\n\nالمحصول عليه\n\n265 ج.م\n\nالفارق\n\n0 ج.م\n19:54 — 22:13\n2 الفواتير\nعرض التفاصيل\nتم العد",
+      "mobileDetailsVisible": true
+    },
+    {
+      "label": "populated-320-ar",
+      "title": "تسوية الدرج | Salon Pro Pro",
+      "width": 320,
+      "scrollWidth": 310,
+      "duplicateIds": [],
+      "decimalCurrency": [],
+      "text": "المركز المالي · تسوية الصندوق\n\nتسوية الدرج\n\nتسوية الدرج اليومي مقابل دفتر الصندوق — راجع المتوقع والفعلي والحركات، ثم اعتمد النقدية المحصودة.\n\nتصدير CSV\nطباعة التقرير\nنوفمبر\n27\n\nالجمعة، 27 نوفمبر 2026\n\n2026-11-27\n\nاختر التاريخ\nاليوم\n\n1 من 1 ورديات\n\nملخص التسوية\n\n1 من 1 ورديات\n\nتم حفظ النقدية المحصودة، وأي فرق مسجل كقيد تصحيح. لا يمكن إعادة التسوية مرتين.\n\nتم عد النقدية\n100%\nكل الحالات\n1\nغير مُسوّى\n0\nعجز\n0\nفائض\n0\nمُسوّى\n1\n\nداخل\n\n265 ج.م\n\nخارج\n\n0 ج.م\nالمتوقع\n265 ج.م\n1 من 1 ورديات\nالمحصول عليه\n265 ج.م\n1 من 1 ورديات\nالفارق\n0 ج.م\nمُسوّى\nصافي تدفق النقدية\n265 ج.م\nداخل − خارج\nتفاصيل كل ورديات اليوم\n\nكل مبلغ ومرجع وملاحظة مرتبط بفترة الوردية.\n\nابحث بالموظف أو رقم الوردية أو الحركة…\nتصفية حسب الحالة\nكل الحالات\nغير مُسوّى\nعجز\nفائض\nمُسوّى\nترتيب الورديات\nالأحدث إغلاقًا\nالأكبر عجزًا\nالأكبر فائضًا\n\n1 من 1 وردية\n\nOT\n\nowner touches admin\n\nوردية #50\n\nمُسوّى\n\nالمتوقع\n\n265 ج.م\n\nالمحصول عليه\n\n265 ج.م\n\nالفارق\n\n0 ج.م\n19:54 — 22:13\n2 الفواتير\nعرض التفاصيل\nتم العد"
+    },
+    {
+      "label": "english-dark-desktop",
+      "title": "تسوية الدرج | Salon Pro Pro",
+      "width": 1440,
+      "scrollWidth": 1430,
+      "duplicateIds": [],
+      "decimalCurrency": [],
+      "text": "FINANCIAL CENTER · DRAWER RECONCILIATION\n\nDrawer Settlement\n\nReconcile each drawer against the cashbook — review expected, actual and movements, then confirm the counted cash.\n\nExport CSV\nPrint report\nNOV\n27\n\nFriday, November 27, 2026\n\n2026-11-27\n\nPick date\nToday\n\n1 of 1 shifts\n\nRECONCILIATION SUMMARY\n\n1 of 1 shifts\n\nThe cash count is saved and any variance is booked as a correction. A shift cannot be settled twice.\n\nCash counted\n100%\nAll statuses\n1\nUnsettled\n0\nShortage\n0\nOverage\n0\nSettled\n1\n\nIn\n\n265 ج.م\n\nOut\n\n0 ج.م\nEXPECTED\n265 ج.م\n1 of 1 shifts\nACTUAL\n265 ج.م\n1 of 1 shifts\nVARIANCE\n0 ج.م\nSettled\nNET CASH FLOW\n265 ج.م\nIn − Out\nAll shifts for the day, in detail\n\nEvery amount, reference and note within the shift window.\n\nSearch employee, shift number or movement…\nFilter by status\nAll statuses\nUnsettled\nShortage\nOverage\nSettled\nSort shifts\nMost recently closed\nLargest shortage\nLargest overage\n\n1 of 1 shifts\n\nEMPLOYEE\tOPENED / CLOSED\tEXPECTED\tACTUAL\tVARIANCE\tSTATUS\tSHOW DETAILS\n\nOT\n\nowner touches admin\n\nShift #50\n\n\t19:54 — 22:13\t265 ج.م\t265 ج.م\t0 ج.م\tSettled\t\nCounted\nOT\n\nowner touches admin\n\nShift #50\n\nSettled\n\nExpected\n\n265 ج.م\n\nActual\n\n265 ج.م\n\nVariance\n\n0 ج.م\n\nDuration\n\n26h 18m\n\nOpening cash\n0 ج.م\nSales\n265 ج.م\nInvoices\n2\nDiscount\n15 ج.م\nOpened\n19:54\nClosed\n22:13\n\nIn\n\n265 ج.م\n\nOut\n\n0 ج.م\n\nNet cash flow\n\n265 ج.م\nCash movements\n\nNon-voided movements during the shift window.\n\n2\n\nSales\n\n19:55 · Cash\n\n130 ج.م\nIn\n\nReference: INV-20261126-0001\n\nتحصيل فاتورة INV-20261126-0001 - شعر وذقن (نقدي)\n\nSales\n\n19:55 · Cash\n\n135 ج.م\nIn\n\nReference: INV-20261126-0002\n\nتحصيل فاتورة INV-20261126-0002 - حلاقة شعر (نقدي)\n\nCounted\n\nThe cash count is saved and any variance is booked as a correction. A shift cannot be settled twice."
+    }
+  ],
+  "accessibility": [
+    {
+      "label": "empty-desktop-ar",
+      "violations": []
+    },
+    {
+      "label": "populated-desktop-ar",
+      "violations": []
+    },
+    {
+      "label": "populated-mobile-ar",
+      "violations": []
+    },
+    {
+      "label": "populated-320-ar",
+      "violations": []
+    },
+    {
+      "label": "english-dark-desktop",
+      "violations": []
+    }
+  ],
+  "errors": [],
+  "consoleErrors": [],
+  "badResponses": []
+}

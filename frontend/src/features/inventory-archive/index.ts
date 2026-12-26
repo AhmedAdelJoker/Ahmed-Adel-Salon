@@ -30,3 +30,4 @@ export { ArchiveTable } from "./components/ArchiveTable";
 export { StockAdjustDialog } from "./components/StockAdjustDialog";
 export { buildArchivePrintHtml, printArchiveDocument } from "./print";
 export { useInventoryArchiveData } from "./hooks/useInventoryArchiveData";
+export { localDayKey, presetRange } from "./periods";

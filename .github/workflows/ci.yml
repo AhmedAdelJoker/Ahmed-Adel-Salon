@@ -139,6 +139,17 @@ jobs:
           alembic upgrade head
           python scripts/verify_migration_head.py
 
+      # Alembic drift gate. `alembic check` compares the migrated schema
+      # against the models and HARD-FAILS on any new drift. The five
+      # pre-existing drifts were reconciled by drftfix20261, so this runs
+      # on the same freshly-migrated clean-room database above. Documented
+      # false positives stay filtered in alembic/env.py (`_include_object`
+      # + the known-nullable plugin), not by silencing this step.
+      - name: Check Alembic model drift
+        run: |
+          cd backend
+          alembic check
+
   frontend-lint:
     runs-on: ubuntu-latest
     steps:

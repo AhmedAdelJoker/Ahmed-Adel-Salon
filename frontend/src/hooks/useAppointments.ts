@@ -26,6 +26,7 @@ interface AppointmentResponse {
 
 export const QUERY_KEYS = {
   appointments: ["appointments"],
+  appointmentSummary: (params) => ["appointments", "summary", params],
   appointmentDetail: (id) => ["appointments", id],
   appointmentsByDate: (dateFilter, startDate, endDate) => [
     "appointments",
@@ -47,6 +48,102 @@ export const QUERY_KEYS = {
 // APPOINTMENTS HOOKS
 // ═══════════════════════════════════════════════════════════════
 
+const APPOINTMENTS_PAGE_SIZE = 500;
+const APPOINTMENTS_MAX_FETCH = 5000;
+
+/**
+ * Fetch the full appointments list for a range, page by page.
+ *
+ * The board filters client-side, so it needs the whole range — but the old
+ * single `limit: 1000` request silently truncated wider ranges (adaptList
+ * dropped the total, so nothing noticed). The backend reports the true
+ * total in X-Total-Count; page until it is collected, bounded by
+ * APPOINTMENTS_MAX_FETCH with a console warning instead of silent loss.
+ */
+export async function fetchAllAppointments(
+  params: Pick<AppointmentParams, "dateFilter" | "startDate" | "endDate"> = {},
+): Promise<any[]> {
+  const { dateFilter = "today", startDate, endDate } = params;
+  const base: Record<string, unknown> = {
+    date_filter: dateFilter,
+    limit: APPOINTMENTS_PAGE_SIZE,
+  };
+  if (dateFilter === "custom" && startDate && endDate) {
+    base.start_date = startDate;
+    base.end_date = endDate;
+  }
+  const all: any[] = [];
+  let skip = 0;
+  let total = Number.POSITIVE_INFINITY;
+  while (all.length < total && all.length < APPOINTMENTS_MAX_FETCH) {
+    const res = await api.get("/appointments", { params: { ...base, skip } });
+    const headerTotal = Number(res.headers?.["x-total-count"]);
+    if (Number.isFinite(headerTotal)) total = headerTotal;
+    const page = adaptList(res);
+    if (page.length === 0) break;
+    all.push(...page);
+    skip += page.length;
+    if (!Number.isFinite(headerTotal)) break;
+  }
+  if (Number.isFinite(total) && all.length < total) {
+    console.warn(
+      `[appointments] fetched ${all.length} of ${total} for dateFilter=${dateFilter} (safety cap ${APPOINTMENTS_MAX_FETCH})`,
+    );
+  }
+  return all;
+}
+
+/**
+ * Server-authoritative appointment counts for the board's KPI strip.
+ *
+ * The strip used to be derived from whichever list page the browser held, so
+ * it could disagree with the tab counters after pagination or the fetch cap.
+ * Keyed under the ["appointments"] prefix so every existing invalidation
+ * (status changes, drag-drop, offline replay, websocket) refreshes it too.
+ */
+export interface AppointmentSummary {
+  total: number;
+  by_status: Record<string, number>;
+  online: number;
+  waiting: number;
+  at_reception: number;
+  cancelled: number;
+  late: number;
+}
+
+export function useAppointmentSummary({
+  dateFilter = "today",
+  startDate,
+  endDate,
+  barberId,
+  enabled = true,
+}: AppointmentParams & { barberId?: string; enabled?: boolean } = {}) {
+  const params = {
+    dateFilter,
+    startDate: dateFilter === "custom" ? startDate : undefined,
+    endDate: dateFilter === "custom" ? endDate : undefined,
+    barberId: barberId && barberId !== "all" ? barberId : undefined,
+  };
+  return useQuery({
+    queryKey: QUERY_KEYS.appointmentSummary(params),
+    queryFn: async () => {
+      const res = await api.get("/appointments/summary", {
+        params: {
+          date_filter: dateFilter,
+          ...(params.startDate && params.endDate
+            ? { start_date: params.startDate, end_date: params.endDate }
+            : {}),
+          ...(params.barberId ? { barber_id: params.barberId } : {}),
+        },
+      });
+      return res.data as AppointmentSummary;
+    },
+    enabled,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
 /**
  * Hook to fetch appointments with filters.
  * Uses React Query for automatic caching and refetching.
@@ -59,15 +156,7 @@ export function useAppointments({
 }: AppointmentParams = {}) {
   return useQuery({
     queryKey: QUERY_KEYS.appointmentsByDate(dateFilter, startDate, endDate),
-    queryFn: async () => {
-      const params: Record<string, unknown> = { date_filter: dateFilter, limit: 500 };
-      if (dateFilter === "custom" && startDate && endDate) {
-        params.start_date = startDate;
-        params.end_date = endDate;
-      }
-      const res = await api.get("/appointments", { params });
-      return adaptList(res);
-    },
+    queryFn: () => fetchAllAppointments({ dateFilter, startDate, endDate }),
     enabled,
     staleTime: 30_000, // 30 seconds
     refetchOnWindowFocus: false,

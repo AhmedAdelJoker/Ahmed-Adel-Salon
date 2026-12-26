@@ -1,34 +1,263 @@
 import { toast } from "react-hot-toast";
+import api from "@/services/api";
 import {
   analyzeProductivity,
   calculateAdvancedHours,
   calculatePayroll,
 } from "@/lib/domain/attendance";
+import { buildA4Sheet, printA4Document } from "@/lib/print/a4";
+import { salonDayKey } from "@/lib/format/salonTime";
+import type { TranslateFn } from "@/i18n";
 import type {
+  AttendanceArea,
   AttendanceRecord,
   AttendanceViewMode,
   CalendarDay,
   EmployeeRecord,
+  FinancialSubTab,
+  RecordsSubTab,
   WorkingHours,
 } from "@/features/attendance/types";
 
-export type TranslateFn = (
-  key: string,
-  options?: Record<string, unknown>,
-) => string;
+/**
+ * The rules the attendance sheet adds on top of the shared A4 document.
+ *
+ * The engine owns the page shell, the theme values and the escaping; this file
+ * only says what an attendance sheet looks like: bigger type, a roomier table,
+ * and the empty-state line.
+ */
+const ATTENDANCE_SHEET_CSS = `
+@page { margin: 16mm; }
+body { padding: 24px; font-size: 12px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.meta { font-size: 12px; margin-bottom: 18px; }
+table { font-size: 12px; }
+th, td { padding: 7px 9px; }
+th { font-size: 11px; }
+tbody tr:nth-child(even) { background: #fafafa; }
+tbody tr { break-inside: avoid; }
+.empty { text-align: center; padding: 32px 0; font-size: 13px; }
+@media print { body { padding: 0; } }
+`;
 
-export const ATTENDANCE_VIEW_MODES: Array<{
-  id: AttendanceViewMode;
+export type { TranslateFn } from "@/i18n";
+
+export interface PenaltyExportRow {
+  date?: string;
+  employee_name?: string;
+  late_minutes?: number;
+  reason?: string | null;
+  penalty_amount?: number;
+  source?: string;
+  is_excused?: boolean;
+}
+
+/** Full filtered penalties window (server-paginated envelope, one page). */
+export async function fetchPenaltiesForExport(
+  startDate?: string,
+  endDate?: string,
+  scope: string = "open",
+): Promise<PenaltyExportRow[]> {
+  const res = await api.get("/barber-presence/penalties", {
+    params: {
+      start_date: startDate || undefined,
+      end_date: endDate || undefined,
+      scope,
+      page: 1,
+      page_size: 5000,
+    },
+  });
+  return Array.isArray(res.data?.items) ? res.data.items : [];
+}
+
+/** Penalties CSV download shared by the penalties tab and the command bar. */
+export async function exportPenaltiesCsv(opts: {
+  startDate?: string;
+  endDate?: string;
+  scope?: string;
+  t: TranslateFn;
+}): Promise<void> {
+  const { startDate, endDate, scope = "open", t } = opts;
+  try {
+    const items = await fetchPenaltiesForExport(startDate, endDate, scope);
+    const esc = (v: unknown) => {
+      const s = String(v ?? "");
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = [
+      [
+        t("attendance.colDateTime"),
+        t("attendance.colEmployee"),
+        t("attendance.lateMinutesLabel"),
+        t("attendance.reason"),
+        t("attendance.colPenalty"),
+        t("attendance.colSource"),
+        t("attendance.colStatus"),
+      ].join(","),
+      ...items.map((p) =>
+        [
+          p.date || "—",
+          p.employee_name || "—",
+          p.late_minutes ?? 0,
+          p.reason || "",
+          Number(p.penalty_amount || 0).toFixed(2),
+          p.source === "manual"
+            ? t("attendance.sourceManual")
+            : t("attendance.sourceAuto"),
+          p.is_excused ? t("attendance.waived") : t("attendance.applied"),
+        ]
+          .map(esc)
+          .join(","),
+      ),
+    ];
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `penalties_export_${todayKey()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(t("attendance.exportCsvDone"));
+  } catch {
+    toast.error(t("attendance.loadFailed"));
+  }
+}
+
+/** Human-readable backend error detail: a plain string, or the first
+ *  Pydantic 422 message when FastAPI returns a validation array. */
+export function apiErrorDetail(err: unknown): string | null {
+  const d = (err as { response?: { data?: { detail?: unknown } } })?.response
+    ?.data?.detail;
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) {
+    const first = d[0] as { msg?: unknown } | undefined;
+    if (first && typeof first.msg === "string") return first.msg;
+  }
+  return null;
+}
+
+/** Top-level areas of the redesigned attendance IA. */
+export const ATTENDANCE_AREAS: Array<{
+  id: AttendanceArea;
   labelKey: string;
 }> = [
   { id: "today", labelKey: "attendance.tabToday" },
-  { id: "register", labelKey: "attendance.tabRegister" },
+  { id: "records", labelKey: "attendance.tabRecords" },
   { id: "leaves", labelKey: "attendance.tabLeaves" },
-  { id: "calendar", labelKey: "attendance.tabCalendar" },
-  { id: "analytics", labelKey: "attendance.tabAnalytics" },
-  { id: "penalties", labelKey: "attendance.tabPenalties" },
-  { id: "archive", labelKey: "attendance.tabArchive" },
+  { id: "financial", labelKey: "attendance.tabFinancial" },
 ];
+
+/** Sub-tabs inside areas that group several workflows. */
+export const ATTENDANCE_SUB_TABS: Partial<
+  Record<AttendanceArea, Array<{ id: AttendanceViewMode; labelKey: string }>>
+> = {
+  records: [
+    { id: "register", labelKey: "attendance.tabRegister" },
+    { id: "calendar", labelKey: "attendance.tabCalendar" },
+    { id: "archive", labelKey: "attendance.tabArchive" },
+  ],
+  financial: [
+    { id: "analytics", labelKey: "attendance.tabAnalytics" },
+    { id: "penalties", labelKey: "attendance.tabPenalties" },
+  ],
+};
+
+export function areaForView(view: AttendanceViewMode): AttendanceArea {
+  switch (view) {
+    case "register":
+    case "calendar":
+    case "archive":
+      return "records";
+    case "analytics":
+    case "penalties":
+      return "financial";
+    case "leaves":
+      return "leaves";
+    default:
+      return "today";
+  }
+}
+
+export interface AttendanceRoute {
+  area: AttendanceArea;
+  recordsSub: RecordsSubTab;
+  financialSub: FinancialSubTab;
+}
+
+/**
+ * Resolve ?tab=&sub= into the redesigned route. Accepts both the legacy
+ * vocabulary (?tab=archive from old bookmarks/POS links) and the new one
+ * (?tab=records&sub=archive); unknown values fall back to Today.
+ */
+export function resolveAttendanceRoute(
+  tabParam: string | null,
+  subParam: string | null,
+): AttendanceRoute {
+  const base: AttendanceRoute = {
+    area: "today",
+    recordsSub: "register",
+    financialSub: "analytics",
+  };
+  const legacyViews: AttendanceViewMode[] = [
+    "today",
+    "register",
+    "leaves",
+    "calendar",
+    "analytics",
+    "penalties",
+    "archive",
+  ];
+  if (tabParam && legacyViews.includes(tabParam as AttendanceViewMode)) {
+    const view = tabParam as AttendanceViewMode;
+    return {
+      area: areaForView(view),
+      recordsSub:
+        view === "register" || view === "calendar" || view === "archive"
+          ? view
+          : base.recordsSub,
+      financialSub:
+        view === "analytics" || view === "penalties"
+          ? view
+          : base.financialSub,
+    };
+  }
+  if (tabParam === "records") {
+    return {
+      ...base,
+      area: "records",
+      recordsSub:
+        subParam === "calendar" || subParam === "archive" || subParam === "register"
+          ? subParam
+          : base.recordsSub,
+    };
+  }
+  if (tabParam === "financial") {
+    return {
+      ...base,
+      area: "financial",
+      financialSub:
+        subParam === "penalties" || subParam === "analytics"
+          ? subParam
+          : base.financialSub,
+    };
+  }
+  if (tabParam === "leaves") return { ...base, area: "leaves" };
+  return base;
+}
+
+/** Salon week starting Saturday — the keys BusinessSettings.working_hours
+ *  uses (shared by the settings dialog and the page's save payload). */
+export const WORKING_DAY_KEYS = [
+  "saturday",
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+] as const;
 
 export function statusLabel(
   status: string | undefined | null,
@@ -98,13 +327,35 @@ export function normalizeCurrentRecords(
   return (Array.isArray(data) ? data : []).map((record) => {
     const empId = record.employee_id ?? record.id;
     const employee = byId.get(String(empId));
-    const stats = record.last_log?.stats ||
-      record.stats || {
-        totalHours: 0,
-        lateMinutes: 0,
-        overtime: 0,
-        breakMinutes: 0,
-      };
+    // /current reports worked time as total_worked_hours/minutes (not a
+    // stats bag) — ignoring it pinned every hours figure to 0.0 on the
+    // board. Late minutes sum the day's in-logs from the same payload.
+    const logsToday = (record.logs_today ?? record.all_logs ?? []) as Array<{
+      late_minutes?: number;
+    }>;
+    const stats = {
+      totalHours: Number(
+        record.total_worked_hours ??
+          record.last_log?.stats?.totalHours ??
+          record.stats?.totalHours ??
+          0,
+      ),
+      lateMinutes:
+        logsToday.reduce((acc, l) => acc + Number(l.late_minutes || 0), 0) ||
+        Number(
+          record.last_log?.stats?.lateMinutes ??
+            record.stats?.lateMinutes ??
+            0,
+        ),
+      overtime: Number(
+        record.stats?.overtime ?? record.last_log?.stats?.overtime ?? 0,
+      ),
+      breakMinutes: Number(
+        record.stats?.breakMinutes ??
+          record.last_log?.stats?.breakMinutes ??
+          0,
+      ),
+    };
     return {
       ...record,
       id: empId,
@@ -160,12 +411,31 @@ export function effectiveShift(workingHours?: WorkingHours): {
   return { start: "10:00", end: "18:00" };
 }
 
+/**
+ * Attendance rate over SCHEDULED staff: checked-in / scheduled today.
+ * The header KPI used to divide completed by (present + completed) over the
+ * punched-only universe — all-present read as ~0% and all-gone as 100%.
+ * Returns null when nobody is scheduled (or the payload is missing) so the
+ * KPI can show an honest dash instead of a fabricated percentage.
+ */
+export function scheduledAttendanceRate(
+  rows: Array<{ scheduled: boolean; state: string }> | null | undefined,
+): number | null {
+  const scheduled = (rows ?? []).filter((r) => r.scheduled);
+  if (scheduled.length === 0) return null;
+  const attended = scheduled.filter((r) => r.state === "present").length;
+  return Math.round((attended / scheduled.length) * 100);
+}
+
 export function deriveMonthlyData(
   records: AttendanceRecord[],
   employees: EmployeeRecord[],
   opts?: {
     shift?: { start: string; end: string };
     penaltyPerMinute?: number;
+    /** Ledger sums (AttendancePenalty rows, excused excluded) per employee.
+     *  When present they replace the recomputed minutes × rate estimate. */
+    penaltyByEmployee?: Record<string, number>;
   },
 ): AttendanceRecord[] {
   const logs = Array.isArray(records) ? records : [];
@@ -185,9 +455,21 @@ export function deriveMonthlyData(
       employees.find((e) => String(e.id) === String(empId)) ||
       ({ full_name: empRecords[0].employee_name } as EmployeeRecord);
     const stats = calculateAdvancedHours(empRecords as any, opts?.shift);
-    const payroll = calculatePayroll(employee as any, stats as any, undefined, {
+    let payroll = calculatePayroll(employee as any, stats as any, undefined, {
       latePerMinute: opts?.penaltyPerMinute,
     });
+    // The ledger wins over the recomputed estimate whenever available:
+    // waived and PIN-edited penalties exist only as rows, never as minutes.
+    const ledgerPenalty = opts?.penaltyByEmployee?.[String(empId)];
+    if (ledgerPenalty !== undefined) {
+      const delta = ledgerPenalty - Number(payroll.latePenalty || 0);
+      payroll = {
+        ...payroll,
+        latePenalty: ledgerPenalty,
+        totalDeductions: Number(payroll.totalDeductions || 0) + delta,
+        netSalary: (Number(payroll.netSalary || 0) - delta).toFixed(2),
+      };
+    }
     const ai = analyzeProductivity(stats as any);
     return {
       ...empRecords[0],
@@ -265,7 +547,7 @@ export function buildCalendarDays(
     const date = new Date(year, month, i);
     const dateStr = todayKey(date);
     const dayOfWeek = date.toLocaleDateString("en-US", { weekday: "long" }).toLowerCase();
-    const dayRecords = flat.filter((r) => String(r.created_at ?? "").startsWith(dateStr));
+    const dayRecords = flat.filter((r) => salonDayKey(r.created_at) === dateStr);
     const lateCount = dayRecords.filter(
       (r) => Boolean(r.is_late) || Number(r?.stats?.lateMinutes) > 0 || Number((r as any).late_minutes) > 0,
     ).length;
@@ -337,68 +619,25 @@ export async function exportAttendancePDF(opts: {
     .map((cells) => `<tr>${cells}</tr>`)
     .join("");
 
-  const html = `<!DOCTYPE html>
-<html lang="${locale.startsWith("ar") ? "ar" : "en"}" dir="${locale.startsWith("ar") ? "rtl" : "ltr"}">
-<head>
-<meta charset="utf-8" />
-<title>${escapeHtml(title)}</title>
-<style>
-  @page { margin: 16mm; }
-  * { box-sizing: border-box; }
-  body {
-    font-family: "Cairo", "Noto Kufi Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
-    color: #111827; margin: 0; padding: 24px;
-  }
-  h1 { font-size: 20px; margin: 0 0 4px; }
-  .meta { color: #6b7280; font-size: 12px; margin-bottom: 18px; }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th, td { border: 1px solid #e5e7eb; padding: 7px 9px; text-align: start; }
-  th { background: #f3f4f6; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
-  tbody tr:nth-child(even) { background: #fafafa; }
-  tbody tr { break-inside: avoid; }
-  .empty { color: #6b7280; text-align: center; padding: 32px 0; font-size: 13px; }
-  @media print { body { padding: 0; } }
-</style>
-</head>
-<body>
-  <h1>${escapeHtml(title)}</h1>
-  <div class="meta">${escapeHtml(generated)} · ${(rows || []).length} ${escapeHtml(t("attendance.colOperation"))}</div>
-  ${
-    tableRows
-      ? `<table><thead><tr><th>${escapeHtml(t("attendance.colEmployee"))}</th><th>${escapeHtml(t("attendance.colOperation"))}</th><th>${escapeHtml(t("attendance.colDateTime"))}</th></tr></thead><tbody>${tableRows}</tbody></table>`
-      : `<p class="empty">${escapeHtml(t("attendance.noDataToday"))}</p>`
-  }
-</body>
-</html>`;
-
-  // Hidden same-origin iframe: content is fully under this page's control, a
-  // popup is never requested, and print happens against `iframe.contentWindow`.
-  const iframe = document.createElement("iframe");
-  iframe.setAttribute("aria-hidden", "true");
-  iframe.style.position = "fixed";
-  iframe.style.right = "0";
-  iframe.style.bottom = "0";
-  iframe.style.width = "0";
-  iframe.style.height = "0";
-  iframe.style.border = "0";
-  document.body.appendChild(iframe);
+  const html = buildA4Sheet({
+    title,
+    meta: `${generated} · ${(rows || []).length} ${t("attendance.colOperation")}`,
+    body: tableRows
+      ? `<table><thead><tr><th>${escapeHtml(t("attendance.colEmployee"))}</th><th>${escapeHtml(
+          t("attendance.colOperation"),
+        )}</th><th>${escapeHtml(t("attendance.colDateTime"))}</th></tr></thead><tbody>${tableRows}</tbody></table>`
+      : `<p class="empty">${escapeHtml(t("attendance.noDataToday"))}</p>`,
+    locale: locale.startsWith("ar") ? "ar" : "en",
+    direction: locale.startsWith("ar") ? "rtl" : "ltr",
+    extraCss: ATTENDANCE_SHEET_CSS,
+  });
 
   try {
-    const frameDoc = iframe.contentWindow?.document;
-    if (!frameDoc) throw new Error("iframe document unavailable");
-    frameDoc.open();
-    frameDoc.write(html);
-    frameDoc.close();
-    // Let layout settle before invoking print — some engines drop the call
-    // when the document hasn't finished first paint.
-    await new Promise<void>((resolve) => window.setTimeout(resolve, 120));
-    iframe.contentWindow?.focus();
-    iframe.contentWindow?.print();
+    // Hidden same-origin iframe: content is fully under this page's control, a
+    // popup is never requested, and print happens against `iframe.contentWindow`.
+    printA4Document(html, { settleMs: 120 });
     toast.success(t("attendance.pdfSuccess"));
-    // Delay removal so the print dialog can consume the document.
-    window.setTimeout(() => iframe.remove(), 2000);
   } catch {
-    iframe.remove();
     // Fall back to the pop-up route only if the iframe was refused entirely.
     const win = window.open("", "_blank", "noopener,width=900,height=700");
     if (!win) {

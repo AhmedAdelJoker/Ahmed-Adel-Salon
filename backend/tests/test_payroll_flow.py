@@ -11,8 +11,16 @@ def _owner_headers(client, db_session):
     return auth_headers(client, username="owner1")
 
 
-def _seed_barber(db_session, name="Payroll Barber", phone="01006007000"):
-    barber = Employee(full_name=name, phone_primary=phone, job_title="barber", is_active=True)
+def _seed_barber(db_session, name="Payroll Barber", phone="01006007000", base_salary=0):
+    from decimal import Decimal
+
+    barber = Employee(
+        full_name=name,
+        phone_primary=phone,
+        job_title="barber",
+        is_active=True,
+        base_salary=Decimal(str(base_salary)),
+    )
     db_session.add(barber)
     db_session.commit()
     db_session.refresh(barber)
@@ -44,7 +52,10 @@ def test_calculate_creates_records(client, db_session):
 
 def test_pay_creates_expense_and_locks_double_pay(client, db_session):
     headers = _owner_headers(client, db_session)
-    _seed_barber(db_session)
+    # Phase 1: a zero-net record pays nothing and books no expense
+    # (ck_expenses_amount_positive) — give the barber a real salary so
+    # this test exercises the expense-creating path it is named for.
+    _seed_barber(db_session, base_salary=5000)
 
     calc = client.post("/api/v1/payroll/calculate", json=_period(), headers=headers)
     assert calc.status_code == 200, calc.text

@@ -1,0 +1,31 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+
+const require = createRequire(new URL("../../../frontend/package.json", import.meta.url));
+const { chromium } = require("playwright");
+const root = resolve(import.meta.dirname, "../../..");
+const envText = readFileSync(resolve(root, "backend/.env"), "utf8");
+const env = Object.fromEntries(envText.split(/\r?\n/).map((l) => l.match(/^([^#=]+)=(.*)$/)).filter(Boolean).map((m) => [m[1].trim(), m[2].trim().replace(/^['"]|['"]$/g, "")]));
+
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e).slice(0, 300)));
+page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 300)); });
+await page.goto("http://localhost:5173/login", { waitUntil: "domcontentloaded", timeout: 60000 });
+await page.waitForTimeout(2000);
+await page.locator('input[autocomplete="username"]').fill(env.FIRST_SUPERUSER || "admin");
+await page.locator('input[autocomplete="current-password"]').fill(env.FIRST_SUPERUSER_PASSWORD || "");
+await page.locator('button[type="submit"]').click().catch(() => {});
+await page.waitForFunction(() => !location.pathname.includes("login"), null, { timeout: 30000 }).catch(() => {});
+console.log("after login url:", page.url());
+await page.waitForTimeout(2000);
+await page.goto("http://localhost:5173/pos", { waitUntil: "domcontentloaded", timeout: 60000 });
+await page.waitForTimeout(5000);
+console.log("url:", page.url());
+console.log("h1:", await page.locator("h1").allInnerTexts().catch(() => []));
+console.log("search inputs:", await page.locator('input[placeholder*="بحث"], input[placeholder*="Search"]').count());
+console.log("errors:", errors.slice(0, 6));
+await page.screenshot({ path: resolve(root, ".review/frontdesk-six-2026-12-05/pos-after-split.png") });
+await browser.close();

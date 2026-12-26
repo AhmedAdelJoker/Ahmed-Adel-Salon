@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -35,8 +36,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/core/utils";
+import { Money } from "@/components/shared/Money";
 import {
-  formatCurrency,
   formatDateParts,
   invoiceBarber,
   invoiceCreatedAt,
@@ -75,6 +76,9 @@ export interface InvoicesTableProps {
   onResetFilters: () => void;
   onRetry?: () => void;
   onCreateFromPos?: () => void;
+  selectedIds?: Set<number | string>;
+  onToggleInvoiceSelect?: (invoice: InvoiceRecord, checked: boolean) => void;
+  onToggleSelectPage?: (invoices: InvoiceRecord[], checked: boolean) => void;
 }
 
 const PAYMENT_ICONS: Record<string, typeof Banknote> = {
@@ -286,6 +290,9 @@ export function InvoicesTable({
   onResetFilters,
   onRetry,
   onCreateFromPos,
+  selectedIds,
+  onToggleInvoiceSelect,
+  onToggleSelectPage,
 }: InvoicesTableProps) {
   const { t } = useTranslation("invoices");
   // aria-sort belongs on the columnheader (<th>), not on the button inside it.
@@ -293,6 +300,13 @@ export function InvoicesTable({
     sortConfig.key === key
       ? (sortConfig.direction === "asc" ? "ascending" : "descending")
       : undefined;
+  const pageAllSelected =
+    !!onToggleSelectPage &&
+    filteredInvoices.length > 0 &&
+    filteredInvoices.every((invoice) => {
+      const id = invoiceId(invoice);
+      return id != null && (selectedIds?.has(id) ?? false);
+    });
 
   if (loading && filteredInvoices.length === 0) return <LoadingSkeleton />;
 
@@ -369,6 +383,17 @@ export function InvoicesTable({
         <Table className="w-full">
           <TableHeader>
             <TableRow className="border-line/60 hover:bg-transparent">
+              {onToggleSelectPage && (
+                <TableHead scope="col" className="w-[44px]">
+                  <Checkbox
+                    aria-label={t("bulk.selectAll")}
+                    checked={pageAllSelected}
+                    onCheckedChange={(value) =>
+                      onToggleSelectPage(filteredInvoices, value === true)
+                    }
+                  />
+                </TableHead>
+              )}
               {visibleColumns.invoiceNo && (
                 <TableHead scope="col" aria-sort={ariaSort("invoiceNo")} className="w-[150px]">
                   <SortLabel
@@ -441,6 +466,26 @@ export function InvoicesTable({
                   onClick={() => onSelectInvoice(invoice)}
                   onKeyDown={(event) => handleRowKeyDown(event, invoice)}
                 >
+                  {onToggleInvoiceSelect && (
+                    <TableCell
+                      className="py-2.5"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <Checkbox
+                        aria-label={t("bulk.selectInvoice", {
+                          no: invoiceNo(invoice),
+                        })}
+                        checked={
+                          invoiceId(invoice) != null &&
+                          (selectedIds?.has(invoiceId(invoice) as number | string) ??
+                            false)
+                        }
+                        onCheckedChange={(value) =>
+                          onToggleInvoiceSelect(invoice, value === true)
+                        }
+                      />
+                    </TableCell>
+                  )}
                   {visibleColumns.invoiceNo && (
                     <TableCell className="py-2.5">
                       <span
@@ -484,11 +529,12 @@ export function InvoicesTable({
                     </TableCell>
                   )}
                   {visibleColumns.amount && (
-                    <TableCell className="py-2.5 text-end">
-                      <span className="whitespace-nowrap text-[13px] font-black tabular-nums text-accent">
-                        {formatCurrency(invoiceTotal(invoice))}
-                      </span>
-                    </TableCell>
+                      <TableCell className="py-2.5 text-end">
+                        <Money
+                          value={invoiceTotal(invoice)}
+                          className="text-[13px] font-black text-accent"
+                        />
+                      </TableCell>
                   )}
                   {visibleColumns.actions && (
                     <TableCell
@@ -551,9 +597,10 @@ export function InvoicesTable({
                     </div>
                     <div className="shrink-0 text-end">
                       {visibleColumns.amount && (
-                        <p className="text-base font-black tabular-nums text-accent">
-                          {formatCurrency(invoiceTotal(invoice))}
-                        </p>
+                        <Money
+                          value={invoiceTotal(invoice)}
+                          className="text-base font-black text-accent"
+                        />
                       )}
                       {visibleColumns.date && (
                         <p className="mt-0.5 text-[10px] font-bold text-content-secondary">
@@ -569,6 +616,23 @@ export function InvoicesTable({
                     {visibleColumns.status && <StatusBadge invoice={invoice} />}
                     {visibleColumns.actions && (
                       <div className="ms-auto flex items-center gap-0.5">
+                        {onToggleInvoiceSelect && (
+                          <Checkbox
+                            aria-label={t("bulk.selectInvoice", {
+                              no: invoiceNo(invoice),
+                            })}
+                            checked={
+                              invoiceId(invoice) != null &&
+                              (selectedIds?.has(
+                                invoiceId(invoice) as number | string,
+                              ) ??
+                                false)
+                            }
+                            onCheckedChange={(value) =>
+                              onToggleInvoiceSelect(invoice, value === true)
+                            }
+                          />
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"

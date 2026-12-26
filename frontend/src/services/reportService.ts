@@ -35,7 +35,8 @@ export const reportService = {
     const response = await api.get("/cashbox/transactions", {
       params: cleanParams(params),
     });
-    return response.data;
+    // Phase 2 envelope — keep this helper's historical "array of rows" shape.
+    return Array.isArray(response.data) ? response.data : response.data?.items ?? [];
   },
 };
 

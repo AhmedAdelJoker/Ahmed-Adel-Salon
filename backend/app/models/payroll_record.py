@@ -1,6 +1,4 @@
-from datetime import datetime
-from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import Column, Integer, String, Numeric, Text, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, Integer, String, Numeric, Text, DateTime, ForeignKey, UniqueConstraint, CheckConstraint, Index
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.db.base_class import Base
@@ -33,8 +31,9 @@ class PayrollRecord(Base):
     status = Column(String(30), nullable=False, default="draft") # draft, calculated, audited, paid, cancelled
     notes = Column(Text, nullable=True)
     
-    expense_id = Column(Integer, ForeignKey("expenses.id"), nullable=True, index=True)
-    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    expense_id = Column(Integer, ForeignKey("expenses.id"), nullable=True)
+    discharge_id = Column(Integer, ForeignKey("salary_discharges.id"), nullable=True, index=True)
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
@@ -43,6 +42,19 @@ class PayrollRecord(Base):
 
     __table_args__ = (
         UniqueConstraint('employee_id', 'period_month', 'period_year', name='_employee_month_year_uc'),
+        # Every payroll summary/insights/list filters by period; the
+        # employee-led unique could not serve those.
+        Index("ix_payroll_period", "period_year", "period_month"),
+        Index("ix_payroll_period_status", "period_year", "period_month", "status"),
+        Index("ix_payroll_records_created_at", "created_at"),
+        Index("ix_payroll_records_employee_period", "employee_id", "period_year", "period_month"),
+        Index("ix_payroll_records_status", "status"),
+        Index("ix_payroll_records_status_created", "status", "created_at"),
+        CheckConstraint(
+            "status IN ('draft', 'calculated', 'audited', 'paid', 'cancelled')",
+            name="ck_payroll_records_status",
+        ),
+        CheckConstraint("period_month BETWEEN 1 AND 12", name="ck_payroll_records_period_month"),
     )
 
 

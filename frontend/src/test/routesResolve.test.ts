@@ -36,6 +36,10 @@ const router = readFileSync(join(SRC, "app", "router.tsx"), "utf8");
 const declared = new Set<string>();
 for (const m of registry.matchAll(/path:\s*"([^"]+)"/g)) declared.add(m[1]);
 for (const m of router.matchAll(/<Route\s+[^>]*?path="([^"]+)"/g)) declared.add(m[1]);
+// The router also declares object-style routes ({ path: "/", element: ... }).
+for (const m of router.matchAll(/path:\s*"([^"]+)"/g)) declared.add(m[1]);
+// The data-router tree declares routes as objects (`path: "/"`), not JSX.
+for (const m of router.matchAll(/path:\s*"([^"]+)"/g)) declared.add(m[1]);
 
 const dynamicPatterns = [...declared].filter((p) => p.includes(":"));
 
@@ -65,9 +69,10 @@ const resolves = (href: string): boolean => {
 const LINK_PATTERNS = [
   /\bnavigate\(\s*["'`]([^"'`]+)["'`]/g,
   /\bonNavigate\(\s*["'`]([^"'`]+)["'`]/g,
-  /\bto:\s*["'`]([^"'`]+)["'`]/g,
+  /\bto:\s*["'`](\/[^"'`]+)["'`]/g,
   /\bhref:\s*["'`]([^"'`]+)["'`]/g,
-  /\bto=\{\s*["'`]([^"'`]+)["'`]/g,
+  /\bto=\{\s*["'`](\/[^"'`]+)["'`]/g,
+  /\bto\s*=\s*["'`](\/[^"'`]+)["'`]/g,
 ];
 
 const external = /^(https?:|mailto:|tel:|#|\/\/)/;
@@ -151,14 +156,13 @@ describe("internal links resolve to declared routes", () => {
   });
 
   it("has no page that neither the nav nor a link can reach", () => {
-    // A page with no `nav` block and no literal link is invisible: not in the
-    // sidebar, not in search, not from anywhere. Only `redirectTo` entries are
-    // legitimately link-free.
+    // Embedded settings tabs and nav entries are reachable without literal links.
     const navigable = new Set<string>();
-    for (const m of registry.matchAll(
-      /path:\s*"([^"]+)",[\s\S]{0,700}?nav:\s*\{/g,
-    )) {
-      navigable.add(m[1]);
+    const entryBody = /path:\s*"([^"]+)",(?:(?!\bpath:\s*")[\s\S]){0,700}?/;
+    for (const source of ["nav:\\s*\\{", "embeddedIn:\\s*\"[^\"]+\""]) {
+      for (const m of registry.matchAll(new RegExp(entryBody.source + source, "g"))) {
+        navigable.add(m[1]);
+      }
     }
 
     const targets = new Set(

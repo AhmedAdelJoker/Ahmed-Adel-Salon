@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePOS } from "@/pages/cashier/POS/POSContext";
 import { useSalon } from "@/context/SalonContext";
 import { Button } from "@/components/ui/button";
-import { formatCurrency } from "@/lib/core/utils";
+import { formatCurrency, cn } from "@/lib/core/utils";
 import { useIntlLocale } from "@/hooks/useAppLocale";
 import { printThermalReceipt } from "@/lib/print/receipt";
 import { printReceiptNative } from "@/lib/print/thermal";
@@ -17,11 +17,24 @@ import {
   Loader2,
   AlertTriangle,
 } from "lucide-react";
-import { motion } from "framer-motion";
-import confetti from "canvas-confetti";
 import { toast } from "react-hot-toast";
-import { AnimatePresence } from "framer-motion";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
+/**
+ * Post-sale success dialog.
+ *
+ * A real Radix Dialog now (focus trap, Escape/Esc-to-next-customer, focus
+ * return to the till) instead of a hand-rolled fixed overlay, and every
+ * surface resolves through Royal OS semantic tokens — no raw slate/indigo
+ * utilities, so accent/dark-mode switching re-themes it like every other
+ * ERP surface. Printing logic is unchanged.
+ */
 const SuccessOverlay = () => {
   const { t } = useTranslation("pos");
   const locale = useIntlLocale();
@@ -34,17 +47,20 @@ const SuccessOverlay = () => {
   } = usePOS();
   const { settings } = useSalon();
   const [printing, setPrinting] = useState(false);
-  const [printMethod, setPrintMethod] = useState("browser"); // "browser" | "native"
-   
-  const [nativePrinterError, setNativePrinterError] = useState<any>(null);
+  const [printMethod, setPrintMethod] = useState<"browser" | "native">("browser");
+
+  const [nativePrinterError, setNativePrinterError] = useState<string | null>(null);
   const autoPrintedRef = useRef<string | null>(null);
 
-  const printPrefs = (settings?.print_settings ?? settings?.printSettings ?? {}) as Record<string, any>;
+  const printPrefs = (settings?.print_settings ?? settings?.printSettings ?? {}) as Record<
+    string,
+    unknown
+  >;
   const paperWidth = Number(printPrefs.paper_width ?? printPrefs.paperWidth) === 58 ? 58 : 80;
-  const autoPrint = printPrefs.auto_print ?? printPrefs.autoPrint ?? false;
+  const autoPrint = Boolean(printPrefs.auto_print ?? printPrefs.autoPrint ?? false);
 
-  // Owner preference: print the receipt as soon as a sale completes. Track the
-  // invoice id so re-renders (or the confetti effect) cannot print twice.
+  // Owner preference: print the receipt as soon as a sale completes. Track
+  // the invoice id so re-renders cannot print twice.
   useEffect(() => {
     if (!lastInvoice || !autoPrint) return;
     const key = String(lastInvoice.invoice_id ?? lastInvoice.invoiceId ?? lastInvoice.id ?? "");
@@ -55,21 +71,7 @@ const SuccessOverlay = () => {
     });
   }, [lastInvoice, autoPrint, settings]);
 
-  useEffect(() => {
-    if (lastInvoice) {
-      confetti({
-        particleCount: 150,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ["#6366f1", "#38bdf8", "#10b981"],
-      });
-    }
-  }, [lastInvoice]);
-
-  if (!lastInvoice) return null;
-
-  const buildReceiptData = () => {
-    const invoice = lastInvoice;
+  const buildReceiptData = (invoice: NonNullable<typeof lastInvoice>) => {
     const shopName = settings?.salon_name || settings?.salonName || t("receipt.default_shop");
     const shopPhone = settings?.shop_phone || settings?.shopPhone || "";
     const shopAddress = settings?.address || settings?.shopAddress || "";
@@ -107,7 +109,7 @@ const SuccessOverlay = () => {
         ? invoice.invoice_items
         : [];
 
-    const items = rows.map((item) => ({
+    const items = rows.map((item: Record<string, unknown>) => ({
       name:
         item.service_name ||
         item.serviceName ||
@@ -178,14 +180,15 @@ const SuccessOverlay = () => {
   };
 
   const handlePrint = async () => {
+    if (!lastInvoice) return;
     setPrinting(true);
     setNativePrinterError(null);
 
     try {
-      const receiptData = buildReceiptData();
+      const receiptData = buildReceiptData(lastInvoice);
 
       if (printMethod === "native") {
-        await printReceiptNative(receiptData as any);
+        await printReceiptNative(receiptData as never);
         toast.success(t("print_toasts.sent_native"));
       } else {
         await printThermalReceipt(lastInvoice, settings);
@@ -194,15 +197,15 @@ const SuccessOverlay = () => {
     } catch (error) {
       console.error("Print error:", error);
 
-      const apiErr = error as { message?: string };
-      setNativePrinterError(apiErr.message as string);
-      toast.error(t("print_toasts.failed", { msg: apiErr.message }));
+      const message = error instanceof Error ? error.message : String(error);
+      setNativePrinterError(message);
+      toast.error(t("print_toasts.failed", { msg: message }));
       // Fallback to browser print
       if (printMethod === "native") {
         try {
           await printThermalReceipt(lastInvoice, settings);
           toast.success(t("print_toasts.fallback_window"));
-        } catch (_fallbackError) {
+        } catch {
           toast.error(t("print_toasts.failed_completely"));
         }
       }
@@ -216,116 +219,112 @@ const SuccessOverlay = () => {
     resetPOS();
   };
 
+  const handleOpenChange = (open: boolean) => {
+    // Escape / overlay click = done with this sale, same as the explicit
+    // next-customer action — but never while a print is in flight.
+    if (!open && !printing) handleNextCustomer();
+  };
+
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-md flex items-center justify-center z-[100] p-4"
+    <Dialog open={Boolean(lastInvoice)} onOpenChange={handleOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[92dvh] w-[min(94vw,28rem)] overflow-y-auto border-line/60 bg-raised p-6 text-content shadow-premium sm:rounded-3xl"
       >
-        <motion.div
-          initial={{ scale: 0.9, y: 20, opacity: 0 }}
-          animate={{ scale: 1, y: 0, opacity: 1 }}
-          className="bg-white dark:bg-slate-900 p-8 rounded-[3rem] w-full max-w-md text-center shadow-2xl relative overflow-hidden border border-white/20"
-        >
-          {/* Decorative background elements */}
-          <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-success/10 to-transparent" />
-
-          <div className="relative z-10 space-y-6">
-            <div className="flex justify-center">
-              <div className="h-24 w-24 rounded-[2rem] bg-success flex items-center justify-center text-white shadow-premium">
-                <CheckCircle2 size={56} strokeWidth={2.5} />
+        {lastInvoice && (
+          <div className="space-y-5 text-center">
+            <DialogHeader className="border-0 bg-transparent p-0 text-center">
+              <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-success text-white shadow-accent">
+                <CheckCircle2 size={44} strokeWidth={2.5} aria-hidden="true" />
               </div>
-            </div>
-
-            <div className="space-y-2">
-              <h2 className="text-3xl font-black text-content tracking-tight">
+              <DialogTitle className="text-2xl font-black tracking-tight text-content">
                 {t("success.title")}
-              </h2>
-              <p className="text-sm font-bold text-content-secondary flex items-center justify-center gap-2">
-                <ShoppingBag size={14} />
+              </DialogTitle>
+              <DialogDescription className="flex items-center justify-center gap-2 pt-1 text-sm font-bold text-content-secondary">
+                <ShoppingBag size={14} aria-hidden="true" />
                 {t("success.invoice_no", {
                   no: lastInvoice.invoice_no || lastInvoice.id,
                 })}
-              </p>
-            </div>
+              </DialogDescription>
+            </DialogHeader>
 
-            <div className="p-6 rounded-[2.5rem] bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/10 space-y-4">
-              <div className="flex justify-between items-center text-right">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-white dark:bg-slate-800 flex items-center justify-center text-accent shadow-sm">
-                    <User size={20} />
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-black text-content-secondary uppercase">
+            <div className="space-y-4 rounded-2xl border border-line/60 bg-sunken/60 p-5">
+              <div className="flex items-start justify-between gap-3 text-start">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-raised text-accent shadow-sm">
+                    <User size={20} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-label-sm font-black uppercase tracking-wide text-content-secondary">
                       {t("success.customer")}
-                    </p>
-                    <p className="text-sm font-black text-content">
+                    </span>
+                    <span className="block truncate text-sm font-black text-content">
                       {completedCustomerName || t("success.unknown_customer")}
-                    </p>
-                  </div>
+                    </span>
+                  </span>
                 </div>
-                <div className="text-left">
-                  <p className="text-[10px] font-black text-content-secondary uppercase">
+                <span className="shrink-0">
+                  <span className="block text-label-sm font-black uppercase tracking-wide text-content-secondary">
                     {t("success.expert")}
-                  </p>
-                  <p className="text-sm font-black text-accent">
+                  </span>
+                  <span className="block text-sm font-black text-accent">
                     {completedBarberName || t("success.expert")}
-                  </p>
-                </div>
+                  </span>
+                </span>
               </div>
 
-              <div className="pt-4 border-t border-slate-200 dark:border-white/10">
-                <p className="text-[10px] font-black text-content-secondary uppercase tracking-[0.2em] mb-1">
+              <div className="border-t border-line/60 pt-4">
+                <p className="mb-1 text-label-sm font-black uppercase tracking-widest text-content-secondary">
                   {t("success.collected")}
                 </p>
-                <p className="text-5xl font-black text-success tabular-nums tracking-tighter">
+                <p className="font-mono text-4xl font-black tabular-nums tracking-tight text-success sm:text-5xl">
                   {formatCurrency(lastInvoice.total_amount)}
                 </p>
               </div>
             </div>
 
             {/* Print Method Selector */}
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-100 dark:border-white/10 space-y-3">
-              <p className="text-[10px] font-black text-content-secondary text-right">
+            <div className="space-y-3 rounded-2xl border border-line/60 bg-sunken/60 p-4">
+              <p className="text-start text-label-sm font-black uppercase tracking-wide text-content-secondary">
                 {t("success.print_method")}
               </p>
-              <div className="flex gap-2">
+              <div className="flex gap-2" role="group" aria-label={t("success.print_method")}>
                 <button
+                  type="button"
+                  aria-pressed={printMethod === "browser"}
                   onClick={() => setPrintMethod("browser")}
-                  className={`flex-1 h-12 rounded-xl font-black text-sm transition-all border-2 ${
+                  className={cn(
+                    "touch-target flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-black transition-colors",
                     printMethod === "browser"
-                      ? "bg-accent text-white border-accent shadow-md"
-                      : "bg-white dark:bg-white/5 text-content-secondary border-slate-200 dark:border-white/10 hover:border-accent/30"
-                  }`}
+                      ? "border-accent bg-accent text-primary-foreground shadow-sm"
+                      : "border-line/60 bg-raised text-content-secondary hover:border-accent/40 hover:text-content",
+                  )}
                 >
-                  <span className="flex items-center justify-center gap-2">
-                    <Printer size={18} />
-                    {t("success.browser")}
-                  </span>
+                  <Printer size={18} aria-hidden="true" />
+                  {t("success.browser")}
                 </button>
                 <button
+                  type="button"
+                  aria-pressed={printMethod === "native"}
                   onClick={() => setPrintMethod("native")}
-                  className={`flex-1 h-12 rounded-xl font-black text-sm transition-all border-2 ${
+                  className={cn(
+                    "touch-target flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-black transition-colors",
                     printMethod === "native"
-                      ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
-                      : "bg-white dark:bg-white/5 text-content-secondary border-slate-200 dark:border-white/10 hover:border-accent/30"
-                  }`}
+                      ? "border-accent bg-accent text-primary-foreground shadow-sm"
+                      : "border-line/60 bg-raised text-content-secondary hover:border-accent/40 hover:text-content",
+                  )}
                 >
-                  <span className="flex items-center justify-center gap-2">
-                    <Zap size={18} fill="currentColor" />
-                    {t("success.native")}
-                  </span>
+                  <Zap size={18} fill="currentColor" aria-hidden="true" />
+                  {t("success.native")}
                 </button>
               </div>
               {nativePrinterError && (
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-danger border border-danger-line text-danger text-[10px] font-bold">
-                  <AlertTriangle size={14} />
+                <div className="flex items-center gap-2 rounded-lg border border-danger-line bg-danger-bg p-2 text-start text-xs font-bold text-danger">
+                  <AlertTriangle size={14} className="shrink-0" aria-hidden="true" />
                   <span>{nativePrinterError}</span>
                 </div>
               )}
-              <p className="text-[10px] font-bold text-slate-400 text-center">
+              <p className="text-center text-xs font-bold leading-relaxed text-content-secondary">
                 {printMethod === "browser"
                   ? t("success.browser_hint")
                   : t("success.native_hint")}
@@ -335,21 +334,18 @@ const SuccessOverlay = () => {
             <div className="grid grid-cols-1 gap-3">
               <Button
                 size="lg"
-                onClick={handlePrint}
+                onClick={() => void handlePrint()}
                 disabled={printing}
-                className="h-16 rounded-[1.75rem] font-black text-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-xl flex items-center justify-center gap-3 group transition-all disabled:opacity-50"
+                className="touch-target h-14 rounded-2xl text-base font-black shadow-accent"
               >
                 {printing ? (
                   <>
-                    <Loader2 size={22} className="animate-spin" />
+                    <Loader2 size={22} className="animate-spin" aria-hidden="true" />
                     {t("success.printing")}
                   </>
                 ) : (
                   <>
-                    <Printer
-                      size={22}
-                      className="group-hover:rotate-12 transition-transform"
-                    />
+                    <Printer size={22} aria-hidden="true" />
                     {t("success.print")}
                   </>
                 )}
@@ -358,19 +354,20 @@ const SuccessOverlay = () => {
                 variant="ghost"
                 onClick={handleNextCustomer}
                 disabled={printing}
-                className="h-14 rounded-[1.5rem] font-black text-content-secondary hover:text-content hover:bg-slate-100 group disabled:opacity-50"
+                className="touch-target h-12 rounded-2xl font-black text-content-secondary hover:bg-sunken hover:text-content"
               >
                 {t("success.next_customer")}
                 <ArrowRight
                   size={18}
-                  className="me-2 group-hover:-translate-x-1 transition-transform rotate-180"
+                  className="ms-2 transition-transform rtl:rotate-180"
+                  aria-hidden="true"
                 />
               </Button>
             </div>
           </div>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 };
 

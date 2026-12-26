@@ -1,15 +1,16 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.customer import Customer
 from app.models.employee import Employee
 
 from app.api.deps import require_any_staff
-from app.api.v1.endpoints.appointments import _appointment_to_read
+from app.services.appointments.serialization import appointment_to_read
 from app.db.session import get_db
 from app.models.appointment import Appointment
 from app.models.user import User
@@ -88,6 +89,11 @@ def list_bookings(
     page: Optional[int] = Query(None, ge=1, description="Optional 1-indexed page"),
     page_size: Optional[int] = Query(None, ge=1, le=500, description="Optional page size"),
     sort: Optional[str] = Query(None, description="Sort field. '-' prefix for DESC"),
+    status_filter: Optional[str] = Query(None, alias="status", description="Filter by canonical appointment status"),
+    barber_filter: Optional[int] = Query(None, alias="barber_id", description="Filter by barber/employee id"),
+    q: Optional[str] = Query(None, description="Search customer first/last name or phone"),
+    date_from: Optional[date] = Query(None, description="Appointment date from (YYYY-MM-DD)"),
+    date_to: Optional[date] = Query(None, description="Appointment date to (YYYY-MM-DD)"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_any_staff),
 ):
@@ -127,6 +133,34 @@ def list_bookings(
             return []
         query = query.filter(Appointment.barber_id == barber_id)
 
+    # Server-side filters (parity with /appointments): status is matched on
+    # its canonical value so legacy aliases sent by old clients still work.
+    if status_filter:
+        canonical = {
+            "in-service": "in_progress",
+            "in_service": "in_progress",
+            "ready_for_pos": "ready_for_payment",
+        }.get(status_filter.strip().lower(), status_filter.strip().lower())
+        query = query.filter(Appointment.status == canonical)
+    if barber_filter is not None:
+        query = query.filter(Appointment.barber_id == barber_filter)
+    if date_from is not None:
+        query = query.filter(Appointment.appointment_date >= date_from)
+    if date_to is not None:
+        query = query.filter(Appointment.appointment_date <= date_to)
+    if q and q.strip():
+        raw = q.strip().replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
+        term = f"%{raw}%"
+        query = query.join(
+            Customer, Appointment.customer_id == Customer.customer_id
+        ).filter(
+            or_(
+                Customer.first_name.ilike(term, escape="\\"),
+                Customer.last_name.ilike(term, escape="\\"),
+                Customer.phone.ilike(term, escape="\\"),
+            )
+        )
+
     # Normalize page/page_size -> skip/limit
     eff_skip = skip
     eff_limit = limit
@@ -162,7 +196,7 @@ def get_customer_active_bookings(
         .order_by(Appointment.appointment_date.desc(), Appointment.appointment_time.desc())
         .all()
     )
-    return [_appointment_to_read(db, b) for b in bookings]
+    return [appointment_to_read(db, b) for b in bookings]
 
 
 @router.get("/{booking_id}", response_model=AppointmentRead)
@@ -184,7 +218,7 @@ def get_booking(
     barber_id = getattr(current_user, "barber_id", None) or getattr(current_user, "employee_id", None)
     if current_user.role == "barber" and barber_id != booking.barber_id:
         raise HTTPException(status_code=403, detail="ليس لديك صلاحية لهذا الحجز")
-    return _appointment_to_read(db, booking)
+    return appointment_to_read(db, booking)
 
 
 

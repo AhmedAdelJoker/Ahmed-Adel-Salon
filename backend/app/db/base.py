@@ -3,15 +3,17 @@ from app.db.base_class import Base  # noqa
 # Core models
 from app.models.user import User  # noqa
 from app.models.customer import Customer  # noqa
+from app.models.loyalty_ledger import LoyaltyLedgerEntry  # noqa
 from app.models.member_account import MemberAccount  # noqa
 from app.models.customer_cancellation_log import CustomerCancellationLog  # noqa
-from app.models.booking_audit_log import BookingAuditLog  # noqa
 from app.models.employee import Employee  # noqa
 from app.models.preference import Preference  # noqa
 from app.models.notification_log import NotificationLog  # noqa
 from app.models.activity_log import ActivityLog  # noqa
 from app.models.audit_log_core import AuditLog  # noqa
 from app.models.employee_document import EmployeeDocument  # noqa
+from app.models.employment_history import EmploymentContract, EmployeeCompensation  # noqa
+from app.models.onboarding import EmployeeOnboardingStep  # noqa
 
 # Core business models
 from app.models.service import Service  # noqa
@@ -21,6 +23,7 @@ from app.models.offer_service import OfferService  # noqa
 from app.models.offer_product import OfferProduct  # noqa
 from app.models.appointment import Appointment  # noqa
 from app.models.appointment_service import AppointmentService  # noqa
+from app.models.appointment_status_history import AppointmentStatusHistory  # noqa
 from app.models.invoice import Invoice  # noqa
 from app.models.invoice_item import InvoiceItem  # noqa
 from app.models.month_closure import MonthClosure  # noqa
@@ -32,10 +35,25 @@ from app.models.month_closure import MonthClosure  # noqa
 # only thing keeping it out, and it was one endpoint away from a migration that
 # silently drops the day's invoice numbering.
 from app.models.invoice_counter import InvoiceCounter  # noqa
+from app.models.walk_in_counter import WalkInCounter  # noqa
 from app.models.business_settings import BusinessSettings  # noqa
+from app.models.public_site_content import PublicSiteContent  # noqa
+from app.models.runtime_setting import RuntimeSetting  # noqa
+from app.models.user_session import UserSession  # noqa
+from app.models.settings_revision import SettingsRevision  # noqa
+from app.models.settings_section import LoyaltyConfig, PrintConfig  # noqa
+from app.models.alert_acknowledgement import AlertAcknowledgement  # noqa
+from app.models.financial_rule_version import FinancialRuleVersion  # noqa
+from app.models.daily_rollup import DailyRollup  # noqa
 from app.models.expense import Expense  # noqa
+from app.models.expense_category import ExpenseCategory  # noqa
+from app.models.expense_budget import ExpenseBudget  # noqa
+from app.models.expense_recurring_template import ExpenseRecurringTemplate  # noqa
 from app.models.expense_edit_request import ExpenseEditRequest  # noqa
+from app.models.approval_event import ApprovalEvent  # noqa
+from app.models.saved_view import SavedView  # noqa
 from app.models.payroll_record import PayrollRecord  # noqa
+from app.models.payroll_period_lock import PayrollPeriodLock  # noqa
 from app.models.salary_advance import SalaryAdvance  # noqa
 # Same reason as `invoice_counter` and `discount_approval_request` above, and
 # the same bug it warns about: `PayrollRecord.discharge_id` is a foreign key
@@ -60,8 +78,11 @@ from app.models.service_product import ServiceProduct  # noqa
 from app.models.service_session import ServiceSession  # noqa
 from app.models.session_product import SessionProduct  # noqa
 from app.models.pos_shift import PosShift  # noqa
+from app.models.cash_settlement_audit import CashSettlementAudit  # noqa
 from app.models.cash_transaction import CashTransaction  # noqa
+from app.models.cashbox_account import CashboxAccount  # noqa
 from app.models.cashbox_month_closure import CashboxMonthClosure  # noqa
+from app.models.cashbox_daily_aggregate import CashboxDailyAggregate  # noqa
 from app.models.walk_in_queue import WalkInQueue  # noqa
 from app.models.waitlist_entry import WaitlistEntry  # noqa
 
@@ -89,6 +110,5 @@ from app.models.invoice_adjustment_request import InvoiceAdjustmentRequest  # no
 # that imports the model is the only other place it is registered.
 from app.models.discount_approval_request import DiscountApprovalRequest  # noqa
 from app.models.invoice_payment import InvoicePayment  # noqa
-from app.models.shop_settings import ShopSettings  # noqa
 from app.models.seo_page import SeoPage  # noqa
 from app.models.revoked_token import RevokedToken  # noqa

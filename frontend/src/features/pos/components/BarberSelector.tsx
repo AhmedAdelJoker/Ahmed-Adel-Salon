@@ -32,13 +32,13 @@ export const BarberSelector = ({
   return (
     <Card className="p-3 space-y-2 bg-raised border-line/50 shadow-sm shrink-0">
       <div className="flex justify-between items-center">
-        <label className="text-[10px] font-black uppercase text-content-secondary flex items-center gap-1">
+        <label className="text-label-sm font-black uppercase text-content-secondary flex items-center gap-1">
           <Zap size={12} /> {t("barber.default_label")}
         </label>
         <Button
           variant="ghost"
           size="sm"
-          className="h-10 px-3 text-[10px] font-black uppercase hover:bg-accent/10 hover:text-accent transition-all touch-target"
+          className="h-10 px-3 text-label-sm font-black uppercase hover:bg-accent/10 hover:text-accent transition-all touch-target"
           onClick={() => assignBarberToAll(selectedBarberId)}
           disabled={!selectedBarberId || cartLength === 0}
         >

@@ -11,7 +11,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import ThemeSwitcher from "@/components/shared/ThemeSwitcher";
 import { Input } from "@/components/ui/input";
@@ -145,12 +144,14 @@ export default function Login() {
               </span>
             </div>
 
-            <h1 className="text-5xl font-black leading-[1.1] tracking-tight text-content xl:text-7xl">
+            {/* h2, not h1: this panel is hidden below lg, so the form
+                title below carries the page h1 at every width. */}
+            <h2 className="text-5xl font-black leading-[1.1] tracking-tight text-content xl:text-7xl">
               {t("login.heroTitle1")} <br />
               <span className="text-accent">
                 {t("login.heroTitle2")}
               </span>
-            </h1>
+            </h2>
 
             <p className="max-w-md text-lg font-bold leading-relaxed text-content-secondary/80">
               {t("login.heroDesc")}
@@ -199,9 +200,12 @@ export default function Login() {
                   </div>
                 </div>
                 <div>
-                  <CardTitle className="text-2xl font-black text-content tracking-tight">
+                  {/* h1: the marketing panel above is hidden below lg
+                      (its title is h2), so the form title carries the
+                      single visible h1 at every width. */}
+                  <h1 className="text-2xl font-extrabold text-content tracking-tight">
                     {t("login.title")}
-                  </CardTitle>
+                  </h1>
                   <CardDescription className="text-xs font-bold text-content-secondary mt-2">
                     {t("login.subtitle")}
                   </CardDescription>

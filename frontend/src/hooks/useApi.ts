@@ -11,6 +11,13 @@ import {
   normalizeItemResponse,
 } from "@/services/apiAdapter";
 import type { PaginatedParams, PaginatedResult } from "@/types/common";
+import type {
+  ApproveSettlementResult,
+  CashSettlementArchiveRead,
+  CashSettlementRead,
+  ReopenSettlementResult,
+  SettleShiftResult,
+} from "@/features/daily-summary/types";
 
 const queryKeys = {
   employees: ["employees"],
@@ -61,7 +68,11 @@ function fetchCustomers(params?: PaginatedParams): Promise<PaginatedResult<AnyRe
 }
 
 function fetchExpenses(params?: PaginatedParams): Promise<unknown> {
-  return api.get("/expenses", { params }).then((r) => r.data);
+  // /expenses now answers the unified envelope ({items,total,total_amount});
+  // callers of this hook expect the rows array, so unwrap it here.
+  return api
+    .get("/expenses", { params })
+    .then((r) => normalizeListResponse(r).items);
 }
 
 function fetchEmployeePerformance(params: {
@@ -257,13 +268,13 @@ export function useDailySummaryArchive(
   });
 }
 
-export function fetchCashSettlement(date: string): Promise<any> {
+export function fetchCashSettlement(date: string): Promise<CashSettlementRead> {
   return api.get("/pos-shifts/cash-settlement", { params: { date_str: date } }).then(
     (r) => r.data,
   );
 }
 
-export function useCashSettlement(date: string, options: QueryOpts<any> = {}) {
+export function useCashSettlement(date: string, options: QueryOpts<CashSettlementRead> = {}) {
   return useQuery({
     queryKey: [...queryKeys.dailySummary, "settlement", date],
     queryFn: () => fetchCashSettlement(date),
@@ -273,11 +284,65 @@ export function useCashSettlement(date: string, options: QueryOpts<any> = {}) {
   });
 }
 
+export function fetchCashSettlementArchive(
+  startDate: string,
+  endDate: string,
+): Promise<CashSettlementArchiveRead> {
+  return api
+    .get("/pos-shifts/cash-settlement/archive", {
+      params: { start_date: startDate, end_date: endDate },
+    })
+    .then((r) => r.data);
+}
+
+export function useCashSettlementArchive(
+  startDate: string,
+  endDate: string,
+  options: QueryOpts<CashSettlementArchiveRead> = {},
+) {
+  return useQuery({
+    queryKey: [...queryKeys.dailySummary, "settlement-archive", startDate, endDate],
+    queryFn: () => fetchCashSettlementArchive(startDate, endDate),
+    staleTime: 30_000,
+    placeholderData: (previousData) => previousData,
+    ...options,
+  });
+}
+
 export function settleShift(
   shiftId: number,
-  payload: { counted_cash: number; settlement_note?: string },
-): Promise<any> {
+  payload: {
+    counted_cash: number;
+    settlement_note?: string;
+    variance_reason?: string;
+    denominations_json?: string;
+    discrepancy_note?: string;
+  },
+): Promise<SettleShiftResult> {
   return api.post(`/pos-shifts/${shiftId}/settle`, payload).then((r) => r.data);
+}
+
+export function approveCashSettlement(
+  shiftId: number,
+  payload: { review_note?: string },
+): Promise<ApproveSettlementResult> {
+  return api.post(`/pos-shifts/${shiftId}/settlement/approve`, payload).then((r) => r.data);
+}
+
+export function reopenCashSettlement(
+  shiftId: number,
+  payload: { reason: string },
+): Promise<ReopenSettlementResult> {
+  return api.post(`/pos-shifts/${shiftId}/settlement/reopen`, payload).then((r) => r.data);
+}
+
+export function fetchCashSettlementExport(date: string): Promise<Blob> {
+  return api
+    .get("/pos-shifts/cash-settlement/export.xlsx", {
+      params: { date_str: date },
+      responseType: "blob",
+    })
+    .then((r) => r.data);
 }
 
 export function useInvalidateEmployees(): () => void {

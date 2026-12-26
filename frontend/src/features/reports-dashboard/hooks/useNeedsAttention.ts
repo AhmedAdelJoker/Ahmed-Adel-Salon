@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import api from "@/services/api";
 import { adaptObject } from "@/services/apiAdapter";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { loadErrorMessage } from "@/lib/core/asyncError";
 import type {
   OwnerAlert,
@@ -37,31 +38,55 @@ export function useNeedsAttention(limit = 4): UseNeedsAttentionReturn {
   const [counts, setCounts] = useState({ total: 0, high: 0, medium: 0, low: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await api.get("/owner/alerts", { params: { limit } });
-      const data = adaptObject(res.data) as OwnerAlertsPayload;
+  // `background` polls refresh silently: no skeleton flash every minute,
+  // and a failed background poll keeps the last known list on screen
+  // instead of replacing it with an error. The error state is only entered
+  // when nothing has ever loaded -- "unknown" must never render as
+  // "nothing pending", but stale truth beats no truth.
+  const load = useCallback(
+    async (background = false) => {
+      if (!background) setLoading(true);
+      try {
+        const res = await api.get("/owner/alerts", { params: { limit } });
+        const data = adaptObject(res.data) as OwnerAlertsPayload;
 
-      setAlerts(Array.isArray(data.alerts) ? data.alerts : []);
-      setCounts(
-        data.counts ?? { total: 0, high: 0, medium: 0, low: 0 },
-      );
-    } catch (err) {
-      // Deliberately does not zero the counts. "The request failed" and
-      // "nothing is pending" look identical on a dashboard, and only one of
-      // them is good news.
-      setError(loadErrorMessage(err, "تعذّر تحميل ما يحتاج انتباهك"));
-    } finally {
-      setLoading(false);
-    }
-  }, [limit]);
+        setAlerts(Array.isArray(data.alerts) ? data.alerts : []);
+        setCounts(
+          data.counts ?? { total: 0, high: 0, medium: 0, low: 0 },
+        );
+        hasLoadedRef.current = true;
+        setError(null);
+      } catch (err) {
+        // Deliberately does not zero the counts. "The request failed" and
+        // "nothing is pending" look identical on a dashboard, and only one of
+        // them is good news.
+        if (!background || !hasLoadedRef.current) {
+          setError(loadErrorMessage(err, "تعذّر تحميل ما يحتاج انتباهك"));
+        }
+      } finally {
+        if (!background) setLoading(false);
+      }
+    },
+    [limit],
+  );
 
   useEffect(() => {
-    load();
+    void load(false);
   }, [load]);
 
-  return { alerts, counts, loading, error, reload: load };
+  // Same 60s cadence as the rest of the cockpit (visibility-guarded by the
+  // shared hook): this card is the first thing on the page, and it used to
+  // be the only section that never refreshed.
+  const poll = useCallback(() => {
+    void load(true);
+  }, [load]);
+  useAutoRefresh(poll, 60_000);
+
+  const reload = useCallback(() => {
+    void load(false);
+  }, [load]);
+
+  return { alerts, counts, loading, error, reload };
 }

@@ -70,6 +70,12 @@ describe("feature hooks surface load failures", () => {
       // error state, and the slot and conflict checks now surface.
       "bookings/hooks/useBookingsData.ts",
       "bookings/hooks/useBookingsBoard.ts",
+      // useBookingForm's remaining catches set state the dialog renders
+      // (conflict message, cleared slots with slotsError) or toast. Its one
+      // other catch is the debounced phone-lookup wrapper below, whose
+      // failure only delays an advisory suggestion and surfaces through the
+      // explicit search on submit instead.
+      "bookings/hooks/useBookingForm.ts",
       // Employee form validation save, and the shift-grace-period write that
       // mirrors a rule into business settings. Both are secondary writes whose
       // primary path already toasts.

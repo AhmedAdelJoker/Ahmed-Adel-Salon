@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 
 /**
@@ -102,42 +101,28 @@ export default function Switcher<T extends string>({
         ref={triggerRef}
         type="button"
         onClick={() => setIsOpen((open) => !open)}
-        aria-label={label}
+        aria-label={selected?.label ? `${label}: ${selected.label}` : label}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={listboxId}
         className="flex items-center gap-1.5 rounded-[length:var(--r-sm)] border border-line px-2.5 py-2 text-[length:var(--step--2)] font-medium text-ink-soft transition-colors duration-200 hover:border-accent-line hover:text-accent"
       >
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={value}
-            initial={{ opacity: 0, scale: 0.7 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.7 }}
-            transition={{ duration: 0.15 }}
-            className="text-accent"
-            aria-hidden="true"
-          >
-            {TriggerIcon ? <TriggerIcon size={15} /> : null}
-          </motion.span>
-        </AnimatePresence>
+        {/* Keyed by value so the CSS pop replays on change. */}
+        <span key={value} className="switcher-icon-pop text-accent" aria-hidden="true">
+          {TriggerIcon ? <TriggerIcon size={15} /> : null}
+        </span>
         <span className="hidden sm:inline">{selected?.label}</span>
       </button>
 
-      <AnimatePresence>
-        {isOpen ? (
-          <motion.ul
-            ref={listRef}
-            id={listboxId}
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-            role="listbox"
-            aria-label={listLabel}
-            aria-orientation="vertical"
-            className="absolute end-0 top-full z-50 mt-1.5 min-w-44 overflow-hidden rounded-[length:var(--r-md)] border border-line bg-panel shadow-lg"
-          >
+      {isOpen ? (
+        <ul
+          ref={listRef}
+          id={listboxId}
+          role="listbox"
+          aria-label={listLabel}
+          aria-orientation="vertical"
+          className="switcher-menu-in absolute end-0 top-full z-50 mt-1.5 min-w-44 overflow-hidden rounded-[length:var(--r-md)] border border-line bg-panel shadow-lg"
+        >
             {options.map((option) => {
               const Icon = option.icon;
               const active = option.id === value;
@@ -174,9 +159,8 @@ export default function Switcher<T extends string>({
                 </li>
               );
             })}
-          </motion.ul>
-        ) : null}
-      </AnimatePresence>
+        </ul>
+      ) : null}
     </div>
   );
 }

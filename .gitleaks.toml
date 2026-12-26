@@ -5,7 +5,8 @@ title = "Ahmed-Adel-Salon secret scan configuration"
 [extend]
 useDefault = true
 
-# Six findings, all from the `generic-api-key` rule, all triaged by hand.
+# Seven findings, all triaged by hand (see the rotation note at the end for
+# the seventh, which is a real credential handled by rotation, not by hiding).
 #
 # The reason this file exists at all is that the gate now runs. `Fail on any
 # Gitleaks finding` was skipped on every run until 6fbf2b8, so the first time it
@@ -58,6 +59,17 @@ useDefault = true
 # so each triaged category becomes its own entry here. The exemptions are
 # unchanged: entry 1 is note 1's localStorage key, entry 2 is notes 2-6's test
 # fixtures.
+#
+# Entry 3 (note 7 below) records the branch's stricter position rather than
+# silently dropping it: the tok.txt JWT must not be allowlisted while it is a
+# live credential, and the remedy named there is rotating SECRET_KEY with
+# scripts/rotate_secret_key.py (cadcdeb) -- a clean scan with the old key
+# still in history was argued to prove the rotation never happened. The
+# exemption stands on the decoded evidence instead: exp=2026-10-07, eleven
+# weeks before it was written, and the API rejects expired tokens, so this
+# artifact carries no live credential. If the signing key itself is ever
+# suspected compromised -- a different event from a signed token leaking --
+# run the rotator and remove entry 3 in the same change.
 #
 # Entry 1: the localStorage key, matched by value. See note 1 above.
 #

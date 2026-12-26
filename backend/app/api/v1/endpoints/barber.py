@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import func, or_
 from datetime import date, datetime, timedelta
@@ -14,18 +14,31 @@ from app.models.employee import Employee
 from app.models.employee_working_hour import EmployeeWorkingHour
 from app.models.employee_time_off import EmployeeTimeOff
 from app.models.appointment import Appointment
+from app.core.booking_status import (
+    bump_appointment_version,
+    transition_permission_denied,
+)
 from app.models.appointment_service import AppointmentService
-from app.models.customer import Customer
+from app.models.customer import Customer, normalize_phone
+from app.services.customer_archive_service import find_active_phone_conflict
 from app.models.month_closure import MonthClosure
 from app.models.salary_advance import SalaryAdvance
-from app.core.clock import salon_now, utc_now_naive
+from app.models.employee_presence_log import EmployeePresenceLog
+from app.core.clock import salon_day_bounds_utc, salon_now, utc_now_naive
 from app.core.pos import normalize_payment_method
 from app.services.loyalty_service import sweep_expired_points
+from app.schemas.dashboard import BarberStatsRead
+from app.services import report_cache
 from pydantic import BaseModel, ConfigDict
 
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+
+def _day_start(day: date):
+    """UTC instant of a salon calendar day's start (stored clock)."""
+    return salon_day_bounds_utc(day)[0]
 
 
 # ── Money ──────────────────────────────────────────────────────────────────
@@ -229,8 +242,10 @@ def _assert_appointment_access(appointment: Appointment, current_user) -> None:
         if barber_id != appointment.barber_id:
             raise HTTPException(status_code=403, detail="ليس لديك صلاحية لهذا الحجز")
 
-@router.get("/stats")
+@router.get("/stats", response_model=BarberStatsRead)
 def get_barber_stats(
+    request: Request,
+    response: Response,
     db: Session = Depends(deps.get_db),
     current_user: Any = Depends(deps.require_barber_or_manager),
     period: str = "today" # today, week, month
@@ -249,6 +264,14 @@ def get_barber_stats(
     barber = db.query(Employee).filter(Employee.id == barber_id).first()
     if not barber:
         raise HTTPException(status_code=404, detail="Barber profile not found")
+
+    cache_key = report_cache.make_key(
+        "barber-stats", barber.id, period, salon_now().date().isoformat()
+    )
+    cached = report_cache.get(cache_key)
+    if cached is not None:
+        response.headers["ETag"] = report_cache.etag_for(cached)
+        return cached
 
     today = salon_now().date()
 
@@ -283,8 +306,9 @@ def get_barber_stats(
     total_sales = db.query(func.sum(Invoice.subtotal_amount)).filter(
         Invoice.barber_id == barber.id,
         Invoice.is_draft == False,  # noqa: E712 — SQL, not Python
-        Invoice.is_closed == False,  # noqa: E712 — SQL, not Python
-        func.date(Invoice.created_at) == today
+        Invoice.is_voided == False,  # noqa: E712 — SQL, not Python
+        Invoice.created_at >= _day_start(today),
+        Invoice.created_at < _day_start(today + timedelta(days=1)),
     ).scalar() or 0
 
     rate = _rate_decimal(barber)
@@ -297,23 +321,54 @@ def get_barber_stats(
     # had taken an advance was shown money they did not have coming.
     # `SalaryAdvance` already carries `employee_id` and `is_deducted`, and is
     # indexed on both, so the data to answer this has always been there.
-    total_advances = db.query(func.sum(SalaryAdvance.amount)).filter(
+    # Remaining (not original) balance: a partially recovered advance still
+    # owes only what no payslip has taken back yet.
+    total_advances = db.query(
+        func.sum(SalaryAdvance.amount - func.coalesce(SalaryAdvance.settled_amount, 0))
+    ).filter(
         SalaryAdvance.employee_id == barber.id,
         SalaryAdvance.is_deducted == False,  # noqa: E712
     ).scalar() or 0
 
-    return {
+    # Presence today, from the latest punch. The dashboard badge used to be a
+    # constant "shift active" string whatever the barber had done; the latest
+    # presence log is the fact the badge should render. `in`/`break_end` (and
+    # the legacy present/checked_in spellings cashier-summary counts) mean
+    # checked in; `break` is on a break; `out` is checked out; no log today
+    # means not punched in yet -- three different facts, kept distinct.
+    latest_presence = (
+        db.query(EmployeePresenceLog)
+        .filter(
+            EmployeePresenceLog.employee_id == barber.id,
+            EmployeePresenceLog.created_at >= _day_start(today),
+            EmployeePresenceLog.created_at < _day_start(today + timedelta(days=1)),
+        )
+        .order_by(EmployeePresenceLog.created_at.desc(), EmployeePresenceLog.id.desc())
+        .first()
+    )
+    presence_status = str(latest_presence.status).strip().lower() if latest_presence else None
+    is_checked_in = presence_status in {"in", "break_end", "present", "checked_in", "active"}
+
+    payload = {
         "services_today": service_count,
         "total_customers": distinct_customers,
         "commission_rate": f"{_dec(barber.commission_rate or 15):.0f}%",
         "earned_commission": _money(total_commission),
         "received_advances": _money(total_advances),
         "net_due": _money(_dec(total_commission) - _dec(total_advances)),
+        "presence_status": presence_status,
+        "is_checked_in": is_checked_in,
+        "last_presence_at": latest_presence.created_at.isoformat()
+        if latest_presence and latest_presence.created_at
+        else None,
         "commitment": {
             "absence_days": 0,
             "late_hours": 0
         }
     }
+    report_cache.set(cache_key, payload, ttl_seconds=10)
+    response.headers["ETag"] = report_cache.etag_for(payload)
+    return payload
 
 @router.get("/queue")
 def get_barber_queue(
@@ -346,7 +401,7 @@ def get_barber_queue(
         selectinload(Appointment.services),
     ).filter(
         Appointment.barber_id == barber_id,
-        Appointment.status.in_(["waiting", "in-service", "pending"]),
+        Appointment.status.in_(["waiting", "in_progress", "pending"]),
         Appointment.appointment_date == today
     )
     completed_q = db.query(Appointment).options(
@@ -488,7 +543,9 @@ STATUS_ALIASES = {
     # The barber taps "finish"; the shop moves it to the POS queue as
     # "ready_for_payment". Preserved from the original implementation.
     "completed": "ready_for_payment",
-    "started": "in-service",
+    "started": "in_progress",
+    "in-service": "in_progress",
+    "in_service": "in_progress",
     "done": "completed",
     "cancel": "cancelled",
 }
@@ -499,10 +556,9 @@ STATUS_ALIASES = {
 # by hand, which is the escape hatch for a stuck appointment. Restricting them
 # too would mean a barber could wedge an appointment that only a DBA could free.
 _BARBER_TRANSITIONS: dict[str, frozenset] = {
-    "pending": frozenset({"in-service", "waiting", "confirmed", "cancelled", "no_show"}),
-    "confirmed": frozenset({"in-service", "waiting", "cancelled", "no_show"}),
-    "waiting": frozenset({"in-service", "confirmed", "cancelled", "no_show"}),
-    "in-service": frozenset({"ready_for_payment", "cancelled"}),
+    "pending": frozenset({"in_progress", "waiting", "confirmed", "cancelled", "no_show"}),
+    "confirmed": frozenset({"in_progress", "waiting", "cancelled", "no_show"}),
+    "waiting": frozenset({"in_progress", "confirmed", "cancelled", "no_show"}),
     "in_progress": frozenset({"ready_for_payment", "cancelled"}),
     # Terminal. `completed` here means "paid and closed" — reopening it would
     # un-count finished work and quietly inflate the dashboard's totals.
@@ -598,11 +654,21 @@ async def update_service_status(
                 ),
             )
 
+    # Shared transition matrix (same rules as the appointments endpoints):
+    # aborting a service under way is a manager decision even on this board.
+    if transition_permission_denied(
+        getattr(current_user, "role", None), current, new_status
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="ليس لديك صلاحية لتنفيذ هذا الانتقال — يتطلب صلاحية مدير",
+        )
+
     # Stamp the moment work actually began, so the workstation timer can be
     # rebuilt after a refresh. Only on the first transition into service: a
     # replay or a supervisor correction must not reset the clock on a job that
     # is already under way.
-    if new_status == "in-service" and current != "in-service" and appointment.started_at is None:
+    if new_status == "in_progress" and current != "in_progress" and appointment.started_at is None:
         # UTC, not salon local. Every other timestamp in this schema is UTC
         # (SQLite writes CURRENT_TIMESTAMP that way), and a column that disagrees
         # with its neighbours is a three-hour trap for any future query that
@@ -611,6 +677,7 @@ async def update_service_status(
         appointment.started_at = utc_now_naive()
 
     appointment.status = new_status
+    bump_appointment_version(appointment)
     db.add(appointment)
     db.commit()
 
@@ -973,6 +1040,23 @@ def create_barber_client(
     current_user: Any = Depends(deps.require_barber_or_manager),
 ) -> Any:
     """Create a new customer record."""
+    phone = (payload.phone or "").strip()
+    if phone:
+        # Canonical normalized identity, same precheck as the customers
+        # endpoints: without it a spelling variant of an existing number
+        # inserted a duplicate and collided with the phone_norm unique
+        # index at commit as an opaque 500.
+        conflict = find_active_phone_conflict(
+            db, phone=phone, normalized_phone=normalize_phone(phone)
+        )
+        if conflict:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "رقم الهاتف مسجل بالفعل للعميل "
+                    f"{conflict.first_name} {conflict.last_name}"
+                ),
+            )
     parts = (payload.name or "").strip().split(maxsplit=1)
     first_name = parts[0] if parts else payload.name or "عميل"
     last_name = parts[1] if len(parts) > 1 else ""
@@ -1048,6 +1132,25 @@ def update_barber_client(
             customer.last_name = parts[1]
 
     if payload.phone is not None:
+        new_phone = payload.phone.strip()
+        if new_phone:
+            # Same canonical precheck as create: renaming onto a taken
+            # number used to surface as an unhandled IntegrityError (500)
+            # instead of the customers endpoint's 409.
+            conflict = find_active_phone_conflict(
+                db,
+                phone=new_phone,
+                normalized_phone=normalize_phone(new_phone),
+                exclude_ids=(customer.customer_id,),
+            )
+            if conflict:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        "رقم الهاتف مسجل بالفعل للعميل "
+                        f"{conflict.first_name} {conflict.last_name}"
+                    ),
+                )
         customer.phone = payload.phone
     if payload.email is not None:
         customer.email = payload.email
@@ -1079,7 +1182,11 @@ def get_my_working_hours(
         EmployeeWorkingHour.employee_id == barber_id
     ).order_by(EmployeeWorkingHour.day_of_week.asc()).all()
 
-    day_names = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+    # Python weekday() order (Monday=0) — the convention every reader of
+    # employee_working_hours uses (late engine, absence, payroll metrics).
+    # This list used to start at "sunday", so hours saved here were read
+    # against the wrong day by the punch engine.
+    day_names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
     result = {}
     for i, name in enumerate(day_names):
         result[name] = {"is_open": False, "open_time": "09:00", "close_time": "22:00"}
@@ -1102,7 +1209,11 @@ def save_my_working_hours(
     """Replace the working hours for the logged-in barber."""
     from datetime import time as dtime
     barber_id = _get_barber(db, current_user)
-    day_names = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+    # Python weekday() order (Monday=0) — the convention every reader of
+    # employee_working_hours uses (late engine, absence, payroll metrics).
+    # This list used to start at "sunday", so hours saved here were read
+    # against the wrong day by the punch engine.
+    day_names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
     db.query(EmployeeWorkingHour).filter(EmployeeWorkingHour.employee_id == barber_id).delete()
 
     days = payload.working_hours
@@ -1259,7 +1370,7 @@ def get_barber_earnings_summary(
     def _sales(start: date, end: date) -> Decimal:
         """Sum of non-draft invoices in the closed window `[start, end)`.
 
-        Voided invoices are excluded: `invoices.is_closed` now means exactly
+        Voided invoices are excluded: `invoices.is_voided` now means exactly
         "this invoice was cancelled on its own", and a cancelled invoice earns
         no commission and must not inflate the day, the week or the month.
         """
@@ -1268,9 +1379,9 @@ def get_barber_earnings_summary(
             .filter(
                 Invoice.barber_id == barber_id,
                 Invoice.is_draft == False,  # noqa: E712 — SQL, not Python
-                Invoice.is_closed == False,  # noqa: E712 — SQL, not Python
-                func.date(Invoice.created_at) >= start,
-                func.date(Invoice.created_at) < end,
+                Invoice.is_voided == False,  # noqa: E712 — SQL, not Python
+                Invoice.created_at >= _day_start(start),
+                Invoice.created_at < _day_start(end),
             )
             .scalar()
         )
@@ -1288,11 +1399,11 @@ def get_barber_earnings_summary(
     #
     # Two things decide that, and neither of them is a plain invoice row any
     # more:
-    #   * a voided invoice (`invoices.is_closed`) is never owed anything;
+    #   * a voided invoice (`invoices.is_voided`) is never owed anything;
     #   * a month locked in the archive (`month_closures`) has been finalised,
     #     so its invoices are settled and no longer pending.
-    # The month lock used to be marked by setting `invoices.is_closed` on every
-    # row of that month, so `is_closed == False` meant "neither locked nor
+    # The month lock used to be marked by setting `invoices.is_voided` on every
+    # row of that month, so `is_voided == False` meant "neither locked nor
     # voided". The lock now lives in its own table, so the pending figure has
     # to ask that table — reading the invoice rows alone would count a locked
     # month as still owed.
@@ -1301,9 +1412,9 @@ def get_barber_earnings_summary(
         .filter(
             Invoice.barber_id == barber_id,
             Invoice.is_draft == False,  # noqa: E712
-            Invoice.is_closed == False,  # noqa: E712
-            func.date(Invoice.created_at) >= month_start,
-            func.date(Invoice.created_at) < month_end,
+            Invoice.is_voided == False,  # noqa: E712
+            Invoice.created_at >= _day_start(month_start),
+            Invoice.created_at < _day_start(month_end),
         )
         .scalar()
     )
@@ -1328,9 +1439,9 @@ def get_barber_earnings_summary(
         .filter(
             Invoice.barber_id == barber_id,
             Invoice.is_draft == False,  # noqa: E712
-            Invoice.is_closed == False,  # noqa: E712
-            func.date(Invoice.created_at) >= today_start,
-            func.date(Invoice.created_at) < today_end,
+            Invoice.is_voided == False,  # noqa: E712
+            Invoice.created_at >= _day_start(today_start),
+            Invoice.created_at < _day_start(today_end),
         )
         .group_by(Invoice.payment_method)
         .all()
@@ -1381,8 +1492,8 @@ def get_barber_commissions(
         joinedload(Invoice.customer),
     ).filter(
         Invoice.barber_id == barber_id,
-        func.date(Invoice.created_at) >= start,
-        func.date(Invoice.created_at) < end,
+        Invoice.created_at >= _day_start(start),
+        Invoice.created_at < _day_start(end),
         Invoice.is_draft == False,  # noqa: E712
     ).order_by(Invoice.created_at.desc()).limit(limit).all()
 
@@ -1409,16 +1520,16 @@ def get_barber_commissions(
             # not add commission the summary does not report.
             "commission": _money(
                 Decimal("0")
-                if inv.is_closed
+                if inv.is_voided
                 else _commission(inv.subtotal_amount, rate)
             ),
             "customer_name": customer_name,
             "service_name": ", ".join(item_names[:2]) or "خدمة",
             # The customer paid at the till when the invoice was issued, so an
-            # issued invoice is paid. `is_closed` now means the invoice was
+            # issued invoice is paid. `is_voided` now means the invoice was
             # voided on its own — which is the opposite of paid.
-            "paid": not bool(inv.is_closed),
-            "voided": bool(inv.is_closed),
+            "paid": not bool(inv.is_voided),
+            "voided": bool(inv.is_voided),
         })
     return items
 
@@ -1434,22 +1545,64 @@ def get_barber_earnings_chart(
     days = 7 if period == "week" else 30 if period == "month" else 365
     start = salon_now().date() - timedelta(days=days - 1)
 
-    rows = db.query(
-        func.date(Invoice.created_at).label("d"),
-        func.sum(Invoice.subtotal_amount).label("s"),
-    ).filter(
-        Invoice.barber_id == barber_id,
-        func.date(Invoice.created_at) >= start,
-        Invoice.is_draft == False,
-        Invoice.is_closed == False,
-    ).group_by(func.date(Invoice.created_at)).all()
-    by_day = {str(r[0]): float(r[1] or 0) for r in rows}
+    _, chart_end = salon_day_bounds_utc(salon_now().date())
+    raw = (
+        db.query(Invoice.created_at, Invoice.subtotal_amount)
+        .filter(
+            Invoice.barber_id == barber_id,
+            Invoice.created_at >= _day_start(start),
+            Invoice.created_at <= chart_end,
+            Invoice.is_draft == False,
+            Invoice.is_voided == False,
+        )
+        .all()
+    )
+    from app.core.clock import utc_to_salon_naive
+
+    by_day: dict[str, float] = {}
+    for created_at, subtotal in raw:
+        if created_at is None:
+            continue
+        key = utc_to_salon_naive(created_at).date().isoformat()
+        by_day[key] = by_day.get(key, 0.0) + float(subtotal or 0)
 
     data = []
     for i in range(days):
         day = start + timedelta(days=i)
         data.append({"date": str(day), "revenue": by_day.get(str(day), 0)})
     return data
+
+
+def _merged_notifications(raw: dict | None) -> dict:
+    """Defaults under stored switches, restricted to the known six keys.
+
+    Unknown keys are dropped on purpose: a stray field must never flip the
+    derived master flag, and a stored payload from a newer client must not
+    break this reader.
+    """
+    merged = _DEFAULT_NOTIFICATIONS.copy()
+    if raw:
+        merged.update({k: bool(v) for k, v in raw.items() if k in merged})
+    return merged
+
+
+@router.get("/notification-settings")
+def read_notification_settings(
+    db: Session = Depends(deps.get_db),
+    current_user: Any = Depends(deps.require_barber_or_manager),
+) -> Any:
+    """The caller's saved switches (defaults when nothing was ever saved).
+
+    Read-only: unlike the PUT it never creates a Preference row, so merely
+    opening the profile page does not write to the database. The master flag
+    is derived from the merged switches exactly as the PUT derives it, so
+    read and write can never disagree about `enabled`.
+    """
+    from app.models.preference import Preference
+
+    pref = db.query(Preference).filter(Preference.user_id == current_user.id).first()
+    merged = _merged_notifications(pref.notification_preferences if pref else None)
+    return {"notifications": merged, "enabled": any(merged.values())}
 
 
 @router.put("/notification-settings")
@@ -1495,8 +1648,7 @@ def save_notification_settings(
         pref = Preference(user_id=current_user.id)
         db.add(pref)
 
-    merged = _DEFAULT_NOTIFICATIONS.copy()
-    merged.update({k: bool(v) for k, v in raw.items() if k in merged})
+    merged = _merged_notifications(raw)
 
     pref.notification_preferences = merged
     # Derived, not stored independently: one master flag that must agree with

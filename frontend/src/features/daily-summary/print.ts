@@ -203,3 +203,76 @@ export function printDailySummary(
     settleMs: 120,
   });
 }
+
+/**
+ * The multi-day archive as its own sheet.
+ *
+ * Printing from the archive tab used to fall through to the single-day
+ * sheet (the selected day), so the paper never matched the list on screen.
+ * This prints the archive rows the tab actually fetched, oldest first.
+ */
+export function printDailyArchive(
+  t: TFunction,
+  rows: DailySummaryData[],
+  options: { locale: string; direction: "rtl" | "ltr" },
+): void {
+  const chronological = [...rows].reverse();
+  let totalSales = 0;
+  let totalExpenses = 0;
+  let totalNet = 0;
+  let totalInvoices = 0;
+  const bodyRows = chronological
+    .map((day) => {
+      const sales = calcDaySales(day);
+      const net = calcNetProfit(day);
+      const expenses = Number(day.summary?.total_expenses || 0);
+      totalSales += sales;
+      totalExpenses += expenses;
+      totalNet += net;
+      totalInvoices += Number(day.summary?.invoice_count || 0);
+      return `<tr><td>${escapeHtml(longDayLabel(day.date))}</td><td class="money">${escapeHtml(
+        printMoney(sales),
+      )}</td><td class="money">${escapeHtml(
+        printMoney(expenses),
+      )}</td><td class="money">${escapeHtml(printMoney(net))}</td><td class="money">${escapeHtml(
+        printQty(day.summary?.invoice_count || 0),
+      )}</td><td class="money">${escapeHtml(
+        printQty(day.shifts?.length || 0),
+      )}</td></tr>`;
+    })
+    .join("");
+
+  const first = chronological[0];
+  const last = chronological[chronological.length - 1];
+  const body = `<table><thead><tr><th>${escapeHtml(
+    t("dailyFeature.cvs.date"),
+  )}</th><th>${escapeHtml(t("daily.statRevenue"))}</th><th>${escapeHtml(
+    t("daily.statExpenses"),
+  )}</th><th>${escapeHtml(t("daily.statNetProfit"))}</th><th>${escapeHtml(
+    t("daily.invoices"),
+  )}</th><th>${escapeHtml(t("dailyFeature.cvs.shiftCount"))}</th></tr></thead><tbody>${bodyRows}</tbody><tfoot><tr><td>${escapeHtml(
+    t("daily.totalSpent"),
+  )}</td><td class="money">${escapeHtml(
+    printMoney(totalSales),
+  )}</td><td class="money">${escapeHtml(
+    printMoney(totalExpenses),
+  )}</td><td class="money">${escapeHtml(printMoney(totalNet))}</td><td class="money">${escapeHtml(
+    printQty(totalInvoices),
+  )}</td><td></td></tr></tfoot></table>`;
+
+  printA4Document(
+    buildA4Sheet({
+      title: t("daily.archiveTitle"),
+      meta:
+        first && last
+          ? `${longDayLabel(first.date)} — ${longDayLabel(last.date)}`
+          : "",
+      body,
+      locale: options.locale,
+      direction: options.direction,
+      extraCss: SHEET_CSS,
+      footer: t("daily.printFooter"),
+    }),
+    { settleMs: 120 },
+  );
+}

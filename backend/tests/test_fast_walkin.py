@@ -54,3 +54,68 @@ def test_fast_walkin_requires_name_or_phone(client, db_session):
         headers=auth_headers(client),
     )
     assert resp.status_code == 422
+
+
+def test_fast_walkin_reuses_customer_across_phone_spellings(client, db_session):
+    """Same person, other prefix spelling: raw equality used to mint a
+    duplicate customer; normalized matching must reuse the record."""
+    make_user(db_session)
+    headers = auth_headers(client)
+    existing = _seed_customer(db_session, first_name="Sara", phone="+201007006000")
+    barber = _seed_barber(db_session)
+
+    resp = client.post(
+        "/api/v1/appointments/fast-walkin",
+        json={
+            "first_name": "Sara",
+            "phone": "01007006000",
+            "employee_id": barber.id,
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["customer_id"] == existing.customer_id
+
+
+def test_fast_walkin_matches_second_phone(client, db_session):
+    make_user(db_session)
+    headers = auth_headers(client)
+    existing = _seed_customer(db_session, first_name="Sara", phone="01001112222")
+    existing.second_phone = "01007006000"
+    db_session.commit()
+    barber = _seed_barber(db_session)
+
+    resp = client.post(
+        "/api/v1/appointments/fast-walkin",
+        json={
+            "first_name": "Sara",
+            "phone": "01007006000",
+            "employee_id": barber.id,
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["customer_id"] == existing.customer_id
+
+
+def test_fast_walkin_does_not_reuse_deleted_customer(client, db_session):
+    """A deleted (archived) record must not silently become bookable again;
+    the walk-in creates a fresh customer instead."""
+    make_user(db_session)
+    headers = auth_headers(client)
+    deleted = _seed_customer(
+        db_session, first_name="Gone", phone="01007006000", is_deleted=True
+    )
+    barber = _seed_barber(db_session)
+
+    resp = client.post(
+        "/api/v1/appointments/fast-walkin",
+        json={
+            "first_name": "Gone",
+            "phone": "01007006000",
+            "employee_id": barber.id,
+        },
+        headers=headers,
+    )
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["customer_id"] != deleted.customer_id

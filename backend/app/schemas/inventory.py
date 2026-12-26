@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
@@ -8,6 +8,16 @@ from pydantic import BaseModel, ConfigDict, Field
 class InventoryAdjustPayload(BaseModel):
     amount: Decimal = Field(..., gt=0)
     note: Optional[str] = None
+    # Optimistic-locking expectation (see ProductUpdate.version).
+    version: Optional[int] = Field(default=None, ge=1)
+
+
+class InventoryAdjustStockPayload(BaseModel):
+    """Absolute physical count: zero is a real answer (an empty shelf)."""
+
+    amount: Decimal = Field(..., ge=0)
+    note: Optional[str] = None
+    version: Optional[int] = Field(default=None, ge=1)
 
 
 class InventoryAddStockPayload(InventoryAdjustPayload):
@@ -24,6 +34,11 @@ class InventoryLogRead(BaseModel):
     note: Optional[str] = None
     created_by_user_id: Optional[int] = None
     created_at: datetime
+    # The document that caused the movement (invoice/session/appointment).
+    # Manual stock edits intentionally leave both null.
+    source_type: Optional[str] = None
+    source_id: Optional[int] = None
+    business_date: Optional[date] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -43,6 +58,7 @@ class InventoryLogSummary(BaseModel):
     total: int
     adds: int
     removes: int
+    adjusts: int = 0
     net: Decimal
 
 

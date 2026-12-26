@@ -93,6 +93,22 @@ def main() -> int:
 
     engine = create_engine(url, pool_pre_ping=True, future=True)
 
+    # Match app.db.session: pin UTC so any naive-UTC values written by this
+    # bootstrap (baseline settings, first superuser) are interpreted as UTC.
+    if engine.dialect.name == "postgresql":
+        from sqlalchemy import event as _sa_event
+
+        @_sa_event.listens_for(engine, "connect")
+        def _pin_utc(dbapi_connection, connection_record):
+            cursor = dbapi_connection.cursor()
+            try:
+                cursor.execute("SET TIME ZONE 'UTC'")
+            finally:
+                cursor.close()
+            # Commit: without it the pin is rolled back with the implicit
+            # transaction (verified on PG 18 — see app/db/session.py).
+            dbapi_connection.commit()
+
     existing = inspect(engine).get_table_names()
     if existing:
         print(
@@ -111,6 +127,29 @@ def main() -> int:
     print("creating ...")
 
     Base.metadata.create_all(engine, checkfirst=True)
+
+    # PostgreSQL-only trigram indexes (migration custtrgm20261). create_all
+    # renders only model-declared indexes, and these are deliberately not
+    # model indexes (SQLite has no pg_trgm). Without this step a
+    # create_all-bootstrapped database would silently lack them until
+    # someone ran that revision by hand — customer substring search would
+    # degrade to sequential scans with no error. Idempotent; safe to re-run.
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as conn:
+            conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
+            for index_name, column_name in (
+                ("ix_customers_first_name_trgm", "first_name"),
+                ("ix_customers_last_name_trgm", "last_name"),
+                ("ix_customers_phone_trgm", "phone"),
+                ("ix_customers_second_phone_trgm", "second_phone"),
+                ("ix_customers_email_trgm", "email"),
+            ):
+                conn.execute(
+                    text(
+                        f"CREATE INDEX IF NOT EXISTS {index_name} "
+                        f"ON customers USING gin ({column_name} gin_trgm_ops)"
+                    )
+                )
 
     # Stamp rather than upgrade: the chain is SQLite-bound, and the schema that
     # was just built already reflects every revision in it.

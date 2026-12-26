@@ -7,7 +7,7 @@ def test_create_expense_as_cashier_pending_audit(client, db_session):
     make_user(db_session, role="cashier")
     resp = client.post(
         "/api/v1/expenses",
-        json={"amount": 150, "category": "supplies"},
+        json={"amount": 150, "category": "supplies", "recipient_name": "المورد"},
         headers=auth_headers(client),
     )
     assert resp.status_code == 201, resp.text
@@ -28,7 +28,7 @@ def test_create_expense_as_owner_approved(client, db_session):
     )
     resp = client.post(
         "/api/v1/expenses",
-        json={"amount": 200, "category": "rent", "title": "Shop rent"},
+        json={"amount": 200, "category": "rent", "title": "Shop rent", "recipient_name": "المالك"},
         headers=headers,
     )
     assert resp.status_code == 201, resp.text
@@ -39,7 +39,7 @@ def test_cashier_cannot_self_approve_expense(client, db_session):
     make_user(db_session, role="cashier")
     response = client.post(
         "/api/v1/expenses",
-        json={"amount": 120, "category": "supplies", "status": "approved"},
+        json={"amount": 120, "category": "supplies", "status": "approved", "recipient_name": "المورد"},
         headers=auth_headers(client),
     )
 
@@ -69,7 +69,7 @@ def test_approve_expense(client, db_session):
     )
     created = client.post(
         "/api/v1/expenses",
-        json={"amount": 75, "category": "supplies"},
+        json={"amount": 75, "category": "supplies", "recipient_name": "المورد"},
         headers=headers,
     )
     assert created.status_code == 201, created.text
@@ -78,7 +78,7 @@ def test_approve_expense(client, db_session):
     cashier_headers = auth_headers(client, username="cashier1")
     pending = client.post(
         "/api/v1/expenses",
-        json={"amount": 60, "category": "supplies"},
+        json={"amount": 60, "category": "supplies", "recipient_name": "المورد"},
         headers=cashier_headers,
     )
     expense_id = pending.json()["id"]

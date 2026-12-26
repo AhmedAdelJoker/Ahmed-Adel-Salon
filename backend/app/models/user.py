@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, JSON
+from sqlalchemy import Column, Index, Integer, String, Boolean, DateTime, ForeignKey, JSON
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 
@@ -7,6 +7,9 @@ from app.db.base_class import Base
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        Index("ix_users_role_active", "role", "is_active"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
 
@@ -23,8 +26,10 @@ class User(Base):
     # keys (or a NULL column) fall back to the role defaults the frontend
     # already derives from the route registry. Same shape the permissions
     # dialog edits: explicit true (granted), explicit false (revoked), missing
-    # key (inherit role). Page access is a frontend gate; the backend role
-    # matrix still guards every API operation.
+    # key (inherit role). Explicit revocations are enforced server-side via
+    # `ensure_page_access` on the settings/security/activity surfaces; the
+    # role matrix still guards every API operation (a grant never escalates
+    # beyond the role).
     permissions = Column(JSON, nullable=True)
 
     # `use_alter=True` breaks a mutual dependency that PostgreSQL refuses.

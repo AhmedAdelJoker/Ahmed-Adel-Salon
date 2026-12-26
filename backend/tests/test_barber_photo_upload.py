@@ -111,6 +111,58 @@ def test_a_manager_may_upload_without_owning_a_barber_row(client, db_session):
     assert resp.json()["url"].startswith("/uploads/profiles/")
 
 
+def _upload_path(url: str):
+    from app.utils.media import get_upload_path
+
+    return get_upload_path("profiles").parent / url.removeprefix("/uploads/")
+
+
+def test_replacing_a_photo_deletes_the_previous_file(client, db_session):
+    _user, employee = _barber_with_employee(db_session, "replacer")
+    headers = auth_headers(client, "replacer")
+
+    first = _upload(client, headers)
+    assert first.status_code == 200, first.text
+    first_url = first.json()["url"]
+    assert _upload_path(first_url).is_file()
+
+    second = _upload(client, headers)
+    assert second.status_code == 200, second.text
+    second_url = second.json()["url"]
+    assert second_url != first_url
+
+    assert not _upload_path(first_url).exists()
+    assert _upload_path(second_url).is_file()
+
+    db_session.expire_all()
+    row = db_session.query(Employee).filter(Employee.id == employee.id).first()
+    assert row.profile_image_url == second_url
+
+
+def test_photo_still_referenced_by_the_user_row_is_kept(client, db_session):
+    user, employee = _barber_with_employee(db_session, "keeper")
+    headers = auth_headers(client, "keeper")
+
+    first = _upload(client, headers)
+    assert first.status_code == 200, first.text
+    first_url = first.json()["url"]
+
+    # The personal-avatar route syncs user + employee to the same file, so
+    # this endpoint must not delete a file the user row still points at.
+    user.profile_image_url = first_url
+    db_session.add(user)
+    db_session.commit()
+
+    second = _upload(client, headers)
+    assert second.status_code == 200, second.text
+    assert second.json()["url"] != first_url
+
+    assert _upload_path(first_url).is_file()
+    db_session.expire_all()
+    row = db_session.query(Employee).filter(Employee.id == employee.id).first()
+    assert row.profile_image_url == second.json()["url"]
+
+
 def test_a_non_staff_user_is_refused(client, db_session):
     make_user(db_session, username="cash1", role="cashier")
     headers = auth_headers(client, "cash1")

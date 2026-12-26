@@ -1,7 +1,7 @@
 from math import ceil
 from datetime import datetime, time
 from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.activity_log import ActivityLog
 
@@ -62,13 +62,18 @@ def list_activity_logs(
         query = query.filter(ActivityLog.created_at <= datetime.combine(end_date, time.max))
 
     if search:
-        value = f"%{search}%"
+        # Escape LIKE wildcards in user input so `%`/`_` search literally
+        # instead of widening the match (and force a full scan).
+        escaped = (
+            search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        )
+        value = f"%{escaped}%"
         query = query.filter(
             or_(
-                ActivityLog.action.ilike(value),
-                ActivityLog.entity_type.ilike(value),
-                ActivityLog.entity_id.ilike(value),
-                ActivityLog.description.ilike(value),
+                ActivityLog.action.ilike(value, escape="\\"),
+                ActivityLog.entity_type.ilike(value, escape="\\"),
+                ActivityLog.entity_id.ilike(value, escape="\\"),
+                ActivityLog.description.ilike(value, escape="\\"),
             )
         )
 
@@ -77,7 +82,8 @@ def list_activity_logs(
     page = max(min(page, total_pages), 1)
 
     rows = (
-        query.order_by(ActivityLog.id.desc())
+        query.options(joinedload(ActivityLog.user))
+        .order_by(ActivityLog.id.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()

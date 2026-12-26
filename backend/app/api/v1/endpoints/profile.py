@@ -5,9 +5,8 @@ from sqlalchemy.exc import IntegrityError
 from app.db.session import get_db
 from app.api.deps_auth import get_current_active_user
 from app.models.user import User
-from app.schemas.profile import ProfileRead, ProfileUpdate, ChangePasswordPayload
-from app.core.security import verify_password, get_password_hash
-from app.core.upload_security import validate_image
+from app.schemas.profile import ProfileRead, ProfileUpdate
+from app.core.upload_security import delete_replaced_upload, validate_image
 from app.utils.media import process_image_content, get_upload_path
 
 router = APIRouter(prefix="/profile", tags=["Profile"])
@@ -44,24 +43,31 @@ async def upload_avatar(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    # Phase 3: validate MIME/size/filename before processing
+    # Phase 3: validate MIME/size/filename before processing. validate_image
+    # streams the body in bounded chunks and aborts past the cap, so an
+    # oversized upload is rejected while reading — not after buffering.
     content = await validate_image(file, max_size=5 * 1024 * 1024)
     upload_dir = get_upload_path("profiles")
     filename = process_image_content(content, file.filename, upload_dir)
-    
+
     # Save path in DB (relative URL)
     relative_path = f"/uploads/profiles/{filename}"
-    current_user.profile_image_url = relative_path
-    
+    replaced_urls = [current_user.profile_image_url]
+
     # If user is linked to an employee, update employee image too for synchronization
     if current_user.employee:
+        replaced_urls.append(current_user.employee.profile_image_url)
         current_user.employee.profile_image_url = relative_path
         db.add(current_user.employee)
-        
+
+    current_user.profile_image_url = relative_path
     db.add(current_user)
     db.commit()
     db.refresh(current_user)
-    
+
+    for replaced_url in replaced_urls:
+        delete_replaced_upload(replaced_url, relative_path)
+
     return read_profile(db=db, current_user=current_user)
 
 
@@ -111,21 +117,7 @@ def update_profile(
     return read_profile(db=db, current_user=current_user)
 
 
-@router.post("/change-password")
-def change_password(
-    payload: ChangePasswordPayload,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
-):
-    if not verify_password(payload.current_password, current_user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="كلمة المرور الحالية غير صحيحة",
-        )
-
-    current_user.hashed_password = get_password_hash(payload.new_password)
-    current_user.token_version = int(current_user.token_version or 0) + 1
-    db.add(current_user)
-    db.commit()
-
-    return {"message": "تم تغيير كلمة المرور بنجاح"}
+# Password changes live exclusively at POST /auth/change-password
+# (password_service.change_password: strength policy, token invalidation and
+# audit on failure and success). The former unaudited duplicate route that
+# lived here was removed so there is one behaviour to reason about.

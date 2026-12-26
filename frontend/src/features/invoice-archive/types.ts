@@ -15,6 +15,8 @@ export interface ArchiveMonth {
   /** الشهر مقفل في جدول `month_closures` (مصدر الحقيقة الوحيد). */
   is_locked: boolean;
   locked_at: string | null;
+  reopen_deadline: string | null;
+  reopen_allowed: boolean;
   status: ArchiveMonthStatus;
   change_percent: number | null;
 }
@@ -50,7 +52,7 @@ export interface MonthInvoice {
   total_amount: number;
   subtotal_amount?: number;
   discount_amount?: number;
-  is_closed?: boolean;
+  is_voided?: boolean;
   status?: string;
   items?: unknown[];
   [key: string]: unknown;

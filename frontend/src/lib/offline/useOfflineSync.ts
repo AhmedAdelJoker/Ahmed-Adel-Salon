@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 
+import { useAuth } from "@/context/AuthContext";
 import {
   OfflineReplayResult,
   pendingOfflineInvoiceCount,
@@ -16,19 +17,34 @@ import {
 } from "./invoiceQueue";
 
 export function useOfflineSync() {
+  const { user } = useAuth();
+  // The queue is shared by every user of this browser profile; replay is
+  // scoped to the signed-in owner so a second cashier can never re-submit the
+  // first cashier's sale under their own idempotency scope.
+  const userId = user?.id ?? user?.user_id ?? null;
   const [isOffline, setIsOffline] = useState(
     () => typeof navigator !== "undefined" && navigator.onLine === false,
   );
-  const [pendingCount, setPendingCount] = useState(() => pendingOfflineInvoiceCount());
+  const [pendingCount, setPendingCount] = useState(() =>
+    pendingOfflineInvoiceCount(userId),
+  );
   const [replaying, setReplaying] = useState(false);
 
   const replay = useCallback(async (): Promise<OfflineReplayResult> => {
+    if (!userId) {
+      return { sent: 0, failed: 0, stillPending: 0, wentOffline: false };
+    }
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      return { sent: 0, failed: 0, stillPending: pendingOfflineInvoiceCount(), wentOffline: true };
+      return {
+        sent: 0,
+        failed: 0,
+        stillPending: pendingOfflineInvoiceCount(userId),
+        wentOffline: true,
+      };
     }
     setReplaying(true);
     try {
-      const result = await replayOfflineQueue();
+      const result = await replayOfflineQueue(userId);
       if (result.sent > 0) {
         toast.success(
           result.sent === 1
@@ -46,9 +62,10 @@ export function useOfflineSync() {
     } finally {
       setReplaying(false);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
+    setPendingCount(pendingOfflineInvoiceCount(userId));
     const handleOnline = () => {
       setIsOffline(false);
       // Give the OS network stack a beat so the first request doesn't race it.
@@ -58,7 +75,7 @@ export function useOfflineSync() {
     };
     const handleOffline = () => setIsOffline(true);
     const unsubscribe = subscribeOfflineQueue(() => {
-      setPendingCount(pendingOfflineInvoiceCount());
+      setPendingCount(pendingOfflineInvoiceCount(userId));
     });
 
     void replay();
@@ -69,7 +86,7 @@ export function useOfflineSync() {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, [replay]);
+  }, [replay, userId]);
 
   return { isOffline, pendingCount, replaying, replay };
 }

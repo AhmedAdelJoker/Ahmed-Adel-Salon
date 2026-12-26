@@ -392,8 +392,8 @@ def test_related_count_sources_cover_every_table_a_customer_can_live_in():
     from app.api.v1.endpoints.customers import RELATED_COUNT_SOURCES
 
     models = {model for model, _column in RELATED_COUNT_SOURCES}
-    assert len(models) == 6, f"expected six related tables, found {len(models)}"
-    assert len(RELATED_COUNT_SOURCES) == 6
+    assert len(models) == 8, f"expected eight related tables, found {len(models)}"
+    assert len(RELATED_COUNT_SOURCES) == 8
 
 
 def test_counts_by_customer_handles_an_empty_id_list(db_session):

@@ -1,0 +1,16 @@
+{
+  "message": "locator.fill: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('input[autocomplete=\"username\"]')\u001b[22m\n",
+  "url": "http://localhost:5173/login",
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+  ],
+  "pageErrors": [],
+  "failedRequests": [
+    {
+      "url": "http://localhost:5173/src/i18n/locales/en/owner.json?import&t=1795820880370",
+      "method": "GET",
+      "error": "net::ERR_ABORTED"
+    }
+  ],
+  "apiResponses": []
+}

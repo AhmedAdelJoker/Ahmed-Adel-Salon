@@ -218,16 +218,21 @@ class BusinessSettingsCreate(BusinessSettingsBase):
     pass
 
 
-class BusinessSettingsUpdate(BaseModel):
-    """
-    Accepts both camelCase (from the React frontend) and snake_case.
-    Example: landingHeroTitle  →  landing_hero_title on the model.
-    """
+class _SettingsControlFields(BaseModel):
+    """Optimistic-locking control fields shared by every settings write."""
 
     model_config = ConfigDict(
         alias_generator=to_camel,
-        populate_by_name=True,   # also accept snake_case
+        populate_by_name=True,
     )
+
+    expected_version: Optional[int] = Field(default=None, ge=1)
+    merge: Optional[bool] = None
+    base_values: Optional[dict[str, Any]] = None
+
+
+class ShopSettingsUpdate(_SettingsControlFields):
+    """PATCH /business-settings/shop — identity, address, tax, receipt, print."""
 
     salon_name: Optional[str] = Field(default=None, min_length=1, max_length=255)
     legal_name: Optional[str] = Field(default=None, max_length=255)
@@ -246,9 +251,46 @@ class BusinessSettingsUpdate(BaseModel):
     google_maps_url: Optional[str] = Field(default=None, max_length=1000)
     receipt_footer: Optional[str] = Field(default=None, max_length=500)
     currency: Optional[str] = Field(default=None, max_length=10)
+    tax_rate: Optional[Decimal] = Field(default=None, ge=0, le=100)
+    print_settings: Optional[dict[str, Any]] = None
+
+    @field_validator("print_settings")
+    @classmethod
+    def _check_print_settings(cls, value: Optional[dict[str, Any]]):
+        if value is None:
+            return None
+        return normalize_print_settings(value)
+
+    @model_validator(mode="after")
+    def _sync_structured_address(self):
+        # Only recompose when the structured editor actually sent a part. A
+        # plain `address` update keeps working for older clients and integrations.
+        if ADDRESS_PART_FIELDS.intersection(self.model_fields_set):
+            parts = {field: getattr(self, field) for field in ADDRESS_PART_FIELDS}
+            self.address = compose_address(parts) or None
+        return self
+
+
+
+class WorkingHoursSettingsUpdate(_SettingsControlFields):
+    """PATCH /business-settings/working-hours — schedule only (managers too)."""
+
     working_hours: Optional[dict[str, Any]] = None
 
-    # Landing page copy
+    @field_validator("working_hours")
+    @classmethod
+    def _check_working_hours(cls, value: Optional[dict[str, Any]]):
+        if value is None:
+            return None
+        try:
+            return validate_working_hours(value)
+        except WorkingHoursError as exc:
+            raise ValueError(str(exc)) from exc
+
+
+class LandingSettingsUpdate(_SettingsControlFields):
+    """PATCH /business-settings/landing — public-site copy, media flags, socials."""
+
     landing_hero_title: Optional[str] = None
     landing_hero_subtitle: Optional[str] = None
     landing_about_title: Optional[str] = None
@@ -293,45 +335,21 @@ class BusinessSettingsUpdate(BaseModel):
     landing_theme_id: Optional[str] = None
     landing_show_staff: Optional[bool] = None
     landing_show_staff_bio: Optional[bool] = None
-
-    # JSON arrays
     landing_stats: Optional[List[Any]] = None
     landing_features: Optional[List[Any]] = None
     landing_trust_badges: Optional[List[Any]] = None
     landing_testimonials: Optional[List[Any]] = None
     landing_portfolio: Optional[List[Any]] = None
-
-    # Social links
     social_facebook: Optional[str] = None
     social_instagram: Optional[str] = None
     social_tiktok: Optional[str] = None
     social_youtube: Optional[str] = None
+
+
+class LoyaltySettingsUpdate(_SettingsControlFields):
+    """PATCH /business-settings/loyalty — points economy configuration."""
+
     loyalty_settings: Optional[dict[str, Any]] = None
-    print_settings: Optional[dict[str, Any]] = None
-    monthly_revenue_target: Optional[float] = Field(default=None, ge=0)
-
-    # VAT percentage on invoices, 0–100. 0 disables the tax line entirely —
-    # the POS hides it and the invoice endpoint adds nothing.
-    tax_rate: Optional[Decimal] = Field(default=None, ge=0, le=100)
-
-    # Snapshot
-    public_site_snapshot: Optional[dict[str, Any]] = None
-    # Optimistic concurrency: the version the client last read.
-    expected_version: Optional[int] = Field(default=None, ge=1)
-    # Optional safe merge: non-conflicting fields can be applied; conflicting
-    # fields are returned and left untouched instead of silently clobbering.
-    merge: Optional[bool] = None
-    base_values: Optional[dict[str, Any]] = None
-
-    @field_validator("working_hours")
-    @classmethod
-    def _check_working_hours(cls, value: Optional[dict[str, Any]]):
-        if value is None:
-            return None
-        try:
-            return validate_working_hours(value)
-        except WorkingHoursError as exc:
-            raise ValueError(str(exc)) from exc
 
     @field_validator("loyalty_settings")
     @classmethod
@@ -340,22 +358,11 @@ class BusinessSettingsUpdate(BaseModel):
             return None
         return validate_loyalty_settings(value)
 
-    @field_validator("print_settings")
-    @classmethod
-    def _check_print_settings(cls, value: Optional[dict[str, Any]]):
-        if value is None:
-            return None
-        return normalize_print_settings(value)
 
-    @model_validator(mode="after")
-    def _sync_structured_address(self):
-        # Only recompose when the structured editor actually sent a part. A
-        # plain `address` update keeps working for older clients and integrations.
-        if ADDRESS_PART_FIELDS.intersection(self.model_fields_set):
-            parts = {field: getattr(self, field) for field in ADDRESS_PART_FIELDS}
-            self.address = compose_address(parts) or None
-        return self
+class FinancialSettingsUpdate(_SettingsControlFields):
+    """PATCH /business-settings/financial — owner financial references."""
 
+    monthly_revenue_target: Optional[float] = Field(default=None, ge=0)
 
 class BusinessSettingsRead(BaseModel):
     """
@@ -460,6 +467,10 @@ class BusinessSettingsRead(BaseModel):
     # VAT percentage on invoices (0–100), so the POS shows the same tax line
     # the invoice endpoint will compute. camelCase alias: taxRate.
     tax_rate: Decimal = Decimal("0")
+
+    # Owner default tender (financial_rules.defaultPaymentMethod mirror),
+    # camelCase alias: defaultPaymentMethod. The till pre-selects it.
+    default_payment_method: str = "cash"
 
     # Snapshot
     public_site_snapshot: Optional[dict[str, Any]] = None

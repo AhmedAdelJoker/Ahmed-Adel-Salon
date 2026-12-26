@@ -2,9 +2,12 @@
  * Reception feature barrel.
  */
 export { COLUMNS } from "@/features/reception/constants";
-export { formatWait, getWaitMinutes } from "@/features/reception/utils/wait";
+export { getWaitMinutes } from "@/features/reception/utils/wait";
+export { normalizeArabic } from "@/features/reception/utils/normalizeArabic";
 export { useReceptionBoard } from "@/features/reception/hooks/useReceptionBoard";
-export { default as KpiCard } from "@/features/reception/components/KpiCard";
+export { useReceptionBoardData } from "@/features/reception/hooks/useReceptionBoardData";
+export { useFastClientForm } from "@/features/reception/hooks/useFastClientForm";
+export { fetchReceptionBoard, fetchAppointmentStatusHistory } from "@/features/reception/api";
 export { default as BoardColumn } from "@/features/reception/components/BoardColumn";
 export { default as AppointmentCard } from "@/features/reception/components/AppointmentCard";
 export { default as DoneCard } from "@/features/reception/components/DoneCard";
@@ -15,3 +18,18 @@ export { default as DonePanel } from "@/features/reception/components/DonePanel"
 export { default as ReceptionKanbanBoard } from "@/features/reception/components/ReceptionKanbanBoard";
 export { default as FastClientDialog } from "@/features/reception/components/FastClientDialog";
 export { default as ReceptionActionDialogs } from "@/features/reception/components/ReceptionActionDialogs";
+export { default as ReceptionDetailsDrawer } from "@/features/reception/components/ReceptionDetailsDrawer";
+export type {
+  AppointmentServiceItem,
+  AppointmentStatusHistoryEntry,
+  BarberOption,
+  BoardColumnKey,
+  BoardStageKey,
+  ReceptionAppointment,
+  ReceptionBoardCounts,
+  ReceptionBoardPayload,
+  ReceptionKpis as ReceptionKpisData,
+  ServiceCategoryOption,
+  ServiceOption,
+  WalkInQueueEntry,
+} from "@/features/reception/types";

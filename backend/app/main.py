@@ -21,7 +21,7 @@ from app.core.scheduler_lock import job_lock
 
 from app.api.v1.api import api_router
 from app.core.config import settings
-from app.db.runtime_schema import ensure_runtime_schema
+from app.db.migrate_on_startup import migrate_on_startup
 from app.db.seed import seed_data
 
 logger = logging.getLogger("app.main")
@@ -32,7 +32,11 @@ scheduler = BackgroundScheduler()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    ensure_runtime_schema()
+    # Alembic is the single schema source on every path (dev, CI,
+    # packaged). migrate_on_startup upgrades to head -- including the
+    # legacy unstamped packaged shape -- and raises if the database
+    # still does not match head, so we never serve a wrong schema.
+    migrate_on_startup()
     seed_data(include_demo_data=not _is_prod or settings.SEED_DEMO_DATA)
 
     # Bind the loop that owns the WebSocket objects before anything can publish
@@ -218,6 +222,205 @@ def send_due_reminders():
             db.close()
 
 
+def scheduled_appointment_expiry():
+    """Auto-cancel expired bookings every 15 minutes.
+
+    Scheduler-owned counterpart of POST /appointments/auto-cancel-expired:
+    the bookings board used to fire the sweep merely by being opened
+    (viewing mutated data); the sweep runs here now and broadcasts so open
+    boards refresh.
+    """
+    with job_lock("auto_cancel_expired_appointments", ttl_seconds=300) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from app.services.appointment_expiry_service import (
+                auto_cancel_expired_appointments,
+            )
+
+            cancelled_ids = auto_cancel_expired_appointments(db)
+            if cancelled_ids:
+                logger.info(
+                    "[Scheduler] Auto-cancelled %d expired appointment(s).",
+                    len(cancelled_ids),
+                )
+                try:
+                    from app.services.websocket import manager
+
+                    for appointment_id in cancelled_ids:
+                        manager.publish(
+                            {
+                                "event": "appointment_updated",
+                                "appointment_id": appointment_id,
+                                "status": "auto_cancelled",
+                            }
+                        )
+                except Exception:
+                    logger.warning(
+                        "Expired-appointment realtime events could not be published",
+                        exc_info=True,
+                    )
+        except Exception:
+            logger.exception("[Scheduler] Error during appointment expiry sweep")
+        finally:
+            db.close()
+
+
+def scheduled_approval_sla_escalation():
+    """Remind reviewers about approval requests pending beyond the SLA.
+
+    Runs daily; the service dedupes per reviewer within 20h so a restart
+    cannot double-notify. One digest per reviewer who can act on the items.
+    """
+    with job_lock("approval_sla_escalation", ttl_seconds=1800) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from app.services.approval_sla_service import escalate_stale_approvals
+
+            result = escalate_stale_approvals(db)
+            if result["notified"]:
+                logger.info(
+                    "[Scheduler] Escalated %d stale approval(s) to %d reviewer(s).",
+                    result["stale"],
+                    result["notified"],
+                )
+        except Exception:
+            logger.exception("[Scheduler] Approval SLA escalation failed")
+        finally:
+            db.close()
+
+
+def scheduled_expiry_reminders():
+    """Remind management about contracts/documents expiring within 30 days."""
+    with job_lock("expiry_reminders", ttl_seconds=1800) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from app.services.expiry_reminders_service import send_expiry_reminders
+
+            result = send_expiry_reminders(db)
+            if result["notified"]:
+                logger.info(
+                    "[Scheduler] Expiry reminders: %d contract(s), %d document(s) -> %d reviewer(s).",
+                    result["contracts"],
+                    result["documents"],
+                    result["notified"],
+                )
+        except Exception:
+            logger.exception("[Scheduler] Expiry reminders failed")
+        finally:
+            db.close()
+
+
+def scheduled_daily_rollup_refresh():
+    """Refresh yesterday's and today's ledger rollups.
+
+    Past days are immutable once stored (and recomputed on demand when
+    missing), so the hourly pass only needs to finalize yesterday after
+    close and keep today's snapshot warm for the rollup endpoint.
+    """
+    with job_lock("daily_rollup_refresh", ttl_seconds=600) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from datetime import timedelta
+
+            from app.core.clock import salon_now
+            from app.services.daily_rollup import refresh_daily_rollup
+
+            today = salon_now().date()
+            for day in (today - timedelta(days=1), today):
+                refresh_daily_rollup(db, day)
+            logger.info("[Scheduler] Daily rollups refreshed through %s", today)
+        except Exception:
+            logger.exception("[Scheduler] Daily rollup refresh failed")
+        finally:
+            db.close()
+
+
+def scheduled_attendance_absence_digest():
+    """Notify management once the salon day has ended with absentees.
+
+    Hourly check; the service dedupes per salon date so restarts and
+    repeated passes cannot double-notify. Notification only — absence
+    penalties remain payroll/compute-absence territory.
+    """
+    with job_lock("attendance_absence_digest", ttl_seconds=600) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from app.services.attendance_service import notify_todays_absent
+
+            result = notify_todays_absent(db)
+            if result["notified"]:
+                logger.info(
+                    "[Scheduler] Absence digest for %s: %s",
+                    result["date"],
+                    ", ".join(result["absent"]),
+                )
+        except Exception:
+            logger.exception("[Scheduler] Absence digest failed")
+        finally:
+            db.close()
+
+
+def scheduled_open_shifts_digest():
+    """Notify management about employees still clocked in after close.
+
+    Hourly check alongside the absence digest; deduped per salon date in
+    the service so restarts cannot double-notify.
+    """
+    with job_lock("attendance_open_shifts", ttl_seconds=600) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from app.services.attendance_service import notify_open_shifts
+
+            result = notify_open_shifts(db)
+            if result["notified"]:
+                logger.info(
+                    "[Scheduler] Open shifts after close (%s): %s",
+                    result["date"],
+                    ", ".join(result["open"]),
+                )
+        except Exception:
+            logger.exception("[Scheduler] Open-shifts digest failed")
+        finally:
+            db.close()
+
+
+def scheduled_recurring_expenses():
+    """Materialise due recurring-expense templates (Phase 3).
+
+    Generation is idempotent per due date (reference link + last
+    generated date), so overlapping runs — scheduler, manual trigger,
+    a second worker — converge on one expense per occurrence.
+    """
+    with job_lock("recurring_expenses", ttl_seconds=600) as acquired:
+        if not acquired:
+            return
+        db = SessionLocal()
+        try:
+            from app.services.expense_recurring import generate_due_expenses
+
+            created = generate_due_expenses(db)
+            db.commit()
+            if created:
+                logger.info("[Scheduler] Generated %d recurring expense(s).", len(created))
+        except Exception:
+            db.rollback()
+            logger.exception("[Scheduler] Recurring expense generation failed")
+        finally:
+            db.close()
+
+
 def _register_jobs() -> None:
     """Declares the schedule. Split from `start_scheduler` so the job table can
     be inspected in tests without starting a thread pool."""
@@ -251,6 +454,66 @@ def _register_jobs() -> None:
         id="cleanup_scheduled_pdfs",
         replace_existing=True,
     )
+    scheduler.add_job(
+        scheduled_approval_sla_escalation,
+        "interval",
+        hours=24,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+        id="approval_sla_escalation",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        scheduled_expiry_reminders,
+        "interval",
+        hours=24,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+        id="expiry_reminders",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        scheduled_recurring_expenses,
+        "interval",
+        hours=24,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+        id="recurring_expenses",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        scheduled_daily_rollup_refresh,
+        "interval",
+        hours=1,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+        id="daily_rollup_refresh",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        scheduled_attendance_absence_digest,
+        "interval",
+        hours=1,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+        id="attendance_absence_digest",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        scheduled_open_shifts_digest,
+        "interval",
+        hours=1,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+        id="attendance_open_shifts",
+        replace_existing=True,
+    )
     # Send WhatsApp appointment reminders every 15 minutes.
     # The reminder_service uses per-appointment flags (reminder_24h_sent, reminder_2h_sent)
     # to guarantee idempotency even if the job runs twice.
@@ -262,6 +525,16 @@ def _register_jobs() -> None:
         coalesce=True,
         misfire_grace_time=300,
         id="send_due_reminders",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        scheduled_appointment_expiry,
+        "interval",
+        minutes=15,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=300,
+        id="auto_cancel_expired_appointments",
         replace_existing=True,
     )
 
@@ -339,6 +612,8 @@ app.add_middleware(
         "X-Export-Empty",
         "X-Export-Filename",
         "X-Total-Count",
+        "X-Page",
+        "X-Page-Size",
         "X-2FA-Required",
     ],
 )

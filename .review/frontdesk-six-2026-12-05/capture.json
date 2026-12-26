@@ -1,0 +1,1744 @@
+[
+  {
+    "route": "(vite-overlay)",
+    "viewport": "desktop",
+    "overlayText": "\n:host {\n  --monospace: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;\n  --red: #ff5555;\n  --yellow: #e2aa53;\n  --purple: #cfa4ff;\n  --blue: #a4c1ff;\n  --cyan: #2dd9da;\n  --dim: #c9c9c9;\n  direction: ltr;\n}\n.window {\n  font-family: sans-serif;\n  background-color: rgba(11, 21, 33, 0.85);\n  backdrop-filter: blur(1px);\n  color: white;\n  position: fixed;\n  bottom: 0px;\n  right: 0px;\n  z-index: 99998;\n  width: 100%;\n  height: 500px;\n  max-height: 90%;\n  box-shadow: rgb(0 0 0 / 30%) 0px 0px 20px;\n  border-top: 1px solid rgb(63, 78, 96);\n  transform-origin: center top;\n  visibility: visible;\n  transition: all 0.2s ease 0s;\n  opacity: 1;\n  pointer-events: all;\n  transform: translateY(0px) scale(1);\n}\n.window-collapsed {\n  transform: translateY(0px) scale(1);\n  visibility: hidden;\n  transition: all 0.2s ease 0s;\n  opacity: 0;\n  pointer-events: none;\n  transform: translateY(15px) scale(1.02);\n}\n.list-scroll {\n  height: 100%;\n  overflow-y: auto;\n  flex-grow: 1;\n}\nmain {\n  padding: 16px;\n  width: 100%;\n  box-sizing: border-box;\n}\n"
+  },
+  {
+    "route": "/pos",
+    "viewport": "desktop",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4659,
+    "finalUrl": "/pos",
+    "title": "نقطة البيع | Salon Pro Pro",
+    "h1": [
+      "نقطة البيع"
+    ],
+    "h2": [
+      "الجلسات الجاهزة\n1",
+      "منتجات وعروض",
+      "بيانات العميل",
+      "السلة"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 34,
+    "inputs": 5,
+    "links": 24,
+    "tables": 0,
+    "images": 0,
+    "bodyTextStart": "نقطة البيع\n\nإصدار الفواتير وإدارة المبيعات المباشرة.\n\nالبحث الذكي\nK\n11:26 م\nالخزنة\n18,936 ج.م\nنقدي 18,936 ج.م\nEnglish\nOT\nowner touches admin\nمدير النظام\n\nSalon Pro\n\nنقطة البيع\n\nالجلسات\nبيع منتجات وعروض\nمتصل\nبيع سريع\nالوردية\nنشطة\n11:26 م\nالجلسات الجاهزة\n1\n\nاختر جلسة لتحميل خدماتها وبيانات العميل في الكاشير.\n\nاحمد عادل ابراهيم\n#35\n06:00 م\nAhmed adel\n\n150 ج.م\n\nمراجعة\nتنظيف بشرة\nمنتجات وعروض\n\nمنتجات العناية وعروض المنتجات فقط — تُخصم من المخزون وتُصدر كفاتورة عادية، بدون خدمات أو خبير.\n\nبيع منتجات وعروض\n7 بند\n\nبيع المنتجات والعروض: لا خدمات ولا تعيين خبير في هذه الفاتورة، والمخزون يُخصم تلقائياً.\n\nالكل\n7\nمنتجات\n7\nعروض منتجات\n0\nمتاح: 25\nبلسم العناية التجريبي\n140 ج.م\nمتاح: 20\nشامبو\n120 ج.م\nمتاح: 11110\nكريم الشعر\n250 ج.م\nمتاح: 1110\nشامبو\n250 ج.م\nمتاح: 1990\nكريم حلاقة\n35 ج.م\nمتاح: 15\nواكس شعر\n60 ج.م\nمتاح: 20\nجل شعر\n40 ج.م\nبيانات العميل\nعميل جديد\nاسم العميل\nرقم الموبايل\n(اختياري)\n\nاكتب الاسم ثلاثياً (الاسم واسم الأب والعائلة) لعميل جديد.\n\nبيع المنتجات والعروض: لا خدمات ولا تعيين خبير في هذه الفاتورة، والمخزون يُخصم تلقائياً.\n\nالسلة\n0 بند • 0 قطعة\n\nالسلة فارغة\n\nالمجموع\n0 ج.م\nالخصم\nج.م\nالضريبة (5%)\n+0 ج.م\nالإجمالي\n0 ج.م\nالمبلغ المستلم\nالباقي\n—\nنقدي\nشبكة\nمحفظة\nتحويل\nمقسم\nتأكيد وإصدار (Ctrl+Ent",
+    "bodyTextLen": 1203,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/pos?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/ready-for-payment",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/pos-shifts/current",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/pos?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/offers/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/ready-for-payment",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/pos?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/pos-shifts/current",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/offers/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/ready-for-payment",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/pos-shifts/current",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/offers/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products?limit=1000",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/reception-board",
+    "viewport": "desktop",
+    "consoleErrors": [
+      "Warning: %s: `ref` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)%s [object Object] \n    at PopChild (http://localhost:5173/node_modules/.vite/deps/framer-motion.js?v=c31a06d8:8862:21)\n    at PresenceChild (http://localhost"
+    ],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 5014,
+    "finalUrl": "/reception-board",
+    "title": "لوحة الاستقبال | Salon Pro Pro",
+    "h1": [
+      "لوحة الاستقبال"
+    ],
+    "h2": [
+      "لوحة التحكم والعمليات"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 13,
+    "inputs": 1,
+    "links": 29,
+    "tables": 0,
+    "images": 0,
+    "bodyTextStart": "لوحة الاستقبال\n\nإدارة ذكية ومتكاملة.\n\nالبحث الذكي\nK\n11:26 م\nالخزنة\n18,936 ج.م\nنقدي 18,936 ج.م\nEnglish\nOT\nowner touches admin\nمدير النظام\nغير متصل\nلوحة التحكم والعمليات\n\nمتابعة دقيقة لمسار العميل داخل الصالون\n\nإعادة الاتصال...\nتسجيل عميل سريع\nإجمالي اليوم\n0\nقيد الانتظار\n0\nقيد الخدمة\n0\nبالصندوق\n0\nمكتمل اليوم\n0\nإيراد اليوم\n0 ج.م\nكل الخبراء\nمكتمل اليوم (0)\nقائمة الانتظار\n\nبانتظار دورهم أو تأكيد حضورهم\n\n0\nالقائمة فارغة\n\nلا يوجد عملاء في هذه المرحلة حالياً.\n\nقيد الخدمة\n\nعملاء يتلقون خدماتهم حالياً\n\n0\nالقائمة فارغة\n\nلا يوجد عملاء في هذه المرحلة حالياً.\n\nالمراجعة المالية\n\nبانتظار مراجعة الفاتورة النهائية\n\n0\nالقائمة فارغة\n\nلا يوجد عملاء في هذه المرحلة حالياً.\n\nصندوق الدفع\n\nبانتظار العميل عند الكاشير\n\n0\nالقائمة فارغة\n\nلا يوجد عملاء في هذه المرحلة حالياً.",
+    "bodyTextLen": 754,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/appointments",
+    "viewport": "desktop",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 5014,
+    "finalUrl": "/appointments",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "h2": [
+      "إدارة الحجوزات"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 39,
+    "inputs": 1,
+    "links": 29,
+    "tables": 0,
+    "images": 0,
+    "bodyTextStart": "الحجوزات\n\nإدارة الحجوزات والمواعيد في منظور واحد.\n\nالبحث الذكي\nK\n11:26 م\nالخزنة\n18,936 ج.م\nنقدي 18,936 ج.م\nEnglish\nOT\nowner touches admin\nمدير النظام\nغير متصل\nإدارة الحجوزات\n\nمنظومة الحجوزات الشاملة المربوطة بنقطة البيع، لوحة الاستقبال، وسجل العملاء.\n\nلوحة الاستقبال\nالكاشير (POS)\nعرض اللوحة\nالقائمة والبطاقات\nالمخطط الزمني\nحجز موعد جديد\nمؤشر إشغال الصالون اليوم\nنشاط طبيعي\n\nلا حجوزات حتى الآن | نسبة الضغط التشغيلي: 0%\n\nسعة التشغيل\n0%\nإجمالي المواعيد\n0\nحجوزات أونلاين\n0\nبانتظار الخدمة\n0\nعند الاستقبال\n0\nحجوزات ملغاة\n0\nكل الخبراء\nاليوم\nغداً\nبعد غد\nهذا الأسبوع\nالكل\nتاريخ مخصص\nالكل\n0\nبانتظار الخدمة\n0\nعند الاستقبال\n0\nأونلاين\n0\nالأرشيف\n0\nالملغاة\n0\nفلترة سريعة:\nالكل\nالمتأخرة\nقيد التأكيد\nأونلاين\nملغي\nإعادة الاتصال...\nآخر تحديث: ١١:٢٦ م\nتحديث\nلم يتم العثور على أي مواعيد بهذه الفلاتر.\n\nجرب تغيير الفلاتر أو تاريخ الحجز لعرض النتيجة.",
+    "bodyTextLen": 829,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/appointments?view=timeline",
+    "viewport": "desktop",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4928,
+    "finalUrl": "/appointments?view=timeline",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "h2": [
+      "المخطط الزمني الذكي",
+      "الخريطة التشغيلية للمواعيد"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 32,
+    "inputs": 2,
+    "links": 29,
+    "tables": 0,
+    "images": 2,
+    "bodyTextStart": "الحجوزات\n\nإدارة الحجوزات والمواعيد في منظور واحد.\n\nالبحث الذكي\nK\n11:26 م\nالخزنة\n18,936 ج.م\nنقدي 18,936 ج.م\nEnglish\nOT\nowner touches admin\nمدير النظام\nغير متصل\nالمخطط الزمني الذكي\n\nإدارة المواعيد اليومية بدقة واحترافية\n\nلوحة الاستقبال\nالكاشير (POS)\nالقائمة والبطاقات\nالمخطط الزمني\nحجز موعد جديد\nمواعيد اليوم\n0\nبانتظار الخدمة\n0\nقيد التنفيذ\n0\nعند الاستقبال\n0\nمكتملة اليوم\n0\nملغاة اليوم\n0\nجميع الموظفين\nجميع الحالات\nكل ساعات العمل\nمسح\nاليوم\nغداً\nبعد غد\nالجدول\nالأسبوع\nالقائمة\nغير متصل\n· آخر تحديث: ١١:٢٦ م\nتصدير\nالخريطة التشغيلية للمواعيد\n\nخط زمني دقيق يعكس مدة كل خدمة. اسحب المواعيد لإعادة توزيعها بين الموظفين.\n\nالجدول الزمني\n\nاحمد عادل ابراهيم\n\nلا مواعيد\n0%\n\nلا مواعيد\n0%\n9:00\nص\n9:30\nص\n10:00\nص\n10:30\nص\n11:00\nص\n11:30\nص\n12:00\nم\n12:30\nم\n1:00\nم\n1:30\nم\n2:00\nم\n2:30\nم\n3:00\nم\n3:30\nم\n4:00\nم\n4:30\nم\n5:00\nم\n5:30\nم\n6:00\nم\n6:30\nم\n7:00\nم\n7:30\nم\n8:00\nم\n8:30\nم\n9:00\nم\n9:30\nم\n10:00\nم\n\nالتنقل السريع\n\nالسبت، ٥ ديسمبر\n\nديسمبر ٢٠٢٦\n\nالسبت\nالأحد\nالأثنين\nالثلاثاء\nالأربعاء\nالخميس\nالجمعة\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n\n0\n\nإجمالي المواعيد\n\n0\n\nنشطة\n\n0\n\nمكتملة\n\nأجندة اليوم\n\n0 قادمة\n\nلا توجد مواعيد قادمة",
+    "bodyTextLen": 1133,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=custom&limit=1000&start_date=2026-12-05&end_date=2026-12-11",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/schedule",
+    "viewport": "desktop",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4716,
+    "finalUrl": "/appointments?view=timeline",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "h2": [
+      "المخطط الزمني الذكي",
+      "الخريطة التشغيلية للمواعيد"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 32,
+    "inputs": 2,
+    "links": 29,
+    "tables": 0,
+    "images": 2,
+    "bodyTextStart": "الحجوزات\n\nإدارة الحجوزات والمواعيد في منظور واحد.\n\nالبحث الذكي\nK\n11:26 م\nالخزنة\n18,936 ج.م\nنقدي 18,936 ج.م\nEnglish\nOT\nowner touches admin\nمدير النظام\nغير متصل\nالمخطط الزمني الذكي\n\nإدارة المواعيد اليومية بدقة واحترافية\n\nلوحة الاستقبال\nالكاشير (POS)\nالقائمة والبطاقات\nالمخطط الزمني\nحجز موعد جديد\nمواعيد اليوم\n0\nبانتظار الخدمة\n0\nقيد التنفيذ\n0\nعند الاستقبال\n0\nمكتملة اليوم\n0\nملغاة اليوم\n0\nجميع الموظفين\nجميع الحالات\nكل ساعات العمل\nمسح\nاليوم\nغداً\nبعد غد\nالجدول\nالأسبوع\nالقائمة\nغير متصل\n· آخر تحديث: ١١:٢٦ م\nتصدير\nالخريطة التشغيلية للمواعيد\n\nخط زمني دقيق يعكس مدة كل خدمة. اسحب المواعيد لإعادة توزيعها بين الموظفين.\n\nالجدول الزمني\n\nاحمد عادل ابراهيم\n\nلا مواعيد\n0%\n\nلا مواعيد\n0%\n9:00\nص\n9:30\nص\n10:00\nص\n10:30\nص\n11:00\nص\n11:30\nص\n12:00\nم\n12:30\nم\n1:00\nم\n1:30\nم\n2:00\nم\n2:30\nم\n3:00\nم\n3:30\nم\n4:00\nم\n4:30\nم\n5:00\nم\n5:30\nم\n6:00\nم\n6:30\nم\n7:00\nم\n7:30\nم\n8:00\nم\n8:30\nم\n9:00\nم\n9:30\nم\n10:00\nم\n\nالتنقل السريع\n\nالسبت، ٥ ديسمبر\n\nديسمبر ٢٠٢٦\n\nالسبت\nالأحد\nالأثنين\nالثلاثاء\nالأربعاء\nالخميس\nالجمعة\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n\n0\n\nإجمالي المواعيد\n\n0\n\nنشطة\n\n0\n\nمكتملة\n\nأجندة اليوم\n\n0 قادمة\n\nلا توجد مواعيد قادمة",
+    "bodyTextLen": 1133,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=custom&limit=1000&start_date=2026-12-05&end_date=2026-12-11",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/customers",
+    "viewport": "desktop",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 5034,
+    "finalUrl": "/customers",
+    "title": "العملاء | Salon Pro Pro",
+    "h1": [
+      "العملاء"
+    ],
+    "h2": [
+      "سجل العملاء"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 27,
+    "inputs": 6,
+    "links": 29,
+    "tables": 0,
+    "images": 0,
+    "bodyTextStart": "العملاء\n\nإدارة بيانات العملاء وسجل الزيارات.\n\nالبحث الذكي\nK\n11:26 م\nالخزنة\n18,936 ج.م\nنقدي 18,936 ج.م\nEnglish\nOT\nowner touches admin\nمدير النظام\nسجل العملاء\n\nإدارة قاعدة البيانات وبناء علاقات ولاء مستدامة\n\nاستيراد\nتصدير\nالأرشيف\nإضافة عميل\nإجمالي العملاء\n4\nنخبة VIP\nعملاء منتظمون\n1\nعملاء جدد\n3\nمتوسط الإنفاق\n816 ج.م\nالكل\n4\nVIP\n0\nمنتظم\n1\nجديد\n3\nاا\nاحمد محمد ابراهيم\nبرونزي\n\n#9\n\n0 زيارة\nالهاتف:\n0109856856\nالإنفاق:\n0 ج.م\nالسجل\nاع\nاحمد عادل\nبرونزي\n\n#8\n\n1 زيارة\nالهاتف:\n+201554374823\nالإنفاق:\n200 ج.م\nالسجل\nاع\nاحمد عادل\nبرونزي\n\n#7\n\n1 زيارة\nالهاتف:\n01554374825\nالإنفاق:\n130 ج.م\nالسجل\nاا\nاحمد عادل ابراهيم\nبرونزي\n\n#1\n\n9 زيارة\nالهاتف:\n01094693361\nالإنفاق:\n2,933 ج.م\nالسجل",
+    "bodyTextLen": 663,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?limit=10&offset=0&segment=all",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers/stats",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?limit=10&offset=0&segment=all",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers/stats",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/invoices",
+    "viewport": "desktop",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4758,
+    "finalUrl": "/invoices?from=2026-11-06&to=2026-12-05&sort=created_at",
+    "title": "الفواتير | Salon Pro Pro",
+    "h1": [
+      "الفواتير"
+    ],
+    "h2": [
+      "الفواتير",
+      "سجل الفواتير"
+    ],
+    "overflowX": {
+      "scrollW": 1430,
+      "clientW": 1440,
+      "bodyScrollW": 1430
+    },
+    "buttons": 44,
+    "inputs": 1,
+    "links": 29,
+    "tables": 1,
+    "images": 0,
+    "bodyTextStart": "الفواتير\n\nالفواتير وتفاصيلها وإعادة الطباعة.\n\nالبحث الذكي\nK\n11:26 م\nالخزنة\n18,936 ج.م\nنقدي 18,936 ج.م\nEnglish\nOT\nowner touches admin\nمدير النظام\nالعمليات المالية\nالفواتير\n\nدفتر المبيعات والمدفوعات — كل فاتورة في مكانها\n\nطلبات التعديل\nالأرشيف\nفاتورة جديدة\nصافي مبيعات الفترة\n06 نوفمبر — 05 ديسمبر 2026\n\n265 ج.م\n\n2 فاتورتان بعد الخصومات • 0 ملغاة\n\nعدد الفواتير\n\n2\n\nمتوسط الفاتورة\n\n133 ج.م\n\nملغاة\n\n0\n\nطلبات تعديل\n\n0\n\nاليوم\nالأسبوع\nآخر ٣٠ يومًا\nالشهر\nالشهر الماضي\n06 نوفمبر — 05 ديسمبر\nكل طرق الدفع\nكل الحالات\nسجل الفواتير\n2\nآخر تحديث 11:26 م\nالفاتورة\n\tالعميل والخبير\tالتاريخ\n\tالدفع\tالحالة\tالقيمة\n\t\nإجراءات\n\nINV-20261126-0002\t\nاحمد عادل ابراهيم\nالخبير: احمد عادل ابراهيم\n\t\n26 نوفمبر 2026\n05:55 م\n\t\nنقدي\t\nمكتملة\t135 ج.م\t\n\nINV-20261126-0001\t\nاحمد عادل\nالخبير: احمد عادل ابراهيم\n\t\n26 نوفمبر 2026\n05:55 م\n\t\nنقدي\t\nمكتملة\t130 ج.م\t\nعرض 1–2 من 2\n1",
+    "bodyTextLen": 835,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoice-adjustment-requests?status=pending&limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?skip=0&limit=20&from_date=2026-11-06&to_date=2026-12-05&sort=created_at&order=desc",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoice-adjustment-requests?status=pending&limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?skip=0&limit=20&from_date=2026-11-06&to_date=2026-12-05&sort=created_at&order=desc",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "(vite-overlay)",
+    "viewport": "mobile",
+    "overlayText": "\n:host {\n  --monospace: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;\n  --red: #ff5555;\n  --yellow: #e2aa53;\n  --purple: #cfa4ff;\n  --blue: #a4c1ff;\n  --cyan: #2dd9da;\n  --dim: #c9c9c9;\n  direction: ltr;\n}\n.window {\n  font-family: sans-serif;\n  background-color: rgba(11, 21, 33, 0.85);\n  backdrop-filter: blur(1px);\n  color: white;\n  position: fixed;\n  bottom: 0px;\n  right: 0px;\n  z-index: 99998;\n  width: 100%;\n  height: 500px;\n  max-height: 90%;\n  box-shadow: rgb(0 0 0 / 30%) 0px 0px 20px;\n  border-top: 1px solid rgb(63, 78, 96);\n  transform-origin: center top;\n  visibility: visible;\n  transition: all 0.2s ease 0s;\n  opacity: 1;\n  pointer-events: all;\n  transform: translateY(0px) scale(1);\n}\n.window-collapsed {\n  transform: translateY(0px) scale(1);\n  visibility: hidden;\n  transition: all 0.2s ease 0s;\n  opacity: 0;\n  pointer-events: none;\n  transform: translateY(15px) scale(1.02);\n}\n.list-scroll {\n  height: 100%;\n  overflow-y: auto;\n  flex-grow: 1;\n}\nmain {\n  padding: 16px;\n  width: 100%;\n  box-sizing: border-box;\n}\n"
+  },
+  {
+    "route": "/pos",
+    "viewport": "mobile",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4646,
+    "finalUrl": "/pos",
+    "title": "نقطة البيع | Salon Pro Pro",
+    "h1": [
+      "نقطة البيع"
+    ],
+    "h2": [
+      "الجلسات الجاهزة1",
+      "منتجات وعروض",
+      "بيانات العميل",
+      "السلة"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 34,
+    "inputs": 5,
+    "links": 24,
+    "tables": 0,
+    "images": 0,
+    "bodyTextStart": "نقطة البيع\n\nإصدار الفواتير وإدارة المبيعات المباشرة.\n\nOT\n\nSalon Pro\n\nنقطة البيع\n\nالجلسات\nبيع منتجات وعروض\nالوردية\nمنتجات وعروض\n\nمنتجات العناية وعروض المنتجات فقط — تُخصم من المخزون وتُصدر كفاتورة عادية، بدون خدمات أو خبير.\n\nبيع منتجات وعروض\n7 بند\n\nبيع المنتجات والعروض: لا خدمات ولا تعيين خبير في هذه الفاتورة، والمخزون يُخصم تلقائياً.\n\nالكل\n7\nمنتجات\n7\nعروض منتجات\n0\nمتاح: 25\nبلسم العناية التجريبي\n140 ج.م\nمتاح: 20\nشامبو\n120 ج.م\nمتاح: 11110\nكريم الشعر\n250 ج.م\nمتاح: 1110\nشامبو\n250 ج.م\nمتاح: 1990\nكريم حلاقة\n35 ج.م\nمتاح: 15\nواكس شعر\n60 ج.م\nمتاح: 20\nجل شعر\n40 ج.م\nالجلسات\n1\nإضافة\nالسلة",
+    "bodyTextLen": 583,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/pos?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/pos-shifts/current",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/ready-for-payment",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/pos?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/pos-shifts/current",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/offers/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/ready-for-payment",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/pos?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/pos-shifts/current",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/offers/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/ready-for-payment",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/offers/active?limit=1000",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/reception-board",
+    "viewport": "mobile",
+    "consoleErrors": [
+      "Warning: %s: `ref` is not a prop. Trying to access it will result in `undefined` being returned. If you need to access the same value within the child component, you should pass it as a different prop. (https://reactjs.org/link/special-props)%s [object Object] \n    at PopChild (http://localhost:5173/node_modules/.vite/deps/framer-motion.js?v=c31a06d8:8862:21)\n    at PresenceChild (http://localhost"
+    ],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4957,
+    "finalUrl": "/reception-board",
+    "title": "لوحة الاستقبال | Salon Pro Pro",
+    "h1": [
+      "لوحة الاستقبال"
+    ],
+    "h2": [
+      "لوحة التحكم والعمليات"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 13,
+    "inputs": 1,
+    "links": 29,
+    "tables": 0,
+    "images": 0,
+    "bodyTextStart": "لوحة الاستقبال\n\nإدارة ذكية ومتكاملة.\n\nOT\nمتصل مباشر\nلوحة التحكم والعمليات\n\nمتابعة دقيقة لمسار العميل داخل الصالون\n\nتسجيل عميل سريع\nإجمالي اليوم\n0\nقيد الانتظار\n0\nقيد الخدمة\n0\nبالصندوق\n0\nمكتمل اليوم\n0\nإيراد اليوم\n0 ج.م\nكل الخبراء\nمكتمل اليوم (0)\nقائمة الانتظار\n0\nالقائمة فارغة\n\nلا يوجد عملاء في هذه المرحلة حالياً.\n\nقيد الخدمة\n0\nالقائمة فارغة\n\nلا يوجد عملاء في هذه المرحلة حالياً.\n\nالمراجعة المالية\n0\nالقائمة فارغة\n\nلا يوجد عملاء في هذه المرحلة حالياً.\n\nصندوق الدفع\n0\nالقائمة فارغة\n\nلا يوجد عملاء في هذه المرحلة حالياً.\n\nلوحة القيادة\nنقطة البيع\nالمواعيد\nالعملاء\nالمخزن",
+    "bodyTextLen": 566,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/appointments",
+    "viewport": "mobile",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4638,
+    "finalUrl": "/appointments",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "h2": [
+      "إدارة الحجوزات"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 39,
+    "inputs": 1,
+    "links": 29,
+    "tables": 0,
+    "images": 0,
+    "bodyTextStart": "الحجوزات\n\nإدارة الحجوزات والمواعيد في منظور واحد.\n\nOT\nمتصل مباشر\nإدارة الحجوزات\n\nمنظومة الحجوزات الشاملة المربوطة بنقطة البيع، لوحة الاستقبال، وسجل العملاء.\n\nلوحة الاستقبال\nالكاشير (POS)\nعرض اللوحة\nالقائمة والبطاقات\nالمخطط الزمني\nحجز موعد جديد\nمؤشر إشغال الصالون اليوم\nنشاط طبيعي\n\nلا حجوزات حتى الآن | نسبة الضغط التشغيلي: 0%\n\nسعة التشغيل\n0%\nإجمالي المواعيد\n0\nحجوزات أونلاين\n0\nبانتظار الخدمة\n0\nعند الاستقبال\n0\nحجوزات ملغاة\n0\nكل الخبراء\nاليوم\nغداً\nبعد غد\nهذا الأسبوع\nالكل\nتاريخ مخصص\nالكل\n0\nبانتظار الخدمة\n0\nعند الاستقبال\n0\nأونلاين\n0\nالأرشيف\n0\nالملغاة\n0\nفلترة سريعة:\nالكل\nالمتأخرة\nقيد التأكيد\nأونلاين\nملغي\nالاتصال الحي يعمل\nآخر تحديث: ١١:٢٧ م\nتحديث\nلم يتم العثور على أي مواعيد بهذه الفلاتر.\n\nجرب تغيير الفلاتر أو تاريخ الحجز لعرض النتيجة.\n\nلوحة القيادة\nنقطة البيع\nالمواعيد\nالعملاء\nالمخزن",
+    "bodyTextLen": 785,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/appointments?view=timeline",
+    "viewport": "mobile",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4997,
+    "finalUrl": "/appointments?view=timeline",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "h2": [
+      "المخطط الزمني الذكي",
+      "الخريطة التشغيلية للمواعيد"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 32,
+    "inputs": 2,
+    "links": 29,
+    "tables": 0,
+    "images": 2,
+    "bodyTextStart": "الحجوزات\n\nإدارة الحجوزات والمواعيد في منظور واحد.\n\nOT\nغير متصل\nالمخطط الزمني الذكي\n\nإدارة المواعيد اليومية بدقة واحترافية\n\nلوحة الاستقبال\nالكاشير (POS)\nالقائمة والبطاقات\nالمخطط الزمني\nحجز موعد جديد\nمواعيد اليوم\n0\nبانتظار الخدمة\n0\nقيد التنفيذ\n0\nعند الاستقبال\n0\nمكتملة اليوم\n0\nملغاة اليوم\n0\nجميع الموظفين\nجميع الحالات\nكل ساعات العمل\nمسح\nاليوم\nغداً\nبعد غد\nغير متصل\nالخريطة التشغيلية للمواعيد\n\nخط زمني دقيق يعكس مدة كل خدمة. اسحب المواعيد لإعادة توزيعها بين الموظفين.\n\nاحمد عادل ابراهيم\n\nلا مواعيد\n0%\n\nلا مواعيد\n0%\n9:00\nص\n9:30\nص\n10:00\nص\n10:30\nص\n11:00\nص\n11:30\nص\n12:00\nم\n12:30\nم\n1:00\nم\n1:30\nم\n2:00\nم\n2:30\nم\n3:00\nم\n3:30\nم\n4:00\nم\n4:30\nم\n5:00\nم\n5:30\nم\n6:00\nم\n6:30\nم\n7:00\nم\n7:30\nم\n8:00\nم\n8:30\nم\n9:00\nم\n9:30\nم\n10:00\nم\n\nالتنقل السريع\n\nالسبت، ٥ ديسمبر\n\nديسمبر ٢٠٢٦\n\nالسبت\nالأحد\nالأثنين\nالثلاثاء\nالأربعاء\nالخميس\nالجمعة\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n\n0\n\nإجمالي المواعيد\n\n0\n\nنشطة\n\n0\n\nمكتملة\n\nأجندة اليوم\n\n0 قادمة\n\nلا توجد مواعيد قادمة\n\nلوحة القيادة\nنقطة البيع\nالمواعيد\nالعملاء\nالمخزن",
+    "bodyTextLen": 1021,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=custom&limit=1000&start_date=2026-12-05&end_date=2026-12-11",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/schedule",
+    "viewport": "mobile",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4792,
+    "finalUrl": "/appointments?view=timeline",
+    "title": "الحجوزات | Salon Pro Pro",
+    "h1": [
+      "الحجوزات"
+    ],
+    "h2": [
+      "المخطط الزمني الذكي",
+      "الخريطة التشغيلية للمواعيد"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 32,
+    "inputs": 2,
+    "links": 29,
+    "tables": 0,
+    "images": 2,
+    "bodyTextStart": "الحجوزات\n\nإدارة الحجوزات والمواعيد في منظور واحد.\n\nOT\nغير متصل\nالمخطط الزمني الذكي\n\nإدارة المواعيد اليومية بدقة واحترافية\n\nلوحة الاستقبال\nالكاشير (POS)\nالقائمة والبطاقات\nالمخطط الزمني\nحجز موعد جديد\nمواعيد اليوم\n0\nبانتظار الخدمة\n0\nقيد التنفيذ\n0\nعند الاستقبال\n0\nمكتملة اليوم\n0\nملغاة اليوم\n0\nجميع الموظفين\nجميع الحالات\nكل ساعات العمل\nمسح\nاليوم\nغداً\nبعد غد\nغير متصل\nالخريطة التشغيلية للمواعيد\n\nخط زمني دقيق يعكس مدة كل خدمة. اسحب المواعيد لإعادة توزيعها بين الموظفين.\n\nاحمد عادل ابراهيم\n\nلا مواعيد\n0%\n\nلا مواعيد\n0%\n9:00\nص\n9:30\nص\n10:00\nص\n10:30\nص\n11:00\nص\n11:30\nص\n12:00\nم\n12:30\nم\n1:00\nم\n1:30\nم\n2:00\nم\n2:30\nم\n3:00\nم\n3:30\nم\n4:00\nم\n4:30\nم\n5:00\nم\n5:30\nم\n6:00\nم\n6:30\nم\n7:00\nم\n7:30\nم\n8:00\nم\n8:30\nم\n9:00\nم\n9:30\nم\n10:00\nم\n\nالتنقل السريع\n\nالسبت، ٥ ديسمبر\n\nديسمبر ٢٠٢٦\n\nالسبت\nالأحد\nالأثنين\nالثلاثاء\nالأربعاء\nالخميس\nالجمعة\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n\n0\n\nإجمالي المواعيد\n\n0\n\nنشطة\n\n0\n\nمكتملة\n\nأجندة اليوم\n\n0 قادمة\n\nلا توجد مواعيد قادمة\n\nلوحة القيادة\nنقطة البيع\nالمواعيد\nالعملاء\nالمخزن",
+    "bodyTextLen": 1021,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=today&limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments?date_filter=custom&limit=1000&start_date=2026-12-05&end_date=2026-12-11",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/employees/active?limit=1000",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/appointments/auto-cancel-expired",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/service-categories",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/customers",
+    "viewport": "mobile",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4784,
+    "finalUrl": "/customers",
+    "title": "العملاء | Salon Pro Pro",
+    "h1": [
+      "العملاء"
+    ],
+    "h2": [
+      "سجل العملاء"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 27,
+    "inputs": 6,
+    "links": 29,
+    "tables": 0,
+    "images": 0,
+    "bodyTextStart": "العملاء\n\nإدارة بيانات العملاء وسجل الزيارات.\n\nOT\nسجل العملاء\n\nإدارة قاعدة البيانات وبناء علاقات ولاء مستدامة\n\nاستيراد\nتصدير\nالأرشيف\nإضافة عميل\nإجمالي العملاء\n4\nنخبة VIP\nعملاء منتظمون\n1\nعملاء جدد\n3\nمتوسط الإنفاق\n816 ج.م\nالكل\n4\nVIP\n0\nمنتظم\n1\nجديد\n3\nاا\nاحمد محمد ابراهيم\nبرونزي\n\n#9\n\n0 زيارة\nالهاتف:\n0109856856\nالإنفاق:\n0 ج.م\nالسجل\nاع\nاحمد عادل\nبرونزي\n\n#8\n\n1 زيارة\nالهاتف:\n+201554374823\nالإنفاق:\n200 ج.م\nالسجل\nاع\nاحمد عادل\nبرونزي\n\n#7\n\n1 زيارة\nالهاتف:\n01554374825\nالإنفاق:\n130 ج.م\nالسجل\nاا\nاحمد عادل ابراهيم\nبرونزي\n\n#1\n\n9 زيارة\nالهاتف:\n01094693361\nالإنفاق:\n2,933 ج.م\nالسجل\nلوحة القيادة\nنقطة البيع\nالمواعيد\nالعملاء\nالمخزن",
+    "bodyTextLen": 615,
+    "apiCalls": [
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers/stats",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?limit=10&offset=0&segment=all",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers/stats",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?limit=10&offset=0&segment=all",
+        "status": 200
+      }
+    ]
+  },
+  {
+    "route": "/invoices",
+    "viewport": "mobile",
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failed": [],
+    "loadMs": 4698,
+    "finalUrl": "/invoices?from=2026-11-06&to=2026-12-05&sort=created_at",
+    "title": "الفواتير | Salon Pro Pro",
+    "h1": [
+      "الفواتير"
+    ],
+    "h2": [
+      "الفواتير",
+      "سجل الفواتير"
+    ],
+    "overflowX": {
+      "scrollW": 390,
+      "clientW": 390,
+      "bodyScrollW": 390
+    },
+    "buttons": 44,
+    "inputs": 1,
+    "links": 29,
+    "tables": 1,
+    "images": 0,
+    "bodyTextStart": "الفواتير\n\nالفواتير وتفاصيلها وإعادة الطباعة.\n\nOT\nالعمليات المالية\nالفواتير\n\nدفتر المبيعات والمدفوعات — كل فاتورة في مكانها\n\nفاتورة جديدة\nصافي مبيعات الفترة\n06 نوفمبر — 05 ديسمبر 2026\n\n265 ج.م\n\n2 فاتورتان بعد الخصومات • 0 ملغاة\n\nعدد الفواتير\n\n2\n\nمتوسط الفاتورة\n\n133 ج.م\n\nملغاة\n\n0\n\nطلبات تعديل\n\n0\n\nاليوم\nالأسبوع\nآخر ٣٠ يومًا\nالشهر\nالشهر الماضي\n06 نوفمبر — 05 ديسمبر\nفلاتر\nسجل الفواتير\n2\n\nINV-20261126-0002\n\nاحمد عادل ابراهيم\n\nالخبير: احمد عادل ابراهيم\n\n135 ج.م\n\n26 نوفمبر 2026 • 05:55 م\n\nنقدي\nمكتملة\n\nINV-20261126-0001\n\nاحمد عادل\n\nالخبير: احمد عادل ابراهيم\n\n130 ج.م\n\n26 نوفمبر 2026 • 05:55 م\n\nنقدي\nمكتملة\nعرض 1–2 من 2\n1\nلوحة القيادة\nنقطة البيع\nالمواعيد\nالعملاء\nالمخزن",
+    "bodyTextLen": 665,
+    "apiCalls": [
+      {
+        "path": "/api/v1/services?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/business-settings",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/barbers",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/auth/me",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/preferences",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/customers?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/owner/alerts?limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?page=1&page_size=20",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/sessions",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/notifications?page=1&page_size=20&unread_only=true",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/cashbox/summary",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoice-adjustment-requests?status=pending&limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?skip=0&limit=20&from_date=2026-11-06&to_date=2026-12-05&sort=created_at&order=desc",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoice-adjustment-requests?status=pending&limit=1",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/invoices?skip=0&limit=20&from_date=2026-11-06&to_date=2026-12-05&sort=created_at&order=desc",
+        "status": 200
+      }
+    ]
+  }
+]

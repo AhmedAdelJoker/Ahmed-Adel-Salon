@@ -40,7 +40,12 @@ def _customer(db) -> Customer:
     """conftest truncates every table between tests, so the seeded walk-in
     customer does not exist. These cases are about stock, not about the customer
     record, so they create the minimum the foreign keys require."""
-    customer = Customer(first_name="عميل", last_name="اختبار", phone="01000000001")
+    # Unique phone per call: customers now carry a partial unique index on
+    # the normalized phone, and cases that invoice twice need two customers.
+    _customer.seq = getattr(_customer, "seq", 0) + 1
+    customer = Customer(
+        first_name="عميل", last_name="اختبار", phone=f"0100000{_customer.seq:04d}"
+    )
     db.add(customer)
     db.flush()
     return customer

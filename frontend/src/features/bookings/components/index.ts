@@ -7,3 +7,4 @@ export { default as BookingCardFull } from "@/features/bookings/components/Booki
 export { default as BookingFormDialog } from "@/features/bookings/components/BookingFormDialog";
 export { default as CancelBookingDialog } from "@/features/bookings/components/CancelBookingDialog";
 export { default as RescheduleBookingDialog } from "@/features/bookings/components/RescheduleBookingDialog";
+export { default as AppointmentOfflineQueueDialog } from "@/features/bookings/components/AppointmentOfflineQueueDialog";

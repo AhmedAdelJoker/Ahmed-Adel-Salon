@@ -7,7 +7,11 @@ class ActivityLogRead(BaseModel):
     id: int
     action: str
     entity_type: str | None = None
-    entity_id: int | None = None
+    # Legacy rows (pre-fix writers) stored non-numeric keys such as a month
+    # string ("2026-10") in this integer column — SQLite's type affinity
+    # allowed it, and one such row then 500'd the whole audit listing.
+    # Accept text so history stays readable; new writers pass real ids.
+    entity_id: int | str | None = None
     description: str | None = None
     created_at: datetime | None = None
 

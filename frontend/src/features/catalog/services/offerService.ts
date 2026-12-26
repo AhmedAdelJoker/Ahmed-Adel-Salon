@@ -8,9 +8,18 @@ const offerService = {
   create: (data) => api.post("/offers", data).then(normalizeItemResponse),
   update: (id, data) =>
     api.put(`/offers/${id}`, data).then(normalizeItemResponse),
-  remove: (id) => api.delete(`/offers/${id}`).then(normalizeItemResponse),
-  toggleActive: (id) =>
-    api.patch(`/offers/${id}/toggle-active`).then(normalizeItemResponse),
+  remove: (id, version?: number | null) =>
+    api
+      .delete(`/offers/${id}`, {
+        params: { version: version ?? undefined },
+      })
+      .then(normalizeItemResponse),
+  toggleActive: (id, version?: number | null) =>
+    api
+      .patch(`/offers/${id}/toggle-active`, null, {
+        params: { version: version ?? undefined },
+      })
+      .then(normalizeItemResponse),
 };
 
 export default offerService;

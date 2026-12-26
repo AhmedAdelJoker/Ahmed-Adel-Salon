@@ -1,4 +1,3 @@
-import confetti from "canvas-confetti";
 import {
   normalizeLoyaltySettings,
   tierForVisits,
@@ -6,16 +5,7 @@ import {
 import type { LoyaltyTier } from "@/types/loyalty";
 import type { CartItem, POSRecord } from "@/features/pos/types";
 import i18n from "@/i18n";
-import { currencyLabel } from "@/lib/core/currency";
-
-export const triggerSuccessEffect = (): void => {
-  confetti({
-    particleCount: 150,
-    spread: 70,
-    origin: { y: 0.6 },
-    colors: ["#6366f1", "#38bdf8", "#10b981"],
-  });
-};
+import { formatCurrency } from "@/lib/core/utils";
 
 /**
  * Single source of truth for "is this shift open?". The status string used to
@@ -98,7 +88,7 @@ export const cashierDiscountAllowance = (
     allowed,
     label: isPercent
       ? i18n.t("pos:logic.discount_limit_percent", { value })
-      : `${value} ${currencyLabel(businessSettings?.currency)}`,
+      : formatCurrency(value, businessSettings?.currency),
   };
 };
 

@@ -89,7 +89,7 @@ export function ArchiveFilters({
               aria-pressed={active}
               onClick={() => onTypeChange(value)}
               className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-[11px] font-black transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+                "inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-black transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                 active
                   ? "border-accent bg-accent text-primary-foreground shadow-soft"
                   : "border-line bg-raised text-content hover:border-accent/40 hover:text-accent",
@@ -99,7 +99,7 @@ export function ArchiveFilters({
               {t(labelKey)}
               <span
                 className={cn(
-                  "rounded-full px-1.5 text-[9px] tabular-nums",
+                  "rounded-full px-1.5 text-xs tabular-nums",
                   active ? "bg-white/20 text-white" : "bg-sunken text-content-secondary",
                 )}
               >
@@ -158,7 +158,7 @@ export function ArchiveFilters({
               aria-pressed={preset === value}
               onClick={() => onPreset(value)}
               className={cn(
-                "h-11 rounded-2xl border px-3 text-[11px] font-black transition-all",
+                "h-11 rounded-2xl border px-3 text-xs font-black transition-all",
                 preset === value
                   ? "border-accent bg-accent/10 text-accent"
                   : "border-line bg-raised text-content-secondary hover:text-content",

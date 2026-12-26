@@ -1,10 +1,33 @@
 from sqlalchemy.orm import Session
 from app.models.customer import Customer
 from app.models.business_settings import BusinessSettings
+from app.models.loyalty_ledger import LoyaltyLedgerEntry
 from decimal import Decimal
 from datetime import datetime, timedelta
 import json
-from app.core.clock import utc_now_naive
+from app.core.clock import as_utc_naive, utc_now_naive
+from app.core.locking import lock_one
+
+
+# `current_tier` stores the owner-editable display name, so legacy rows mix
+# "Bronze", "برونزي", "ذهبي"... The UI normalizes for display, but writes
+# should stop producing new variants for the built-in ladder. Unknown custom
+# names (e.g. "Platinum") are preserved verbatim.
+_TIER_NAME_ALIASES = {
+    "bronze": "bronze",
+    "برونزي": "bronze",
+    "silver": "silver",
+    "فضي": "silver",
+    "gold": "gold",
+    "ذهبي": "gold",
+}
+
+
+def canonical_tier_name(name) -> str:
+    raw = str(name or "").strip()
+    if not raw:
+        return "bronze"
+    return _TIER_NAME_ALIASES.get(raw.lower(), raw)
 
 
 def _normalize_loyalty_settings(raw):
@@ -66,6 +89,17 @@ def _normalize_loyalty_settings(raw):
 
 
 def get_loyalty_settings(db: Session):
+    # Normalized table first (setsec20261); JSON column is the fallback for
+    # installs that have not run that migration yet.
+    from app.services.settings_sections import (
+        get_loyalty_config_row,
+        loyalty_raw_from_row,
+    )
+
+    config_row = get_loyalty_config_row(db)
+    if config_row is not None:
+        return _normalize_loyalty_settings(loyalty_raw_from_row(config_row))
+
     settings = db.query(BusinessSettings).first()
     if settings and settings.loyalty_settings:
         raw = settings.loyalty_settings
@@ -82,7 +116,7 @@ def _points_cutoff(months: int) -> datetime:
     return utc_now_naive() - timedelta(days=30 * months)
 
 
-def _expire_stale_points(customer: Customer, cutoff: datetime) -> bool:
+def _expire_stale_points(db: Session, customer: Customer, cutoff: datetime) -> bool:
     """تصفير رصيد عميل واحد إذا انتهت صلاحيته — المدة تُحسب من آخر كسب للنقاط.
 
     الأرصدة المكتسبة قبل إضافة عمود تاريخ الكسب (بلا تاريخ) تُعتبر صالحة
@@ -90,14 +124,24 @@ def _expire_stale_points(customer: Customer, cutoff: datetime) -> bool:
     """
     if not customer.loyalty_points or not customer.loyalty_points_earned_at:
         return False
-    try:
-        stale = customer.loyalty_points_earned_at < cutoff
-    except TypeError:
-        # خلط تواريخ naive/aware — نتجنب التصفير احتياطاً
-        return False
+    # PostgreSQL returns timestamptz values aware; SQLite returns them
+    # naive. Normalizing keeps the comparison working on both engines
+    # instead of raising TypeError and silently skipping the expiry.
+    stale = as_utc_naive(customer.loyalty_points_earned_at) < as_utc_naive(cutoff)
     if stale:
+        expired = Decimal(str(customer.loyalty_points or 0))
         customer.loyalty_points = 0
         customer.loyalty_points_earned_at = None
+        if expired > 0:
+            db.add(
+                LoyaltyLedgerEntry(
+                    customer_id=customer.customer_id,
+                    entry_type="expire",
+                    points=-expired,
+                    balance_after=Decimal("0.00"),
+                    note="points expired",
+                )
+            )
         return True
     return False
 
@@ -116,7 +160,7 @@ def sweep_expired_points(db: Session, customers) -> bool:
     cutoff = _points_cutoff(months)
     changed = False
     for customer in customers:
-        if _expire_stale_points(customer, cutoff):
+        if _expire_stale_points(db, customer, cutoff):
             changed = True
     return changed
 
@@ -136,8 +180,13 @@ def _tier_for_visits(tiers, visits: int):
     return None
 
 
-def update_customer_loyalty(db: Session, customer_id: int, amount_paid: Decimal):
-    customer = db.query(Customer).filter(Customer.customer_id == customer_id).first()
+def update_customer_loyalty(
+    db: Session,
+    customer_id: int,
+    amount_paid: Decimal,
+    invoice_id: int | None = None,
+):
+    customer = lock_one(db, Customer, customer_id, id_column=Customer.customer_id)
     if not customer:
         return
 
@@ -155,17 +204,28 @@ def update_customer_loyalty(db: Session, customer_id: int, amount_paid: Decimal)
     # 2. Expire stale balance first, then earn fresh points — validity refreshes on every earn
     months = int(settings.get("points_expiry_months", 0) or 0)
     if months > 0:
-        _expire_stale_points(customer, _points_cutoff(months))
+        _expire_stale_points(db, customer, _points_cutoff(months))
     points_per_egp = Decimal(str(settings.get("points_per_egp", 0.1)))
     new_points = amount_paid * points_per_egp
     customer.loyalty_points += new_points
     customer.loyalty_points_earned_at = utc_now_naive()
+    if new_points > 0:
+        db.add(
+            LoyaltyLedgerEntry(
+                customer_id=customer.customer_id,
+                invoice_id=invoice_id,
+                entry_type="earn",
+                points=new_points.quantize(Decimal("0.01")),
+                balance_after=Decimal(str(customer.loyalty_points or 0)).quantize(Decimal("0.01")),
+                note="points earned",
+            )
+        )
 
     # 3. Update Tier
     tiers = settings.get("tiers", [])
     tier = _tier_for_visits(tiers, int(customer.visits_count or 0))
     if tier is not None:
-        customer.current_tier = tier.get("name", "Bronze")
+        customer.current_tier = canonical_tier_name(tier.get("name"))
 
     db.add(customer)
     # Note: We don't commit here, the caller should commit
@@ -184,7 +244,7 @@ def refresh_customer_tier(db: Session, customer: Customer) -> None:
         settings.get("tiers", []), int(customer.visits_count or 0)
     )
     if tier is not None:
-        customer.current_tier = tier.get("name", "Bronze")
+        customer.current_tier = canonical_tier_name(tier.get("name"))
 
 
 def calculate_loyalty_discount(db: Session, customer_id: int, current_total: Decimal) -> Decimal:
@@ -224,3 +284,219 @@ def calculate_loyalty_discount(db: Session, customer_id: int, current_total: Dec
         return (current_total * Decimal(str(discount_percent))) / Decimal("100")
 
     return Decimal("0.00")
+
+
+def calculate_points_redemption(
+    db: Session,
+    customer_id: int,
+    points_requested: Decimal | int | float,
+    max_discountable_amount: Decimal,
+) -> tuple[Decimal, Decimal]:
+    """Compute how many points can be redeemed and the discount they buy.
+
+    Returns (points_redeemed, redemption_discount). Both are quantized to 0.01.
+    The redemption is capped by: available balance, configured redemption_rate,
+    and the remaining discountable amount (never below zero).
+    """
+    try:
+        requested = Decimal(str(points_requested or 0))
+    except Exception:
+        requested = Decimal("0.00")
+    if requested <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+
+    customer = db.query(Customer).filter(Customer.customer_id == customer_id).first()
+    if not customer:
+        return Decimal("0.00"), Decimal("0.00")
+
+    settings = get_loyalty_settings(db)
+    if not settings or not settings.get("enabled"):
+        return Decimal("0.00"), Decimal("0.00")
+
+    rate = Decimal(str(settings.get("redemption_rate", 0) or 0))
+    if rate <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+
+    available = Decimal(str(customer.loyalty_points or 0))
+    if available <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+
+    points = min(requested, available)
+    if points <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+
+    cap = max(Decimal("0.00"), Decimal(str(max_discountable_amount or 0)))
+    if cap <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+
+    discount = (points * rate).quantize(Decimal("0.01"))
+    if discount > cap:
+        # Reduce points to fit the remaining payable amount.
+        points = (cap / rate).quantize(Decimal("0.01"))
+        discount = (points * rate).quantize(Decimal("0.01"))
+        if discount > cap:
+            discount = cap.quantize(Decimal("0.01"))
+
+    if points <= 0 or discount <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+
+    return points.quantize(Decimal("0.01")), discount.quantize(Decimal("0.01"))
+
+
+def redeem_customer_points(
+    db: Session,
+    customer_id: int,
+    points: Decimal,
+    invoice_id: int | None = None,
+) -> bool:
+    """Deduct redeemed points from the customer's balance. Caller commits."""
+    try:
+        amount = Decimal(str(points or 0))
+    except Exception:
+        return False
+    if amount <= 0:
+        return False
+
+    customer = lock_one(db, Customer, customer_id, id_column=Customer.customer_id)
+    if not customer:
+        return False
+
+    current = Decimal(str(customer.loyalty_points or 0))
+    if amount > current:
+        amount = current
+    if amount <= 0:
+        return False
+
+    customer.loyalty_points = (current - amount).quantize(Decimal("0.01"))
+    db.add(customer)
+    db.add(
+        LoyaltyLedgerEntry(
+            customer_id=customer.customer_id,
+            invoice_id=invoice_id,
+            entry_type="redeem",
+            points=-amount.quantize(Decimal("0.01")),
+            balance_after=Decimal(str(customer.loyalty_points or 0)).quantize(Decimal("0.01")),
+            note="points redeemed",
+        )
+    )
+    return True
+
+
+def reverse_invoice_loyalty(db: Session, invoice) -> None:
+    """Undo a voided invoice's loyalty effects. Caller commits.
+
+    Mirrors `update_customer_loyalty` + `redeem_customer_points` from the
+    ledger: earned points are clawed back, redeemed points are refunded,
+    the visit and lifetime spend the sale added come off, and the tier is
+    recomputed from the corrected visit count. Idempotent per invoice via
+    the `void_reversal` ledger entry; the balance never goes below zero
+    (points already spent elsewhere stay spent, and the clamp is what the
+    ledger's `balance_after` records).
+    """
+    customer = lock_one(db, Customer, invoice.customer_id, id_column=Customer.customer_id)
+    if customer is None:
+        return
+
+    already = (
+        db.query(LoyaltyLedgerEntry.id)
+        .filter(
+            LoyaltyLedgerEntry.invoice_id == invoice.id,
+            LoyaltyLedgerEntry.entry_type == "void_reversal",
+        )
+        .first()
+    )
+    if already is not None:
+        return
+
+    entries = (
+        db.query(LoyaltyLedgerEntry)
+        .filter(LoyaltyLedgerEntry.invoice_id == invoice.id)
+        .all()
+    )
+    earned = sum(
+        (Decimal(str(e.points or 0)) for e in entries if e.entry_type == "earn"),
+        Decimal("0.00"),
+    )
+    redeemed = sum(
+        (-Decimal(str(e.points or 0)) for e in entries if e.entry_type == "redeem"),
+        Decimal("0.00"),
+    )
+
+    current = Decimal(str(customer.loyalty_points or 0))
+    new_balance = max(Decimal("0.00"), current + redeemed - earned).quantize(Decimal("0.01"))
+    customer.loyalty_points = new_balance
+    customer.visits_count = max(0, int(customer.visits_count or 0) - 1)
+    customer.lifetime_spend = max(
+        Decimal("0.00"),
+        Decimal(str(customer.lifetime_spend or 0)) - Decimal(str(invoice.total_amount or 0)),
+    )
+    db.add(customer)
+    db.add(
+        LoyaltyLedgerEntry(
+            customer_id=customer.customer_id,
+            invoice_id=invoice.id,
+            entry_type="void_reversal",
+            points=(new_balance - current).quantize(Decimal("0.01")),
+            balance_after=new_balance,
+            note="invoice void reversal",
+        )
+    )
+    refresh_customer_tier(db, customer)
+
+
+def reverse_partial_invoice_loyalty(
+    db: Session,
+    invoice,
+    *,
+    fraction_returned: Decimal,
+    refund_total: Decimal,
+    request_id: int,
+) -> None:
+    """Proportional loyalty reversal for a partial return. Caller commits.
+
+    `fraction_returned` is this return's share of the ORIGINAL invoice
+    subtotal, so sequential partial returns claw back exactly the earned
+    slice each time — never more than was earned. Redeemed points come
+    back by the same slice; balance is clamped at zero.
+    """
+    fraction = Decimal(str(fraction_returned or 0))
+    if fraction <= 0:
+        return
+    customer = lock_one(db, Customer, invoice.customer_id, id_column=Customer.customer_id)
+    if customer is None:
+        return
+
+    entries = (
+        db.query(LoyaltyLedgerEntry)
+        .filter(LoyaltyLedgerEntry.invoice_id == invoice.id)
+        .all()
+    )
+    earned = sum(
+        (Decimal(str(e.points or 0)) for e in entries if e.entry_type == "earn"),
+        Decimal("0.00"),
+    )
+    redeemed = sum(
+        (-Decimal(str(e.points or 0)) for e in entries if e.entry_type == "redeem"),
+        Decimal("0.00"),
+    )
+
+    current = Decimal(str(customer.loyalty_points or 0))
+    delta = (redeemed - earned) * fraction
+    new_balance = max(Decimal("0.00"), current + delta).quantize(Decimal("0.01"))
+    customer.loyalty_points = new_balance
+    customer.lifetime_spend = max(
+        Decimal("0.00"),
+        Decimal(str(customer.lifetime_spend or 0)) - Decimal(str(refund_total or 0)),
+    )
+    db.add(customer)
+    db.add(
+        LoyaltyLedgerEntry(
+            customer_id=customer.customer_id,
+            invoice_id=invoice.id,
+            entry_type="return_reversal",
+            points=(new_balance - current).quantize(Decimal("0.01")),
+            balance_after=new_balance,
+            note=f"partial return #{request_id}",
+        )
+    )
+    refresh_customer_tier(db, customer)

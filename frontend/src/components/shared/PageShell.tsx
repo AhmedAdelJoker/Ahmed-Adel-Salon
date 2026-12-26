@@ -47,8 +47,10 @@ export function PageShell({
       className={cn(
         "erp-page-container",
         fixed && "erp-page--fixed",
-        // Standard clearance for the fixed mobile bottom bar.
-        "pb-16 lg:pb-10",
+        // Standard clearance for the fixed mobile bottom bar. The bar is a
+        // floating pill (bottom-4 + ~70px tall ≈ 86px), so pb-16 (64px) hid
+        // the last row of content underneath it.
+        "pb-28 lg:pb-10",
         contained && "mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6",
         className,
       )}

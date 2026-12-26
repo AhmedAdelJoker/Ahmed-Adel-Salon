@@ -3,7 +3,11 @@
     "search": "Search by customer name or phone (/)...",
     "clearSearch": "Clear search",
     "allExperts": "All experts",
+    "filters": "Filters",
+    "removeFilter": "Remove filter: {{name}}",
+    "from": "From",
     "to": "to",
+    "dateRangeAria": "Date range",
     "quickFilter": "Quick filters:",
     "clearFilters": "Clear filters",
     "liveConnected": "Live connection active",
@@ -43,13 +47,31 @@
     "bookingsCount": "{{count}} bookings",
     "expectedRevenue": "Expected revenue",
     "showMore": "Show more ({{count}} remaining)",
-    "showMoreAria": "Show more bookings ({{count}} remaining)"
+    "showMoreAria": "Show more bookings ({{count}} remaining)",
+    "loadFailedTitle": "Could not load bookings",
+    "loadFailedMessage": "Something went wrong while fetching appointments. The data shown may be incomplete — please retry.",
+    "loadFailedRetry": "Retry"
+  },
+  "statusActions": {
+    "start": "Start",
+    "finish": "Finish",
+    "cancel": "Cancel",
+    "cancelAria": "Cancel appointment",
+    "awaitingPayment": "Awaiting payment",
+    "completed": "Completed"
   },
   "page": {
     "title": "Bookings management",
     "subtitle": "A complete booking system connected to the POS, the reception board, and the customer records.",
+    "titleTimeline": "Smart timeline",
+    "subtitleTimeline": "Manage the daily schedule with precision",
     "badgeOn": "Live",
     "badgeOff": "Offline"
+  },
+  "views": {
+    "groupLabel": "Appointments view",
+    "list": "List & cards",
+    "timeline": "Timeline"
   },
   "header": {
     "goReceptionAria": "Go to the live reception board",
@@ -83,6 +105,8 @@
     "viewCustomerTitle": "View full customer profile",
     "unCommitted": "Frequently cancels",
     "phoneUnavailable": "Not available",
+    "online": "Online",
+    "unknownCustomer": "Unknown customer",
     "barberLabel": "Assigned expert",
     "barberUnassigned": "Unassigned",
     "lateMinutes": "Late by {{minutes}} min",
@@ -106,6 +130,7 @@
     "barberPlaceholder": "Choose an expert...",
     "availableSlots": "Available times",
     "noSlots": "No available times for this expert on the selected date",
+    "loadingSlots": "Loading available times...",
     "slotsError": "Failed to load available times",
     "chosenTime": "Selected time",
     "appointmentTime": "Appointment time",
@@ -129,6 +154,7 @@
     "minus15": "-15 min",
     "plus15": "+15 min",
     "pickSlot": "Pick this time",
+    "slotUntil": "until {{time}}",
     "slotTaken": "Booked — unavailable",
     "pickSlotAria": "Pick the time {{time}}",
     "slotTakenAria": "The time {{time}} is booked and unavailable",
@@ -164,6 +190,7 @@
     "goingToPos": "Heading to the POS cashier...",
     "activated": "Booking activated and sent to the reception board",
     "activateFailed": "Failed to activate the booking",
+    "loadBookingFailed": "Could not load the requested booking. Please retry.",
     "rescheduled": "Booking rescheduled successfully",
     "rescheduleFailed": "Failed to reschedule the booking",
     "barberChanged": "Expert changed successfully",
@@ -175,9 +202,12 @@
     "cancelFailed": "Failed to cancel the booking",
     "conflictCheckFailed": "Could not verify appointment conflicts. Review times manually before saving.",
     "slotsLoadFailed": "Could not load available times. Retry before choosing the appointment.",
+    "duplicateCheckFailed": "Could not check for a duplicate booking today. Review the customer's bookings before saving.",
+    "customerSearchFailed": "Customer search failed. Check the connection and try again.",
     "pickedCustomer": "Selected: {{name}}",
     "phoneRequiredSearch": "Enter the customer's phone number to search",
     "nameRequired": "Enter the new customer's name",
+    "phoneRequiredNew": "Enter a valid phone number for the new customer",
     "barberRequired": "Choose the assigned expert",
     "timeRequired": "Choose the appointment time",
     "serviceRequired": "Choose at least one service",
@@ -187,7 +217,30 @@
     "updated": "Booking updated successfully",
     "created": "Booking created successfully",
     "saveFailed": "An error occurred while saving",
-    "pastEditForbidden": "Past-day bookings cannot be edited. Please create a new booking."
+    "pastEditForbidden": "Past-day bookings cannot be edited. Please create a new booking.",
+    "queuedOffline": "No server connection — change saved locally and will be sent when the connection returns ({{count}} pending)",
+    "offlineReplayed": "{{count}} queued change(s) sent to the server",
+    "offlineReplayFailed": "{{count}} queued change(s) were rejected by the server — review the pending queue",
+    "versionConflict": "This booking was changed elsewhere — the page was refreshed; review the latest version and try again"
+  },
+  "offlineQueue": {
+    "title": "Offline changes — waiting to send",
+    "empty": "No pending changes right now",
+    "retryAll": "Retry sending now",
+    "close": "Close",
+    "discard": "Discard",
+    "discardConfirm": "Confirm discard",
+    "createBooking": "New booking",
+    "patchBooking": "Booking change",
+    "queuedAt": "Saved at {{time}}",
+    "lastError": "Last server error: {{error}}"
+  },
+  "whatsapp": {
+    "noPhone": "The customer's phone number is unavailable",
+    "barberFallback": "your expert",
+    "reminder": "Hello {{name}} 👋✨\nA reminder of your appointment today, {{date}} at {{time}} with {{barber}} at {{brand}}.\nWe look forward to seeing you! 💈✂️",
+    "confirm": "Welcome {{name}} ✨\nYour appointment is confirmed for {{date}} at {{time}} with {{barber}} at {{brand}}.\nWe're always happy to serve you! ✂️🌟",
+    "thankYou": "Dear {{name}} 🌟\nWe were delighted by your visit today at {{brand}}!\nWe hope you loved the experience and look forward to seeing you again soon! ✨💈"
   },
   "status": {
     "PENDING": "Under review",

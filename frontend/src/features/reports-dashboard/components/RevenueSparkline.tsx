@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { cn } from "@/lib/core/utils";
+import { cn, formatCurrency } from "@/lib/core/utils";
 import { getIntlLocale } from "@/lib/format/locale";
 
 export interface RevenueSparklineProps {
@@ -38,7 +38,7 @@ export function RevenueSparkline({
     return (
       <div
         className={cn(
-          "flex h-16 items-center justify-center rounded-xl border border-dashed border-line text-[10px] font-black text-content-secondary",
+          "flex h-16 items-center justify-center rounded-xl border border-dashed border-line text-xs font-black text-content-secondary",
           className,
         )}
       >
@@ -70,11 +70,11 @@ export function RevenueSparkline({
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
-        className="h-16 w-full overflow-visible"
+        className="h-20 w-full overflow-visible"
         role="img"
         aria-label={
           hasRevenue
-              ? t("revenueSparkline.hasRevenue", { days: data.length, peak })
+              ? t("revenueSparkline.hasRevenue", { days: data.length, peak: formatCurrency(peak) })
               : t("revenueSparkline.noRevenue", { days: data.length })
         }
       >
@@ -114,7 +114,7 @@ export function RevenueSparkline({
         )}
       </svg>
 
-      <div className="flex items-center justify-between text-[9px] font-black text-content-secondary">
+      <div className="flex items-center justify-between text-[11px] font-black text-content-secondary">
         <span>{data[0]?.date.slice(5)}</span>
         <span>
           {baseline != null && baseline > 0

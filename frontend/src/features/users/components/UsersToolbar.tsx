@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { Search, LayoutGrid, List } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/core/utils";
+import { useTranslation } from "react-i18next";
 
 export interface UsersToolbarProps {
   searchTerm: string;
@@ -11,6 +12,7 @@ export interface UsersToolbarProps {
 }
 
 export function UsersToolbar({ searchTerm, setSearchTerm, viewMode, setViewMode }: UsersToolbarProps) {
+  const { t } = useTranslation("owner");
   return (
     <>
       {/* Elegant Toolbar */}
@@ -21,11 +23,11 @@ export function UsersToolbar({ searchTerm, setSearchTerm, viewMode, setViewMode 
             size={16}
           />
           <Input
-            placeholder="البحث بالاسم أو البريد أو الرتبة..."
+            placeholder={t("usersPanel.searchPlaceholder")}
             className="h-11 ps-4 pe-11 rounded-xl bg-sunken border-line focus:border-accent focus:bg-raised shadow-sm transition-all font-bold text-sm"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            aria-label="بحث المستخدمين"
+            aria-label={t("usersPanel.searchAria")}
           />
         </div>
         <div className="flex bg-raised p-1 rounded-xl border border-line shadow-sm">
@@ -38,7 +40,7 @@ export function UsersToolbar({ searchTerm, setSearchTerm, viewMode, setViewMode 
                 : "text-content-secondary hover:bg-sunken hover:text-content",
             )}
           >
-            <LayoutGrid size={14} /> شبكة
+            <LayoutGrid size={14} /> {t("usersPanel.grid")}
           </button>
           <button
             onClick={() => setViewMode("table")}
@@ -49,7 +51,7 @@ export function UsersToolbar({ searchTerm, setSearchTerm, viewMode, setViewMode 
                 : "text-content-secondary hover:bg-sunken hover:text-content",
             )}
           >
-            <List size={14} /> قائمة
+            <List size={14} /> {t("usersPanel.list")}
           </button>
         </div>
       </div>

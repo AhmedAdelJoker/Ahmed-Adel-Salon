@@ -55,6 +55,23 @@ def create_working_hour(
     data = payload.model_dump()
     # Map legacy field to the unified schema
     data["employee_id"] = data.pop("barber_id")
+    # Upsert: one row per employee per weekday (unique index). Re-posting a
+    # day updates its hours instead of failing on the constraint.
+    existing = (
+        db.query(EmployeeWorkingHour)
+        .filter(
+            EmployeeWorkingHour.employee_id == data["employee_id"],
+            EmployeeWorkingHour.day_of_week == data["day_of_week"],
+        )
+        .first()
+    )
+    if existing:
+        existing.start_time = data["start_time"]
+        existing.end_time = data["end_time"]
+        existing.is_active = data.get("is_active", True)
+        db.commit()
+        db.refresh(existing)
+        return existing
     row = EmployeeWorkingHour(**data)
     db.add(row)
     db.commit()
@@ -90,6 +107,18 @@ def create_time_off(
     _ensure_employee(db, payload.barber_id)
     data = payload.model_dump()
     data["employee_id"] = data.pop("barber_id")
+    # Idempotent create: one day off per employee per date (unique index) —
+    # a repeat post returns the existing row instead of a constraint 500.
+    existing = (
+        db.query(EmployeeTimeOff)
+        .filter(
+            EmployeeTimeOff.employee_id == data["employee_id"],
+            EmployeeTimeOff.off_date == data["off_date"],
+        )
+        .first()
+    )
+    if existing:
+        return existing
     row = EmployeeTimeOff(**data)
     db.add(row)
     db.commit()

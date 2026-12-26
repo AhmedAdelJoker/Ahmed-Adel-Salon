@@ -1,0 +1,116 @@
+{
+  "startedAt": "2026-11-29T17:16:33.017Z",
+  "errors": [
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+  ],
+  "switch": {
+    "rtl": {
+      "before": {
+        "checked": "true",
+        "thumbX": 528,
+        "trackX": 527,
+        "thumbTranslate": "-20px"
+      },
+      "after": {
+        "checked": "false",
+        "thumbX": 548,
+        "trackX": 527,
+        "thumbTranslate": "0px"
+      },
+      "restored": {
+        "checked": "true",
+        "thumbX": 528,
+        "trackX": 527,
+        "thumbTranslate": "-20px"
+      }
+    },
+    "ltr": {
+      "before": {
+        "checked": "true",
+        "thumbX": 864,
+        "trackX": 841,
+        "thumbTranslate": "20px"
+      },
+      "after": {
+        "checked": "false",
+        "thumbX": 844,
+        "trackX": 841,
+        "thumbTranslate": "0px"
+      },
+      "restored": {
+        "checked": "true",
+        "thumbX": 864,
+        "trackX": 841,
+        "thumbTranslate": "20px"
+      }
+    }
+  },
+  "drilldown": {
+    "invoiceRequests": [
+      {
+        "skip": 0,
+        "limit": 1000,
+        "from": "2026-11-22",
+        "to": "2026-11-22"
+      },
+      {
+        "skip": 1000,
+        "limit": 1000,
+        "from": "2026-11-22",
+        "to": "2026-11-22"
+      }
+    ],
+    "expenseRequests": [
+      {
+        "skip": 0,
+        "limit": 200,
+        "from": "2026-11-22",
+        "to": "2026-11-22"
+      },
+      {
+        "skip": 200,
+        "limit": 200,
+        "from": "2026-11-22",
+        "to": "2026-11-22"
+      }
+    ],
+    "invoiceCountShown": true,
+    "expenseCountShown": true
+  },
+  "formats": {
+    "arabic": {
+      "premium": 1,
+      "excel": 3,
+      "accounting": 1
+    },
+    "english": {
+      "premium": 1,
+      "excel": 3,
+      "accounting": 1,
+      "direction": "ltr"
+    }
+  },
+  "latestRequest": {
+    "requests": 2,
+    "staleVisible": 0,
+    "latestVisible": 2
+  },
+  "summaryFailure": {
+    "messageVisible": 4,
+    "firstKpi": "إجمالي المعتمد\n\n—\n\nتعذر تحميل ملخص المصروفات؛ لن تُعرض قيم غير مؤكدة كأصفار."
+  },
+  "pdfUpload": {
+    "acceptedStatus": 200,
+    "rejectedStatus": 400,
+    "acceptedPreviewVisible": 1,
+    "storedUrl": "/uploads/expenses/5c5f779cdcbf443ea36555d227872e0f.pdf",
+    "detailsLinkVisible": 2,
+    "detailsLinkHref": "blob:http://127.0.0.1:5176/4a2b0f12-b4fa-4c3c-a12c-20a32d9d2b69",
+    "receiptStatus": 200,
+    "receiptContentType": "application/pdf",
+    "receiptBytes": 35,
+    "receiptPdf": true
+  },
+  "finishedAt": "2026-11-29T17:17:12.855Z"
+}

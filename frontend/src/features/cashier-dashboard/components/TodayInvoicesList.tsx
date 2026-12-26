@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "@/i18n";
 import {
   ArrowRight,
   Eye,
@@ -7,7 +9,8 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { ContentPanel } from "@/components/shared/PremiumUI";
+import { TableCard } from "@/components/shared/TableCard";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -20,6 +23,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { formatCurrency } from "@/lib/core/utils";
+import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 import type { TodayInvoice } from "@/features/cashier-dashboard/types";
 
 export function highlightText(
@@ -33,7 +37,7 @@ export function highlightText(
     regex.test(part) ? (
       <mark
         key={i}
-        className="bg-accent/20 text-accent font-black rounded-sm px-0.5"
+        className="bg-accent/20 text-accent font-bold rounded-sm px-0.5"
       >
         {part}
       </mark>
@@ -62,11 +66,14 @@ export function TodayInvoicesList({
   onPrint,
   onRequestAdjustment,
 }: TodayInvoicesListProps) {
+  const { t } = useTranslation("dashboards");
+  const { pageRows, page, setPage, total } = usePagedRows(invoices, TABLE_PAGE_SIZE);
   return (
-    <ContentPanel className={undefined}
-      title="إدارة مبيعات اليوم"
-      subtitle="متابعة وتعديل فواتير اليوم بشكل سريع"
-      actions={
+    <TableCard
+      title={t("cashier.invoicesList.title")}
+      description={t("cashier.invoicesList.description")}
+      count={invoices.length}
+      tools={
         <div className="flex items-center gap-2">
           <div className="relative">
             <Search
@@ -76,67 +83,86 @@ export function TodayInvoicesList({
             <Input
               value={searchTerm}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="بحث برقم الفاتورة أو العميل..."
-              className="pe-9 h-9 text-[11px] font-bold"
+              placeholder={t("cashier.invoicesList.searchPlaceholder")}
+              aria-label={t("cashier.invoicesList.searchPlaceholder")}
+              className="pe-9 h-9 text-xs font-bold"
             />
           </div>
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={onArchive}
-            className="text-[10px] font-black uppercase"
+            className="h-9 text-xs font-bold"
           >
-            الأرشيف <ArrowRight size={14} className="me-2 rotate-180" />
+            {t("cashier.invoicesList.archive")} <ArrowRight size={14} className="me-2 rotate-180" />
           </Button>
         </div>
+      }
+      footer={
+        total > TABLE_PAGE_SIZE ? (
+          <div className="border-t border-line px-2 py-1">
+            <Pagination
+              paginator={createPaginationState({
+                page,
+                size: TABLE_PAGE_SIZE,
+                total,
+              })}
+              onPageChange={setPage}
+              showSizeChanger={false}
+              locale={i18n.language.startsWith("ar") ? "ar" : "en"}
+            />
+          </div>
+        ) : undefined
       }
     >
       <div className="overflow-x-auto max-h-[400px] overflow-y-auto">
         <Table>
           <TableHeader className="sticky top-0 bg-raised z-10">
             <TableRow>
-              <TableHead className="h-10 text-[10px] font-black uppercase">
-                رقم الفاتورة
+              <TableHead className="h-10 text-xs font-bold">
+                {t("cashier.invoicesList.invoiceNo")}
               </TableHead>
-              <TableHead className="h-10 text-[10px] font-black uppercase">
-                العميل
+              <TableHead className="h-10 text-xs font-bold">
+                {t("cashier.invoicesList.customer")}
               </TableHead>
-              <TableHead className="h-10 text-[10px] font-black uppercase">
-                القيمة
+              <TableHead className="h-10 text-xs font-bold">
+                {t("cashier.invoicesList.value")}
               </TableHead>
-              <TableHead className="h-10 text-[10px] font-black uppercase text-center">
-                الدفع
+              <TableHead className="h-10 text-xs font-bold text-center">
+                {t("cashier.invoicesList.payment")}
               </TableHead>
-              <TableHead className="h-10 text-[10px] font-black uppercase text-center">
-                إجراءات
+              <TableHead className="h-10 text-xs font-bold text-center">
+                {t("cashier.invoicesList.actions")}
               </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {invoices.length > 0 ? (
-              invoices.map((inv) => (
+              pageRows.map((inv) => (
                 <TableRow
                   key={inv.id}
                   className="hover:bg-sunken/50 transition-colors group"
                 >
-                  <TableCell className="py-3 font-black text-content tabular-nums text-xs">
+                  <TableCell className="py-3 font-extrabold text-content tabular-nums text-xs">
                     #{highlightText(inv.invoice_no || inv.id, searchTerm)}
                   </TableCell>
                   <TableCell className="py-3 text-xs font-bold text-content-secondary">
                     {highlightText(
-                      inv.customer_name || "عميل عام",
+                      inv.customer_name || t("cashier.invoicesList.generalCustomer"),
                       searchTerm,
                     )}
                   </TableCell>
-                  <TableCell className="py-3 text-xs font-black text-accent tabular-nums">
+                  <TableCell className="py-3 text-xs font-extrabold text-accent tabular-nums">
                     {formatCurrency(inv.total_amount)}
                   </TableCell>
                   <TableCell className="py-3 text-center">
                     <Badge
                       variant="secondary"
-                      className="text-[8px] h-4 px-1.5 uppercase font-black"
+                      className="text-xs h-6 px-2 font-bold"
                     >
-                      {inv.payment_method === "cash" ? "نقدي" : "شبكة"}
+                      {inv.payment_method === "cash"
+                        ? t("cashier.invoicesList.cash")
+                        : t("cashier.invoicesList.card")}
                     </Badge>
                   </TableCell>
                   <TableCell className="py-3">
@@ -144,7 +170,9 @@ export function TodayInvoicesList({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 hover:text-accent"
+                        className="h-9 w-9 border border-line bg-sunken/60 hover:bg-raised hover:text-accent"
+                        aria-label={t("cashier.invoicesList.view")}
+                        title={t("cashier.invoicesList.view")}
                         onClick={() => onView(inv)}
                       >
                         <Eye size={14} />
@@ -152,7 +180,9 @@ export function TodayInvoicesList({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 hover:text-accent"
+                        className="h-9 w-9 border border-line bg-sunken/60 hover:bg-raised hover:text-accent"
+                        aria-label={t("cashier.invoicesList.print")}
+                        title={t("cashier.invoicesList.print")}
                         onClick={() => onPrint(inv)}
                       >
                         <Printer size={14} />
@@ -160,7 +190,9 @@ export function TodayInvoicesList({
                       <Button
                         size="icon"
                         variant="ghost"
-                        className="h-7 w-7 hover:text-warning"
+                        className="h-9 w-9 border border-line bg-sunken/60 hover:bg-raised hover:text-warning"
+                        aria-label={t("cashier.invoicesList.adjustment")}
+                        title={t("cashier.invoicesList.adjustment")}
                         onClick={() => onRequestAdjustment(inv)}
                       >
                         <ShieldCheck size={14} />
@@ -179,8 +211,8 @@ export function TodayInvoicesList({
                     size={32}
                     className="mx-auto text-content-secondary mb-2"
                   />
-                  <p className="text-[10px] font-black">
-                    لا توجد فواتير مطابقة
+                  <p className="text-xs font-bold">
+                    {t("cashier.invoicesList.empty")}
                   </p>
                 </TableCell>
               </TableRow>
@@ -188,6 +220,6 @@ export function TodayInvoicesList({
           </TableBody>
         </Table>
       </div>
-    </ContentPanel>
+    </TableCard>
   );
 }

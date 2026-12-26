@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { ContentPanel } from "@/components/shared/PremiumUI";
 import { formatCurrency } from "@/lib/core/utils";
+import { getIntlLocale } from "@/lib/format/locale";
 import { InsightCard } from "@/features/reports-dashboard";
 import type { CancellationStats, DailyPoint } from "@/features/reports-dashboard";
 
@@ -13,26 +14,38 @@ export interface SmartInsightsProps {
   daily?: DailyPoint[] | null;
 }
 
+/** "2026-11-26" -> a localized day label, without timezone shifting. */
+function formatDayLabel(isoDate: string, locale: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  if (!year || !month || !day) return isoDate;
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
 export function SmartInsights({
   newCustomersThisWeek,
   onNavigate,
   cancellations,
   daily,
 }: SmartInsightsProps) {
-  const { t } = useTranslation("owner");
+  const { t, i18n } = useTranslation("owner");
+  const locale = getIntlLocale(i18n.language);
   const bestDay =
     daily && daily.length > 0
       ? daily.reduce((top, d) => (d.revenue > top.revenue ? d : top), daily[0])
       : null;
 
   return (
-    <ContentPanel className="border-accent/10 bg-accent/5" title={undefined} subtitle={undefined} actions={undefined}>
+    <ContentPanel className="border-line shadow-none rounded-xl" title={undefined} subtitle={undefined} actions={undefined}>
       <div className="flex items-center justify-between mb-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-white">
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-soft text-accent">
           <Target size={20} />
         </div>
-        <Badge variant="primary" className="text-[9px] font-black px-2 py-0.5">
-          <Activity size={10} className="ms-1 animate-pulse" /> {t("smartInsights.badge")}
+        <Badge variant="primary" className="text-[11px] font-black px-2 py-0.5">
+          <Activity size={13} className="ms-1 animate-pulse" /> {t("smartInsights.badge")}
         </Badge>
       </div>
       <div className="space-y-4">
@@ -52,7 +65,7 @@ export function SmartInsights({
               : t("smartInsights.cancellationRateFailed")
           }
           actionLabel={t("smartInsights.reviewCancelled")}
-          onAction={() => onNavigate("/bookings?quickFilter=cancelled")}
+          onAction={() => onNavigate("/appointments?quickFilter=cancelled")}
         />
         <InsightCard
           icon={TrendingUp}
@@ -60,11 +73,16 @@ export function SmartInsights({
           title={t("smartInsights.bestDayTitle")}
           description={
             bestDay && bestDay.revenue > 0
-              ? t("smartInsights.bestDayValue", {
-                  date: bestDay.date,
-                  revenue: formatCurrency(bestDay.revenue),
-                  appointments: bestDay.appointments,
-                })
+              ? bestDay.appointments > 0
+                ? t("smartInsights.bestDayValue", {
+                    date: formatDayLabel(bestDay.date, locale),
+                    revenue: formatCurrency(bestDay.revenue),
+                    appointments: bestDay.appointments,
+                  })
+                : t("smartInsights.bestDayValueNoAppointments", {
+                    date: formatDayLabel(bestDay.date, locale),
+                    revenue: formatCurrency(bestDay.revenue),
+                  })
               : t("smartInsights.bestDayNoData")
           }
           actionLabel={t("smartInsights.viewOperationalReports")}

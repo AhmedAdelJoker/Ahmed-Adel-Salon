@@ -33,9 +33,9 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
 
   if (loading) {
     return (
-      <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
+      <PremiumCard className="p-0 overflow-hidden shadow-none rounded-xl" hoverable={false} animate={false}>
         <div className="flex items-center gap-2 px-5 pt-5">
-          <span className="text-[10px] font-black tracking-widest text-content-secondary uppercase">
+          <span className="text-[11px] font-black tracking-widest text-content-secondary uppercase">
             {t("needsAttention.title")}
           </span>
         </div>
@@ -66,7 +66,7 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
 
   if (counts.total === 0) {
     return (
-      <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
+      <PremiumCard className="p-0 overflow-hidden shadow-none rounded-xl" hoverable={false} animate={false}>
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-success-soft text-success">
@@ -88,7 +88,7 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
   }
 
   return (
-    <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
+    <PremiumCard className="p-0 overflow-hidden shadow-none rounded-xl" hoverable={false} animate={false}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-warning-soft text-warning">
@@ -96,7 +96,7 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
           </span>
           <div>
             <p className="text-sm font-black text-content">{t("needsAttention.title")}</p>
-            <p className="text-[10px] font-bold text-content-secondary">
+            <p className="text-[11px] font-bold text-content-secondary">
               {counts.total === 1
                 ? t("needsAttention.oneItem")
                 : t("needsAttention.manyItems", { count: counts.total })}
@@ -156,7 +156,7 @@ export function NeedsAttention({ onNavigate }: NeedsAttentionProps) {
           <button
             type="button"
             onClick={() => onNavigate("/owner/alerts")}
-            className="inline-flex items-center gap-1.5 text-[10px] font-black text-accent hover:underline"
+            className="inline-flex items-center gap-1.5 text-[11px] font-black text-accent hover:underline"
           >
             <AlertOctagon size={12} />
             {t("needsAttention.remaining", { count: counts.total - alerts.length })}
@@ -189,7 +189,7 @@ function CountPill({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-black",
+        "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-black",
         tones[tone],
       )}
     >

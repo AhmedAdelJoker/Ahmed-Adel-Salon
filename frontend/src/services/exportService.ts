@@ -132,6 +132,10 @@ export const exportService = {
       "application/pdf",
     );
   },
+
+  downloadZip: (endpoint: string, filename: string, params: Record<string, unknown> = {}) => {
+    return handleDownload(endpoint, ensureExtension(filename, "zip"), params, "application/zip");
+  },
 };
 
 export default exportService;

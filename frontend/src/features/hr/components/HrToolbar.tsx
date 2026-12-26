@@ -1,16 +1,44 @@
+import { useState } from "react";
 import {
+  Bookmark,
+  Download,
+  FileClock,
   LayoutGrid,
   List as ListIcon,
   Loader2,
   RefreshCw,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
-import type { HrStatusFilter, HrViewMode } from "@/features/hr/types";
+import { JOB_TITLES } from "@/features/hr/utils/constants";
+import { jobTitleLabel } from "@/features/hr/utils/helpers";
+import type { HrStatusFilter, HrViewMode, SavedView } from "@/features/hr/types";
 
 export type HrFilterCounts = {
   all: number;
@@ -34,6 +62,8 @@ export default function HrToolbar({
   setSearchTerm,
   statusFilter,
   setStatusFilter,
+  jobTitleFilter = "",
+  setJobTitleFilter,
   activeView,
   setActiveView,
   resultCount,
@@ -42,6 +72,18 @@ export default function HrToolbar({
   size,
   counts,
   onRefresh,
+  onExport,
+  savedViews = [],
+  onApplySavedView,
+  onSaveSavedView,
+  onDeleteSavedView,
+  departments = [],
+  departmentFilter = "",
+  onDepartmentChange,
+  contractSoonOnly = false,
+  onToggleContractSoon,
+  documentState = "",
+  onDocumentStateChange,
   refreshing = false,
   searchPending = false,
 }: {
@@ -49,6 +91,8 @@ export default function HrToolbar({
   setSearchTerm: (v: string) => void;
   statusFilter: HrStatusFilter;
   setStatusFilter: (v: HrStatusFilter) => void;
+  jobTitleFilter?: string;
+  setJobTitleFilter?: (v: string) => void;
   activeView: HrViewMode;
   setActiveView: (v: HrViewMode) => void;
   resultCount: number;
@@ -57,10 +101,25 @@ export default function HrToolbar({
   size: number;
   counts?: HrFilterCounts;
   onRefresh?: () => void;
+  onExport?: () => void;
+  savedViews?: SavedView[];
+  onApplySavedView?: (view: SavedView) => void;
+  onSaveSavedView?: (name: string) => void;
+  onDeleteSavedView?: (id: string) => void;
+  departments?: string[];
+  departmentFilter?: string;
+  onDepartmentChange?: (value: string) => void;
+  contractSoonOnly?: boolean;
+  onToggleContractSoon?: (value: boolean) => void;
+  documentState?: string;
+  onDocumentStateChange?: (value: string) => void;
   refreshing?: boolean;
   searchPending?: boolean;
 }) {
   const { t } = useTranslation("owner");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [viewName, setViewName] = useState("");
 
   const filters: Array<{
     value: HrStatusFilter;
@@ -108,13 +167,82 @@ export default function HrToolbar({
                 type="button"
                 onClick={() => setSearchTerm("")}
                 aria-label={t("hr.clearSearch")}
-                className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-content-tertiary transition-colors hover:bg-sunken hover:text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="absolute end-0.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-content-tertiary transition-colors hover:bg-sunken hover:text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 <X size={14} />
               </button>
             )
           )}
         </div>
+
+        {setJobTitleFilter && (
+          <Select
+            value={jobTitleFilter || "all"}
+            onValueChange={(value) =>
+              setJobTitleFilter(value === "all" ? "" : value)
+            }
+          >
+            <SelectTrigger
+              aria-label={t("hr.jobTitle")}
+              className="h-10 w-full rounded-lg border-line bg-sunken text-xs font-semibold text-content-secondary focus:border-accent focus:bg-raised sm:w-44"
+            >
+              <SelectValue placeholder={t("hr.jobTitle")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("hr.filterAll")}</SelectItem>
+              {JOB_TITLES.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {jobTitleLabel(option.value, t)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+
+        {onDepartmentChange && (
+          <Select
+            value={departmentFilter || "all"}
+            onValueChange={(value) =>
+              onDepartmentChange(value === "all" ? "" : value)
+            }
+          >
+            <SelectTrigger
+              aria-label={t("hr.departmentLabel")}
+              className="h-10 w-full rounded-lg border-line bg-sunken text-xs font-semibold text-content-secondary focus:border-accent focus:bg-raised sm:w-40"
+            >
+              <SelectValue placeholder={t("hr.departmentLabel")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("hr.filterAll")}</SelectItem>
+              {departments.map((dept) => (
+                <SelectItem key={dept} value={dept}>
+                  {dept}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+
+        {onDocumentStateChange && (
+          <Select
+            value={documentState || "all"}
+            onValueChange={(value) =>
+              onDocumentStateChange(value === "all" ? "" : value)
+            }
+          >
+            <SelectTrigger
+              aria-label={t("hr.documentState")}
+              className="h-10 w-full rounded-lg border-line bg-sunken text-xs font-semibold text-content-secondary focus:border-accent focus:bg-raised sm:w-44"
+            >
+              <SelectValue placeholder={t("hr.documentState")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("hr.filterAll")}</SelectItem>
+              <SelectItem value="missing">{t("hr.noDocuments")}</SelectItem>
+              <SelectItem value="expired">{t("hr.hasExpiredDocs")}</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
 
         <div
           className="flex flex-wrap items-center gap-1"
@@ -130,10 +258,10 @@ export default function HrToolbar({
                 onClick={() => setStatusFilter(filter.value)}
                 aria-pressed={pressed}
                 className={cn(
-                  "inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-[11px] font-semibold transition-colors",
+                  "inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors",
                   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                   pressed
-                    ? "border-accent bg-accent text-content-on-accent"
+                    ? "border-accent-600 bg-accent-600 text-white"
                     : "border-line bg-raised text-content-secondary hover:bg-sunken hover:text-content",
                 )}
               >
@@ -141,7 +269,7 @@ export default function HrToolbar({
                 {typeof filter.count === "number" && (
                   <span
                     className={cn(
-                      "rounded px-1 py-px font-mono text-[10px] tabular-nums",
+                      "rounded px-1 py-px font-mono text-xs tabular-nums",
                       pressed ? "bg-white/15" : "bg-sunken text-content-tertiary",
                     )}
                   >
@@ -152,11 +280,29 @@ export default function HrToolbar({
             );
           })}
         </div>
+
+        {onToggleContractSoon && (
+          <button
+            type="button"
+            aria-pressed={contractSoonOnly}
+            onClick={() => onToggleContractSoon(!contractSoonOnly)}
+            className={cn(
+              "inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors",
+              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+              contractSoonOnly
+                ? "border-accent-600 bg-accent-600 text-white"
+                : "border-line bg-raised text-content-secondary hover:bg-sunken hover:text-content",
+            )}
+          >
+            <FileClock size={14} aria-hidden="true" />
+            {t("hr.contractsSoonFilter")}
+          </button>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <span
-          className="font-mono text-[11px] tabular-nums text-content-tertiary"
+          className="font-mono text-xs tabular-nums text-content-tertiary"
           aria-live="polite"
         >
           {searchPending
@@ -168,6 +314,125 @@ export default function HrToolbar({
               })}
         </span>
 
+        {(onApplySavedView || onSaveSavedView) && (
+          <>
+            <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="h-10 gap-1.5 rounded-lg border-line bg-raised px-3 text-xs font-semibold text-content-secondary hover:text-content"
+                >
+                  <Bookmark size={15} aria-hidden="true" />
+                  <span className="hidden xl:inline">{t("hr.savedViews")}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                {savedViews.length === 0 ? (
+                  <div className="px-2 py-1.5 text-xs font-medium leading-relaxed text-content-secondary">
+                    {t("hr.noSavedViews")}
+                  </div>
+                ) : (
+                  savedViews.map((view) => (
+                    <div key={view.id} className="flex items-center gap-1 px-1 py-0.5">
+                      <button
+                        type="button"
+                        className="flex h-10 min-w-0 flex-1 items-center rounded-md px-2 text-start text-sm font-semibold text-content transition-colors hover:bg-sunken"
+                        onClick={() => {
+                          onApplySavedView?.(view);
+                          setMenuOpen(false);
+                        }}
+                      >
+                        <span className="truncate">{view.name}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t("hr.deleteSavedView")}
+                        title={t("hr.deleteSavedView")}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-content-tertiary transition-colors hover:bg-danger-bg hover:text-danger"
+                        onClick={() => onDeleteSavedView?.(view.id)}
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))
+                )}
+                {onSaveSavedView && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        setMenuOpen(false);
+                        setViewName("");
+                        setSaveOpen(true);
+                      }}
+                    >
+                      <Bookmark size={15} className="me-2" aria-hidden="true" />
+                      {t("hr.saveCurrentView")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
+              <DialogContent className="rounded-2xl border-line bg-raised p-6 shadow-premium sm:max-w-sm">
+                <DialogHeader>
+                  <DialogTitle className="text-base font-black text-content">
+                    {t("hr.saveCurrentView")}
+                  </DialogTitle>
+                </DialogHeader>
+                <Input
+                  autoFocus
+                  value={viewName}
+                  onChange={(e) => setViewName(e.target.value)}
+                  placeholder={t("hr.viewName")}
+                  aria-label={t("hr.viewName")}
+                  className="h-11 rounded-xl border-line bg-sunken px-3 text-sm font-semibold text-content focus-visible:border-accent focus-visible:bg-raised"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && viewName.trim()) {
+                      onSaveSavedView?.(viewName);
+                      setViewName("");
+                      setSaveOpen(false);
+                    }
+                  }}
+                />
+                <DialogFooter className="gap-2 sm:gap-0">
+                  <Button
+                    variant="outline"
+                    onClick={() => setSaveOpen(false)}
+                    className="h-11 rounded-xl px-5 text-sm font-bold"
+                  >
+                    {t("hr.cancel")}
+                  </Button>
+                  <Button
+                    disabled={!viewName.trim()}
+                    onClick={() => {
+                      onSaveSavedView?.(viewName);
+                      setViewName("");
+                      setSaveOpen(false);
+                    }}
+                    className="h-11 rounded-xl bg-accent-600 px-5 text-sm font-bold text-white hover:bg-accent-700"
+                  >
+                    {t("hr.saveCurrentView")}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </>
+        )}
+
+        {onExport && (
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={onExport}
+            title={t("hr.exportCsv")}
+            aria-label={t("hr.exportCsv")}
+            className="h-10 w-10 rounded-lg border-line bg-raised text-content-secondary hover:text-content"
+          >
+            <Download size={16} aria-hidden="true" />
+          </Button>
+        )}
+
         {onRefresh && (
           <Button
             variant="outline"
@@ -176,7 +441,7 @@ export default function HrToolbar({
             disabled={refreshing}
             title={t("hr.refresh")}
             aria-label={t("hr.refresh")}
-            className="h-9 w-9 rounded-lg border-line bg-raised text-content-secondary hover:text-content"
+            className="h-10 w-10 rounded-lg border-line bg-raised text-content-secondary hover:text-content"
           >
             <RefreshCw
               size={15}
@@ -210,7 +475,7 @@ export default function HrToolbar({
               aria-pressed={activeView === view.mode}
               title={view.label}
               className={cn(
-                "flex h-8 items-center gap-1.5 rounded-md px-3 text-[11px] font-semibold transition-colors",
+                "flex h-10 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors",
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
                 activeView === view.mode
                   ? "bg-raised text-content shadow-sm"

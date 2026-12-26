@@ -44,10 +44,10 @@ export function ActivityChart({
       }
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/70">
+        <p className="text-label-sm font-black uppercase tracking-[0.18em] text-white/70">
           {t("inventoryArchive.activityTitle")}
         </p>
-        <div className="flex items-center gap-3 text-[9px] font-black uppercase tracking-wide text-white/70">
+        <div className="flex items-center gap-3 text-label-sm font-black uppercase tracking-wide text-white/70">
           <span className="flex items-center gap-1.5">
             <span aria-hidden className="h-2 w-2 rounded-sm bg-success/90" />
             {t("inventoryArchive.legendAdds")}

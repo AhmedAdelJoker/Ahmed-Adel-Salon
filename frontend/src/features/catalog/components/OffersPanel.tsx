@@ -1,12 +1,13 @@
 /** Catalog OffersPanel (moved from ServicesManagement page, no logic changes). */
 import { useState } from "react";
-import { Gift, Percent, Pencil, Trash2 } from "lucide-react";
+import { Archive, Gift, Percent, Pencil } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { formatCurrency } from "@/lib/core/utils";
-import { currencyLabel } from "@/lib/core/currency";
 import { resolveAssetUrl } from "@/lib/media/assetUrl";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ContentPanel } from "@/components/shared/PremiumUI";
+import { TableCard } from "@/components/shared/TableCard";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
 import {
   Table,
   TableBody,
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/table";
 import { isItemActive } from "@/features/catalog/constants";
 import type { OfferRecord } from "@/types/catalog";
+import { TABLE_PAGE_SIZE, usePagedRows } from "@/lib/ui/tablePagination";
 
 /**
  * An offer past its `end_date`.
@@ -73,14 +75,16 @@ export default function OffersPanel({
 }: {
   rows: OfferRecord[];
   onEdit: (offer: OfferRecord) => void;
-  onDelete: (id: number | string) => void;
+  onDelete: (id: number | string, version?: number | null) => void;
 }) {
+  const { i18n } = useTranslation();
+  const { pageRows, page, setPage, total } = usePagedRows(rows, TABLE_PAGE_SIZE);
   return (
         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-          <ContentPanel
+          <TableCard
             title="باقات العروض الترويجية"
-            subtitle="إدارة الحزم التسويقية والخصومات الزمنية لزيادة معدل مبيعات الخدمات."
-            noPadding
+            description="إدارة الحزم التسويقية والخصومات الزمنية لزيادة معدل مبيعات الخدمات."
+            count={rows.length}
           >
             {rows.length === 0 ? (
               <div className="py-16 flex flex-col items-center justify-center text-center opacity-60">
@@ -114,7 +118,7 @@ export default function OffersPanel({
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {rows.map((offer) => (
+                      {pageRows.map((offer) => (
                         <TableRow key={offer.id} className="border-line/40 hover:bg-sunken/30">
                           <TableCell className="px-5 py-4 max-w-[280px]">
                             <div className="flex items-center gap-3 min-w-0">
@@ -134,10 +138,7 @@ export default function OffersPanel({
                           </TableCell>
                           <TableCell className="whitespace-nowrap">
                             <div className="text-sm font-black tabular-nums text-success">
-                              {offer.offer_price}{" "}
-                              <span className="text-[10px] font-bold">
-                                {currencyLabel()}
-                              </span>
+                              {formatCurrency(offer.offer_price)}
                               {offer.original_price && (
                                 <span className="text-[11px] font-bold text-content-secondary line-through me-2">
                                   {formatCurrency(offer.original_price)}
@@ -180,11 +181,13 @@ export default function OffersPanel({
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => onDelete(offer.id as number | string)}
+                                onClick={() =>
+                                  onDelete(offer.id as number | string, offer.version ?? null)
+                                }
                                 className="h-8 w-8 rounded-xl border bg-raised text-content-secondary hover:text-danger"
-                                aria-label="حذف العرض"
+                                aria-label="أرشفة العرض"
                               >
-                                <Trash2 size={14} />
+                                <Archive size={14} />
                               </Button>
                             </div>
                           </TableCell>
@@ -195,7 +198,7 @@ export default function OffersPanel({
                 </div>
 
                 <div className="grid gap-3 p-4 sm:hidden">
-                  {rows.map((offer) => (
+                  {pageRows.map((offer) => (
                     <div key={offer.id} className="rounded-2xl border bg-raised p-4 space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
@@ -234,19 +237,36 @@ export default function OffersPanel({
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => onDelete(offer.id as number | string)}
+                          onClick={() =>
+                            onDelete(offer.id as number | string, offer.version ?? null)
+                          }
                           className="h-9 w-9 rounded-xl border text-content-secondary"
-                          aria-label="حذف العرض"
+                          aria-label="أرشفة العرض"
                         >
-                          <Trash2 size={14} />
+                          <Archive size={14} />
                         </Button>
                       </div>
                     </div>
                   ))}
                 </div>
+
+                {total > TABLE_PAGE_SIZE && (
+                  <div className="border-t border-line px-2 py-1">
+                    <Pagination
+                      paginator={createPaginationState({
+                        page,
+                        size: TABLE_PAGE_SIZE,
+                        total,
+                      })}
+                      onPageChange={setPage}
+                      showSizeChanger={false}
+                      locale={i18n.language.startsWith("ar") ? "ar" : "en"}
+                    />
+                  </div>
+                )}
               </>
             )}
-          </ContentPanel>
+          </TableCard>
         </div>
   );
 }

@@ -23,12 +23,4 @@ export interface SecurityState {
   current_password: string;
   new_password: string;
   confirm_password: string;
-  two_factor: boolean;
-}
-
-export interface AppearanceState {
-  theme: string;
-  compact_mode: boolean;
-  animations: boolean;
-  sound: boolean;
 }

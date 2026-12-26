@@ -1,884 +1,749 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getIntlLocale } from "@/lib/format/locale";
-import { useNavigate } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import api from "@/services/api";
-import { adaptList } from "@/services/apiAdapter";
-import { formatCurrency, getApiErrorMessage } from "@/lib/core/utils";
-import { expenseCatLabelFor } from "@/features/financial-reports/utils";
-import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-
-
-import { Badge } from "@/components/ui/badge";
-import { TableCard } from "@/components/shared/TableCard";
-import {
-  PageHeader,
-  PremiumCard,
-} from "@/components/shared/PremiumUI";
-import { Pagination, createPaginationState } from "@/components/shared/Pagination";
-import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import {
-  RefreshCw,
-  FileText,
-  ShieldCheck,
-  Wallet,
-  Users,
+  AlertTriangle,
   Calendar,
+  Check,
+  Clock,
+  FileText,
+  Percent,
+  RefreshCw,
+  ShieldCheck,
+  Users,
+  Wallet,
+  X,
 } from "lucide-react";
 
-type TabId = "adjustments" | "expenses" | "payroll" | "expenseEdits";
+import { useAuth } from "@/context/AuthContext";
+import api from "@/services/api";
+import { getIntlLocale } from "@/lib/format/locale";
+import { normalizeRole } from "@/lib/access/roles";
+import { cn, getApiErrorMessage } from "@/lib/core/utils";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Pagination, createPaginationState } from "@/components/shared/Pagination";
+import { PageHeader } from "@/components/shared/PremiumUI";
+import { StatStrip } from "@/components/shared/StatStrip";
+import { TableCard } from "@/components/shared/TableCard";
 
-type DecisionDialog = {
-  open: boolean;
-  action: "approve" | "reject";
-  tab: TabId;
-  request: any | null;
+import {
+  ApprovalsToolbar,
+  DecisionDialog,
+  DetailDrawer,
+  QUEUE_IDS,
+  QueueTable,
+  SIZE,
+  SavedViewsMenu,
+  SLA_HOURS,
+  ageInHours,
+  ageOf,
+  createdTime,
+  isPendingStage,
+  queueLabel,
+  toQueueRow,
+  useApprovalQueues,
+  type ApprovalEvent,
+  type ApprovalViewPayload,
+  type QueueQuery,
+  type QueueSort,
+  type DecisionAction,
+  type DecisionState,
+  type ExpenseEditRow,
+  type QueueId,
+  type QueueRow,
+} from "@/features/approvals";
+
+const QUEUE_ICONS = {
+  adjustments: FileText,
+  expenses: Wallet,
+  payroll: Users,
+  expenseEdits: Calendar,
+  discounts: Percent,
+} as const;
+
+const isTabId = (value: string | null): value is QueueId =>
+  value !== null && (QUEUE_IDS as string[]).includes(value);
+
+const sameUserId = (left: unknown, right: unknown): boolean =>
+  left !== null &&
+  left !== undefined &&
+  right !== null &&
+  right !== undefined &&
+  String(left) === String(right);
+
+const decisionEndpoint = (queue: QueueId, id: number, action: DecisionAction): string => {
+  if (queue === "adjustments") return `/invoice-adjustment-requests/${id}/${action}`;
+  if (queue === "expenses") return `/expenses/${id}/${action}`;
+  if (queue === "expenseEdits") return `/expense-edit-requests/${id}/${action}`;
+  if (queue === "discounts") return `/discount-approvals/${id}/${action}`;
+  // Payroll approval is the audit step (draft -> audited); paying stays
+  // an owner/admin action on the payroll page.
+  return action === "approve" ? `/payroll/${id}/audit` : `/payroll/${id}/cancel`;
 };
+
+/**
+ * Each queue has its own decision payload today: the discount endpoint reads
+ * `decision_note`, everything else reads `manager_note`. The field name is a
+ * property of the queue, not of the dialog.
+ */
+const decisionPayload = (queue: QueueId | undefined, note: string): Record<string, string | undefined> =>
+  queue === "discounts"
+    ? { decision_note: note || undefined }
+    : { manager_note: note || undefined };
+
+const EMPTY_DECISION: DecisionState = { open: false, action: "approve", rows: [] };
 
 export default function ApprovalsPage() {
   const { t, i18n } = useTranslation("owner");
+  const { user } = useAuth();
   const locale = getIntlLocale(i18n.resolvedLanguage || i18n.language || "ar");
-  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState<TabId>("adjustments");
-  const [loading, setLoading] = useState(false);
-  const [adjustments, setAdjustments] = useState<any[]>([]);
-  const [expenses, setExpenses] = useState<any[]>([]);
-  const [expenseEdits, setExpenseEdits] = useState<any[]>([]);
-  const [payroll, setPayroll] = useState<any[]>([]);
-  const [totalAdjustments, setTotalAdjustments] = useState(0);
-  const [totalExpenses, setTotalExpenses] = useState(0);
-  const [totalExpenseEdits, setTotalExpenseEdits] = useState(0);
-  const [totalPayroll, setTotalPayroll] = useState(0);
-  const [pageAdjustments, setPageAdjustments] = useState(1);
-  const [pageExpenses, setPageExpenses] = useState(1);
-  const [pageExpenseEdits, setPageExpenseEdits] = useState(1);
-  const [pagePayroll, setPagePayroll] = useState(1);
-  const SIZE = 20;
+  const initialTab = useMemo(() => {
+    const fromUrl = searchParams.get("tab");
+    return isTabId(fromUrl) ? fromUrl : "adjustments";
+    // Only the landing value matters; later param changes are ours.
+  }, []);
 
-  const [detailItem, setDetailItem] = useState<any | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [decisionDialog, setDecisionDialog] = useState<DecisionDialog>({
-    open: false,
-    action: "approve",
-    tab: "adjustments",
-    request: null,
-  });
-  const [managerNote, setManagerNote] = useState("");
-  const [submittingId, setSubmittingId] = useState<any | null>(null);
+  const [activeTab, setActiveTab] = useState<QueueId>(initialTab);
+  const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState(query);
+  const [staleOnly, setStaleOnly] = useState(false);
+  const [sort, setSort] = useState<QueueSort>("oldest");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [detail, setDetail] = useState<QueueRow | null>(null);
+  const [timeline, setTimeline] = useState<ApprovalEvent[] | null>(null);
+  const [timelineLoading, setTimelineLoading] = useState(false);
+  const [decision, setDecision] = useState<DecisionState>(EMPTY_DECISION);
+  const [note, setNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  /* ---------------------------------------------------------------- helpers */
-  const monthName = (n: number | string): string => {
-    const m = Number(n);
-    return m >= 1 && m <= 12 ? t(`payroll.months.m${m}`) : String(n);
-  };
+  const searchRef = useRef<HTMLInputElement>(null);
+  const probedRef = useRef(false);
+  const { tabs, fetchTab, probeCounts, lastUpdatedAt } = useApprovalQueues(t);
 
-  const statusLabel = (status: string): string => {
-    const s = String(status || "").toLowerCase();
-    if (s === "paid") return t("payroll.statusPaid");
-    if (s === "cancelled") return t("payroll.statusCancelled");
-    if (s === "audited") return t("payroll.statusAudited");
-    if (s === "calculated") return t("payroll.statusCalculated");
-    if (s === "pending") return t("approvals.statusPending");
-    if (s === "approved") return t("approvals.statusApproved");
-    if (s === "rejected") return t("approvals.statusRejected");
-    return s ? s : t("approvals.statusCancelled");
-  };
+  const activeState = tabs[activeTab];
 
-  const methodLabel = (v: unknown): string => {
-    const k = String(v || "").trim().toLowerCase();
-    if (k === "cash") return t("expensesArch.methodCash");
-    if (k === "card") return t("expensesArch.methodCard");
-    if (k === "bank_transfer") return t("expensesArch.methodBankTransfer");
-    if (k === "wallet") return t("expensesArch.methodWallet");
-    return k ? k : "—";
-  };
+  /* ------------------------------------------------------------ reviewer */
+  const currentReviewerId = user?.id ?? user?.user_id;
+  const currentReviewerRole = normalizeRole(user?.role);
+  const currentReviewerIsOwnerAdmin =
+    currentReviewerRole === "OWNER" || currentReviewerRole === "ADMIN";
 
-  const rowStatusLabel = (r: any, tab: TabId): string => {
-    const s = String(r.status || "").toLowerCase();
-    if (tab === "expenses") {
-      if (s === "pending_audit") return t("approvals.statusPending");
-      if (s === "approved") return t("approvals.statusApproved");
-      if (s === "rejected") return t("approvals.statusRejected");
-      return s ? s : t("approvals.statusCancelled");
-    }
-    return statusLabel(s);
-  };
+  const canDecideExpenseEdit = useCallback(
+    (request: ExpenseEditRow): boolean => {
+      if (currentReviewerId === null || currentReviewerId === undefined) return false;
+      if (request?.requested_by_user_id === null || request?.requested_by_user_id === undefined) {
+        return false;
+      }
+      if (sameUserId(currentReviewerId, request.requested_by_user_id)) return false;
 
-  const rowStatusVariant = (r: any): "success" | "danger" | "secondary" | "warning" => {
-    const s = String(r.status || "").toLowerCase();
-    if (s === "approved") return "success";
-    if (s === "rejected" || s === "cancelled") return "danger";
-    if (s === "audited" || s === "recorded") return "warning";
-    return "secondary";
-  };
+      const stage = String(request?.status || "").trim().toLowerCase();
+      if (stage === "pending_manager" || stage === "pending") {
+        return ["MANAGER", "ADMIN"].includes(currentReviewerRole);
+      }
+      if (stage === "pending_owner") {
+        return (
+          currentReviewerIsOwnerAdmin &&
+          request.manager_reviewed_by_user_id !== null &&
+          request.manager_reviewed_by_user_id !== undefined &&
+          !sameUserId(currentReviewerId, request.manager_reviewed_by_user_id)
+        );
+      }
+      return false;
+    },
+    [currentReviewerId, currentReviewerIsOwnerAdmin, currentReviewerRole],
+  );
 
-  const typeLabel = (type: string): string => {
-    if (type === "discount") return t("approvals.typeDiscount");
-    if (type === "payment_method") return t("approvals.typePaymentMethod");
-    if (type === "void") return t("approvals.typeVoid");
-    return type;
-  };
+  const expenseEditBlockReason = useCallback(
+    (request: ExpenseEditRow): string => {
+      if (canDecideExpenseEdit(request)) return "";
+      if (sameUserId(currentReviewerId, request?.requested_by_user_id)) {
+        return t("approvals.errCannotReviewOwn");
+      }
+      if (String(request?.status || "").trim().toLowerCase() === "pending_owner") {
+        return currentReviewerIsOwnerAdmin
+          ? t("approvals.errDistinctReviewerRequired")
+          : t("approvals.errOwnerStageRequired");
+      }
+      return t("approvals.errReviewNotAllowed");
+    },
+    [canDecideExpenseEdit, currentReviewerId, currentReviewerIsOwnerAdmin, t],
+  );
 
-  const adjustmentAmount = (r: any): string => {
-    const raw =
-      r.requested_values?.new_value ??
-      r.requested_values?.amount ??
-      r.requested_discount_amount ??
-      "";
-    const num = Number(raw);
-    return Number.isFinite(num) ? formatCurrency(num) : String(raw || "—");
-  };
+  const canDecide = useCallback(
+    (row: QueueRow): boolean =>
+      row.queue === "expenseEdits" ? canDecideExpenseEdit(row.raw as ExpenseEditRow) : true,
+    [canDecideExpenseEdit],
+  );
 
-  const formatDateTime = (value?: string | null): string => {
-    if (!value) return "—";
-    try {
-      return new Date(value).toLocaleDateString(locale);
-    } catch {
-      return String(value);
-    }
-  };
+  const blockedReason = useCallback(
+    (row: QueueRow): string =>
+      row.queue === "expenseEdits" ? expenseEditBlockReason(row.raw as ExpenseEditRow) : "",
+    [expenseEditBlockReason],
+  );
 
-  const getRequestId = (request: any): string | null =>
-    request?.id || request?.request_id || request?.requestId || null;
+  const actionable = useCallback((row: QueueRow) => isPendingStage(row.queue, row.status), []);
 
-  const getInvoiceNo = (request: any): string =>
-    request?.invoice_no ||
-    request?.invoiceNo ||
-    request?.invoice?.invoice_no ||
-    getRequestId(request) ||
-    "—";
+  const canSelect = useCallback(
+    (row: QueueRow) => actionable(row) && canDecide(row),
+    [actionable, canDecide],
+  );
 
-  /* ---------------------------------------------------------------- fetch */
-  const fetchAdjustments = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/invoice-adjustment-requests", {
-        params: { status: "pending", limit: SIZE, offset: (pageAdjustments - 1) * SIZE },
-      });
-      const data = adaptList(res);
-      setAdjustments(data);
-      setTotalAdjustments(
-        Number.isFinite(Number(res?.headers?.["x-total-count"]))
-          ? Number(res.headers["x-total-count"])
-          : data.length
-      );
-    } catch {
-      toast.error(t("approvals.loadFailed"));
-      setAdjustments([]);
-      setTotalAdjustments(0);
-    } finally {
-      setLoading(false);
-    }
-  }, [pageAdjustments]);
+  /* --------------------------------------------------------------- fetch */
+  useEffect(() => {
+    if (probedRef.current) return;
+    probedRef.current = true;
+    void probeCounts();
+  }, [probeCounts]);
 
-  const fetchExpenses = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/expenses", {
-        params: { status: "pending_audit", page: pageExpenses, size: SIZE },
-      });
-      const data = adaptList(res);
-      setExpenses(data);
-      setTotalExpenses(
-        Number.isFinite(Number(res?.headers?.["x-total-count"]))
-          ? Number(res.headers["x-total-count"])
-          : data.length
-      );
-    } catch {
-      toast.error(t("approvals.loadFailed"));
-      setExpenses([]);
-      setTotalExpenses(0);
-    } finally {
-      setLoading(false);
-    }
-  }, [pageExpenses]);
+  // One request per keystroke would hammer five queues; the query settles
+  // before it reaches the server.
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebouncedQuery(query), 300);
+    return () => window.clearTimeout(id);
+  }, [query]);
 
-  const fetchExpenseEdits = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/expense-edit-requests", {
-        params: { status: "pending", limit: SIZE, offset: (pageExpenseEdits - 1) * SIZE },
-      });
-      const data = adaptList(res);
-      setExpenseEdits(data);
-      setTotalExpenseEdits(
-        Number.isFinite(Number(res?.headers?.["x-total-count"]))
-          ? Number(res.headers["x-total-count"])
-          : data.length
-      );
-    } catch {
-      setExpenseEdits([]);
-      setTotalExpenseEdits(0);
-    } finally {
-      setLoading(false);
-    }
-  }, [pageExpenseEdits]);
+  const queueQuery = useMemo<QueueQuery>(
+    () => ({ q: debouncedQuery, sort, overdue: staleOnly }),
+    [debouncedQuery, sort, staleOnly],
+  );
 
-  const fetchPayroll = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/payroll/all", {
-        params: { page: pagePayroll, size: SIZE },
-      });
-      const data = adaptList(res).filter(
-        (r: any) => r.status === "generated" || r.status === "draft"
-      );
-      setPayroll(data);
-      setTotalPayroll(
-        Number.isFinite(Number(res?.headers?.["x-total-count"]))
-          ? Number(res.headers["x-total-count"])
-          : data.length
-      );
-    } catch {
-      toast.error(t("approvals.loadFailed"));
-      setPayroll([]);
-      setTotalPayroll(0);
-    } finally {
-      setLoading(false);
-    }
-  }, [pagePayroll]);
+  // Search, order and the overdue filter are applied by the API over the
+  // whole queue, not over this page, so page 1 is the only honest page to
+  // load after they change.
+  useEffect(() => {
+    void fetchTab(activeTab, 1, queueQuery);
+  }, [activeTab, fetchTab, queueQuery]);
+
+  // Auto-refresh the queue that is on screen, without interrupting a review
+  // or a decision in progress.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== "visible" || detail || decision.open) return;
+      void probeCounts();
+      void fetchTab(activeTab, tabs[activeTab].page, queueQuery);
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, [activeTab, decision.open, detail, fetchTab, probeCounts, queueQuery, tabs]);
+
+  /* ------------------------------------------------------------ rows/view */
+  const queueRows = useMemo(
+    () => activeState.items.map((row) => toQueueRow(activeTab, row, t)),
+    [activeState.items, activeTab, t],
+  );
+
+  // The API already applied q / sort / overdue; what came back is the page.
+  const filteredRows = queueRows;
+
+  const hasFilters = Boolean(query.trim()) || staleOnly;
+  const selectableVisible = useMemo(
+    () => filteredRows.filter((row) => canSelect(row)),
+    [filteredRows, canSelect],
+  );
+  const allVisibleSelected =
+    selectableVisible.length > 0 && selectableVisible.every((row) => selected.has(row.key));
+  const selectedRows = useMemo(
+    () => queueRows.filter((row) => selected.has(row.key)),
+    [queueRows, selected],
+  );
 
   useEffect(() => {
-    void fetchAdjustments();
-    void fetchExpenses();
-    void fetchExpenseEdits();
-    void fetchPayroll();
-  }, [fetchAdjustments, fetchExpenses, fetchExpenseEdits, fetchPayroll]);
+    setActiveIndex(0);
+    setSelected(new Set());
+  }, [activeTab, debouncedQuery, staleOnly, sort]);
 
-  /* ---------------------------------------------------------------- actions */
-  const openDecision = (request: any, action: "approve" | "reject") => {
-    setDecisionDialog({
-      open: true,
-      action,
-      tab: activeTab,
-      request,
+  /* ------------------------------------------------------------- actions */
+  const selectTab = useCallback(
+    (tab: QueueId) => {
+      setActiveTab(tab);
+      setSelected(new Set());
+      setActiveIndex(0);
+      setQuery("");
+      setStaleOnly(false);
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (tab === "adjustments") next.delete("tab");
+          else next.set("tab", tab);
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
+  const applyView = useCallback(
+    (view: ApprovalViewPayload) => {
+      const tab = view.tab && isTabId(view.tab) ? view.tab : activeTab;
+      if (tab !== activeTab) selectTab(tab);
+      const nextQuery = view.q ?? "";
+      setQuery(nextQuery);
+      // Skip the debounce: the view is an explicit, settled choice.
+      setDebouncedQuery(nextQuery);
+      setSort(view.sort ?? "oldest");
+      setStaleOnly(Boolean(view.overdue));
+    },
+    [activeTab, selectTab],
+  );
+
+  const refresh = useCallback(() => {
+    void probeCounts();
+    void fetchTab(activeTab, tabs[activeTab].page, queueQuery);
+  }, [activeTab, fetchTab, probeCounts, queueQuery, tabs]);
+
+  const toggleRow = useCallback((row: QueueRow) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(row.key)) next.delete(row.key);
+      else next.add(row.key);
+      return next;
     });
-    setManagerNote("");
-  };
+  }, []);
 
-  const submitDecision = async () => {
-    const request = decisionDialog.request;
-    const requestId = getRequestId(request);
-    if (!requestId) {
-      toast.error(t("approvals.errRequestNotFound"));
-      return;
-    }
-    if (decisionDialog.action === "reject" && !managerNote.trim()) {
+  const toggleAll = useCallback(() => {
+    setSelected(
+      allVisibleSelected ? new Set() : new Set(selectableVisible.map((row) => row.key)),
+    );
+  }, [allVisibleSelected, selectableVisible]);
+
+  const openDecision = useCallback(
+    (rows: QueueRow[], action: DecisionAction) => {
+      const eligible = rows.filter((row) => canSelect(row));
+      if (!eligible.length) {
+        toast.error(t("approvals.noEligibleRows"));
+        return;
+      }
+      setDetail(null);
+      setNote("");
+      setDecision({ open: true, action, rows: eligible });
+    },
+    [canSelect, t],
+  );
+
+  const confirmDecision = useCallback(async () => {
+    if (!decision.rows.length) return;
+    if (decision.action === "reject" && !note.trim()) {
       toast.error(t("approvals.rejectReasonRequired"));
       return;
     }
-    setSubmittingId(requestId);
-    const actionPath = decisionDialog.action === "approve" ? "approve" : "reject";
-    let endpoint: string;
-    if (decisionDialog.tab === "adjustments") {
-      endpoint = `/invoice-adjustment-requests/${requestId}/${actionPath}`;
-    } else if (decisionDialog.tab === "expenses") {
-      endpoint = `/expenses/${requestId}/${actionPath}`;
-    } else if (decisionDialog.tab === "expenseEdits") {
-      endpoint = `/expense-edit-requests/${requestId}/${actionPath}`;
-    } else {
-      endpoint = `/payroll/${requestId}/cancel`;
-    }
-    try {
-      await api.post(endpoint, { manager_note: managerNote.trim() || undefined });
+
+    setSubmitting(true);
+    const results = await Promise.allSettled(
+      decision.rows.map(async (row) => {
+        await api.post(
+          decisionEndpoint(row.queue, row.id, decision.action),
+          decisionPayload(row.queue, note.trim()),
+        );
+      }),
+    );
+    setSubmitting(false);
+
+    const ok = results.filter((result) => result.status === "fulfilled").length;
+    const failed = results.length - ok;
+    const firstFailure = results.find((result) => result.status === "rejected") as
+      | PromiseRejectedResult
+      | undefined;
+
+    if (failed === 0) {
       toast.success(
-        decisionDialog.action === "approve"
-          ? t("approvals.toastApproved")
-          : t("approvals.toastRejected")
+        decision.rows.length > 1
+          ? t("approvals.bulkResult", { ok, failed })
+          : decision.action === "approve"
+            ? t("approvals.toastApproved")
+            : t("approvals.toastRejected"),
       );
-      setDecisionDialog({
-        open: false,
-        action: "approve",
-        tab: decisionDialog.tab,
-        request: null,
-      });
-      setManagerNote("");
-      if (decisionDialog.tab === "adjustments") void fetchAdjustments();
-      else if (decisionDialog.tab === "expenses") void fetchExpenses();
-      else if (decisionDialog.tab === "expenseEdits") void fetchExpenseEdits();
-      else void fetchPayroll();
-    } catch (error) {
-      console.error("Submit approval decision error:", error);
-      toast.error(getApiErrorMessage(error, t("approvals.toastSaveFailed")));
-    } finally {
-      setSubmittingId(null);
+    } else if (ok === 0) {
+      toast.error(getApiErrorMessage(firstFailure?.reason, t("approvals.toastSaveFailed")));
+    } else {
+      toast.error(t("approvals.bulkResult", { ok, failed }));
     }
-  };
 
-  const openDetail = (row: any) => {
-    setDetailItem(row);
-    setDetailOpen(true);
-  };
+    if (ok > 0) {
+      const queues = Array.from(new Set(decision.rows.map((row) => row.queue)));
+      setDecision(EMPTY_DECISION);
+      setNote("");
+      setSelected(new Set());
+      await Promise.all(
+        queues.map((queue) => fetchTab(queue, tabs[queue].page, queueQuery)),
+      );
+      void probeCounts();
+    }
+  }, [decision, fetchTab, note, probeCounts, queueQuery, t, tabs]);
 
-  const tabLabel = (tab: TabId): string => {
-    if (tab === "adjustments") return t("approvals.tabAdjustments");
-    if (tab === "expenses") return t("approvals.tabExpenses");
-    if (tab === "expenseEdits") return t("approvals.tabExpenseEdits");
-    return t("approvals.tabPayroll");
-  };
+  /* ----------------------------------------------------------- shortcuts */
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      const typing =
+        target instanceof HTMLElement &&
+        Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
 
-  const stats = useMemo(
-    () => ({
-      adjustments: adjustments.length,
-      expenses: expenses.length,
-      expenseEdits: expenseEdits.length,
-      payroll: payroll.length,
-      total: adjustments.length + expenses.length + expenseEdits.length + payroll.length,
-    }),
-    [adjustments, expenses, expenseEdits, payroll]
+      if (event.key === "/" && !typing) {
+        event.preventDefault();
+        searchRef.current?.focus();
+        return;
+      }
+      if (typing || decision.open) return;
+
+      if (detail) {
+        if (event.key === "a" || event.key === "A") {
+          event.preventDefault();
+          openDecision([detail], "approve");
+        } else if (event.key === "r" || event.key === "R") {
+          event.preventDefault();
+          openDecision([detail], "reject");
+        }
+        return;
+      }
+
+      if (!filteredRows.length) return;
+      if (event.key === "j" || event.key === "J" || event.key === "ArrowDown") {
+        event.preventDefault();
+        setActiveIndex((index) => {
+          const next = Math.min(index + 1, filteredRows.length - 1);
+          document.getElementById(filteredRows[next].key)?.scrollIntoView({ block: "nearest" });
+          return next;
+        });
+      } else if (event.key === "k" || event.key === "K" || event.key === "ArrowUp") {
+        event.preventDefault();
+        setActiveIndex((index) => {
+          const next = Math.max(index - 1, 0);
+          document.getElementById(filteredRows[next].key)?.scrollIntoView({ block: "nearest" });
+          return next;
+        });
+      } else if (event.key === "Enter") {
+        const row = filteredRows[Math.min(activeIndex, filteredRows.length - 1)];
+        if (row) {
+          event.preventDefault();
+          setDetail(row);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeIndex, decision.open, detail, filteredRows, openDecision]);
+
+  /* ------------------------------------------------------------ timeline */
+  // The row payload carries the request; the decision timeline lives behind
+  // the detail endpoint, fetched only when the drawer opens.
+  useEffect(() => {
+    if (!detail) {
+      setTimeline(null);
+      return;
+    }
+    let cancelled = false;
+    setTimeline(null);
+    setTimelineLoading(true);
+    api
+      .get(`/approvals/${detail.queue}/${detail.id}`)
+      .then((res) => {
+        if (!cancelled) setTimeline((res?.data?.timeline ?? []) as ApprovalEvent[]);
+      })
+      .catch(() => {
+        if (!cancelled) setTimeline([]);
+      })
+      .finally(() => {
+        if (!cancelled) setTimelineLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [detail]);
+
+  /* ------------------------------------------------------------- summary */
+  const totalPending = QUEUE_IDS.reduce((sum, queue) => sum + tabs[queue].total, 0);
+  const overdueCount = queueRows.filter(
+    (row) => (ageInHours(row.createdAt) ?? 0) >= SLA_HOURS,
+  ).length;
+  const oldest = queueRows.reduce<QueueRow | null>((acc, row) => {
+    if (!row.createdAt) return acc;
+    if (!acc) return row;
+    return createdTime(row.createdAt) < createdTime(acc.createdAt) ? row : acc;
+  }, null);
+  const oldestAge = oldest ? ageOf(oldest.createdAt, t) : null;
+  const lastUpdatedLabel = lastUpdatedAt
+    ? t("approvals.lastUpdated", {
+        time: new Date(lastUpdatedAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }),
+      })
+    : null;
+
+  const activeRow = filteredRows[Math.min(activeIndex, Math.max(filteredRows.length - 1, 0))] ?? null;
+  const emptyMessage =
+    activeTab === "adjustments"
+      ? t("approvals.noPendingAdjustments")
+      : activeTab === "expenses"
+        ? t("approvals.noPendingExpenses")
+        : activeTab === "payroll"
+          ? t("approvals.noPendingPayroll")
+          : activeTab === "discounts"
+            ? t("approvals.noPendingDiscounts")
+            : t("approvals.noPendingExpenseEdits");
+  const emptyTitle = activeState.error
+    ? t("approvals.loadFailed")
+    : hasFilters
+      ? t("approvals.noResultsTitle")
+      : emptyMessage;
+  const emptyDescription = activeState.error
+    ? undefined
+    : hasFilters
+      ? t("approvals.noResultsHint")
+      : t("approvals.emptyHint");
+  const emptyAction = activeState.error ? (
+    <Button variant="outline" size="sm" onClick={refresh}>
+      {t("approvals.refresh")}
+    </Button>
+  ) : hasFilters ? (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => {
+        setQuery("");
+        setStaleOnly(false);
+      }}
+    >
+      {t("approvals.clearFilters")}
+    </Button>
+  ) : (
+    <Button variant="outline" size="sm" onClick={refresh}>
+      {t("approvals.refresh")}
+    </Button>
   );
 
   return (
-    <div className="erp-page-container space-y-6 pb-24">
-      <ConfirmDialog
-        open={decisionDialog.open}
-        onOpenChange={(open) =>
-          setDecisionDialog((prev) => ({ ...prev, open }))}
-        title={
-          decisionDialog.action === "approve"
-            ? t("approvals.confirmApproveTitle")
-            : t("approvals.confirmRejectTitle")
-        }
-        description={
-          decisionDialog.tab === "expenses"
-            ? t("approvals.confirmNoteExpense")
-            : t("approvals.confirmNote")
-        }
-        confirmText={
-          decisionDialog.action === "approve"
-            ? t("approvals.btnConfirmApprove")
-            : t("approvals.btnConfirmReject")
-        }
-        cancelText={t("approvals.btnCancel")}
-        loading={decisionDialog.open && submittingId === decisionDialog.request?.id}
-        onConfirm={submitDecision}
-      />
+    <div className="erp-page-container pb-16 selection:bg-accent/20">
       <PageHeader
         title={t("approvals.title")}
         subtitle={t("approvals.subtitle")}
-        badge={t("approvals.badge")}
-        icon={ShieldCheck}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant="outline"
-              className="h-11 rounded-xl border-line px-6 font-black"
-            >
-              <ShieldCheck size={16} className="ms-1.5" /> {t("approvals.statTotalPending")}:{" "}
-              {stats.total}
-            </Badge>
+          <>
+            <span className="hidden items-center gap-1.5 text-[11px] font-bold tabular-nums text-content-tertiary sm:inline-flex">
+              <Clock size={12} aria-hidden="true" />
+              {lastUpdatedLabel ?? "—"}
+            </span>
             <Button
               variant="outline"
-              onClick={() => {
-                void fetchAdjustments();
-                void fetchExpenses();
-                void fetchExpenseEdits();
-                void fetchPayroll();
-              }}
-              disabled={loading}
-              className="h-11 rounded-xl gap-1.5"
+              size="sm"
+              onClick={refresh}
+              disabled={activeState.loading}
+              className="gap-1.5"
             >
-              <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+              <RefreshCw
+                size={14}
+                aria-hidden="true"
+                className={activeState.loading ? "animate-spin" : ""}
+              />
               {t("approvals.refresh")}
             </Button>
-          </div>
+          </>
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <PremiumCard className="p-5 group hover:shadow-premium transition-all" delay={0}>
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <FileText size={22} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-black text-content-secondary truncate">
-                {t("approvals.statPendingAdjustments")}
-              </div>
-              <div className="text-2xl font-black text-content">{stats.adjustments}</div>
-            </div>
-            <div className={`h-2 w-2 rounded-full ${stats.adjustments > 0 ? "bg-warning animate-pulse" : "bg-success"}`} />
-          </div>
-        </PremiumCard>
-        <PremiumCard className="p-5 group hover:shadow-premium transition-all" delay={0.05}>
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-2xl bg-warning text-warning flex items-center justify-center">
-              <Wallet size={22} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-black text-content-secondary truncate">
-                {t("approvals.statPendingExpenses")}
-              </div>
-              <div className="text-2xl font-black text-content">{stats.expenses}</div>
-            </div>
-            <div className={`h-2 w-2 rounded-full ${stats.expenses > 0 ? "bg-warning animate-pulse" : "bg-success"}`} />
-          </div>
-        </PremiumCard>
-        <PremiumCard className="p-5 group hover:shadow-premium transition-all" delay={0.1}>
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-2xl bg-success text-success flex items-center justify-center">
-              <Users size={22} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-black text-content-secondary truncate">
-                {t("approvals.statPendingPayroll")}
-              </div>
-              <div className="text-2xl font-black text-content">{stats.payroll}</div>
-            </div>
-            <div className={`h-2 w-2 rounded-full ${stats.payroll > 0 ? "bg-warning animate-pulse" : "bg-success"}`} />
-          </div>
-        </PremiumCard>
-        <PremiumCard className="p-5 group hover:shadow-premium transition-all border-indigo-200 bg-indigo-50/50" delay={0.15}>
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg">
-              <Calendar size={22} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-black text-indigo-600 truncate">
-                {t("approvals.statTotalPending")}
-              </div>
-              <div className="text-2xl font-black text-accent">{stats.total}</div>
-            </div>
-            <div className={`h-2 w-2 rounded-full ${stats.total > 0 ? "bg-indigo-500 animate-pulse" : "bg-success"}`} />
-          </div>
-        </PremiumCard>
-      </div>
+      <StatStrip
+        items={[
+          {
+            label: t("approvals.statTotalPending"),
+            value: totalPending,
+            icon: ShieldCheck,
+          },
+          {
+            label: t("approvals.statActiveQueue"),
+            value: activeState.total,
+            icon: QUEUE_ICONS[activeTab],
+          },
+          {
+            label: t("approvals.statSlaOverdue"),
+            value: overdueCount,
+            icon: AlertTriangle,
+            tone: overdueCount > 0 ? "danger" : "default",
+          },
+          {
+            label: t("approvals.statOldest"),
+            value: oldestAge?.text ?? "—",
+            icon: Clock,
+          },
+        ]}
+      />
+      <p className="mt-1.5 text-[10px] font-medium text-content-tertiary">
+        {t("approvals.pageScopeHint")}
+      </p>
 
-      <div className="grid grid-cols-1 gap-6">
-        {/* ADJUSTMENTS TAB */}
-        <TableCard
-          title={t("approvals.tabAdjustments")}
-          count={stats.adjustments}
-          footer={
-            totalAdjustments > SIZE ? (
-              <div className="border-t border-line bg-sunken/20 px-2 py-3">
-                <Pagination
-                  paginator={createPaginationState({ page: pageAdjustments, size: SIZE, total: totalAdjustments })}
-                  onPageChange={setPageAdjustments}
-                  showSizeChanger={false}
-                  locale={locale.startsWith("ar") ? "ar" : "en"}
-                />
-              </div>
-            ) : undefined
-          }
+      {/* ------------------------------------------------------ queue index */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => selectTab(value as QueueId)}
+        className="mt-5"
+      >
+        <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto sm:w-auto">
+          {QUEUE_IDS.map((queue) => {
+            const Icon = QUEUE_ICONS[queue];
+            const count = tabs[queue].total;
+            const isActive = queue === activeTab;
+            return (
+              <TabsTrigger
+                key={queue}
+                value={queue}
+                className="h-9 shrink-0 gap-2 px-3 text-xs sm:text-sm"
+              >
+                <Icon size={15} aria-hidden="true" className={isActive ? "text-accent" : ""} />
+                {queueLabel(queue, t)}
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums transition-colors",
+                    isActive ? "bg-accent/10 text-accent" : "bg-canvas text-content-tertiary",
+                  )}
+                >
+                  {count}
+                </span>
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
+      </Tabs>
+
+      {/* --------------------------------------------------------- toolbar */}
+      <ApprovalsToolbar
+        query={query}
+        onQueryChange={setQuery}
+        staleOnly={staleOnly}
+        onStaleOnlyChange={setStaleOnly}
+        sort={sort}
+        onSortChange={setSort}
+        shown={filteredRows.length}
+        total={activeState.total}
+        lastUpdatedLabel={lastUpdatedLabel}
+        searchRef={searchRef}
+        trailing={
+          <SavedViewsMenu
+            current={{ tab: activeTab, q: query, sort, overdue: staleOnly }}
+            onApply={applyView}
+            t={t}
+          />
+        }
+        t={t}
+      />
+
+      {/* ----------------------------------------------------- bulk actions */}
+      {selected.size > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-accent/30 bg-accent/[0.06] px-3 py-2">
+          <span className="text-xs font-extrabold tabular-nums text-content">
+            {t("approvals.selectedCount", { count: selected.size })}
+          </span>
+          <Button
+            size="sm"
+            className="h-8 min-h-0"
+            onClick={() => openDecision(selectedRows, "approve")}
+          >
+            <Check size={14} aria-hidden="true" />
+            {t("approvals.bulkApprove")}
+          </Button>
+          <Button
+            size="sm"
+            variant="dangerSoft"
+            className="h-8 min-h-0"
+            onClick={() => openDecision(selectedRows, "reject")}
+          >
+            <X size={14} aria-hidden="true" />
+            {t("approvals.bulkReject")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ms-auto h-8 min-h-0"
+            onClick={() => setSelected(new Set())}
+          >
+            {t("approvals.clearSelection")}
+          </Button>
+        </div>
+      )}
+
+      {activeState.error && activeState.items.length > 0 && (
+        <div
+          role="alert"
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger-line bg-danger-bg px-3 py-2 text-xs font-bold text-danger"
         >
-          <div className="overflow-x-auto">
-            <table className="w-full text-right min-w-[980px]">
-              <thead className="bg-gray-50 text-xs font-black text-gray-500 dark:bg-white/5">
-                <tr>
-                  <th className="px-5 py-4">{t("approvals.thRequestNo")}</th>
-                  <th className="px-5 py-4">{t("approvals.thInvoice")}</th>
-                  <th className="px-5 py-4">{t("approvals.thType")}</th>
-                  <th className="px-5 py-4">{t("approvals.thAmount")}</th>
-                  <th className="px-5 py-4">{t("approvals.thReason")}</th>
-                  <th className="px-5 py-4">{t("approvals.thStatus")}</th>
-                  <th className="px-5 py-4">{t("approvals.thDate")}</th>
-                  <th className="px-5 py-4">{t("approvals.thAction")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-white/10">
-                {adjustments.length ? (
-                  adjustments.map((r) => (
-                    <tr key={getRequestId(r)} className="hover:bg-gray-50/70 dark:hover:bg-white/5">
-                      <td className="px-5 py-4 font-black">#{getRequestId(r)}</td>
-                      <td className="px-5 py-4 font-black">#{getInvoiceNo(r)}</td>
-                      <td className="px-5 py-4 font-black text-content truncate max-w-[200px]">
-                        {typeLabel(r.request_type)}
-                      </td>
-                      <td className="px-5 py-4 font-black tabular-nums truncate max-w-[160px]">
-                        {adjustmentAmount(r)}
-                      </td>
-                      <td className="px-5 py-4 text-sm font-bold text-content-secondary truncate max-w-[240px]">
-                        {r.reason || "—"}
-                      </td>
-                      <td className="px-5 py-4">
-                        <Badge variant={rowStatusVariant(r)}>{statusLabel(r.status)}</Badge>
-                      </td>
-                      <td className="px-5 py-4 text-gray-500 text-sm">
-                        {formatDateTime(r.created_at)}
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openDetail(r)}
-                          >
-                            {t("approvals.btnViewDetails")}
-                          </Button>
-                          {r.status === "pending" && (
-                                            <>
-                              <Button
-                                size="sm"
-                                onClick={() => openDecision(r, "approve")}
-                                disabled={submittingId === getRequestId(r)}
-                              >
-                                {t("approvals.btnApprove")}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="danger"
-                                onClick={() => openDecision(r, "reject")}
-                                disabled={submittingId === getRequestId(r)}
-                              >
-                                {t("approvals.btnReject")}
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={8} className="py-20 text-center font-bold text-content-secondary">
-                      {t("approvals.noPendingAdjustments")}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </TableCard>
+          <span>{t("approvals.loadFailed")}</span>
+          <Button variant="outline" size="sm" onClick={refresh}>
+            {t("approvals.refresh")}
+          </Button>
+        </div>
+      )}
 
-        {/* EXPENSES TAB */}
-        <TableCard
-          title={t("approvals.tabExpenses")}
-          count={stats.expenses}
-          footer={
-            totalExpenses > SIZE ? (
-              <div className="border-t border-line bg-sunken/20 px-2 py-3">
-                <Pagination
-                  paginator={createPaginationState({ page: pageExpenses, size: SIZE, total: totalExpenses })}
-                  onPageChange={setPageExpenses}
-                  showSizeChanger={false}
-                  locale={locale.startsWith("ar") ? "ar" : "en"}
-                />
-              </div>
-            ) : undefined
-          }
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full text-right min-w-[980px]">
-              <thead className="bg-gray-50 text-xs font-black text-gray-500 dark:bg-white/5">
-                <tr>
-                  <th className="px-5 py-4">{t("approvals.thRequestNo")}</th>
-                  <th className="px-5 py-4">{t("approvals.thEmployee")}</th>
-                  <th className="px-5 py-4">{t("approvals.thAmount")}</th>
-                  <th className="px-5 py-4">{t("approvals.thReason")}</th>
-                  <th className="px-5 py-4">{t("approvals.thStatus")}</th>
-                  <th className="px-5 py-4">{t("approvals.thDate")}</th>
-                  <th className="px-5 py-4">{t("approvals.thAction")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-white/10">
-                {expenses.length ? (
-                  expenses.map((r) => (
-                    <tr key={getRequestId(r)} className="hover:bg-gray-50/70 dark:hover:bg-white/5">
-                      <td className="px-5 py-4 font-black">#{getRequestId(r)}</td>
-                      <td className="px-5 py-4 font-black text-content truncate max-w-[200px]">
-                        {r.recipient_name || "—"}
-                      </td>
-                      <td className="px-5 py-4 font-black tabular-nums truncate max-w-[140px]">
-                        {formatCurrency(r.amount)}
-                      </td>
-                      <td className="px-5 py-4 text-sm font-bold text-content-secondary truncate max-w-[200px]">
-                        {expenseCatLabelFor(r.category, t)}
-                      </td>
-                      <td className="px-5 py-4">
-                        <Badge variant={rowStatusVariant(r)}>{rowStatusLabel(r, "expenses")}</Badge>
-                      </td>
-                      <td className="px-5 py-4 text-gray-500 text-sm">
-                        {formatDateTime(r.expense_date || r.created_at)}
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openDetail(r)}
-                          >
-                            {t("approvals.btnViewDetails")}
-                          </Button>
-                          {r.status === "pending_audit" && (
-                                            <>
-                              <Button
-                                size="sm"
-                                onClick={() => openDecision(r, "approve")}
-                                disabled={submittingId === getRequestId(r)}
-                              >
-                                {t("approvals.btnApprove")}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="danger"
-                                onClick={() => openDecision(r, "reject")}
-                                disabled={submittingId === getRequestId(r)}
-                              >
-                                {t("approvals.btnReject")}
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={7} className="py-20 text-center font-bold text-content-secondary">
-                      {t("approvals.noPendingExpenses")}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </TableCard>
+      <TableCard
+        title={queueLabel(activeTab, t)}
+        description={activeTab === "expenseEdits" ? t("approvals.expenseEditsHint") : undefined}
+        count={activeState.total}
+        loading={!activeState.loaded}
+        empty={activeState.loaded && !activeState.loading && filteredRows.length === 0}
+        emptyTitle={emptyTitle}
+        emptyDescription={emptyDescription}
+        emptyAction={emptyAction}
+        footer={
+          activeState.total > SIZE ? (
+            <Pagination
+              paginator={createPaginationState({
+                page: activeState.page,
+                size: SIZE,
+                total: activeState.total,
+              })}
+              onPageChange={(page) => void fetchTab(activeTab, page, queueQuery)}
+              showSizeChanger={false}
+              locale={locale.startsWith("ar") ? "ar" : "en"}
+            />
+          ) : undefined
+        }
+      >
+        <QueueTable
+          rows={filteredRows}
+          selected={selected}
+          activeKey={activeRow?.key ?? null}
+          canSelect={canSelect}
+          canDecide={canDecide}
+          blockedReason={blockedReason}
+          onToggle={toggleRow}
+          onToggleAll={toggleAll}
+          onOpen={setDetail}
+          onApprove={(row) => openDecision([row], "approve")}
+          onReject={(row) => openDecision([row], "reject")}
+          t={t}
+        />
+      </TableCard>
 
-        {/* PAYROLL TAB */}
-        <TableCard
-          title={t("approvals.tabPayroll")}
-          count={stats.payroll}
-          footer={
-            totalPayroll > SIZE ? (
-              <div className="border-t border-line bg-sunken/20 px-2 py-3">
-                <Pagination
-                  paginator={createPaginationState({ page: pagePayroll, size: SIZE, total: totalPayroll })}
-                  onPageChange={setPagePayroll}
-                  showSizeChanger={false}
-                  locale={locale.startsWith("ar") ? "ar" : "en"}
-                />
-              </div>
-            ) : undefined
-          }
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full text-right min-w-[980px]">
-              <thead className="bg-gray-50 text-xs font-black text-gray-500 dark:bg-white/5">
-                <tr>
-                  <th className="px-5 py-4">{t("approvals.thRequestNo")}</th>
-                  <th className="px-5 py-4">{t("approvals.thEmployee")}</th>
-                  <th className="px-5 py-4">{t("approvals.thPeriod")}</th>
-                  <th className="px-5 py-4">{t("approvals.thNetSalary")}</th>
-                  <th className="px-5 py-4">{t("approvals.thStatus")}</th>
-                  <th className="px-5 py-4">{t("approvals.thAction")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-white/10">
-                {payroll.length ? (
-                  payroll.map((r) => (
-                    <tr key={getRequestId(r)} className="hover:bg-gray-50/70 dark:hover:bg-white/5">
-                      <td className="px-5 py-4 font-black">#{getRequestId(r)}</td>
-                      <td className="px-5 py-4 font-black text-content truncate max-w-[200px]">
-                        {r.employee_name || "—"}
-                      </td>
-                      <td className="px-5 py-4 text-sm font-bold text-content-secondary tabular-nums">
-                        {monthName(r.period_month)} {r.period_year}
-                      </td>
-                      <td className="px-5 py-4 font-black tabular-nums truncate max-w-[140px]">
-                        {formatCurrency(r.net_salary)}
-                      </td>
-                      <td className="px-5 py-4">
-                        <Badge variant={rowStatusVariant(r)}>{rowStatusLabel(r, "payroll")}</Badge>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openDetail(r)}
-                          >
-                            {t("approvals.btnViewDetails")}
-                          </Button>
-                          {(r.status === "generated" || r.status === "draft") && (
-                                            <>
-                              <Button
-                                size="sm"
-                                onClick={() => openDecision(r, "approve")}
-                                disabled={submittingId === getRequestId(r)}
-                              >
-                                {t("approvals.btnApprove")}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="danger"
-                                onClick={() => openDecision(r, "reject")}
-                                disabled={submittingId === getRequestId(r)}
-                              >
-                                {t("approvals.btnReject")}
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={6} className="py-20 text-center font-bold text-content-secondary">
-                      {t("approvals.noPendingPayroll")}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </TableCard>
+      <p className="mt-3 text-[11px] font-bold text-content-tertiary">
+        {t("approvals.shortcutsHint")}
+      </p>
 
-        {/* EXPENSE EDIT REQUESTS TAB */}
-        <TableCard
-          title={t("approvals.tabExpenseEdits")}
-          description={t("approvals.expenseEditsHint")}
-          count={stats.expenseEdits}
-          footer={
-            totalExpenseEdits > SIZE ? (
-              <div className="border-t border-line bg-sunken/20 px-2 py-3">
-                <Pagination
-                  paginator={createPaginationState({ page: pageExpenseEdits, size: SIZE, total: totalExpenseEdits })}
-                  onPageChange={setPageExpenseEdits}
-                  showSizeChanger={false}
-                  locale={locale.startsWith("ar") ? "ar" : "en"}
-                />
-              </div>
-            ) : undefined
-          }
-        >
-          <div className="overflow-x-auto">
-            <table className="w-full text-right min-w-[980px]">
-              <thead className="bg-gray-50 text-xs font-black text-gray-500 dark:bg-white/5">
-                <tr>
-                  <th className="px-5 py-4">{t("approvals.thRequestNo")}</th>
-                  <th className="px-5 py-4">{t("approvals.thExpense")}</th>
-                  <th className="px-5 py-4">{t("approvals.editRequestedBy")}</th>
-                  <th className="px-5 py-4">{t("approvals.thReason")}</th>
-                  <th className="px-5 py-4">{t("approvals.thChanges")}</th>
-                  <th className="px-5 py-4">{t("approvals.thDate")}</th>
-                  <th className="px-5 py-4">{t("approvals.thAction")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-white/10">
-                {expenseEdits.length ? (
-                  expenseEdits.map((r) => {
-                    const changes = Object.keys(r.requested_values || {});
-                    return (
-                      <tr key={r.id} className="hover:bg-gray-50/70 dark:hover:bg-white/5">
-                        <td className="px-5 py-4 font-black">#{r.id}</td>
-                        <td className="px-5 py-4 font-black text-content truncate max-w-[220px]">{r.expense_title || `#${r.expense_id}`}</td>
-                        <td className="px-5 py-4 text-sm font-bold text-content-secondary">{r.requested_by_name || "—"}</td>
-                        <td className="px-5 py-4 text-sm font-bold text-content-secondary truncate max-w-[240px]">{r.reason || "—"}</td>
-                        <td className="px-5 py-4">
-                          <div className="flex flex-wrap gap-1.5">
-                            {changes.map((field) => (
-                              <span key={field} className="rounded-full border border-line bg-sunken px-2 py-0.5 text-[9px] font-black text-content-secondary">
-                                {field}: <span className="text-danger line-through">{String(r.old_values?.[field] ?? "—").slice(0, 24)}</span> → <span className="text-success">{String(r.requested_values?.[field] ?? "—").slice(0, 24)}</span>
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 text-gray-500 text-sm">{formatDateTime(r.created_at)}</td>
-                        <td className="px-5 py-4">
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openDetail(r)}
-                            >
-                              {t("approvals.btnViewDetails")}
-                            </Button>
-                            {r.status === "pending" && (
-                              <>
-                                <Button size="sm" onClick={() => openDecision(r, "approve")} disabled={submittingId === r.id}>
-                                  {t("approvals.btnApprove")}
-                                </Button>
-                                <Button size="sm" variant="danger" onClick={() => openDecision(r, "reject")} disabled={submittingId === r.id}>
-                                  {t("approvals.btnReject")}
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan={7} className="py-20 text-center font-bold text-content-secondary">
-                      {t("approvals.noPendingExpenseEdits")}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </TableCard>
-      </div>
+      <DetailDrawer
+        row={detail}
+        onClose={() => setDetail(null)}
+        onApprove={(row) => openDecision([row], "approve")}
+        onReject={(row) => openDecision([row], "reject")}
+        canDecide={canDecide}
+        blockedReason={blockedReason}
+        actionable={actionable}
+        timeline={timeline}
+        timelineLoading={timelineLoading}
+        t={t}
+        locale={locale}
+      />
 
-      {/* DETAIL DIALOG */}
-      <Dialog open={detailOpen} onOpenChange={(open) => !open && setDetailItem(null)}>
-        <DialogContent className="max-w-2xl rounded-3xl">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-black">{t("approvals.detailsTitle")}</DialogTitle>
-            <DialogDescription className="text-xs font-bold text-content-secondary">{t("approvals.detailsSubtitle")}</DialogDescription>
-          </DialogHeader>
-          {detailItem && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div className="rounded-2xl bg-gray-50 p-4 dark:bg-white/5">
-                  <div className="text-xs font-black text-gray-500">{t("approvals.detailsRequestNo")}</div>
-                  <div className="mt-1 font-black">#{getRequestId(detailItem)}</div>
-                </div>
-                <div className="rounded-2xl bg-gray-50 p-4 dark:bg-white/5">
-                  <div className="text-xs font-black text-gray-500">{t("approvals.thInvoice")}</div>
-                  <div className="mt-1 font-black">#{getInvoiceNo(detailItem)}</div>
-                </div>
-                <div className="rounded-2xl bg-gray-50 p-4 dark:bg-white/5">
-                  <div className="text-xs font-black text-gray-500">{t("approvals.thType")}</div>
-                  <div className="mt-1 font-black">{typeLabel(detailItem.request_type)}</div>
-                </div>
-                <div className="rounded-2xl bg-gray-50 p-4 dark:bg-white/5">
-                  <div className="text-xs font-black text-gray-500">{t("approvals.thAmount")}</div>
-                  <div className="mt-1 font-black tabular-nums">{adjustmentAmount(detailItem)}</div>
-                </div>
-                <div className="rounded-2xl bg-gray-50 p-4 dark:bg-white/5">
-                  <div className="text-xs font-black text-gray-500">{t("approvals.thStatus")}</div>
-                  <div className="mt-1 font-black">{statusLabel(detailItem.status || detailItem.status)}</div>
-                </div>
-                <div className="rounded-2xl bg-gray-50 p-4 dark:bg-white/5">
-                  <div className="text-xs font-black text-gray-500">{t("approvals.thDate")}</div>
-                  <div className="mt-1 font-black">{formatDateTime(detailItem.created_at || detailItem.transaction_date)}</div>
-                </div>
-              </div>
-              <div className="rounded-2xl bg-gray-50 p-4 dark:bg-white/5">
-                <div className="text-xs font-black text-gray-500">{t("approvals.thReason")}</div>
-                <div className="mt-2 text-sm font-bold leading-relaxed whitespace-pre-wrap">
-                  {detailItem.reason || "—"}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-gray-50 p-4 dark:bg-white/5">
-                <div className="text-xs font-black text-gray-500">{t("approvals.detailsNotes")}</div>
-                <div className="mt-2 text-sm font-bold leading-relaxed whitespace-pre-wrap">
-                  {detailItem.notes || "—"}
-                </div>
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDetailOpen(false)}>
-              {t("approvals.btnCancel")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DecisionDialog
+        open={decision.open}
+        action={decision.action}
+        rows={decision.rows}
+        note={note}
+        onNoteChange={setNote}
+        onOpenChange={(open) => !submitting && setDecision((prev) => ({ ...prev, open }))}
+        onConfirm={() => void confirmDecision()}
+        submitting={submitting}
+        t={t}
+      />
     </div>
   );
 }

@@ -1,11 +1,11 @@
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn, formatCurrency } from "@/lib/core/utils";
 import { currencyLabel } from "@/lib/core/currency";
 import type { Dispatch, SetStateAction } from "react";
 import type { DiscountAllowance } from "@/features/pos/utils";
-import type { SplitLine, SplitMethod } from "@/features/pos/types";
+import type { PaymentMethod, SplitLine, SplitMethod } from "@/features/pos/types";
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
@@ -44,14 +44,24 @@ export interface CheckoutTotalsProps {
   subtotal: number;
   discount: number;
   setDiscount: Dispatch<SetStateAction<number>>;
+  discountReason: string;
+  setDiscountReason: Dispatch<SetStateAction<string>>;
   /** The discount a cashier may apply without a manager's approval. */
   discountAllowance?: DiscountAllowance;
   loyaltyDiscount: number;
+  pointsToRedeem?: number;
+  setPointsToRedeem?: Dispatch<SetStateAction<number>>;
+  redemptionDiscount?: number;
+  availableLoyaltyPoints?: number;
+  maxRedeemablePoints?: number;
+  redemptionRate?: number;
   taxRate: number;
   taxAmount: number;
+  /** Service charge line (owner rule); omitted/0 hides the row. */
+  serviceCharge?: number;
   finalTotal: number;
-  paymentMethod: string;
-  setPaymentMethod: Dispatch<SetStateAction<string>>;
+  paymentMethod: PaymentMethod;
+  setPaymentMethod: Dispatch<SetStateAction<PaymentMethod>>;
   isSplitPayment: boolean;
   setIsSplitPayment: Dispatch<SetStateAction<boolean>>;
   splitLines: SplitLine[];
@@ -71,14 +81,23 @@ export interface CheckoutTotalsProps {
  * coloured payment buttons the till used to show competed with the total for
  * attention and made the CTA look like one option among many.
  */
-export const CheckoutTotals = ({
+const CheckoutTotalsInner = ({
   subtotal,
   discount,
   setDiscount,
+  discountReason,
+  setDiscountReason,
   discountAllowance,
   loyaltyDiscount,
+  pointsToRedeem = 0,
+  setPointsToRedeem,
+  redemptionDiscount = 0,
+  availableLoyaltyPoints = 0,
+  maxRedeemablePoints = 0,
+  redemptionRate = 0,
   taxRate,
   taxAmount,
+  serviceCharge = 0,
   finalTotal,
   paymentMethod,
   setPaymentMethod,
@@ -144,7 +163,7 @@ export const CheckoutTotals = ({
   return (
     <div className="sticky bottom-0 z-20 shrink-0 space-y-3 border-t border-line/60 bg-raised p-3 sm:p-4">
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-[10px] font-bold text-content-secondary">
+        <div className="flex items-center justify-between text-label-sm font-bold text-content-secondary">
           <span>{t("totals.subtotal")}</span>
           <span className="font-black tabular-nums text-content">
             {formatCurrency(subtotal)}
@@ -154,7 +173,7 @@ export const CheckoutTotals = ({
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="pos-discount"
-            className="text-[10px] font-bold text-content-secondary"
+            className="text-label-sm font-bold text-content-secondary"
           >
             {t("totals.discount")}
           </label>
@@ -169,22 +188,38 @@ export const CheckoutTotals = ({
               aria-label={t("totals.discount_amount")}
               className="h-8 w-14 bg-transparent text-end text-xs font-black tabular-nums text-content outline-none touch-target"
             />
-            <span className="text-[9px] font-black text-content-secondary">
+            <span className="text-[11px] font-black text-content-secondary">
               {currencyLabel()}
             </span>
           </div>
         </div>
 
+        {Number(discount) > 0 && (
+          <label className="block space-y-1">
+            <span className="text-label-sm font-bold text-content-secondary">
+              {t("totals.discount_reason")}
+            </span>
+            <input
+              type="text"
+              value={discountReason}
+              onChange={(event) => setDiscountReason(event.target.value)}
+              placeholder={t("totals.discount_reason_placeholder")}
+              aria-label={t("totals.discount_reason")}
+              className="h-9 w-full rounded-lg border border-line/60 bg-sunken/50 px-3 text-xs font-semibold text-content outline-none focus:border-accent/50 touch-target"
+            />
+          </label>
+        )}
+
         {discountAllowance && Number(discount) > discountAllowance.allowed && (
-          <p className="text-[10px] font-bold leading-relaxed text-warning">
+          <p className="text-label-sm font-bold leading-relaxed text-warning">
             {t("totals.over_limit", { label: discountAllowance.label })}
           </p>
         )}
 
         {Number(loyaltyDiscount) > 0 && (
           <div className="flex items-center justify-between text-success">
-            <span className="flex items-center gap-1 text-[10px] font-black">
-              <Star size={10} className="fill-success" aria-hidden="true" />
+            <span className="flex items-center gap-1 text-label-sm font-black">
+              <Star size={13} className="fill-success" aria-hidden="true" />
               {t("totals.loyalty")}
             </span>
             <span className="text-xs font-black tabular-nums">
@@ -193,9 +228,52 @@ export const CheckoutTotals = ({
           </div>
         )}
 
+        {availableLoyaltyPoints > 0 && redemptionRate > 0 && setPointsToRedeem && (
+          <div className="space-y-1.5 rounded-lg border border-line/60 bg-sunken/30 p-2">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="pos-redeem-points" className="text-label-sm font-bold text-content-secondary">
+                {t("totals.redeem_points")}
+              </label>
+              <span className="text-label-sm font-bold tabular-nums text-content-secondary">
+                {t("totals.available_points", { count: Number(availableLoyaltyPoints) })}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                id="pos-redeem-points"
+                type="number"
+                min="0"
+                max={maxRedeemablePoints}
+                step="1"
+                inputMode="numeric"
+                value={pointsToRedeem || ""}
+                onChange={(e) => {
+                  const raw = Number(e.target.value);
+                  const next = Number.isFinite(raw) ? Math.max(0, Math.min(maxRedeemablePoints, raw)) : 0;
+                  setPointsToRedeem(next);
+                }}
+                aria-label={t("totals.redeem_points")}
+                className="h-8 w-24 rounded-md border border-line/60 bg-raised px-2 text-end text-xs font-black tabular-nums text-content outline-none focus:border-accent/50"
+              />
+              <button
+                type="button"
+                className="h-8 rounded-md border border-line/60 px-2 text-label-sm font-black text-content-secondary hover:border-accent/40 hover:text-accent"
+                onClick={() => setPointsToRedeem(Number(maxRedeemablePoints.toFixed(2)))}
+              >
+                {t("totals.redeem_max")}
+              </button>
+              {Number(redemptionDiscount) > 0 && (
+                <span className="ms-auto text-xs font-black tabular-nums text-success">
+                  -{formatCurrency(redemptionDiscount)}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
         {taxRate > 0 && (
           <div className="flex items-center justify-between text-content-secondary">
-            <span className="text-[10px] font-black">
+            <span className="text-label-sm font-black">
               {t("totals.tax", {
                 rate: taxRate > 1 ? taxRate : (taxRate * 100).toFixed(0),
               })}
@@ -206,8 +284,17 @@ export const CheckoutTotals = ({
           </div>
         )}
 
+        {serviceCharge > 0 && (
+          <div className="flex items-center justify-between text-content-secondary">
+            <span className="text-label-sm font-black">{t("totals.service_charge")}</span>
+            <span className="text-xs font-black tabular-nums">
+              +{formatCurrency(serviceCharge)}
+            </span>
+          </div>
+        )}
+
         <div className="flex items-baseline justify-between border-t border-line/50 pt-2">
-          <span className="text-[10px] font-black text-content-secondary">
+          <span className="text-label-sm font-black text-content-secondary">
             {t("totals.total")}
           </span>
           <span className="text-2xl font-black tabular-nums tracking-tight text-accent">
@@ -217,12 +304,12 @@ export const CheckoutTotals = ({
       </div>
 
       {/* Cash received + change (cash only) */}
-      {!isSplitPayment && paymentMethod === "CASH" && (
+      {!isSplitPayment && paymentMethod === "cash" && (
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
             <label
               htmlFor="pos-cash-received"
-              className="text-[10px] font-bold text-content-secondary"
+              className="text-label-sm font-bold text-content-secondary"
             >
               {t("totals.cash_received")}
             </label>
@@ -239,7 +326,7 @@ export const CheckoutTotals = ({
             />
           </div>
           <div className="space-y-1">
-            <span className="text-[10px] font-bold text-content-secondary">
+            <span className="text-label-sm font-bold text-content-secondary">
               {t("totals.change")}
             </span>
             <div
@@ -260,15 +347,17 @@ export const CheckoutTotals = ({
 
       <div className="space-y-2">
         <div className="grid grid-cols-5 gap-1">
-          {[
-            { id: "CASH", icon: Banknote },
-            { id: "CARD", icon: CreditCard },
-            { id: "WALLET", icon: Wallet },
-            { id: "BANK_TRANSFER", icon: Landmark },
-            { id: "SPLIT", icon: Activity },
-          ].map((method) => {
+          {(
+            [
+              { id: "cash", icon: Banknote },
+              { id: "card", icon: CreditCard },
+              { id: "wallet", icon: Wallet },
+              { id: "bank_transfer", icon: Landmark },
+              { id: "split", icon: Activity },
+            ] as Array<{ id: PaymentMethod | "split"; icon: LucideIcon }>
+          ).map((method) => {
             const isActive =
-              method.id === "SPLIT"
+              method.id === "split"
                 ? isSplitPayment
                 : !isSplitPayment && paymentMethod === method.id;
             return (
@@ -276,9 +365,9 @@ export const CheckoutTotals = ({
                 key={method.id}
                 type="button"
                 aria-pressed={isActive}
-                aria-label={methodLabel(method.id.toLowerCase())}
+                aria-label={methodLabel(method.id)}
                 onClick={() => {
-                  if (method.id === "SPLIT") {
+                  if (method.id === "split") {
                     setIsSplitPayment(!isSplitPayment);
                     if (!isSplitPayment) {
                       // Seed one row: the whole total sits on cash until the
@@ -301,7 +390,7 @@ export const CheckoutTotals = ({
               >
                 <method.icon size={14} aria-hidden="true" />
                 <span className="text-[11px] font-black">
-                  {methodLabel(method.id.toLowerCase())}
+                  {methodLabel(method.id)}
                 </span>
               </button>
             );
@@ -363,7 +452,7 @@ export const CheckoutTotals = ({
                         label: meta ? methodLabel(meta.id) : "",
                       })}
                     />
-                    <span className="absolute start-2 top-1/2 -translate-y-1/2 text-[9px] font-black text-content-secondary">
+                    <span className="absolute start-2 top-1/2 -translate-y-1/2 text-[11px] font-black text-content-secondary">
                       {currencyLabel()}
                     </span>
                   </div>
@@ -403,7 +492,7 @@ export const CheckoutTotals = ({
             )}
 
             <div className="flex items-center justify-between border-t border-line/40 pt-1.5">
-              <div className="text-[10px] font-bold text-content-secondary">
+              <div className="text-label-sm font-bold text-content-secondary">
                 {t("split.remaining")}:{" "}
                 <span
                   className={cn(
@@ -423,7 +512,7 @@ export const CheckoutTotals = ({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 px-2 text-[10px] font-black text-accent hover:bg-accent/10 touch-target"
+                className="h-8 px-2 text-label-sm font-black text-accent hover:bg-accent/10 touch-target"
                 onClick={settleSplitRemaining}
                 disabled={Math.abs(splitRemaining) < 0.01}
               >
@@ -460,5 +549,7 @@ export const CheckoutTotals = ({
     </div>
   );
 };
+
+export const CheckoutTotals = memo(CheckoutTotalsInner);
 
 export default CheckoutTotals;

@@ -21,6 +21,7 @@ export default function DonePanel({
     <AnimatePresence>
       {show && (
         <motion.section
+          id="done-panel"
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 12 }}
@@ -35,7 +36,7 @@ export default function DonePanel({
                 <h3 className="text-sm font-black text-content">
                   {t("done_panel.title")}
                 </h3>
-                <p className="text-[10px] font-bold text-content-secondary">
+                <p className="text-[11px] font-bold text-content-secondary">
                   {t("done_panel.subtitle", { count: list.length })}
                 </p>
               </div>

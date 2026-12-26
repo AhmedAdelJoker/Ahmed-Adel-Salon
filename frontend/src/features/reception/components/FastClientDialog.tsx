@@ -31,7 +31,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { formatCurrency, cn } from "@/lib/core/utils";
-import { useTranslation } from "react-i18next";
 
 export default function FastClientDialog({
   open,
@@ -86,7 +85,7 @@ export default function FastClientDialog({
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2.5">
-                  <label className="text-[10px] font-black text-content-secondary me-2 flex items-center gap-2">
+                  <label className="text-[11px] font-black text-content-secondary me-2 flex items-center gap-2">
                     <Phone size={12} className="text-accent" /> {t("fast_client.phone_label")}
                   </label>
                   <div className="relative group">
@@ -99,10 +98,10 @@ export default function FastClientDialog({
                           phone: e.target.value,
                         })
                       }
-                      className="h-11 bg-sunken border-line focus:bg-white rounded-xl text-right pe-11 font-black transition-all"
+                      className="h-11 bg-sunken border-line focus:bg-white rounded-xl text-start ps-11 font-black transition-all"
                       required
                     />
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 text-content-secondary">
+                    <div className="absolute start-4 top-1/2 -translate-y-1/2 text-content-secondary">
                       {isSearchingCustomer ? (
                         <RefreshCw
                           size={16}
@@ -116,7 +115,7 @@ export default function FastClientDialog({
                 </div>
 
                 <div className="space-y-2.5">
-                  <label className="text-[10px] font-black text-content-secondary me-2 flex items-center gap-2">
+                  <label className="text-[11px] font-black text-content-secondary me-2 flex items-center gap-2">
                     <User size={12} className="text-accent" /> {t("fast_client.name_label")}
                   </label>
                   <Input
@@ -128,7 +127,7 @@ export default function FastClientDialog({
                         firstName: e.target.value,
                       })
                     }
-                    className="h-11 bg-sunken border-line focus:bg-white rounded-xl text-right font-black transition-all"
+                    className="h-11 bg-sunken border-line focus:bg-white rounded-xl text-start font-black transition-all"
                     required
                   />
                 </div>
@@ -148,7 +147,7 @@ export default function FastClientDialog({
                       <p className="text-[11px] font-black text-success">
                         {t("fast_client.vip_customer")}
                       </p>
-                      <p className="text-[10px] font-bold text-success">
+                      <p className="text-[11px] font-bold text-success">
                         {t("fast_client.visits_count", { count: foundCustomer.visits_count })}
                       </p>
                     </div>
@@ -161,7 +160,7 @@ export default function FastClientDialog({
 
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
-                  <label className="text-[10px] font-black text-content-secondary me-2 flex items-center gap-2">
+                  <label className="text-[11px] font-black text-content-secondary me-2 flex items-center gap-2">
                     <Scissors size={12} className="text-accent" /> {t("fast_client.services_label")}
                   </label>
                   <Badge
@@ -179,7 +178,7 @@ export default function FastClientDialog({
                       type="button"
                       onClick={() => setActiveCategory(cat)}
                       className={cn(
-                        "px-4 py-2 rounded-xl text-[10px] font-black transition-all border-2 whitespace-nowrap",
+                        "px-4 py-2 rounded-xl text-[11px] font-black transition-all border-2 whitespace-nowrap",
                         activeCategory === cat
                           ? "bg-accent border-accent text-white shadow-lg shadow-accent/20"
                           : "bg-sunken border-transparent text-content-secondary hover:text-accent",
@@ -216,8 +215,9 @@ export default function FastClientDialog({
                       >
                         {isSelected && (
                           <motion.div
-                            layoutId="check"
-                            className="absolute top-2 left-2 w-5 h-5 bg-accent rounded-full flex items-center justify-center shadow-lg z-10"
+                            initial={{ scale: 0.5, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            className="absolute top-2 end-2 w-5 h-5 bg-accent rounded-full flex items-center justify-center shadow-lg z-10"
                           >
                             <Check
                               size={12}
@@ -234,9 +234,9 @@ export default function FastClientDialog({
                             <span className="text-xs font-black text-accent tabular-nums">
                               {formatCurrency(srv.price)}
                             </span>
-                            <span className="text-[10px] font-bold text-content-secondary flex items-center gap-1">
-                              <Clock size={10} /> {srv.duration_minutes || 30}{" "}
-                              د
+                            <span className="text-[11px] font-bold text-content-secondary flex items-center gap-1">
+                              <Clock size={13} /> {srv.duration_minutes || 30}{" "}
+                              {t("fast_client.summary_minutes")}
                             </span>
                           </div>
                         </div>
@@ -270,13 +270,13 @@ export default function FastClientDialog({
                       </span>
                       <span className="text-sm font-black text-content flex items-center gap-1.5">
                         {totalDuration}{" "}
-                        <span className="text-[10px] text-content-secondary font-bold">
+                        <span className="text-[11px] text-content-secondary font-bold">
                           {t("fast_client.summary_minutes")}
                         </span>
                       </span>
                     </div>
                     <div className="pt-4 border-t border-line flex flex-col gap-2">
-                      <span className="text-[10px] font-black text-content-secondary">
+                      <span className="text-[11px] font-black text-content-secondary">
                         {t("fast_client.summary_total")}
                       </span>
                       <motion.span
@@ -293,7 +293,7 @@ export default function FastClientDialog({
 
                 <div className="space-y-5 pt-5 border-t border-line relative z-10">
                   <div className="space-y-2.5">
-                    <label className="text-[10px] font-black text-content-secondary me-1">
+                    <label className="text-[11px] font-black text-content-secondary me-1">
                       {t("fast_client.barber_label")}
                     </label>
                     <Select
@@ -305,7 +305,7 @@ export default function FastClientDialog({
                         })
                       }
                     >
-                      <SelectTrigger className="h-11 bg-white border-line rounded-xl font-bold text-xs">
+                      <SelectTrigger className="h-11 bg-raised border-line rounded-xl font-bold text-xs">
                         <SelectValue placeholder={t("fast_client.barber_auto")} />
                       </SelectTrigger>
                       <SelectContent>
@@ -326,7 +326,7 @@ export default function FastClientDialog({
                   </div>
 
                   <div className="space-y-2.5">
-                    <label className="text-[10px] font-black text-content-secondary me-1">
+                    <label className="text-[11px] font-black text-content-secondary me-1">
                       {t("fast_client.notes_label")}
                     </label>
                     <Input
@@ -338,13 +338,13 @@ export default function FastClientDialog({
                           notes: e.target.value,
                         })
                       }
-                      className="h-11 bg-white border border-line focus:bg-white rounded-xl text-right text-xs font-bold transition-all shadow-sm"
+                      className="h-11 bg-raised border border-line focus:bg-white rounded-xl text-start text-xs font-bold transition-all shadow-sm"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2.5 pt-4 border-t border-line">
-                  <label className="text-[10px] font-black text-content-secondary me-1 flex items-center gap-2">
+                  <label className="text-[11px] font-black text-content-secondary me-1 flex items-center gap-2">
                     <Clock size={12} className="text-accent" /> {t("time.label")}
                   </label>
                   <div className="relative group">
@@ -352,7 +352,7 @@ export default function FastClientDialog({
                       type="time"
                       value={appointmentTime}
                       onChange={(e) => onTimeChange(e.target.value)}
-                      className="h-11 bg-white border border-line focus:bg-white rounded-xl text-right text-xs font-bold transition-all shadow-sm"
+                      className="h-11 bg-raised border border-line focus:bg-white rounded-xl text-start text-xs font-bold transition-all shadow-sm"
                     />
                   </div>
                 </div>

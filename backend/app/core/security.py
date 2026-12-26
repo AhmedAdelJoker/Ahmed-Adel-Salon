@@ -369,6 +369,43 @@ def create_member_access_token(customer_id: int, token_version: int) -> str:
     )
 
 
+MANAGER_APPROVAL_TOKEN_TYPE = "manager_approval"
+MANAGER_APPROVAL_TOKEN_TTL_MINUTES = 5
+
+
+def create_manager_approval_token(
+    approver: Any,
+    *,
+    purpose: str,
+    requester_id: int,
+    expires_minutes: int = MANAGER_APPROVAL_TOKEN_TTL_MINUTES,
+) -> str:
+    """Mint a short-lived, single-purpose manager approval capability.
+
+    The token replaces sending a manager's password inside an invoice or
+    shift-close payload (where it ended up hashed into the stored request
+    hash and, for offline sales, in localStorage). It is bound to the
+    purpose and to the signed-in requester, expires in minutes, and is
+    revoked on first use via the jti denylist.
+    """
+    return _encode_token(
+        str(getattr(approver, "id")),
+        MANAGER_APPROVAL_TOKEN_TYPE,
+        int(expires_minutes),
+        {
+            "approver_id": int(getattr(approver, "id")),
+            "approver_role": str(getattr(approver, "role") or "").strip().lower(),
+            "purpose": str(purpose),
+            "requester_id": int(requester_id),
+        },
+    )
+
+
+def decode_manager_approval_token(token: str) -> dict[str, Any]:
+    """Decode a manager approval token. Raises on expired/invalid/wrong type."""
+    return decode_token(token, expected_type=MANAGER_APPROVAL_TOKEN_TYPE)
+
+
 def decode_token(token: str, expected_type: str = "access") -> dict[str, Any]:
     """Decode and validate a JWT. Raises on expired/invalid/wrong-type tokens."""
     payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])

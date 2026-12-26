@@ -1,4 +1,5 @@
 backend/.env
+backend/.env.bak-*
 backend/.venv/
 backend/generated_invoices/
 backend/**/__pycache__/
@@ -30,7 +31,9 @@ generated_invoices/
 generated_receipts/
 runtime_data/
 test-results/
+test-results-auth/
 playwright-report/
+playwright-report-a11y/
 *.bak
 *.backup
 *.bak_*
@@ -43,10 +46,17 @@ backend/dist/
 backend/build/
 frontend/dist/
 frontend/dist-electron/
+# The isolated E2E preview build (see backend/scripts/seed_reports_data.py).
+frontend/dist-reports-e2e/
 release/
 frontend/release/
 *.private.pem
 *.key
+# Payroll PKI signing keys (private key must never be committed)
+backend/keys/
+
+# Local review artifacts (screenshots/notes from AI review passes)
+.review/
 
 # run.ps1 / stop.ps1 logs
 run-backend.out.log

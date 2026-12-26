@@ -17,11 +17,13 @@ class ServiceCategoryCreate(ServiceCategoryBase):
 
 
 class ServiceCategoryUpdate(ServiceCategoryBase):
-    pass
+    version: Optional[int] = Field(default=None, ge=1)
 
 
 class ServiceCategoryRead(ServiceCategoryBase):
     id: int
     created_at: datetime
+    updated_at: Optional[datetime] = None
+    version: int = 1
 
     model_config = ConfigDict(from_attributes=True)

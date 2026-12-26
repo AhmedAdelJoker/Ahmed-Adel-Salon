@@ -2,9 +2,11 @@ import { Edit3, Trash2, Shield, Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { TableCard } from "@/components/shared/TableCard";
 import { PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { EmployeeAvatar } from "@/components/shared/EmployeeAvatar";
+import { useTranslation } from "react-i18next";
 
 export interface UsersViewUser {
   id: string | number;
@@ -35,6 +37,9 @@ export function UsersViewContent({
   onOpenPerms,
   onDeleteRequest,
 }: UsersViewContentProps) {
+  const { t } = useTranslation("owner");
+  const roleLabel = (role: string) =>
+    t(`usersPanel.role_${String(role).toUpperCase()}`, { defaultValue: role });
   return (
     <>
       {/* View Content */}
@@ -48,8 +53,8 @@ export function UsersViewContent({
         <PremiumCard noPadding className="overflow-hidden">
           <div className="p-4 sm:p-6">
             <EmptyState
-              title="لا توجد نتائج"
-              message="لم نجد مستخدمين يطابقون بحثك — جرب كلمات أخرى أو امسح الفلتر."
+              title={t("usersPanel.emptyTitle")}
+              message={t("usersPanel.emptyMessage")}
               icon={Search}
             />
           </div>
@@ -98,7 +103,7 @@ export function UsersViewContent({
                         <button
                           onClick={() => onEdit(user)}
                           className="h-8 w-8 rounded-lg bg-sunken border border-line text-content-secondary hover:text-accent hover:bg-accent/10 hover:border-accent/20 flex items-center justify-center transition-all"
-                          aria-label={`تعديل ${user.username}`}
+                          aria-label={t("usersPanel.editAria", { name: user.username })}
                         >
                           <Edit3 size={14} />
                         </button>
@@ -106,7 +111,7 @@ export function UsersViewContent({
                           <button
                             onClick={() => onDeleteRequest(user.id)}
                             className="h-8 w-8 rounded-lg bg-sunken border border-line text-content-secondary hover:text-danger hover:bg-danger-soft hover:border-danger/20 flex items-center justify-center transition-all"
-                            aria-label={`حذف ${user.username}`}
+                            aria-label={t("usersPanel.deleteAria", { name: user.username })}
                           >
                             <Trash2 size={14} />
                           </button>
@@ -117,29 +122,29 @@ export function UsersViewContent({
                     <div className="space-y-3">
                       <div className="flex items-center justify-between p-3 rounded-xl bg-sunken/50 border border-line/40">
                         <span className="text-[10px] font-black text-content-secondary uppercase tracking-tighter">
-                          الرتبة الوظيفية
+                          {t("usersPanel.jobRole")}
                         </span>
                         <Badge
                           variant={["OWNER", "ADMIN"].includes(String(user.role).toUpperCase()) ? "info" : "secondary"}
                           className="font-black text-[10px] px-2 py-0.5 rounded-lg"
                         >
-                          {user.role}
+                          {roleLabel(user.role)}
                         </Badge>
                       </div>
                       <div className="flex items-center justify-between p-3 rounded-xl bg-sunken/50 border border-line/40">
                         <span className="text-[10px] font-black text-content-secondary uppercase tracking-tighter">
-                          حالة الوصول
+                          {t("usersPanel.accessStatus")}
                         </span>
                         <div className="flex items-center gap-2">
                           {user.is_active ? (
                             <span className="flex items-center gap-1.5 text-[10px] font-black text-success uppercase">
                               <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />{" "}
-                              مصرح له
+                              {t("usersPanel.allowed")}
                             </span>
                           ) : (
                             <span className="flex items-center gap-1.5 text-[10px] font-black text-danger uppercase">
                               <span className="w-1.5 h-1.5 rounded-full bg-danger" />{" "}
-                              معلق
+                              {t("usersPanel.suspended")}
                             </span>
                           )}
                         </div>
@@ -150,10 +155,9 @@ export function UsersViewContent({
                   <div className="p-4 bg-sunken/30 border-t border-line/40 mt-auto">
                     <Button
                       onClick={() => onOpenPerms(user)}
-                      className="w-full h-10 rounded-xl font-black text-[10px] bg-white border border-line hover:bg-accent hover:text-white hover:border-accent transition-all shadow-sm"
+                      className="w-full h-10 rounded-xl font-black text-[10px] bg-raised border border-line text-content hover:bg-accent hover:text-white hover:border-accent transition-all shadow-sm"
                     >
-                      <Shield size={14} className="ms-2" /> تعديل بروتوكول
-                      الصلاحيات
+                      <Shield size={14} className="ms-2" /> {t("usersPanel.editPermissions")}
                     </Button>
                   </div>
                 </PremiumCard>
@@ -162,25 +166,25 @@ export function UsersViewContent({
           </AnimatePresence>
         </div>
       ) : (
-        <PremiumCard className="overflow-hidden" noPadding>
+        <TableCard title={t("usersPanel.listTitle")} count={filteredUsers.length}>
           <div className="overflow-x-auto">
             <table className="w-full text-right">
               <thead>
                 <tr className="bg-sunken/30">
                   <th className="px-8 py-5 text-[10px] font-black text-content-secondary border-b border-line/50">
-                    الموظف
+                    {t("usersPanel.employee")}
                   </th>
                   <th className="px-8 py-5 text-[10px] font-black text-content-secondary border-b border-line/50 text-center">
-                    اسم المستخدم
+                    {t("usersPanel.username")}
                   </th>
                   <th className="px-8 py-5 text-[10px] font-black text-content-secondary border-b border-line/50 text-center">
-                    الرتبة
+                    {t("usersPanel.roleCol")}
                   </th>
                   <th className="px-8 py-5 text-[10px] font-black text-content-secondary border-b border-line/50 text-center">
-                    حالة النظام
+                    {t("usersPanel.statusCol")}
                   </th>
                   <th className="px-8 py-5 text-[10px] font-black text-content-secondary border-b border-line/50 text-center">
-                    الإجراءات
+                    {t("usersPanel.actions")}
                   </th>
                 </tr>
               </thead>
@@ -217,20 +221,20 @@ export function UsersViewContent({
                         variant="outline"
                         className="font-black text-[10px] uppercase border-line bg-white shadow-sm px-2"
                       >
-                        {user.role}
+                        {roleLabel(user.role)}
                       </Badge>
                     </td>
                     <td className="px-8 py-5 text-center">
                       <div className="inline-flex items-center justify-center">
                         {user.is_active ? (
-                          <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-success text-success font-black text-[9px] border border-success-line">
+                          <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-success-soft text-success font-black text-[9px] border border-success-line">
                             <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />{" "}
-                            نشط
+                            {t("usersPanel.allowed")}
                           </div>
                         ) : (
-                          <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-danger text-danger font-black text-[9px] border border-danger-line">
+                          <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-danger-soft text-danger font-black text-[9px] border border-danger-line">
                             <span className="w-1.5 h-1.5 rounded-full bg-danger" />{" "}
-                            موقوف
+                            {t("usersPanel.suspended")}
                           </div>
                         )}
                       </div>
@@ -239,12 +243,14 @@ export function UsersViewContent({
                       <div className="flex items-center justify-center gap-2">
                         <button
                           onClick={() => onEdit(user)}
+                          aria-label={t("usersPanel.editAria", { name: user.username })}
                           className="h-9 w-9 rounded-xl bg-white border border-line text-content-secondary hover:text-accent hover:border-accent transition-all flex items-center justify-center shadow-sm"
                         >
                           <Edit3 size={16} />
                         </button>
                         <button
                           onClick={() => onOpenPerms(user)}
+                          aria-label={t("usersPanel.editPermissionsAria", { name: user.username })}
                           className="h-9 w-9 rounded-xl bg-white border border-line text-content-secondary hover:text-accent hover:border-accent transition-all flex items-center justify-center shadow-sm"
                         >
                           <Shield size={16} />
@@ -252,6 +258,7 @@ export function UsersViewContent({
                         {user.role !== "OWNER" && (
                           <button
                             onClick={() => onDeleteRequest(user.id)}
+                            aria-label={t("usersPanel.deleteAria", { name: user.username })}
                             className="h-9 w-9 rounded-xl bg-white border border-line text-content-secondary hover:text-danger hover:border-danger-line transition-all flex items-center justify-center shadow-sm"
                           >
                             <Trash2 size={16} />
@@ -264,7 +271,7 @@ export function UsersViewContent({
               </tbody>
             </table>
           </div>
-        </PremiumCard>
+        </TableCard>
       )}
     </>
   );

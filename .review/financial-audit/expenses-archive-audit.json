@@ -1,0 +1,1649 @@
+{
+  "monthsMetrics": {
+    "label": "months-desktop",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "document": {
+      "height": 1000,
+      "width": 1430
+    },
+    "controls": 58,
+    "smallTargets": [
+      {
+        "tag": "BUTTON",
+        "name": "فتح البحث الذكي",
+        "width": 179,
+        "height": 38
+      },
+      {
+        "tag": "BUTTON",
+        "name": "التبديل إلى الإنجليزية",
+        "width": 59,
+        "height": 39
+      },
+      {
+        "tag": "BUTTON",
+        "name": "شهر بشهر",
+        "width": 105,
+        "height": 40
+      },
+      {
+        "tag": "BUTTON",
+        "name": "تفاصيل السنة",
+        "width": 131,
+        "height": 40
+      },
+      {
+        "tag": "BUTTON",
+        "name": "السنة السابقة",
+        "width": 36,
+        "height": 36
+      },
+      {
+        "tag": "BUTTON",
+        "name": "السنة التالية",
+        "width": 36,
+        "height": 36
+      }
+    ],
+    "headings": [
+      {
+        "tag": "H1",
+        "text": "أرشيف المصروفات",
+        "size": "15px"
+      },
+      {
+        "tag": "H1",
+        "text": "أرشيف المصروفات",
+        "size": "24px"
+      },
+      {
+        "tag": "H2",
+        "text": "أرشيف شهر بشهر",
+        "size": "20px"
+      }
+    ],
+    "bodyText": "أرشيف المصروفات\n\nإدارة ذكية ومتكاملة.\n\nالبحث الذكي\nK\n12:21 ص\nالخزنة\n61,642 ج.م\nنقدي 50,263 ج.م\nEnglish\nا(\nالمالك (Principal Owner)\nالمالك\nالأرشيف المالي\nأرشيف المصروفات\n\nالسجل التاريخي للمصروفات — فلترة زمنية، بحث فوري، وتصدير\n\nExcel\nطباعة / PDF\nالعودة للمصروفات\nشهر بشهر\nتفاصيل السنة\nللقراءة فقط — لا يمكن تعديل مصروفات الأرشيف\nأرشيف شهر بشهر\n\nاختر شهراً لعرض مصروفاته المعتمدة — أو استعرض تفاصيل السنة كاملة\n\nسنة 2026\n30,486 ج.م\n88 عملية\nللقراءة فقط — لا يمكن تعديل مصروفات الأرشيف\nيناير\n1\n0 ج.م\n0 مصروف\nفبراير\n2\n0 ج.م\n0 مصروف\nمارس\n3\n0 ج.م\n0 مصروف\nأبريل\n4\n0 ج.م\n0 مصروف\nمايو\n5\n0 ج.م\n0 مصروف\nيونيو\n6\n0 ج.م\n0 مصروف\nيوليو\n7\n0 ج.م\n0 مصروف\nأغسطس\n8\n0 ج.م\n0 مصروف\nسبتمبر\n9\n5,177 ج.م\n20 مصروف\nأكتوبر\n10\n13,529 ج.م\n39 مصروف\nنوفمبر\n11\n11,780 ج.م\n29 مصروف\nديسمبر\n12\n0 ج.م\n0 مصروف\nتفاصيل السنة كاملة"
+  },
+  "monthButtons": [
+    "",
+    "البحث الذكي K",
+    "الخزنة61,642 ج.منقدي 50,263 ج.م",
+    "",
+    "English",
+    "",
+    "ا(المالك (Principal Owner)المالك",
+    " Excel",
+    " طباعة / PDF",
+    " العودة للمصروفات",
+    "شهر بشهر",
+    "تفاصيل السنة",
+    "",
+    "",
+    "يناير10 ج.م0 مصروف",
+    "فبراير20 ج.م0 مصروف",
+    "مارس30 ج.م0 مصروف",
+    "أبريل40 ج.م0 مصروف",
+    "مايو50 ج.م0 مصروف",
+    "يونيو60 ج.م0 مصروف",
+    "يوليو70 ج.م0 مصروف",
+    "أغسطس80 ج.م0 مصروف",
+    "سبتمبر95,177 ج.م20 مصروف",
+    "أكتوبر1013,529 ج.م39 مصروف",
+    "نوفمبر1111,780 ج.م29 مصروف",
+    "ديسمبر120 ج.م0 مصروف",
+    " تفاصيل السنة كاملة"
+  ],
+  "detailsMetrics": {
+    "label": "details-desktop",
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    },
+    "document": {
+      "height": 1000,
+      "width": 1430
+    },
+    "controls": 81,
+    "smallTargets": [
+      {
+        "tag": "BUTTON",
+        "name": "فتح البحث الذكي",
+        "width": 179,
+        "height": 38
+      },
+      {
+        "tag": "BUTTON",
+        "name": "التبديل إلى الإنجليزية",
+        "width": 59,
+        "height": 39
+      },
+      {
+        "tag": "BUTTON",
+        "name": "شهر بشهر",
+        "width": 105,
+        "height": 40
+      },
+      {
+        "tag": "BUTTON",
+        "name": "تفاصيل السنة",
+        "width": 131,
+        "height": 40
+      },
+      {
+        "tag": "BUTTON",
+        "name": "إعادة ضبط",
+        "width": 115,
+        "height": 40
+      },
+      {
+        "tag": "BUTTON",
+        "name": "التاريخ ↓",
+        "width": 41,
+        "height": 15
+      },
+      {
+        "tag": "BUTTON",
+        "name": "المبلغ",
+        "width": 33,
+        "height": 15
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "الأولى",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "السابق",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "صفحة 1",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "صفحة 2",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "صفحة 3",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "صفحة 5",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "التالي",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "الأخيرة",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "SELECT",
+        "name": "10202530",
+        "width": 54,
+        "height": 27
+      }
+    ],
+    "headings": [
+      {
+        "tag": "H1",
+        "text": "أرشيف المصروفات",
+        "size": "15px"
+      },
+      {
+        "tag": "H1",
+        "text": "أرشيف المصروفات",
+        "size": "24px"
+      },
+      {
+        "tag": "H2",
+        "text": "تفاصيل السنة كاملة",
+        "size": "20px"
+      },
+      {
+        "tag": "H3",
+        "text": "فلاتر البحث المتقدم",
+        "size": "14px"
+      },
+      {
+        "tag": "H2",
+        "text": "سجل أرشيف المصروفات",
+        "size": "16px"
+      }
+    ],
+    "bodyText": "أرشيف المصروفات\n\nإدارة ذكية ومتكاملة.\n\nالبحث الذكي\nK\n12:21 ص\nالخزنة\n61,642 ج.م\nنقدي 50,263 ج.م\nEnglish\nا(\nالمالك (Principal Owner)\nالمالك\nالأرشيف المالي\nأرشيف المصروفات\n\nالسجل التاريخي للمصروفات — فلترة زمنية، بحث فوري، وتصدير\n\nExcel\nطباعة / PDF\nالعودة للمصروفات\nشهر بشهر\nتفاصيل السنة\nللقراءة فقط — لا يمكن تعديل مصروفات الأرشيف\nتفاصيل السنة كاملة\n\n88 عملية · 30,486 ج.م\n\n30,486 ج.م\n261 ج.م\nللقراءة فقط — لا يمكن تعديل مصروفات الأرشيف\nفلاتر البحث المتقدم\n\nنطاق زمني + تصنيف + طريقة دفع — البحث يحدّث تلقائياً\n\nإعادة ضبط\nمن تاريخ\nإلى تاريخ\nالتصنيف\nالكل\nطريقة الدفع\nالكل\nبحث في العنوان أو الوصف\nحجم الصفحة\n20 / صفحة\nالنتائج تحدّث تلقائياً •\nصفحة 1 من 5 • 88 عملية\nترتيب حسب التاريخ ↓\nتوزيع المصروفات حسب الفئة\nفي النطاق الحالي\nمستلزمات\n2,068 ج.م\nمرافق\n1,590 ج.م\nصيانة\n1,556 ج.م\nسجل أرشيف المصروفات\n20\nالمصروفات المعتمدة فقط تظهر في الأرشيف\nالتاريخ ↓\n\tالمصروف\tالتصنيف\t\nالمبلغ\n\tطريقة الدفع\tالحالة\tعرض\n27‏/11‏/2026\t\nمستلزمات - 2026-11-27\nمصروف supplies يوم 2026-11-27\n\tمستلزمات\t134 ج.م\t\nنقدي\nمعتمد\t\n\n26‏/11‏/2026\t\nمرافق - 2026-11-26\nمصروف utilities يوم 2026-11-26\n\tمرافق\t405 ج.م\t\nنقدي\nمعتمد\t\n\n26‏/11‏/2026\t\nمستلزمات - 2026-11-26\nمصروف supplies يوم 2026-11-26\n\tمستلزمات\t105 ج.م\t\nنقدي\nمعتمد\t\n\n25‏/11‏/2026\t\nمستلزمات - 2026-11-25\nمصروف supplies يوم 2026-11-25\n\tمستلزمات\t185 ج.م\t\nنقدي\nمعتمد\t\n\n24‏/11‏/2026\t\nمستلزمات - 2026-11-24\nمصروف supplies يوم 2026-11-24\n\tمستلزمات\t305 ج.م\t\nنقدي\nمعتمد\t\n\n23‏/11‏/2026\t\nمستلزمات - 2026-11-23\nمصروف supplies يوم 2026-11-23\n\tمستلزمات\t85 ج.م\t\nنقدي\nمعتمد\t\n\n21‏/11‏/2026\t\nمستلزمات - 2026-11-21\nمصروف supplies يوم 2026-11-21\n\tمستلزمات\t122 ج.م\t\nنقدي\nمعتمد\t\n\n19‏/11‏/2026\t\nمستلزمات - 2026-11-19\nمصروف supplies يوم 2026-11-19\n\tمستلزمات\t246 ج.م\t\nنقدي\nمعتمد\t\n\n19‏/11‏/2026\t\nمرافق - 2026-11-19\nمصروف utilities يوم 2026-11-19\n\tمرافق\t367 ج.م\t\nنقدي\nمعتمد\t\n\n18‏/11‏/2026\t\nصيانة - 2026-11-18\nمصروف maintenance يوم 2026-11-18\n\tصيانة\t452 ج.م\t\nنقدي\nمعتمد\t\n\n18‏/11‏/2026\t\nمستلزمات - 2026-11-18\nمصروف supplies يوم 2026-11-18\n\tمستلزمات\t283 ج.م\t\nنقدي\nمعتمد\t\n\n18‏/11‏/2026\t\nمرافق - 2026-11-18\nمصروف utilities يوم 2026-11-18\n\tمرافق\t446 ج.م\t\nنقدي\nمعتمد\t\n\n17‏/11‏/2026\t\nصيانة - 2026-11-17\nمصروف maintenance يوم 2026-11-17\n\tصيانة\t504 ج.م\t\nنقدي\nمعتمد\t\n\n17‏/11‏/2026\t\nمستلزمات - 2026-11-17\nمصروف supplies يوم 2026-11-17\n\tمستلزمات\t241 ج.م\t\nنقدي\nمعتمد\t\n\n15‏/11‏/2026\t\nمرافق - 2026-11-15\nمصروف utilities يوم 2026-11-15\n\tمرافق\t178 ج.م\t\nنقدي\nمعتمد\t\n\n14‏/11‏/2026\t\nمستلزمات - 2026-11-14\nمصروف supplies يوم 2026-11-14\n\tمستلزمات\t115 ج.م\t\nنقدي\nمعتمد\t\n\n14‏/11‏/2026\t\nصيانة - 2026-11-14\nمصروف maintenance يوم 2026-11-14\n\tصيانة\t440 ج.م\t\nنقدي\nمعتمد\t\n\n13‏/11‏/2026\t\nصيانة - 2026-11-13\nمصروف maintenance يوم 2026-11-13\n\tصيانة\t160 ج.م\t\nنقدي\nمعتمد\t\n\n11‏/11‏/2026\t\nمرافق - 2026-11-11\nمصروف utilities يوم 2026-11-11\n\tمرافق\t194 ج.م\t\nنقدي\nمعتمد\t\n\n10‏/11‏/2026\t\nمستلزمات - 2026-11-10\nمصروف supplies يوم 2026-11-10\n\tمستلزمات\t247 ج.م\t\nنقدي\nمعتمد\t\nعرض 1–20 من 88\n1\n2\n3\n…\n5\nصفحة\n10\n20\n25\n30\n/ صفحة\nصفحة 1 من 5\n•\n88 عملية"
+  },
+  "detailsButtons": [
+    "",
+    "البحث الذكي K",
+    "الخزنة61,642 ج.منقدي 50,263 ج.م",
+    "",
+    "English",
+    "",
+    "ا(المالك (Principal Owner)المالك",
+    " Excel",
+    " طباعة / PDF",
+    " العودة للمصروفات",
+    "شهر بشهر",
+    "تفاصيل السنة",
+    " إعادة ضبط",
+    "التاريخ ↓",
+    "المبلغ ",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "1",
+    "2",
+    "3",
+    "5",
+    "",
+    ""
+  ],
+  "paginationTest": {
+    "attempted": true,
+    "rowsBefore": 20,
+    "rowsAfter": 20,
+    "archiveUrls": [
+      "http://127.0.0.1:18001/api/v1/expenses/archive?page=1&limit=20&sort_by=date&sort_dir=desc",
+      "http://127.0.0.1:18001/api/v1/expenses/archive?page=1&limit=20&sort_by=amount&sort_dir=desc",
+      "http://127.0.0.1:18001/api/v1/expenses/archive?page=2&limit=20&sort_by=amount&sort_dir=desc"
+    ]
+  },
+  "mobileMonthsMetrics": {
+    "label": "months-mobile",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "document": {
+      "height": 844,
+      "width": 380
+    },
+    "controls": 31,
+    "smallTargets": [
+      {
+        "tag": "BUTTON",
+        "name": "فتح القائمة الجانبية",
+        "width": 40,
+        "height": 40
+      },
+      {
+        "tag": "BUTTON",
+        "name": "فتح البحث الذكي",
+        "width": 32,
+        "height": 44
+      },
+      {
+        "tag": "BUTTON",
+        "name": "الإشعارات",
+        "width": 30,
+        "height": 44
+      },
+      {
+        "tag": "BUTTON",
+        "name": "التبديل إلى الوضع الداكن",
+        "width": 30,
+        "height": 44
+      },
+      {
+        "tag": "BUTTON",
+        "name": "شهر بشهر",
+        "width": 163,
+        "height": 40
+      },
+      {
+        "tag": "BUTTON",
+        "name": "تفاصيل السنة",
+        "width": 163,
+        "height": 40
+      },
+      {
+        "tag": "BUTTON",
+        "name": "السنة السابقة",
+        "width": 36,
+        "height": 36
+      },
+      {
+        "tag": "BUTTON",
+        "name": "السنة التالية",
+        "width": 36,
+        "height": 36
+      }
+    ],
+    "headings": [
+      {
+        "tag": "H1",
+        "text": "أرشيف المصروفات",
+        "size": "14px"
+      },
+      {
+        "tag": "H1",
+        "text": "أرشيف المصروفات",
+        "size": "24px"
+      },
+      {
+        "tag": "H2",
+        "text": "أرشيف شهر بشهر",
+        "size": "18px"
+      }
+    ],
+    "bodyText": "أرشيف المصروفات\n\nإدارة ذكية ومتكاملة.\n\nا(\nالأرشيف المالي\nأرشيف المصروفات\n\nالسجل التاريخي للمصروفات — فلترة زمنية، بحث فوري، وتصدير\n\nExcel\nطباعة / PDF\nالعودة للمصروفات\nشهر بشهر\nتفاصيل السنة\nللقراءة فقط — لا يمكن تعديل مصروفات الأرشيف\nأرشيف شهر بشهر\n\nاختر شهراً لعرض مصروفاته المعتمدة — أو استعرض تفاصيل السنة كاملة\n\nسنة 2026\n30,486 ج.م\n88 عملية\nللقراءة فقط — لا يمكن تعديل مصروفات الأرشيف\nيناير\n1\n0 ج.م\n0 مصروف\nفبراير\n2\n0 ج.م\n0 مصروف\nمارس\n3\n0 ج.م\n0 مصروف\nأبريل\n4\n0 ج.م\n0 مصروف\nمايو\n5\n0 ج.م\n0 مصروف\nيونيو\n6\n0 ج.م\n0 مصروف\nيوليو\n7\n0 ج.م\n0 مصروف\nأغسطس\n8\n0 ج.م\n0 مصروف\nسبتمبر\n9\n5,177 ج.م\n20 مصروف\nأكتوبر\n10\n13,529 ج.م\n39 مصروف\nنوفمبر\n11\n11,780 ج.م\n29 مصروف\nديسمبر\n12\n0 ج.م\n0 مصروف\nتفاصيل السنة كاملة\nلوحة القيادة\nنقطة البيع\nالحجوزات\nالعملاء\nالمخزن"
+  },
+  "mobileDetailsMetrics": {
+    "label": "details-mobile",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "document": {
+      "height": 844,
+      "width": 380
+    },
+    "controls": 52,
+    "smallTargets": [
+      {
+        "tag": "BUTTON",
+        "name": "فتح القائمة الجانبية",
+        "width": 40,
+        "height": 40
+      },
+      {
+        "tag": "BUTTON",
+        "name": "فتح البحث الذكي",
+        "width": 32,
+        "height": 44
+      },
+      {
+        "tag": "BUTTON",
+        "name": "الإشعارات",
+        "width": 30,
+        "height": 44
+      },
+      {
+        "tag": "BUTTON",
+        "name": "التبديل إلى الوضع الداكن",
+        "width": 30,
+        "height": 44
+      },
+      {
+        "tag": "BUTTON",
+        "name": "شهر بشهر",
+        "width": 163,
+        "height": 40
+      },
+      {
+        "tag": "BUTTON",
+        "name": "تفاصيل السنة",
+        "width": 163,
+        "height": 40
+      },
+      {
+        "tag": "BUTTON",
+        "name": "إعادة ضبط",
+        "width": 84,
+        "height": 40
+      },
+      {
+        "tag": "BUTTON",
+        "name": "الأولى",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "السابق",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "صفحة 1",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "صفحة 2",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "صفحة 3",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "صفحة 5",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "التالي",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "BUTTON",
+        "name": "الأخيرة",
+        "width": 32,
+        "height": 32
+      },
+      {
+        "tag": "SELECT",
+        "name": "10202530",
+        "width": 54,
+        "height": 27
+      }
+    ],
+    "headings": [
+      {
+        "tag": "H1",
+        "text": "أرشيف المصروفات",
+        "size": "14px"
+      },
+      {
+        "tag": "H1",
+        "text": "أرشيف المصروفات",
+        "size": "24px"
+      },
+      {
+        "tag": "H2",
+        "text": "تفاصيل السنة كاملة",
+        "size": "18px"
+      },
+      {
+        "tag": "H3",
+        "text": "فلاتر البحث المتقدم",
+        "size": "14px"
+      },
+      {
+        "tag": "H2",
+        "text": "سجل أرشيف المصروفات",
+        "size": "14px"
+      }
+    ],
+    "bodyText": "أرشيف المصروفات\n\nإدارة ذكية ومتكاملة.\n\nا(\nالأرشيف المالي\nأرشيف المصروفات\n\nالسجل التاريخي للمصروفات — فلترة زمنية، بحث فوري، وتصدير\n\nExcel\nطباعة / PDF\nالعودة للمصروفات\nشهر بشهر\nتفاصيل السنة\nللقراءة فقط — لا يمكن تعديل مصروفات الأرشيف\nتفاصيل السنة كاملة\n\n88 عملية · 30,486 ج.م\n\n30,486 ج.م\n261 ج.م\nللقراءة فقط — لا يمكن تعديل مصروفات الأرشيف\nفلاتر البحث المتقدم\n\nنطاق زمني + تصنيف + طريقة دفع — البحث يحدّث تلقائياً\n\nإعادة ضبط\nمن تاريخ\nإلى تاريخ\nالتصنيف\nالكل\nطريقة الدفع\nالكل\nبحث في العنوان أو الوصف\nحجم الصفحة\n20 / صفحة\nصفحة 1 من 5 • 88 عملية\nتوزيع المصروفات حسب الفئة\nفي النطاق الحالي\nمستلزمات\n2,068 ج.م\nمرافق\n1,590 ج.م\nصيانة\n1,556 ج.م\nسجل أرشيف المصروفات\n20\nالمصروفات المعتمدة فقط تظهر في الأرشيف\nمستلزمات - 2026-11-27\nمستلزمات • 27‏/11‏/2026\nمعتمد\nالمبلغ\n134 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمرافق - 2026-11-26\nمرافق • 26‏/11‏/2026\nمعتمد\nالمبلغ\n405 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمستلزمات - 2026-11-26\nمستلزمات • 26‏/11‏/2026\nمعتمد\nالمبلغ\n105 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمستلزمات - 2026-11-25\nمستلزمات • 25‏/11‏/2026\nمعتمد\nالمبلغ\n185 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمستلزمات - 2026-11-24\nمستلزمات • 24‏/11‏/2026\nمعتمد\nالمبلغ\n305 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمستلزمات - 2026-11-23\nمستلزمات • 23‏/11‏/2026\nمعتمد\nالمبلغ\n85 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمستلزمات - 2026-11-21\nمستلزمات • 21‏/11‏/2026\nمعتمد\nالمبلغ\n122 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمستلزمات - 2026-11-19\nمستلزمات • 19‏/11‏/2026\nمعتمد\nالمبلغ\n246 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمرافق - 2026-11-19\nمرافق • 19‏/11‏/2026\nمعتمد\nالمبلغ\n367 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nصيانة - 2026-11-18\nصيانة • 18‏/11‏/2026\nمعتمد\nالمبلغ\n452 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمستلزمات - 2026-11-18\nمستلزمات • 18‏/11‏/2026\nمعتمد\nالمبلغ\n283 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمرافق - 2026-11-18\nمرافق • 18‏/11‏/2026\nمعتمد\nالمبلغ\n446 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nصيانة - 2026-11-17\nصيانة • 17‏/11‏/2026\nمعتمد\nالمبلغ\n504 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمستلزمات - 2026-11-17\nمستلزمات • 17‏/11‏/2026\nمعتمد\nالمبلغ\n241 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمرافق - 2026-11-15\nمرافق • 15‏/11‏/2026\nمعتمد\nالمبلغ\n178 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمستلزمات - 2026-11-14\nمستلزمات • 14‏/11‏/2026\nمعتمد\nالمبلغ\n115 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nصيانة - 2026-11-14\nصيانة • 14‏/11‏/2026\nمعتمد\nالمبلغ\n440 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nصيانة - 2026-11-13\nصيانة • 13‏/11‏/2026\nمعتمد\nالمبلغ\n160 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمرافق - 2026-11-11\nمرافق • 11‏/11‏/2026\nمعتمد\nالمبلغ\n194 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nمستلزمات - 2026-11-10\nمستلزمات • 10‏/11‏/2026\nمعتمد\nالمبلغ\n247 ج.م\nالدفع\nنقدي\nتفاصيل السنة\nعرض 1–20 من 88\n1\n2\n3\n…\n5\nصفحة\n10\n20\n25\n30\n/ صفحة\nصفحة 1 من 5\n•\n88 عملية\nلوحة القيادة\nنقطة البيع\nالحجوزات\nالعملاء\nالمخزن"
+  },
+  "archiveResponses": [
+    {
+      "url": "http://127.0.0.1:5174/expenses/archive",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-01-01&end_date=2026-01-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-02-01&end_date=2026-02-28&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-04-01&end_date=2026-04-30&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-07-01&end_date=2026-07-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-05-01&end_date=2026-05-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-03-01&end_date=2026-03-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-06-01&end_date=2026-06-30&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-08-01&end_date=2026-08-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-09-01&end_date=2026-09-30&page=1&limit=1",
+      "status": 200,
+      "total": 20,
+      "total_amount": "5177.0",
+      "items": 1
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-12-01&end_date=2026-12-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-10-01&end_date=2026-10-31&page=1&limit=1",
+      "status": 200,
+      "total": 39,
+      "total_amount": "13529.0",
+      "items": 1
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-11-01&end_date=2026-11-30&page=1&limit=1",
+      "status": 200,
+      "total": 29,
+      "total_amount": "11780.0",
+      "items": 1
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2025-01-01&end_date=2025-12-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-04-01&end_date=2026-04-30&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-02-01&end_date=2026-02-28&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-01-01&end_date=2026-01-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?page=1&limit=20&sort_by=date&sort_dir=desc",
+      "status": 200,
+      "total": 88,
+      "total_amount": "30486.0",
+      "items": 20
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-07-01&end_date=2026-07-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-08-01&end_date=2026-08-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-05-01&end_date=2026-05-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-03-01&end_date=2026-03-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-06-01&end_date=2026-06-30&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-09-01&end_date=2026-09-30&page=1&limit=1",
+      "status": 200,
+      "total": 20,
+      "total_amount": "5177.0",
+      "items": 1
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-12-01&end_date=2026-12-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-10-01&end_date=2026-10-31&page=1&limit=1",
+      "status": 200,
+      "total": 39,
+      "total_amount": "13529.0",
+      "items": 1
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-11-01&end_date=2026-11-30&page=1&limit=1",
+      "status": 200,
+      "total": 29,
+      "total_amount": "11780.0",
+      "items": 1
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2025-01-01&end_date=2025-12-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?page=1&limit=20&sort_by=date&sort_dir=desc",
+      "status": 200,
+      "total": 88,
+      "total_amount": "30486.0",
+      "items": 20
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?page=1&limit=20&sort_by=amount&sort_dir=desc",
+      "status": 200,
+      "total": 88,
+      "total_amount": "30486.0",
+      "items": 20
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?page=2&limit=20&sort_by=amount&sort_dir=desc",
+      "status": 200,
+      "total": 88,
+      "total_amount": "30486.0",
+      "items": 20
+    },
+    {
+      "url": "http://127.0.0.1:5174/expenses/archive",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-03-01&end_date=2026-03-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-06-01&end_date=2026-06-30&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-01-01&end_date=2026-01-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-02-01&end_date=2026-02-28&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-04-01&end_date=2026-04-30&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-05-01&end_date=2026-05-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-08-01&end_date=2026-08-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-07-01&end_date=2026-07-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-10-01&end_date=2026-10-31&page=1&limit=1",
+      "status": 200,
+      "total": 39,
+      "total_amount": "13529.0",
+      "items": 1
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-11-01&end_date=2026-11-30&page=1&limit=1",
+      "status": 200,
+      "total": 29,
+      "total_amount": "11780.0",
+      "items": 1
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-09-01&end_date=2026-09-30&page=1&limit=1",
+      "status": 200,
+      "total": 20,
+      "total_amount": "5177.0",
+      "items": 1
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-12-01&end_date=2026-12-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2025-01-01&end_date=2025-12-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-01-01&end_date=2026-01-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-06-01&end_date=2026-06-30&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-02-01&end_date=2026-02-28&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-03-01&end_date=2026-03-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?page=1&limit=20&sort_by=date&sort_dir=desc",
+      "status": 200,
+      "total": 88,
+      "total_amount": "30486.0",
+      "items": 20
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-04-01&end_date=2026-04-30&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-05-01&end_date=2026-05-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-08-01&end_date=2026-08-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-10-01&end_date=2026-10-31&page=1&limit=1",
+      "status": 200,
+      "total": 39,
+      "total_amount": "13529.0",
+      "items": 1
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-07-01&end_date=2026-07-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-11-01&end_date=2026-11-30&page=1&limit=1",
+      "status": 200,
+      "total": 29,
+      "total_amount": "11780.0",
+      "items": 1
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-12-01&end_date=2026-12-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2026-09-01&end_date=2026-09-30&page=1&limit=1",
+      "status": 200,
+      "total": 20,
+      "total_amount": "5177.0",
+      "items": 1
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?start_date=2025-01-01&end_date=2025-12-31&page=1&limit=1",
+      "status": 200,
+      "total": 0,
+      "total_amount": "0.0",
+      "items": 0
+    },
+    {
+      "url": "http://127.0.0.1:18001/api/v1/expenses/archive?page=1&limit=20&sort_by=date&sort_dir=desc",
+      "status": 200,
+      "total": 88,
+      "total_amount": "30486.0",
+      "items": 20
+    }
+  ],
+  "axe": {
+    "months": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+        "nodes": [
+          {
+            "target": [
+              ".text-bg-main"
+            ],
+            "summary": "Fix any of the following:\n  Element has insufficient color contrast of 3.96 (foreground color: #18181b, background color: #6366f1, font size: 10.5pt (14px), font weight: bold). Expected contrast ratio of 4.5:1"
+          }
+        ]
+      },
+      {
+        "id": "link-name",
+        "impact": "serious",
+        "description": "Ensure links have discernible text",
+        "nodes": [
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:bg-white\\/5[href$=\"owner\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:bg-white\\/5[href$=\"pos\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"reception-board\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:bg-white\\/5[href$=\"bookings\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"schedule\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:bg-white\\/5[href$=\"customers\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"invoices\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"approvals\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href=\"/manager/hr\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"attendance\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:bg-white\\/5[href$=\"inventory\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".shadow-\\[0_0_20px_rgba\\(212\\,175\\,55\\,0\\.1\\)\\]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"cashbox\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"payroll\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"reports\"]:nth-child(4)"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"employee-reports\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"financial\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"daily-summary\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"cashbox-settlement\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"financial-rules\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:bg-white\\/5[href$=\"settings\"]:nth-child(1)"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"business-settings\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"services\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"loyalty-settings\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"permissions\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"security-access\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"alerts\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:bg-white\\/5[href$=\"settings\"]:nth-child(8)"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"appearance\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"activity-logs\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          }
+        ]
+      }
+    ],
+    "details": [
+      {
+        "id": "button-name",
+        "impact": "critical",
+        "description": "Ensure buttons have discernible text",
+        "nodes": [
+          {
+            "target": [
+              "button[aria-controls=\"radix-:r35:\"]"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              "button[aria-controls=\"radix-:r37:\"]"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              "button[aria-controls=\"radix-:r39:\"]"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(1) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(2) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(3) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(4) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(5) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(6) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(7) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(8) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(9) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(10) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(11) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(12) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(13) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(14) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(15) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(16) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(17) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(18) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(19) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".hover\\:bg-sunken\\/20:nth-child(20) > .print\\:hidden.text-center > .leading-tight.w-8.hover\\:text-accent"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          }
+        ]
+      },
+      {
+        "id": "label",
+        "impact": "critical",
+        "description": "Ensure every form element has a label",
+        "nodes": [
+          {
+            "target": [
+              ".space-y-2:nth-child(1) > input[type=\"date\"]"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".space-y-2:nth-child(2) > input[type=\"date\"]"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          }
+        ]
+      },
+      {
+        "id": "link-name",
+        "impact": "serious",
+        "description": "Ensure links have discernible text",
+        "nodes": [
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:text-content[href$=\"owner\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:text-content[href$=\"pos\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"reception-board\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:text-content[href$=\"bookings\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"schedule\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:text-content[href$=\"customers\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"invoices\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"approvals\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href=\"/manager/hr\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"attendance\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:text-content[href$=\"inventory\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".shadow-\\[0_0_20px_rgba\\(212\\,175\\,55\\,0\\.1\\)\\]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"cashbox\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"payroll\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"reports\"]:nth-child(4)"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"employee-reports\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"financial\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"daily-summary\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"cashbox-settlement\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"financial-rules\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:text-content[href$=\"settings\"]:nth-child(1)"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"business-settings\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"services\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"loyalty-settings\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"permissions\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"security-access\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"alerts\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              ".min-h-\\[3\\.25rem\\].hover\\:text-content[href$=\"settings\"]:nth-child(8)"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"appearance\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          },
+          {
+            "target": [
+              "a[href$=\"activity-logs\"]"
+            ],
+            "summary": "Fix all of the following:\n  Element is in tab order and does not have accessible text\n\nFix any of the following:\n  Element does not have text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+          }
+        ]
+      }
+    ],
+    "mobile": [
+      {
+        "id": "button-name",
+        "impact": "critical",
+        "description": "Ensure buttons have discernible text",
+        "nodes": [
+          {
+            "target": [
+              "button[aria-controls=\"radix-:r35:\"]"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              "button[aria-controls=\"radix-:r37:\"]"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              "button[aria-controls=\"radix-:r39:\"]"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          }
+        ]
+      },
+      {
+        "id": "label",
+        "impact": "critical",
+        "description": "Ensure every form element has a label",
+        "nodes": [
+          {
+            "target": [
+              ".space-y-2:nth-child(1) > input[type=\"date\"]"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          },
+          {
+            "target": [
+              ".space-y-2:nth-child(2) > input[type=\"date\"]"
+            ],
+            "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+          }
+        ]
+      }
+    ]
+  }
+}

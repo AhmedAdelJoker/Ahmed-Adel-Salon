@@ -23,8 +23,8 @@ export function dayKeyOf(v: unknown): string {
 export function compactTick(v: number): string {
   const n = Number(v);
   const num = Number.isFinite(n) ? n : 0;
-  if (Math.abs(num) >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
-  if (Math.abs(num) >= 1000) return `${(num / 1000).toFixed(num % 1000 === 0 ? 0 : 1)}k`;
+  if (Math.abs(num) >= 1000000) return `${Math.sign(num) * Math.round(Math.abs(num) / 1000000)}M`;
+  if (Math.abs(num) >= 1000) return `${Math.sign(num) * Math.round(Math.abs(num) / 1000)}k`;
   return String(Math.round(num));
 }
 

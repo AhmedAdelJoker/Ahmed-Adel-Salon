@@ -25,6 +25,14 @@ export interface PendingOfflineInvoice {
   id: string;
   version: 1;
   createdAt: string;
+  /**
+   * Auth user who owns this sale. The queue lives in localStorage, which is
+   * shared by every user of the terminal; replay is scoped to this id because
+   * the server's idempotency key is scoped to the creator. Replaying another
+   * cashier's sale under the current user would create a second invoice (the
+   * server would not find the original under the new creator).
+   */
+  userId?: string;
   payload: unknown;
   lastError?: string;
   lastErrorAt?: string;
@@ -48,13 +56,19 @@ function readQueue(): PendingOfflineInvoice[] {
   }
 }
 
-function writeQueue(queue: PendingOfflineInvoice[]): void {
+function writeQueue(queue: PendingOfflineInvoice[]): boolean {
+  let stored = true;
   try {
     window.localStorage.setItem(STORE_KEY, JSON.stringify(queue));
   } catch {
-    /* quota exceeded — keep the sale in memory-only mode via the emitter */
+    // Quota exceeded / storage disabled. The sale is NOT saved: callers must
+    // treat this as a failure and keep the cart visible, never clear it as
+    // "queued". (The old code swallowed this and the cashier saw a success
+    // toast for a sale that no longer existed anywhere.)
+    stored = false;
   }
   emit();
+  return stored;
 }
 
 function emit(): void {
@@ -72,12 +86,20 @@ export function subscribeOfflineQueue(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
-export function loadOfflineQueue(): PendingOfflineInvoice[] {
-  return readQueue();
+export function loadOfflineQueue(
+  userId?: string | number | null,
+): PendingOfflineInvoice[] {
+  const queue = readQueue();
+  if (userId === undefined) return queue;
+  const owner = String(userId ?? "");
+  if (!owner) return [];
+  return queue.filter((entry) => String(entry.userId ?? "") === owner);
 }
 
-export function pendingOfflineInvoiceCount(): number {
-  return readQueue().length;
+export function pendingOfflineInvoiceCount(
+  userId?: string | number | null,
+): number {
+  return loadOfflineQueue(userId).length;
 }
 
 /** True only when replaying could plausibly succeed later. */
@@ -107,31 +129,38 @@ export function isRecoverableNetworkError(error: unknown): boolean {
 export function enqueueOfflineInvoice(
   payload: unknown,
   idempotencyKey: string,
+  userId: string | number | null | undefined,
 ): PendingOfflineInvoice | null {
-  if (!idempotencyKey) return null;
+  const owner = String(userId ?? "").trim();
+  if (!idempotencyKey || !owner) return null;
   const queue = readQueue();
   const existing = queue.find((entry) => entry.id === idempotencyKey);
-  if (existing) return existing;
+  if (existing) {
+    return String(existing.userId ?? "") === owner ? existing : null;
+  }
   const entry: PendingOfflineInvoice = {
     id: idempotencyKey,
     version: 1,
     createdAt: new Date().toISOString(),
+    userId: owner,
     payload,
   };
-  writeQueue([...queue, entry]);
+  if (!writeQueue([...queue, entry])) return null;
   return entry;
 }
 
-export function discardOfflineInvoice(id: string): void {
-  writeQueue(readQueue().filter((entry) => entry.id !== id));
+export function discardOfflineInvoice(id: string): boolean {
+  const queue = readQueue();
+  const next = queue.filter((entry) => entry.id !== id);
+  if (next.length === queue.length) return true;
+  return writeQueue(next);
 }
 
-function acquireReplayLock(): boolean {
-  const now = Date.now();
+function acquireReplayLock(stamp: number): boolean {
   try {
-    const stamp = Number(window.localStorage.getItem(LOCK_KEY) || 0);
-    if (stamp && now - stamp < LOCK_TTL_MS) return false;
-    window.localStorage.setItem(LOCK_KEY, String(now));
+    const existing = Number(window.localStorage.getItem(LOCK_KEY) || 0);
+    if (existing && stamp - existing < LOCK_TTL_MS) return false;
+    window.localStorage.setItem(LOCK_KEY, String(stamp));
     return true;
   } catch {
     return true;
@@ -156,21 +185,37 @@ export interface OfflineReplayResult {
 }
 
 /**
- * Replays every queued invoice against the live server. Safe to call from
- * multiple tabs/mounts concurrently: a localStorage lock keeps a single owner
- * per window, and even a cross-tab race only produces duplicate requests that
- * the server collapses onto the same invoice by key.
+ * Replays the queued invoices owned by `userId` against the live server.
+ *
+ * The owner filter is a money-safety invariant, not a convenience: the
+ * server's idempotency lookup is scoped to the authenticated creator, so
+ * replaying somebody else's entry under the current login would create a
+ * second invoice instead of collapsing onto the first.
+ *
+ * Safe to call from multiple tabs/mounts concurrently: a localStorage lock
+ * keeps a single owner per window, and even a cross-tab race only produces
+ * duplicate requests that the server collapses onto the same invoice by key.
  */
-export async function replayOfflineQueue(): Promise<OfflineReplayResult> {
-  const result: OfflineReplayResult = { sent: 0, failed: 0, stillPending: 0, wentOffline: false };
-  if (!acquireReplayLock()) {
-    result.stillPending = pendingOfflineInvoiceCount();
+export async function replayOfflineQueue(
+  userId: string | number | null | undefined,
+): Promise<OfflineReplayResult> {
+  const owner = String(userId ?? "").trim();
+  const result: OfflineReplayResult = {
+    sent: 0,
+    failed: 0,
+    stillPending: owner ? pendingOfflineInvoiceCount(owner) : 0,
+    wentOffline: false,
+  };
+  if (!owner) return result;
+
+  const stamp = Date.now();
+  if (!acquireReplayLock(stamp)) {
     return result;
   }
-  const stamp = Date.now();
   try {
     const queue = readQueue();
     for (const entry of queue) {
+      if (String(entry.userId ?? "") !== owner) continue;
       try {
         await api.post("/invoices/manual", entry.payload, {
           headers: { "Idempotency-Key": entry.id },
@@ -199,7 +244,7 @@ export async function replayOfflineQueue(): Promise<OfflineReplayResult> {
         break;
       }
     }
-    result.stillPending = pendingOfflineInvoiceCount();
+    result.stillPending = pendingOfflineInvoiceCount(owner);
   } finally {
     releaseReplayLock(stamp);
   }

@@ -29,7 +29,7 @@ def test_search_finds_an_employee_by_phone(client, db_session):
 
     resp = client.get("/api/v1/employees", params={"q": "01001234567"}, headers=headers)
     assert resp.status_code == 200, resp.text
-    names = [e["full_name"] for e in resp.json()]
+    names = [e["fullName"] for e in resp.json()]
     assert "أحمد محمد" in names
 
 
@@ -65,7 +65,7 @@ def test_search_tolerates_partial_digits(client, db_session):
 
     resp = client.get("/api/v1/employees", params={"q": "1234"}, headers=headers)
     assert resp.status_code == 200, resp.text
-    assert [e["phone_primary"] for e in resp.json()] == ["01001234567"]
+    assert [e["phonePrimary"] for e in resp.json()] == ["01001234567"]
 
 
 def test_search_spans_every_status_including_archived(client, db_session):
@@ -91,6 +91,8 @@ def test_search_spans_every_status_including_archived(client, db_session):
 
 def test_search_still_honours_the_other_filters(client, db_session):
     headers = _owner(client, db_session)
+    # Distinct phones (unique index): q matches both by their shared prefix,
+    # so the job_title filter is what narrows the result to the manager.
     db_session.add_all(
         [
             Employee(
@@ -101,7 +103,7 @@ def test_search_still_honours_the_other_filters(client, db_session):
             ),
             Employee(
                 full_name="مقيد",
-                phone_primary="01001234567",
+                phone_primary="01001234568",
                 job_title="manager",
                 status="active",
             ),
@@ -111,11 +113,11 @@ def test_search_still_honours_the_other_filters(client, db_session):
 
     resp = client.get(
         "/api/v1/employees",
-        params={"q": "01001234567", "job_title": "manager"},
+        params={"q": "0100123456", "job_title": "manager"},
         headers=headers,
     )
     assert resp.status_code == 200, resp.text
-    assert [e["full_name"] for e in resp.json()] == ["مقيد"]
+    assert [e["fullName"] for e in resp.json()] == ["مقيد"]
 
 
 def test_no_search_term_returns_everything(client, db_session):

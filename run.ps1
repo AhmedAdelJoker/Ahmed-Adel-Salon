@@ -156,7 +156,7 @@ if (-not $FrontendOnly) {
             }
             Write-Ok 'seeded'
         } else {
-            & $py -c "from app.db.runtime_schema import ensure_runtime_schema; from app.db.session import engine; from app.db.base import Base; Base.metadata.create_all(bind=engine); ensure_runtime_schema(); print('schema ready')"
+            & $py -c "from app.db.migrate_on_startup import migrate_on_startup; migrate_on_startup(); print('schema ready')"
             if ($LASTEXITCODE -ne 0) {
                 Write-Bad 'Schema preparation failed.'
                 exit 1

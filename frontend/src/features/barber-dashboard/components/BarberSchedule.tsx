@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { barberService } from "@/services/barberService";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +32,7 @@ interface ScheduleData {
 }
 
 export const BarberSchedule = () => {
+  const { t } = useTranslation("dashboards");
   const { locale } = useAppLocale();
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
 
@@ -67,20 +69,21 @@ export const BarberSchedule = () => {
     <div className="space-y-4">
       {/* Date Selector */}
       <div className="rounded-2xl border border-line bg-raised p-4 shadow-soft">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <CalendarDays size={18} className="text-accent" />
           <input
             type="date"
+            aria-label={t("barber.schedule.dateLabel")}
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
-            className="h-10 rounded-xl border border-line bg-sunken px-3 text-sm font-bold"
+            className="h-11 min-w-0 flex-1 sm:flex-none rounded-xl border border-line bg-sunken px-3 text-sm font-bold"
           />
           <Button
             variant="outline"
-            className="h-10 rounded-xl text-xs"
+            className="h-11 rounded-xl text-[11px] sm:text-xs"
             onClick={() => setSelectedDate(new Date().toISOString().split("T")[0])}
           >
-            اليوم
+            {t("barber.schedule.today")}
           </Button>
         </div>
       </div>
@@ -90,11 +93,14 @@ export const BarberSchedule = () => {
         <div className="rounded-xl border border-accent/20 bg-accent/5 p-3 flex items-center gap-3">
           <Clock3 size={16} className="text-accent" />
           <span className="text-xs font-bold text-content">
-            ساعات العمل: {schedule.working_hours.open_time || "--:--"} - {schedule.working_hours.close_time || "--:--"}
+            {t("barber.schedule.workingHours", {
+              open: schedule.working_hours.open_time || "--:--",
+              close: schedule.working_hours.close_time || "--:--",
+            })}
           </span>
           {schedule.working_hours.is_open === false && (
-            <Badge variant="danger" className="h-5 text-[8px] font-black">
-              عطلة
+            <Badge variant="danger" className="h-6 text-[11px] font-black">
+              {t("barber.schedule.holiday")}
             </Badge>
           )}
         </div>
@@ -104,11 +110,13 @@ export const BarberSchedule = () => {
       <div className="rounded-2xl border border-line bg-raised shadow-soft overflow-hidden">
         <div className="p-4 border-b border-line">
           <h3 className="text-sm font-black text-content flex items-center gap-2">
-            <Calendar size={16} className="text-accent" /> مواعيد يوم{" "}
-            {new Date(selectedDate).toLocaleDateString(locale, {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
+            <Calendar size={16} className="text-accent" />{" "}
+            {t("barber.schedule.appointmentsForDay", {
+              date: new Date(selectedDate).toLocaleDateString(locale, {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              }),
             })}
           </h3>
         </div>
@@ -116,7 +124,7 @@ export const BarberSchedule = () => {
           {loading ? (
             <div className="p-8 text-center">
               <RefreshCw size={24} className="mx-auto mb-3 text-content-secondary animate-spin" />
-              <p className="text-xs font-bold text-content-secondary">جاري التحميل...</p>
+              <p className="text-xs font-bold text-content-secondary">{t("barber.schedule.loading")}</p>
             </div>
           ) : schedule?.appointments && schedule.appointments.length > 0 ? (
             schedule.appointments.map((apt, i) => (
@@ -132,28 +140,28 @@ export const BarberSchedule = () => {
                     <div className="h-10 w-10 rounded-xl bg-sunken flex items-center justify-center">
                       <Clock size={16} className="text-content-secondary" />
                     </div>
-                    <div>
-                      <p className="text-sm font-black text-content">{apt.customer_name}</p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-[10px] font-bold text-content-secondary">{apt.start_time}</span>
-                        <Badge variant="outline" className="h-5 px-2 text-[8px] font-black">
+                    <div className="min-w-0">
+                      <p className="text-sm font-black text-content truncate">{apt.customer_name}</p>
+                      <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                        <span className="text-[11px] font-bold text-content-secondary tabular-nums">{apt.start_time}</span>
+                        <Badge variant="outline" className="h-6 px-2 text-[11px] font-black">
                           {apt.service_name}
                         </Badge>
                       </div>
                     </div>
                   </div>
-                  <Badge variant={statusColors[apt.status] || "secondary"} className="h-6 px-3 text-[9px] font-black">
+                  <Badge variant={statusColors[apt.status] || "secondary"} className="h-6 px-3 text-[11px] font-black">
                     {statusLabels[apt.status] || apt.status}
                   </Badge>
                 </div>
-                {apt.notes && <p className="mt-2 text-[10px] font-bold text-content-secondary me-13">{apt.notes}</p>}
+                {apt.notes && <p className="mt-2 text-[11px] font-bold text-content-secondary">{apt.notes}</p>}
               </motion.div>
             ))
           ) : (
             <div className="p-8 text-center">
               <Calendar size={40} className="mx-auto mb-3 text-content-secondary" />
-              <p className="text-sm font-black text-content">لا توجد مواعيد</p>
-              <p className="text-xs font-bold text-content-secondary">لا توجد مواعيد في هذا اليوم</p>
+              <p className="text-sm font-black text-content">{t("barber.schedule.emptyTitle")}</p>
+              <p className="text-xs font-bold text-content-secondary">{t("barber.schedule.emptyDesc")}</p>
             </div>
           )}
         </div>

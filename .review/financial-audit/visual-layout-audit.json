@@ -1,0 +1,157 @@
+{
+  "errors": [],
+  "pages": {
+    "financial": {
+      "label": "financial-desktop",
+      "rootHeight": 1856,
+      "children": [
+        {
+          "tag": "DIV",
+          "className": "space-y-4",
+          "top": 150,
+          "bottom": 369,
+          "height": 220
+        },
+        {
+          "tag": "SECTION",
+          "className": "overflow-hidden rounded-2xl border border-line bg-raised shadow-soft",
+          "top": 399,
+          "bottom": 499,
+          "height": 100
+        },
+        {
+          "tag": "DIV",
+          "className": "",
+          "top": 529,
+          "bottom": 1872,
+          "height": 1343
+        },
+        {
+          "tag": "DIV",
+          "className": "flex flex-col items-center justify-center gap-2 border-t border-line pt-5 pb-1 text-center",
+          "top": 1902,
+          "bottom": 1941,
+          "height": 39
+        }
+      ],
+      "gaps": []
+    },
+    "forecastBars": [
+      {
+        "tag": "path",
+        "height": 6,
+        "width": 28
+      },
+      {
+        "tag": "path",
+        "height": 12,
+        "width": 28
+      },
+      {
+        "tag": "path",
+        "height": 14,
+        "width": 28
+      },
+      {
+        "tag": "path",
+        "height": 2,
+        "width": 28
+      },
+      {
+        "tag": "path",
+        "height": 6,
+        "width": 28
+      },
+      {
+        "tag": "path",
+        "height": 5,
+        "width": 28
+      }
+    ],
+    "expenses": {
+      "label": "expenses-desktop",
+      "rootHeight": 3060,
+      "children": [
+        {
+          "tag": "DIV",
+          "className": "mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between",
+          "top": 150,
+          "bottom": 254,
+          "height": 104
+        },
+        {
+          "tag": "SECTION",
+          "className": "space-y-3",
+          "top": 316,
+          "bottom": 525,
+          "height": 209
+        },
+        {
+          "tag": "DIV",
+          "className": "",
+          "top": 579,
+          "bottom": 3170,
+          "height": 2591
+        }
+      ],
+      "gaps": [
+        {
+          "after": 0,
+          "size": 62
+        },
+        {
+          "after": 1,
+          "size": 54
+        }
+      ]
+    },
+    "financialMobile": {
+      "label": "financialMobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollTop": 2533,
+      "scrollHeight": 3276,
+      "clientHeight": 743,
+      "rootBottom": 736,
+      "mainBottom": 844,
+      "navTop": 757,
+      "navBottom": 828,
+      "contentClearance": 21,
+      "horizontalOverflow": false
+    },
+    "expensesMobile": {
+      "label": "expensesMobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollTop": 5249,
+      "scrollHeight": 6001,
+      "clientHeight": 752,
+      "rootBottom": 736,
+      "mainBottom": 844,
+      "navTop": 757,
+      "navBottom": 828,
+      "contentClearance": 20,
+      "horizontalOverflow": false
+    },
+    "archiveMobile": {
+      "label": "archiveMobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "scrollTop": 905,
+      "scrollHeight": 1657,
+      "clientHeight": 752,
+      "rootBottom": 736,
+      "mainBottom": 844,
+      "navTop": 757,
+      "navBottom": 828,
+      "contentClearance": 20,
+      "horizontalOverflow": false
+    }
+  }
+}

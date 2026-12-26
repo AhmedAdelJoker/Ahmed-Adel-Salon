@@ -1,149 +1,89 @@
-import React from "react";
 import { cn } from "@/lib/core/utils";
 
 /**
- * Skeleton loader for ProductCard - matches the exact structure of ProductCard
+ * Skeleton matching the InventoryCard used by the current shelf view —
+ * header row (checkbox + thumb + name + status pill), stock gauge line,
+ * 3-cell vitals strip and the action row.
  */
-export function ProductCardSkeleton({ className }) {
+export function InventoryCardSkeleton({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "relative rounded-premium border border-line bg-raised shadow-soft overflow-hidden",
-        "animate-pulse",
+        "flex flex-col rounded-2xl border border-line bg-raised p-4 shadow-elev1",
+        "animate-pulse motion-reduce:animate-none",
         className,
       )}
+      aria-hidden
     >
-      {/* Status bar skeleton */}
-      <div className="h-1 w-full bg-border/50" />
-
-      <div className="p-6 space-y-5">
-        {/* Identity skeleton */}
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0 flex-1">
-            <div className="h-12 w-12 shrink-0 rounded-2xl bg-border/50" />
-            <div className="min-w-0 space-y-1">
-              <div className="h-6 w-3/4 bg-border/50 rounded" />
-              <div className="h-3 w-1/2 bg-border/50 rounded" />
-            </div>
-          </div>
-          <div className="h-6 w-24 bg-border/50 rounded-full shrink-0" />
-        </div>
-
-        {/* Vitals skeleton - 4 metrics */}
-        <div className="grid grid-cols-2 gap-3">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="rounded-xl border border-line/60 bg-sunken/50 p-4"
-            >
-              <div className="h-2 w-1/3 bg-border/50 rounded mb-1" />
-              <div className="h-5 w-2/3 bg-border/50 rounded" />
-            </div>
-          ))}
-        </div>
-
-        {/* Additional info row skeleton */}
-        <div className="rounded-2xl border border-line/60 bg-sunken/50 p-4 flex items-center justify-between">
-          <div>
-            <div className="h-2 w-1/4 bg-border/50 rounded mb-1" />
-            <div className="h-5 w-1/3 bg-border/50 rounded" />
-          </div>
-          <div className="h-9 w-9 rounded-xl bg-border/50" />
-        </div>
-
-        {/* Actions skeleton */}
-        <div className="space-y-3">
-          <div className="flex gap-2">
-            <div className="flex-1 h-10 rounded-xl bg-border/50" />
-            <div className="flex-1 h-10 rounded-xl bg-border/50" />
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <div className="h-6 w-6 shrink-0 rounded-md bg-inset" />
+          <div className="h-11 w-11 shrink-0 rounded-xl bg-inset" />
+          <div className="space-y-1.5">
+            <div className="h-4 w-28 rounded bg-inset sm:w-36" />
+            <div className="h-2.5 w-20 rounded bg-inset" />
           </div>
         </div>
+        <div className="h-5 w-14 shrink-0 rounded-pill bg-inset" />
+      </div>
+      <div className="mt-3 h-2 w-full rounded-full bg-inset" />
+      <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl border border-line bg-inset p-3">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="space-y-1.5">
+            <div className="h-2 w-8 rounded bg-line" />
+            <div className="h-4 w-12 rounded bg-line" />
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center gap-1.5 border-t border-line pt-3">
+        <div className="h-9 w-9 rounded-lg bg-inset" />
+        <div className="h-9 w-20 rounded-lg bg-inset" />
+        <div className="h-9 w-16 rounded-lg bg-inset" />
       </div>
     </div>
   );
 }
 
 /**
- * Skeleton for the stats grid
+ * Skeleton matching the InventoryTable: header row with sortable columns and
+ * dense body rows. Rendered in place of the <table> while the first page loads.
  */
-export function StatCardSkeleton({ className, delay = 0 }: { className?: string; delay?: number }) {
+export function InventoryTableSkeleton({
+  rows = 8,
+  className,
+}: {
+  rows?: number;
+  className?: string;
+}) {
   return (
     <div
       className={cn(
-        "group border-s-4 border-line/50 rounded-premium border border-line bg-raised shadow-soft transition-all duration-300 overflow-hidden animate-pulse",
+        "overflow-hidden rounded-2xl border border-line bg-raised shadow-elev1",
         className,
       )}
-      style={delay ? { animationDelay: `${delay}s` } : undefined}
+      aria-hidden
     >
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-border/50" />
-        <div className="min-w-0 flex-1">
-          <div className="h-2 w-1/2 bg-border/50 rounded" />
-          <div className="h-8 w-3/4 bg-border/50 rounded mt-2" />
-        </div>
+      <div className="flex items-center gap-3 border-b border-line bg-inset/60 px-3 py-3">
+        <div className="h-6 w-6 rounded-md bg-inset" />
+        {[28, 18, 16, 10, 14, 16].map((w, i) => (
+          <div key={i} className="h-3 rounded bg-inset" style={{ width: `${w * 4}px` }} />
+        ))}
       </div>
-    </div>
-  );
-}
-
-/**
- * Skeleton for the stats grid (4 cards)
- */
-export function StatsGridSkeleton({ className }) {
-  return (
-    <div className={cn("grid grid-cols-1 md:grid-cols-2 gap-4", className)}>
-      {[1, 2, 3, 4].map((i) => (
-        <StatCardSkeleton key={i} delay={i * 0.05} />
+      {Array.from({ length: rows }, (_, i) => (
+        <div
+          key={i}
+          className="flex animate-pulse items-center gap-3 border-b border-line px-3 py-2.5 last:border-0 motion-reduce:animate-none"
+          style={{ animationDelay: `${i * 60}ms` }}
+        >
+          <div className="h-6 w-6 shrink-0 rounded-md bg-inset" />
+          <div className="h-9 w-9 shrink-0 rounded-lg bg-inset" />
+          <div className="h-3 flex-1 rounded bg-inset" />
+          <div className="h-3 w-16 rounded bg-inset" />
+          <div className="h-4 w-24 rounded bg-inset" />
+          <div className="hidden h-4 w-12 rounded bg-inset md:block" />
+          <div className="hidden h-4 w-16 rounded bg-inset sm:block" />
+        </div>
       ))}
-    </div>
-  );
-}
-
-/**
- * Skeleton for the toolbar (search + tabs)
- */
-export function ToolbarSkeleton({ className }) {
-  return (
-    <div
-      className={cn(
-        "flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between",
-        className,
-      )}
-    >
-      <div className="relative flex-1 max-w-2xl group">
-        <div className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 bg-border/50 rounded" />
-        <div className="h-12 rounded-xl bg-border/50 pe-11" />
-      </div>
-      <div className="w-full xl:w-auto">
-        <div className="bg-sunken/50 border border-line p-1 rounded-xl h-12">
-          <div className="flex gap-1.5 h-full">
-            <div className="flex-1 h-full rounded-lg bg-border/50" />
-            <div className="flex-1 h-full rounded-lg bg-border/50" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Skeleton for filter panel
- */
-export function FilterPanelSkeleton({ className }) {
-  return (
-    <div className={cn("space-y-4", className)}>
-      <div className="space-y-2">
-        <div className="h-2 w-1/4 bg-border/50 rounded" />
-        <div className="h-12 rounded-xl bg-border/50" />
-      </div>
-      <div className="space-y-2">
-        <div className="h-2 w-1/4 bg-border/50 rounded" />
-        <div className="h-12 rounded-xl bg-border/50" />
-      </div>
-      <div className="space-y-2">
-        <div className="h-2 w-1/4 bg-border/50 rounded" />
-        <div className="h-12 rounded-xl bg-border/50" />
-      </div>
     </div>
   );
 }

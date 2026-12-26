@@ -42,6 +42,7 @@ import type { DateRange, TimePreset } from "@/features/invoices/hooks/useInvoice
 const PRESETS: { key: Exclude<TimePreset, "custom">; labelKey: string }[] = [
   { key: "today", labelKey: "presetToday" },
   { key: "week", labelKey: "presetWeek" },
+  { key: "last30", labelKey: "presetLast30" },
   { key: "month", labelKey: "presetMonth" },
   { key: "last_month", labelKey: "presetLastMonth" },
 ];

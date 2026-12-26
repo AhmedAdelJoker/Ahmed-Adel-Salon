@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import WorkingHoursPanel from "@/pages/owner/WorkingHoursPanel";
 import "@/i18n";
@@ -9,6 +10,7 @@ vi.mock("@/services/businessSettingsService", () => ({
   businessSettingsService: {
     get: vi.fn(),
     update: vi.fn(),
+    updateWorkingHours: vi.fn(),
   },
 }));
 
@@ -30,7 +32,7 @@ const baseHours = {
 };
 
 const getMock = businessSettingsService.get as unknown as ReturnType<typeof vi.fn>;
-const updateMock = businessSettingsService.update as unknown as ReturnType<typeof vi.fn>;
+const updateMock = businessSettingsService.updateWorkingHours as unknown as ReturnType<typeof vi.fn>;
 
 const OPEN_DAY_INPUTS = [
   "open-saturday",
@@ -47,7 +49,14 @@ const OPEN_DAY_INPUTS = [
   "close-thursday",
 ];
 
-const renderPanel = () => render(<WorkingHoursPanel />);
+const renderPanel = () =>
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <WorkingHoursPanel />
+    </QueryClientProvider>,
+  );
 
 const setTime = (id: string, value: string) => {
   fireEvent.change(document.getElementById(id) as HTMLInputElement, {

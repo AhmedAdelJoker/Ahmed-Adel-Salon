@@ -23,13 +23,11 @@ import {
   MessageCircle,
   Printer,
   Send,
-  Download,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { toast } from "react-hot-toast";
 
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
@@ -125,8 +123,7 @@ function CustomerDetailPage() {
             <Button
               variant="outline"
               onClick={() => {
-                navigate("/customers");
-                // Trigger create customer flow - the Customers page handles this
+                navigate("/customers", { state: { openCreate: true } });
               }}
               className="rounded-xl"
             >
@@ -181,33 +178,31 @@ function CustomerDetailPage() {
                   <MessageCircle size={12} className="ms-1" /> {t("quickActions.whatsapp")}
                 </Button>
               )}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  toast(
-                    t("quickActions.reminder"),
-                    { icon: "📱", duration: 3000 },
-                  );
-                }}
-                className="h-8 rounded-xl px-2 text-[10px] whitespace-nowrap"
-                aria-label={t("quickActions.reminder")}
-                title={t("quickActions.reminder")}
-              >
-                <Send size={12} className="ms-1" /> {t("quickActions.reminder")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  window.print();
-                }}
-                className="h-8 rounded-xl px-2 text-[10px] whitespace-nowrap"
-                aria-label={t("quickActions.printCard")}
-                title={t("quickActions.printCard")}
-              >
-                <Printer size={12} className="ms-1" /> {t("quickActions.printCard")}
-              </Button>
+              {customer.phone && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    // Real reminder: opens WhatsApp with a ready-to-send
+                    // appointment reminder (was a toast-only fake button).
+                    const digits = customer.phone.replace(/\D/g, "");
+                    const intlPhone = digits.startsWith("20")
+                      ? digits
+                      : `20${digits.replace(/^0+/, "")}`;
+                    const msg = encodeURIComponent(
+                      t("quickActions.reminderMessage", {
+                        name: customer.first_name,
+                      }),
+                    );
+                    window.open(`https://wa.me/${intlPhone}?text=${msg}`, "_blank");
+                  }}
+                  className="h-8 rounded-xl px-2 text-[10px] whitespace-nowrap"
+                  aria-label={t("quickActions.reminder")}
+                  title={t("quickActions.reminder")}
+                >
+                  <Send size={12} className="ms-1" /> {t("quickActions.reminder")}
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -222,26 +217,25 @@ function CustomerDetailPage() {
                   });
                 }}
                 className="h-8 rounded-xl px-2 text-[10px] whitespace-nowrap"
-                aria-label={t("export.button")}
-                title={t("export.button")}
+                aria-label={t("quickActions.printCard")}
+                title={t("quickActions.printCard")}
               >
-                <Download size={12} className="ms-1" /> {t("export.button")}
+                <Printer size={12} className="ms-1" /> {t("quickActions.printCard")}
               </Button>
-              {isOwner && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    // Transfer to POS - create a quick sale session
-                    setIsBookingOpen(true);
-                  }}
-                  className="h-8 rounded-xl px-2 text-[10px] whitespace-nowrap"
-                  aria-label={t("quickActions.transferPOS")}
-                  title={t("quickActions.transferPOS")}
-                >
-                  <CreditCard size={12} className="ms-1" /> {t("quickActions.transferPOS")}
-                </Button>
-              )}
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  // Real POS handoff: quick sale with this customer preloaded
+                  // (lib/navigation/handoffs.ts PosCustomerHandoff).
+                  navigate("/pos", { state: { customerId } });
+                }}
+                className="h-8 rounded-xl px-2 text-[10px] whitespace-nowrap"
+                aria-label={t("quickActions.transferPOS")}
+                title={t("quickActions.transferPOS")}
+              >
+                <CreditCard size={12} className="ms-1" /> {t("quickActions.transferPOS")}
+              </Button>
               {isOwner && (
                 <>
                   <Button

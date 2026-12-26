@@ -9,6 +9,7 @@ import {
   getInitials,
   getTierInfo,
 } from "@/features/customers/utils/customer";
+import type { Customer } from "@/features/customers/types";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { useTranslation } from "react-i18next";
 
@@ -24,10 +25,10 @@ export default function CustomerCards({
   selectedIds = new Set(),
   onSelect,
 }: {
-  rows: any[];
+  rows: Customer[];
   isOwner: boolean;
-  onOpenDetails: (customer: any) => void;
-  onDelete: (customer: any) => void;
+  onOpenDetails: (customer: Customer) => void;
+  onDelete: (customer: Customer) => void;
   emptyTitle?: string;
   emptyHint?: string;
   showClearFilter?: boolean;
@@ -36,12 +37,13 @@ export default function CustomerCards({
   onSelect?: (id: number | string) => void;
 }) {
   const { t } = useTranslation("customers");
-  const visitsOf = (customer: any) =>
+  const visitsOf = (customer: Customer) =>
     Number(customer.visits_count || customer.visits || 0);
   return (
           <div className="p-3 sm:p-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {rows.map((customer, index) => {
+                const rowId = customerId(customer);
                 const tier = getTierInfo(customer.current_tier);
                 const visits = visitsOf(customer);
                 const visitsVariant: "warning" | "info" | "outline" =
@@ -51,21 +53,30 @@ export default function CustomerCards({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0 }}
-                  key={customerId(customer) || index}
+                  key={rowId || index}
                   onClick={() => onOpenDetails(customer)}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${customerName(customer)}${customer.phone ? ` — ${customer.phone}` : ""}`}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onOpenDetails(customer);
+                    }
+                  }}
                   className={cn(
-                    "group flex flex-col rounded-2xl border border-line/60 bg-raised p-4 hover:border-accent/40 hover:shadow-premium transition-all cursor-pointer active:scale-[0.98]",
-                    selectedIds.has(customerId(customer)) &&
+                    "group flex flex-col rounded-2xl border border-line/60 bg-raised p-4 hover:border-accent/40 hover:shadow-premium transition-all cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                    rowId != null && selectedIds.has(rowId) &&
                       "ring-2 ring-accent",
                   )}
                 >
                   <div className="flex items-start justify-between mb-3">
                     <input
                       type="checkbox"
-                      checked={selectedIds.has(customerId(customer))}
+                      checked={rowId != null && selectedIds.has(rowId)}
                       onChange={(e) => {
                         e.stopPropagation();
-                        onSelect?.(customerId(customer));
+                        if (rowId != null) onSelect?.(rowId);
                       }}
                       aria-label={t("cards.record")}
                       className="mt-0.5"
@@ -81,7 +92,7 @@ export default function CustomerCards({
                           </h3>
                           <span
                             className={cn(
-                              "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[8px] font-black",
+                              "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-black",
                               tier.bg,
                               tier.color,
                             )}
@@ -89,14 +100,14 @@ export default function CustomerCards({
                             <tier.icon size={9} /> {t(tier.label)}
                           </span>
                         </div>
-                        <p className="text-[9px] font-bold text-content-secondary">
+                        <p className="text-[11px] font-bold text-content-secondary">
                           #{customerId(customer) || "---"}
                         </p>
                       </div>
                     </div>
                     <Badge
                       variant={visitsVariant}
-                      className="rounded-md px-2 py-0.5 text-[8px] font-black shrink-0"
+                      className="rounded-md px-2 py-0.5 text-[10px] font-black shrink-0"
                     >
                       {t("table.visitBadge", { count: visits })}
                     </Badge>
@@ -123,7 +134,7 @@ export default function CustomerCards({
                   <div className="flex items-center gap-2 pt-3 border-t border-line/40 mt-auto">
                     <Button
                       variant="secondary"
-                      className="flex-1 h-9 rounded-xl text-[10px] font-black"
+                      className="flex-1 h-9 rounded-xl text-[11px] font-black"
                       onClick={(e) => {
                         e.stopPropagation();
                         onOpenDetails(customer);

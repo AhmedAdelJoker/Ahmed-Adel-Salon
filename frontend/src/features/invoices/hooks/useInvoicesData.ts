@@ -30,9 +30,10 @@ import {
   rowsFromInvoice,
   type InvoiceRecord,
 } from "@/features/invoices/utils/invoice";
+import { printSelectedInvoicesA4 } from "@/features/invoices/printSelected";
 import type { AdjustmentDialogState } from "@/features/invoices/components/InvoicesDialogs";
 
-export type TimePreset = "today" | "week" | "month" | "last_month" | "custom";
+export type TimePreset = "today" | "week" | "last30" | "month" | "last_month" | "custom";
 
 export interface DateRange {
   from: string;
@@ -49,6 +50,11 @@ export function presetRange(preset: Exclude<TimePreset, "custom">): DateRange {
   switch (preset) {
     case "today":
       return { from: fmtLocal(today), to: fmtLocal(today) };
+    case "last30": {
+      const start = new Date(today);
+      start.setDate(start.getDate() - 29);
+      return { from: fmtLocal(start), to: fmtLocal(today) };
+    }
     case "week": {
       const start = new Date(today);
       // Egyptian weeks start on Saturday.
@@ -73,6 +79,7 @@ export function detectPreset(range: DateRange): TimePreset {
   const presets: Exclude<TimePreset, "custom">[] = [
     "today",
     "week",
+    "last30",
     "month",
     "last_month",
   ];
@@ -105,30 +112,57 @@ const ALLOWED_ADJUSTMENT_PAYMENTS = ["cash", "card", "bank_transfer", "wallet"];
 const DEFAULT_SUMMARY = { count: 0, total: 0, average: 0, closed: 0 };
 
 function escapeCsv(value: unknown): string {
-  return `"${String(value ?? "").replace(/"/g, '""')}"`;
+  const s = String(value ?? "");
+  const safe = typeof value === "string" && /^[\s\uFEFF]*[=+\-@|]/.test(s) ? `'${s}` : s;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 export function useInvoicesData() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [initial] = useState<DateRange>(() => {
+    const dayRe = /^\d{4}-\d{2}-\d{2}$/;
+    const from = searchParams.get("from");
+    const to = searchParams.get("to");
+    if (from && to && dayRe.test(from) && dayRe.test(to)) {
+      return { from, to };
+    }
     const month = searchParams.get("month");
     const range = month ? monthRange(month) : null;
-    return range && range.from !== range.to ? range : presetRange("month");
+    // Default landing period: the last 30 days (rolling), not the current
+    // calendar month — a fresh month otherwise opens on an empty ledger
+    // while the real activity sits in the previous weeks.
+    return range && range.from !== range.to ? range : presetRange("last30");
   });
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
   const [invoicesLoading, setInvoicesLoading] = useState(true);
   const [adjustmentsError, setAdjustmentsError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [paymentFilter, setPaymentFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
+  const [debouncedQuery, setDebouncedQuery] = useState(
+    () => searchParams.get("q") ?? "",
+  );
+  const [paymentFilter, setPaymentFilter] = useState(
+    () => searchParams.get("payment") ?? "all",
+  );
+  const [statusFilter, setStatusFilter] = useState(
+    () => searchParams.get("status") ?? "all",
+  );
   const [fromDate, setFromDate] = useState(initial.from);
   const [toDate, setToDate] = useState(initial.to);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [sortConfig, setSortConfig] = useState({
-    key: "date",
-    direction: "desc",
+  const [currentPage, setCurrentPage] = useState(() => {
+    const page = Number(searchParams.get("page"));
+    return Number.isInteger(page) && page > 0 ? page : 1;
+  });
+  const [sortConfig, setSortConfig] = useState(() => {
+    const keyByParam: Record<string, string> = {
+      invoice_no: "invoiceNo",
+      created_at: "date",
+      total_amount: "amount",
+    };
+    return {
+      key: keyByParam[searchParams.get("sort") ?? ""] ?? "date",
+      direction: searchParams.get("order") === "asc" ? "asc" : "desc",
+    };
   });
   const [showColumnPicker, setShowColumnPicker] = useState(false);
   const pageSize = 20;
@@ -158,6 +192,115 @@ export function useInvoicesData() {
   const [busyPdfId, setBusyPdfId] = useState<number | string | null>(null);
   const [busyWhatsappId, setBusyWhatsappId] = useState<number | string | null>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
+  // Bulk selection (records kept so print/export work across pages).
+  const [selectedRecords, setSelectedRecords] = useState<
+    Map<number | string, InvoiceRecord>
+  >(new Map());
+  const selectedIds = useMemo(
+    () => new Set(selectedRecords.keys()),
+    [selectedRecords],
+  );
+  const clearSelection = useCallback(() => setSelectedRecords(new Map()), []);
+  const toggleInvoiceSelected = useCallback(
+    (invoice: InvoiceRecord, checked: boolean) => {
+      const id = invoiceId(invoice);
+      if (id == null) return;
+      setSelectedRecords((prev) => {
+        const next = new Map(prev);
+        if (checked) next.set(id, invoice);
+        else next.delete(id);
+        return next;
+      });
+    },
+    [],
+  );
+  const toggleSelectPage = useCallback(
+    (pageInvoices: InvoiceRecord[], checked: boolean) => {
+      setSelectedRecords((prev) => {
+        const next = new Map(prev);
+        for (const invoice of pageInvoices) {
+          const id = invoiceId(invoice);
+          if (id == null) continue;
+          if (checked) next.set(id, invoice);
+          else next.delete(id);
+        }
+        return next;
+      });
+    },
+    [],
+  );
+  // A new filter/sort context makes the old selection meaningless.
+  useEffect(() => {
+    setSelectedRecords(new Map());
+  }, [debouncedQuery, paymentFilter, statusFilter, fromDate, toDate, sortConfig]);
+
+  const printSelectedInvoices = useCallback(() => {
+    const records = [...selectedRecords.values()];
+    if (!records.length) return;
+    printSelectedInvoicesA4(
+      records,
+      {
+        title: i18n.t("invoices:bulkPrint.title", { count: records.length }),
+        customer: i18n.t("invoices:csv.customer"),
+        barber: i18n.t("invoices:csv.barber"),
+        date: i18n.t("invoices:csv.date"),
+        payment: i18n.t("invoices:csv.payment"),
+        item: i18n.t("invoices:bulkPrint.item"),
+        qty: i18n.t("invoices:bulkPrint.qty"),
+        unitPrice: i18n.t("invoices:bulkPrint.unitPrice"),
+        amount: i18n.t("invoices:bulkPrint.amount"),
+        subtotal: i18n.t("invoices:bulkPrint.subtotal"),
+        discount: i18n.t("invoices:csv.discount"),
+        tax: i18n.t("invoices:csv.tax"),
+        total: i18n.t("invoices:csv.total"),
+        grandTotal: i18n.t("invoices:bulkPrint.grandTotal"),
+      },
+      {
+        locale: i18n.language,
+        direction: i18n.dir() === "rtl" ? "rtl" : "ltr",
+      },
+    );
+  }, [selectedRecords]);
+
+  const exportSelectedCSV = useCallback(() => {
+    const records = [...selectedRecords.values()];
+    if (!records.length) return;
+    const headers = [
+      i18n.t("invoices:csv.invoiceNo"),
+      i18n.t("invoices:csv.customer"),
+      i18n.t("invoices:csv.barber"),
+      i18n.t("invoices:csv.date"),
+      i18n.t("invoices:csv.payment"),
+      i18n.t("invoices:csv.status"),
+      i18n.t("invoices:csv.total"),
+      i18n.t("invoices:csv.discount"),
+      i18n.t("invoices:csv.tax"),
+    ];
+    const rows = records.map((invoice) => [
+      invoiceNo(invoice),
+      invoiceCustomer(invoice),
+      invoiceBarber(invoice),
+      formatDate(invoice.created_at || invoice.createdAt),
+      invoicePaymentLabel(invoice),
+      invoiceStatusLabel(invoice),
+      invoiceTotal(invoice).toFixed(2),
+      invoiceDiscount(invoice).toFixed(2),
+      invoiceTaxAmount(invoice).toFixed(2),
+    ]);
+    const csv =
+      "\uFEFF" +
+      [headers, ...rows]
+        .map((row) => row.map(escapeCsv).join(","))
+        .join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `invoices_selected_${fmtLocal(new Date())}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success(i18n.t("invoices:csv.exported", { count: records.length }));
+  }, [selectedRecords]);
   const [exporting, setExporting] = useState(false);
 
   const requestSeq = useRef(0);
@@ -218,6 +361,34 @@ export function useInvoicesData() {
     }, 350);
     return () => window.clearTimeout(timer);
   }, [query]);
+
+  // Persist the whole list view in the URL so a refresh or a shared link
+  // restores the exact period/filters/sort/page instead of resetting.
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (fromDate) next.set("from", fromDate);
+    if (toDate) next.set("to", toDate);
+    if (debouncedQuery) next.set("q", debouncedQuery);
+    if (paymentFilter !== "all") next.set("payment", paymentFilter);
+    if (statusFilter !== "all") next.set("status", statusFilter);
+    const sortParam = SORT_PARAM[sortConfig.key];
+    if (sortParam) next.set("sort", sortParam);
+    if (sortConfig.direction === "asc") next.set("order", "asc");
+    if (currentPage > 1) next.set("page", String(currentPage));
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [
+    fromDate,
+    toDate,
+    debouncedQuery,
+    paymentFilter,
+    statusFilter,
+    sortConfig,
+    currentPage,
+    searchParams,
+    setSearchParams,
+  ]);
 
   const toggleColumn = useCallback((key: string) => {
     setVisibleColumns((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -559,6 +730,7 @@ export function useInvoicesData() {
     applyRange,
     shiftMonth,
     sortConfig,
+    setSortConfig,
     showColumnPicker,
     setShowColumnPicker,
     pageSize,
@@ -586,5 +758,12 @@ export function useInvoicesData() {
     sendInvoicePdfWhatsapp,
     openAdjustmentDialog,
     submitAdjustmentRequest,
+    selectedIds,
+    selectedCount: selectedRecords.size,
+    toggleInvoiceSelected,
+    toggleSelectPage,
+    clearSelection,
+    printSelectedInvoices,
+    exportSelectedCSV,
   };
 }

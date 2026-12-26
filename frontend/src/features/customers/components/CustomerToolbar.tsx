@@ -55,7 +55,7 @@ export default function CustomerToolbar({
                   aria-pressed={activeFilter === tab}
                   onClick={() => onFilter(tab)}
                   className={cn(
-                    "flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2.5 text-[10px] font-black transition-all",
+                    "flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2.5 text-[11px] font-black transition-all",
                     active
                       ? "bg-accent text-white shadow-lg shadow-accent/30"
                       : "bg-sunken text-content-secondary hover:text-content",
@@ -64,7 +64,7 @@ export default function CustomerToolbar({
                   {t(`filterTabs.${tabKey(tab)}`)}
                   <span
                     className={cn(
-                      "rounded-md px-1.5 py-0.5 text-[8px] font-black leading-none",
+                      "rounded-md px-1.5 py-0.5 text-[10px] font-black leading-none",
                       active
                         ? "bg-white/20"
                         : "bg-raised border border-line/60",
@@ -77,10 +77,10 @@ export default function CustomerToolbar({
             })}
           </div>
           <div className="relative flex-1">
-            <Search className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-content-secondary" />
+            <Search className="absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-content-secondary" />
             <Input
               placeholder={t("toolbar.search")}
-              className="pe-11 h-12 rounded-xl bg-sunken border-line/60 font-bold"
+              className="ps-11 h-12 rounded-xl bg-sunken border-line/60 font-bold"
               value={searchTerm || ""}
               onChange={(event) => onSearch(event.target.value)}
             />

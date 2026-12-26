@@ -1,7 +1,44 @@
-/** Reception feature: board columns (moved from ReceptionBoard page). */
+/** Reception feature: board columns (single frontend source for stages). */
 import { Clock, Scissors, Sparkles, Wallet } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import type { BoardColumnKey } from "@/features/reception/types";
 
-export const COLUMNS = [
+export interface BoardColumnTheme {
+  text: string;
+  headerBg: string;
+  border: string;
+  iconBg: string;
+  count: string;
+  dot: string;
+  dropRing: string;
+}
+
+/**
+ * Above this many cards in one column, the column switches to windowed
+ * rendering (TanStack Virtual) so only the visible rows mount. A normal
+ * salon day stays well below this, so the simple path remains the default;
+ * the threshold keeps very busy multi-branch days scrollable.
+ */
+export const BOARD_VIRTUALIZE_THRESHOLD = 100;
+
+export interface BoardColumnDef {
+  key: BoardColumnKey;
+  /** Fallback title used when the i18n key has no translation. */
+  title: string;
+  desc: string;
+  icon: LucideIcon;
+  statuses: string[];
+  targetStatus: string;
+  theme: BoardColumnTheme;
+}
+
+/**
+ * Soft status surfaces (bg-*-bg + text-*-content) instead of solid status
+ * fills: white/dark text on `bg-warning`/`bg-success` measured 1.6:1–1.8:1
+ * in the dark theme, far below WCAG AA. The solid colour survives only as
+ * the 3px top bar (`dot`), which carries no text.
+ */
+export const COLUMNS: BoardColumnDef[] = [
   {
     key: "waiting",
     title: "قائمة الانتظار",
@@ -10,12 +47,13 @@ export const COLUMNS = [
     statuses: ["waiting", "pending", "confirmed"],
     targetStatus: "waiting",
     theme: {
-      text: "text-warning",
-      headerBg: "bg-warning",
+      text: "text-warning-content",
+      headerBg: "bg-warning-bg",
       border: "border-warning-line",
       iconBg:
-        "bg-white text-warning dark:bg-white/5 border border-warning-line",
-      count: "bg-warning text-white shadow-sm shadow-warning/30",
+        "bg-white dark:bg-white/10 text-warning-content border border-warning-line",
+      count:
+        "bg-white/70 dark:bg-white/10 text-warning-content border border-warning-line",
       dot: "bg-warning",
       dropRing: "ring-warning/40",
     },
@@ -28,14 +66,15 @@ export const COLUMNS = [
     statuses: ["in_progress"],
     targetStatus: "in_progress",
     theme: {
-      text: "text-indigo-600 dark:text-indigo-400",
-      headerBg: "bg-indigo-50 dark:bg-indigo-500/10",
-      border: "border-indigo-200 dark:border-indigo-500/20",
+      text: "text-accent",
+      headerBg: "bg-accent-soft",
+      border: "border-accent-soft",
       iconBg:
-        "bg-white text-indigo-500 dark:bg-white/5 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-500/20",
-      count: "bg-indigo-500 text-white shadow-sm shadow-indigo-500/30",
-      dot: "bg-indigo-500",
-      dropRing: "ring-indigo-500/40",
+        "bg-white dark:bg-white/10 text-accent border border-accent-soft",
+      count:
+        "bg-white/70 dark:bg-white/10 text-accent border border-accent-soft",
+      dot: "bg-accent",
+      dropRing: "ring-accent/40",
     },
   },
   {
@@ -46,12 +85,13 @@ export const COLUMNS = [
     statuses: ["completed"],
     targetStatus: "completed",
     theme: {
-      text: "text-success",
-      headerBg: "bg-success",
+      text: "text-success-content",
+      headerBg: "bg-success-bg",
       border: "border-success-line",
       iconBg:
-        "bg-white text-success dark:bg-white/5 border border-success-line",
-      count: "bg-success text-white shadow-sm shadow-success/30",
+        "bg-white dark:bg-white/10 text-success-content border border-success-line",
+      count:
+        "bg-white/70 dark:bg-white/10 text-success-content border border-success-line",
       dot: "bg-success",
       dropRing: "ring-success/40",
     },
@@ -64,14 +104,15 @@ export const COLUMNS = [
     statuses: ["ready_for_payment"],
     targetStatus: "ready_for_payment",
     theme: {
-      text: "text-sky-600 dark:text-sky-400",
-      headerBg: "bg-sky-50 dark:bg-sky-500/10",
-      border: "border-sky-200 dark:border-sky-500/20",
+      text: "text-info-content",
+      headerBg: "bg-info-bg",
+      border: "border-info-line",
       iconBg:
-        "bg-white text-sky-500 dark:bg-white/5 dark:text-sky-400 border border-sky-200/60 dark:border-sky-500/20",
-      count: "bg-sky-500 text-white shadow-sm shadow-sky-500/30",
-      dot: "bg-sky-500",
-      dropRing: "ring-sky-500/40",
+        "bg-white dark:bg-white/10 text-info-content border border-info-line",
+      count:
+        "bg-white/70 dark:bg-white/10 text-info-content border border-info-line",
+      dot: "bg-info",
+      dropRing: "ring-info/40",
     },
   },
 ];

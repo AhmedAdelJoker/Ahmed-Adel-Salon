@@ -34,7 +34,7 @@ class AppointmentCreate(BaseModel):
     appointment_time: time
     notes: Optional[str] = None
     booking_source: Optional[str] = "shop"
-    services: List[AppointmentServiceItemCreate]
+    services: List[AppointmentServiceItemCreate] = Field(..., min_length=1)
 
     @field_validator("appointment_time", mode="before")
     @classmethod
@@ -52,6 +52,10 @@ class AppointmentUpdate(BaseModel):
     notes: Optional[str] = None
     booking_source: Optional[str] = "shop"
     services: List[AppointmentServiceItemCreate]
+    # Optimistic-locking expectation: the version the client read. When
+    # provided and stale, the update is rejected with 409
+    # APPOINTMENT_VERSION_CONFLICT instead of overwriting a concurrent edit.
+    version: Optional[int] = None
 
     @field_validator("appointment_time", mode="before")
     @classmethod
@@ -72,10 +76,30 @@ class AppointmentMovePayload(BaseModel):
 class AppointmentStatusUpdate(BaseModel):
     status: str
     cancellation_reason: Optional[str] = None
+    # Optimistic-locking expectation (see AppointmentUpdate.version).
+    version: Optional[int] = None
+
+
+class AppointmentStatusHistoryRead(BaseModel):
+    """One row of the status audit trail, as shown in the reception
+    details drawer timeline. `changed_by_name` is resolved server-side so
+    the frontend never needs a second users lookup per row."""
+
+    id: int
+    appointment_id: int
+    from_status: Optional[str] = None
+    to_status: str
+    changed_by_user_id: Optional[int] = None
+    changed_by_name: Optional[str] = None
+    source: Optional[str] = None
+    reason: Optional[str] = None
+    created_at: datetime
 
 
 class AppointmentAssignBarberPayload(BaseModel):
     employee_id: int
+    # Optimistic-locking expectation (see AppointmentUpdate.version).
+    version: Optional[int] = None
 
 
 class AppointmentFastWalkinCreate(BaseModel):
@@ -103,11 +127,16 @@ class AppointmentRead(BaseModel):
     booking_source: Optional[str] = "shop"
     total_estimated_price: Decimal
     total_estimated_duration_minutes: int
+    version: int = 1
     confirmation_sent: bool
     reminder_24h_sent: bool
     reminder_2h_sent: bool
     created_at: datetime
     updated_at: datetime
+    # Arrival / service-start stamps: the reception board measures waiting
+    # and service time from these, not from updated_at or the booked slot.
+    started_at: Optional[datetime] = None
+    checked_in_at: Optional[datetime] = None
 
     customer_name: Optional[str] = None
     customer_phone: Optional[str] = None
@@ -133,3 +162,20 @@ class BarberAppointmentsResponse(BaseModel):
     barber: Optional[dict] = None
     appointments: List[AppointmentRead] = []
     stats: BarberAppointmentStats
+
+
+class AppointmentSummary(BaseModel):
+    """Aggregate counts for the board KPI strip (`GET /appointments/summary`).
+
+    The vocabulary mirrors the board: `waiting` = pending/confirmed/waiting,
+    `at_reception` = the in-service family, `cancelled` includes
+    auto-cancelled, and `late` = today's still-open slots past their time.
+    """
+
+    total: int = 0
+    by_status: dict[str, int] = {}
+    online: int = 0
+    waiting: int = 0
+    at_reception: int = 0
+    cancelled: int = 0
+    late: int = 0

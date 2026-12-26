@@ -1,0 +1,288 @@
+{
+  "expensesBase": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "main": {
+      "width": 380,
+      "height": 752,
+      "clientWidth": 380,
+      "scrollWidth": 380,
+      "clientHeight": 752,
+      "scrollHeight": 8450
+    },
+    "dialog": null,
+    "body": {
+      "width": 380,
+      "height": 844,
+      "clientWidth": 380,
+      "scrollWidth": 380,
+      "clientHeight": 844,
+      "scrollHeight": 844
+    }
+  },
+  "addDialog": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "main": {
+      "width": 380,
+      "height": 752,
+      "clientWidth": 380,
+      "scrollWidth": 380,
+      "clientHeight": 752,
+      "scrollHeight": 8450
+    },
+    "dialog": {
+      "width": 356,
+      "height": 712.15625,
+      "clientWidth": 354,
+      "scrollWidth": 354,
+      "clientHeight": 710,
+      "scrollHeight": 710
+    },
+    "body": {
+      "width": 380,
+      "height": 844,
+      "clientWidth": 380,
+      "scrollWidth": 380,
+      "clientHeight": 844,
+      "scrollHeight": 844
+    }
+  },
+  "addDialogFocusOrder": [
+    {
+      "tag": "BUTTON",
+      "text": "أخرى",
+      "type": "button",
+      "inDialog": true
+    },
+    {
+      "tag": "INPUT",
+      "text": "",
+      "type": "number",
+      "inDialog": true
+    },
+    {
+      "tag": "INPUT",
+      "text": "",
+      "type": "text",
+      "inDialog": true
+    },
+    {
+      "tag": "BUTTON",
+      "text": "نقدي",
+      "type": "button",
+      "inDialog": true
+    },
+    {
+      "tag": "INPUT",
+      "text": "",
+      "type": "date",
+      "inDialog": true
+    },
+    {
+      "tag": "INPUT",
+      "text": "",
+      "type": "date",
+      "inDialog": true
+    },
+    {
+      "tag": "INPUT",
+      "text": "",
+      "type": "date",
+      "inDialog": true
+    },
+    {
+      "tag": "INPUT",
+      "text": "",
+      "type": "date",
+      "inDialog": true
+    },
+    {
+      "tag": "TEXTAREA",
+      "text": "",
+      "type": null,
+      "inDialog": true
+    },
+    {
+      "tag": "BUTTON",
+      "text": "بدون ربط",
+      "type": "button",
+      "inDialog": true
+    },
+    {
+      "tag": "TEXTAREA",
+      "text": "",
+      "type": null,
+      "inDialog": true
+    },
+    {
+      "tag": "DIV",
+      "text": "اضغط لرفع صورة الفاتورة\nJPG, PNG, WEBP • حتى 10MB • اختياري",
+      "type": null,
+      "inDialog": true
+    },
+    {
+      "tag": "BUTTON",
+      "text": "إلغاء",
+      "type": "button",
+      "inDialog": true
+    },
+    {
+      "tag": "BUTTON",
+      "text": "إضافة",
+      "type": "button",
+      "inDialog": true
+    }
+  ],
+  "detailsDialog": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "main": {
+      "width": 380,
+      "height": 752,
+      "clientWidth": 380,
+      "scrollWidth": 380,
+      "clientHeight": 752,
+      "scrollHeight": 8450
+    },
+    "dialog": {
+      "width": 356,
+      "height": 653.09375,
+      "clientWidth": 354,
+      "scrollWidth": 354,
+      "clientHeight": 651,
+      "scrollHeight": 651
+    },
+    "body": {
+      "width": 380,
+      "height": 844,
+      "clientWidth": 380,
+      "scrollWidth": 380,
+      "clientHeight": 844,
+      "scrollHeight": 844
+    }
+  },
+  "financialTabs": {
+    "نظرة عامة": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "main": {
+        "width": 380,
+        "height": 742.6875,
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 743,
+        "scrollHeight": 3630
+      },
+      "dialog": null,
+      "body": {
+        "width": 380,
+        "height": 844,
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 844,
+        "scrollHeight": 844
+      }
+    },
+    "التدفقات والتحصيل": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "main": {
+        "width": 380,
+        "height": 742.6875,
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 743,
+        "scrollHeight": 2781
+      },
+      "dialog": null,
+      "body": {
+        "width": 380,
+        "height": 844,
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 844,
+        "scrollHeight": 844
+      }
+    },
+    "المصروفات": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "main": {
+        "width": 380,
+        "height": 742.6875,
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 743,
+        "scrollHeight": 2207
+      },
+      "dialog": null,
+      "body": {
+        "width": 380,
+        "height": 844,
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 844,
+        "scrollHeight": 844
+      }
+    },
+    "التوقعات": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "main": {
+        "width": 380,
+        "height": 742.6875,
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 743,
+        "scrollHeight": 3581
+      },
+      "dialog": null,
+      "body": {
+        "width": 380,
+        "height": 844,
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 844,
+        "scrollHeight": 844
+      }
+    },
+    "التقارير والجدولة": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "main": {
+        "width": 380,
+        "height": 742.6875,
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 743,
+        "scrollHeight": 4117
+      },
+      "dialog": null,
+      "body": {
+        "width": 380,
+        "height": 844,
+        "clientWidth": 380,
+        "scrollWidth": 380,
+        "clientHeight": 844,
+        "scrollHeight": 844
+      }
+    }
+  }
+}

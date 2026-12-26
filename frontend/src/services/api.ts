@@ -112,6 +112,16 @@ api.interceptors.response.use(
       | { detail?: unknown }
       | undefined;
     if (responseData) {
+      const rawDetail = responseData.detail;
+      // Structured errors carry a stable code beside the human message.
+      // Preserve it on the error object before the detail is flattened to
+      // display text, so callers can branch on the code, not on copy.
+      if (rawDetail && typeof rawDetail === "object" && !Array.isArray(rawDetail)) {
+        const code = (rawDetail as { code?: unknown }).code;
+        if (typeof code === "string" && code) {
+          (error as AxiosError & { code?: string }).code = code;
+        }
+      }
       if (
         typeof responseData.detail === "object" ||
         Array.isArray(responseData.detail)
@@ -171,12 +181,23 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (refreshError: unknown) {
         processQueue(refreshError, null);
-        localStorage.removeItem("token");
-        localStorage.removeItem("refresh_token");
-        localStorage.removeItem("user");
+        // Only an explicit auth rejection ends the session. A network error
+        // or a 5xx from a restarting backend is transient: clearing the
+        // tokens here turned every backend hiccup into a forced logout on
+        // every connected till, mid-shift.
+        const refreshStatus = (
+          refreshError as AxiosError | undefined
+        )?.response?.status;
+        const sessionRejected =
+          refreshStatus === 401 || refreshStatus === 403;
+        if (sessionRejected) {
+          localStorage.removeItem("token");
+          localStorage.removeItem("refresh_token");
+          localStorage.removeItem("user");
 
-        if (window.location.pathname !== "/login") {
-          window.location.href = "/login";
+          if (window.location.pathname !== "/login") {
+            window.location.href = "/login";
+          }
         }
 
         return Promise.reject(refreshError);

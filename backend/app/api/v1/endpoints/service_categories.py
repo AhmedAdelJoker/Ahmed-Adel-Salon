@@ -1,7 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_any_staff, require_manage_catalog
+from app.api.v1.endpoints._inventory_common import ensure_entity_version
+from app.core.locking import lock_one
 from app.db.session import get_db
 from app.models.service import Service
 from app.models.service_category import ServiceCategory
@@ -59,12 +63,14 @@ def update_service_category(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_manage_catalog),
 ):
-    category = db.query(ServiceCategory).filter(ServiceCategory.id == category_id).first()
+    category = lock_one(db, ServiceCategory, category_id)
     if not category:
         raise HTTPException(status_code=404, detail="التصنيف غير موجود")
+    ensure_entity_version(category, payload.version, kind="category")
 
-    for field, value in payload.model_dump().items():
+    for field, value in payload.model_dump(exclude={"version"}).items():
         setattr(category, field, value)
+    category.version = (getattr(category, "version", None) or 1) + 1
 
     db.add(category)
     db.commit()
@@ -75,19 +81,23 @@ def update_service_category(
 @router.patch("/{category_id}/toggle-active", response_model=ServiceCategoryRead)
 def toggle_service_category(
     category_id: int,
+    version: Optional[int] = Query(None, ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_manage_catalog),
 ):
-    category = db.query(ServiceCategory).filter(ServiceCategory.id == category_id).first()
+    category = lock_one(db, ServiceCategory, category_id)
     if not category:
         raise HTTPException(status_code=404, detail="التصنيف غير موجود")
+    ensure_entity_version(category, version, kind="category")
 
     category.is_active = not bool(category.is_active)
+    category.version = (getattr(category, "version", None) or 1) + 1
     db.add(category)
 
     services = db.query(Service).filter(Service.category_id == category.id).all()
     for service in services:
         service.is_active = category.is_active
+        service.version = (getattr(service, "version", None) or 1) + 1
         db.add(service)
 
     db.commit()
@@ -98,17 +108,20 @@ def toggle_service_category(
 @router.delete("/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_service_category(
     category_id: int,
+    version: Optional[int] = Query(None, ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_manage_catalog),
 ):
-    category = db.query(ServiceCategory).filter(ServiceCategory.id == category_id).first()
+    category = lock_one(db, ServiceCategory, category_id)
     if not category:
         raise HTTPException(status_code=404, detail="التصنيف غير موجود")
+    ensure_entity_version(category, version, kind="category")
 
     services = db.query(Service).filter(Service.category_id == category.id).all()
     for service in services:
         service.category_id = None
         service.category = None
+        service.version = (getattr(service, "version", None) or 1) + 1
         db.add(service)
 
     db.delete(category)

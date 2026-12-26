@@ -1,25 +1,12 @@
-import { formatTime12h, getApiErrorMessage } from "@/lib/core/utils";
+import { formatDate, formatTime12h, getApiErrorMessage } from "@/lib/core/utils";
 import { toast } from "react-hot-toast";
+import i18n from "@/i18n";
+import { BRAND_NAME } from "@/lib/core/brand";
+import { toBoardStatusKey } from "@/features/appointments/status";
 
 export const TODAY = new Date().toISOString().slice(0, 10);
 
-export const normalizeStatus = (status) => {
-  const value = String(status || "").toUpperCase();
-  const map = {
-    PENDING: "PENDING",
-    SCHEDULED: "PENDING",
-    WAITING: "ACTIVE_BOARD",
-    CONFIRMED: "CONFIRMED",
-    IN_PROGRESS: "ACTIVE_BOARD",
-    COMPLETED: "ACTIVE_BOARD",
-    READY_FOR_PAYMENT: "ACTIVE_BOARD",
-    READY_FOR_POS: "ACTIVE_BOARD",
-    DONE: "DONE",
-    CANCELLED: "CANCELLED",
-    AUTO_CANCELLED: "CANCELLED",
-  };
-  return map[value] || value;
-};
+export const normalizeStatus = (status) => toBoardStatusKey(status);
 
 export const rawStatus = (b) => String(b?.status || "").toLowerCase();
 
@@ -93,8 +80,8 @@ export const statusConfig = (status) => {
       PENDING: {
         label: "status.PENDING",
         variant: "info",
-        color: "text-sky-600 dark:text-sky-400",
-        bg: "bg-sky-500/10 border-sky-500/20",
+        color: "text-info-content",
+        bg: "bg-info-bg border-info-line",
       },
       CONFIRMED: {
         label: "status.CONFIRMED",
@@ -105,8 +92,8 @@ export const statusConfig = (status) => {
       ACTIVE_BOARD: {
         label: "status.ACTIVE_BOARD",
         variant: ("accent" as any),
-        color: "text-indigo-600 dark:text-indigo-400",
-        bg: "bg-indigo-500/10 border-indigo-500/20",
+        color: "text-accent",
+        bg: "bg-accent/10 border-accent-200",
       },
       DONE: {
         label: "status.DONE",
@@ -123,14 +110,16 @@ export const statusConfig = (status) => {
     }[normalized] || {
       label: normalized,
       variant: "outline",
-      color: "text-slate-500",
-      bg: "bg-slate-500/10 border-slate-500/20",
+      color: "text-neutral-content",
+      bg: "bg-neutral-bg border-neutral-line",
     }
   );
 };
 
 export const getBookingCustomerName = (booking) =>
-  booking?.customerName || booking?.customer_name || "عميل مجهول";
+  booking?.customerName ||
+  booking?.customer_name ||
+  i18n.t("bookings:card.unknownCustomer", { defaultValue: "عميل مجهول" });
 
 export const DATE_FILTERS = [
   { id: "today", label: "اليوم" },
@@ -141,14 +130,16 @@ export const DATE_FILTERS = [
   { id: "custom", label: "تاريخ مخصص" },
 ];
 
-// Unified tab categories — the single source of truth for the tab bar + stats
+// Unified tab categories — the single source of truth for the tab bar + stats.
+// IDs are stable English keys (labels resolve via i18n in the toolbar);
+// they were Arabic display strings, which broke the tabs under English.
 export const TAB_CATEGORIES = [
-  { id: "الكل", label: "الكل" },
-  { id: "بانتظار الخدمة", label: "بانتظار الخدمة" },
-  { id: "عند الاستقبال", label: "عند الاستقبال" },
-  { id: "أونلاين", label: "أونلاين" },
-  { id: "الأرشيف", label: "الأرشيف" },
-  { id: "الملغاة", label: "الملغاة" },
+  { id: "all", label: "الكل" },
+  { id: "waiting", label: "بانتظار الخدمة" },
+  { id: "at_reception", label: "عند الاستقبال" },
+  { id: "online", label: "أونلاين" },
+  { id: "archive", label: "الأرشيف" },
+  { id: "cancelled", label: "الملغاة" },
 ];
 
 export const isOpenBooking = (b) => !["done", "cancelled"].includes(rawStatus(b));
@@ -156,23 +147,24 @@ export const isOpenBooking = (b) => !["done", "cancelled"].includes(rawStatus(b)
 export const matchesTab = (b, activeTab) => {
   const raw = rawStatus(b);
   switch (activeTab) {
-    case "الكل":
+    case "all":
       return isOpenBooking(b);
-    case "بانتظار الخدمة":
+    case "waiting":
       return ["pending", "confirmed", "waiting"].includes(raw);
-    case "عند الاستقبال":
+    case "at_reception":
       return [
         "in_progress",
+        "in-service",
         "ready_for_payment",
         "ready_for_pos",
         "completed",
       ].includes(raw);
-    case "أونلاين":
+    case "online":
       return isOpenBooking(b) && b.booking_source === "online";
-    case "الأرشيف":
-      return raw === "done" || raw === "cancelled";
-    case "الملغاة":
-      return raw === "cancelled";
+    case "archive":
+      return raw === "done" || raw === "cancelled" || raw === "auto_cancelled";
+    case "cancelled":
+      return raw === "cancelled" || raw === "auto_cancelled";
     default:
       return true;
   }
@@ -193,21 +185,31 @@ export const emptyForm = {
 // WhatsApp Message Automation Helper
 export const sendWhatsAppMessage = (booking, type) => {
   const phone = String(booking.customer_phone || "").replace(/\D/g, "");
-  if (!phone) return toast.error("رقم هاتف العميل غير متوفر");
+  if (!phone) return toast.error(i18n.t("bookings:whatsapp.noPhone"));
 
   const name = getBookingCustomerName(booking);
   const time = formatTime12h(timeOnly(booking.appointment_time));
-  const date = booking.appointment_date;
-  const barber = booking.barber_name || "الخبير المختص";
+  const date = formatDate(booking.appointment_date);
+  const barber =
+    booking.barber_name || i18n.t("bookings:whatsapp.barberFallback");
 
-  let message = "";
-  if (type === "reminder") {
-    message = `مرحباً ${name} 👋✨\nنود تذكيرك بموعدك اليوم ${date} في تمام الساعة ${time} مع الخبير (${barber}) في صالون Salon Pro Pro.\nننتظر زيارتك بكل رحب وسرور! 💈✂️`;
-  } else if (type === "confirm") {
-    message = `أهلاً بك ${name} ✨\nتم تأكيد حجز موعدك بنجاح يوم ${date} الساعة ${time} مع الخبير (${barber}) في صالون Salon Pro Pro.\nيسعدنا دائماً تقديم أرقى الخدمات لك! ✂️🌟`;
-  } else if (type === "thank_you") {
-    message = `عزيزنا ${name} 🌟\nسعدنا جداً بزيارتك اليوم في صالون Salon Pro Pro!\nنأمل أن تكون التجربة والخدمة قد حازت على رضاك التام. نتطلع لرؤيتك مجدداً قريباً! ✨💈`;
-  }
+  const messageKey =
+    type === "reminder"
+      ? "reminder"
+      : type === "confirm"
+        ? "confirm"
+        : type === "thank_you"
+          ? "thankYou"
+          : null;
+  const message = messageKey
+    ? i18n.t(`bookings:whatsapp.${messageKey}`, {
+        name,
+        date,
+        time,
+        barber,
+        brand: BRAND_NAME,
+      })
+    : "";
 
   const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
   window.open(url, "_blank");

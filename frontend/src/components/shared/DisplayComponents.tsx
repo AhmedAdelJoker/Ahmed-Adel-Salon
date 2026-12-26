@@ -32,7 +32,7 @@ type Tone =
  * DataField
  * --------
  * Read-only label + value pair used in cards, tables, modals.
- * Replaces the ad-hoc "text-[9px] ... text-lg font-black ..." pattern
+ * Replaces the ad-hoc "text-[11px] ... text-lg font-black ..." pattern
  * that overflowed and broke layout in many places.
  *
  * Props:
@@ -68,8 +68,8 @@ export function DataField({
     muted: "text-content-secondary",
     danger: "text-danger",
     success: "text-success",
-    warning: "text-warning",
-    primary: "text-slate-900",
+    warning: "text-warning-content",
+    primary: "text-content-accent",
   };
   const sizes = {
     sm: "text-xs",
@@ -89,8 +89,8 @@ export function DataField({
       )}
     >
       {label && (
-        <div className="flex items-center gap-1 text-[10px] font-black text-content-secondary">
-          {Icon && <Icon size={11} className="shrink-0" />}
+        <div className="flex items-center gap-1 text-[11px] font-black text-content-secondary">
+          {Icon && <Icon size={13} className="shrink-0" />}
           <span className="truncate">{label}</span>
         </div>
       )}
@@ -146,20 +146,24 @@ export function StatCard({
   className,
 }: StatCardProps) {
   const variants = {
+    // Every variant resolves through the semantic status tokens, so the card
+    // follows the theme. The previous palette was pinned to light-mode
+    // literals (`bg-success/60`, `text-success`) and painted a beige
+    // card on a near-black surface in dark mode.
     primary: "bg-accent-soft/40 text-accent border-accent/20",
-    success: "bg-success/60 text-success border-success-line",
-    warning: "bg-warning/60 text-warning border-warning-line",
-    danger: "bg-danger/60 text-danger border-danger-line",
-    info: "bg-sky-50/60 text-sky-700 border-sky-200/60",
+    success: "bg-success-bg text-success-content border-success-line",
+    warning: "bg-warning-bg text-warning-content border-warning-line",
+    danger: "bg-danger-bg text-danger-content border-danger-line",
+    info: "bg-info-bg text-info-content border-info-line",
     secondary: "bg-sunken text-content-secondary border-line",
     dark: "bg-slate-900 text-white border-slate-900",
   };
 
   const trendTone =
     trend === "positive"
-      ? "bg-success-bg text-success border-success-line"
+      ? "bg-success-bg text-success-content border-success-line"
       : trend === "negative"
-        ? "bg-danger-bg text-danger border-danger-line"
+        ? "bg-danger-bg text-danger-content border-danger-line"
         : "bg-sunken text-content-secondary border-line";
 
   const valueText =
@@ -176,18 +180,18 @@ export function StatCard({
       <div className="flex items-start justify-between gap-2 min-w-0">
         <div className="flex items-center gap-2 min-w-0">
           {Icon && (
-            <div className="h-8 w-8 rounded-lg bg-white/70 border border-black/5 flex items-center justify-center shrink-0">
+            <div className="h-8 w-8 rounded-lg bg-raised border border-line/60 flex items-center justify-center shrink-0">
               <Icon size={16} />
             </div>
           )}
-          <div className="text-[10px] font-black opacity-70 truncate">
+          <div className="text-[11px] font-black opacity-70 truncate">
             {label}
           </div>
         </div>
         {trendValue && (
           <span
             className={cn(
-              "shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-black tabular-nums",
+              "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-black tabular-nums",
               trendTone,
             )}
           >
@@ -209,7 +213,7 @@ export function StatCard({
         {valueText}
       </div>
       {hint && (
-        <div className="text-[10px] font-bold opacity-70 truncate">{hint}</div>
+        <div className="text-[11px] font-bold opacity-70 truncate">{hint}</div>
       )}
     </div>
   );
@@ -299,30 +303,32 @@ export function ChartCard({
         className,
       )}
     >
-      <div className="flex items-start justify-between gap-2 mb-3 min-w-0">
+      <header className="mb-3 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           {title && (
-            <div
+            <h2
               className="text-sm font-black text-content truncate"
               title={typeof title === "string" ? title : undefined}
             >
               {title}
-            </div>
+            </h2>
           )}
           {subtitle && (
-            <div
-              className="text-[11px] font-bold text-content-secondary mt-0.5 line-clamp-2"
+            <p
+              className="mt-0.5 text-[11px] font-bold leading-relaxed text-content-secondary line-clamp-2"
               title={typeof subtitle === "string" ? subtitle : undefined}
             >
               {subtitle}
-            </div>
+            </p>
           )}
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          {badge}
-          {actions}
-        </div>
-      </div>
+        {(badge || actions) && (
+          <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0 sm:justify-end">
+            {badge}
+            {actions}
+          </div>
+        )}
+      </header>
       <div className="flex-1 min-w-0" style={{ minHeight: height }}>
         {isEmpty ? (
           <ChartEmptyState title={emptyTitle} hint={emptyHint} />
@@ -435,7 +441,7 @@ export function AvatarCircle({
             <path d="M4 21a8 8 0 0 1 16 0" />
           </svg>
           {size !== "sm" && (
-            <span className="text-[9px] font-black mt-0.5">
+            <span className="text-[11px] font-black mt-0.5">
               {getInitials() || "صورة"}
             </span>
           )}
@@ -467,7 +473,7 @@ export function ProgressBar({
 }: ProgressBarProps) {
   const safe = Math.max(0, Math.min(100, Number(value) || 0));
   const tones = {
-    primary: "bg-slate-900",
+    primary: "bg-accent",
     success: "bg-success",
     warning: "bg-warning",
     danger: "bg-danger",
@@ -475,7 +481,7 @@ export function ProgressBar({
   return (
     <div className={cn("w-full min-w-0", className)}>
       {label && (
-        <div className="flex items-center justify-between text-[10px] font-black text-content-secondary mb-1">
+        <div className="flex items-center justify-between text-[11px] font-black text-content-secondary mb-1">
           <span className="truncate">{label}</span>
           <span className="tabular-nums shrink-0">{safe}%</span>
         </div>
@@ -550,11 +556,15 @@ export function CurrencyText({
     default: "text-content",
     muted: "text-content-secondary",
     success: "text-success",
-    danger: "text-danger",
-    primary: "text-slate-900",
+    danger: "text-danger-content",
+    primary: "text-content-accent",
   };
   return (
     <span
+      // The page runs dir="rtl", so a negative amount would render as
+      // "1,234.00-" — the minus sign jumps to the far side of the number.
+      // An explicit LTR run keeps "-1,234.00" readable everywhere.
+      dir="ltr"
       className={cn(
         "tabular-nums whitespace-nowrap",
         bold && "font-black",

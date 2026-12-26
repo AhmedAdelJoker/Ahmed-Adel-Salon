@@ -1,27 +1,35 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import {
+  Activity,
   AlertTriangle,
   CalendarRange,
   CheckCircle2,
+  Clock,
   Copy,
   Moon,
   RotateCcw,
-  Save,
   Sparkles,
   Sun,
   Timer,
+  Trash2,
   Wand2,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { motion } from "framer-motion";
 import { businessSettingsService } from "@/services/businessSettingsService";
+import {
+  useBusinessSettingsQuery,
+  useInvalidateBusinessSettings,
+} from "@/features/business-settings/hooks/useBusinessSettingsQuery";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { PremiumCard, ContentPanel, SkeletonCard } from "@/components/shared/PremiumUI";
+import { PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
+import { SaveBar, SettingsSection } from "@/features/settings";
 import { StatCard } from "@/components/shared/DisplayComponents";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import ConflictBanner from "@/components/shared/ConflictBanner";
 import {
   Select,
   SelectContent,
@@ -31,6 +39,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/core/utils";
 import { useTranslation } from "react-i18next";
+import { useForm, useWatch } from "react-hook-form";
 import {
   errorHeadline,
   isConflict,
@@ -70,6 +79,8 @@ type PendingAction =
   | { kind: "preset"; presetId: string }
   | { kind: "discard" };
 
+const HOURS_DRAFT_STORAGE_KEY = "salonpro:hours-draft:v1";
+
 const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanelProps) => {
   const { t, i18n } = useTranslation("owner");
 
@@ -95,7 +106,31 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
   const presetDesc = (id: string): string => t(`workingHours.preset.${id}_desc`);
 
   const emptyHours = useMemo(() => normalizeWorkingHours(), []);
-  const [hours, setHours] = useState<WorkingHoursMap>(() => cloneWorkingHours(emptyHours));
+  // RHF owns the editable schedule (same ownership pattern as the shop and
+  // loyalty tabs). The per-day validation below is unchanged on purpose:
+  // validateDay returns canonical Arabic reasons that errLabel maps to
+  // translations by exact match, so wrapping it in a resolver would risk
+  // changing user-visible messages.
+  const form = useForm<WorkingHoursMap>({
+    defaultValues: cloneWorkingHours(emptyHours),
+  });
+  const watchedHours = useWatch({ control: form.control });
+  const hours = useMemo(
+    () =>
+      ({ ...cloneWorkingHours(emptyHours), ...(watchedHours ?? {}) }) as WorkingHoursMap,
+    [watchedHours, emptyHours],
+  );
+  const setHours = useCallback<Dispatch<SetStateAction<WorkingHoursMap>>>(
+    (action) => {
+      const current = form.getValues();
+      const next =
+        typeof action === "function"
+          ? (action as (prev: WorkingHoursMap) => WorkingHoursMap)(current)
+          : action;
+      form.reset(next);
+    },
+    [form],
+  );
   const [initialHours, setInitialHours] = useState<WorkingHoursMap>(() =>
     cloneWorkingHours(emptyHours),
   );
@@ -106,39 +141,90 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [saveErrors, setSaveErrors] = useState<ApiErrorLine[]>([]);
   const [conflict, setConflict] = useState<string | null>(null);
+  const [conflictServerHours, setConflictServerHours] = useState<WorkingHoursMap | null>(null);
+  const [conflictServerVersion, setConflictServerVersion] = useState<number | undefined>(undefined);
+  const [conflictDismissed, setConflictDismissed] = useState(false);
+  const [conflictMeta, setConflictMeta] = useState<string | null>(null);
+  const [useServerOpen, setUseServerOpen] = useState(false);
   const [settingsVersion, setSettingsVersion] = useState<number | undefined>(undefined);
+  const [draftAvailable, setDraftAvailable] = useState<WorkingHoursMap | null>(null);
+  const [holidayDate, setHolidayDate] = useState("");
+  const [holidayLabel, setHolidayLabel] = useState("");
+  const [holidayOpen, setHolidayOpen] = useState(false);
+  const [holidayOpenTime, setHolidayOpenTime] = useState("10:00");
+  const [holidayCloseTime, setHolidayCloseTime] = useState("22:00");
 
   const handleVersion = useCallback((version: number | undefined) => {
     setSettingsVersion(version);
     onVersionChange?.(version);
   }, [onVersionChange]);
 
+  const formatConflictMeta = (editor: { name?: string | null; at?: string | null } | null | undefined): string | null => {
+    if (!editor) return null;
+    const isArabic = (i18n.resolvedLanguage || i18n.language || "ar").startsWith("ar");
+    const when = editor.at
+      ? new Date(editor.at).toLocaleString(isArabic ? "ar-EG" : "en-GB", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })
+      : "—";
+    return t("settings.conflictEditedBy", { name: editor.name || "—", when });
+  };
+
   const todayKey = useMemo(() => dayKeyFor(), []);
 
-  const fetchHours = useCallback(async () => {
-    try {
-      setLoading(true);
-      setLoadError(null);
-      setSaveErrors([]);
-      setConflict(null);
-      const settings = await businessSettingsService.get();
-      const normalized = normalizeWorkingHours(
-        (settings?.working_hours || settings?.workingHours || {}) as Record<string, unknown>,
-      );
-      setHours(normalized);
-      setInitialHours(cloneWorkingHours(normalized));
-      handleVersion(Number((settings as Record<string, unknown> | undefined)?.version ?? 0) || undefined);
-    } catch {
-      setLoadError(t("workingHours.loadError"));
-      toast.error(t("workingHours.loadToast"));
-    } finally {
-      setLoading(false);
-    }
-  }, [handleVersion]);
+  // Shared React Query cache: the shell and sibling panels read the same
+  // business-settings row through this key, so tab-hopping does not refetch.
+  // The local draft state below still owns editing/conflict handling; the
+  // query only supplies the initial snapshot (applied once per load).
+  const settingsQuery = useBusinessSettingsQuery();
+  const invalidateSettings = useInvalidateBusinessSettings();
+  const loadedOnceRef = useRef(false);
 
   useEffect(() => {
-    void fetchHours();
-  }, [fetchHours]);
+    if (!settingsQuery.data || loadedOnceRef.current) return;
+    loadedOnceRef.current = true;
+    const settings = settingsQuery.data as Record<string, unknown>;
+    const normalized = normalizeWorkingHours(
+      ((settings?.working_hours || settings?.workingHours || {}) as Record<string, unknown>),
+    );
+    setHours(normalized);
+    setInitialHours(cloneWorkingHours(normalized));
+    handleVersion(Number(settings?.version ?? 0) || undefined);
+    setLoading(false);
+    // Draft recovery offer (never auto-applied over server state).
+    try {
+      const rawDraft = window.localStorage.getItem(HOURS_DRAFT_STORAGE_KEY);
+      if (rawDraft) {
+        const parsed = JSON.parse(rawDraft) as { hours?: unknown };
+        const draftHours = normalizeWorkingHours(parsed.hours);
+        if (!sameWorkingHours(draftHours, normalized)) {
+          setDraftAvailable(draftHours);
+        } else {
+          window.localStorage.removeItem(HOURS_DRAFT_STORAGE_KEY);
+        }
+      }
+    } catch {
+      /* corrupt draft ignored; autosave will overwrite */
+    }
+  }, [settingsQuery.data, handleVersion]);
+
+  useEffect(() => {
+    if (settingsQuery.isError && !loadedOnceRef.current) {
+      setLoadError(t("workingHours.loadError"));
+      toast.error(t("workingHours.loadToast"));
+      setLoading(false);
+    }
+  }, [settingsQuery.isError, t]);
+
+  const fetchHours = useCallback(async () => {
+    loadedOnceRef.current = false;
+    setLoading(true);
+    setLoadError(null);
+    setSaveErrors([]);
+    setConflict(null);
+    await settingsQuery.refetch();
+  }, [settingsQuery]);
 
   const isDirty = useMemo(() => !sameWorkingHours(hours, initialHours), [hours, initialHours]);
 
@@ -156,13 +242,40 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
     return () => window.removeEventListener("beforeunload", handler);
   }, [isDirty]);
 
+  // Autosave dirty hours locally (debounced); clear when clean again,
+  // unless a restore offer is pending (that decision owns the draft).
+  useEffect(() => {
+    if (loading) return;
+    if (!isDirty) {
+      if (!draftAvailable) {
+        try {
+          window.localStorage.removeItem(HOURS_DRAFT_STORAGE_KEY);
+        } catch {
+          /* storage unavailable */
+        }
+      }
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          HOURS_DRAFT_STORAGE_KEY,
+          JSON.stringify({ hours, savedAt: Date.now() }),
+        );
+      } catch {
+        /* best-effort draft */
+      }
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [isDirty, hours, loading, draftAvailable]);
+
   const stats = useMemo(() => summarizeWorkingHours(hours), [hours]);
   const todayStatus = useMemo(() => {
     const cfg = hours[todayKey];
-    if (!cfg?.is_open) return { title: t("workingHours.closed"), hint: t("workingHours.todayClosedHint"), open: false };
+    if (!cfg?.is_open) return { title: t("workingHours.closed"), hint: t("workingHours.todayClosedHint"), open: false, range: null as string | null };
     const range = formatRange(cfg);
     const duration = fmtDur(windowMinutes(cfg));
-    return { title: range ?? t("workingHours.open"), hint: `${duration}${crossesMidnight(cfg) ? ` • ${t("workingHours.endsNextDay")}` : ""}`, open: true };
+    return { title: range ?? t("workingHours.open"), range, hint: `${duration}${crossesMidnight(cfg) ? ` • ${t("workingHours.endsNextDay")}` : ""}`, open: true };
   }, [hours, todayKey, t]);
 
   const errors = useMemo(() => {
@@ -208,8 +321,40 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
   const applyPreset = (presetId: string) => {
     const preset = PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
-    setHours(preset.build());
+    // Templates replace the weekly pattern only; per-date holidays survive.
+    setHours((prev) => ({ ...preset.build(), holidays: prev.holidays ?? {} }));
     toast.success(t("workingHours.presetApplied"));
+  };
+
+  const addHoliday = () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(holidayDate)) {
+      toast.error(t("workingHours.holidayInvalidDate"));
+      return;
+    }
+    const cfg = makeDay(holidayOpen, holidayOpenTime, holidayCloseTime);
+    const err = validateDay(cfg);
+    if (err) {
+      toast.error(errLabel(err));
+      return;
+    }
+    const label = holidayLabel.trim();
+    setHours((prev) => ({
+      ...prev,
+      holidays: {
+        ...(prev.holidays ?? {}),
+        [holidayDate]: label ? { ...cfg, label } : cfg,
+      },
+    }));
+    setHolidayDate("");
+    setHolidayLabel("");
+  };
+
+  const removeHoliday = (date: string) => {
+    setHours((prev) => {
+      const next = { ...(prev.holidays ?? {}) };
+      delete next[date];
+      return { ...prev, holidays: next };
+    });
   };
 
   const handleResetAll = () => {
@@ -229,7 +374,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
     try {
       const payload: Record<string, unknown> = { working_hours: hours };
       if (settingsVersion) payload.expectedVersion = settingsVersion;
-      const saved = await businessSettingsService.update(payload);
+      const saved = await businessSettingsService.updateWorkingHours(payload);
       const raw = (saved ?? {}) as Record<string, unknown>;
       const persisted = saved
         ? normalizeWorkingHours(
@@ -238,13 +383,23 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         : hours;
       setHours(persisted);
       setInitialHours(cloneWorkingHours(persisted));
+      setConflictMeta(null);
       const nextVersion = Number(raw.version ?? 0) || undefined;
       if (nextVersion) handleVersion(nextVersion);
+      invalidateSettings();
+      try {
+        window.localStorage.removeItem(HOURS_DRAFT_STORAGE_KEY);
+      } catch {
+        /* storage unavailable */
+      }
+      setDraftAvailable(null);
       toast.success(t("workingHours.saved"));
     } catch (err: unknown) {
       if (isConflict(err)) {
+        const data = (err as { response?: { data?: { last_editor?: { name?: string | null; at?: string | null } | null } } })?.response?.data;
         const [line] = toErrorLines(err, t("workingHours.conflictFallback"));
         setConflict(line?.message ?? t("workingHours.conflictFallback"));
+        setConflictMeta(formatConflictMeta(data?.last_editor));
         toast.error(t("workingHours.conflictToast"));
         return;
       }
@@ -254,6 +409,77 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleConflictFetchLatest = useCallback(async () => {
+    try {
+      const settings = await businessSettingsService.get();
+      const normalized = normalizeWorkingHours(
+        ((settings as Record<string, unknown> | undefined)?.working_hours ||
+          (settings as Record<string, unknown> | undefined)?.workingHours ||
+          {}) as Record<string, unknown>,
+      );
+      // Inspection only: keep the stale expectedVersion so a plain save re-conflicts.
+      setConflictServerHours(normalized);
+      setConflictServerVersion(Number((settings as Record<string, unknown> | undefined)?.version ?? 0) || undefined);
+    } catch {
+      toast.error(t("workingHours.loadToast"));
+    }
+  }, [t]);
+
+  const conflictDiff = useMemo(() => {
+    if (!conflictServerHours) return [];
+    return WORKING_HOURS_DAYS.filter(
+      (day) =>
+        JSON.stringify(initialHours[day] ?? null) !==
+        JSON.stringify(conflictServerHours[day] ?? null),
+    ).map((day) => ({
+      rowId: day,
+      label: dayName(day),
+      mine: formatRange(hours[day] ?? emptyDay()) ?? t("workingHours.closed"),
+      server: formatRange(conflictServerHours[day] ?? emptyDay()) ?? t("workingHours.closed"),
+      note:
+        JSON.stringify(hours[day] ?? null) !== JSON.stringify(initialHours[day] ?? null)
+          ? t("settings.conflictBoth")
+          : t("settings.conflictServerOnly"),
+    }));
+  }, [conflictServerHours, hours, initialHours, emptyDay, t]);
+
+  const keepConflictDraft = () => {
+    setConflictDismissed(true);
+    setConflictMeta(null);
+    setConflict(null);
+    setConflictServerHours(null);
+    setConflictServerVersion(undefined);
+  };
+
+  const applyServerHours = () => {
+    setUseServerOpen(false);
+    if (!conflictServerHours) return;
+    const next = cloneWorkingHours(conflictServerHours);
+    setHours(next);
+    setInitialHours(cloneWorkingHours(next));
+    if (conflictServerVersion) handleVersion(conflictServerVersion);
+    setConflictDismissed(false);
+    setConflictMeta(null);
+    setConflict(null);
+    setConflictServerHours(null);
+    setConflictServerVersion(undefined);
+  };
+
+  const applyServerDay = (day: DayKey) => {
+    if (!conflictServerHours?.[day]) return;
+    const incoming = { ...(conflictServerHours[day] as object) };
+    setHours((prev) => ({ ...prev, [day]: incoming as WorkingHoursMap[DayKey] }));
+    setConflictServerHours((prev) =>
+      prev ? { ...prev, [day]: { ...(hours[day] ?? emptyDay()) } } : prev,
+    );
+  };
+
+  const keepMineDay = (day: DayKey) => {
+    setConflictServerHours((prev) =>
+      prev ? { ...prev, [day]: { ...(hours[day] ?? emptyDay()) } } : prev,
+    );
   };
 
   const runPending = () => {
@@ -339,15 +565,53 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         />
         <StatCard
           label={`${t("workingHours.todayLabel")} • ${dayName(todayKey)}`}
-          value={todayStatus.title}
+          value={todayStatus.range ? <span dir="ltr">{todayStatus.range}</span> : todayStatus.title}
           icon={CalendarRange}
           variant={todayStatus.open ? "success" : "warning"}
           hint={todayStatus.hint}
         />
       </div>
 
+      {draftAvailable && (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-2xl border border-warning-line bg-warning-bg px-4 py-3 sm:flex-row sm:items-center"
+        >
+          <p className="flex-1 text-xs font-black text-warning">{t("workingHours.draftFound")}</p>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setHours(draftAvailable);
+                setDraftAvailable(null);
+              }}
+              className="h-9 rounded-xl px-4 text-xs font-black"
+            >
+              {t("workingHours.draftRestore")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                try {
+                  window.localStorage.removeItem(HOURS_DRAFT_STORAGE_KEY);
+                } catch {
+                  /* storage unavailable */
+                }
+                setDraftAvailable(null);
+              }}
+              className="h-9 rounded-xl px-4 text-xs font-black"
+            >
+              {t("workingHours.draftDiscard")}
+            </Button>
+          </div>
+        </div>
+      )}
+
       {overnightCount > 0 && (
-        <div className="flex items-start gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-[11px] font-black text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950/30 dark:text-indigo-200">
+        <div className="flex items-start gap-3 rounded-2xl border border-accent/20 bg-accent/10 px-4 py-3 text-[11px] font-black text-accent">
           <Moon size={16} className="mt-0.5 shrink-0" />
           <span>
             {overnightCount === 1 ? t("workingHours.oneDay") : t("workingHours.daysOvernight", { count: overnightCount })} {t("workingHours.overnightNote", { days: stats.overnightDays.map((d) => dayName(d)).join((i18n.resolvedLanguage || i18n.language || "ar").startsWith("en") ? ", " : "\u060C ") })}
@@ -355,46 +619,105 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         </div>
       )}
 
-      <ContentPanel
+      <SettingsSection
+        id="working-hours-section"
+        icon={Clock}
         title={t("workingHours.panelTitle")}
         subtitle={t("workingHours.panelSubtitle")}
         actions={
           <div className="flex items-center gap-2">
             {isDirty && (
-              <Badge variant="warning" className="rounded-full px-3 py-1 text-[10px] font-black">
+              <Badge variant="warning" className="rounded-full px-3 py-1 text-[11px] font-black">
                 {t("workingHours.unsavedBadge")}
               </Badge>
             )}
+            {hasErrors && (
+              <Badge variant="danger" className="rounded-full px-3 py-1 text-[11px] font-black">
+                {t("workingHours.reviewErrors")}
+              </Badge>
+            )}
+          </div>
+        }
+      >
         {conflict && (
-          <div
-            role="alert"
-            className="mb-4 flex flex-col gap-3 rounded-xl border border-warning-line bg-warning px-4 py-3"
-          >
-            <div className="flex items-center gap-2 text-[11px] font-black text-warning">
-              <AlertTriangle size={16} className="shrink-0" />
-              {conflict}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchHours}
-                className="h-8 rounded-xl border-warning-line px-3 text-[11px] font-black text-warning"
-              >
-                <RotateCcw size={13} className="ms-1" /> {t("workingHours.fetchLatest")}
-              </Button>
-              <span className="text-[10px] font-bold text-warning">
-                {t("workingHours.conflictNote")}</span>
-            </div>
+          <ConflictBanner
+            message={conflict}
+            meta={conflictMeta ?? undefined}
+            mineLabel={t("settings.conflictColumnMine")}
+            serverLabel={t("settings.conflictColumnServer")}
+            fieldLabel={t("settings.conflictFieldColumn")}
+            caption={t("settings.conflictDiffCaption")}
+            diff={conflictDiff}
+            renderRowActions={(row) => (
+              <div className="flex flex-wrap gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => row.rowId && keepMineDay(row.rowId as DayKey)}
+                  className="h-7 px-2 text-label-sm"
+                >
+                  {t("settings.conflictKeepMine")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => row.rowId && applyServerDay(row.rowId as DayKey)}
+                  className="h-7 px-2 text-label-sm"
+                >
+                  {t("settings.conflictUseServer")}
+                </Button>
+              </div>
+            )}
+            actions={[
+              {
+                id: "show-server",
+                label: t("settings.conflictShowServer"),
+                icon: Activity,
+                onClick: () => void handleConflictFetchLatest(),
+              },
+              {
+                id: "keep",
+                label: t("settings.conflictKeepMine"),
+                onClick: keepConflictDraft,
+              },
+              ...(conflictServerHours
+                ? [
+                    {
+                      id: "use-server",
+                      label: t("settings.conflictUseServer"),
+                      onClick: () => setUseServerOpen(true),
+                      tone: "danger" as const,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        )}
+
+        {conflictDismissed && (
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-warning-line bg-warning-bg px-4 py-3">
+            <Badge variant="warning" className="rounded-full px-3 py-1 text-label-sm font-semibold">
+              {t("settings.conflictUnresolved")}
+            </Badge>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-auto p-0 text-label-sm font-semibold text-accent underline"
+              onClick={() => {
+                setConflictDismissed(false);
+                setConflict(t("workingHours.conflictFallback"));
+              }}
+            >
+              {t("settings.conflictReview")}
+            </Button>
           </div>
         )}
 
         {saveErrors.length > 0 && (
-          <div
-            role="alert"
-            className="mb-4 rounded-xl border border-danger-line bg-danger px-4 py-3"
-          >
-            <div className="flex items-center gap-2 text-[11px] font-black text-danger">
+          <div role="alert" className="mb-4 rounded-xl border border-danger-line bg-danger-bg px-4 py-3">
+            <div className="flex items-center gap-2 text-label-sm font-semibold text-danger-content">
               <AlertTriangle size={16} className="shrink-0" />
               {saveErrors.length === 1
                 ? t("workingHours.saveFailedOne")
@@ -402,11 +725,8 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
             </div>
             <ul className="mt-2 space-y-1 pe-4">
               {saveErrors.map((line, index) => (
-                <li
-                  key={`${line.field ?? "err"}-${index}`}
-                  className="text-[11px] font-bold text-danger"
-                >
-                  {line.field ? <span className="font-black">{line.field}: </span> : null}
+                <li key={`${line.field ?? "err"}-${index}`} className="text-label-sm text-danger-content">
+                  {line.field ? <span className="font-semibold">{line.field}: </span> : null}
                   {line.message}
                 </li>
               ))}
@@ -414,30 +734,6 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
           </div>
         )}
 
-        {hasErrors && (
-              <Badge variant="danger" className="rounded-full px-3 py-1 text-[10px] font-black">
-                {t("workingHours.reviewErrors")}
-              </Badge>
-            )}
-            <Button
-              variant="outline"
-              onClick={confirmDiscardAll}
-              disabled={!isDirty || saving}
-              className="h-9 rounded-xl px-4 text-xs font-black hidden sm:inline-flex"
-            >
-              <RotateCcw size={14} className="ms-1" /> {t("workingHours.revert")}
-            </Button>
-            <Button
-              onClick={handleSave}
-              loading={saving}
-              disabled={!isDirty || hasErrors}
-              className="h-9 rounded-xl px-5 text-xs font-black"
-            >
-              <Save size={14} className="ms-1" /> {t("workingHours.saveHours")}
-            </Button>
-          </div>
-        }
-      >
         {hasErrors && (
           <div
             role="alert"
@@ -459,7 +755,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
               <h4 className="text-[11px] font-black text-content-secondary flex items-center gap-2">
                 <Sparkles size={14} className="text-accent" /> {t("workingHours.weekPreview")}
               </h4>
-              <span className="text-[10px] font-bold text-content-secondary hidden sm:inline">
+              <span className="text-[11px] font-bold text-content-secondary hidden sm:inline">
                 {t("workingHours.weekPreviewHint")}
               </span>
             </div>
@@ -482,18 +778,18 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                     )}
                   >
                     {isToday && (
-                      <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-accent px-2 py-0.5 text-[8px] font-black text-white shadow">
+                      <span className="absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-white shadow">
                         {t("workingHours.todayLabel")}
                       </span>
                     )}
-                    <div className="text-[10px] font-black text-content mt-1">{dayName(day)}</div>
+                    <div className="text-[11px] font-black text-content mt-1">{dayName(day)}</div>
                     <div className="w-full flex-1 flex items-end justify-center" style={{ minHeight: 56 }}>
                       <div
                         className={cn(
-                          "relative w-full rounded-xl flex items-center justify-center text-[9px] font-black transition-all",
+                          "relative w-full rounded-xl flex items-center justify-center text-[11px] font-black transition-all",
                           cfg.is_open
                             ? overnight
-                              ? "bg-indigo-500 text-white shadow-sm"
+                              ? "bg-warning text-white shadow-sm"
                               : "bg-accent text-white shadow-sm"
                             : "bg-border text-content-secondary border border-dashed",
                           err && cfg.is_open && "bg-danger",
@@ -502,7 +798,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                         title={cfg.is_open ? range ?? "" : t("workingHours.closed")}
                       >
                         {cfg.is_open ? (
-                          <span className="hidden sm:inline tabular-nums">
+                          <span className="hidden sm:inline tabular-nums" dir="ltr">
                             {overnight ? `${cfg.open_time}–${cfg.close_time} +1` : `${cfg.open_time}–${cfg.close_time}`}
                           </span>
                         ) : (
@@ -510,13 +806,13 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                         )}
                         {overnight && (
                           <Moon
-                            size={9}
+                            size={13}
                             className="absolute -top-1 -left-1 rounded-full bg-white/25 p-0.5"
                           />
                         )}
                       </div>
                     </div>
-                    <div className="text-[9px] font-bold tabular-nums text-content-secondary h-3">
+                    <div className="text-[11px] font-bold tabular-nums text-content-secondary h-3">
                       {cfg.is_open ? fmtDur(windowMinutes(cfg)) || "—" : "—"}
                     </div>
                     {err && (
@@ -533,6 +829,105 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
 
         <WeekTimeline hours={hours} />
 
+        <PremiumCard noPadding hoverable={false} animate={false} className="overflow-hidden border-line/60 mb-6">
+          <div className="p-4 sm:p-5 space-y-4">
+            <div>
+              <h4 className="text-[11px] font-black text-content-secondary flex items-center gap-2">
+                <CalendarRange size={14} className="text-accent" /> {t("workingHours.holidaysTitle")}
+              </h4>
+              <p className="mt-1 text-[11px] font-medium text-content-secondary">{t("workingHours.holidaysDesc")}</p>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_auto_auto]">
+              <div className="space-y-1.5">
+                <label htmlFor="holiday-date" className="text-[11px] font-black tracking-widest text-content-secondary uppercase">
+                  {t("workingHours.holidayDate")}
+                </label>
+                <Input
+                  id="holiday-date"
+                  type="date"
+                  value={holidayDate}
+                  onChange={(e) => setHolidayDate(e.target.value)}
+                  className="h-11 rounded-xl bg-sunken border-line font-bold"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="holiday-label" className="text-[11px] font-black tracking-widest text-content-secondary uppercase">
+                  {t("workingHours.holidayLabel")}
+                </label>
+                <Input
+                  id="holiday-label"
+                  value={holidayLabel}
+                  onChange={(e) => setHolidayLabel(e.target.value)}
+                  placeholder={t("workingHours.holidayLabelPlaceholder")}
+                  maxLength={60}
+                  className="h-11 rounded-xl bg-sunken border-line font-bold"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <span className="block text-[11px] font-black tracking-widest text-content-secondary uppercase">
+                  {holidayOpen ? t("workingHours.holidayCustomHours") : t("workingHours.holidayClosed")}
+                </span>
+                <Switch checked={holidayOpen} onCheckedChange={setHolidayOpen} aria-label={t("workingHours.holidayCustomHours")} />
+              </div>
+              <div className="flex items-end">
+                <Button type="button" onClick={addHoliday} className="h-11 rounded-xl px-5 text-xs font-black">
+                  {t("workingHours.holidayAdd")}
+                </Button>
+              </div>
+            </div>
+            {holidayOpen && (
+              <div className="grid grid-cols-2 gap-3 max-w-md">
+                <div className="space-y-1.5">
+                  <label htmlFor="holiday-open" className="text-[11px] font-black tracking-widest text-content-secondary uppercase">
+                    {t("workingHours.openLabel")}
+                  </label>
+                  <Input id="holiday-open" type="time" value={holidayOpenTime} onChange={(e) => setHolidayOpenTime(e.target.value)} className="h-11 rounded-xl bg-sunken border-line font-bold" dir="ltr" />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="holiday-close" className="text-[11px] font-black tracking-widest text-content-secondary uppercase">
+                    {t("workingHours.closeLabel")}
+                  </label>
+                  <Input id="holiday-close" type="time" value={holidayCloseTime} onChange={(e) => setHolidayCloseTime(e.target.value)} className="h-11 rounded-xl bg-sunken border-line font-bold" dir="ltr" />
+                </div>
+              </div>
+            )}
+            {Object.keys(hours.holidays ?? {}).length === 0 ? (
+              <p className="text-[11px] font-bold text-content-secondary">{t("workingHours.holidayEmpty")}</p>
+            ) : (
+              <ul className="space-y-2">
+                {Object.entries(hours.holidays ?? {})
+                  .sort(([a], [b]) => a.localeCompare(b))
+                  .map(([date, cfg]) => (
+                    <li key={date} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-sunken/50 px-3 py-2">
+                      <span className="min-w-0 text-xs font-bold text-content">
+                        <span dir="ltr">{date}</span>
+                        {cfg.label ? <span className="text-content-secondary"> — {cfg.label}</span> : null}
+                        <span className="text-content-secondary">
+                          {" • "}
+                          {cfg.is_open ? (
+                            <span dir="ltr">{formatRange(cfg)}</span>
+                          ) : (
+                            t("workingHours.closed")
+                          )}
+                        </span>
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeHoliday(date)}
+                        className="shrink-0 text-danger hover:text-danger"
+                        aria-label={`${t("workingHours.holidayDelete")} ${date}`}
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        </PremiumCard>
+
         <PremiumCard
           noPadding
           hoverable={false}
@@ -541,7 +936,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         >
           <div className="p-4 flex flex-col gap-4">
             <div className="flex flex-col gap-3">
-              <span className="text-[10px] font-black text-content-secondary flex items-center gap-1.5">
+              <span className="text-[11px] font-black text-content-secondary flex items-center gap-1.5">
                 <Wand2 size={12} className="text-accent" /> {t("workingHours.quickTemplates")}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
@@ -555,7 +950,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                     <span className="text-[11px] font-black text-content group-hover:text-accent transition-colors">
                       {presetLabel(preset.id)}
                     </span>
-                    <span className="text-[9px] font-bold text-content-secondary leading-snug">
+                    <span className="text-[11px] font-bold text-content-secondary leading-snug">
                       {presetDesc(preset.id)}
                     </span>
                   </button>
@@ -568,7 +963,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                 <div className="flex items-center gap-2 flex-1 lg:flex-none bg-sunken rounded-xl border border-line p-1">
                   <label
                     htmlFor="working-hours-copy-source"
-                    className="text-[10px] font-black text-content-secondary px-2 whitespace-nowrap"
+                    className="text-[11px] font-black text-content-secondary px-2 whitespace-nowrap"
                   >
                     {t("workingHours.copyFromLabel")}
                   </label>
@@ -597,7 +992,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                   </Button>
                 </div>
               </div>
-              <p className="text-[10px] font-bold text-content-secondary leading-relaxed lg:text-left">
+              <p className="text-[11px] font-bold text-content-secondary leading-relaxed lg:text-left">
                 {t("workingHours.templatesNote")}
               </p>
             </div>
@@ -640,13 +1035,13 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-black text-content">{dayName(day)}</span>
                           {isToday && (
-                            <Badge variant="primary" className="h-5 text-[9px] px-2">
+                            <Badge variant="primary" className="h-5 text-[11px] px-2">
                               {t("workingHours.todayLabel")}
                             </Badge>
                           )}
                           <span
                             className={cn(
-                              "inline-flex items-center gap-1 h-5 rounded-full border px-2 text-[9px] font-black",
+                              "inline-flex items-center gap-1 h-5 rounded-full border px-2 text-[11px] font-black",
                               cfg.is_open
                                 ? "bg-success text-success border-success-line"
                                 : "bg-sunken text-content-secondary border-line",
@@ -661,20 +1056,24 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                             {cfg.is_open ? t("workingHours.open") : t("workingHours.closed")}
                           </span>
                           {dur && (
-                            <span className="inline-flex h-5 items-center rounded-full bg-accent/10 border border-accent/15 px-2 text-[9px] font-black text-accent tabular-nums">
+                            <span className="inline-flex h-5 items-center rounded-full bg-accent/10 border border-accent/15 px-2 text-[11px] font-black text-accent tabular-nums">
                               {dur}
                             </span>
                           )}
                           {overnight && (
-                            <span className="inline-flex items-center gap-1 h-5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 text-[9px] font-black">
-                              <Moon size={9} /> {t("workingHours.afterMidnight")}
+                            <span className="inline-flex items-center gap-1 h-5 rounded-full bg-warning-bg text-warning border border-warning-line px-2 text-[11px] font-black">
+                              <Moon size={13} /> {t("workingHours.afterMidnight")}
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] font-bold text-content-secondary mt-1 tabular-nums">
-                          {cfg.is_open
-                            ? `${range} — ${dur}`
-                            : t("workingHours.weeklyOff")}
+                        <div className="text-[11px] font-bold text-content-secondary mt-1 tabular-nums">
+                          {cfg.is_open ? (
+                            <>
+                              <span dir="ltr">{range}</span> — {dur}
+                            </>
+                          ) : (
+                            t("workingHours.weeklyOff")
+                          )}
                         </div>
                       </div>
                     </div>
@@ -689,7 +1088,7 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                           <div className="flex-1 sm:flex-none space-y-1">
                             <label
                               htmlFor={`open-${day}`}
-                              className="text-[9px] font-black text-content-secondary me-1 block"
+                              className="text-[11px] font-black text-content-secondary me-1 block"
                             >
                               {t("workingHours.openLabel")}
                             </label>
@@ -711,11 +1110,11 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
                           <div className="flex-1 sm:flex-none space-y-1">
                             <label
                               htmlFor={`close-${day}`}
-                              className="text-[9px] font-black text-content-secondary me-1 flex items-center gap-1"
+                              className="text-[11px] font-black text-content-secondary me-1 flex items-center gap-1"
                             >
                               {t("workingHours.closeLabel")}
                               {overnight && (
-                                <span className="text-indigo-500 font-black">{t("workingHours.nextDay")}</span>
+                                <span className="text-accent font-black">{t("workingHours.nextDay")}</span>
                               )}
                             </label>
                             <Input
@@ -819,10 +1218,32 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
           </div>
         </div>
 
-        <p className="text-center text-[10px] font-bold text-content-secondary">
+        <p className="text-center text-[11px] font-bold text-content-secondary">
           {t("workingHours.tip")}
         </p>
-      </ContentPanel>
+      </SettingsSection>
+
+      {/* Shared sticky save bar (same pattern as the shop tab): revert goes
+          through the same discard confirmation as before. */}
+      <SaveBar
+        statusText={
+          saving
+            ? t("settings.loadingSubtitle")
+            : isDirty
+              ? t("workingHours.unsavedBadge")
+              : t("workingHours.syncedTitle")
+        }
+        hintText={isDirty ? t("workingHours.dirtyDesc") : undefined}
+        dirty={isDirty}
+        canSave={isDirty && !hasErrors}
+        canRevert={isDirty && !saving}
+        saving={saving}
+        onRevert={confirmDiscardAll}
+        revertLabel={t("workingHours.revert")}
+        onSave={() => void handleSave()}
+        saveLabel={t("workingHours.saveHours")}
+        showShortcutHint={false}
+      />
 
       <ConfirmDialog
         open={Boolean(pending)}
@@ -845,6 +1266,17 @@ const WorkingHoursPanel = ({ onDirtyChange, onVersionChange }: WorkingHoursPanel
         variant={pending?.kind === "discard" ? "danger" : "primary"}
         onConfirm={runPending}
       />
+
+      <ConfirmDialog
+        open={useServerOpen}
+        onOpenChange={(open) => setUseServerOpen(open)}
+        title={t("settings.conflictUseServerTitle")}
+        description={t("settings.conflictUseServerDesc")}
+        confirmText={t("settings.conflictUseServer")}
+        cancelText={t("settings.goBack")}
+        variant="danger"
+        onConfirm={applyServerHours}
+      />
       <span className="sr-only" aria-live="polite">
         {isDirty ? t("workingHours.srDirty") : t("workingHours.srSaved")}
       </span>
@@ -866,6 +1298,11 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
     if (h === 0) return t("workingHours.durMin", { m });
     return t("workingHours.durHM", { h, m });
   };
+  const [nowTick, setNowTick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick((n) => n + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
   const blocks = useMemo(() => buildTimeline(hours), [hours]);
   const gaps = useMemo(() => findTimelineGaps(hours), [hours]);
   const coverage = useMemo(() => timelineCoverage(hours), [hours]);
@@ -874,7 +1311,7 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
   const nowPosition = useMemo(() => {
     const minuteOfDay = new Date().getHours() * 60 + new Date().getMinutes();
     return ((todayIndex * 24 * 60 + minuteOfDay) / (7 * 24 * 60)) * 100;
-  }, [todayIndex]);
+  }, [todayIndex, nowTick]);
 
   return (
     <PremiumCard
@@ -889,14 +1326,14 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
             <CalendarRange size={14} className="text-accent" /> {t("workingHours.weekTimeline")}
           </h4>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="rounded-full px-2.5 py-1 text-[9px] font-black tabular-nums">
+            <Badge variant="secondary" className="rounded-full px-2.5 py-1 text-[11px] font-black tabular-nums">
               {t("workingHours.coverage", { pct: coverage })}
             </Badge>
             {gaps.slice(0, 2).map((gap) => (
               <Badge
                 key={gap.label}
                 variant="warning"
-                className="rounded-full px-2.5 py-1 text-[9px] font-black"
+                className="rounded-full px-2.5 py-1 text-[11px] font-black"
               >
                 {gap.hours >= 24 ? t("workingHours.gapDays", { days: Math.round((gap.hours / 24) * 10) / 10 }) : t("workingHours.gapHours", { hours: gap.hours })}
               </Badge>
@@ -917,7 +1354,7 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
                   "absolute top-0 flex h-full items-center justify-center overflow-hidden border-x border-white/40 text-[8px] font-black transition-all",
                   block.kind === "open"
                     ? block.overnight
-                      ? "bg-indigo-500/90 text-white"
+                      ? "bg-warning/90 text-white"
                       : "bg-accent/90 text-white"
                     : "bg-border/50",
                 )}
@@ -958,7 +1395,7 @@ const WeekTimeline = ({ hours }: WeekTimelineProps) => {
           </div>
         </div>
 
-        <p className="text-[10px] font-bold text-content-secondary leading-relaxed">
+        <p className="text-[11px] font-bold text-content-secondary leading-relaxed">
           {t("workingHours.timelineNote")}
         </p>
       </div>

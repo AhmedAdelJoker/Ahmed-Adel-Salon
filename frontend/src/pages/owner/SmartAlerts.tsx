@@ -11,6 +11,7 @@ import {
   RefreshCw,
   ShieldCheck,
   AlertTriangle,
+  Scale,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import { hasRoleAccess } from "@/lib/access/roles";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import { adaptObject } from "@/services/apiAdapter";
 import { loadErrorMessage } from "@/lib/core/asyncError";
@@ -26,6 +28,7 @@ import type { OwnerAlert, OwnerAlertsPayload } from "@/features/owner-alerts/typ
 import type { AlertPriority as Priority } from "@/features/owner-alerts/types";
 import { useTranslation } from "react-i18next";
 import { getIntlLocale } from "@/lib/format/locale";
+import type { TranslateFn } from "@/i18n";
 
 const PRIORITY_STYLES: Record<Priority, { key: string; className: string }> = {
   high: {
@@ -52,9 +55,10 @@ const SOURCE_ICONS: Record<string, typeof FileText> = {
   employee_documents: Clock,
   products: AlertTriangle,
   pos_shifts: AlertOctagon,
+  pos_shift_settlements: Scale,
 };
 
-function formatWhen(iso: string | null, t: (path: string, opts?: Record<string, unknown>) => string, locale: string): string {
+function formatWhen(iso: string | null, t: TranslateFn, locale: string): string {
   if (!iso) return t("smartAlerts.noDate");
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return t("smartAlerts.noDate");
@@ -125,6 +129,22 @@ const SmartAlerts = () => {
   // gone on refresh, so it looked like acknowledging an alert and recorded
   // nothing. A pending request or a stock level is not dismissible -- it is
   // resolved by doing the thing, so it gets a link and no dismiss button.
+  // Snooze is an explicit deferral of a derived alert: it hides the row for
+  // a day server-side (per owner), unlike the old local-only dismiss that
+  // vanished on refresh and recorded nothing.
+  const snoozeAlert = async (alert: OwnerAlert) => {
+    setBusyKey(alert.key);
+    try {
+      await api.post("/owner/alerts/ack", { key: alert.key, snoozeMinutes: 1440 });
+      setAlerts((current) => current.filter((a) => a.key !== alert.key));
+      toast.success(t("smartAlerts.snoozed"));
+    } catch (error) {
+      setLoadError(loadErrorMessage(error, t("smartAlerts.snoozeFailed")));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const dismissNotification = async (alert: OwnerAlert) => {
     const id = alert.key.replace("notification-", "");
     setBusyKey(alert.key);
@@ -159,7 +179,7 @@ const SmartAlerts = () => {
           <Button
             variant="outline"
             onClick={() => setShowCriticalOnly((value) => !value)}
-            className="h-11 flex-1 rounded-xl border-line px-6 text-[10px] font-black md:flex-none"
+            className="h-11 flex-1 rounded-xl border-line px-6 text-[11px] font-black md:flex-none"
           >
             <Filter className="me-2" size={14} />
             {showCriticalOnly ? t("smartAlerts.allAlerts") : t("smartAlerts.criticalOnly")}
@@ -168,7 +188,7 @@ const SmartAlerts = () => {
             variant="outline"
             onClick={loadAlerts}
             disabled={loading}
-            className="h-11 flex-1 rounded-xl border-line px-6 text-[10px] font-black md:flex-none"
+            className="h-11 flex-1 rounded-xl border-line px-6 text-[11px] font-black md:flex-none"
           >
             {loading ? (
               <Loader2 className="me-2 animate-spin" size={14} />
@@ -251,7 +271,7 @@ const SmartAlerts = () => {
                         {alert.title}
                       </h3>
                       <Badge
-                        className={`rounded-lg border px-3 py-0.5 text-[9px] font-black ${config.className}`}
+                        className={`rounded-lg border px-3 py-0.5 text-[11px] font-black ${config.className}`}
                       >
                         {t(config.key)}
                       </Badge>
@@ -261,7 +281,7 @@ const SmartAlerts = () => {
                         {alert.message}
                       </p>
                     )}
-                    <div className="flex items-center gap-2 pt-2 text-[9px] font-black text-content-secondary">
+                    <div className="flex items-center gap-2 pt-2 text-[11px] font-black text-content-secondary">
                       <Clock className="h-3.5 w-3.5 text-accent" />
                       {formatWhen(alert.occurred_at, t, locale)}
                     </div>
@@ -269,12 +289,21 @@ const SmartAlerts = () => {
                 </div>
 
                 <div className="flex w-full items-center gap-3 border-t border-line/50 pt-6 lg:w-auto lg:border-t-0 lg:pt-0">
+                  <Button
+                    variant="ghost"
+                    disabled={busyKey === alert.key}
+                    onClick={() => snoozeAlert(alert)}
+                    className="h-11 flex-1 rounded-xl px-4 text-[11px] font-black text-content-secondary hover:bg-sunken lg:flex-none"
+                  >
+                    <Clock className="me-1.5" size={14} />
+                    {busyKey === alert.key ? "…" : t("smartAlerts.snoozeDay")}
+                  </Button>
                   {canDismiss && (
                     <Button
                       variant="ghost"
                       disabled={busyKey === alert.key}
                       onClick={() => dismissNotification(alert)}
-                      className="h-11 flex-1 rounded-xl px-6 text-[10px] font-black text-content-secondary hover:bg-sunken lg:flex-none"
+                      className="h-11 flex-1 rounded-xl px-6 text-[11px] font-black text-content-secondary hover:bg-sunken lg:flex-none"
                     >
                       {busyKey === alert.key ? "…" : t("smartAlerts.markRead")}
                     </Button>
@@ -282,7 +311,7 @@ const SmartAlerts = () => {
                   <Button
                     variant="primary"
                     onClick={() => navigate(alert.destination)}
-                    className="h-11 flex-[2] rounded-xl px-8 text-[10px] font-black shadow-soft transition-all hover:-translate-y-0.5 lg:flex-none"
+                    className="h-11 flex-[2] rounded-xl px-8 text-[11px] font-black shadow-soft transition-all hover:-translate-y-0.5 lg:flex-none"
                   >
                     {t("smartAlerts.takeAction")}
                     <ChevronRight className="me-2 rotate-180" size={14} />
@@ -310,7 +339,7 @@ const SmartAlerts = () => {
       </div>
 
       <Card className="group relative overflow-hidden rounded-[26px] border border-line bg-accent p-8 shadow-premium sm:p-12">
-        <div className="absolute left-0 top-0 -ml-48 -mt-48 h-96 w-96 rounded-full bg-white/5 blur-3xl transition-transform duration-1000 group-hover:scale-110" />
+        <div className="absolute start-0 top-0 -ms-48 -mt-48 h-96 w-96 rounded-full bg-white/5 blur-3xl transition-transform duration-1000 group-hover:scale-110" />
         <div className="relative z-10 flex flex-col items-center justify-between gap-10 xl:flex-row">
           <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:items-start sm:text-right sm:gap-8">
             <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-white/10 shadow-soft transition-transform group-hover:rotate-6">
@@ -354,7 +383,7 @@ function StatusCard({ icon: Icon, label, value, tone }: any) {
         <Icon className="h-6 w-6" />
       </div>
       <div>
-        <div className="text-[9px] font-black text-content-secondary">
+        <div className="text-[11px] font-black text-content-secondary">
           {label}
         </div>
         <div className="text-sm font-black">{value}</div>

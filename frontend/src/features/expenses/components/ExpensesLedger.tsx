@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -17,13 +18,16 @@ import {
 import { CurrencyText, DateText } from "@/components/shared/DisplayComponents";
 import { categoryColor, categoryIcon, categoryLabel, paymentMethodLabel } from "@/features/expenses";
 import type { ExpenseRecord } from "@/types/expenses";
-import { cn, formatCurrency } from "@/lib/core/utils";
+import { cn, formatCurrency, formatNumber } from "@/lib/core/utils";
 
 interface ExpenseLedgerProps {
   rows: ExpenseRecord[];
   isOwner: boolean;
   /** Raw category value -> the canonical Arabic label the API reported. */
   categoryLabels?: Record<string, string>;
+  selectedIds?: string[];
+  onToggleSelect?: (id: number | string, checked: boolean) => void;
+  onTogglePageSelection?: (checked: boolean, ids: Array<number | string>) => void;
   onView: (exp: ExpenseRecord) => void;
   onEdit: (exp: ExpenseRecord) => void;
   onApprove: (id: number | string) => void;
@@ -62,6 +66,9 @@ export function ExpenseLedger({
   rows,
   isOwner,
   categoryLabels,
+  selectedIds = [],
+  onToggleSelect,
+  onTogglePageSelection,
   onView,
   onEdit,
   onApprove,
@@ -72,6 +79,36 @@ export function ExpenseLedger({
     s === "approved" ? t("expenses.statusApproved") : s === "pending_audit" ? t("expenses.statusPending") : s === "rejected" ? t("expenses.statusRejected") : (s ?? "—");
   /** The canonical label the API reported for a raw category value. */
   const labelArOf = (raw?: string) => categoryLabels?.[raw ?? ""];
+
+  const selectionEnabled = isOwner && Boolean(onToggleSelect);
+  const selectedSet = useMemo(() => new Set(selectedIds.map(String)), [selectedIds]);
+  const pendingIds = useMemo(
+    () =>
+      rows
+        .filter((row) => row.status === "pending_audit" && row.id != null)
+        .map((row) => row.id as number | string),
+    [rows],
+  );
+  const allPendingSelected =
+    pendingIds.length > 0 && pendingIds.every((id) => selectedSet.has(String(id)));
+
+  const selectionCheckbox = (exp: ExpenseRecord) => {
+    if (!selectionEnabled || exp.id == null) return null;
+    const isPending = exp.status === "pending_audit";
+    return (
+      <label
+        className="inline-flex min-h-11 items-center justify-center"
+        title={isPending ? t("expenses.bulkSelectRow") : t("expenses.bulkOnlyPending")}
+      >
+        <Checkbox
+          checked={selectedSet.has(String(exp.id))}
+          disabled={!isPending}
+          onCheckedChange={(checked) => onToggleSelect?.(exp.id as number | string, checked)}
+          aria-label={`${t("expenses.bulkSelectRow")}: ${exp.title || String(exp.id)}`}
+        />
+      </label>
+    );
+  };
 
   // What the current filter is worth — shown in the footer strip.
   const { approvedSum, pendingSum, netSum } = useMemo(() => {
@@ -88,22 +125,22 @@ export function ExpenseLedger({
     const isPending = exp.status === "pending_audit";
     const expId = exp.id as number | string;
     return (
-      <div className="flex items-center justify-end gap-1.5">
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
         <div className="flex items-center gap-0.5 rounded-xl border border-line bg-sunken/70 p-0.5">
-          <Button variant="ghost" size="icon" className="h-7 w-7 rounded-lg text-content-tertiary transition-colors hover:bg-raised hover:text-content focus-visible:ring-2 focus-visible:ring-accent/40" onClick={() => onView(exp)} title={t("expenses.viewDetails")} aria-label={t("expenses.viewDetails")}>
-            <Eye size={13} aria-hidden="true" />
+          <Button variant="ghost" size="icon" className="h-11 w-11 rounded-lg text-content-tertiary transition-colors hover:bg-raised hover:text-content focus-visible:ring-2 focus-visible:ring-accent/40" onClick={() => onView(exp)} title={t("expenses.viewDetails")} aria-label={t("expenses.viewDetails")}>
+            <Eye size={15} aria-hidden="true" />
           </Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7 rounded-lg text-content-tertiary transition-colors hover:bg-raised hover:text-content focus-visible:ring-2 focus-visible:ring-accent/40" onClick={() => onEdit(exp)} title={t("expenses.edit")} aria-label={t("expenses.edit")}>
-            <Pencil size={12} aria-hidden="true" />
+          <Button variant="ghost" size="icon" className="h-11 w-11 rounded-lg text-content-tertiary transition-colors hover:bg-raised hover:text-content focus-visible:ring-2 focus-visible:ring-accent/40" onClick={() => onEdit(exp)} title={t("expenses.edit")} aria-label={t("expenses.edit")}>
+            <Pencil size={14} aria-hidden="true" />
           </Button>
         </div>
         {isPending && isOwner && exp.id != null && (
           <>
-            <Button size="sm" className="h-8 rounded-xl border border-success-line bg-success px-3 text-[11px] font-black text-white shadow-soft transition-colors hover:bg-success/90 focus-visible:ring-2 focus-visible:ring-success/40" onClick={() => onApprove(expId)}>
-              <CheckCircle2 size={12} className="me-1" aria-hidden="true" /> {t("expenses.approve")}
+            <Button size="sm" className="h-11 rounded-xl border border-success-line bg-success-soft px-3 text-[11px] font-black text-success-content shadow-soft transition-colors hover:bg-success/15 focus-visible:ring-2 focus-visible:ring-success/40" onClick={() => onApprove(expId)}>
+              <CheckCircle2 size={13} className="me-1" aria-hidden="true" /> {t("expenses.approve")}
             </Button>
-            <Button size="sm" variant="outline" className="h-8 rounded-xl border-danger-line bg-danger-soft px-3 text-[11px] font-black text-danger transition-colors hover:bg-danger-soft/70 focus-visible:ring-2 focus-visible:ring-danger/40" onClick={() => onReject(expId)}>
-              <XCircle size={12} className="me-1" aria-hidden="true" /> {t("expenses.reject")}
+            <Button size="sm" variant="outline" className="h-11 rounded-xl border-danger-line bg-danger-soft px-3 text-[11px] font-black text-danger transition-colors hover:bg-danger/10 focus-visible:ring-2 focus-visible:ring-danger/40" onClick={() => onReject(expId)}>
+              <XCircle size={13} className="me-1" aria-hidden="true" /> {t("expenses.reject")}
             </Button>
           </>
         )}
@@ -112,7 +149,8 @@ export function ExpenseLedger({
           // the affordance is a locked state — not a button that opens a
           // dialog the server can only refuse.
           <span
-            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-line bg-sunken/60 text-content-tertiary"
+            role="img"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-sunken/60 text-content-tertiary"
             title={t("expenses.deleteProtected")}
             aria-label={t("expenses.deleteProtected")}
             aria-disabled="true"
@@ -127,7 +165,7 @@ export function ExpenseLedger({
   const statusPill = (s: string) => {
     const Icon = STATUS_ICON[s] ?? CheckCircle2;
     return (
-      <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-black", STATUS_STYLE[s] || STATUS_STYLE.approved)}>
+      <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] font-black", STATUS_STYLE[s] || STATUS_STYLE.approved)}>
         <Icon size={11} strokeWidth={2.4} aria-hidden="true" />
         {statusLabel(s)}
       </span>
@@ -136,7 +174,7 @@ export function ExpenseLedger({
 
   const categoryChip = (exp: ExpenseRecord, catColor: string) => (
     <span
-      className="rounded-md px-1.5 py-0.5 text-[9px] font-black"
+      className="rounded-md px-1.5 py-0.5 text-[11px] font-black"
       style={{
         color: catColor,
         backgroundColor: `color-mix(in srgb, ${catColor} 10%, transparent)`,
@@ -148,7 +186,7 @@ export function ExpenseLedger({
   );
 
   const footerStrip = (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-sunken/50 px-4 py-2.5 text-[10px] font-bold text-content-secondary sm:px-5">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-sunken/50 px-4 py-2.5 text-[12px] font-bold text-content-secondary sm:px-5">
       <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="inline-flex items-center gap-1.5">
           <CheckCircle2 size={11} className="text-success" aria-hidden="true" />
@@ -184,11 +222,11 @@ export function ExpenseLedger({
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent/25 bg-accent/10 text-content-accent"><CreditCard size={16} /></span>
             <div>
               <h2 className="text-xs font-black text-content">{t("expenses.ledgerTitle")}</h2>
-              <p className="text-[10px] font-bold text-content-tertiary">{rows.length} {t("expenses.recordsSuffix")} · {formatCurrency(netSum)}</p>
+              <p className="text-[12px] font-bold text-content-tertiary">{rows.length} {t("expenses.recordsSuffix")} · {formatCurrency(netSum)}</p>
             </div>
           </div>
-          <Badge variant="outline" className="rounded-full border-accent/30 bg-accent/5 text-[10px] font-black text-content-accent">
-            {t("expenses.viewDetails")} · {t("expenses.edit")}
+          <Badge variant="outline" className="rounded-full border-accent/30 bg-accent/5 text-[12px] font-black text-content-accent">
+            {formatNumber(rows.length)} {t("expenses.recordsSuffix")}
           </Badge>
         </div>
       </div>
@@ -202,13 +240,25 @@ export function ExpenseLedger({
       <div className="hidden overflow-x-auto md:block">
         <Table>
           <TableHeader>
-            <TableRow className="border-b border-line bg-sunken/60 text-[10px] font-black uppercase tracking-[0.18em] text-content-tertiary hover:bg-transparent">
+            <TableRow className="border-b border-line bg-sunken/60 text-[12px] font-black uppercase tracking-[0.18em] text-content-tertiary hover:bg-transparent">
+              {selectionEnabled && (
+                <TableHead className="w-12">
+                  <label className="inline-flex min-h-11 items-center justify-center" title={t("expenses.bulkSelectPage")}>
+                    <Checkbox
+                      checked={allPendingSelected}
+                      disabled={pendingIds.length === 0}
+                      onCheckedChange={(checked) => onTogglePageSelection?.(checked, pendingIds)}
+                      aria-label={t("expenses.bulkSelectPage")}
+                    />
+                  </label>
+                </TableHead>
+              )}
               <TableHead className="w-40">{t("expenses.fieldExpenseDate")}</TableHead>
               <TableHead>{t("expenses.colExpense")}</TableHead>
               <TableHead className="w-32">{t("expenses.paymentShort")}</TableHead>
               <TableHead className="w-32">{t("expenses.statusShort")}</TableHead>
               <TableHead className="w-36 text-end">{t("expenses.amountLabel")}</TableHead>
-              <TableHead className="w-48 text-end">{t("expenses.colActions")}</TableHead>
+              <TableHead className="w-72 text-end">{t("expenses.colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -225,9 +275,11 @@ export function ExpenseLedger({
                     "group border-b border-line transition-colors focus-within:bg-accent-soft/40 hover:bg-accent-soft/40",
                     idx % 2 === 1 && "bg-sunken/40",
                     isPending && "bg-warning-soft/60",
+                    exp.id != null && selectedSet.has(String(exp.id)) && "bg-accent-soft/70",
                     isRejected && "opacity-60",
                   )}
                 >
+                  {selectionEnabled && <TableCell className="w-12">{selectionCheckbox(exp)}</TableCell>}
                   <TableCell className="relative whitespace-nowrap text-[11px] font-bold tabular-nums text-content-secondary">
                     {isPending && <PendingRail />}
                     <DateText value={exp.expense_date} />
@@ -241,7 +293,7 @@ export function ExpenseLedger({
                         <p className={cn("truncate text-[13px] font-black text-content", isRejected && "line-through decoration-danger")}>{exp.title}</p>
                         <div className="mt-1 flex items-center gap-1.5">
                           {categoryChip(exp, catColor)}
-                          {exp.recipient_name ? <span className="inline-flex items-center gap-1 truncate text-[10px] font-semibold text-content-secondary"><User size={9} aria-hidden="true" />{exp.recipient_name}</span> : null}
+                          {exp.recipient_name ? <span className="inline-flex items-center gap-1 truncate text-[12px] font-semibold text-content-secondary"><User size={9} aria-hidden="true" />{exp.recipient_name}</span> : null}
                         </div>
                       </div>
                     </div>
@@ -280,10 +332,11 @@ export function ExpenseLedger({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18, delay: i * 0.02 }}
-                className={cn("relative rounded-2xl border border-line bg-raised p-4 shadow-elev1 transition-shadow hover:shadow-elev2", isPending && "border-warning-line bg-warning-soft/60", isRejected && "opacity-70")}
+                className={cn("relative rounded-2xl border border-line bg-raised p-4 shadow-elev1 transition-shadow hover:shadow-elev2", isPending && "border-warning-line bg-warning-soft/60", exp.id != null && selectedSet.has(String(exp.id)) && "border-accent/50 bg-accent-soft/40", isRejected && "opacity-70")}
               >
                 {isPending && <PendingRail />}
                 <div className="flex items-start gap-3">
+                  {selectionEnabled && selectionCheckbox(exp)}
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: `color-mix(in srgb, ${catColor} 12%, transparent)`, color: catColor }}>
                     <CatIcon size={17} aria-hidden="true" />
                   </div>
@@ -292,7 +345,7 @@ export function ExpenseLedger({
                       <p className={cn("truncate text-[13px] font-black text-content", isRejected && "line-through")}>{exp.title}</p>
                       <span className={cn("shrink-0 text-[12px] font-black tabular-nums", isRejected ? "text-content-tertiary" : "text-danger")}><CurrencyText value={exp.amount} tone={isRejected ? "muted" : "danger"} /></span>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-content-secondary">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] font-bold text-content-secondary">
                       <DateText value={exp.expense_date} />
                       <span aria-hidden="true" className="h-0.5 w-0.5 rounded-full bg-line-strong" />
                       <span>{paymentMethodLabel(t, exp.payment_method)}</span>
@@ -301,7 +354,7 @@ export function ExpenseLedger({
                     </div>
                     <div className="mt-1.5 flex items-center gap-1.5">
                       {categoryChip(exp, catColor)}
-                      {exp.recipient_name ? <span className="inline-flex items-center gap-1 truncate text-[9px] font-semibold text-content-secondary"><User size={9} aria-hidden="true" />{exp.recipient_name}</span> : null}
+                      {exp.recipient_name ? <span className="inline-flex items-center gap-1 truncate text-[11px] font-semibold text-content-secondary"><User size={9} aria-hidden="true" />{exp.recipient_name}</span> : null}
                     </div>
                   </div>
                 </div>

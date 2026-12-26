@@ -85,9 +85,15 @@ def _seed_merge_pair(db_session):
 def test_duplicate_groups_endpoint(client, db_session):
     make_user(db_session)
     src, *_ = _seed_merge_pair(db_session)
-    db_session.add(
-        Customer(first_name="Twin", last_name="Two", phone=src.phone)
-    )
+    # Legacy duplicate: insert with a placeholder phone, then bulk-update
+    # (bypasses ORM events) to the shared raw phone with phone_norm NULL —
+    # the partial unique index forbids a second active normalized phone.
+    twin = Customer(first_name="Twin", last_name="Two", phone="01077777798")
+    db_session.add(twin)
+    db_session.commit()
+    db_session.query(Customer).filter(
+        Customer.customer_id == twin.customer_id
+    ).update({"phone": src.phone, "phone_norm": None}, synchronize_session=False)
     db_session.commit()
 
     headers = auth_headers(client)

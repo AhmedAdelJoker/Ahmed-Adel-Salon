@@ -1,0 +1,2342 @@
+{
+  "base": "http://localhost:5173",
+  "capturedAt": "2026-11-27T22:36:55.034Z",
+  "pages": {
+    "payroll": [
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/payroll/summary",
+        "search": "?month=11&year=2026",
+        "status": 200,
+        "body": {
+          "month": 11,
+          "year": 2026,
+          "totalBaseSalary": "14000.00",
+          "totalCommissions": "0.00",
+          "totalBonuses": "1300.00",
+          "totalDeductions": "11184.90",
+          "totalAdvances": "0.00",
+          "totalNetSalary": "4115.10",
+          "paidTotal": "4115.10",
+          "unpaidTotal": "0.00",
+          "employeesCount": 2,
+          "paidCount": 2,
+          "unpaidCount": 0,
+          "cancelledCount": 0,
+          "averageNetSalary": "2057.55"
+        }
+      },
+      {
+        "path": "/api/v1/payroll/summary",
+        "search": "?month=10&year=2026",
+        "status": 200,
+        "body": {
+          "month": 10,
+          "year": 2026,
+          "totalBaseSalary": "0.00",
+          "totalCommissions": "0.00",
+          "totalBonuses": "0.00",
+          "totalDeductions": "0.00",
+          "totalAdvances": "0.00",
+          "totalNetSalary": "0.00",
+          "paidTotal": "0.00",
+          "unpaidTotal": "0.00",
+          "employeesCount": 0,
+          "paidCount": 0,
+          "unpaidCount": 0,
+          "cancelledCount": 0,
+          "averageNetSalary": "0.00"
+        }
+      },
+      {
+        "path": "/api/v1/payroll/insights",
+        "search": "?month=11&year=2026",
+        "status": 200,
+        "body": {
+          "month": 11,
+          "year": 2026,
+          "statusMix": [
+            {
+              "status": "draft",
+              "count": 0,
+              "amount": "0.00"
+            },
+            {
+              "status": "calculated",
+              "count": 0,
+              "amount": "0.00"
+            },
+            {
+              "status": "audited",
+              "count": 0,
+              "amount": "0.00"
+            },
+            {
+              "status": "paid",
+              "count": 2,
+              "amount": "4115.10"
+            },
+            {
+              "status": "cancelled",
+              "count": 0,
+              "amount": "0.00"
+            }
+          ],
+          "topEarners": [
+            {
+              "employeeId": 2,
+              "name": "Ahmed adel",
+              "role": "BARBER",
+              "netSalary": "3266.72",
+              "status": "paid"
+            },
+            {
+              "employeeId": 1,
+              "name": "احمد عادل ابراهيم",
+              "role": "BARBER",
+              "netSalary": "848.38",
+              "status": "paid"
+            }
+          ],
+          "paymentMethods": [
+            {
+              "method": "cash",
+              "count": 2,
+              "amount": "4115.10"
+            }
+          ],
+          "advanceAging": [
+            {
+              "bucket": "0-30",
+              "count": 0,
+              "amount": "0.00"
+            },
+            {
+              "bucket": "31-60",
+              "count": 0,
+              "amount": "0.00"
+            },
+            {
+              "bucket": "61-90",
+              "count": 0,
+              "amount": "0.00"
+            },
+            {
+              "bucket": "90+",
+              "count": 0,
+              "amount": "0.00"
+            }
+          ],
+          "composition": {
+            "base": "14000.00",
+            "commissions": "0.00",
+            "bonuses": "1300.00",
+            "deductions": "11184.90",
+            "advances": "0.00",
+            "gross": "15300.00",
+            "net": "4115.10"
+          },
+          "pendingAdvances": "0.00",
+          "pendingAdvancesCount": 0,
+          "averageNet": "2057.55",
+          "medianNet": "2057.55",
+          "headcount": 2,
+          "paidCount": 2,
+          "unpaidCount": 0,
+          "cancelledCount": 0
+        }
+      },
+      {
+        "path": "/api/v1/payroll/summary",
+        "search": "?month=10&year=2026",
+        "status": 200,
+        "body": {
+          "month": 10,
+          "year": 2026,
+          "totalBaseSalary": "0.00",
+          "totalCommissions": "0.00",
+          "totalBonuses": "0.00",
+          "totalDeductions": "0.00",
+          "totalAdvances": "0.00",
+          "totalNetSalary": "0.00",
+          "paidTotal": "0.00",
+          "unpaidTotal": "0.00",
+          "employeesCount": 0,
+          "paidCount": 0,
+          "unpaidCount": 0,
+          "cancelledCount": 0,
+          "averageNetSalary": "0.00"
+        }
+      },
+      {
+        "path": "/api/v1/payroll/summary",
+        "search": "?month=11&year=2026",
+        "status": 200,
+        "body": {
+          "month": 11,
+          "year": 2026,
+          "totalBaseSalary": "14000.00",
+          "totalCommissions": "0.00",
+          "totalBonuses": "1300.00",
+          "totalDeductions": "11184.90",
+          "totalAdvances": "0.00",
+          "totalNetSalary": "4115.10",
+          "paidTotal": "4115.10",
+          "unpaidTotal": "0.00",
+          "employeesCount": 2,
+          "paidCount": 2,
+          "unpaidCount": 0,
+          "cancelledCount": 0,
+          "averageNetSalary": "2057.55"
+        }
+      },
+      {
+        "path": "/api/v1/payroll/insights",
+        "search": "?month=11&year=2026",
+        "status": 200,
+        "body": {
+          "month": 11,
+          "year": 2026,
+          "statusMix": [
+            {
+              "status": "draft",
+              "count": 0,
+              "amount": "0.00"
+            },
+            {
+              "status": "calculated",
+              "count": 0,
+              "amount": "0.00"
+            },
+            {
+              "status": "audited",
+              "count": 0,
+              "amount": "0.00"
+            },
+            {
+              "status": "paid",
+              "count": 2,
+              "amount": "4115.10"
+            },
+            {
+              "status": "cancelled",
+              "count": 0,
+              "amount": "0.00"
+            }
+          ],
+          "topEarners": [
+            {
+              "employeeId": 2,
+              "name": "Ahmed adel",
+              "role": "BARBER",
+              "netSalary": "3266.72",
+              "status": "paid"
+            },
+            {
+              "employeeId": 1,
+              "name": "احمد عادل ابراهيم",
+              "role": "BARBER",
+              "netSalary": "848.38",
+              "status": "paid"
+            }
+          ],
+          "paymentMethods": [
+            {
+              "method": "cash",
+              "count": 2,
+              "amount": "4115.10"
+            }
+          ],
+          "advanceAging": [
+            {
+              "bucket": "0-30",
+              "count": 0,
+              "amount": "0.00"
+            },
+            {
+              "bucket": "31-60",
+              "count": 0,
+              "amount": "0.00"
+            },
+            {
+              "bucket": "61-90",
+              "count": 0,
+              "amount": "0.00"
+            },
+            {
+              "bucket": "90+",
+              "count": 0,
+              "amount": "0.00"
+            }
+          ],
+          "composition": {
+            "base": "14000.00",
+            "commissions": "0.00",
+            "bonuses": "1300.00",
+            "deductions": "11184.90",
+            "advances": "0.00",
+            "gross": "15300.00",
+            "net": "4115.10"
+          },
+          "pendingAdvances": "0.00",
+          "pendingAdvancesCount": 0,
+          "averageNet": "2057.55",
+          "medianNet": "2057.55",
+          "headcount": 2,
+          "paidCount": 2,
+          "unpaidCount": 0,
+          "cancelledCount": 0
+        }
+      }
+    ],
+    "reports": [
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      }
+    ],
+    "employee-reports": [
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/employee-performance",
+        "search": "?from_date=2026-10-04&to_date=2026-10-31&page=1&page_size=1",
+        "status": 200,
+        "body": {
+          "items": [
+            {
+              "employee_id": 1,
+              "employee_name": "احمد عادل ابراهيم",
+              "job_title": "barber",
+              "sales": 297,
+              "commission": 6.6,
+              "service_count": 3,
+              "invoice_count": 1,
+              "avg_ticket": 297,
+              "top_service_name": "حلاقة ذقن",
+              "commission_rate": 0.02
+            }
+          ],
+          "total": 1,
+          "page": 1,
+          "page_size": 1,
+          "summary": {
+            "total_sales": 297,
+            "total_commission": 6.6,
+            "total_services": 3,
+            "total_invoices": 1,
+            "employee_count": 1,
+            "avg_sales_per_employee": 297
+          }
+        }
+      },
+      {
+        "path": "/api/v1/reports/employee-performance",
+        "search": "?from_date=2026-11-01&to_date=2026-11-28&page=1&page_size=200",
+        "status": 200,
+        "body": {
+          "items": [
+            {
+              "employee_id": 1,
+              "employee_name": "احمد عادل ابراهيم",
+              "job_title": "barber",
+              "sales": 265,
+              "commission": 5.6,
+              "service_count": 3,
+              "invoice_count": 2,
+              "avg_ticket": 132.5,
+              "top_service_name": "شعر وذقن",
+              "commission_rate": 0.02
+            },
+            {
+              "employee_id": 2,
+              "employee_name": "Ahmed adel",
+              "job_title": "barber",
+              "sales": 200,
+              "commission": 200,
+              "service_count": 1,
+              "invoice_count": 1,
+              "avg_ticket": 200,
+              "top_service_name": "حلاقة شعر",
+              "commission_rate": 1
+            }
+          ],
+          "total": 2,
+          "page": 1,
+          "page_size": 200,
+          "summary": {
+            "total_sales": 465,
+            "total_commission": 205.6,
+            "total_services": 4,
+            "total_invoices": 3,
+            "employee_count": 2,
+            "avg_sales_per_employee": 232.5
+          }
+        }
+      }
+    ],
+    "payroll-archive": [
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/payroll/archive",
+        "search": "?skip=0&limit=20&start_year=2026",
+        "status": 200,
+        "body": {
+          "items": [
+            {
+              "employeeId": 1,
+              "userId": null,
+              "employeeNameSnapshot": "احمد عادل ابراهيم",
+              "roleSnapshot": "BARBER",
+              "periodMonth": 11,
+              "periodYear": 2026,
+              "baseSalary": "7000.00",
+              "commissionAmount": "0.00",
+              "bonusAmount": "1300.00",
+              "deductionAmount": "7451.62",
+              "advanceAmount": "0.00",
+              "netSalary": "848.38",
+              "paymentMethod": "cash",
+              "status": "paid",
+              "notes": null,
+              "id": 1,
+              "paymentDate": "2026-11-20T16:14:39.653222",
+              "expenseId": 11,
+              "createdById": 1,
+              "createdAt": "2026-11-18T19:42:50",
+              "updatedAt": "2026-11-20T16:14:39"
+            },
+            {
+              "employeeId": 2,
+              "userId": null,
+              "employeeNameSnapshot": "Ahmed adel",
+              "roleSnapshot": "BARBER",
+              "periodMonth": 11,
+              "periodYear": 2026,
+              "baseSalary": "7000.00",
+              "commissionAmount": "0.00",
+              "bonusAmount": "0.00",
+              "deductionAmount": "3733.28",
+              "advanceAmount": "0.00",
+              "netSalary": "3266.72",
+              "paymentMethod": "cash",
+              "status": "paid",
+              "notes": null,
+              "id": 2,
+              "paymentDate": "2026-11-19T06:32:13.318454",
+              "expenseId": 8,
+              "createdById": 1,
+              "createdAt": "2026-11-18T19:42:50",
+              "updatedAt": "2026-11-19T06:32:13"
+            }
+          ],
+          "total": 2,
+          "skip": 0,
+          "limit": 20
+        }
+      },
+      {
+        "path": "/api/v1/payroll/archive",
+        "search": "?skip=0&limit=20&start_year=2026",
+        "status": 200,
+        "body": {
+          "items": [
+            {
+              "employeeId": 1,
+              "userId": null,
+              "employeeNameSnapshot": "احمد عادل ابراهيم",
+              "roleSnapshot": "BARBER",
+              "periodMonth": 11,
+              "periodYear": 2026,
+              "baseSalary": "7000.00",
+              "commissionAmount": "0.00",
+              "bonusAmount": "1300.00",
+              "deductionAmount": "7451.62",
+              "advanceAmount": "0.00",
+              "netSalary": "848.38",
+              "paymentMethod": "cash",
+              "status": "paid",
+              "notes": null,
+              "id": 1,
+              "paymentDate": "2026-11-20T16:14:39.653222",
+              "expenseId": 11,
+              "createdById": 1,
+              "createdAt": "2026-11-18T19:42:50",
+              "updatedAt": "2026-11-20T16:14:39"
+            },
+            {
+              "employeeId": 2,
+              "userId": null,
+              "employeeNameSnapshot": "Ahmed adel",
+              "roleSnapshot": "BARBER",
+              "periodMonth": 11,
+              "periodYear": 2026,
+              "baseSalary": "7000.00",
+              "commissionAmount": "0.00",
+              "bonusAmount": "0.00",
+              "deductionAmount": "3733.28",
+              "advanceAmount": "0.00",
+              "netSalary": "3266.72",
+              "paymentMethod": "cash",
+              "status": "paid",
+              "notes": null,
+              "id": 2,
+              "paymentDate": "2026-11-19T06:32:13.318454",
+              "expenseId": 8,
+              "createdById": 1,
+              "createdAt": "2026-11-18T19:42:50",
+              "updatedAt": "2026-11-19T06:32:13"
+            }
+          ],
+          "total": 2,
+          "skip": 0,
+          "limit": 20
+        }
+      },
+      {
+        "path": "/api/v1/payroll/archive",
+        "search": "?skip=0&limit=20&start_year=2026",
+        "status": 200,
+        "body": {
+          "items": [
+            {
+              "employeeId": 1,
+              "userId": null,
+              "employeeNameSnapshot": "احمد عادل ابراهيم",
+              "roleSnapshot": "BARBER",
+              "periodMonth": 11,
+              "periodYear": 2026,
+              "baseSalary": "7000.00",
+              "commissionAmount": "0.00",
+              "bonusAmount": "1300.00",
+              "deductionAmount": "7451.62",
+              "advanceAmount": "0.00",
+              "netSalary": "848.38",
+              "paymentMethod": "cash",
+              "status": "paid",
+              "notes": null,
+              "id": 1,
+              "paymentDate": "2026-11-20T16:14:39.653222",
+              "expenseId": 11,
+              "createdById": 1,
+              "createdAt": "2026-11-18T19:42:50",
+              "updatedAt": "2026-11-20T16:14:39"
+            },
+            {
+              "employeeId": 2,
+              "userId": null,
+              "employeeNameSnapshot": "Ahmed adel",
+              "roleSnapshot": "BARBER",
+              "periodMonth": 11,
+              "periodYear": 2026,
+              "baseSalary": "7000.00",
+              "commissionAmount": "0.00",
+              "bonusAmount": "0.00",
+              "deductionAmount": "3733.28",
+              "advanceAmount": "0.00",
+              "netSalary": "3266.72",
+              "paymentMethod": "cash",
+              "status": "paid",
+              "notes": null,
+              "id": 2,
+              "paymentDate": "2026-11-19T06:32:13.318454",
+              "expenseId": 8,
+              "createdById": 1,
+              "createdAt": "2026-11-18T19:42:50",
+              "updatedAt": "2026-11-19T06:32:13"
+            }
+          ],
+          "total": 2,
+          "skip": 0,
+          "limit": 20
+        }
+      }
+    ],
+    "daily-summary": [
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/pos-shifts/daily-summary",
+        "search": "?date_str=2026-11-28",
+        "status": 200,
+        "body": {
+          "date": "2026-11-28",
+          "shifts": [
+            {
+              "id": 51,
+              "status": "open",
+              "opened_at": "2026-11-27T21:43:56",
+              "closed_at": null,
+              "total_sales": "0",
+              "invoice_count": 0,
+              "opening_cash": "0.00",
+              "expected_closing_cash": null,
+              "actual_closing_cash": null,
+              "cash_difference": null,
+              "discount_total": "0",
+              "spans_midnight": false,
+              "user": {
+                "full_name": "owner touches admin",
+                "username": "admin"
+              }
+            }
+          ],
+          "expenses": [],
+          "summary": {
+            "ledger_total_sales": "0",
+            "total_sales": "0",
+            "invoice_count": 0,
+            "gross_sales": "0",
+            "discount_total": "0",
+            "tax_total": "0",
+            "net_sales": "0",
+            "cash_sales": "0",
+            "card_sales": "0",
+            "split_sales": "0",
+            "total_expenses": "0",
+            "cash_expenses": "0",
+            "non_cash_expenses": "0",
+            "pending_expenses_total": "0",
+            "pending_expenses_count": 0,
+            "refunds_total": "0",
+            "discount_approvals_total": "0",
+            "attributed_sales": "0",
+            "unattributed_sales": "0",
+            "shift_count": 1,
+            "open_shift_count": 1,
+            "timezone": "Africa/Cairo",
+            "currency": "ج.م",
+            "generated_at": "2026-11-27T22:37:45.315172",
+            "day_state": "open",
+            "cash_in_total": "0",
+            "cash_out_total": "0",
+            "net_cash_flow": "0"
+          }
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/pos-shifts/daily-summary",
+        "search": "?date_str=2026-11-28",
+        "status": 200,
+        "body": {
+          "date": "2026-11-28",
+          "shifts": [
+            {
+              "id": 51,
+              "status": "open",
+              "opened_at": "2026-11-27T21:43:56",
+              "closed_at": null,
+              "total_sales": "0",
+              "invoice_count": 0,
+              "opening_cash": "0.00",
+              "expected_closing_cash": null,
+              "actual_closing_cash": null,
+              "cash_difference": null,
+              "discount_total": "0",
+              "spans_midnight": false,
+              "user": {
+                "full_name": "owner touches admin",
+                "username": "admin"
+              }
+            }
+          ],
+          "expenses": [],
+          "summary": {
+            "ledger_total_sales": "0",
+            "total_sales": "0",
+            "invoice_count": 0,
+            "gross_sales": "0",
+            "discount_total": "0",
+            "tax_total": "0",
+            "net_sales": "0",
+            "cash_sales": "0",
+            "card_sales": "0",
+            "split_sales": "0",
+            "total_expenses": "0",
+            "cash_expenses": "0",
+            "non_cash_expenses": "0",
+            "pending_expenses_total": "0",
+            "pending_expenses_count": 0,
+            "refunds_total": "0",
+            "discount_approvals_total": "0",
+            "attributed_sales": "0",
+            "unattributed_sales": "0",
+            "shift_count": 1,
+            "open_shift_count": 1,
+            "timezone": "Africa/Cairo",
+            "currency": "ج.م",
+            "generated_at": "2026-11-27T22:37:56.184257",
+            "day_state": "open",
+            "cash_in_total": "0",
+            "cash_out_total": "0",
+            "net_cash_flow": "0"
+          }
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      }
+    ],
+    "financial-rules": [
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      },
+      {
+        "path": "/api/v1/financial-rules",
+        "search": "",
+        "status": 200,
+        "body": {
+          "taxRate": 5,
+          "cashierDiscountLimit": 50,
+          "requireDiscountReason": true,
+          "requireManagerApprovalAboveLimit": true,
+          "requireOpenShiftForInvoices": true,
+          "lockInvoicesAfterShiftClose": true,
+          "allowNegativeInventory": false,
+          "enableProductCostTracking": true,
+          "enableExpenseApproval": true,
+          "enableSuspiciousDiscountAlerts": true,
+          "maxInvoiceWithoutApproval": 5000,
+          "maxCashDiscrepancyWithoutNote": 0,
+          "enableAutoShiftClose": true,
+          "autoLockShiftHours": 30,
+          "shiftAutoCloseGracePeriod": 45,
+          "shiftCloseWarningMinutes": 15,
+          "defaultPaymentMethod": "cash",
+          "enabledPaymentMethods": {
+            "cash": true,
+            "card": true,
+            "wallet": true,
+            "instapay": true,
+            "mada": false
+          },
+          "version": 22
+        }
+      },
+      {
+        "path": "/api/v1/financial-rules",
+        "search": "",
+        "status": 200,
+        "body": {
+          "taxRate": 5,
+          "cashierDiscountLimit": 50,
+          "requireDiscountReason": true,
+          "requireManagerApprovalAboveLimit": true,
+          "requireOpenShiftForInvoices": true,
+          "lockInvoicesAfterShiftClose": true,
+          "allowNegativeInventory": false,
+          "enableProductCostTracking": true,
+          "enableExpenseApproval": true,
+          "enableSuspiciousDiscountAlerts": true,
+          "maxInvoiceWithoutApproval": 5000,
+          "maxCashDiscrepancyWithoutNote": 0,
+          "enableAutoShiftClose": true,
+          "autoLockShiftHours": 30,
+          "shiftAutoCloseGracePeriod": 45,
+          "shiftCloseWarningMinutes": 15,
+          "defaultPaymentMethod": "cash",
+          "enabledPaymentMethods": {
+            "cash": true,
+            "card": true,
+            "wallet": true,
+            "instapay": true,
+            "mada": false
+          },
+          "version": 22
+        }
+      },
+      {
+        "path": "/api/v1/reports/overview",
+        "search": "",
+        "status": 200,
+        "body": {
+          "total_revenue": 17628,
+          "total_invoices": 36,
+          "average_invoice": 489.6666666666667,
+          "done_sessions": 0,
+          "top_barbers": [
+            {
+              "barber_id": 1,
+              "barber_name": "احمد عادل ابراهيم",
+              "sessions_count": 0,
+              "total_revenue": 16861
+            },
+            {
+              "barber_id": 2,
+              "barber_name": "Ahmed adel",
+              "sessions_count": 0,
+              "total_revenue": 200
+            }
+          ],
+          "top_services": [
+            {
+              "service_id": 5,
+              "service_name": "صبغة شعر",
+              "sessions_count": 30,
+              "total_revenue": 6000
+            },
+            {
+              "service_id": 4,
+              "service_name": "تنظيف بشرة",
+              "sessions_count": 30,
+              "total_revenue": 4500
+            },
+            {
+              "service_id": 3,
+              "service_name": "شعر وذقن",
+              "sessions_count": 27,
+              "total_revenue": 3510
+            },
+            {
+              "service_id": 1,
+              "service_name": "حلاقة شعر",
+              "sessions_count": 18,
+              "total_revenue": 1800
+            },
+            {
+              "service_id": 2,
+              "service_name": "حلاقة ذقن",
+              "sessions_count": 25,
+              "total_revenue": 1250
+            }
+          ],
+          "payment_methods": [
+            {
+              "payment_method": "cash",
+              "total_amount": 17061
+            },
+            {
+              "payment_method": "split",
+              "total_amount": 567
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

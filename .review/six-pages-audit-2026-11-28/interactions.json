@@ -1,0 +1,2226 @@
+{
+  "base": "http://localhost:5173",
+  "startedAt": "2026-11-27T22:29:45.861Z",
+  "pages": [
+    {
+      "name": "payroll",
+      "route": "/owner/payroll",
+      "initial": {
+        "url": "http://localhost:5173/owner/payroll",
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "documentH1": [
+          "إدارة الرواتب"
+        ],
+        "mainH1": [],
+        "tabs": [],
+        "buttons": [],
+        "main": {
+          "clientHeight": 882,
+          "scrollHeight": 1156,
+          "clientWidth": 1334,
+          "scrollWidth": 1334
+        },
+        "largestScroller": {
+          "tag": "MAIN",
+          "id": "main-content",
+          "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+          "overflow": 274
+        },
+        "bodyText": "Salon Pro Pro\n\nجاري تأمين الجلسة..."
+      },
+      "scrollShots": [
+        "payroll-scroll-1.png",
+        "payroll-scroll-2.png",
+        "payroll-scroll-3.png"
+      ],
+      "tabs": [],
+      "archiveDetails": null,
+      "dark": {
+        "state": {
+          "url": "http://localhost:5173/owner/payroll",
+          "language": "ar",
+          "direction": "rtl",
+          "theme": "dark",
+          "documentH1": [
+            "إدارة الرواتب"
+          ],
+          "mainH1": [],
+          "tabs": [],
+          "buttons": [],
+          "main": {
+            "clientHeight": 882,
+            "scrollHeight": 1387,
+            "clientWidth": 1334,
+            "scrollWidth": 1334
+          },
+          "largestScroller": {
+            "tag": "MAIN",
+            "id": "main-content",
+            "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+            "overflow": 505
+          },
+          "bodyText": "جاري تدقيق الرواتب..."
+        },
+        "a11y": []
+      },
+      "english": {
+        "state": {
+          "url": "http://localhost:5173/owner/payroll",
+          "language": "en",
+          "direction": "ltr",
+          "theme": "light",
+          "documentH1": [
+            "Payroll Management",
+            "Payroll"
+          ],
+          "mainH1": [
+            "Payroll"
+          ],
+          "tabs": [
+            "Top earners",
+            "Advance aging",
+            "Payment methods"
+          ],
+          "buttons": [
+            "CSV",
+            "Excel",
+            "Print / PDF",
+            "Archive",
+            "Monthly Discharge",
+            "Advance",
+            "Recalculate",
+            "Current month",
+            "Previous month",
+            "Month",
+            "Year",
+            "Top earners",
+            "Advance aging",
+            "Payment methods",
+            "Month",
+            "Year",
+            "Build sheet",
+            "Approve",
+            "Pay",
+            "Cancel sheet",
+            "View details",
+            "Human resources22 active employees • base salary from employee file",
+            "Attendance2 recordsDiscipline computes incentives and deductions automatically",
+            "Pending advances0No pending advances currently",
+            "CashboxDone4,115 ج.م fully paid",
+            "Filter by status",
+            "Table",
+            "Grid",
+            "Select all (0 payable) • 0 selected",
+            "Employee",
+            "Base",
+            "Net",
+            "Status",
+            "Payment",
+            "Select Ahmed adel",
+            "Actions for Ahmed adel",
+            "Select احمد عادل ابراهيم",
+            "Actions for احمد عادل ابراهيم",
+            "New advance",
+            "First",
+            "Previous",
+            "Page 1",
+            "Next",
+            "Last"
+          ],
+          "main": {
+            "clientHeight": 882,
+            "scrollHeight": 3280,
+            "clientWidth": 1334,
+            "scrollWidth": 1334
+          },
+          "largestScroller": {
+            "tag": "MAIN",
+            "id": "main-content",
+            "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+            "overflow": 2398
+          },
+          "bodyText": "FINANCE\nNOVEMBER 2026\nPayroll\n\nManage compensation, commissions and monthly sheets — enterprise grade\n\nCSV\nExcel\nPrint / PDF\nArchive\nMonthly Discharge\nAdvance\nRecalculate\nPAYROLL RUN\nNovember 2026\n\n4,115 ج.م\n\n2 employees on this run\n0 pending advances\n\nPAID RATIO\n100%\nPaid 4,115 ج.م of 4,115 ج.م\nComplete ✅\nCurrent month\nPrevious month\nNovember\n2026\n100%\nPAID\nPaid\n2\nRemaining to pay\n0\nNo prior-period data\n14,000 ج.م\nBASE\n0 ج.م\nCOMMISSIONS\n1,300 ج.م\nBONUSES\n11,185 ج.م\nDEDUCTIONS + ADVANCES\n0 ج.م\nMONTHLY DISCHARGE\nPayroll composition\n\nWhere the number comes from and what reduces it\n\nGross 15,300 ج.م\nBase\n91.5%\n14,000 ج.م\nCommissions\n0.0%\n0 ج.م\nBonuses\n8.5%\n1,300 ج.م\nTotal deductions\n73.1%\n-11,185 ج.م\nAdvance deductions\n0.0%\n-0 ج.م\nNET PAYABLE\n4,115 ج.م\nAverage net\n2,058 ج.م\nMedian net\n2,058 ج.م\nSTATUS MIX\nPaid\n2\nPayroll insights\n2 EMPLOYEES\nTOP EARNERS\nADVANCE AGING\nPAYMENT METHODS\n1\nAA\nAhmed adel\nBARBER\n3,267 ج.م\nPaid\n2\nاا\nاحمد عادل ابراهيم\nBARBER\n848 ج.م\nPaid\nMonthly Discharge\n\nMonthly employee sheets with Egyptian-style calculations, owner approval, and payment.\n\n30-day sheet\nMonth still open\nApprove after month end\nNovember\n2026\nBuild sheet\n\nWorld-class monthly discharge — every employee gets their sheet.\n\n0 ج.م • 1 sheets • 0 employees\n\nNovember 2026 sheet\nDraft\n0 employees\nMonthly run for staff\nApprove\nPay\nCancel sheet\nView details\nNet\n0 ج.م\nAdvance deductions\n0 ج.م\nPAYROLL SYSTEM LINKS\nHuman resources\n2\n2 active employees • base salary from employee file\nAttendance\n2 records\nDiscipline computes incentives and deductions automatically\nPending advances\n0\nNo pending advances currently\nCashbox\nDone\n4,115 ج.م fully paid\nCurrent staff\n\n2 employees • click to filter\n\nAhmed adel\nBARBER\nPaid\nBase\n7,000 ج.م\nNet\n3,267 ج.م\nاحمد عادل ابراهيم\nBARBER\nPaid\nBase\n7,000 ج.م\nNet\n848 ج.م\nEarnings sheet\n2\n\nDetailed review of salary components • sorted by Net ↓\n\nAll statuses\nAll records on this page are paid or cancelled\n\tEmployee\tBase\tCOMMISSION\tEXTRAS\tDEDUCTIONS\tNet\n\tStatus\tPayment\tACTION\n\n\t\n\nAhmed adel\n\nBARBER\n\n\t7,000 ج.م\t0 ج.م\t+0 ج.م\t\n-3,733 ج.م\nDed. 3,733 ج.م · Adv. 0 ج.م\n\t3,267 ج.م\t\nPaid\t\nCash\n19/11/2026\n\t\nLocked\n\n\n\t\n\nاحمد عادل ابراهيم\n\nBARBER\n\n\t7,000 ج.م\t0 ج.م\t+1,300 ج.م\t\n-7,452 ج.م\nDed. 7,452 ج.م · Adv. 0 ج.م\n\t848 ج.م\t\nPaid\t\nCash\n20/11/2026\n\t\nLocked\nPending advances\n0\n\nNot deducted from payroll yet • deducted automatically when salary is paid\n\nNew advance\nEMPLOYEE\tAMOUNT\tDATE\tADVANCE AGE\tNOTE\tDELETE\n\nNo pending advances • record is clean ✅\n\nNew advances appear here until they are deducted from a payslip.\n\npage\n10\n20\n25\n30\n/ page\nShowing 1–2 of 2\n1\n\nPage 1 • 2 total records"
+        },
+        "arabicLeakCount": 4,
+        "arabicLeakSamples": [
+          "اا",
+          "احمد عادل ابراهيم",
+          "احمد عادل ابراهيم",
+          "احمد عادل ابراهيم"
+        ],
+        "a11y": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodeCount": 2,
+            "samples": [
+              [
+                "#payroll-insights-tab-advances > .min-\\[420px\\]\\:inline.hidden"
+              ],
+              [
+                "#payroll-insights-tab-methods > .min-\\[420px\\]\\:inline.hidden"
+              ]
+            ]
+          }
+        ]
+      },
+      "apiCalls": [
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/notifications?page=1&page_size=20&unread_only=true",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/preferences",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "name": "reports",
+      "route": "/owner/reports",
+      "initial": {
+        "url": "http://localhost:5173/owner/reports",
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "documentH1": [
+          "التقارير التشغيلية",
+          "مركز التحكم التنفيذي"
+        ],
+        "mainH1": [
+          "مركز التحكم التنفيذي"
+        ],
+        "tabs": [
+          "نظرة عامة",
+          "أداء الفريق",
+          "الطلبات والمواعيد",
+          "سجل الحركات"
+        ],
+        "buttons": [
+          "اليوم",
+          "7 أيام",
+          "30 يوم",
+          "90 يوم",
+          "تحديث تلقائي",
+          "تحديث",
+          "طباعة / PDF",
+          "تصدير أداء الفريق",
+          "إغلاق الشرح",
+          "نظرة عامة",
+          "أداء الفريق",
+          "الطلبات والمواعيد",
+          "سجل الحركات"
+        ],
+        "main": {
+          "clientHeight": 882,
+          "scrollHeight": 2312,
+          "clientWidth": 1334,
+          "scrollWidth": 1334
+        },
+        "largestScroller": {
+          "tag": "MAIN",
+          "id": "main-content",
+          "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+          "overflow": 1430
+        },
+        "bodyText": "مركز التحكم التنفيذي\nمحدث الآن\n•\n22/11/2026 — 28/11/2026\n•\nمقارنة بـ 15/11/2026 — 21/11/2026\n•\nآخر تحديث: 28 نوفمبر، 12:32 ص\nاليوم\n7 أيام\n30 يوم\n90 يوم\nتحديث تلقائي\nمن تاريخ\nإلى تاريخ\nتحديث\nطباعة / PDF\nتصدير أداء الفريق\nالخلاصة بثلاثة أرقام\n\nكل تبويب يجيب على سؤال محدد: نظرة عامة، أداء، طلبات، أو سجل. النقر على التبويب يشرح لك المقياس فورًا.\n\nالتحصيلات التشغيلية\nمجموع حركات الخزينة الداخلة في الفترة، بعد استبعاد إيداعات المالك والتحويلات الداخلية والحركات الملغاة.\nصافي التدفق النقدي التشغيلي\nالتحصيلات التشغيلية − المصروفات التشغيلية. ليس ربحاً محاسبياً.\nصافي المبيعات\nمجموع فواتير الفترة غير الملغاة بعد الخصم والضريبة. تُوزَّع البنود بنسبتها من الإجمالي لضمان مطابقة إيراد الفريق.\nالربح الاستحقاقي التقديري\nصافي المبيعات − مصروفات الفترة المسجلة. رقم تقديري مختلف عن صافي التدفق النقدي.\nنسبة إتمام المواعيد\nالمواعيد المكتملة ÷ إجمالي المواعيد المحجوزة. عدم الحضور لا يُحتسب إتماماً.\nخلاصة الأداء التنفيذي\n\nخمسة أرقام رئيسية تحكم قرار اليوم\n\nالتحصيلات التشغيلية\n265\nكيف حُسب؟\nصافي التدفق النقدي التشغيلي\n+102.5%\n265\nكيف حُسب؟\nصافي المبيعات\n265\nكيف حُسب؟\nالربح الاستحقاقي التقديري\n+102.5%\n265\nكيف حُسب؟\nنسبة إتمام المواعيد\n0.0%\nكيف حُسب؟\nنظرة عامة\nأداء الفريق\nالطلبات والمواعيد\nسجل الحركات\nالتحصيلات التشغيلية\n265 ج.م\n\nحركات الخزينة التشغيلية داخل الفترة\n\nكيف حُسب؟\nصافي التدفق النقدي التشغيلي\n+102.5%\n265 ج.م\n\nهامش 100.0% من التحصيلات\n\nكيف حُسب؟\nالمصروفات التشغيلية\n-100.0%\n0 ج.م\n\nحركات الخزينة التشغيلية داخل الفترة\n\nكيف حُسب؟\nصافي المبيعات\n265 ج.م\n\nفواتير غير ملغاة بعد الخصم\n\nكيف حُسب؟\nالفواتير المحصّلة\n2\n\nمتوسط 133 ج.م للفاتورة\n\nالعملاء الفريدون\n2\n\nعملاء تعاملوا مع الصالون في الفترة\n\nالخدمات المنفذة\n3\n\nبنود خدمات فقط — المنتجات تُعرض منفصلة\n\nنسبة إتمام المواعيد\n0.0%\n\n0 مكتمل من 0 محجوز\n\nكيف حُسب؟\nالتدفق النقدي اليومي\n\nالدخل مقابل المصروفات، مع الفترة السابقة في الخلفية للمقارنة\n\nالدخل\nالمصروفات\nدخل الفترة السابقة\n22/11\n23/11\n24/11\n25/11\n26/11\n27/11\n28/11\n0\n70\n140\n210\n280\nمنحنى التحصيلات والمصروفات اليومي مع الفترة السابقة\nالتاريخ\tالدخل\tدخل الفترة السابقة\tالمصروفات\n2026-11-22\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-23\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-24\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-25\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-26\t265 ج.م\t0 ج.م\t0 ج.م\n2026-11-27\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-28\t0 ج.م\t0 ج.م\t0 ج.م\nهيكلية المصروفات\n\nبنود التكلفة الحقيقية خلال الفترة — بعد خصم السلف الملغاة\n\nلا توجد مصروفات مصنفة\n\nالطلبات والمواعيد\n\nالإتمام والإلغاء وعدم الحضور من الحجوزات الفعلية في الفترة\n\nالإتمام 0.0%\nمحجوز\n0\n\nإجمالي مواعيد الفترة\n\nتم تنفيذها\n0\n\n0.0% من الحجوزات\n\nملغاة\n0\n\n0.0% من الإجمالي\n\nلم يحضر\n0\n\n0.0% من الحجوزات\n\nتوزيع التحصيل\n\nكيف تحصّلت الأموال خلال الفترة — إيداعات المالك مستبعدة\n\nإجمالي التحصيلات التشغيلية\n265 ج.م\nنقدي\n265 ج.م • 100%\nتوزيع التحصيلات حسب طريقة الدفع\nالتصنيف\tالقيمة\nنقدي\t265 ج.م (100%)"
+      },
+      "scrollShots": [
+        "reports-scroll-1.png",
+        "reports-scroll-2.png",
+        "reports-scroll-3.png"
+      ],
+      "tabs": [
+        {
+          "label": "نظرة عامة",
+          "selected": "true",
+          "state": {
+            "url": "http://localhost:5173/owner/reports",
+            "language": "ar",
+            "direction": "rtl",
+            "theme": "light",
+            "documentH1": [
+              "التقارير التشغيلية",
+              "مركز التحكم التنفيذي"
+            ],
+            "mainH1": [
+              "مركز التحكم التنفيذي"
+            ],
+            "tabs": [
+              "نظرة عامة",
+              "أداء الفريق",
+              "الطلبات والمواعيد",
+              "سجل الحركات"
+            ],
+            "buttons": [
+              "اليوم",
+              "7 أيام",
+              "30 يوم",
+              "90 يوم",
+              "تحديث تلقائي",
+              "تحديث",
+              "طباعة / PDF",
+              "تصدير أداء الفريق",
+              "إغلاق الشرح",
+              "نظرة عامة",
+              "أداء الفريق",
+              "الطلبات والمواعيد",
+              "سجل الحركات"
+            ],
+            "main": {
+              "clientHeight": 882,
+              "scrollHeight": 2312,
+              "clientWidth": 1334,
+              "scrollWidth": 1334
+            },
+            "largestScroller": {
+              "tag": "MAIN",
+              "id": "main-content",
+              "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+              "overflow": 1430
+            },
+            "bodyText": "مركز التحكم التنفيذي\nمحدث الآن\n•\n22/11/2026 — 28/11/2026\n•\nمقارنة بـ 15/11/2026 — 21/11/2026\n•\nآخر تحديث: 28 نوفمبر، 12:32 ص\nاليوم\n7 أيام\n30 يوم\n90 يوم\nتحديث تلقائي\nمن تاريخ\nإلى تاريخ\nتحديث\nطباعة / PDF\nتصدير أداء الفريق\nالخلاصة بثلاثة أرقام\n\nكل تبويب يجيب على سؤال محدد: نظرة عامة، أداء، طلبات، أو سجل. النقر على التبويب يشرح لك المقياس فورًا.\n\nالتحصيلات التشغيلية\nمجموع حركات الخزينة الداخلة في الفترة، بعد استبعاد إيداعات المالك والتحويلات الداخلية والحركات الملغاة.\nصافي التدفق النقدي التشغيلي\nالتحصيلات التشغيلية − المصروفات التشغيلية. ليس ربحاً محاسبياً.\nصافي المبيعات\nمجموع فواتير الفترة غير الملغاة بعد الخصم والضريبة. تُوزَّع البنود بنسبتها من الإجمالي لضمان مطابقة إيراد الفريق.\nالربح الاستحقاقي التقديري\nصافي المبيعات − مصروفات الفترة المسجلة. رقم تقديري مختلف عن صافي التدفق النقدي.\nنسبة إتمام المواعيد\nالمواعيد المكتملة ÷ إجمالي المواعيد المحجوزة. عدم الحضور لا يُحتسب إتماماً.\nخلاصة الأداء التنفيذي\n\nخمسة أرقام رئيسية تحكم قرار اليوم\n\nالتحصيلات التشغيلية\n265\nكيف حُسب؟\nصافي التدفق النقدي التشغيلي\n+102.5%\n265\nكيف حُسب؟\nصافي المبيعات\n265\nكيف حُسب؟\nالربح الاستحقاقي التقديري\n+102.5%\n265\nكيف حُسب؟\nنسبة إتمام المواعيد\n0.0%\nكيف حُسب؟\nنظرة عامة\nأداء الفريق\nالطلبات والمواعيد\nسجل الحركات\nالتحصيلات التشغيلية\n265 ج.م\n\nحركات الخزينة التشغيلية داخل الفترة\n\nكيف حُسب؟\nصافي التدفق النقدي التشغيلي\n+102.5%\n265 ج.م\n\nهامش 100.0% من التحصيلات\n\nكيف حُسب؟\nالمصروفات التشغيلية\n-100.0%\n0 ج.م\n\nحركات الخزينة التشغيلية داخل الفترة\n\nكيف حُسب؟\nصافي المبيعات\n265 ج.م\n\nفواتير غير ملغاة بعد الخصم\n\nكيف حُسب؟\nالفواتير المحصّلة\n2\n\nمتوسط 133 ج.م للفاتورة\n\nالعملاء الفريدون\n2\n\nعملاء تعاملوا مع الصالون في الفترة\n\nالخدمات المنفذة\n3\n\nبنود خدمات فقط — المنتجات تُعرض منفصلة\n\nنسبة إتمام المواعيد\n0.0%\n\n0 مكتمل من 0 محجوز\n\nكيف حُسب؟\nالتدفق النقدي اليومي\n\nالدخل مقابل المصروفات، مع الفترة السابقة في الخلفية للمقارنة\n\nالدخل\nالمصروفات\nدخل الفترة السابقة\n22/11\n23/11\n24/11\n25/11\n26/11\n27/11\n28/11\n0\n70\n140\n210\n280\nمنحنى التحصيلات والمصروفات اليومي مع الفترة السابقة\nالتاريخ\tالدخل\tدخل الفترة السابقة\tالمصروفات\n2026-11-22\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-23\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-24\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-25\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-26\t265 ج.م\t0 ج.م\t0 ج.م\n2026-11-27\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-28\t0 ج.م\t0 ج.م\t0 ج.م\nهيكلية المصروفات\n\nبنود التكلفة الحقيقية خلال الفترة — بعد خصم السلف الملغاة\n\nلا توجد مصروفات مصنفة\n\nالطلبات والمواعيد\n\nالإتمام والإلغاء وعدم الحضور من الحجوزات الفعلية في الفترة\n\nالإتمام 0.0%\nمحجوز\n0\n\nإجمالي مواعيد الفترة\n\nتم تنفيذها\n0\n\n0.0% من الحجوزات\n\nملغاة\n0\n\n0.0% من الإجمالي\n\nلم يحضر\n0\n\n0.0% من الحجوزات\n\nتوزيع التحصيل\n\nكيف تحصّلت الأموال خلال الفترة — إيداعات المالك مستبعدة\n\nإجمالي التحصيلات التشغيلية\n265 ج.م\nنقدي\n265 ج.م • 100%\nتوزيع التحصيلات حسب طريقة الدفع\nالتصنيف\tالقيمة\nنقدي\t265 ج.م (100%)"
+          },
+          "screenshot": "reports-tab-1.png",
+          "apiCalls": [
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/payroll/summary?month=10&year=2026",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/cashbox/summary",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/payroll/discharges?month=11&year=2026",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/payroll?month=11&year=2026&page=1&page_size=500",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/payroll?month=11&year=2026&page=1&page_size=25&sort=-net_salary",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/payroll/summary?month=11&year=2026",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/auth/me",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/barbers",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/business-settings",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/auth/me",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/barbers",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/business-settings",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/notifications?page=1&page_size=20&unread_only=true",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/sessions",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/reports/overview",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/preferences",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/business-settings",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/sessions",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/barbers",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/sessions",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/reports/overview",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/cashbox/summary",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/reports/overview",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/cashbox/summary",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/cashbox/summary",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/cashbox/transactions?from_date=2026-11-22&to_date=2026-11-28&page=1&limit=500",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/appointments?date_filter=custom&start_date=2026-11-22&end_date=2026-11-28&page=1&page_size=500",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/cashbox/transactions?from_date=2026-11-15&to_date=2026-11-21&page=1&limit=500",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/invoices?from_date=2026-11-22&to_date=2026-11-28&page=1&page_size=200",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/invoices?from_date=2026-11-15&to_date=2026-11-21&page=1&page_size=200",
+              "status": 200
+            },
+            {
+              "method": "GET",
+              "url": "http://localhost:5173/api/v1/employees?limit=2000",
+              "status": 200
+            }
+          ]
+        },
+        {
+          "label": "أداء الفريق",
+          "selected": "true",
+          "state": {
+            "url": "http://localhost:5173/owner/reports",
+            "language": "ar",
+            "direction": "rtl",
+            "theme": "light",
+            "documentH1": [
+              "التقارير التشغيلية",
+              "مركز التحكم التنفيذي"
+            ],
+            "mainH1": [
+              "مركز التحكم التنفيذي"
+            ],
+            "tabs": [
+              "نظرة عامة",
+              "أداء الفريق",
+              "الطلبات والمواعيد",
+              "سجل الحركات"
+            ],
+            "buttons": [
+              "اليوم",
+              "7 أيام",
+              "30 يوم",
+              "90 يوم",
+              "تحديث تلقائي",
+              "تحديث",
+              "طباعة / PDF",
+              "تصدير أداء الفريق",
+              "إغلاق الشرح",
+              "نظرة عامة",
+              "أداء الفريق",
+              "الطلبات والمواعيد",
+              "سجل الحركات",
+              "الخدمات",
+              "الفواتير",
+              "الإيراد",
+              "العمولة",
+              "متوسط الفاتورة",
+              "تصدير CSV"
+            ],
+            "main": {
+              "clientHeight": 882,
+              "scrollHeight": 2108,
+              "clientWidth": 1334,
+              "scrollWidth": 1334
+            },
+            "largestScroller": {
+              "tag": "MAIN",
+              "id": "main-content",
+              "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+              "overflow": 1226
+            },
+            "bodyText": "مركز التحكم التنفيذي\nمحدث الآن\n•\n22/11/2026 — 28/11/2026\n•\nمقارنة بـ 15/11/2026 — 21/11/2026\n•\nآخر تحديث: 28 نوفمبر، 12:32 ص\nاليوم\n7 أيام\n30 يوم\n90 يوم\nتحديث تلقائي\nمن تاريخ\nإلى تاريخ\nتحديث\nطباعة / PDF\nتصدير أداء الفريق\nالخلاصة بثلاثة أرقام\n\nكل تبويب يجيب على سؤال محدد: نظرة عامة، أداء، طلبات، أو سجل. النقر على التبويب يشرح لك المقياس فورًا.\n\nالتحصيلات التشغيلية\nمجموع حركات الخزينة الداخلة في الفترة، بعد استبعاد إيداعات المالك والتحويلات الداخلية والحركات الملغاة.\nصافي التدفق النقدي التشغيلي\nالتحصيلات التشغيلية − المصروفات التشغيلية. ليس ربحاً محاسبياً.\nصافي المبيعات\nمجموع فواتير الفترة غير الملغاة بعد الخصم والضريبة. تُوزَّع البنود بنسبتها من الإجمالي لضمان مطابقة إيراد الفريق.\nالربح الاستحقاقي التقديري\nصافي المبيعات − مصروفات الفترة المسجلة. رقم تقديري مختلف عن صافي التدفق النقدي.\nنسبة إتمام المواعيد\nالمواعيد المكتملة ÷ إجمالي المواعيد المحجوزة. عدم الحضور لا يُحتسب إتماماً.\nخلاصة الأداء التنفيذي\n\nخمسة أرقام رئيسية تحكم قرار اليوم\n\nالتحصيلات التشغيلية\n265\nكيف حُسب؟\nصافي التدفق النقدي التشغيلي\n+102.5%\n265\nكيف حُسب؟\nصافي المبيعات\n265\nكيف حُسب؟\nالربح الاستحقاقي التقديري\n+102.5%\n265\nكيف حُسب؟\nنسبة إتمام المواعيد\n0.0%\nكيف حُسب؟\nنظرة عامة\nأداء الفريق\nالطلبات والمواعيد\nسجل الحركات\nصافي المبيعات\n265 ج.م\n\nقبل الخصم: 280 ج.م\n\nكيف حُسب؟\nالخدمات المنفذة\n3\n\nخدمات فقط — المنتجات مستقلة\n\nالمنتجات المباعة\n0\n\nبقيمة 0 ج.م\n\nعدد الموظفين\n1\n\nموظف له مبيعات في الفترة\n\nمتوسط الفاتورة\n133 ج.م\nمطابقة الإيراد\nمطابق\nإجمالي بنود الفواتير\n280 ج.م\nالخصم\n15 ج.م\nالضريبة\n0 ج.م\nصافي المبيعات\n265 ج.م\nالمنتجات (لا تُعدّ خدمات)\n0 ج.م\nإيراد غير منسوب\n0 ج.م\n\nإجمالي إيراد الفريق 265 ج.م مقابل صافي المبيعات 265 ج.م. الفرق هو المنتجات والبنود التي لا تحدد منفّذًا.\n\nإنتاجية الفريق\n\nإيراد صافٍ بعد الخصم لكل موظف، موزّع من بنود الفواتير (المنتجات مستبعدة)\n\nالموظف\n1\nالموظف\tالخدمات\tالفواتير\tالإيراد\n\tالعمولة\tمتوسط الفاتورة\n\n1\n\nاحمد عادل ابراهيم\n\n\t3\t2\t265 ج.م\t0 ج.م\t133 ج.م\nتصدير CSV\nكفاءة الخدمات\n\nالخدمات الأكثر تنفيذًا وإيرادها — المنتجات مستبعدة\n\nشعر وذقن\n130 ج.م • 1 مرة\nحلاقة شعر\n90 ج.م • 1 مرة\nحلاقة ذقن\n45 ج.م • 1 مرة\nالخدمات حسب الإيراد\n\nترتيب الخدمات بقيمة الإيراد الصافي الموزّع\n\nشعر وذقن\n130 ج.م\nحلاقة شعر\n90 ج.م\nحلاقة ذقن\n45 ج.م"
+          },
+          "screenshot": "reports-tab-2.png",
+          "apiCalls": []
+        },
+        {
+          "label": "الطلبات والمواعيد",
+          "selected": "true",
+          "state": {
+            "url": "http://localhost:5173/owner/reports",
+            "language": "ar",
+            "direction": "rtl",
+            "theme": "light",
+            "documentH1": [
+              "التقارير التشغيلية",
+              "مركز التحكم التنفيذي"
+            ],
+            "mainH1": [
+              "مركز التحكم التنفيذي"
+            ],
+            "tabs": [
+              "نظرة عامة",
+              "أداء الفريق",
+              "الطلبات والمواعيد",
+              "سجل الحركات"
+            ],
+            "buttons": [
+              "اليوم",
+              "7 أيام",
+              "30 يوم",
+              "90 يوم",
+              "تحديث تلقائي",
+              "تحديث",
+              "طباعة / PDF",
+              "تصدير أداء الفريق",
+              "إغلاق الشرح",
+              "نظرة عامة",
+              "أداء الفريق",
+              "الطلبات والمواعيد",
+              "سجل الحركات"
+            ],
+            "main": {
+              "clientHeight": 882,
+              "scrollHeight": 2157,
+              "clientWidth": 1334,
+              "scrollWidth": 1334
+            },
+            "largestScroller": {
+              "tag": "MAIN",
+              "id": "main-content",
+              "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+              "overflow": 1275
+            },
+            "bodyText": "مركز التحكم التنفيذي\nمحدث الآن\n•\n22/11/2026 — 28/11/2026\n•\nمقارنة بـ 15/11/2026 — 21/11/2026\n•\nآخر تحديث: 28 نوفمبر، 12:32 ص\nاليوم\n7 أيام\n30 يوم\n90 يوم\nتحديث تلقائي\nمن تاريخ\nإلى تاريخ\nتحديث\nطباعة / PDF\nتصدير أداء الفريق\nالخلاصة بثلاثة أرقام\n\nكل تبويب يجيب على سؤال محدد: نظرة عامة، أداء، طلبات، أو سجل. النقر على التبويب يشرح لك المقياس فورًا.\n\nالتحصيلات التشغيلية\nمجموع حركات الخزينة الداخلة في الفترة، بعد استبعاد إيداعات المالك والتحويلات الداخلية والحركات الملغاة.\nصافي التدفق النقدي التشغيلي\nالتحصيلات التشغيلية − المصروفات التشغيلية. ليس ربحاً محاسبياً.\nصافي المبيعات\nمجموع فواتير الفترة غير الملغاة بعد الخصم والضريبة. تُوزَّع البنود بنسبتها من الإجمالي لضمان مطابقة إيراد الفريق.\nالربح الاستحقاقي التقديري\nصافي المبيعات − مصروفات الفترة المسجلة. رقم تقديري مختلف عن صافي التدفق النقدي.\nنسبة إتمام المواعيد\nالمواعيد المكتملة ÷ إجمالي المواعيد المحجوزة. عدم الحضور لا يُحتسب إتماماً.\nخلاصة الأداء التنفيذي\n\nخمسة أرقام رئيسية تحكم قرار اليوم\n\nالتحصيلات التشغيلية\n265\nكيف حُسب؟\nصافي التدفق النقدي التشغيلي\n+102.5%\n265\nكيف حُسب؟\nصافي المبيعات\n265\nكيف حُسب؟\nالربح الاستحقاقي التقديري\n+102.5%\n265\nكيف حُسب؟\nنسبة إتمام المواعيد\n0.0%\nكيف حُسب؟\nنظرة عامة\nأداء الفريق\nالطلبات والمواعيد\nسجل الحركات\nتوزيع الطلب خلال اليوم\n\nعدد المواعيد المحجوزة لكل ساعة — الطلب الحقيقي لا وقت إصدار الفاتورة\n\nلا توجد مواعيد مسجّلة بالساعة\n\nستظهر الذروة فور تسجيل الحجوزات بتوقيتاتها.\n\nمنحنى الإيراد اليومي\n\nصافي مبيعات الفواتير غير الملغاة مقابل الفترة السابقة\n\n22/11\n23/11\n24/11\n25/11\n26/11\n27/11\n28/11\n0\n70\n140\n210\n280\nمنحنى إيراد الفواتير اليومي مع الفترة السابقة\nالتاريخ\tإيراد الفترة\tإيراد الفترة السابقة\n2026-11-22\t0 ج.م\t0 ج.م\n2026-11-23\t0 ج.م\t0 ج.م\n2026-11-24\t0 ج.م\t0 ج.م\n2026-11-25\t0 ج.م\t0 ج.م\n2026-11-26\t265 ج.م\t0 ج.م\n2026-11-27\t0 ج.م\t0 ج.م\n2026-11-28\t0 ج.م\t0 ج.م\nتوزيع الفواتير حسب طريقة الدفع\n\nكيف سُدّدت فواتير الفترة، بما فيها الدفع المقسّم\n\nنقدي\n265 ج.م\nتفصيل حالات المواعيد\n\nالحالات الخام كما سُجلت، بما فيها الحالات القديمة\n\nلا توجد مواعيد مسجّلة بالساعة"
+          },
+          "screenshot": "reports-tab-3.png",
+          "apiCalls": []
+        },
+        {
+          "label": "سجل الحركات",
+          "selected": "true",
+          "state": {
+            "url": "http://localhost:5173/owner/reports",
+            "language": "ar",
+            "direction": "rtl",
+            "theme": "light",
+            "documentH1": [
+              "التقارير التشغيلية",
+              "مركز التحكم التنفيذي"
+            ],
+            "mainH1": [
+              "مركز التحكم التنفيذي"
+            ],
+            "tabs": [
+              "نظرة عامة",
+              "أداء الفريق",
+              "الطلبات والمواعيد",
+              "سجل الحركات"
+            ],
+            "buttons": [
+              "اليوم",
+              "7 أيام",
+              "30 يوم",
+              "90 يوم",
+              "تحديث تلقائي",
+              "تحديث",
+              "طباعة / PDF",
+              "تصدير أداء الفريق",
+              "إغلاق الشرح",
+              "نظرة عامة",
+              "أداء الفريق",
+              "الطلبات والمواعيد",
+              "سجل الحركات",
+              "الكل",
+              "إيداعات",
+              "مصروفات",
+              "تصدير CSV",
+              "الأولى",
+              "السابق",
+              "صفحة 1",
+              "التالي",
+              "الأخيرة"
+            ],
+            "main": {
+              "clientHeight": 882,
+              "scrollHeight": 1647,
+              "clientWidth": 1334,
+              "scrollWidth": 1334
+            },
+            "largestScroller": {
+              "tag": "MAIN",
+              "id": "main-content",
+              "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+              "overflow": 765
+            },
+            "bodyText": "مركز التحكم التنفيذي\nمحدث الآن\n•\n22/11/2026 — 28/11/2026\n•\nمقارنة بـ 15/11/2026 — 21/11/2026\n•\nآخر تحديث: 28 نوفمبر، 12:32 ص\nاليوم\n7 أيام\n30 يوم\n90 يوم\nتحديث تلقائي\nمن تاريخ\nإلى تاريخ\nتحديث\nطباعة / PDF\nتصدير أداء الفريق\nالخلاصة بثلاثة أرقام\n\nكل تبويب يجيب على سؤال محدد: نظرة عامة، أداء، طلبات، أو سجل. النقر على التبويب يشرح لك المقياس فورًا.\n\nالتحصيلات التشغيلية\nمجموع حركات الخزينة الداخلة في الفترة، بعد استبعاد إيداعات المالك والتحويلات الداخلية والحركات الملغاة.\nصافي التدفق النقدي التشغيلي\nالتحصيلات التشغيلية − المصروفات التشغيلية. ليس ربحاً محاسبياً.\nصافي المبيعات\nمجموع فواتير الفترة غير الملغاة بعد الخصم والضريبة. تُوزَّع البنود بنسبتها من الإجمالي لضمان مطابقة إيراد الفريق.\nالربح الاستحقاقي التقديري\nصافي المبيعات − مصروفات الفترة المسجلة. رقم تقديري مختلف عن صافي التدفق النقدي.\nنسبة إتمام المواعيد\nالمواعيد المكتملة ÷ إجمالي المواعيد المحجوزة. عدم الحضور لا يُحتسب إتماماً.\nخلاصة الأداء التنفيذي\n\nخمسة أرقام رئيسية تحكم قرار اليوم\n\nالتحصيلات التشغيلية\n265\nكيف حُسب؟\nصافي التدفق النقدي التشغيلي\n+102.5%\n265\nكيف حُسب؟\nصافي المبيعات\n265\nكيف حُسب؟\nالربح الاستحقاقي التقديري\n+102.5%\n265\nكيف حُسب؟\nنسبة إتمام المواعيد\n0.0%\nكيف حُسب؟\nنظرة عامة\nأداء الفريق\nالطلبات والمواعيد\nسجل الحركات\nسجل الحركات التشغيلية\n\n2 حركة موثقة • الملغاة والإيداعات والتحويلات الداخلية مستبعدة من الإيراد\n\nلا توجد حركات في هذه الفترة\n2\nالكل\nإيداعات\nمصروفات\nتصدير CSV\nالتاريخ\tالبيان\tالنوع\tالاتجاه\tرقم المرجع\tالقيمة\n\n26/11/2026\n19:55\n\t\n\nتحصيل فاتورة INV-20261126-0002 - حلاقة شعر (نقدي)\n\nنقدي\n\n\t\nتحصيل فاتورة\n\t\nإيداع\tINV-20261126-0002\t135 ج.م\n\n26/11/2026\n19:55\n\t\n\nتحصيل فاتورة INV-20261126-0001 - شعر وذقن (نقدي)\n\nنقدي\n\n\t\nتحصيل فاتورة\n\t\nإيداع\tINV-20261126-0001\t130 ج.م\nعرض 1–2 من 2\n1\nصفحة\n15\n20\n25\n30\n/ صفحة"
+          },
+          "screenshot": "reports-tab-4.png",
+          "apiCalls": []
+        }
+      ],
+      "archiveDetails": null,
+      "dark": {
+        "state": {
+          "url": "http://localhost:5173/owner/reports",
+          "language": "ar",
+          "direction": "rtl",
+          "theme": "dark",
+          "documentH1": [
+            "التقارير التشغيلية",
+            "مركز التحكم التنفيذي"
+          ],
+          "mainH1": [
+            "مركز التحكم التنفيذي"
+          ],
+          "tabs": [
+            "نظرة عامة",
+            "أداء الفريق",
+            "الطلبات والمواعيد",
+            "سجل الحركات"
+          ],
+          "buttons": [
+            "اليوم",
+            "7 أيام",
+            "30 يوم",
+            "90 يوم",
+            "تحديث تلقائي",
+            "تحديث",
+            "طباعة / PDF",
+            "تصدير أداء الفريق",
+            "إغلاق الشرح",
+            "نظرة عامة",
+            "أداء الفريق",
+            "الطلبات والمواعيد",
+            "سجل الحركات",
+            "الكل",
+            "إيداعات",
+            "مصروفات",
+            "تصدير CSV",
+            "الأولى",
+            "السابق",
+            "صفحة 1",
+            "التالي",
+            "الأخيرة"
+          ],
+          "main": {
+            "clientHeight": 882,
+            "scrollHeight": 1647,
+            "clientWidth": 1334,
+            "scrollWidth": 1334
+          },
+          "largestScroller": {
+            "tag": "MAIN",
+            "id": "main-content",
+            "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+            "overflow": 765
+          },
+          "bodyText": "مركز التحكم التنفيذي\nمحدث الآن\n•\n22/11/2026 — 28/11/2026\n•\nمقارنة بـ 15/11/2026 — 21/11/2026\n•\nآخر تحديث: 28 نوفمبر، 12:32 ص\nاليوم\n7 أيام\n30 يوم\n90 يوم\nتحديث تلقائي\nمن تاريخ\nإلى تاريخ\nتحديث\nطباعة / PDF\nتصدير أداء الفريق\nالخلاصة بثلاثة أرقام\n\nكل تبويب يجيب على سؤال محدد: نظرة عامة، أداء، طلبات، أو سجل. النقر على التبويب يشرح لك المقياس فورًا.\n\nالتحصيلات التشغيلية\nمجموع حركات الخزينة الداخلة في الفترة، بعد استبعاد إيداعات المالك والتحويلات الداخلية والحركات الملغاة.\nصافي التدفق النقدي التشغيلي\nالتحصيلات التشغيلية − المصروفات التشغيلية. ليس ربحاً محاسبياً.\nصافي المبيعات\nمجموع فواتير الفترة غير الملغاة بعد الخصم والضريبة. تُوزَّع البنود بنسبتها من الإجمالي لضمان مطابقة إيراد الفريق.\nالربح الاستحقاقي التقديري\nصافي المبيعات − مصروفات الفترة المسجلة. رقم تقديري مختلف عن صافي التدفق النقدي.\nنسبة إتمام المواعيد\nالمواعيد المكتملة ÷ إجمالي المواعيد المحجوزة. عدم الحضور لا يُحتسب إتماماً.\nخلاصة الأداء التنفيذي\n\nخمسة أرقام رئيسية تحكم قرار اليوم\n\nالتحصيلات التشغيلية\n265\nكيف حُسب؟\nصافي التدفق النقدي التشغيلي\n+102.5%\n265\nكيف حُسب؟\nصافي المبيعات\n265\nكيف حُسب؟\nالربح الاستحقاقي التقديري\n+102.5%\n265\nكيف حُسب؟\nنسبة إتمام المواعيد\n0.0%\nكيف حُسب؟\nنظرة عامة\nأداء الفريق\nالطلبات والمواعيد\nسجل الحركات\nسجل الحركات التشغيلية\n\n2 حركة موثقة • الملغاة والإيداعات والتحويلات الداخلية مستبعدة من الإيراد\n\nلا توجد حركات في هذه الفترة\n2\nالكل\nإيداعات\nمصروفات\nتصدير CSV\nالتاريخ\tالبيان\tالنوع\tالاتجاه\tرقم المرجع\tالقيمة\n\n26/11/2026\n19:55\n\t\n\nتحصيل فاتورة INV-20261126-0002 - حلاقة شعر (نقدي)\n\nنقدي\n\n\t\nتحصيل فاتورة\n\t\nإيداع\tINV-20261126-0002\t135 ج.م\n\n26/11/2026\n19:55\n\t\n\nتحصيل فاتورة INV-20261126-0001 - شعر وذقن (نقدي)\n\nنقدي\n\n\t\nتحصيل فاتورة\n\t\nإيداع\tINV-20261126-0001\t130 ج.م\nعرض 1–2 من 2\n1\nصفحة\n15\n20\n25\n30\n/ صفحة"
+        },
+        "a11y": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodeCount": 1,
+            "samples": [
+              [
+                "th:nth-child(5)"
+              ]
+            ]
+          },
+          {
+            "id": "dlitem",
+            "impact": "serious",
+            "nodeCount": 10,
+            "samples": [
+              [
+                ".bg-sunken\\/30.py-2\\.5.px-3:nth-child(1) > dt"
+              ],
+              [
+                ".bg-sunken\\/30.py-2\\.5.px-3:nth-child(1) > dd"
+              ],
+              [
+                ".bg-sunken\\/30.py-2\\.5.px-3:nth-child(2) > dt"
+              ]
+            ]
+          }
+        ]
+      },
+      "english": {
+        "state": {
+          "url": "http://localhost:5173/owner/reports",
+          "language": "en",
+          "direction": "ltr",
+          "theme": "light",
+          "documentH1": [
+            "Operational Reports",
+            "Executive Ops Hub"
+          ],
+          "mainH1": [
+            "Executive Ops Hub"
+          ],
+          "tabs": [
+            "Overview",
+            "Team performance",
+            "Bookings",
+            "Movement ledger"
+          ],
+          "buttons": [
+            "Today",
+            "7d",
+            "30d",
+            "90d",
+            "Auto refresh",
+            "Refresh",
+            "Print / PDF",
+            "Export team performance",
+            "Dismiss the explainer",
+            "Overview",
+            "Team performance",
+            "Bookings",
+            "Movement ledger"
+          ],
+          "main": {
+            "clientHeight": 882,
+            "scrollHeight": 2326,
+            "clientWidth": 1334,
+            "scrollWidth": 1334
+          },
+          "largestScroller": {
+            "tag": "MAIN",
+            "id": "main-content",
+            "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+            "overflow": 1444
+          },
+          "bodyText": "Executive Ops Hub\nUp to date\n•\n22/11/2026 — 28/11/2026\n•\nvs 15/11/2026 — 21/11/2026\n•\nLast updated: Nov 28, 12:32 AM\nToday\n7d\n30d\n90d\nAuto refresh\nFrom date\nTo date\nRefresh\nPrint / PDF\nExport team performance\nThe day in three numbers\n\nEach tab answers a specific question: overview, performance, bookings, or ledger. Clicking a tab explains its metric immediately.\n\nOperating collections\nAll operating cashbox inflows in the period, excluding owner deposits, internal transfers, and voided movements.\nNet operating cash flow\nOperating collections − operating expenses. This is not an accounting profit.\nNet sales\nTotal non-voided invoices after discount and tax. Lines are allocated proportionally so the team table reconciles exactly.\nEstimated accrual profit\nNet sales − recorded expenses for the period. An estimate, different from net operating cash flow.\nAppointment completion\nCompleted appointments ÷ all booked appointments. No-shows do not count as completed.\nExecutive summary\n\nFive headline numbers that drive the day's decision\n\nOperating collections\n265\nHow is this calculated?\nNet operating cash flow\n+102.5%\n265\nHow is this calculated?\nNet sales\n265\nHow is this calculated?\nEstimated accrual profit\n+102.5%\n265\nHow is this calculated?\nAppointment completion\n0.0%\nHow is this calculated?\nOverview\nTeam performance\nBookings\nMovement ledger\nOperating collections\n265 ج.م\n\nOperating cashbox movements in the period\n\nHow is this calculated?\nNet operating cash flow\n+102.5%\n265 ج.م\n\n100.0% margin of collections\n\nHow is this calculated?\nOperating expenses\n-100.0%\n0 ج.م\n\nOperating cashbox movements in the period\n\nHow is this calculated?\nNet sales\n265 ج.م\n\nNon-voided invoices, after discount\n\nHow is this calculated?\nCollected invoices\n2\n\n133 ج.م average per invoice\n\nUnique customers\n2\n\nCustomers who traded with the salon\n\nServices delivered\n3\n\nService lines only — products are shown separately\n\nAppointment completion\n0.0%\n\n0 completed out of 0 booked\n\nHow is this calculated?\nDaily cash flow\n\nInflow against outflow, with the previous period drawn behind it\n\nInflow\nOutflow\nPrevious period inflow\n22/11\n23/11\n24/11\n25/11\n26/11\n27/11\n28/11\n0\n70\n140\n210\n280\nDaily collections and expenses with the previous period\nDATE\tINFLOW\tPREVIOUS PERIOD INFLOW\tOUTFLOW\n2026-11-22\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-23\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-24\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-25\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-26\t265 ج.م\t0 ج.م\t0 ج.م\n2026-11-27\t0 ج.م\t0 ج.م\t0 ج.م\n2026-11-28\t0 ج.م\t0 ج.م\t0 ج.م\nCost structure\n\nReal cost items across the period — net of reversed salary advances\n\nNo classified expenses\n\nBookings and appointments\n\nCompletion, cancellations and no-shows from actual bookings in the period\n\n0.0% completed\nBooked\n0\n\nAppointments in the period\n\nCompleted\n0\n\n0.0% of bookings\n\nCancelled\n0\n\n0.0% of the total\n\nNo-show\n0\n\n0.0% of bookings\n\nCollection mix\n\nHow money was collected — owner deposits excluded\n\nTotal operating collections\n265 ج.م\nCash\n265 ج.م • 100%\nCollections by payment method\nCATEGORY\tAMOUNT\nCash\t265 ج.م (100%)"
+        },
+        "arabicLeakCount": 0,
+        "arabicLeakSamples": [],
+        "a11y": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodeCount": 1,
+            "samples": [
+              [
+                ".bg-sunken\\/40.p-1\\.5.gap-1 > .text-white.shadow-accent\\/20.bg-accent"
+              ]
+            ]
+          },
+          {
+            "id": "dlitem",
+            "impact": "serious",
+            "nodeCount": 10,
+            "samples": [
+              [
+                ".bg-sunken\\/30.px-3.py-2\\.5:nth-child(1) > dt"
+              ],
+              [
+                ".bg-sunken\\/30.px-3.py-2\\.5:nth-child(1) > dd"
+              ],
+              [
+                ".bg-sunken\\/30.px-3.py-2\\.5:nth-child(2) > dt"
+              ]
+            ]
+          },
+          {
+            "id": "svg-img-alt",
+            "impact": "serious",
+            "nodeCount": 1,
+            "samples": [
+              [
+                ".recharts-sector"
+              ]
+            ]
+          }
+        ]
+      },
+      "apiCalls": [
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/payroll/summary?month=10&year=2026",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/payroll/discharges?month=11&year=2026",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/payroll?month=11&year=2026&page=1&page_size=500",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/payroll?month=11&year=2026&page=1&page_size=25&sort=-net_salary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/payroll/summary?month=11&year=2026",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/notifications?page=1&page_size=20&unread_only=true",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/preferences",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/transactions?from_date=2026-11-22&to_date=2026-11-28&page=1&limit=500",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/appointments?date_filter=custom&start_date=2026-11-22&end_date=2026-11-28&page=1&page_size=500",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/transactions?from_date=2026-11-15&to_date=2026-11-21&page=1&limit=500",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?from_date=2026-11-22&to_date=2026-11-28&page=1&page_size=200",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?from_date=2026-11-15&to_date=2026-11-21&page=1&page_size=200",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/employees?limit=2000",
+          "status": 200
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "name": "employee-reports",
+      "route": "/owner/employee-reports",
+      "initial": {
+        "url": "http://localhost:5173/owner/employee-reports",
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "documentH1": [
+          "تقارير الموظفين"
+        ],
+        "mainH1": [],
+        "tabs": [],
+        "buttons": [
+          "تصدير CSV",
+          "طباعة التقرير",
+          "تحديث",
+          "اليوم",
+          "آخر 7 أيام",
+          "هذا الشهر",
+          "الموظف",
+          "المبيعات",
+          "العمولة",
+          "الخدمات",
+          "الفواتير",
+          "متوسط الفاتورة",
+          "عرض تفاصيل الموظف: احمد عادل ابراهيم",
+          "عرض تفاصيل الموظف: Ahmed adel",
+          "الموارد البشريةبيانات الموظف والعمولة",
+          "الفواتيرمصدر المبيعات والخدمات",
+          "الرواتبالمستحقات والمكافآت",
+          "الحضورالانضباط وتأثيره على الحافز"
+        ],
+        "main": {
+          "clientHeight": 882,
+          "scrollHeight": 1744,
+          "clientWidth": 1334,
+          "scrollWidth": 1334
+        },
+        "largestScroller": {
+          "tag": "MAIN",
+          "id": "main-content",
+          "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+          "overflow": 862
+        },
+        "bodyText": "التقارير التشغيلية\n2 عدد الموظفين\n\nنظرة شاملة على مبيعات وأرباح وأداء كل موظف — من الفواتير الحقيقية وبالعمولات المطبقة في نظام الرواتب\n\nمن 01/11/2026 إلى 28/11/2026 • 2 موظف\n\nتصدير CSV\nطباعة التقرير\nإجمالي مبيعات الفترة\n465 ج.م\n+57%\nمقارنة بالفترة السابقة\nأفضل موظف\nاحمد عادل ابراهيم\n265 ج.م\nمتوسط مبيعات الموظف\n233 ج.م\nعدد الموظفين: 2\nعدد الفواتير\n3\nنطاق التقرير والبحث\nالفترة\nاليوم\nآخر 7 أيام\nهذا الشهر\nمن تاريخ\nإلى تاريخ\nبحث موظف / خدمة\nعدد الموظفين\n2\nعدد الخدمات\n4\nإجمالي العمولات\n206 ج.م\nمتوسط الفاتورة\n155 ج.م\nمقارنة المبيعات\nالأعلى 8\n0\n70\n140\n265\nاحمد عادلابر…\nAhmed adel\n·\nاللون الأقوى = الأعلى 3\nمرّر للتفاصيل\nمنصة الأوائل\nأفضل 3\nالأول\nا\nاحمد عادل ابراهيم\n\nالعمولة\n6 ج.م\n·\nالخدمات\n3\n\n265 ج.م\n\nالمبيعات\n\n1\nالثاني\nA\nAhmed adel\n\nالعمولة\n200 ج.م\n·\nالخدمات\n1\n\n200 ج.م\n\nالمبيعات\n\n2\nتفاصيل الموظفين والعمولات\n2\nالموظف\n\tالمبيعات\n\tالعمولة\n\tالخدمات\n\tالفواتير\n\tمتوسط الفاتورة\n\tأكثر خدمة\t\nعرض تفاصيل الموظف\n\n\nا\nاحمد عادل ابراهيم\n#1\nbarber\n\t265 ج.م\n57%\n\t6 ج.م\nالنسبة 2%\n\t3\t2\t133 ج.م\tشعر وذقن\t\nعرض تفاصيل الموظف\n\n\nA\nAhmed adel\n#2\nbarber\n\t200 ج.م\n43%\n\t200 ج.م\nالنسبة 100%\n\t1\t1\t200 ج.م\tحلاقة شعر\t\nعرض تفاصيل الموظف\n\n\nالإجمالي\n2\n\t465 ج.م\t206 ج.م\t4\t3\t155 ج.م\t\t\n\nروابط سريعة:\n\nالموارد البشرية\nبيانات الموظف والعمولة\nالفواتير\nمصدر المبيعات والخدمات\nالرواتب\nالمستحقات والمكافآت\nالحضور\nالانضباط وتأثيره على الحافز"
+      },
+      "scrollShots": [
+        "employee-reports-scroll-1.png",
+        "employee-reports-scroll-2.png",
+        "employee-reports-scroll-3.png"
+      ],
+      "tabs": [],
+      "archiveDetails": null,
+      "dark": {
+        "state": {
+          "url": "http://localhost:5173/owner/employee-reports",
+          "language": "ar",
+          "direction": "rtl",
+          "theme": "dark",
+          "documentH1": [
+            "تقارير الموظفين"
+          ],
+          "mainH1": [],
+          "tabs": [],
+          "buttons": [
+            "تصدير CSV",
+            "طباعة التقرير",
+            "تحديث",
+            "اليوم",
+            "آخر 7 أيام",
+            "هذا الشهر",
+            "الموظف",
+            "المبيعات",
+            "العمولة",
+            "الخدمات",
+            "الفواتير",
+            "متوسط الفاتورة",
+            "عرض تفاصيل الموظف: احمد عادل ابراهيم",
+            "عرض تفاصيل الموظف: Ahmed adel",
+            "الموارد البشريةبيانات الموظف والعمولة",
+            "الفواتيرمصدر المبيعات والخدمات",
+            "الرواتبالمستحقات والمكافآت",
+            "الحضورالانضباط وتأثيره على الحافز"
+          ],
+          "main": {
+            "clientHeight": 882,
+            "scrollHeight": 1744,
+            "clientWidth": 1334,
+            "scrollWidth": 1334
+          },
+          "largestScroller": {
+            "tag": "MAIN",
+            "id": "main-content",
+            "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+            "overflow": 862
+          },
+          "bodyText": "التقارير التشغيلية\n2 عدد الموظفين\n\nنظرة شاملة على مبيعات وأرباح وأداء كل موظف — من الفواتير الحقيقية وبالعمولات المطبقة في نظام الرواتب\n\nمن 01/11/2026 إلى 28/11/2026 • 2 موظف\n\nتصدير CSV\nطباعة التقرير\nإجمالي مبيعات الفترة\n465 ج.م\n+57%\nمقارنة بالفترة السابقة\nأفضل موظف\nاحمد عادل ابراهيم\n265 ج.م\nمتوسط مبيعات الموظف\n233 ج.م\nعدد الموظفين: 2\nعدد الفواتير\n3\nنطاق التقرير والبحث\nالفترة\nاليوم\nآخر 7 أيام\nهذا الشهر\nمن تاريخ\nإلى تاريخ\nبحث موظف / خدمة\nعدد الموظفين\n2\nعدد الخدمات\n4\nإجمالي العمولات\n206 ج.م\nمتوسط الفاتورة\n155 ج.م\nمقارنة المبيعات\nالأعلى 8\n0\n70\n140\n265\nاحمد عادلابر…\nAhmed adel\n·\nاللون الأقوى = الأعلى 3\nمرّر للتفاصيل\nمنصة الأوائل\nأفضل 3\nالأول\nا\nاحمد عادل ابراهيم\n\nالعمولة\n6 ج.م\n·\nالخدمات\n3\n\n265 ج.م\n\nالمبيعات\n\n1\nالثاني\nA\nAhmed adel\n\nالعمولة\n200 ج.م\n·\nالخدمات\n1\n\n200 ج.م\n\nالمبيعات\n\n2\nتفاصيل الموظفين والعمولات\n2\nالموظف\n\tالمبيعات\n\tالعمولة\n\tالخدمات\n\tالفواتير\n\tمتوسط الفاتورة\n\tأكثر خدمة\t\nعرض تفاصيل الموظف\n\n\nا\nاحمد عادل ابراهيم\n#1\nbarber\n\t265 ج.م\n57%\n\t6 ج.م\nالنسبة 2%\n\t3\t2\t133 ج.م\tشعر وذقن\t\nعرض تفاصيل الموظف\n\n\nA\nAhmed adel\n#2\nbarber\n\t200 ج.م\n43%\n\t200 ج.م\nالنسبة 100%\n\t1\t1\t200 ج.م\tحلاقة شعر\t\nعرض تفاصيل الموظف\n\n\nالإجمالي\n2\n\t465 ج.م\t206 ج.م\t4\t3\t155 ج.م\t\t\n\nروابط سريعة:\n\nالموارد البشرية\nبيانات الموظف والعمولة\nالفواتير\nمصدر المبيعات والخدمات\nالرواتب\nالمستحقات والمكافآت\nالحضور\nالانضباط وتأثيره على الحافز"
+        },
+        "a11y": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodeCount": 1,
+            "samples": [
+              [
+                ".text-on-accent"
+              ]
+            ]
+          }
+        ]
+      },
+      "english": {
+        "state": {
+          "url": "http://localhost:5173/owner/employee-reports",
+          "language": "en",
+          "direction": "ltr",
+          "theme": "light",
+          "documentH1": [
+            "Employee Reports"
+          ],
+          "mainH1": [],
+          "tabs": [],
+          "buttons": [
+            "Export CSV",
+            "Print report",
+            "Refresh",
+            "Today",
+            "Last 7 days",
+            "This month",
+            "Employee",
+            "Sales",
+            "Commission",
+            "Services",
+            "Invoices",
+            "Avg invoice",
+            "Open employee detail: احمد عادل ابراهيم",
+            "Open employee detail: Ahmed adel",
+            "Human resourcesEmployee and commission data",
+            "InvoicesSource of sales and services",
+            "PayrollEarnings and bonuses",
+            "AttendanceDiscipline and its effect on incentives"
+          ],
+          "main": {
+            "clientHeight": 882,
+            "scrollHeight": 1744,
+            "clientWidth": 1334,
+            "scrollWidth": 1334
+          },
+          "largestScroller": {
+            "tag": "MAIN",
+            "id": "main-content",
+            "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+            "overflow": 862
+          },
+          "bodyText": "OPERATIONAL REPORTS\n2 Employee count\n\nA complete view of every employee's sales, commissions and service output — straight from real invoices and payroll rules\n\nFrom 01/11/2026 to 28/11/2026 • 2 employees\n\nExport CSV\nPrint report\nTOTAL PERIOD SALES\n465 ج.م\n+57%\nvs previous period\nTOP PERFORMER\nاحمد عادل ابراهيم\n265 ج.م\nAVERAGE EMPLOYEE SALES\n233 ج.م\nEmployee count: 2\nINVOICE COUNT\n3\nREPORT RANGE & SEARCH\nPERIOD\nToday\nLast 7 days\nThis month\nFROM DATE\nTO DATE\nSEARCH EMPLOYEE / SERVICE\nEmployee count\n2\nService count\n4\nTotal commissions\n206 ج.م\nAvg invoice\n155 ج.م\nSales comparison\nTOP 8\n0\n70\n140\n265\nاحمد عادل ابر…\nAhmed adel\n·\nFull color = top 3\nHover for details\nTop podium\nTOP 3\n1ST PLACE\nا\nاحمد عادل ابراهيم\n\nCommission\n6 ج.م\n·\nServices\n3\n\n265 ج.م\n\nSALES\n\n1\n2ND PLACE\nA\nAhmed adel\n\nCommission\n200 ج.م\n·\nServices\n1\n\n200 ج.م\n\nSALES\n\n2\nEmployee & commission details\n2\nEMPLOYEE\n\tSALES\n\tCOMMISSION\n\tSERVICES\n\tINVOICES\n\tAVG INVOICE\n\tTOP SERVICE\t\nOPEN EMPLOYEE DETAIL\n\n\nا\nاحمد عادل ابراهيم\n#1\nbarber\n\t265 ج.م\n57%\n\t6 ج.م\nRate 2%\n\t3\t2\t133 ج.م\tشعر وذقن\t\nOpen employee detail\n\n\nA\nAhmed adel\n#2\nbarber\n\t200 ج.م\n43%\n\t200 ج.م\nRate 100%\n\t1\t1\t200 ج.م\tحلاقة شعر\t\nOpen employee detail\n\n\nTotal\n2\n\t465 ج.م\t206 ج.م\t4\t3\t155 ج.م\t\t\n\nQUICK LINKS:\n\nHuman resources\nEmployee and commission data\nInvoices\nSource of sales and services\nPayroll\nEarnings and bonuses\nAttendance\nDiscipline and its effect on incentives"
+        },
+        "arabicLeakCount": 8,
+        "arabicLeakSamples": [
+          "احمد عادل ابراهيم",
+          "احمد عادل ابر…",
+          "ا",
+          "احمد عادل ابراهيم",
+          "ا",
+          "احمد عادل ابراهيم",
+          "3\t2\t133 \tشعر وذقن",
+          "1\t1\t200 \tحلاقة شعر"
+        ],
+        "a11y": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodeCount": 1,
+            "samples": [
+              [
+                ".text-on-accent"
+              ]
+            ]
+          }
+        ]
+      },
+      "apiCalls": [
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/preferences",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/notifications?page=1&page_size=20&unread_only=true",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/employee-performance?from_date=2026-10-04&to_date=2026-10-31&page=1&page_size=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/employee-performance?from_date=2026-11-01&to_date=2026-11-28&page=1&page_size=200",
+          "status": 200
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "name": "payroll-archive",
+      "route": "/owner/payroll/archive",
+      "initial": {
+        "url": "http://localhost:5173/owner/payroll/archive",
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "documentH1": [
+          "أرشيف الرواتب",
+          "أرشيف الرواتب"
+        ],
+        "mainH1": [
+          "أرشيف الرواتب"
+        ],
+        "tabs": [],
+        "buttons": [
+          "Excel",
+          "طباعة / PDF",
+          "العودة للرواتب",
+          "مدفوع2",
+          "2026",
+          "الكل",
+          "إعادة ضبط",
+          "2026",
+          "الكل",
+          "كل الشهور",
+          "الكل",
+          "20 / صفحة",
+          "الموظف",
+          "الفترة",
+          "الصافي",
+          "الحالة",
+          "تفاصيل",
+          "PDF",
+          "حذف من الأرشيف فقط — يبقى المصروف",
+          "تفاصيل",
+          "PDF",
+          "حذف من الأرشيف فقط — يبقى المصروف",
+          "الأولى",
+          "السابق",
+          "صفحة 1",
+          "التالي",
+          "الأخيرة"
+        ],
+        "main": {
+          "clientHeight": 882,
+          "scrollHeight": 1376,
+          "clientWidth": 1334,
+          "scrollWidth": 1334
+        },
+        "largestScroller": {
+          "tag": "MAIN",
+          "id": "main-content",
+          "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+          "overflow": 494
+        },
+        "bodyText": "الأرشيف المالي\n2 سجل\nأرشيف الرواتب\n\nالسجل التاريخي لمدفوعات الموظفين — بحث زمني شامل مع تصدير\n\nExcel\nطباعة / PDF\nالعودة للرواتب\nإجمالي المبالغ (النتائج الحالية)\n4,115 ج.م\n2 سجل في الصفحة • 2 إجمالي الأرشيف\nالمدفوع في النتائج\n2 سجل\nمن 2 في الصفحة · 4,115 ج.م\nمتوسط الراتب\n2,058 ج.م\nللصفحة الحالية\n2 سجل\n2\nنطاق زمني + حالة + بحث بالاسم — كل تغيير يحدّث النتائج تلقائياً\nالحالة\nمدفوع\n2\nفلاتر البحث المتقدم\n\nنطاق زمني + حالة + بحث بالاسم — كل تغيير يحدّث النتائج تلقائياً\n\n2026\nالكل\nإعادة ضبط\nمن سنة\n2026\nإلى سنة\nالكل\nالشهر\nكل الشهور\nالحالة\nالكل\nحجم الصفحة\n20 / صفحة\nبحث بالاسم\nالنتائج تحدّث تلقائياً •\n2 سجل إجمالي • صفحة 1 من 1\nالموظف\n2\nالموظف\tالفترة\n\tالصافي\tالطريقة\tتاريخ الصرف\tالحالة\tالإجراءات\n\nا\nاحمد عادل ابراهيم\nBARBER\n\t\nنوفمبر 2026\n\t848 ج.م\tنقدي\t20‏/11‏/2026\t\nمدفوع\t\nتفاصيل\nPDF\n\n\nA\nAhmed adel\nBARBER\n\t\nنوفمبر 2026\n\t3,267 ج.م\tنقدي\t19‏/11‏/2026\t\nمدفوع\t\nتفاصيل\nPDF\nعرض 1–2 من 2\n1\nصفحة\n10\n20\n25\n30\n/ صفحة\nصفحة 1 من 1\n2 سجل"
+      },
+      "scrollShots": [
+        "payroll-archive-scroll-1.png",
+        "payroll-archive-scroll-2.png",
+        "payroll-archive-scroll-3.png"
+      ],
+      "tabs": [],
+      "archiveDetails": null,
+      "dark": {
+        "state": {
+          "url": "http://localhost:5173/owner/payroll/archive",
+          "language": "ar",
+          "direction": "rtl",
+          "theme": "dark",
+          "documentH1": [
+            "أرشيف الرواتب",
+            "أرشيف الرواتب"
+          ],
+          "mainH1": [
+            "أرشيف الرواتب"
+          ],
+          "tabs": [],
+          "buttons": [
+            "Excel",
+            "طباعة / PDF",
+            "العودة للرواتب",
+            "مدفوع2",
+            "2026",
+            "الكل",
+            "إعادة ضبط",
+            "2026",
+            "الكل",
+            "كل الشهور",
+            "الكل",
+            "20 / صفحة",
+            "الموظف",
+            "الفترة",
+            "الصافي",
+            "الحالة",
+            "تفاصيل",
+            "PDF",
+            "حذف من الأرشيف فقط — يبقى المصروف",
+            "تفاصيل",
+            "PDF",
+            "حذف من الأرشيف فقط — يبقى المصروف",
+            "الأولى",
+            "السابق",
+            "صفحة 1",
+            "التالي",
+            "الأخيرة"
+          ],
+          "main": {
+            "clientHeight": 882,
+            "scrollHeight": 1376,
+            "clientWidth": 1334,
+            "scrollWidth": 1334
+          },
+          "largestScroller": {
+            "tag": "MAIN",
+            "id": "main-content",
+            "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+            "overflow": 494
+          },
+          "bodyText": "الأرشيف المالي\n2 سجل\nأرشيف الرواتب\n\nالسجل التاريخي لمدفوعات الموظفين — بحث زمني شامل مع تصدير\n\nExcel\nطباعة / PDF\nالعودة للرواتب\nإجمالي المبالغ (النتائج الحالية)\n4,115 ج.م\n2 سجل في الصفحة • 2 إجمالي الأرشيف\nالمدفوع في النتائج\n2 سجل\nمن 2 في الصفحة · 4,115 ج.م\nمتوسط الراتب\n2,058 ج.م\nللصفحة الحالية\n2 سجل\n2\nنطاق زمني + حالة + بحث بالاسم — كل تغيير يحدّث النتائج تلقائياً\nالحالة\nمدفوع\n2\nفلاتر البحث المتقدم\n\nنطاق زمني + حالة + بحث بالاسم — كل تغيير يحدّث النتائج تلقائياً\n\n2026\nالكل\nإعادة ضبط\nمن سنة\n2026\nإلى سنة\nالكل\nالشهر\nكل الشهور\nالحالة\nالكل\nحجم الصفحة\n20 / صفحة\nبحث بالاسم\nالنتائج تحدّث تلقائياً •\n2 سجل إجمالي • صفحة 1 من 1\nالموظف\n2\nالموظف\tالفترة\n\tالصافي\tالطريقة\tتاريخ الصرف\tالحالة\tالإجراءات\n\nا\nاحمد عادل ابراهيم\nBARBER\n\t\nنوفمبر 2026\n\t848 ج.م\tنقدي\t20‏/11‏/2026\t\nمدفوع\t\nتفاصيل\nPDF\n\n\nA\nAhmed adel\nBARBER\n\t\nنوفمبر 2026\n\t3,267 ج.م\tنقدي\t19‏/11‏/2026\t\nمدفوع\t\nتفاصيل\nPDF\nعرض 1–2 من 2\n1\nصفحة\n10\n20\n25\n30\n/ صفحة\nصفحة 1 من 1\n2 سجل"
+        },
+        "a11y": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodeCount": 1,
+            "samples": [
+              [
+                ".h-7.focus-visible\\:ring-accent-500\\/60.px-2\\.5:nth-child(1)"
+              ]
+            ]
+          }
+        ]
+      },
+      "english": {
+        "state": {
+          "url": "http://localhost:5173/owner/payroll/archive",
+          "language": "en",
+          "direction": "ltr",
+          "theme": "light",
+          "documentH1": [
+            "Payroll Archive",
+            "Payroll Archive"
+          ],
+          "mainH1": [
+            "Payroll Archive"
+          ],
+          "tabs": [],
+          "buttons": [
+            "Excel",
+            "Print / PDF",
+            "Back to payroll",
+            "Paid2",
+            "2026",
+            "All",
+            "Reset",
+            "2026",
+            "All",
+            "All months",
+            "All",
+            "20 / page",
+            "Employee",
+            "Period",
+            "Net",
+            "Status",
+            "Details",
+            "PDF",
+            "Delete from archive only — expense stays",
+            "Details",
+            "PDF",
+            "Delete from archive only — expense stays",
+            "First",
+            "Previous",
+            "Page 1",
+            "Next",
+            "Last"
+          ],
+          "main": {
+            "clientHeight": 882,
+            "scrollHeight": 1373,
+            "clientWidth": 1334,
+            "scrollWidth": 1334
+          },
+          "largestScroller": {
+            "tag": "MAIN",
+            "id": "main-content",
+            "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+            "overflow": 491
+          },
+          "bodyText": "FINANCIAL ARCHIVE\n2 RECORDS\nPayroll Archive\n\nHistorical record of employee payments — comprehensive time search with export\n\nExcel\nPrint / PDF\nBack to payroll\nTOTAL AMOUNTS (CURRENT RESULTS)\n4,115 ج.م\n2 records on page • 2 archive total\nPAID IN RESULTS\n2 records\nof 2 on page · 4,115 ج.م\nAVERAGE SALARY\n2,058 ج.م\nFor current page\n2 RECORDS\n2\nTime range + status + name search — every change refreshes results automatically\nSTATUS\nPaid\n2\nAdvanced search filters\n\nTime range + status + name search — every change refreshes results automatically\n\n2026\nAll\nReset\nFROM YEAR\n2026\nTO YEAR\nAll\nMONTH\nAll months\nSTATUS\nAll\nPAGE SIZE\n20 / page\nSEARCH BY NAME\nResults update automatically •\n2 total records • Page 1 of 1\nEmployee\n2\nEmployee\tPeriod\n\tNet\tMETHOD\tPAYMENT DATE\tStatus\tACTIONS\n\nا\nاحمد عادل ابراهيم\nBARBER\n\t\nNovember 2026\n\t848 ج.م\tCash\t11/20/2026\t\nPaid\t\nDetails\nPDF\n\n\nA\nAhmed adel\nBARBER\n\t\nNovember 2026\n\t3,267 ج.م\tCash\t11/19/2026\t\nPaid\t\nDetails\nPDF\nShowing 1–2 of 2\n1\npage\n10\n20\n25\n30\n/ page\nPage 1 of 1\n2 records"
+        },
+        "arabicLeakCount": 2,
+        "arabicLeakSamples": [
+          "ا",
+          "احمد عادل ابراهيم"
+        ],
+        "a11y": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodeCount": 2,
+            "samples": [
+              [
+                ".h-7.focus-visible\\:ring-accent-500\\/60.px-2\\.5:nth-child(1)"
+              ],
+              [
+                ".h-7.focus-visible\\:ring-accent-500\\/60.px-2\\.5:nth-child(2)"
+              ]
+            ]
+          }
+        ]
+      },
+      "apiCalls": [
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/preferences",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/notifications?page=1&page_size=20&unread_only=true",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/payroll/archive?skip=0&limit=20&start_year=2026",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/payroll/archive?skip=0&limit=20&start_year=2026",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/payroll/archive?skip=0&limit=20&start_year=2026",
+          "status": 200
+        }
+      ],
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+      ]
+    },
+    {
+      "name": "daily-summary",
+      "route": "/owner/daily-summary",
+      "initial": {
+        "url": "http://localhost:5173/owner/daily-summary?date=2026-11-28",
+        "language": "ar",
+        "direction": "rtl",
+        "theme": "light",
+        "documentH1": [],
+        "mainH1": [],
+        "tabs": [],
+        "buttons": [],
+        "main": null,
+        "largestScroller": null,
+        "bodyText": ""
+      },
+      "scrollShots": [],
+      "tabs": [],
+      "archiveDetails": null,
+      "dark": null,
+      "english": {
+        "state": {
+          "url": "http://localhost:5173/owner/daily-summary?date=2026-11-28",
+          "language": "en",
+          "direction": "ltr",
+          "theme": "light",
+          "documentH1": [
+            "Daily Operations Summary"
+          ],
+          "mainH1": [],
+          "tabs": [],
+          "buttons": [],
+          "main": {
+            "clientHeight": 882,
+            "scrollHeight": 1300,
+            "clientWidth": 1334,
+            "scrollWidth": 1334
+          },
+          "largestScroller": {
+            "tag": "MAIN",
+            "id": "main-content",
+            "className": "app-shell__main mobile-bottom-safe flex-1 min-h-0 relative h-full w-full overflow-y-auto scroll-smooth bg-slate-50/50 da",
+            "overflow": 418
+          },
+          "bodyText": "Daily Operations Summary\n\nA COMPREHENSIVE OPERATIONAL SUMMARY OF ALL SHIFTS AND EXPENSES.\n\nSmart search\nK\n12:35 AM\nVault\n0 ج.م\nCash 0 ج.م\nالعربية\nOT\nowner touches admin\nSYSTEM ADMIN"
+        },
+        "arabicLeakCount": 1,
+        "arabicLeakSamples": [
+          "العربية"
+        ],
+        "a11y": []
+      },
+      "apiCalls": [
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/auth/me",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/preferences",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/owner/alerts?limit=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/notifications?page=1&page_size=20&unread_only=true",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/business-settings",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/services?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/barbers",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/sessions",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/reports/overview",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/invoices?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/customers?page=1&page_size=20",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/cashbox/summary",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "http://localhost:5173/api/v1/pos-shifts/daily-summary?date_str=2026-11-28",
+          "status": 200
+        }
+      ],
+      "consoleErrors": []
+    }
+  ],
+  "error": "page.evaluate: Execution context was destroyed, most likely because of a navigation"
+}

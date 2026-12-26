@@ -185,10 +185,18 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
         if (socketRef.current !== socket) return;
         try {
           const data = JSON.parse(event.data);
-          setNotifications((prev) => [data, ...prev]);
+          // Payroll realtime events are data refreshes, not notifications:
+          // they must not pollute the notification list or pop a browser
+          // notification on every payslip change.
+          const isPayrollEvent =
+            typeof data?.type === "string" && data.type.startsWith("payroll_");
+          if (!isPayrollEvent) {
+            setNotifications((prev) => [data, ...prev]);
+          }
           invalidateForEvent(queryClient, data);
 
           if (
+            !isPayrollEvent &&
             typeof Notification !== "undefined" &&
             Notification.permission === "granted"
           ) {
@@ -206,7 +214,10 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
           socketRef.current = null;
         }
         setConnected(false);
-        if (!disposed && reconnectAttempts < 3) {
+        if (!disposed) {
+          // Indefinite reconnect with exponential backoff capped at 10s:
+          // the board must recover on its own when the salon network/server
+          // comes back, instead of silently dropping to polling after 3 tries.
           const delay = Math.min(10000, 1000 * 2 ** reconnectAttempts);
           reconnectAttempts += 1;
           reconnectTimer = setTimeout(connect, delay);

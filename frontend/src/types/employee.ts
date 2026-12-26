@@ -81,7 +81,11 @@ export interface EmployeeRecord {
   username?: string;
   password?: string;
   user_id?: number | string;
-  services?: { id: number | string }[];
+  services?: { id: number | string; name?: string; name_ar?: string }[];
+  archivedOn?: string | null;
+  archived_on?: string | null;
+  archiveReason?: string | null;
+  archive_reason?: string | null;
   serviceIds?: (number | string)[];
   [key: string]: unknown;
 }

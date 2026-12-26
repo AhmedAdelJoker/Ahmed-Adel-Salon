@@ -35,7 +35,7 @@ export default function LeavesView({
   ];
   const statusClass = (status?: string) => {
     if (status === "approved") return "border-success-line bg-success-bg text-success";
-    if (status === "rejected") return "border-red-500/20 bg-red-500/10 text-red-700";
+    if (status === "rejected") return "border-danger-line bg-danger-bg text-danger";
     return "border-warning-line bg-warning-bg text-warning";
   };
   const statusText = (status?: string) => {
@@ -43,6 +43,12 @@ export default function LeavesView({
     if (status === "rejected") return t("attendance.leaveStatusRejected");
     return t("attendance.leaveStatusPending");
   };
+  // Leave types arrived raw ("vacation") in the list — translate the known
+  // vocabulary, fall back to the raw value for anything future.
+  const leaveTypeLabel = (type?: string) =>
+    type && ["vacation", "sick", "other"].includes(type)
+      ? t(`attendance.${type}`)
+      : type;
 
   return (
     <div className="space-y-4" id="attendance-panel-leaves" role="tabpanel" aria-labelledby="attendance-tab-leaves">
@@ -96,13 +102,13 @@ export default function LeavesView({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-black text-content">{leave.employee_name || "—"}</p>
-                      <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-[10px] font-black", statusClass(leave.status))}>
+                      <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-[11px] font-bold", statusClass(leave.status))}>
                         {statusText(leave.status)}
                       </span>
                     </div>
                     <p className="mt-1 text-xs font-semibold text-content-secondary">
                       {leave.start_date ? new Date(leave.start_date).toLocaleDateString(loc) : "—"} → {leave.end_date ? new Date(leave.end_date).toLocaleDateString(loc) : "—"}
-                      {leave.type ? ` · ${leave.type}` : ""}
+                      {leave.type ? ` · ${leaveTypeLabel(leave.type)}` : ""}
                     </p>
                     {leave.reason ? <p className="mt-1 text-xs text-content-secondary">{leave.reason}</p> : null}
                   </div>
@@ -112,7 +118,7 @@ export default function LeavesView({
                     <Button size="sm" variant="outline" className="h-9 rounded-xl border-success-line text-success hover:bg-success-bg" onClick={() => onLeaveAction(leave.id, "approved")}>
                       <CheckCircle2 size={14} /> {t("attendance.approve")}
                     </Button>
-                    <Button size="sm" variant="outline" className="h-9 rounded-xl border-red-500/20 text-red-700 hover:bg-red-500/10" onClick={() => onLeaveAction(leave.id, "rejected")}>
+                    <Button size="sm" variant="outline" className="h-9 rounded-xl border-danger-line text-danger hover:bg-danger-bg" onClick={() => onLeaveAction(leave.id, "rejected")}>
                       <XCircle size={14} /> {t("attendance.reject")}
                     </Button>
                   </div>

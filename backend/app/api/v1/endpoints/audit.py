@@ -21,6 +21,7 @@ def read_audit_logs(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.require_owner),
 ):
+    deps.ensure_page_access(current_user, "/activity-logs")
     # Phase 2: normalize page/page_size → offset/limit
     eff_offset = offset
     eff_limit = limit

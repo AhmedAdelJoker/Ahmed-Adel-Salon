@@ -1,0 +1,15 @@
+# Salon Pro
+
+> Public booking site for salons powered by Salon Management Pro. Clients browse services, stylists, offers and working hours, and book an appointment online — no account or card required, payment at the salon.
+
+## Pages
+
+- [Home](https://salon-pro.com/): salon presentation, services with prices, team, offers, gallery, reviews, opening hours and contact
+- [Book an appointment](https://salon-pro.com/book): four-step booking (service, stylist, schedule, details) with a live summary
+- [Sitemap](https://salon-pro.com/sitemap.xml): every public page, including per-salon service, stylist and offer pages
+- [Robots](https://salon-pro.com/robots.txt): crawling rules
+
+## Notes
+
+- Per-salon pages live under /salon/<slug>/ and are listed in the sitemap.
+- The booking page is intentionally noindex; it is an interactive flow, not content.

@@ -35,6 +35,8 @@ export interface ServiceRecord {
   category_id?: string;
   image_url?: string;
   isActive?: boolean;
+  version?: number | null;
+  updated_at?: string | null;
   ingredients?: unknown[];
   [key: string]: unknown;
 }
@@ -46,6 +48,8 @@ export interface CategoryRecord {
   icon?: string;
   sort_order?: number;
   is_active?: boolean;
+  version?: number | null;
+  updated_at?: string | null;
   [key: string]: unknown;
 }
 
@@ -64,6 +68,10 @@ export interface OfferRecord {
   start_date?: string;
   end_date?: string;
   is_active?: boolean;
+  is_public?: boolean;
+  is_archived?: boolean;
+  version?: number | null;
+  updated_at?: string | null;
   services?: { id: number | string; name?: string }[];
   [key: string]: unknown;
 }
@@ -113,4 +121,5 @@ export interface ConfirmAction {
   type: "delete" | "toggle-category" | "toggle-offer";
   id: number | string;
   targetType?: string;
+  version?: number | null;
 }

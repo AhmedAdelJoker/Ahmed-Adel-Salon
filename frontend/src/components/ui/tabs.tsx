@@ -1,9 +1,24 @@
 import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/core/utils";
 
-const Tabs = TabsPrimitive.Root;
+/**
+ * Radix sets an explicit `dir="ltr"` on the tabs root when no direction is
+ * passed, even inside an RTL document. That puts the first Arabic tab on the
+ * left and reverses keyboard arrow navigation. Derive it from i18n so all
+ * tabs across the app follow the active language.
+ */
+const Tabs = React.forwardRef<
+  React.ElementRef<typeof TabsPrimitive.Root>,
+  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root>
+>(({ dir, ...props }, ref) => {
+  const { i18n } = useTranslation();
+  const activeDir = dir ?? (i18n.dir(i18n.resolvedLanguage || i18n.language) as "rtl" | "ltr");
+  return <TabsPrimitive.Root ref={ref} dir={activeDir} {...props} />;
+});
+Tabs.displayName = TabsPrimitive.Root.displayName;
 
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,

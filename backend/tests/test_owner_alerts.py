@@ -318,3 +318,77 @@ def test_every_alert_points_somewhere_real(client, db_session):
         assert alert["destination"].startswith("/"), alert
         assert alert["priority"] in ("high", "medium", "low"), alert
         assert alert["title"], alert
+
+
+def test_settlement_alerts_flag_stale_uncounted_and_aging_approvals(client, db_session):
+    """Drawer findings: old uncounted shifts + variance approvals aging past a day.
+
+    Same-day rows are the desk's live queue and must not fire either alert.
+    """
+    from datetime import datetime, timezone
+
+    from app.models.cash_settlement_audit import CashSettlementAudit
+    from app.models.pos_shift import PosShift
+
+    headers = _owner(client, db_session)
+    owner = db_session.query(User).filter(User.username == "owner_alerts").first()
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+
+    def closed_shift(days_ago, actual, expected=500):
+        shift = PosShift(
+            user_id=owner.id,
+            status="closed",
+            opened_at=now_utc - timedelta(days=days_ago, hours=8),
+            closed_at=now_utc - timedelta(days=days_ago),
+            opening_cash=Decimal("200"),
+            expected_closing_cash=Decimal(str(expected)),
+            actual_closing_cash=Decimal(str(actual)) if actual is not None else None,
+            total_sales=Decimal("300"),
+            invoice_count=1,
+        )
+        db_session.add(shift)
+        db_session.flush()
+        return shift
+
+    # Stale: closed 3 days ago, never counted.
+    closed_shift(3, None)
+    # Fresh: closed today, uncounted — live queue, not an owner alert.
+    closed_shift(0, None)
+
+    # Aging: counted with a variance, settled 2 days ago, still pending.
+    aging_shift = closed_shift(2, 480)
+    db_session.add(
+        CashSettlementAudit(
+            shift_id=aging_shift.id,
+            action="settled",
+            expected_closing_cash=Decimal("500"),
+            actual_closing_cash=Decimal("480"),
+            variance=Decimal("20"),
+            created_by_user_id=owner.id,
+            created_at=now_utc - timedelta(days=2),
+        )
+    )
+    # Fresh pending approval (settled an hour ago) — not aging yet.
+    fresh_shift = closed_shift(0, 480)
+    db_session.add(
+        CashSettlementAudit(
+            shift_id=fresh_shift.id,
+            action="settled",
+            expected_closing_cash=Decimal("500"),
+            actual_closing_cash=Decimal("480"),
+            variance=Decimal("20"),
+            created_by_user_id=owner.id,
+            created_at=now_utc - timedelta(hours=1),
+        )
+    )
+    db_session.commit()
+
+    body = client.get("/api/v1/owner/alerts", headers=headers).json()
+    settlement = [a for a in body["alerts"] if a["source"] == "pos_shift_settlements"]
+    assert len(settlement) == 2, body
+    by_key = {a["key"]: a for a in settlement}
+    assert by_key["settlement-uncounted"]["priority"] == "high"
+    assert "1 وردية" in by_key["settlement-uncounted"]["message"]
+    assert by_key["settlement-pending-approval"]["priority"] == "medium"
+    assert "1 تسوية" in by_key["settlement-pending-approval"]["message"]
+    assert "pos_shift_settlements" in body["sources"]

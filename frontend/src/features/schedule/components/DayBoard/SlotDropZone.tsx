@@ -32,6 +32,9 @@ export function SlotDropZone({
   return (
     <div
       ref={setNodeRef}
+      onClick={() => {
+        if (!hasAppointment) onDrop(barberId, slot);
+      }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();

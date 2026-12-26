@@ -17,6 +17,7 @@ sys.path.insert(0, str(BACKEND))
 
 from app.db.session import SessionLocal  # noqa: E402
 from app.models.business_settings import BusinessSettings  # noqa: E402
+from app.models.public_site_content import PublicSiteContent  # noqa: E402
 from app.core.upload_security import get_upload_path  # noqa: E402
 
 # Must use the canonical resolver, not backend/uploads: on this machine the data
@@ -38,15 +39,21 @@ DEFAULTS = {
 
 
 def _row(db):
+    """(settings row, content row) — landing fields live on the content row."""
     row = db.query(BusinessSettings).first()
     if row is None:
         raise SystemExit("no BusinessSettings row exists")
-    return row
+    content = db.query(PublicSiteContent).filter(PublicSiteContent.id == 1).first()
+    if content is None:
+        content = PublicSiteContent(id=1)
+        db.add(content)
+        db.flush()
+    return row, content
 
 
-def _write(row, values: dict) -> None:
+def _write(row, content, values: dict) -> None:
     for key, val in values.items():
-        setattr(row, key, val)
+        setattr(content, key, val)
     snap = dict(row.public_site_snapshot or {})
     snap.update(values)
     row.public_site_snapshot = snap
@@ -59,9 +66,10 @@ def apply() -> None:
         raise SystemExit(f"no clip to apply: {CLIP_SRC} and {UPLOAD_DIR / VIDEO_NAME}")
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     with SessionLocal() as db:
-        row = _row(db)
+        row, content = _row(db)
         _write(
             row,
+            content,
             {
                 "landing_hero_video_url": f"/uploads/business/{VIDEO_NAME}",
                 "landing_video_poster_url": f"/uploads/business/{POSTER_NAME}",
@@ -76,8 +84,8 @@ def apply() -> None:
 
 def revert() -> None:
     with SessionLocal() as db:
-        row = _row(db)
-        _write(row, DEFAULTS)
+        row, content = _row(db)
+        _write(row, content, DEFAULTS)
         db.commit()
     for name in (VIDEO_NAME, POSTER_NAME):
         target = UPLOAD_DIR / name

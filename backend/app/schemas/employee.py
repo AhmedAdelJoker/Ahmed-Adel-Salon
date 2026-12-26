@@ -1,7 +1,7 @@
 from fastapi.middleware.cors import CORSMiddleware
 from decimal import Decimal
 from datetime import datetime, date
-from typing import Optional, List, Any
+from typing import Literal, Optional, List, Any
 from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator, AliasPath
 from pydantic.alias_generators import to_camel
 from pydantic import AliasChoices
@@ -34,8 +34,6 @@ class EmployeeBase(BaseModel):
     hire_date: Optional[datetime] = None
     contract_end_date: Optional[date] = None
     status: str = "active"
-    work_days_json: Optional[List[int]] = None
-    work_hours_json: Optional[Any] = None
     
     show_in_pos: bool = True
     show_in_booking: bool = True
@@ -255,8 +253,6 @@ class EmployeeUpdate(BaseModel):
     hire_date: Optional[datetime] = None
     contract_end_date: Optional[date] = None
     status: Optional[str] = None
-    work_days_json: Optional[List[int]] = None
-    work_hours_json: Optional[Any] = None
     
     show_in_pos: Optional[bool] = None
     show_in_booking: Optional[bool] = None
@@ -415,7 +411,9 @@ class EmployeeListItem(BaseModel):
     show_in_booking: Optional[bool] = None
 
     model_config = ConfigDict(
-        from_attributes=True
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
     )
 
 
@@ -440,6 +438,19 @@ class EmployeeArchiveRequest(BaseModel):
     )
 
 
+class OnboardingStepUpdate(BaseModel):
+    """Body of `PUT /employees/{id}/onboarding/{step_id}`."""
+
+    status: Literal["pending", "done", "skipped"]
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
+        extra="ignore",
+    )
+
+
 class EmployeeStats(BaseModel):
     """Counts for the whole roster, not for one page of it.
 
@@ -453,8 +464,14 @@ class EmployeeStats(BaseModel):
     resigned: int
     barbers: int
     assistants: int
+    # Roster facts that used to be conflated with `suspended`: a person on
+    # approved leave today, contracts ending soon, and documents already
+    # expired. Each is derived from its own table, never from `status`.
+    on_leave_today: int = Field(default=0, alias="onLeaveToday")
+    contracts_expiring_30: int = Field(default=0, alias="contractsExpiring30")
+    documents_expired: int = Field(default=0, alias="documentsExpired")
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class EmployeePOSItem(BaseModel):
@@ -473,7 +490,9 @@ class EmployeePOSItem(BaseModel):
     service_ids: List[int] = []
 
     model_config = ConfigDict(
-        from_attributes=True
+        from_attributes=True,
+        populate_by_name=True,
+        alias_generator=to_camel,
     )
 
 

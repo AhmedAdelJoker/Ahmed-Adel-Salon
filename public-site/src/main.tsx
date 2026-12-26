@@ -24,6 +24,15 @@ import "@fontsource/cairo/700.css";
 import "@fontsource/cairo/900.css";
 
 /*
+ * The geometric display face of the 2026 layer (`salon-2026.css`).
+ * Tajawal is used for headings only, so three weights are enough; body text
+ * stays on Cairo.
+ */
+import "@fontsource/tajawal/400.css";
+import "@fontsource/tajawal/500.css";
+import "@fontsource/tajawal/700.css";
+
+/*
  * The editorial display face.
  *
  * Arabic gets Amiri (a Naskh serif) and Latin gets Cormorant Garamond, weighted

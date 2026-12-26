@@ -1,39 +1,46 @@
-const toneByStatus = {
-  pending: "badge badge-warning",
-  confirmed: "badge badge-info",
-  completed: "badge badge-success",
-  cancelled: "badge badge-danger",
-  canceled: "badge badge-danger",
-  active: "badge badge-gold",
-  inactive: "badge badge-muted",
-  draft: "badge badge-muted",
-  paid: "badge badge-success",
-  unpaid: "badge badge-warning",
-  overdue: "badge badge-danger",
+/**
+ * StatusBadge — one shape for every status in every table.
+ *
+ * Maps a semantic tone to the shared `Badge` variants so status colours are
+ * identical across the product. Use for state, not for counts or static labels.
+ */
+import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/core/utils";
+
+export type StatusTone = "success" | "warning" | "danger" | "info" | "neutral" | "accent";
+
+const TONE_TO_VARIANT: Record<StatusTone, "success" | "warning" | "danger" | "info" | "secondary" | "default"> = {
+  success: "success",
+  warning: "warning",
+  danger: "danger",
+  info: "info",
+  neutral: "secondary",
+  accent: "default",
 };
 
-const labelMap = {
-  pending: "قيد الانتظار",
-  confirmed: "مؤكد",
-  completed: "مكتمل",
-  cancelled: "ملغي",
-  canceled: "ملغي",
-  active: "نشط",
-  inactive: "غير نشط",
-  draft: "مسودة",
-  paid: "مدفوع",
-  unpaid: "غير مدفوع",
-  overdue: "متأخر",
-};
-
-export default function StatusBadge({ value, className = "" }) {
-  const normalized = String(value || "").toLowerCase();
-  const toneClass = toneByStatus[normalized] || "badge badge-muted";
-  const label = labelMap[normalized] || value || "-";
-
+export function StatusBadge({
+  tone,
+  children,
+  className,
+  size = "sm",
+  ...props
+}: {
+  tone: StatusTone;
+  children: ReactNode;
+  className?: string;
+  size?: "sm" | "md" | "lg";
+} & React.HTMLAttributes<HTMLSpanElement>) {
   return (
-    <span className={`${toneClass} ${className}`}>
-      {label}
-    </span>
+    <Badge
+      variant={TONE_TO_VARIANT[tone]}
+      size={size}
+      className={cn("rounded-full font-black", className)}
+      {...props}
+    >
+      {children}
+    </Badge>
   );
 }
+
+export default StatusBadge;

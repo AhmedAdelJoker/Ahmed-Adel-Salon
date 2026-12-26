@@ -8,7 +8,11 @@ export const invoiceService = {
   },
 
   createManual: async (payload) => {
-    const response = await api.post("/invoices/manual", payload);
+    // Idempotency-Key is required by the endpoint: one key per submit so a
+    // retry after a network drop replays instead of double-charging.
+    const response = await api.post("/invoices/manual", payload, {
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    });
     return normalizeItemResponse(response);
   },
 
@@ -35,21 +39,6 @@ export const invoiceService = {
 
   sendWhatsappPdf: async (invoiceId) => {
     const response = await api.post(`/invoices/${invoiceId}/send-whatsapp-pdf`);
-    return normalizeItemResponse(response);
-  },
-
-  issueFromAppointment: async (
-    appointmentId,
-    paymentMethod = "cash",
-    payload = null,
-  ) => {
-    const response = await api.post(
-      `/appointments/${appointmentId}/issue-invoice`,
-      payload,
-      {
-        params: { payment_method: paymentMethod },
-      },
-    );
     return normalizeItemResponse(response);
   },
 };

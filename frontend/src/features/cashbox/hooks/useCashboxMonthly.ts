@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
 import cashboxService from "@/services/cashboxService";
 import { getApiErrorMessage } from "@/lib/core/utils";
@@ -10,6 +11,16 @@ import type { CashboxMonthReport, CashboxMonthSummary } from "@/types/cashbox";
 interface SelectedMonth {
   year: number;
   month: number;
+}
+
+interface UseCashboxMonthlyOptions {
+  /** Controlled month. When provided, the hook no longer owns the selection. */
+  selected?: SelectedMonth;
+  /** Called whenever the user navigates months while controlled. */
+  onSelect?: (month: SelectedMonth) => void;
+  /** Gate the (heavier) month-report fetch until its surface is visible.
+   * The month list stays unfenced: the ledger rail reads it on other tabs. */
+  enabled?: boolean;
 }
 
 function currentSalonMonth(): SelectedMonth {
@@ -30,54 +41,52 @@ function isAfter(a: SelectedMonth, b: SelectedMonth): boolean {
 }
 
 /**
- * Month-by-month vault statement.
+ * Month-by-month vault statement (TanStack Query, Phase 2).
  *
  * The list is continuous and ends with the current salon month, so the
  * previous/next controls always land on a real calendar month even when the
- * salon had no movement that month. The report itself is fetched separately:
- * navigating months must not refetch the whole ledger.
+ * salon had no movement that month. The report itself is a per-month query:
+ * navigating months hits the cache for visited months, and approval
+ * invalidates the month list instead of hand-refetching both endpoints.
  */
-export function useCashboxMonthly() {
+export function useCashboxMonthly(options: UseCashboxMonthlyOptions = {}) {
   const { t } = useTranslation("owner");
+  const queryClient = useQueryClient();
   const initial = useMemo(currentSalonMonth, []);
-  const [months, setMonths] = useState<CashboxMonthSummary[]>([]);
-  const [selected, setSelected] = useState<SelectedMonth>(initial);
-  const [report, setReport] = useState<CashboxMonthReport | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [approving, setApproving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [ownedSelected, setOwnedSelected] = useState<SelectedMonth>(initial);
+  const selected = options.selected ?? ownedSelected;
+  const setSelected = options.onSelect ?? setOwnedSelected;
+  const reportEnabled = options.enabled ?? true;
 
-  const fetchMonths = useCallback(async () => {
-    try {
-      const data = await cashboxService.getMonths(36);
-      setMonths(Array.isArray(data?.months) ? data.months : []);
-    } catch {
-      // The statement below still works without the strip; do not blank it.
-      setMonths([]);
-    }
-  }, []);
+  const monthsQuery = useQuery({
+    queryKey: ["cashbox", "months"],
+    queryFn: () => cashboxService.getMonths(),
+    staleTime: 60_000,
+  });
+  const months: CashboxMonthSummary[] = monthsQuery.data?.months ?? [];
+  const currentYear = monthsQuery.data?.current_year || initial.year;
+  const firstDataDate = monthsQuery.data?.first_data_date ?? null;
+  const availableYears = useMemo(
+    () => (monthsQuery.data?.available_years ?? []).map(Number),
+    [monthsQuery.data],
+  );
 
-  const fetchReport = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await cashboxService.getMonthReport(selected.year, selected.month);
-      setReport(data);
-    } catch (err) {
-      setError(getApiErrorMessage(err, t("cashbox.monthlyLoadError")));
-      setReport(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [selected.year, selected.month, t]);
+  const reportQuery = useQuery<CashboxMonthReport>({
+    queryKey: ["cashbox", "month-report", selected.year, selected.month],
+    queryFn: () => cashboxService.getMonthReport(selected.year, selected.month),
+    enabled: reportEnabled,
+  });
+  const report = reportQuery.data ?? null;
+  const loading = reportEnabled ? reportQuery.isLoading : false;
+  const error = reportQuery.error ? getApiErrorMessage(reportQuery.error, t("cashbox.monthlyLoadError")) : null;
 
-  useEffect(() => {
-    void fetchMonths();
-  }, [fetchMonths]);
-
-  useEffect(() => {
-    void fetchReport();
-  }, [fetchReport]);
+  const approveMutation = useMutation({
+    mutationFn: (notes?: string) => cashboxService.approveMonth(selected.year, selected.month, notes),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["cashbox", "month-report", selected.year, selected.month], data);
+      void queryClient.invalidateQueries({ queryKey: ["cashbox", "months"] });
+    },
+  });
 
   const selectedIndex = months.findIndex((row) => sameMonth(row, selected));
   const current = currentSalonMonth();
@@ -92,8 +101,8 @@ export function useCashboxMonthly() {
     : selectedIndex < months.length - 1;
 
   const selectMonth = useCallback((next: SelectedMonth) => {
-    setSelected((previous) => (sameMonth(previous, next) ? previous : next));
-  }, []);
+    if (!sameMonth(selected, next)) setSelected(next);
+  }, [selected, setSelected]);
 
   const goOlder = useCallback(() => {
     if (selectedIndex > 0) {
@@ -102,9 +111,9 @@ export function useCashboxMonthly() {
       return;
     }
     if (selectedIndex === -1) {
-      setSelected((previous) => shiftMonth(previous.year, previous.month, -1));
+      setSelected(shiftMonth(selected.year, selected.month, -1));
     }
-  }, [months, selectedIndex]);
+  }, [months, selectedIndex, selected.year, selected.month, setSelected]);
 
   const goNewer = useCallback(() => {
     if (selectedIndex >= 0 && selectedIndex < months.length - 1) {
@@ -113,21 +122,21 @@ export function useCashboxMonthly() {
       return;
     }
     if (selectedIndex === -1) {
-      setSelected((previous) => shiftMonth(previous.year, previous.month, 1));
+      setSelected(shiftMonth(selected.year, selected.month, 1));
     }
-  }, [months, selectedIndex]);
+  }, [months, selectedIndex, selected.year, selected.month, setSelected]);
 
   const refresh = useCallback(async () => {
-    await Promise.all([fetchMonths(), fetchReport()]);
-  }, [fetchMonths, fetchReport]);
+    await Promise.all([
+      monthsQuery.refetch(),
+      ...(reportEnabled ? [reportQuery.refetch()] : []),
+    ]);
+  }, [monthsQuery, reportQuery, reportEnabled]);
 
   const approve = useCallback(
     async (notes?: string) => {
       try {
-        setApproving(true);
-        const data = await cashboxService.approveMonth(selected.year, selected.month, notes);
-        setReport(data);
-        await fetchMonths();
+        await approveMutation.mutateAsync(notes);
         toast.success(t("cashbox.monthlyApproveSuccess"));
         return true;
       } catch (err) {
@@ -142,20 +151,21 @@ export function useCashboxMonthly() {
                 : getApiErrorMessage(err, t("cashbox.monthlyApproveError"));
         toast.error(message);
         return false;
-      } finally {
-        setApproving(false);
       }
     },
-    [selected.year, selected.month, fetchMonths, t],
+    [approveMutation, t],
   );
 
   return {
     months,
+    currentYear,
+    firstDataDate,
+    availableYears,
     selected,
     selectedKey: monthKey(selected.year, selected.month),
     report,
     loading,
-    approving,
+    approving: approveMutation.isPending,
     error,
     canGoOlder,
     canGoNewer,

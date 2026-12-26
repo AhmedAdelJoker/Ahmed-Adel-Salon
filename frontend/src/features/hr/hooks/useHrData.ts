@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+import { useQuery } from "@tanstack/react-query";
 import api from "@/services/api";
-import { normalizeListResponse } from "@/services/apiAdapter";
-import { normalizeEmployeeRecord } from "@/features/hr/utils/helpers";
+import { getEmployeeStats, listEmployees } from "@/features/hr/api/employees";
 import type { EmployeeRecord } from "@/types/employee";
 import type { ServiceRecord } from "@/types/catalog";
 import type { HrStats, HrStatusFilter, HrViewMode } from "@/features/hr/types";
+import { TABLE_DENSE_PAGE_SIZE } from "@/lib/ui/tablePagination";
 
 const EMPTY_STATS: HrStats = {
   total: 0,
@@ -15,7 +16,16 @@ const EMPTY_STATS: HrStats = {
   resigned: 0,
   barbers: 0,
   assistants: 0,
+  onLeaveToday: 0,
+  contractsExpiring30: 0,
+  documentsExpired: 0,
 };
+
+// Stable empty fallbacks (same lesson as useAttendanceData): an inline
+// `?? []` is a new array on every render while a query is pending, which
+// defeats every memo downstream and can feed effect loops.
+const EMPTY_EMPLOYEES: EmployeeRecord[] = [];
+const EMPTY_SERVICES: ServiceRecord[] = [];
 
 /**
  * One keystroke, one request is not a search on a roster — it is a denial of
@@ -29,11 +39,16 @@ const VIEW_STORAGE_KEY = "hr.viewMode";
 const readStoredView = (): HrViewMode => {
   try {
     const stored = localStorage.getItem(VIEW_STORAGE_KEY);
-    return stored === "table" || stored === "cards" ? stored : "cards";
+    if (stored === "table" || stored === "cards") return stored;
   } catch {
-    // Private-mode Safari throws on localStorage access. Cards is a fine default.
-    return "cards";
+    // Private-mode Safari throws on localStorage access; fall through to the
+    // width-based default below.
   }
+  // No stored preference: the table is the working view on wide screens, and
+  // cards stay the default where rows would not fit.
+  return typeof window !== "undefined" && window.innerWidth >= 1024
+    ? "table"
+    : "cards";
 };
 
 /**
@@ -48,23 +63,43 @@ const readStoredView = (): HrViewMode => {
  * The employee list is the page. Services only feed the hire/edit wizard and
  * stats are a readout, so neither is allowed to take the list down with it:
  * a failed `/services` call used to blank a roster that had already loaded.
+ *
+ * React Query owns the three reads now. A filter change is a key change, so
+ * the previous page's rows disappear with the key (no stale rows under a new
+ * question) and returning to a visited filter hits the cache instead of the
+ * network.
  */
-export function useHrData() {
+export function useHrData(options?: {
+  initialSearchTerm?: string;
+  initialStatusFilter?: HrStatusFilter;
+  initialJobTitle?: string;
+  initialPage?: number;
+}) {
   const { t } = useTranslation("owner");
 
-  const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
-  const [allServices, setAllServices] = useState<ServiceRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<HrStatusFilter>("all");
+  const [searchTerm, setSearchTerm] = useState(options?.initialSearchTerm ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState(
+    options?.initialSearchTerm ?? "",
+  );
+  const [statusFilter, setStatusFilter] = useState<HrStatusFilter>(
+    options?.initialStatusFilter === "active" ||
+      options?.initialStatusFilter === "suspended"
+      ? options.initialStatusFilter
+      : "all",
+  );
+  const [jobTitleFilter, setJobTitleFilter] = useState(
+    options?.initialJobTitle ?? "",
+  );
+  const [departmentFilter, setDepartmentFilter] = useState("");
+  const [contractSoonOnly, setContractSoonOnly] = useState(false);
+  const [documentState, setDocumentState] = useState("");
   const [activeView, setActiveViewState] = useState<HrViewMode>(readStoredView);
-  const [page, setPage] = useState(1);
-  const [size] = useState(50);
-  const [totalCount, setTotalCount] = useState(0);
-  const [stats, setStats] = useState<HrStats>(EMPTY_STATS);
+  const [page, setPage] = useState(() => {
+    const initial = options?.initialPage;
+    return initial && initial > 0 ? Math.floor(initial) : 1;
+  });
+  const [size] = useState(TABLE_DENSE_PAGE_SIZE);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
 
   // One toast per outage, not one per retry/page change.
   const errorNotified = useRef(false);
@@ -79,14 +114,9 @@ export function useHrData() {
 
   // A new question is a new answer set: page 3 of the old search is not a page
   // of the new one, and staying there shows an empty list under a count.
-  // Clear stale rows immediately so a failed/slow fetch cannot present old
-  // results as if they match the new filter (e.g. active rows under "suspended").
   useEffect(() => {
     setPage(1);
-    setEmployees([]);
-    setTotalCount(0);
-    setLoading(true);
-  }, [debouncedSearch, statusFilter]);
+  }, [debouncedSearch, statusFilter, jobTitleFilter, departmentFilter, contractSoonOnly, documentState]);
 
   const setActiveView = useCallback((view: HrViewMode) => {
     setActiveViewState(view);
@@ -97,85 +127,73 @@ export function useHrData() {
     }
   }, []);
 
+  const employeesQuery = useQuery({
+    queryKey: [
+      "hr",
+      "employees",
+      page,
+      size,
+      debouncedSearch,
+      statusFilter,
+      jobTitleFilter,
+      departmentFilter,
+      contractSoonOnly,
+      documentState,
+    ],
+    queryFn: () =>
+      listEmployees({
+        page,
+        pageSize: size,
+        q: debouncedSearch || undefined,
+        jobTitle: jobTitleFilter || undefined,
+        department: departmentFilter || undefined,
+        contractEndWithinDays: contractSoonOnly ? 30 : undefined,
+        documentState: documentState || undefined,
+        ...(statusFilter === "all"
+          ? { excludeStatus: "resigned" }
+          : { status: statusFilter }),
+      }),
+  });
+
+  const statsQuery = useQuery({
+    queryKey: ["hr", "stats"],
+    queryFn: async () => ({ ...EMPTY_STATS, ...(await getEmployeeStats()) }),
+  });
+
   /**
    * Services are fetched once, not on every page/search change: the only
    * consumer is the form's skills step, and `/services?limit=1000` is the
    * heaviest request the board made.
    */
-  const fetchServices = useCallback(async () => {
-    try {
+  const servicesQuery = useQuery({
+    queryKey: ["hr", "services"],
+    queryFn: async () => {
       const response = await api.get("/services", { params: { limit: 1000 } });
-      setAllServices(response.data || []);
-    } catch {
-      // The wizard offers an empty service list; the roster is unaffected.
-    }
-  }, []);
+      return (response.data || []) as ServiceRecord[];
+    },
+    staleTime: 5 * 60_000,
+  });
 
   useEffect(() => {
-    void fetchServices();
-  }, [fetchServices]);
-
-  /**
-   * The strip is a readout, not a gate. On failure it keeps the last good
-   * numbers rather than replacing the whole board with an error.
-   */
-  const fetchStats = useCallback(async () => {
-    try {
-      const response = await api.get("/employees/stats");
-      setStats({ ...EMPTY_STATS, ...(response.data || {}) });
-    } catch {
-      // Keep the previous aggregate; the next successful refresh corrects it.
+    if (employeesQuery.isError && !errorNotified.current) {
+      errorNotified.current = true;
+      toast.error(t("hr.loadFailed"));
     }
-  }, []);
+    if (employeesQuery.isSuccess) errorNotified.current = false;
+  }, [employeesQuery.isError, employeesQuery.isSuccess, t]);
 
-  const fetchEmployees = useCallback(async () => {
-    try {
-      setLoading(true);
-      const response = await api.get("/employees", {
-        params: {
-          page,
-          page_size: size,
-          ...(debouncedSearch ? { q: debouncedSearch } : {}),
-          ...(statusFilter === "all"
-            ? { excludeStatus: "resigned" }
-            : { status: statusFilter }),
-        },
-      });
-
-      const normalized = normalizeListResponse(response);
-      setEmployees(normalized.items.map(normalizeEmployeeRecord));
-
-      const headers =
-        (response as { headers?: Record<string, unknown> }).headers ?? {};
-      const headerTotal = headers["x-total-count"] ?? headers["X-Total-Count"];
-      const parsedTotal = Number(headerTotal);
-      setTotalCount(
-        Number.isFinite(parsedTotal) && parsedTotal >= 0
-          ? parsedTotal
-          : normalized.items.length,
-      );
-
-      setLoadError(false);
-      errorNotified.current = false;
-      // Independent: a slow stats endpoint must not hold the roster hostage.
-      void fetchStats();
-    } catch {
-      setLoadError(true);
-      setEmployees([]);
-      setTotalCount(0);
-      if (!errorNotified.current) {
-        errorNotified.current = true;
-        toast.error(t("hr.loadFailed"));
-      }
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (employeesQuery.isSuccess || employeesQuery.isError) {
       setIsInitialLoading(false);
     }
-  }, [page, size, debouncedSearch, statusFilter, fetchStats, t]);
+  }, [employeesQuery.isSuccess, employeesQuery.isError]);
 
-  useEffect(() => {
-    void fetchEmployees();
-  }, [fetchEmployees]);
+  const fetchEmployees = useCallback(async () => {
+    // Independent: a slow stats endpoint must not hold the roster hostage.
+    await Promise.allSettled([employeesQuery.refetch(), statsQuery.refetch()]);
+  }, [employeesQuery, statsQuery]);
+
+  const employees = employeesQuery.data?.items ?? EMPTY_EMPLOYEES;
 
   const filteredEmployees = useMemo(() => {
     // The server already excluded leavers; this is the same rule stated once
@@ -188,29 +206,35 @@ export function useHrData() {
   // search request is in flight. Page changes are not searches.
   const searchPending =
     searchTerm.trim() !== debouncedSearch ||
-    (loading && debouncedSearch.length > 0);
+    (employeesQuery.isFetching && debouncedSearch.length > 0);
 
   return {
     employees,
-    setEmployees,
-    allServices,
-    setAllServices,
-    loading,
+    allServices: servicesQuery.data ?? EMPTY_SERVICES,
+    loading: employeesQuery.isFetching,
     isInitialLoading,
-    loadError,
+    loadError: employeesQuery.isError,
     searchPending,
     searchTerm,
     setSearchTerm,
     statusFilter,
     setStatusFilter,
+    jobTitleFilter,
+    setJobTitleFilter,
+    departmentFilter,
+    setDepartmentFilter,
+    contractSoonOnly,
+    setContractSoonOnly,
+    documentState,
+    setDocumentState,
     activeView,
     setActiveView,
     filteredEmployees,
-    stats,
+    stats: statsQuery.data ?? EMPTY_STATS,
     fetchEmployees,
     page,
     setPage,
     size,
-    totalCount,
+    totalCount: employeesQuery.data?.total ?? 0,
   };
 }

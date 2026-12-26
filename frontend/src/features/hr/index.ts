@@ -39,6 +39,10 @@ export type {
 } from "@/features/hr/types";
 export { useHrData } from "@/features/hr/hooks/useHrData";
 export { useEmployeeForm } from "@/features/hr/hooks/useEmployeeForm";
+export { useEmployeeDraft } from "@/features/hr/hooks/useEmployeeDraft";
+export { useSavedViews } from "@/features/hr/hooks/useSavedViews";
+export { default as BulkArchiveDialog } from "@/features/hr/components/BulkArchiveDialog";
+export { default as OnboardingChecklist } from "@/features/hr/components/OnboardingChecklist";
 export { useEmployeeDocuments } from "@/features/hr/hooks/useEmployeeDocuments";
 export { default as HrStatStrip } from "@/features/hr/components/HrStatStrip";
 export type {
@@ -61,3 +65,17 @@ export { default as DocumentsTab } from "@/features/hr/components/form/Documents
 export { default as ReviewTab } from "@/features/hr/components/form/ReviewTab";
 export { default as MoneyInput } from "@/features/hr/components/form/MoneyInput";
 export { default as employeeDocumentService } from "@/features/hr/services/employeeDocumentService";
+export {
+  listEmployees,
+  getEmployeeStats,
+  getExpiringContracts,
+  getEmployeeActivity,
+  getArchiveImpact,
+  archiveEmployee,
+  restoreEmployee,
+  syncEmployeeServices,
+  createEmployee,
+  updateEmployee,
+} from "@/features/hr/api/employees";
+export type { EmployeeListParams, ExpiringContract } from "@/features/hr/api/employees";
+export { default as EmployeeWizard } from "@/features/hr/components/EmployeeWizard";

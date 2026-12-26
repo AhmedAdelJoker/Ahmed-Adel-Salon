@@ -1,156 +1,25 @@
 import { Activity, Clock, Globe, Sparkles, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { StatCard } from "@/components/shared/PremiumUI";
+import { StatStrip } from "@/components/shared/StatStrip";
+import { useBookings } from "@/features/bookings/state/BookingsContext";
 
-interface StatsShape {
-  total: number;
-  online: number;
-  waiting: number;
-  reception: number;
-  cancelled: number;
-}
-
-export default function BookingsStatsGrid({
-  stats,
-  setActiveTab,
-  setQuickFilter,
-}: {
-  stats: StatsShape;
-  setActiveTab: (v: string) => void;
-  setQuickFilter: (v: string) => void;
-}) {
+export default function BookingsStatsGrid() {
+  // Plain KPI mirrors: the tab bar owns filtering, so these no longer act as
+  // a second (and contradictory) filter system. When the server aggregate is
+  // available it wins over the client-derived counts.
+  const { stats, summary } = useBookings();
   const { t } = useTranslation("bookings");
+  const value = (client: number, server?: number) =>
+    summary && typeof server === "number" ? server : client;
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => {
-          setActiveTab("الكل");
-          setQuickFilter("all");
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            setActiveTab("الكل");
-            setQuickFilter("all");
-          }
-        }}
-        className="cursor-pointer transition-transform hover:scale-[1.02]"
-      >
-        <StatCard
-          label={t("stats.total")}
-          value={stats.total}
-          icon={Activity}
-          variant="primary"
-          trend={undefined}
-          trendValue={undefined}
-        />
-      </div>
-
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => {
-          setActiveTab("أونلاين");
-          setQuickFilter("all");
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            setActiveTab("أونلاين");
-            setQuickFilter("all");
-          }
-        }}
-        className="cursor-pointer transition-transform hover:scale-[1.02]"
-      >
-        <StatCard
-          label={t("stats.online")}
-          value={stats.online}
-          icon={Globe}
-          variant="info"
-          trend={undefined}
-          trendValue={undefined}
-        />
-      </div>
-
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => {
-          setActiveTab("بانتظار الخدمة");
-          setQuickFilter("all");
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            setActiveTab("بانتظار الخدمة");
-            setQuickFilter("all");
-          }
-        }}
-        className="cursor-pointer transition-transform hover:scale-[1.02]"
-      >
-        <StatCard
-          label={t("stats.waiting")}
-          value={stats.waiting}
-          icon={Clock}
-          variant="warning"
-          trend={undefined}
-          trendValue={undefined}
-        />
-      </div>
-
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => {
-          setActiveTab("عند الاستقبال");
-          setQuickFilter("all");
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            setActiveTab("عند الاستقبال");
-            setQuickFilter("all");
-          }
-        }}
-        className="cursor-pointer transition-transform hover:scale-[1.02]"
-      >
-        <StatCard
-          label={t("stats.reception")}
-          value={stats.reception}
-          icon={Sparkles}
-          variant="success"
-          trend={undefined}
-          trendValue={undefined}
-        />
-      </div>
-
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => {
-          setActiveTab("الملغاة");
-          setQuickFilter("all");
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            setActiveTab("الملغاة");
-            setQuickFilter("all");
-          }
-        }}
-        className="cursor-pointer transition-transform hover:scale-[1.02]"
-      >
-        <StatCard
-          label={t("stats.cancelled")}
-          value={stats.cancelled}
-          icon={X}
-          variant="danger"
-          trend={undefined}
-          trendValue={undefined}
-        />
-      </div>
-    </div>
+    <StatStrip
+      items={[
+        { label: t("stats.total"), value: value(stats.total, summary?.total), icon: Activity, tone: "default" },
+        { label: t("stats.online"), value: value(stats.online, summary?.online), icon: Globe, tone: "info" },
+        { label: t("stats.waiting"), value: value(stats.waiting, summary?.waiting), icon: Clock, tone: "warning" },
+        { label: t("stats.reception"), value: value(stats.reception, summary?.at_reception), icon: Sparkles, tone: "success" },
+        { label: t("stats.cancelled"), value: value(stats.cancelled, summary?.cancelled), icon: X, tone: "danger" },
+      ]}
+    />
   );
 }

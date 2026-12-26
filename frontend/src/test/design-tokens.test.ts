@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { cn } from "@/lib/core/utils";
 
 const SRC = join(__dirname, "..");
 const STYLES_DIR = join(SRC, "styles");
@@ -85,18 +86,20 @@ const LITERAL_COLOR_ALLOWLIST = new Set([
   "pages/cashier/POS/components/SuccessOverlay.tsx", // canvas confetti
   "components/layout/DynamicBackground.tsx", // decorative gradient
   "components/shared/ThemeSwitcher.tsx", // inline preview swatches
-  "components/shared/AppearancePanel.tsx", // accent swatches must show the colour they select
+  "features/settings/personal/AppearanceTab.tsx", // accent swatches must show the colour they select
   "lib/export/utils.ts", // builds HTML/PDF strings outside the DOM
   "lib/export/customerPDF.ts", // standalone print document outside the app CSS scope
   "features/attendance/utils/attendance.ts", // standalone print document outside the app CSS scope
   "features/attendance/components/ArchiveView.tsx", // standalone print document outside the app CSS scope
   "features/inventory-archive/print.ts", // standalone print document outside the app CSS scope
+  "features/pos/shiftReport.ts", // standalone print document outside the app CSS scope
   "features/attendance/components/MonthlyRegister.tsx", // standalone print document outside the app CSS scope
   "features/operational-reports/print.ts", // standalone print document outside the app CSS scope
   "features/financial-reports/print.ts", // standalone print document outside the app CSS scope
   "features/expenses/hooks/useExpensesData.ts", // standalone print document outside the app CSS scope
   "features/expenses/components/ExpenseDetailsPanel.tsx", // standalone print document outside the app CSS scope
   "features/pos/utils.ts", // canvas confetti particle colours
+  "features/bookings/components/BulkActionBar.tsx", // standalone print document (bulk-actions sheet)
 ]);
 
 /**
@@ -113,6 +116,22 @@ function isTestFile(rel: string): boolean {
 }
 
 describe("design tokens", () => {
+  it("uses the semantic action color for primary buttons", () => {
+    const button = readFileSync(join(SRC, "components/ui/button.tsx"), "utf-8");
+    expect(button).toContain(
+      "bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:bg-primary-strong",
+    );
+  });
+
+  it("keeps semantic foreground colors when merging custom type sizes", () => {
+    expect(cn("bg-accent text-primary-foreground text-label-sm font-bold")).toBe(
+      "bg-accent text-primary-foreground text-label-sm font-bold",
+    );
+    expect(cn("text-sm text-primary-foreground text-label-sm")).toBe(
+      "text-primary-foreground text-label-sm",
+    );
+  });
+
   it("ships the v2 token layer as separate stylesheets", () => {
     // Guards the aggregator contract: index.css must stay a thin entry point,
     // and the ramp/semantic/legacy layers must remain individually addressable.

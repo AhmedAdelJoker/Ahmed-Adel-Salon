@@ -7,6 +7,10 @@
     "subtitle": "Manage customer database and build lasting loyalty relationships",
     "loading": "Loading customers..."
   },
+  "scope": {
+    "active": "Active",
+    "archived": "Archived"
+  },
   "header": {
     "import": "Import",
     "export": "Export",
@@ -122,6 +126,8 @@
     "lastVisit": "Last visit",
     "archivedAt": "Archived at",
     "tier": "Tier",
+    "archiveReason": "Archive reason",
+    "deletedBy": "Deleted by",
     "restore": "Restore"
   },
   "tabs": {
@@ -133,10 +139,15 @@
     "title": "Archive customer",
     "description": "Are you sure you want to archive {{name}}? They will be moved to the archive and can be restored later by the owner from the archive page.",
     "confirm": "Yes, archive",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "reasonLabel": "Archive reason (optional)",
+    "reasonPlaceholder": "e.g. duplicate customer / customer requested deletion / inactive account...",
+    "reasonHint": "Stored in the archive record and shown when restoring or permanently deleting.",
+    "defaultReason": "Manual archive from the customer records"
   },
   "toasts": {
     "loadFailed": "Failed to load customer data",
+    "retry": "Retry",
     "statsFailed": "Customer statistics",
     "saveSuccess": "Customer added successfully",
     "updateSuccess": "Customer details updated",
@@ -146,6 +157,9 @@
     "importSuccess": "Customers imported successfully",
     "importFailed": "Failed to import customers",
     "viewArchive": "View archive",
+    "undo": "Undo",
+    "restoreSuccess": "Customer restored",
+    "restoreFailed": "Failed to restore customer",
     "namePhoneRequired": "Name and phone number are required"
   },
   "search": {
@@ -167,7 +181,8 @@
     "noHistory": "No tier change history",
     "changedTo": "Changed to",
     "changedBy": "Changed by",
-    "date": "Date"
+    "date": "Date",
+    "showingLatest": "Showing the latest {{count}} of {{total}} changes"
   },
   "status": {
     "PENDING": "Pending",
@@ -252,9 +267,15 @@
     "selected": "{{count}} customers selected",
     "selectAll": "Select all",
     "selectNone": "Select none",
-    "delete": "Delete selected",
-    "deleteSelected": "Delete selected customers",
-    "deleteConfirm": "Are you sure you want to delete {{count}} customers? This cannot be undone."
+    "delete": "Archive selected",
+    "deleteSelected": "Archive selected customers",
+    "deleteConfirm": "Archive {{count}} customers? You can undo right away from the notification, or restore them later from the archive.",
+    "dialogTitle": "Archive selected customers",
+    "archived": "Archived {{count}} customers",
+    "restored": "Customers restored",
+    "undo": "Undo",
+    "archiveFailed": "Could not archive customers. Please retry.",
+    "restoreFailed": "Could not restore customers from the archive."
   },
   "heatmap": {
     "title": "Peak Visit Hours Heatmap",
@@ -269,6 +290,7 @@
     "date": "Date",
     "type": "Type",
     "amount": "Amount",
+    "showingLatest": "Showing the latest {{count}} of {{total}} discounts",
     "discountType": {
       "percentage": "Percentage",
       "fixed": "Fixed amount",
@@ -281,14 +303,31 @@
   },
   "duplicatesAlert": {
     "title": "Found {{groupCount}} duplicate customer groups",
-    "hint": "Customers sharing the same phone number — merging keeps records in one place",
+    "hint": "Customers who are likely the same person (matching phone or name) — merging keeps records in one place",
+    "truncated": "The shown results are part of a larger scan; more groups may exist.",
     "count": "{{customerCount}} customers",
     "merge": "Start merge"
   },
   "mergeDialog": {
     "title": "Merge duplicate customers",
-    "subtitle": "Customer groups sharing the same phone number — choose which row to keep from each group",
+    "subtitle": "Customer groups who are likely the same person (matching phone or name) — choose which record to keep from each group",
     "mergeWith": "Merge rest into selected",
+    "comparisonField": "Field",
+    "emptyValue": "—",
+    "aggregateNote": "Loyalty points, visits and spend are added during merge; no history or balance is lost. Tier is recalculated.",
+    "groupTruncated": "This group is shortened; remaining records are in the scan.",
+    "fields": {
+      "first_name": "First name",
+      "last_name": "Last name",
+      "phone": "Phone",
+      "second_phone": "Additional phone",
+      "email": "Email",
+      "notes": "Notes",
+      "loyalty_points": "Loyalty points",
+      "visits_count": "Visits",
+      "lifetime_spend": "Lifetime spend",
+      "current_tier": "Loyalty tier"
+    },
     "refresh": "Refresh",
     "close": "Close",
     "noDuplicates": "No duplicate groups currently",
@@ -296,6 +335,12 @@
     "confirm": "Will merge {{count}} customers into «{{name}}».\nAll appointments, invoices, and sessions will be moved to the kept customer, and the rest archived with a merge reason recorded.\nProceed?",
     "success": "Group merged successfully",
     "failed": "Failed to merge group",
+    "reason": {
+      "phone": "Same phone",
+      "phone_tail": "Same last 9 digits",
+      "name": "Same name",
+      "name_fuzzy": "Similar name"
+    },
     "keep": "Keep"
   },
   "bookingModal": {
@@ -337,6 +382,7 @@
   "quickActions": {
     "whatsapp": "Send WhatsApp message",
     "reminder": "Send appointment reminder",
+    "reminderMessage": "Hello {{name}}, this is a reminder about your upcoming appointment at Salon Pro. We look forward to seeing you!",
     "printCard": "Print customer card",
     "transferPOS": "Transfer to POS",
     "bookAppointment": "Book new appointment",

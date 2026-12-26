@@ -1,4 +1,5 @@
 from sqlalchemy import (
+    CheckConstraint,
     Column,
     Index,
     Integer,
@@ -29,6 +30,21 @@ class AppointmentService(Base):
     # identical indexes on one column, costing writes and disk for nothing.
     __table_args__ = (
         Index("ix_appointment_services_appointment", "appointment_id"),
+        # Snapshot lines are historical facts about a booking; a non-positive
+        # quantity or a negative price/duration is always a writer bug, and
+        # the invoice path already rejects both — enforce at the store too.
+        CheckConstraint(
+            "quantity > 0",
+            name="ck_appointment_services_quantity_positive",
+        ),
+        CheckConstraint(
+            "price_snapshot >= 0",
+            name="ck_appointment_services_price_non_negative",
+        ),
+        CheckConstraint(
+            "duration_snapshot_minutes >= 0",
+            name="ck_appointment_services_duration_non_negative",
+        ),
     )
 
     id = Column(Integer, primary_key=True, index=True)

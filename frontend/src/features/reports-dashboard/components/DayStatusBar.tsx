@@ -13,7 +13,7 @@ export interface DayStatusBarProps {
   className?: string;
 }
 
-const money = (value: number) => formatCurrency(Math.round(value));
+const money = (value: number) => formatCurrency(value);
 
 function when(stamp: string | null): string {
   const parsed = parseBackendStamp(stamp);
@@ -44,12 +44,12 @@ export function DayStatusBar({ status, unavailable = false, className }: DayStat
     return (
       <div
         className={cn(
-          "flex items-center gap-3 rounded-2xl border border-dashed border-line px-4 py-3",
+          "flex items-center gap-3 rounded-xl border border-dashed border-line px-4 py-3",
           className,
         )}
       >
         <Moon size={16} className="shrink-0 text-content-secondary" />
-        <span className="text-[10px] font-black text-content-secondary">
+        <span className="text-xs font-black text-content-secondary">
           {t("dayStatus.unavailable")}
         </span>
       </div>
@@ -62,22 +62,22 @@ export function DayStatusBar({ status, unavailable = false, className }: DayStat
     return (
       <div
         className={cn(
-          "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-raised px-4 py-3",
+          "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-raised px-4 py-3",
           className,
         )}
       >
         <span className="inline-flex items-center gap-2">
           <Moon size={15} className="shrink-0 text-content-secondary" />
-          <span className="text-[11px] font-black text-content">{t("dayStatus.closed")}</span>
+          <span className="text-xs font-black text-content">{t("dayStatus.closed")}</span>
         </span>
 
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-content-secondary">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-content-secondary">
           <Clock size={12} />
           {t("dayStatus.lastClosed")} {when(status.last_closed_at)}
         </span>
 
         {status.last_closing_cash != null && (
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-content-secondary">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-content-secondary">
             <Wallet size={12} />
             {money(status.last_closing_cash)}
           </span>
@@ -89,8 +89,8 @@ export function DayStatusBar({ status, unavailable = false, className }: DayStat
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border px-4 py-3",
-        shift.overdue ? "border-danger/30 bg-danger-soft" : "border-success/25 bg-success-soft",
+        "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-4 py-3",
+        shift.overdue ? "border-danger/40 bg-raised" : "border-line bg-raised",
         className,
       )}
     >
@@ -99,23 +99,23 @@ export function DayStatusBar({ status, unavailable = false, className }: DayStat
           size={15}
           className={cn("shrink-0", shift.overdue ? "text-danger" : "text-success")}
         />
-        <span className={cn("text-[11px] font-black", shift.overdue ? "text-danger" : "text-success")}>
+        <span className={cn("text-xs font-black", shift.overdue ? "text-danger" : "text-success")}>
           {shift.overdue ? t("dayStatus.overdue") : t("dayStatus.open")}
         </span>
       </span>
 
-      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-content-secondary">
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-content-secondary">
         <Clock size={12} />
         {t("dayStatus.since")} {shift.hours_open ?? "—"}{shift.hours_open != null ? t("dayStatus.hours") : ""}
       </span>
 
-      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-content-secondary">
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-content-secondary">
         <Wallet size={12} />
         {t("dayStatus.openingCash")} {money(shift.opening_cash)}
       </span>
 
       {shift.overdue && (
-        <span className="text-[9px] font-black text-danger">
+        <span className="text-[11px] font-black text-danger">
           {t("dayStatus.notClosed")}
         </span>
       )}

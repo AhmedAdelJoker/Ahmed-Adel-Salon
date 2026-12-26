@@ -1,14 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { usePOS } from "@/features/pos";
+import { usePOS, usePOSCatalog, usePOSQueue } from "@/features/pos";
 import { Card } from "@/components/ui/card";
 import api from "@/services/api";
 import { toast } from "react-hot-toast";
-import {
-  triggerSuccessEffect,
-  isOpenShiftStatus,
-  cartLineNeedsExpert,
-} from "@/features/pos/utils";
+import { useAuth } from "@/context/AuthContext";
+import { isOpenShiftStatus, cartLineNeedsExpert } from "@/features/pos/utils";
 import { digitsOnly } from "@/features/hr/utils/digits";
 import {
   enqueueOfflineInvoice,
@@ -34,6 +31,10 @@ import {
  */
 const CheckoutBar = () => {
   const { t } = useTranslation("pos");
+  const { user } = useAuth();
+  // Idempotency is scoped to the creator on the server, so the offline queue
+  // entry must carry the same user. A missing id means "do not queue".
+  const userId = user?.id ?? user?.user_id ?? null;
   const {
     cart,
     saleMode,
@@ -46,19 +47,23 @@ const CheckoutBar = () => {
     selectedCustomerId,
     customerName,
     customerPhone,
-    activeAppointmentId,
     isSubmitting,
     setIsSubmitting,
     currentShift,
-    fetchReadyAppointments,
     setLastInvoice,
     setCompletedCustomerName,
     setCompletedBarberName,
-    barbers,
     subtotal,
     finalTotal,
+    serviceCharge,
     discountAllowance,
     loyaltyDiscount,
+    pointsToRedeem,
+    setPointsToRedeem,
+    redemptionDiscount,
+    availableLoyaltyPoints,
+    maxRedeemablePoints,
+    redemptionRate,
     isSplitPayment,
     setIsSplitPayment,
     splitLines,
@@ -67,12 +72,17 @@ const CheckoutBar = () => {
     updateCartItemQuantity,
     assignBarberToAll,
     setShowApprovalModal,
+    discountReason,
+    setDiscountReason,
+    approvalToken,
     taxRate,
     taxAmount,
     validateCustomer,
     resetPOS,
     removeFromCart,
   } = usePOS();
+  const { barbers } = usePOSCatalog();
+  const { fetchReadyAppointments, activeAppointmentId } = usePOSQueue();
 
   // Feedback tones are synthesized locally (WebAudio) — no external asset
   // dependency, so they work offline and can't fail if a CDN is blocked.
@@ -194,6 +204,14 @@ const CheckoutBar = () => {
       return;
     }
 
+    // Owner rule `requireDiscountReason`: a discount needs a reason before we
+    // send anything to the till; catches it client-side before any request.
+    if (Number(discount || 0) > 0 && !discountReason.trim()) {
+      playErrorSound();
+      toast.error(t("totals.discount_reason_required"));
+      return;
+    }
+
     if (isSplitPayment) {
       const totalPaid = splitLines.reduce(
         (sum, line) => sum + Number(line.amount || 0),
@@ -232,7 +250,7 @@ const CheckoutBar = () => {
       // later rename/merge of the customer row cannot rewrite history.
       customer_name: customerName.trim() || null,
       customer_phone: customerPhone.trim() ? digitsOnly(customerPhone) : null,
-      payment_method: isSplitPayment ? "split" : paymentMethod.toLowerCase(),
+      payment_method: isSplitPayment ? "split" : paymentMethod,
       split_payments: isSplitPayment
         ? splitLines
             .map((line) => ({
@@ -242,6 +260,9 @@ const CheckoutBar = () => {
             .filter((line) => line.amount > 0)
         : null,
       discount_amount: Number(discount || 0),
+      points_redeemed: Math.max(0, Number(pointsToRedeem || 0)),
+      discount_reason: discountReason.trim() || null,
+      approval_token: approvalToken || null,
       appointment_id: activeAppointmentId || null,
       items: cart.map((item) => ({
         item_type: item.type,
@@ -264,6 +285,17 @@ const CheckoutBar = () => {
     try {
       setIsSubmitting(true);
 
+      // Server-priced quote first: if a catalogue price changed since this
+      // screen loaded, stop here instead of charging the new price quietly.
+      // A network failure falls into the recoverable branch below and the
+      // sale is queued offline exactly as before.
+      const quoteRes = await api.post("/invoices/quote", payload);
+      const quotedTotal = Number(quoteRes.data?.total_amount);
+      if (!Number.isFinite(quotedTotal) || Math.abs(quotedTotal - finalTotal) > 0.01) {
+        toast.error(t("checkout.prices_changed"));
+        return;
+      }
+
       const response = await api.post("/invoices/manual", payload, {
         headers: { "Idempotency-Key": idempotencyKey },
       });
@@ -274,7 +306,6 @@ const CheckoutBar = () => {
       setCompletedCustomerName(saleCustomerName);
       setCompletedBarberName(saleBarberName);
       playSuccessSound();
-      triggerSuccessEffect();
       toast.success(t("checkout.success"));
 
       // The sale is committed. Return the till to the session queue so the
@@ -290,12 +321,12 @@ const CheckoutBar = () => {
       // success path clears so cashier can't double-sell it, but skip the
       // success overlay (there is no invoice number to print yet).
       if (isRecoverableNetworkError(error)) {
-        const captured = enqueueOfflineInvoice(payload, idempotencyKey);
+        const captured = enqueueOfflineInvoice(payload, idempotencyKey, userId);
         if (captured) {
           setCompletedCustomerName(saleCustomerName);
           setCompletedBarberName(saleBarberName);
           resetPOS({ silent: true });
-          const pending = loadOfflineQueue().length;
+          const pending = loadOfflineQueue(userId).length;
           toast(t("checkout.offline_queued", { count: pending }), {
             icon: "🛜",
             duration: 8000,
@@ -308,23 +339,39 @@ const CheckoutBar = () => {
 
       playErrorSound();
       const err = error as {
+        code?: string;
         response?: { status?: number; data?: { detail?: unknown } };
       };
       const detail = err?.response?.data?.detail;
-      // Discount cap breach arrives as 403 from POST /invoices/manual — open
-      // the approval dialog so the manager flow starts immediately.
+      const errorCode = err?.code;
+      // Discount cap breach and the above-limit approval gate both arrive
+      // as 403 — open the approval dialog so the manager flow starts
+      // immediately. The structured code (preserved by the API interceptor)
+      // distinguishes the gate that a token can clear.
       if (err?.response?.status === 403) {
         setShowApprovalModal(true);
       }
       toast.error(
-        typeof detail === "string" && detail.trim()
-          ? detail
-          : t("checkout.failed"),
+        errorCode === "MANAGER_APPROVAL_REQUIRED"
+          ? t("approval.high_total_title")
+          : typeof detail === "string" && detail.trim()
+            ? detail
+            : t("checkout.failed"),
       );
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  // After the manager-approval dialog saves credentials, retry the same sale
+  // automatically — same idempotency key path, no manual second press.
+  useEffect(() => {
+    const retry = () => {
+      void handleCheckout();
+    };
+    window.addEventListener("pos:approval-saved", retry);
+    return () => window.removeEventListener("pos:approval-saved", retry);
+  });
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
@@ -358,10 +405,19 @@ const CheckoutBar = () => {
           subtotal={subtotal}
           discount={discount}
           setDiscount={setDiscount}
+          discountReason={discountReason}
+          setDiscountReason={setDiscountReason}
           discountAllowance={discountAllowance}
           loyaltyDiscount={loyaltyDiscount}
+          pointsToRedeem={pointsToRedeem}
+          setPointsToRedeem={setPointsToRedeem}
+          redemptionDiscount={redemptionDiscount}
+          availableLoyaltyPoints={availableLoyaltyPoints}
+          maxRedeemablePoints={maxRedeemablePoints}
+          redemptionRate={redemptionRate}
           taxRate={taxRate}
           taxAmount={taxAmount}
+          serviceCharge={serviceCharge}
           finalTotal={finalTotal}
           paymentMethod={paymentMethod}
           setPaymentMethod={setPaymentMethod}

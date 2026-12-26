@@ -1,8 +1,29 @@
-export { usePayroll, YEARS, toNumber, calculateNetSalary, formatSignedPct, pctLabel } from "@/features/payroll/hooks/usePayroll";
-export { default as salaryAdvanceService } from "@/features/payroll/services/salaryAdvanceService";
-export { default as PeriodChartPanel } from "@/features/payroll/components/PeriodChartPanel";
+/**
+ * The payroll feature's public interface.
+ *
+ * Everything outside the feature reaches it through this file; the internals
+ * (hooks, services, components) stay private to it.
+ */
+export { usePayroll, PAGE_SIZES, toNumber } from "@/features/payroll/hooks/usePayroll";
+export { usePayrollDischarge } from "@/features/payroll/hooks/usePayrollDischarge";
+export { default as PayrollHero } from "@/features/payroll/components/PayrollHero";
+export { default as PayrollInsights } from "@/features/payroll/components/PayrollInsights";
 export { default as StaffSnapshot } from "@/features/payroll/components/StaffSnapshot";
 export { default as PayrollTable } from "@/features/payroll/components/PayrollTable";
 export { default as PayrollModals } from "@/features/payroll/components/PayrollModals";
-export { StatusBadge as PayrollStatusBadge } from "@/features/payroll/components/StaffSnapshot";
-export { Field as PayrollField } from "@/features/payroll/components/PayrollModals";
+export { DischargePanel } from "@/features/payroll/components/DischargePanel";
+export { PAYROLL_CARD_SURFACE } from "@/features/payroll/payrollSurface";
+export { PayrollStatusBadge } from "@/features/payroll/components/PayrollStatusBadge";
+export { PayrollDensityControl } from "@/features/payroll/components/PayrollDensityControl";
+export { PayrollPeriodLockControl } from "@/features/payroll/components/PayrollPeriodLockControl";
+export { PayrollExportBuilder } from "@/features/payroll/components/PayrollExportBuilder";
+export { PayrollAnomalies } from "@/features/payroll/components/PayrollAnomalies";
+export { PayrollCurrencyControl } from "@/features/payroll/components/PayrollCurrencyControl";
+export { usePayrollMoney } from "@/features/payroll/hooks/usePayrollMoney";
+export { usePayrollArchiveFilters } from "@/features/payroll/hooks/usePayrollArchiveFilters";
+export {
+  ARCHIVE_LIMITS,
+  ARCHIVE_MONTHS,
+  ARCHIVE_STATUSES,
+  type ArchiveFilters,
+} from "@/features/payroll/archiveFilters";

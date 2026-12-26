@@ -1,29 +1,30 @@
 import { useMemo, useState, useCallback, useEffect } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2 } from "lucide-react";
 import api, { staticURL } from "@/services/api";
-import { validateImageSize } from "@/lib/media/upload";
 import {
-  visibleFormTabs,
-  hiddenFormSteps,
+  archiveEmployee,
+  createEmployee,
+  findIdentityConflicts,
+  getArchiveImpact,
+  syncEmployeeServices,
+  updateEmployee,
+} from "@/features/hr/api/employees";
+import {
   JOB_TITLE_BLUEPRINTS,
   defaultForm,
+  visibleFormTabs,
 } from "@/features/hr/utils/constants";
-import type { FormStep } from "@/features/hr/utils/constants";
 import {
   SERVICE_PROVIDER_JOB_TITLES,
   isCustomJobTitleValue,
-  isServiceProviderJobTitle,
   normalizeEmployeeRecord,
 } from "@/features/hr/utils/helpers";
 import {
   validatePhone,
   validateEmployeeEmail,
-  findPhoneConflict,
-  phoneDigits,
 } from "@/features/hr/utils/phone";
-import { analyzeNationalId, findNationalIdConflict } from "@/features/hr/utils/nationalId";
+import { analyzeNationalId } from "@/features/hr/utils/nationalId";
 import {
   validatePersonName,
   validateUsername,
@@ -36,13 +37,10 @@ import {
   collectEmployeeFormIssues,
   issuesForStep,
 } from "@/features/hr/utils/formIssues";
-import {
-  readEmployeeDraft,
-  writeEmployeeDraft,
-  clearEmployeeDraft,
-  formIsWorthKeeping,
-  type EmployeeDraft,
-} from "@/features/hr/utils/draft";
+import { useEmployeeDraft } from "@/features/hr/hooks/useEmployeeDraft";
+import { useEmployeeImage } from "@/features/hr/hooks/useEmployeeImage";
+import { getDynamicTabs, getHiddenSteps } from "@/features/hr/utils/formTabs";
+import { buildEmployeePayload } from "@/features/hr/utils/payload";
 import type { EmployeeRecord } from "@/types/employee";
 import type { ArchiveForm, EmployeeArchiveImpact } from "@/features/hr/types";
 
@@ -77,16 +75,6 @@ const JOB_TITLE_TO_USER_ROLE: Record<string, string> = {
   other: "barber",
 };
 
-/** Mirrors `UserRole` in `app/core/roles.py`. */
-const VALID_USER_ROLES = new Set([
-  "owner",
-  "admin",
-  "manager",
-  "cashier",
-  "barber",
-  "accountant",
-]);
-
 /**
  * Employee form wizard state: modal, tabs, image upload, submit and
  * status toggle. Extracted from pages/owner/HRManagement (Phase 3).
@@ -107,59 +95,39 @@ export function useEmployeeForm(fetchEmployees: () => Promise<void>) {
   const [formData, setFormData] = useState<EmployeeRecord>(
     defaultForm as EmployeeRecord,
   );
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const { imagePreview, setImagePreview, uploading, handleImageChange } =
+    useEmployeeImage({ setFormData });
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [customJobTitle, setCustomJobTitle] = useState(false);
-  // A resume offer for an unfinished new-employee form, and when the current
-  // draft was written (for the "saved" note beside the button).
-  const [draftOffer, setDraftOffer] = useState<EmployeeDraft | null>(null);
-  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
+  const {
+    draftOffer,
+    draftSavedAt,
+    offerDraftIfAny,
+    keepDraftOnClose,
+    saveDraft,
+    resumeDraft,
+    dismissDraft,
+    clearDraftState,
+  } = useEmployeeDraft({
+    editingEmp,
+    formData,
+    activeTab,
+    customJobTitle,
+    setFormData,
+    setCustomJobTitle,
+    setActiveTab,
+    setIsModalOpen,
+  });
 
-  // Dynamic Tabs based on Role
-  const DYNAMIC_TABS = useMemo(() => {
-    const tabKey: Record<string, string> = {
-      personal: "hr.tabPersonal",
-      work: "hr.tabWork",
-      system: "hr.tabSystem",
-      skills: "hr.tabSkills",
-      financial: "hr.tabFinancial",
-      assistant: "hr.tabAssistant",
-      documents: "hr.tabDocuments",
-    };
-    const visible = visibleFormTabs(formData.jobTitle).map((tab) => ({
-      ...tab,
-      label: t(tabKey[tab.id] || "hr.reviewAndApprove", { defaultValue: tab.label }),
-    }));
+  const DYNAMIC_TABS = useMemo(
+    () => getDynamicTabs(formData.jobTitle, t),
+    [formData.jobTitle, t],
+  );
 
-    // Add Review step at the end
-    return [
-      ...visible,
-      {
-        id: "review" as const,
-        label: t("hr.reviewAndApprove"),
-        icon: CheckCircle2,
-      },
-    ] as Array<FormStep & { id: string }>;
-  }, [formData.jobTitle, t]);
-
-  // The steps this job title does not ask for, with the reason for each, so the
-  // wizard can explain the shrinking stepper instead of leaving a hole in it.
-  const hiddenSteps = useMemo(() => {
-    const stepKey: Record<string, string> = {
-      skills: "hr.stepSkillsNotApplicable",
-      assistant: "hr.stepAssistantNotApplicable",
-    };
-    const tabKey: Record<string, string> = {
-      skills: "hr.tabSkills",
-      assistant: "hr.tabAssistant",
-    };
-    return hiddenFormSteps(formData.jobTitle).map((s) => ({
-      ...s,
-      label: t(tabKey[s.id] || s.id, { defaultValue: s.label }),
-      reason: t(stepKey[s.id] || "", { defaultValue: s.reason }),
-    }));
-  }, [formData.jobTitle, t]);
+  const hiddenSteps = useMemo(
+    () => getHiddenSteps(formData.jobTitle, t),
+    [formData.jobTitle, t],
+  );
 
   /*
     Everything currently wrong, per step, from one pure function — the same
@@ -231,51 +199,6 @@ export function useEmployeeForm(fetchEmployees: () => Promise<void>) {
     }));
   }, []);
 
-  const handleImageChange = async (e: any) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (!validateImageSize(file)) {
-      e.target.value = "";
-      return;
-    }
-    // Instant local preview - user sees image immediately before server upload
-    const localPreview = URL.createObjectURL(file);
-    setImagePreview(localPreview);
-    try {
-      setUploading(true);
-      const uploadData = new FormData();
-      uploadData.append("file", file);
-      const res = await api.post("/employees/upload-image", uploadData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      const imageUrl = res.data?.url || res.data?.profile_image_url;
-      if (!imageUrl) throw new Error(t("hr.toastImageNoUrl"));
-      setFormData((prev) => ({ ...prev, profileImageUrl: imageUrl }));
-      // Replace blob preview with server URL (cache-busted)
-      const serverUrl = imageUrl.startsWith("http") ? imageUrl : `${staticURL}${imageUrl}`;
-      // Revoke old blob after server succeeds
-      setTimeout(() => URL.revokeObjectURL(localPreview), 2000);
-      setImagePreview(`${serverUrl}${serverUrl.includes("?") ? "&" : "?"}t=${Date.now()}`);
-      toast.success(t("hr.toastImageUploaded"));
-    } catch (error) {
-      const apiErr = error as { response?: { data?: { detail?: unknown } }; message?: string };
-      const msg = (apiErr?.response?.data?.detail as string) || apiErr?.message || t("hr.toastImageUploadFailed");
-      toast.error(String(msg));
-      /*
-        Revert the preview. It was a local object URL that never reached the
-        server, and leaving it up showed an image that was not stored — the
-        owner would save the form believing the photo was attached, and it would
-        be gone. An honest "no image" plus an error beats a silent loss.
-      */
-      URL.revokeObjectURL(localPreview);
-      setImagePreview(null);
-      setFormData((prev) => ({ ...prev, profileImageUrl: "" }));
-    } finally {
-      setUploading(false);
-      e.target.value = "";
-    }
-  };
-
   const openCreate = () => {
     setEditingEmp(null);
     setFormData(defaultForm);
@@ -285,63 +208,9 @@ export function useEmployeeForm(fetchEmployees: () => Promise<void>) {
     setIsModalOpen(true);
     // Ask after the dialog is up, not before: a resume prompt shown while the
     // owner is still deciding would be an interruption, not an offer.
-    setDraftOffer(readEmployeeDraft());
+    offerDraftIfAny();
   };
 
-/*
-    Closing a half-filled new-employee form is the case worth protecting. Seven
-    steps, a salary and a commission — all lost to a misclick on the X. Only
-    for a create: editing has the saved row to fall back on, and a stale local
-    copy silently overwriting a colleague's later correction is a worse failure
-    than retyping.
-
-    This writes the *live* form, not whatever was last explicitly saved. The
-    work exists in component state whether or not anyone pressed the button, and
-    an owner who closes the dialog mid-way through has just demonstrated that
-    they mean to come back.
-  */
-  const keepDraftOnClose = useCallback(() => {
-    if (editingEmp) return;
-    if (!formIsWorthKeeping(formData as unknown as Record<string, unknown>, customJobTitle)) {
-      return;
-    }
-    if (writeEmployeeDraft({ formData: formData as unknown as Record<string, unknown>, activeTab, customJobTitle })) {
-      setDraftSavedAt(new Date().toISOString());
-    }
-  }, [editingEmp, formData, activeTab, customJobTitle]);
-
-  const saveDraft = useCallback(() => {
-    if (editingEmp) return false;
-    const ok = writeEmployeeDraft({
-      formData: formData as unknown as Record<string, unknown>,
-      activeTab,
-      customJobTitle,
-    });
-    if (ok) {
-      setDraftSavedAt(new Date().toISOString());
-      setDraftOffer(null);
-      setIsModalOpen(false);
-    }
-    return ok;
-  }, [editingEmp, formData, activeTab, customJobTitle]);
-
-  const resumeDraft = useCallback(() => {
-    const draft = readEmployeeDraft();
-    if (!draft) return;
-    // Merge onto `defaultForm`, not onto whatever the form currently holds: a
-    // field added to the form after the draft was written would otherwise stay
-    // undefined and submit as `undefined`.
-    setFormData({ ...defaultForm, ...draft.formData } as EmployeeRecord);
-    setCustomJobTitle(draft.customJobTitle);
-    setActiveTab(draft.activeTab || "personal");
-    setIsModalOpen(true);
-    setDraftOffer(null);
-  }, []);
-
-  const dismissDraft = useCallback(() => {
-    clearEmployeeDraft();
-    setDraftOffer(null);
-  }, []);
 
   const openEdit = async (emp: any) => {
     try {
@@ -493,113 +362,63 @@ export function useEmployeeForm(fetchEmployees: () => Promise<void>) {
         Duplicate check before the write: a server-side rejection mid-save would
         leave the form half-applied. Query rather than read the roster prop,
         because the roster on screen may be filtered or paginated and would
-        miss a number held by someone else.
+        miss a number held by someone else. The scan itself lives in the API
+        layer (`findIdentityConflicts`); the server's 409 stays the final word.
       */
       try {
-        const res = await api.get("/employees", {
-          params: { q: phoneDigits(formData.phonePrimary), limit: 50 },
+        const { phoneConflict, nationalIdConflict } = await findIdentityConflicts({
+          phone: formData.phonePrimary,
+          nationalIdDigits: idAnalysis.digits,
+          excludeId: editingEmp?.id,
         });
-        const conflict = findPhoneConflict(
-          formData.phonePrimary,
-          Array.isArray(res.data) ? res.data : [],
-          editingEmp?.id,
-        );
-        if (conflict) {
+        if (phoneConflict) {
           toast.error(
             t("hr.toastPhoneDuplicate", {
-              name: conflict.name,
-              id: conflict.id ? ` (${t("hr.idShort")} ${conflict.id})` : "",
+              name: phoneConflict.name,
+              id: phoneConflict.id ? ` (${t("hr.idShort")} ${phoneConflict.id})` : "",
             }),
           );
           return;
         }
-        /*
-          The same person with two national ids (or two rows sharing one) is the
-          duplicate a payroll audit finds months later. The roster query searches
-          national ids too, and the server answers 409 as the final word.
-        */
-        if (idAnalysis.digits) {
-          const idRes = await api.get("/employees", {
-            params: { q: idAnalysis.digits, limit: 50 },
-          });
-          const idConflict = findNationalIdConflict(
-            idAnalysis.digits,
-            Array.isArray(idRes.data) ? idRes.data : [],
-            editingEmp?.id,
+        if (nationalIdConflict) {
+          toast.error(
+            t("hr.toastNationalIdDuplicate", {
+              name: nationalIdConflict.name,
+              id: nationalIdConflict.id ? ` (${t("hr.idShort")} ${nationalIdConflict.id})` : "",
+            }),
           );
-          if (idConflict) {
-            toast.error(
-              t("hr.toastNationalIdDuplicate", {
-                name: idConflict.name,
-                id: idConflict.id ? ` (${t("hr.idShort")} ${idConflict.id})` : "",
-              }),
-            );
-            return;
-          }
+          return;
         }
       } catch {
         // Roster unavailable: let the save proceed and let the server decide,
         // rather than blocking a valid entry on a failed read.
       }
-      // Sanitize payload: convert empty strings to null for dates, and ensure proper types
-      const cleanBirth = formData.birthDate && formData.birthDate.trim() !== "" ? formData.birthDate : null;
-      const cleanHire = formData.hireDate && formData.hireDate.trim() !== "" ? formData.hireDate : null;
-      const cleanContractEnd = formData.contractEndDate && String(formData.contractEndDate).trim() !== "" ? String(formData.contractEndDate).trim() : null;
-      const cleanEmail = formData.email && String(formData.email).trim() !== "" ? String(formData.email).trim() : null;
-      const payload = {
-        ...formData,
-        // Stored normalized: digits only, in English numerals, whichever
-        // keyboard the owner typed on.
-        phonePrimary: phoneDigits(formData.phonePrimary),
-        birthDate: cleanBirth,
-        hireDate: cleanHire,
-        contractEndDate: cleanContractEnd,
-        email: cleanEmail,
-        profileImageUrl: formData.profileImageUrl && formData.profileImageUrl.trim() !== "" ? formData.profileImageUrl : null,
-        nationalId: idAnalysis.digits || null,
-        assistantOfBarberId: formData.assistantOfBarberId ? parseInt(String(formData.assistantOfBarberId)) : null,
-        baseSalary: Number(formData.baseSalary) || 0,
-        commissionRate: Number(formData.commissionRate) || 0,
-        fixedBonus: Number(formData.fixedBonus) || 0,
-        defaultDeductions: Number(formData.defaultDeductions) || 0,
-        // The booking switch is a classification, not a free toggle: a
-        // cashier or accountant is never "on the public site". The server
-        // drops it regardless — normalizing here too means the saved copy
-        // matches what the form showed.
-        showInBooking:
-          isServiceProviderJobTitle(formData.jobTitle) &&
-          Boolean(formData.showInBooking),
-        // Never let an unrecognised role block the save: an invalid one makes the
-        // backend answer 400 for the whole request. `null` tells
-        // `create_employee` to derive it from the job title instead.
-        role: VALID_USER_ROLES.has(formData.role ?? "") ? formData.role : null,
-      };
-      // Ensure password is not sent as empty string on update (keep existing)
-      if (editingEmp && (!payload.password || payload.password.trim() === "")) {
-        delete (payload as Record<string, unknown>).password;
-      }
+      const payload = buildEmployeePayload(formData, {
+        nationalIdDigits: idAnalysis.digits,
+        isEditing: Boolean(editingEmp),
+      });
 
       let empId;
       if (editingEmp) {
-        await api.put(`/employees/${editingEmp.id}`, payload);
+        await updateEmployee(editingEmp.id as string | number, payload);
         empId = editingEmp.id;
         toast.success(t("hr.toastEmployeeUpdated"));
       } else {
-        const res = await api.post("/employees", payload);
-        empId = res.data.id;
+        const created = await createEmployee(payload);
+        empId = created.id;
         toast.success(t("hr.toastEmployeeAdded"));
       }
 
       // Save services (backend also handles inline, but keep for compatibility)
       if (Array.isArray((formData.serviceIds ?? [])) && (formData.serviceIds ?? []).length > 0) {
         try {
-          await api.post(`/employees/${empId}/services`, (formData.serviceIds ?? []));
+          await syncEmployeeServices(empId, formData.serviceIds ?? []);
         } catch (_e) {
           console.warn("Services sync failed, but employee was saved:", _e);
         }
       } else if (Array.isArray((formData.serviceIds ?? [])) && (formData.serviceIds ?? []).length === 0 && editingEmp) {
         try {
-          await api.post(`/employees/${empId}/services`, []);
+          await syncEmployeeServices(empId, []);
         } catch (_e) {
           // ignore
         }
@@ -608,9 +427,7 @@ export function useEmployeeForm(fetchEmployees: () => Promise<void>) {
       setIsModalOpen(false);
       // The record now exists, so the local copy is both redundant and a hazard:
       // resuming it later would create the same person twice.
-      clearEmployeeDraft();
-      setDraftOffer(null);
-      setDraftSavedAt(null);
+      clearDraftState();
       fetchEmployees();
     } catch (_error) {
       const apiErr = _error as { response?: { data?: { detail?: unknown } }; message?: string };
@@ -631,7 +448,7 @@ export function useEmployeeForm(fetchEmployees: () => Promise<void>) {
       setIsActionLoading(true);
       const nextStatus =
         deleteTarget.status === "active" ? "suspended" : "active";
-      await api.put(`/employees/${deleteTarget.id}`, { status: nextStatus });
+      await updateEmployee(deleteTarget.id as string | number, { status: nextStatus });
       toast.success(
         nextStatus === "suspended"
           ? t("hr.toastStatusLeave")
@@ -656,9 +473,8 @@ export function useEmployeeForm(fetchEmployees: () => Promise<void>) {
     setArchiveTarget(emp);
     setArchiveForm(EMPTY_ARCHIVE_FORM);
     setArchiveImpact(null);
-    api
-      .get(`/employees/${emp.id}/archive-impact`)
-      .then((res) => setArchiveImpact(res.data))
+    getArchiveImpact(emp.id as string | number)
+      .then(setArchiveImpact)
       .catch(() => setArchiveImpact(null));
   }, []);
 
@@ -678,10 +494,8 @@ export function useEmployeeForm(fetchEmployees: () => Promise<void>) {
     if (!archiveTarget) return;
     try {
       setIsActionLoading(true);
-      await api.post(`/employees/${archiveTarget.id}/archive`, {
+      await archiveEmployee(archiveTarget.id as string | number, {
         reason: archiveForm.reason || null,
-        // Send both for compatibility: schema defines effective_date (snake_case).
-        effective_date: archiveForm.effectiveDate || null,
         effectiveDate: archiveForm.effectiveDate || null,
       });
       toast.success(t("hr.archivedToast"));

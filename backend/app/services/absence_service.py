@@ -24,14 +24,14 @@ from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Optional
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.clock import salon_now
+from app.core.clock import salon_day_bounds_utc, salon_now
 from app.core.working_hours import day_key, normalize_working_hours
 from app.models.business_settings import BusinessSettings
 from app.models.employee import Employee
 from app.models.employee_presence_log import EmployeePresenceLog, AttendancePenalty
+from app.models.employee_working_hour import EmployeeWorkingHour
 from app.services.activity_log_service import log_activity
 
 ABSENCE_SOURCE = "absence"
@@ -39,13 +39,28 @@ ABSENCE_REASON = "غياب بدون إذن"
 DAY_RATE_QUANTUM = Decimal("0.01")
 
 
-def _employee_work_days(emp: Employee) -> list[int]:
-    raw = emp.work_days_json
-    if isinstance(raw, list) and raw:
-        try:
-            return sorted({int(d) for d in raw if str(d).isdigit() and 0 <= int(d) <= 6})
-        except (TypeError, ValueError):
-            pass
+def employee_work_days(db: Session, emp: Employee) -> list[int]:
+    """The weekdays this employee is scheduled to work (Python weekday()).
+
+    The per-employee table is the only source: migration 7c1d9e2a4b6f
+    backfilled it from the legacy work-days JSON (and converted the Sunday=0
+    rows), and hrwd20261 backfilled any stragglers the same way before
+    dropping the column. An employee with no rows keeps the salon default
+    below — the same default the JSON fallback used when it was unset.
+    """
+    rows = (
+        db.query(EmployeeWorkingHour.day_of_week)
+        .filter(
+            EmployeeWorkingHour.employee_id == emp.id,
+            EmployeeWorkingHour.is_active.is_(True),
+        )
+        .all()
+    )
+    days = sorted(
+        {int(row[0]) for row in rows if row[0] is not None and 0 <= int(row[0]) <= 6}
+    )
+    if days:
+        return days
     # Monday=0 ... Sunday=6; defaults to working all days except Friday(4).
     return [0, 1, 2, 3, 5, 6]
 
@@ -94,7 +109,7 @@ def ensure_absence_penalties(
         base = Decimal(str(emp.base_salary or 0))
         if base <= 0:
             continue
-        work_days = _employee_work_days(emp)
+        work_days = employee_work_days(db, emp)
         hire = _hire_date(emp)
 
         d = date(year, month, 1)
@@ -118,11 +133,18 @@ def ensure_absence_penalties(
                     if exists:
                         skipped_existing += 1
                     else:
+                        # Salon-day window in the column's UTC terms.
+                        # func.date(created_at) buckets by UTC day, so a
+                        # 01:00 Cairo check-in read as *yesterday's* punch:
+                        # the day was then branded absent and penalised
+                        # despite the employee being at work.
+                        day_start, day_end = salon_day_bounds_utc(d)
                         has_log = (
                             db.query(EmployeePresenceLog.id)
                             .filter(
                                 EmployeePresenceLog.employee_id == emp.id,
-                                func.date(EmployeePresenceLog.created_at) == d,
+                                EmployeePresenceLog.created_at >= day_start,
+                                EmployeePresenceLog.created_at < day_end,
                             )
                             .first()
                         )

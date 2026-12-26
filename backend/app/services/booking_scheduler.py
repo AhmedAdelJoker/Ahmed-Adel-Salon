@@ -33,10 +33,13 @@ def list_assignable_barbers(
         Employee.status == "active",
     )
 
+    # The HR form toggles `show_in_booking` / `show_in_pos`; the legacy
+    # `allow_*` columns were never written by any UI, so filtering on them
+    # let a barber hidden from online booking stay assignable here.
     if online_only:
-        query = query.filter(Employee.allow_online_booking == True)
+        query = query.filter(Employee.show_in_booking == True)
     if walk_in_only:
-        query = query.filter(Employee.allow_walk_in_assignment == True)
+        query = query.filter(Employee.show_in_pos == True)
 
     employees = query.order_by(Employee.display_order.asc(), Employee.id.asc()).all()
 
@@ -199,7 +202,8 @@ def _build_employee_day_schedule(
 
         hours_dict = normalize_working_hours(salon_hours) if salon_hours else dict(DEFAULT_FALLBACK_HOURS)
         day_name = day_key(booking_date)
-        day_config = hours_dict.get(day_name)
+        # Per-date holiday override wins over the weekday pattern.
+        day_config = (hours_dict.get("holidays") or {}).get(booking_date.isoformat()) or hours_dict.get(day_name)
 
         if not day_config or not day_config.get("is_open"):
             if strict_schedule:

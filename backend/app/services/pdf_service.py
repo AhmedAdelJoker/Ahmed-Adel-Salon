@@ -117,8 +117,36 @@ def generate_invoice_pdf(invoice, items, customer, barber=None, shop_name="Salon
     c.line(20 * mm, y, 190 * mm, y)
     y -= 8 * mm
 
+    subtotal = float(getattr(invoice, "subtotal_amount", 0) or 0)
+    raw_discount = float(getattr(invoice, "discount_amount", 0) or 0)
+    points_redeemed = float(getattr(invoice, "points_redeemed", 0) or 0)
+    redemption_discount = float(getattr(invoice, "redemption_discount_amount", 0) or 0)
+    discount = max(0.0, raw_discount - redemption_discount)
+    tax_rate = float(getattr(invoice, "tax_rate", 0) or 0)
+    tax_amount = float(getattr(invoice, "tax_amount", 0) or 0)
+    total = float(getattr(invoice, "total_amount", 0) or 0)
+
+    c.setFont(font_name, 11)
+    c.drawRightString(width - 20 * mm, y, fix_arabic(f"المجموع الفرعي: {subtotal:.2f} EGP"))
+    y -= 6 * mm
+    if discount > 0:
+        c.drawRightString(width - 20 * mm, y, fix_arabic(f"الخصم: -{discount:.2f} EGP"))
+        y -= 6 * mm
+    if redemption_discount > 0:
+        pts = int(points_redeemed) if float(points_redeemed).is_integer() else points_redeemed
+        c.drawRightString(
+            width - 20 * mm,
+            y,
+            fix_arabic(f"استبدال النقاط ({pts} نقطة): -{redemption_discount:.2f} EGP"),
+        )
+        y -= 6 * mm
+    if tax_amount > 0:
+        rate_label = f" ({tax_rate:g}%)" if tax_rate > 0 else ""
+        c.drawRightString(width - 20 * mm, y, fix_arabic(f"الضريبة{rate_label}: +{tax_amount:.2f} EGP"))
+        y -= 6 * mm
+
     c.setFont(font_name, 12)
-    c.drawRightString(width - 20 * mm, y, fix_arabic(f"المبلغ الإجمالي: {float(invoice.total_amount):.2f} EGP"))
+    c.drawRightString(width - 20 * mm, y, fix_arabic(f"المبلغ الإجمالي: {total:.2f} EGP"))
 
     y -= 15 * mm
     c.setFont(font_name, 10)

@@ -41,7 +41,7 @@ export function EmployeeAvatar({
 
   const sizeClasses: Record<string, string> = {
     xs: "h-6 w-6 text-[8px]",
-    sm: "h-8 w-8 text-[10px]",
+    sm: "h-8 w-8 text-[11px]",
     md: "h-10 w-10 text-xs",
     lg: "h-12 w-12 text-sm",
     xl: "h-16 w-16 text-lg",
@@ -108,7 +108,7 @@ export function EmployeeAvatar({
             <p
               className={cn(
                 "mt-0.5 font-bold uppercase leading-none tracking-widest text-content-tertiary",
-                size === "sm" ? "text-[8px]" : "text-[10px]",
+                size === "sm" ? "text-[8px]" : "text-[11px]",
               )}
             >
               {role}

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import type { TranslateFn } from "@/i18n";
 import { validatePersonName } from "@/features/hr/utils/validators";
 import { validatePhone } from "@/features/hr/utils/phone";
 import { analyzeNationalId } from "@/features/hr/utils/nationalId";
@@ -25,11 +26,11 @@ const AR = {
 } as const;
 
 /** A translator that answers from a table, the way i18next does. */
-const t = (key: string, options?: Record<string, unknown>): string => {
+const t = ((key: string, options?: Record<string, unknown>): string => {
   const known = AR[key as keyof typeof AR];
   if (known) return known;
   return String(options?.defaultValue ?? key);
-};
+}) as unknown as TranslateFn;
 
 describe("the HR form speaks the reader's language", () => {
   it("falls back to the Arabic sentence when there is no translator", () => {
@@ -77,10 +78,12 @@ describe("the HR form speaks the reader's language", () => {
     const twoHoursAgo = new Date(now - 2 * 3_600_000).toISOString();
     expect(describeDraftAge(twoHoursAgo)).toBe("منذ ساعتين");
     expect(
-      describeDraftAge(twoHoursAgo, (key, options) =>
-        key === "hr.msg.draftTwoHours"
-          ? "two hours ago"
-          : String(options?.defaultValue ?? key),
+      describeDraftAge(
+        twoHoursAgo,
+        ((key: string, options?: Record<string, unknown>) =>
+          key === "hr.msg.draftTwoHours"
+            ? "two hours ago"
+            : String(options?.defaultValue ?? key)) as unknown as TranslateFn,
       ),
     ).toBe("two hours ago");
   });

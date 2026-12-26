@@ -1,0 +1,159 @@
+<meta charset='utf-8'>
+<style>
+:root{color-scheme:dark light;--bg:#111512;--fg:#EDF2EE;--mut:#9BA99E;--line:rgba(230,240,232,.14);--card:#171E1A;--code:#0B0F0D;--acc:#A8C49A;--acc-fg:#0F150F;--ok:#7FC08E;--warn:#E0B070;--bad:#E58B85;--radius:10px;font-family:'Cairo',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif}
+@media (prefers-color-scheme:light){:root{--bg:#F4F1EA;--fg:#171B18;--mut:#5F6B62;--line:rgba(23,27,24,.14);--card:#FCFAF5;--code:#EBE6DC;--acc:#2F5D46;--acc-fg:#F2F7F3;--ok:#2F6B45;--warn:#A6642A;--bad:#9E3A34}}
+body{margin:0;background:var(--bg);color:var(--fg);line-height:1.75;font-size:15px}
+.wrap{max-width:860px;margin:0 auto;padding:28px 22px 48px}
+h1{font-size:2rem;line-height:1.25;margin:.2rem 0 .6rem;font-weight:700}
+h2{font-size:1.15rem;margin:2.4rem 0 1rem;padding-bottom:.55rem;border-bottom:1px solid var(--line)}
+h3{font-size:.95rem;margin:0 0 .6rem}
+.kicker{font-size:.7rem;letter-spacing:.18em;color:var(--mut);text-transform:uppercase}
+.sub{color:var(--mut);margin:0 0 1rem;max-width:64ch}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.84em;background:var(--code);padding:.1em .4em;border-radius:4px;color:var(--fg)}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:1.2rem 0 .4rem}
+.chip{font-size:.72rem;padding:.2rem .6rem;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--mut)}
+.chip.ok{border-color:var(--ok);color:var(--ok)}.chip.warn{border-color:var(--warn);color:var(--warn)}.chip.bad{border-color:var(--bad);color:var(--bad)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid3.small{margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.card ul{margin:0;padding-inline-start:1.05rem}.card li{margin-bottom:.5rem}
+.card h3.plus{color:var(--ok)}.card h3.minus{color:var(--bad)}
+.card table{width:100%;border-collapse:collapse;font-size:.84rem}
+.card table td{padding:.32rem 0;border-bottom:1px solid var(--line)}
+.card table td:last-child{text-align:end;font-family:ui-monospace,monospace;font-size:.78rem}
+td.ok{color:var(--ok)}td.bad{color:var(--bad)}
+.stat{text-align:center}.stat b{display:block;font-size:1.8rem;line-height:1;font-weight:700}
+.stat span{display:block;font-size:.78rem;color:var(--mut);margin-top:.4rem}.stat em{display:block;font-size:.7rem;margin-top:.55rem;font-style:normal;color:var(--mut)}
+.fig{margin:1.3rem 0 0}.fig img{width:100%;border:1px solid var(--line);border-radius:var(--radius);display:block}
+figcaption{font-size:.78rem;color:var(--mut);margin-top:.55rem}
+.mock img{width:100%;border-radius:8px;margin-bottom:.7rem;border:1px solid var(--line);aspect-ratio:16/10;object-fit:cover;object-position:top}
+.mock p{font-size:.85rem;margin:.4rem 0 .8rem;color:var(--mut)}
+.note{font-size:.8rem;color:var(--mut)}
+.verdict{margin-top:14px;padding:16px 18px;border-radius:var(--radius);background:var(--acc);color:var(--acc-fg)}
+.dir{display:grid;grid-template-columns:1fr 1fr;gap:16px 22px}.dir ul{margin:0;padding-inline-start:1.05rem;font-size:.88rem}
+table.plan{width:100%;border-collapse:collapse;font-size:.85rem}
+table.plan th{text-align:start;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);padding:.4rem .6rem;border-bottom:1px solid var(--line)}
+table.plan td{padding:.75rem .6rem;border-bottom:1px solid var(--line);vertical-align:top}
+table.plan td:first-child{white-space:nowrap}table.plan td:first-child span{display:block;font-size:.7rem;color:var(--mut);margin-top:.2rem}
+footer{margin-top:2.4rem;font-size:.75rem;color:var(--mut)}
+@media(max-width:760px){.grid2,.grid3,.dir{grid-template-columns:1fr}h1{font-size:1.5rem}}
+</style>
+<body>
+<div class='wrap'>
+<header class='hd'>
+  <div class='kicker'>تقرير تقني — لا تنفيذ</div>
+  <h1>صالون برو · تقرير موقع عام 2026</h1>
+  <p class='sub'>مراجعة الحالة الحالية للموقع العام <code>localhost:3000</code> + الباك اند <code>localhost:8000</code> + قاعدة البيانات، ثم مقارنة ثلاثة اتجاهات تصميم جاهزة، وخطة تنفيذ تنتظر موافقتك.</p>
+  <div class='chips'><span class='chip ok'>API يعمل · 436 عملية</span><span class='chip ok'>قاعدة نظيفة · 0 انتهاكات FK</span><span class='chip ok'>0 مخالفة a11y</span><span class='chip warn'>الصور ليست من عالم الحلاقة</span><span class='chip warn'>13.1MB في أول زيارة</span><span class='chip bad'>حلق في البداية بلا صور</span></div>
+</header>
+<section class='score' id='scores'></section>
+<section><h2>1 · مراجعة الواجهة العامة (UI)</h2>
+<div class='grid2'>
+<div class='card'><h3 class='plus'>ما يعمل فعلاً</h3><ul>
+<li><b>نظام ثيمات جاهز ومنفّذ</b>: 3 هويات × أرضيتان (ember/midnight+gold، verdant/moss+clay، azure/graphite+silver) كلها CSS variables حقيقية، واليوم الموقع على <code>moss</code>. الوضع الفاتح يقلب الصفحة بضغطة واحدة (<code>localStorage.theme</code>).</li>
+<li><b>RTL عربي صحيح وبدون تمدد أفقي</b> على كل العروض من 360 إلى 1920.</li>
+<li><b>SEO سليم</b>: title وdescription وOG image وcanonical وhreflang وJSON-LD، وصفر مخالفات في axe (46 عنصر ناجح).</li>
+<li>خط عربي منضبط (Cairo / Tajawal)، أنيميشن دخول، نسخة لغة إنجليزية، CTA ثابت على الجوال.</li>
+<li>حجز داخل الصفحة + صفحة حجز مستقلة — مساران، لا مسار واحد مفروض على العميل.</li>
+</ul></div>
+<div class='card'><h3 class='minus'>ما يسقط التقييم عالمياً</h3><ul>
+<li><b>Hero أعمى:</b> لا صورة ولا فيديو. لقطة الهيرو 680×812 مساحة فارغة. إعدادات المالك <code>landing_hero_video_url</code> و<code>landing_video_poster_url</code> فاضية، والـ<code>landing_cover_image_url</code> غير مستخدم في الهيرو.</li>
+<li><b>محتوى غير حقيقي:</b> المعرض كله صور فضاء وكائنات (مجره، نسر ناري، ماسك Guy Fawkes…) لا علاقة لها بالحلاقة. شعار الموقع صورة "رقم سالب" ملونة. هذه أكبر سقطة ثقة قبل التصميم نفسه.</li>
+<li><b>هوية التيم موسمية لا حلاقة:</b> تدرّجات sage/lime. حلاقة 2026 = أرضية داكنة حبرية + ذهب/برونز + ورق حريري، أو كريمي رصاصي تحريري — وإلا شكل "داشبورد" لا "براند".</li>
+<li><b>بلا صور فريق:</b> صور الحلاقين صورة واحدة مكررة؛ و<b>بطاقات الفريق شبه فارغة</b> (اسم + وسم "barber" إنجليزي + سطر CTA) لأن <code>job_title</code> = "barber" و<b>bio_ar فارغ في DB</b> — الواجهة جاهزة، المحتوى ناقص.</li>
+<li>قسم آراء العملاء = 3 كروت نصية بلا صور أو هوية عميل؛ قسم "دربنا" رقمي فقط ولا يحمل قصة.</li>
+<li>المعرض "ماسونري" تخطيطه غير مقصود (عمودان قصيران ثم صفوف عشوائية) ويحتاج تخطيط تحريري مقصود.</li>
+<li><b>لا يوجد مبدّل مظهر للزائر</b> (ThemeToggle موجود في الكود لكنه غير مُركّب في الهيدر) — الموقع محبوس على الوضع الذي اختاره المالك.</li>
+<li>"جلاس" الهيدر مكسور: خلفية rgba(0,0,0,0) بدون blur حقيقي على الشريط.</li>
+</ul></div>
+</div>
+<figure class='fig'><img src='C:/Users/Ahmed/Downloads/Salon-Management-Pro/.audit-shots/fig-desktop.png'><figcaption>الصفحة الرئيسية الحالية · وضع الليل (moss) · 1440px — انظر الفراغ في الهيرو اليمين و<span style='color:#c98a6a'>صور المعرض غير المرتبطة</span></figcaption></figure>
+</section>
+<section><h2>2 · التجربة (UX)</h2>
+<div class='grid3'>
+<div class='card'><h3 class='plus'>نقاط قوة</h3><ul><li>تسلسل منطقي: هيرو ← حجز ← خدمات ← أرقام ← لماذا نحن ← فريق ← معرض ← آراء ← اتصال ← FAQ ← CTA نهائي.</li><li>حجز بدون دفع مقدم، وتوضيح دقائق الخدمة.</li><li>زر حجز ثابت على الجوال طوال التمرير (76px) + هيدر sticky.</li><li>FAQ بموسع أكورديون، وأرقام ثقة (+3500 عميل).</li></ul></div>
+<div class='card'><h3 class='minus'>مشاكل مسار الزائر</h3><ul><li><b>في صفحة <code>/book</code> يوجد زرّا "الرئيسية" متكرران</b> (في الهيدر + فوق المحتوى بـ "←") — تحقق فعلي في المتصفح.</li><li>العنوان في أول خطوة بحجز الصفحة الرئيسية منفصل عن المسار: النموذج داخل الهيرو يبدأ من "الخدمة + المتخصص"، وصفحة /book تبدأ بأربع خطوات واضحة. يجب توحيدهما.</li><li><b>Hero على الجوال = 1235px</b> (قرابة شاشتين) لأن البطاقات والترست تتكدس: عمود واحد طويل. البطاقة أعلى القسم على الشاشات الكبيرة — عكس العرف (نص أيمن أولاً ثم البطاقة) — مقبول لكن يحتاج ترتيب واضح.</li><li>صفحة الحجز الرسمية (Wizard) تصميمها أنظف بكثير من الهيرو — تناقض أسلوبي.</li><li>بيانات هاتف مكررة 3 مرات في صفحة واحدة (هيرو/ترست/فوتر) بلا مايكروكوبي أو "احجز" سياقي.</li></ul></div>
+<div class='card'><h3>قياس التحميل (محلي)</h3><table>
+<tr><td>First Contentful Paint</td><td>644 ms</td></tr>
+<tr><td>DOMContentLoaded</td><td>504 ms</td></tr>
+<tr><td>عدد الطلبات</td><td>87</td></tr>
+<tr><td>النقل الكلي</td><td class='bad'>13,096 KB</td></tr>
+<tr><td>ارتفاع الصفحة</td><td>5,993 px</td></tr>
+<tr><td>/book (FCP)</td><td>576 ms · 64 طلب</td></tr>
+</table><p class='note'>13MB تقريباً كلها صور JPG بأبعاد 1920px تُنزّل كاملة على الجوال (لا picture/sizes ولا AVIF/WebP).</p></div>
+</div>
+<figure class='fig twin'><img src='C:/Users/Ahmed/Downloads/Salon-Management-Pro/.audit-shots/fig-mobile.png'><figcaption>جوال 390px — أول 1500px فقط، والطول الكلي 8167px. الهيرو هنا 1235px ويُكرّر زر «فعّل موعدك الآن» تحت الهيدر مباشرة.</figcaption></figure>
+</section>
+<section><h2>3 · الباك اند</h2>
+<div class='grid3 small'>
+<div class='card stat'><b>436</b><span>عملية API</span><em>370 مسارًا · 67 ملف endpoint · 55 موجه</em></div>
+<div class='card stat'><b>67</b><span>جدول / نموذج</span><em>257 schema · 51k LOC</em></div>
+<div class='card stat'><b>117</b><span>هجرة Alembic</span><em>خطاف على البداية · head=secph20261</em></div>
+<div class='card stat'><b>142</b><span>ملف اختبار</span><em>تغطية مجالات فعلياً واسعة</em></div>
+</div>
+<div class='grid2'>
+<div class='card'><h3 class='plus'>نقاط قوة حقيقية</h3><ul>
+<li><b>الأمان جاد:</b> Argon2id + bcrypt للترحيل، lockout للحساب، rate limit لكل endpoint (Redis مع fallback داخلي)، TOTP، تدقيق، headers أمنية، فحص uploadات.</li>
+<li><b>المال:</b> 94 عمود <code>Numeric</code> مقابل 8 Float فقط (كلها غير مالية: ساعات/تقييم/ضريبة) + قيود CHECK + idempotency للمدفوعات.</li>
+<li><b>التزامن:</b> تفردات قاعدة بيانات لسياسة الحجز/الورديات/التدفق النقدي، واختبارات concurrency فعلية (SQLite + Postgres).</li>
+<li><b>الوقت محلي:</b> 118 عمود DateTime(timezone=True) + اختبارات windows/timezone.</li>
+<li>JSON schema مع <code>extra="forbid"</code> في المسارات المالية.</li>
+</ul></div>
+<div class='card'><h3 class='minus'>ملاحظات</h3><ul>
+<li><b>Redis اختياري</b>: مع أكثر من worker تصبح حدود الطلب وعدادات الدخول لكل عملية → يمكن تجاوز الحدود بسهولة (يمكن استخدامه في الإنتاج على عدة replicas).</li>
+<li><b>تعدد الفروع غير موجود</b>: صفر عمود tenant/business_id في النماذج → كل الشيفرة ترى صفاً واحداً لصالون واحد فقط. التوسع المستقبلي يبدأ من هنا (قاعدة DB لكل صالون أفضل من إضافة عمود لمئات الجداول).</li>
+<li>191 عمود DateTime بدون timezone (منها 118 tz=True): تباين.</li>
+<li>scheduler/locks/websocket موجودة لكن <b>لا git ولا pipeline CI</b> مذكورة في المستودع — لا بوابة جودة آلية.</li>
+</ul></div>
+</div></section>
+<section><h2>4 · قاعدة البيانات</h2>
+<div class='grid2'>
+<div class='card'><h3 class='plus'>القياس الحي (Read-Only)</h3><table>
+<tr><td>محرك</td><td>SQLite · WAL</td></tr>
+<tr><td>الحجم</td><td>2.0 MB</td></tr>
+<tr><td>جداول</td><td>70</td></tr>
+<tr><td>فهارس صريحة</td><td>274</td></tr>
+<tr><td>integrity_check</td><td>ok · 0.13s</td></tr>
+<tr><td>انتهاكات FK</td><td class='ok'>0</td></tr>
+<tr><td>بيانات فعلية</td><td>11 عميل · 43 موعد · 39 فاتورة</td></tr>
+<tr><td>قيود</td><td>128 FK · 65 CHECK · 26 Unique</td></tr>
+</table></div>
+<div class='card'><h3 class='minus'>ما يُبقيها "جيدة لا عالمية"</h3><ul>
+<li><b>SQLite ملف محلي في التطبيق</b>: يكفي لصالون واحد ولا يكفي لـ SaaS أو حتى لـ multi-branch.</li>
+<li>142 ملف <code>test_*.db</code> و<code>__pycache__</code> وبقايا في شجرة المستودع (~50MB فوضى) — تُشوّش أي audit.</li>
+<li><b>بيانات تجريبية غير منـظفة</b>: أسماء مختلفة بالعربية والإنجليزية لنفس الموظف، صور بروفايل غير حقيقية، <code>bio_ar</code> فارغ.</li>
+<li>لا سياسة retention/partitioning لسجلات التدقيق وlogs — تنمو بلا حدود.</li>
+</ul></div>
+</div></section>
+<section><h2>5 · التصميم — الاتجاهات الثلاثة الموجودة</h2>
+<p class='note'>كلها في <code>design-mockups/2026-redesign/</code> وتم تصويرها فعلياً. أي مسار يبدأ من الموقع الحالي إلى "عالمي 2026": واحد فقط من هذه، أو الاتجاه الجديد رقم 4 (تحت).</p>
+<div class='grid3'>
+<div class='card mock'><img src='C:/Users/Ahmed/Downloads/Salon-Management-Pro/.audit-shots/mock-a-studio-editorial.png'><h3>A · الاستوديو التحريري</h3><p>ورق كريمي + برونز + Amiri للعناوين. أقرب للـ editorial" بس كثافة نص عالية ويبدو صفحة من عام 2019.</p><span class='chip bad'>مقبول</span></div>
+<div class='card mock'><img src='C:/Users/Ahmed/Downloads/Salon-Management-Pro/.audit-shots/mock-b-midnight-luxe.png'><h3>B · ليل فاخر</h3><p>أرضية ليل داكنة + ذهب + Ivory. أقرب لروح الفخامة، لكنه فخم وهادئ أكثر من "جاهز 2026" (بلا أفكتات أو حركة).</p><span class='chip warn'>قريب</span></div>
+<div class='card mock'><img src='C:/Users/Ahmed/Downloads/Salon-Management-Pro/.audit-shots/mock-c-clear-modern.png'><h3>C · عصري واضح</h3><p>ساج/كريمي نظيف جداً، بطاقة حجز بظل خفيف، typography قوية. صحيح تقنياً لكن مظهره 2023 "SaaS" ولا براند حلاقة.</p><span class='chip warn'>قريب</span></div>
+</div>
+<div class='verdict'>
+<b>حكمي:</b> الموقع الحالي في وضع <b>moss</b> (ساج) داخل أهم 5 أقسامه. لا يوجد أي اتجاه من الثلاثة يصلح كـ"النسخة العالمية" كما هي. الأفضل: خذ أسس C (نظافة + بطاقة حجز) وروح B (أرضية غامقة برستيج)، ثم طبّق اتجاه D. لكن <b>قبل التصميم</b> لازم بيانات حقيقية (صور حلاقة-صور حقيقية) وإلا أي تصميم سيبدو قديماً.</div>
+</section>
+<section><h2>6 · اتجاه مقترح D — "حِرفة 2026" (Editorial Craft)</h2>
+<div class='dir'>
+<div><h3>الأرضية واللون</h3><ul><li>أرضية: حبر داكن #0B0C0B ليلي + ورقة عاجية #F5F1E7 للوضع الفاتح.</li><li>لكنات النحاس #C8A26B محدودة: CTA واحد فقط في كل شاشة + خطوط 1px.</li><li>لا تدرّجات SaaS (sage/lime)، لا blur ولا glass الداشبورد.</li></ul></div>
+<div><h3>التايبوغرافي</h3><ul><li>عنوان: تباين قوي 128px بوزن 300–400 للكلمة الأولى، لاتيني مصغّر "SIDE LABEL" بخط أحادي بـ tracking 0.2em.</li><li>Cairo وTajawal فقط للعربية، بلا أميري تقليدي؛ رقم السعر بخط أحادي علامة تجارية: <code>EGP 100</code>.</li><li>شبكة 12 عمود، الفراغ عنصر رئيسي (لا خفض عشوائي).</li></ul></div>
+<div><h3>الحركة</h3><ul><li>Scroll-reveal بـ <code>clip-path</code> أو <code>mask-image</code> + parallax معتدل (قيم <code>landing_motion_enabled</code> موجودة).</li><li>hover على الخدمة يكبّر الصورة 1.03x + يظهر السعر بخط أحادي — بلا bounce.</li><li><code>prefers-reduced-motion</code> يقتل كل شيء (AND مع مفتاح المالك).</li></ul></div>
+<div><h3>مكونات أساسية</h3><ul><li><b>Hero كل الشاشة</b> بصورة/فيديو حقيقي (مقصّ-ممسك يد وئام تفاصيل)، مستخدم <code>landing_hero_video_url</code> الموجود أصلاً.</li><li><b>بطاقة رؤوس معنونة</b> من نفس الصفحة بـ slot-picker أفقي.</li><li><b>معرض تحريري</b>: 3 صور بقياسات مختلفة + اسم الخدمة ومدة القراءة.</li><li><b>شريط عرض حقيقي</b> من صوري العملاء قبل/بعد.</li><li><b>نظرة فريق كاملة</b>: صورة + تخصص عربي (بدل "barber") + bio.</li></ul></div>
+</div></section>
+<section><h2>7 · خطة التنفيذ (مراحل معتمدة)</h2>
+<table class='plan'>
+<tr><th>المرحلة</th><th>المحتوى</th><th>الأثر</th></tr>
+<tr><td>P0 — إصلاحات فورية<span>2–3 ساعات</span></td><td>صور حقيقية للمعرض + شعار (أو إخفاء المعرض)، إزالة الزر المكرر "الرئيسية" في /book، إزالة/تركيب ThemeToggle في الهيدر، تغذية <code>job_title</code> و<code>bio_ar</code>، فحص صفري للأخطاء.</td><td>يقفل "الشكل التجريبي"</td></tr>
+<tr><td>P1 — الأداء<span>أيام 1–2</span></td><td>حقول <code>&lt;picture&gt;/srcset</code> + AVIF/WebP + lazy + poster في الهيرو، preload للخطوط، تقليل CSS من 3 ملفات إلى ملف واحد فعلي (122KB مجتمعة)، تقسيم vendor. هدف: &lt; 2.5MB أ.</td><td>13.1MB → أقل من 2.5MB</td></tr>
+<tr><td>P2 — الاتجاه D<span>أيام 3–6</span></td><td>تطبيق النظام الجديد على الهيرو والخدمات والحيوية والمعرض والفريق، إعادة استخدام نظام التيم الحالي (بدل إنشاء بديل)، واليوم إضافة theme "ink/ivory" جديد في <code>theme.ts</code>.</td><td>تصميم 2026 فعلي</td></tr>
+<tr><td>P3 — تجربة الحجز<span>أيام 7–9</span></td><td>توحيد النموذجين، سلوت-بيكر يعرض التوفر الحقيقي داخل الهيرو، تذكير واتساب/إضافة للتقويم، حالات فراغ/خطأ بشرية.</td><td>تحويل أعلى</td></tr>
+<tr><td>P4 — تثبيت<span>أيام 10–12</span></td><td>محتوى عربي حقيقي، موبايل إعادة قياس (هيرو &lt; 900px)، axe/lhci في CI، تنظيف ملفات <code>test*.db</code>.</td><td>لا ارتداد</td></tr>
+</table>
+<p class='note'>لن أعدّل أي ملف قبل موافقتك على هذا التقرير ونطاق المرحلة الأولى.</p>
+</section>
+<footer>أُعدّ هذا التقرير من قياسات حية على التشغيل الحالي (17:00 زمن الصالون)، بلا أي تنفيذ أو تعديل على الكود أو البيانات.</footer>
+</div>
+</body>

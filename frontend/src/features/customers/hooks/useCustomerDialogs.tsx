@@ -2,7 +2,6 @@
  * Customers dialogs + form state (moved from Customers page, no logic changes).
  */
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import api from "@/services/api";
 import { normalizeItemResponse } from "@/services/apiAdapter";
@@ -14,7 +13,6 @@ export function useCustomerDialogs(
   fetchCustomers: () => Promise<void>,
   removeCustomer: (id: number | string) => void,
 ) {
-  const navigate = useNavigate();
   const { t } = useTranslation("customers");
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
@@ -62,7 +60,7 @@ export function useCustomerDialogs(
     setCustomerForm({
       name: customerName(customer),
       phone: customer.phone || "",
-      phone2: secondPhone(customer),
+      phone2: secondPhone(customer) || "",
     });
     setIsCustomerFormOpen(true);
     setIsDetailsOpen(false);
@@ -108,10 +106,11 @@ export function useCustomerDialogs(
       setIsSavingCustomer(false);
     }
   }
-  async function handleDelete() {
+  async function handleDelete(reason?: string) {
     if (!deleteTarget) return;
     const deletedId = customerId(deleteTarget);
-    const archiveReason = `${customerName(deleteTarget)} — ${t("toasts.deleteSuccess")}`;
+    if (deletedId == null) return;
+    const archiveReason = reason?.trim() || t("delete.defaultReason");
     setDeleteTarget(null);
     removeCustomer(deletedId);
     try {
@@ -124,13 +123,19 @@ export function useCustomerDialogs(
             <span>{t("toasts.deleteSuccess")}</span>
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 toast.dismiss(toastObj.id);
-                navigate("/owner/customers/archive");
+                try {
+                  await api.post(`/customers/${deletedId}/restore`);
+                  toast.success(t("toasts.restoreSuccess"));
+                } catch {
+                  toast.error(t("toasts.restoreFailed"));
+                }
+                fetchCustomers();
               }}
               className="shrink-0 font-black underline underline-offset-2"
             >
-              {t("toasts.viewArchive")}
+              {t("toasts.undo")}
             </button>
           </span>
         ),
@@ -143,7 +148,60 @@ export function useCustomerDialogs(
     }
   }
 
+  /**
+   * Bulk soft-archive via the server (never local-only): POST
+   * /customers/bulk/archive, then offer a real Undo through bulk/restore.
+   * Returns the archived ids so the caller can clear its selection.
+   */
+  async function bulkArchiveCustomers(ids: Array<number | string>) {
+    const numericIds = ids
+      .map((id) => Number(id))
+      .filter((id) => Number.isFinite(id));
+    if (numericIds.length === 0) return [];
+    try {
+      const res = await api.post("/customers/bulk/archive", { ids: numericIds });
+      const archivedIds: number[] =
+        res.data?.archived_ids ?? numericIds;
+      toast.success(
+        (toastObj) => (
+          <span className="flex items-center gap-3">
+            <span>
+              {t("bulk.archived", { count: archivedIds.length })}
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                toast.dismiss(toastObj.id);
+                try {
+                  await api.post("/customers/bulk/restore", {
+                    customer_ids: archivedIds,
+                  });
+                  toast.success(t("bulk.restored"));
+                } catch {
+                  toast.error(t("bulk.restoreFailed"));
+                }
+                fetchCustomers();
+              }}
+              className="shrink-0 font-black underline underline-offset-2"
+            >
+              {t("bulk.undo")}
+            </button>
+          </span>
+        ),
+        { duration: 8000 },
+      );
+      fetchCustomers();
+      return archivedIds;
+    } catch (error) {
+      console.error("Customer bulk archive error:", error);
+      toast.error(t("bulk.archiveFailed"));
+      fetchCustomers();
+      return [];
+    }
+  }
+
   return {
+    bulkArchiveCustomers,
     selectedCustomer,
     isDetailsOpen,
     setIsDetailsOpen,

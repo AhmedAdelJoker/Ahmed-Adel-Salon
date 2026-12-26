@@ -21,6 +21,18 @@ export const ConfirmDialog = ({
   cancelText = "إلغاء",
   variant = "danger",
   loading = false,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title?: string;
+  description?: string;
+  onConfirm: () => unknown;
+  confirmText?: string;
+  cancelText?: string;
+  variant?: string;
+  loading?: boolean;
+  children?: React.ReactNode;
 }) => {
   const isDanger = variant === "danger";
 
@@ -55,6 +67,8 @@ export const ConfirmDialog = ({
             {description || "تأكيد تنفيذ هذا الإجراء"}
           </DialogDescription>
         </DialogHeader>
+
+        {children}
 
         <DialogFooter className="gap-3 sm:justify-start">
           <Button

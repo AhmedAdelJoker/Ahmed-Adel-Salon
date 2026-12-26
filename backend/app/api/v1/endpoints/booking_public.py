@@ -10,7 +10,8 @@ from sqlalchemy import or_
 
 from app.db.session import get_db
 from app.api.v1.endpoints.member_public import get_optional_member
-from app.models.customer import Customer
+from app.models.customer import Customer, normalize_phone
+from app.services.customer_archive_service import find_active_phone_conflict
 from app.models.employee import Employee
 from app.models.service import Service
 from app.models.service_category import ServiceCategory
@@ -84,7 +85,12 @@ def _get_or_create_customer(
         db.flush()
         return member
 
-    customer = db.query(Customer).filter(Customer.phone == payload.phone).first()
+    # Resolve through the canonical normalized phone (+20 folding), the same
+    # identity the customers endpoints use. Raw equality missed existing
+    # customers stored in a different spelling and then collided with the
+    # partial unique index on insert.
+    normalized_phone = normalize_phone(payload.phone)
+    customer = find_active_phone_conflict(db, phone=payload.phone, normalized_phone=normalized_phone)
     last_name = payload.last_name or ""
 
     if customer:
@@ -224,6 +230,7 @@ def get_booking_catalog(
             db.query(Offer)
             .filter(Offer.is_active == True)
             .filter(Offer.is_public == True)
+            .filter(Offer.is_archived.is_(False))
             .filter(
                 or_(
                     Offer.start_date.is_(None),
@@ -581,7 +588,7 @@ def create_public_booking(
             raise e
 
     appointment_dt = datetime.combine(payload.appointment_date, payload.appointment_time)
-    if appointment_dt <= datetime.now():
+    if appointment_dt <= salon_now():
         raise HTTPException(
             status_code=400,
             detail="لا يمكن إنشاء حجز في وقت ماضٍ",

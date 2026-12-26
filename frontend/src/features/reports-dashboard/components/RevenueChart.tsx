@@ -21,22 +21,25 @@ import {
 } from "@/components/ui/select";
 import { ContentPanel } from "@/components/shared/PremiumUI";
 import { formatCurrency } from "@/lib/core/utils";
+import { getIntlLocale } from "@/lib/format/locale";
 import type { WeeklyRow } from "@/features/reports-dashboard/constants";
 
 export interface RevenueChartProps {
   chartRows: WeeklyRow[];
   chartType: string;
   onChartTypeChange: (value: string) => void;
-  period: string;
-  onPeriodChange: (value: string) => void;
 }
 
-export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, onPeriodChange }: RevenueChartProps) {
-  const { t } = useTranslation("owner");
+// `chartRows` is the backend's last-7-days series (`weekly_data`); it does
+// not follow the KPI period selector, and the subtitle says so. The
+// component used to accept `period`/`onPeriodChange` and ignore both,
+// which made the chart look period-scoped when it was not.
+export function RevenueChart({ chartRows, chartType, onChartTypeChange }: RevenueChartProps) {
+  const { t, i18n } = useTranslation("owner");
   const revenueLabel = t("revenueChart.revenue");
   const appointmentsLabel = t("revenueChart.appointments");
   return (
-    <ContentPanel className="xl:col-span-2" title={undefined} subtitle={undefined} actions={undefined}>
+    <ContentPanel className="xl:col-span-2 shadow-none rounded-xl" title={undefined} subtitle={undefined} actions={undefined}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-accent/10 text-accent">
@@ -74,40 +77,43 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
             <AreaChart data={chartRows} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
+                  <stop offset="5%" stopColor="var(--action-primary)" stopOpacity={0.25} />
+                  <stop offset="95%" stopColor="var(--action-primary)" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="colorAppointments" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="var(--info)" stopOpacity={0.25} />
                   <stop offset="95%" stopColor="var(--info)" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.4} />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--line-subtle)" opacity={0.4} />
               <XAxis
                 dataKey="name"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: "var(--text-content-secondary)", fontSize: 12, fontWeight: 700 }}
+                tick={{ fill: "var(--content-secondary)", fontSize: 12, fontWeight: 700 }}
                 dy={10}
               />
               <YAxis
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: "var(--text-content-secondary)", fontSize: 12, fontWeight: 600 }}
-                tickFormatter={(value) => `${(value/1000).toFixed(0)}K`}
+                tick={{ fill: "var(--content-secondary)", fontSize: 12, fontWeight: 600 }}
+                tickFormatter={(value) => new Intl.NumberFormat(getIntlLocale(i18n.language), {
+                  notation: "compact",
+                  maximumFractionDigits: 0,
+                }).format(Number(value) || 0)}
                 orientation="left"
                 width={50}
               />
               <Tooltip
                 contentStyle={{
-                  borderRadius: "12px",
-                  border: "1px solid var(--border)",
-                  backgroundColor: "var(--bg-raised)",
-                  boxShadow: "var(--shadow-premium)",
+                  borderRadius: "var(--radius-md)",
+                  border: "1px solid var(--line-default)",
+                  backgroundColor: "var(--surface-raised)",
+                  boxShadow: "var(--elevation-2)",
                 }}
                 formatter={(value, name) => [
-                  name === "revenue" ? formatCurrency(value) : value,
-                  name === "revenue" ? revenueLabel : appointmentsLabel,
+                  name === revenueLabel || name === "revenue" ? formatCurrency(value) : value,
+                  name === revenueLabel || name === "revenue" ? revenueLabel : appointmentsLabel,
                 ]}
                 labelFormatter={(label) => label}
               />
@@ -118,7 +124,7 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
                 type="monotone"
                 dataKey="revenue"
                 name={revenueLabel}
-                stroke="var(--primary)"
+                stroke="var(--action-primary)"
                 strokeWidth={3}
                 fillOpacity={1}
                 fill="url(#colorRevenue)"
@@ -141,34 +147,41 @@ export function RevenueChart({ chartRows, chartType, onChartTypeChange, period, 
             </AreaChart>
           ) : (
             <BarChart data={chartRows} margin={{ top: 10, right: 20, left: 0, bottom: 0 }} layout="vertical">
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--border)" opacity={0.4} />
+              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--line-subtle)" opacity={0.4} />
               <XAxis
                 type="number"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: "var(--text-content-secondary)", fontSize: 12, fontWeight: 600 }}
-                tickFormatter={(value) => `${(value/1000).toFixed(0)}K`}
+                tick={{ fill: "var(--content-secondary)", fontSize: 12, fontWeight: 600 }}
+                tickFormatter={(value) => new Intl.NumberFormat(getIntlLocale(i18n.language), {
+                  notation: "compact",
+                  maximumFractionDigits: 0,
+                }).format(Number(value) || 0)}
               />
               <YAxis
                 dataKey="name"
                 type="category"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: "var(--text-content-secondary)", fontSize: 12, fontWeight: 700 }}
+                tick={{ fill: "var(--content-secondary)", fontSize: 12, fontWeight: 700 }}
                 width={90}
                 orientation="left"
                 padding={{ top: 10, bottom: 10 }}
               />
               <Tooltip
                 contentStyle={{
-                  borderRadius: "12px",
-                  border: "1px solid var(--border)",
-                  backgroundColor: "var(--bg-raised)",
-                  boxShadow: "var(--shadow-premium)",
+                  borderRadius: "var(--radius-md)",
+                  border: "1px solid var(--line-default)",
+                  backgroundColor: "var(--surface-raised)",
+                  boxShadow: "var(--elevation-2)",
                 }}
+                formatter={(value, name) => [
+                  name === revenueLabel || name === "revenue" ? formatCurrency(value) : value,
+                  name === revenueLabel || name === "revenue" ? revenueLabel : appointmentsLabel,
+                ]}
               />
               <Legend wrapperStyle={{ paddingTop: 20 }} />
-              <Bar dataKey="revenue" name={revenueLabel} fill="var(--primary)" radius={[0, 8, 8, 0]} maxBarSize={40} />
+              <Bar dataKey="revenue" name={revenueLabel} fill="var(--action-primary)" radius={[0, 8, 8, 0]} maxBarSize={40} />
               {chartRows.some((r) => r.appointments) && (
                 <Bar dataKey="appointments" name={appointmentsLabel} fill="var(--info)" radius={[0, 8, 8, 0]} maxBarSize={40} />
               )}

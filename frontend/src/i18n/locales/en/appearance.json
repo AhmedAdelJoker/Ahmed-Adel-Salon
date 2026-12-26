@@ -2,15 +2,21 @@
   "title": "Appearance",
   "subtitle": "Choose the theme, brand accent, interface density and motion. Changes are saved on this device immediately.",
   "reset": "Reset",
+  "savingTheme": "Saving the theme to your account…",
+  "saveFailed": "Could not save the theme to your account. Check your connection and try again.",
 
   "sections": {
     "theme": {
       "title": "Theme",
-      "description": "Light or dark. Saved to your account and carried across your devices.",
+      "description": "Light, dark, or following your device. Saved to your account and carried across your devices.",
       "light": "Light",
       "lightHint": "Suits a well-lit desk",
       "dark": "Dark",
-      "darkHint": "Easier on the eyes at night"
+      "darkHint": "Easier on the eyes at night",
+      "system": "System",
+      "systemHint": "Follows your device automatically",
+      "systemActiveLight": "Your device is currently light, so the interface is light.",
+      "systemActiveDark": "Your device is currently dark, so the interface is dark."
     },
     "accent": {
       "title": "Brand colour",
@@ -18,7 +24,7 @@
     },
     "density": {
       "title": "Interface density",
-      "description": "Tune the spacing and row size to suit your screen."
+      "description": "Tune the spacing and element size to suit your screen."
     },
     "motion": {
       "title": "Motion",
@@ -38,7 +44,7 @@
 
   "densityOptions": {
     "compact": "Compact",
-    "compactHint": "More rows per screen",
+    "compactHint": "More items per screen",
     "comfortable": "Comfortable",
     "comfortableHint": "The default",
     "spacious": "Spacious",

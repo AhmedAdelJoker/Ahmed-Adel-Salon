@@ -14,7 +14,8 @@ as the manual register, so a device punch obeys the same state machine, late
 policy and penalty accounting as everything else.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import datetime, date
@@ -24,6 +25,7 @@ from app.api.deps import require_owner_or_manager
 from app.models.user import User
 from app.core.rate_limit import rate_limit
 from app.services.activity_log_service import log_activity
+from app.models.employee_presence_log import AttendanceIdempotencyKey
 from app.services.attendance_service import apply_punch
 
 router = APIRouter(prefix="/attendance", tags=["Attendance"])
@@ -106,6 +108,8 @@ def get_employee_attendance_summary(
 def fingerprint_attendance(
     employee_id: int,
     type: str,  # "in" or "out" (break statuses also accepted)
+    idempotency_key: Optional[str] = Query(None),
+    idempotency_header: Optional[str] = Header(default=None, alias="Idempotency-Key"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_owner_or_manager),
 ):
@@ -114,7 +118,32 @@ def fingerprint_attendance(
     Records through the same engine as the manual register: state-machine
     guards, late policy and penalty rows all apply, and the timestamp is the
     salon clock rather than the server's local time.
+
+    Devices SHOULD send an `Idempotency-Key` (header or query): a retry
+    with the same key replays the stored success response instead of
+    recording a second punch. Only successes are stored, so failures
+    stay retryable; reusing a key for a different punch is a 409.
     """
+    key = idempotency_header or idempotency_key
+    if key:
+        existing = (
+            db.query(AttendanceIdempotencyKey)
+            .filter(AttendanceIdempotencyKey.idempotency_key == key)
+            .first()
+        )
+        if existing is not None and existing.response_json:
+            if existing.employee_id != employee_id or existing.status_type != type:
+                raise HTTPException(
+                    status_code=409,
+                    detail="مفتاح عدم التكرار مستخدم بطلب مختلف",
+                )
+            return existing.response_json
+        if existing is not None:
+            # Reservation from an attempt that died before completing:
+            # clear it so this retry proceeds as a fresh attempt.
+            db.delete(existing)
+            db.commit()
+
     result = apply_punch(
         db,
         employee_id=employee_id,
@@ -124,6 +153,24 @@ def fingerprint_attendance(
         # attendance event. It is still marked late with a penalty row.
         require_late_reason=False,
     )
+    response = {"status": "success", "employee": result["employee_name"]}
+
+    if key:
+        try:
+            db.add(
+                AttendanceIdempotencyKey(
+                    idempotency_key=key,
+                    endpoint="fingerprint",
+                    employee_id=employee_id,
+                    status_type=type,
+                    response_json=response,
+                )
+            )
+            db.commit()
+        except IntegrityError:
+            # A concurrent duplicate completed first; the engine's
+            # duplicate window already prevented a second punch row.
+            db.rollback()
 
     log_activity(
         db,
@@ -133,4 +180,4 @@ def fingerprint_attendance(
         description=f"بصمة {type} للموظف {result['employee_name']} عبر الجهاز",
     )
 
-    return {"status": "success", "employee": result["employee_name"]}
+    return response

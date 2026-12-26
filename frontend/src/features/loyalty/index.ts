@@ -5,3 +5,4 @@ export * from "@/features/loyalty/hooks/useLoyaltySettings";
 // reaching into its internals. See eslint.config.js -> featureBoundary.
 export { PreviewCard } from "@/features/loyalty/components/PreviewCard";
 export { TierRow } from "@/features/loyalty/components/TierRow";
+export { LoyaltyLedgerCard } from "@/features/loyalty/components/LoyaltyLedgerCard";

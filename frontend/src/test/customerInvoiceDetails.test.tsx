@@ -18,14 +18,14 @@ const invoices = [
     invoice_no: "INV-00011",
     created_at: "2026-10-10T10:00:00",
     total_amount: 250,
-    is_closed: true,
+    is_voided: true,
   },
   {
     id: 12,
     invoice_no: "INV-00012",
     created_at: "2026-10-12T10:00:00",
     total_amount: 90,
-    is_closed: false,
+    is_voided: false,
   },
 ];
 

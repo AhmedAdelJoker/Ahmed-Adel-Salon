@@ -1,16 +1,20 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
 import {
   Activity,
   AlertTriangle,
+  Download,
   LayoutDashboard,
   RefreshCw,
+  Sparkles,
   Wallet,
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { SavedViewsMenu } from "@/features/operational-reports";
+import { downloadDashboardCsv } from "@/components/shared/DashboardKit";
 
 import { Button } from "@/components/ui/button";
 import { PageHeader, PremiumCard, SkeletonCard } from "@/components/shared/PremiumUI";
@@ -36,6 +40,7 @@ import {
   RevenueChart,
   RevenueSparkline,
   SmartInsights,
+  hasDashboardActivity,
 } from "@/features/reports-dashboard";
 
 /**
@@ -65,6 +70,7 @@ import {
 export default function ReportsDashboard() {
   const navigate = useNavigate();
   const { t } = useTranslation("owner");
+  const { t: tDash } = useTranslation("dashboards");
   const dir = i18n.dir() as "rtl" | "ltr";
 
   const {
@@ -82,6 +88,7 @@ export default function ReportsDashboard() {
     chartRows,
     loadData,
     handlePeriodChange,
+    setPeriod,
     setChartType,
   } = useReportsDashboard();
 
@@ -90,15 +97,10 @@ export default function ReportsDashboard() {
 
   const busy = loading || opsLoading;
 
-  // The salon view moves faster than the month; keep it fresh without a manual
-  // click. 60s is a compromise between "current" and "not a poll storm".
-  useEffect(() => {
-    const id = setInterval(() => {
-      loadData();
-      reloadOps();
-    }, 60_000);
-    return () => clearInterval(id);
-  }, []);
+  // Freshness is owned by the queries themselves now (60s refetchInterval in
+  // useReportsDashboard/useOperatingSummary, plus the app-wide 60s sweep).
+  // The manual interval this page used to run had an empty deps array and
+  // kept polling the period selected at mount.
 
   // Today's revenue against the mean of the days before it. Null when there is no
   // baseline, which renders as an em dash rather than a confident percentage.
@@ -112,6 +114,7 @@ export default function ReportsDashboard() {
   const topBarbers = useMemo(
     () =>
       summary?.top_barbers?.map((b) => ({
+        id: b.id,
         name: b.name,
         revenue: b.revenue,
         count: b.invoices,
@@ -135,7 +138,7 @@ export default function ReportsDashboard() {
     () => [
       {
         key: "todayRevenue",
-        label: t("reports.todayRevenue"),
+        label: t("reports.revenuePeriod"),
         value: stats.todayRevenue,
         icon: Wallet,
         trend: stats.todayRevenueTrend,
@@ -153,7 +156,7 @@ export default function ReportsDashboard() {
       },
       {
         key: "todayAppointments",
-        label: t("reports.todayAppointments"),
+        label: t("reports.appointmentsPeriod"),
         value: stats.todayAppointments,
         icon: LayoutDashboard,
         trend: stats.todayAppointmentsTrend,
@@ -174,17 +177,69 @@ export default function ReportsDashboard() {
     [stats],
   );
 
+  const handleExportSnapshot = () => {
+    downloadDashboardCsv(`owner-dashboard-${period}.csv`, [
+      [t("reports.revenuePeriod"), stats.todayRevenue ?? ""],
+      [t("reports.netProfit"), stats.netProfit ?? ""],
+      [t("reports.appointmentsPeriod"), stats.todayAppointments ?? ""],
+      [t("reports.occupancy"), stats.occupancy ?? ""],
+      [t("reports.expenses"), stats.todayExpenses ?? ""],
+      [t("reports.avgInvoice"), stats.avgInvoice ?? ""],
+      [t("reports.monthGoal"), stats.monthGoal ?? ""],
+      [],
+      [t("reports.revenueTrend"), "", ""],
+      ...weeklyData.map((row) => [row.name, row.revenue, row.appointments]),
+    ]);
+  };
+
+  // "Empty" must mean the salon has recorded nothing at all -- not merely
+  // nothing in the last 7 days. This used to key off `weeklyData` (tripped
+  // by its own demo-mode emptying), so a salon that sold 10 days ago got
+  // the "ready to get started" card above a sparkline full of sales. And
+  // when the operating summary itself failed, `daily` is null and the
+  // honest state is the error strip, not an empty salon.
+  const isEmptyHome =
+    !loading &&
+    !loadError &&
+    !opsError &&
+    summary?.daily != null &&
+    !hasDashboardActivity({
+      weeklyData,
+      serviceDistribution,
+      todayRevenue: stats.todayRevenue,
+      todayAppointments: stats.todayAppointments,
+      daily: summary.daily,
+    });
+
+  const periodOption = PERIODS.find((p) => p.value === period);
+  const headerSubtitle = periodOption
+    ? `${scopeLabel} · ${t(`reports.${periodOption.label}`)}`
+    : scopeLabel;
+
+  // `generated_at` is salon wall-clock by contract (the backend stamps it
+  // from `salon_now()`), unlike stored timestamps which are UTC -- so it
+  // is parsed as local time here, deliberately unlike `parseBackendStamp`.
+  const generatedAtLabel = useMemo(() => {
+    if (!summary?.generated_at) return null;
+    const parsed = new Date(summary.generated_at.replace(" ", "T"));
+    if (Number.isNaN(parsed.getTime())) return null;
+    return parsed.toLocaleTimeString(getIntlLocale(i18n.language), {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }, [summary?.generated_at, i18n.language]);
+
   if (loading && weeklyData.length === 0 && serviceDistribution.length === 0) {
     return (
-      <div className="erp-page space-y-4 pb-8" dir={dir} aria-busy="true" aria-live="polite">
+      <div className="erp-page space-y-4 pb-8" dir={dir} aria-busy="true">
         <PageHeader
           title={t("reports.welcome", { name: displayName })}
-          subtitle={scopeLabel}
+          subtitle={headerSubtitle}
           badge={t("reports.executiveBadgeLoading")}
           icon={LayoutDashboard}
          
         />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
           {kpis.map((kpi) => (
             <SkeletonCard key={kpi.key} variant="stats" />
           ))}
@@ -197,16 +252,17 @@ export default function ReportsDashboard() {
     );
   }
 
+  // No `aria-live` on this container: with the 60s poll it would re-announce
+  // the page to assistive tech every minute. `aria-busy` alone is correct.
   return (
     <div
       className="erp-page space-y-4 pb-8"
       dir={dir}
       aria-busy={busy}
-      aria-live="polite"
     >
       <PageHeader
         title={t("reports.welcome", { name: displayName })}
-        subtitle={scopeLabel}
+        subtitle={headerSubtitle}
         badge={t("reports.executiveBadge")}
         icon={LayoutDashboard}
         actions={
@@ -230,6 +286,32 @@ export default function ReportsDashboard() {
               </Badge>
             )}
 
+            <SavedViewsMenu
+              kind="dashboards"
+              current={{ period, chartType }}
+              onApply={(payload) => {
+                const nextPeriod = payload.period;
+                if (
+                  typeof nextPeriod === "string" &&
+                  PERIODS.some((p) => p.value === nextPeriod)
+                ) {
+                  setPeriod(nextPeriod);
+                }
+                if (typeof payload.chartType === "string") {
+                  setChartType(payload.chartType);
+                }
+              }}
+            />
+
+            <Button
+              onClick={handleExportSnapshot}
+              variant="outline"
+              className="h-9 rounded-xl"
+            >
+              <Download size={14} className="ms-1.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{tDash("shared.exportSnapshot")}</span>
+            </Button>
+
             <Button
               onClick={() => {
                 loadData();
@@ -247,6 +329,11 @@ export default function ReportsDashboard() {
               <span className="hidden sm:inline">{t("reports.refresh")}</span>
             </Button>
 
+            {generatedAtLabel && (
+              <span className="hidden text-[11px] font-bold text-content-secondary xl:inline">
+                {t("reports.lastUpdated")} {generatedAtLabel}
+              </span>
+            )}
           </div>
         }
        
@@ -285,6 +372,34 @@ export default function ReportsDashboard() {
         </div>
       )}
 
+      {isEmptyHome && (
+        <PremiumCard className="p-6 sm:p-8 border border-dashed border-line shadow-none rounded-xl" hoverable={false} animate={false}>
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent/10 text-accent">
+                <Sparkles size={24} />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-black text-content">
+                  {t("reports.emptyHomeTitle")}
+                </h3>
+                <p className="text-sm font-medium text-content-secondary max-w-2xl">
+                  {t("reports.emptyHomeDesc")}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" className="rounded-xl" onClick={() => navigate("/bookings")}>
+                {t("reports.emptyHomeBookings")}
+              </Button>
+              <Button size="sm" variant="outline" className="rounded-xl" onClick={() => navigate("/pos")}>
+                {t("reports.emptyHomePos")}
+              </Button>
+            </div>
+          </div>
+        </PremiumCard>
+      )}
+
       {/* 3. Today against the days before it. */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-4">
             {kpis.map((kpi) => (
@@ -304,9 +419,9 @@ export default function ReportsDashboard() {
       </div>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <PremiumCard className="lg:col-span-2 p-0 overflow-hidden" hoverable={false} animate={false}>
+        <PremiumCard className="lg:col-span-2 p-0 overflow-hidden shadow-none rounded-xl" hoverable={false} animate={false}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-            <h3 className="text-[10px] font-black text-content-secondary">
+            <h3 className="text-xs font-bold text-content-secondary">
               {t("reports.revenueTrend")}
             </h3>
             <Delta value={todayVsBaseline} />
@@ -342,6 +457,13 @@ export default function ReportsDashboard() {
           rows={topBarbers}
           unavailable={failures.barbers || Boolean(opsError)}
           emptyMessage={t("reports.noInvoicesByEmployee")}
+          onRowClick={(row) => {
+            if (row.id) {
+              navigate(
+                `/owner?scope=employee&employeeId=${row.id}&employeeName=${encodeURIComponent(row.name)}&period=${period}`,
+              );
+            }
+          }}
          
         />
         <RankingTable
@@ -361,8 +483,6 @@ export default function ReportsDashboard() {
             chartRows={chartRows}
             chartType={chartType}
             onChartTypeChange={setChartType}
-            period={period}
-            onPeriodChange={handlePeriodChange}
           />
         <div className="xl:col-span-1">
             <SmartInsights
@@ -405,10 +525,10 @@ function KpiCell({
   const unknown = value === null || value === undefined;
 
   const cell = (
-    <div className="group relative overflow-hidden rounded-2xl border border-line bg-raised px-4 py-3 transition-colors hover:border-accent/25">
+    <div className="group relative overflow-hidden rounded-xl border border-line bg-raised px-4 py-3.5 transition-colors hover:border-line-strong">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[9px] font-black text-content-secondary">
-          <Icon size={11} className="text-accent" />
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-content-secondary">
+          <Icon size={13} className="text-content-tertiary" />
           {label}
         </span>
         {trend !== undefined && trend !== null && !unknown && (
@@ -419,7 +539,7 @@ function KpiCell({
       <div className="mt-1.5 flex items-baseline gap-2">
         <span
           className={cn(
-            "text-xl font-black tabular-nums tracking-tight",
+            "text-2xl font-extrabold tabular-nums tracking-tight",
             unknown ? "text-content-secondary" : "text-content",
           )}
         >
@@ -434,14 +554,18 @@ function KpiCell({
       </div>
 
       {unknown && (
-        <p className="mt-0.5 text-[9px] font-bold text-content-secondary">{i18n.t("owner:reports.couldNotCalculate")}</p>
+        <p className="mt-0.5 text-[11px] font-bold text-content-secondary">{i18n.t("owner:reports.couldNotCalculate")}</p>
       )}
     </div>
   );
 
   if (!to || !onNavigate) return cell;
   return (
-    <button type="button" onClick={() => onNavigate(to)} className="block w-full text-right">
+    <button
+      type="button"
+      onClick={() => onNavigate(to)}
+      className="block w-full rounded-xl text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+    >
       {cell}
     </button>
   );
@@ -457,9 +581,9 @@ function MiniPanel({
   rows: { label: string; value: number | null | undefined; money?: boolean; percent?: boolean }[];
 }) {
   return (
-    <PremiumCard className="p-0 overflow-hidden" hoverable={false} animate={false}>
+    <PremiumCard className="p-0 overflow-hidden shadow-none rounded-xl" hoverable={false} animate={false}>
       <div className="border-b border-line px-4 py-3">
-        <h3 className="text-[10px] font-black text-content-secondary">
+        <h3 className="text-xs font-bold text-content-secondary">
           {title}
         </h3>
       </div>
@@ -468,8 +592,8 @@ function MiniPanel({
           const unknown = row.value === null || row.value === undefined;
           return (
             <div key={row.label} className="flex items-center justify-between px-4 py-2">
-              <dt className="text-[10px] font-bold text-content-secondary">{row.label}</dt>
-              <dd className="text-[11px] font-black tabular-nums text-content">
+              <dt className="text-[11px] font-bold text-content-secondary">{row.label}</dt>
+              <dd className="text-xs font-black tabular-nums text-content">
                 {loading || unknown
                   ? "—"
                   : row.money
@@ -481,7 +605,7 @@ function MiniPanel({
                           {`${row.value}%`}
                         </span>
                       )
-                      : Number(row.value).toLocaleString("ar-EG-u-nu-latn")}
+                      : Number(row.value).toLocaleString(getIntlLocale(i18n.language))}
               </dd>
             </div>
           );

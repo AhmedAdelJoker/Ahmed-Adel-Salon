@@ -48,7 +48,7 @@
   },
   "quick_sale": {
     "title": "Quick Sale (Walk-in)",
-    "desc": "Sell services to a customer with no appointment — add items and check out",
+    "desc": "Sell products to a customer with no appointment — add items and check out",
     "cta": "Quick Sale"
   },
   "products_sale": {
@@ -135,12 +135,20 @@
     "subtotal": "Subtotal",
     "discount": "Discount",
     "discount_amount": "Discount amount",
+    "discount_reason": "Discount reason",
+    "discount_reason_placeholder": "Enter the reason for the discount (required when a discount is applied)",
+    "discount_reason_required": "A discount reason is required to complete the sale",
     "over_limit": "Discount exceeds your allowance ({{label}}) — issuing will be rejected unless a manager approves.",
     "loyalty": "Loyalty discount",
     "tax": "Tax ({{rate}}%)",
+    "service_charge": "Service charge",
     "total": "Total",
     "cash_received": "Cash received",
-    "change": "Change"
+    "change": "Change",
+    "redeem_points": "Redeem points",
+    "available_points": "Available: {{count}} pts",
+    "redeem_max": "Max",
+    "redemption_discount": "Redemption discount"
   },
   "payments": {
     "cash": "Cash",
@@ -171,6 +179,7 @@
     "success": "Invoice issued successfully",
     "failed": "Failed to issue the invoice",
     "offline_queued": "No server connection — the invoice is saved locally and will be sent automatically when the connection returns ({{count}} pending)",
+    "prices_changed": "Prices changed since this screen loaded — review the total before completing the sale.",
     "generic_customer": "Customer",
     "walk_in": "Walk-in customer"
   },
@@ -226,7 +235,8 @@
     "col_desc_expert": "Description / Expert",
     "discount_applied": "Discount applied",
     "allow_popup": "Please allow pop-ups so printing can open",
-    "preview_label": "Invoice preview"
+    "preview_label": "Invoice preview",
+    "points_redeemed": "Points redeemed ({{points}} pts)"
   },
   "print_errors": {
     "webusb_unsupported": "WebUSB is not supported in this browser. Use Chrome/Edge.",
@@ -381,6 +391,55 @@
     "title": "Discount exceeds the allowed limit",
     "description": "The invoice was rejected because the entered discount exceeds the allowed allowance ({{label}}). Adjust the discount and issue again, or request approval for the larger discount from the management screen.",
     "limit_fallback": "the limit set by the shop owner",
-    "retry_button": "Adjust discount and retry"
+    "retry_button": "Adjust discount and retry",
+    "high_total_title": "Manager approval required",
+    "high_total_description": "This invoice exceeds the owner's approval limit. Enter a manager or owner account to continue.",
+    "manager_username": "Manager username",
+    "manager_password": "Manager password",
+    "credentials_required": "Enter the manager username and password.",
+    "issue_failed": "Manager approval failed — check the details and try again.",
+    "issuing": "Requesting approval…",
+    "confirm": "Approve and continue",
+    "saved_hint": "Approval details saved. Press Complete sale again."
+  },
+  "held": {
+    "title": "Held sales",
+    "hold_cta": "Hold",
+    "empty_title": "No held sales",
+    "empty_hint": "Hold the current sale (F9) to serve another customer, then resume it here.",
+    "items": "{{count}} items",
+    "resume": "Resume",
+    "discard": "Discard",
+    "held_toast": "Sale held",
+    "resumed_toast": "Held sale resumed",
+    "discarded_toast": "Held sale discarded"
+  },
+  "barcode": {
+    "not_found": "No item with code {{code}}"
+  },
+  "offline_queue": {
+    "title": "Pending invoices",
+    "hint": "Invoices saved locally while the connection was down; they send automatically when it returns. A server rejection keeps the invoice here with its reason for your review.",
+    "empty": "No pending invoices",
+    "retry_all": "Send all now",
+    "discard": "Discard",
+    "confirm_discard": "Confirm permanent discard",
+    "cancel": "Cancel",
+    "replayed": "{{count}} pending invoice(s) sent",
+    "needs_attention": "Review this invoice before re-selling — it may need a fresh manager approval or an edit."
+  },
+  "recent": {
+    "title": "Today's invoices",
+    "empty": "No invoices yet today",
+    "reprint": "Reprint",
+    "request_void": "Request void",
+    "void_reason_ph": "Reason for the void request (at least 3 characters)",
+    "void_submit": "Send request",
+    "void_sent": "Void request sent for manager review",
+    "voided_badge": "Voided",
+    "partial_return": "Partial return",
+    "return_submit": "Send return request",
+    "return_sent": "Partial return request sent for manager review",
+    "return_pick_item": "Pick at least one item quantity to return"
   }
 }

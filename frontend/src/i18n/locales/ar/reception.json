@@ -13,7 +13,7 @@
     "kpi_in_service": "قيد الخدمة",
     "kpi_cashier": "بالصندوق",
     "kpi_done": "مكتمل اليوم",
-    "kpi_revenue": "إيراد اليوم",
+    "kpi_revenue": "إيرادات تقديرية (منجز)",
     "toolbar_search_placeholder": "بحث فوري بالاسم أو الهاتف...",
     "toolbar_clear": "مسح البحث",
     "toolbar_all_barbers": "كل الخبراء",
@@ -22,7 +22,18 @@
     "error_message": "تعذر جلب المواعيد من الخادم. يرجى المحاولة مرة أخرى.",
     "error_retry": "إعادة المحاولة",
     "empty_column": "القائمة فارغة",
-    "empty_column_desc": "لا يوجد عملاء في هذه المرحلة حالياً."
+    "empty_column_desc": "لا يوجد عملاء في هذه المرحلة حالياً.",
+    "reassigned_success": "تم تغيير الخبير بنجاح",
+    "reassigned_failed": "فشل تغيير الخبير",
+    "cancelled_success": "تم إلغاء الموعد بنجاح",
+    "cancelled_failed": "فشل إلغاء الموعد",
+    "date_label": "تاريخ اللوحة",
+    "date_today": "اليوم",
+    "stage_tabs": "مراحل اليوم",
+    "walkin_title": "طابور الدخول المباشر ({{count}})",
+    "queue_waiting": "بانتظار التوجيه",
+    "queue_called": "تم النداء",
+    "queue_in_service": "قيد الخدمة"
   },
   "columns": {
     "waiting": {
@@ -49,6 +60,10 @@
     "barber_label": "الخبير",
     "barber_auto": "توزيع تلقائي",
     "more_services": "+{{count}} أخرى",
+    "notes_indicator": "يوجد ملاحظات على الموعد",
+    "status_pending": "بانتظار التأكيد",
+    "status_confirmed": "مؤكد",
+    "status_waiting": "في الانتظار",
     "action_direct_barber": "توجيه للخبير",
     "action_confirm_arrival": "تأكيد الوصول",
     "action_edit": "تعديل",
@@ -57,8 +72,12 @@
     "action_ready_payment": "تأكيد جاهزية الدفع",
     "status_collecting": "قيد التحصيل الآن",
     "action_reassign": "تغيير خبير الخدمة",
+    "online_badge": "أونلاين",
+    "view_details": "عرض تفاصيل العميل",
+    "move_to": "نقل إلى…",
     "waiting_minutes": "منذ {{mins}} د",
     "waiting_hours": "منذ {{h}} س {{m}} د",
+    "waiting_hours_only": "منذ {{h}} س",
     "waiting_now": "الآن"
   },
   "fast_client": {
@@ -104,7 +123,28 @@
     "cancel_title": "تأكيد إلغاء الحجز",
     "cancel_desc": "هل أنت متأكد من إلغاء حجز {{name}}؟ لا يمكن التراجع عن هذا الإجراء.",
     "cancel_back": "تراجع",
-    "cancel_confirm": "تأكيد الإلغاء"
+    "cancel_confirm": "تأكيد الإلغاء",
+    "no_barbers_available": "لا يوجد خبراء متاحون حاليًا"
+  },
+  "details": {
+    "title": "تفاصيل العميل",
+    "services": "الخدمات",
+    "no_services": "لا توجد خدمات مسجلة",
+    "total_estimated": "الإجمالي التقديري",
+    "duration": "المدة التقديرية",
+    "minutes": "دقيقة",
+    "appointment_time": "الموعد",
+    "checked_in_at": "وقت الوصول",
+    "started_at": "بدء الخدمة",
+    "waiting_for": "في الانتظار منذ {{mins}} دقيقة",
+    "history_title": "سجل الانتقالات",
+    "history_empty": "لا توجد انتقالات مسجلة بعد",
+    "history_loading": "جارٍ تحميل السجل...",
+    "history_transition": "{{from}} ← {{to}}",
+    "history_by": "بواسطة {{name}}",
+    "history_done": "اكتمل",
+    "history_cancelled": "أُلغي",
+    "history_no_show": "لم يحضر"
   },
   "done_panel": {
     "title": "مكتمل اليوم",

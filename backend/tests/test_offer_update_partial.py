@@ -68,7 +68,7 @@ def test_an_update_that_omits_the_links_keeps_them(client, db_session):
 
     resp = client.put(
         f"/api/v1/offers/{offer.id}",
-        json={"name": "اسم جديد", "offer_price": 90},
+        json={"name": "اسم جديد", "offer_price": 90, "version": offer.version},
         headers=headers,
     )
     assert resp.status_code == 200, resp.text
@@ -85,7 +85,7 @@ def test_an_update_that_omits_the_flags_keeps_them(client, db_session):
 
     resp = client.put(
         f"/api/v1/offers/{offer.id}",
-        json={"name": "عرض معطل", "offer_price": 80},
+        json={"name": "عرض معطل", "offer_price": 80, "version": offer.version},
         headers=headers,
     )
     assert resp.status_code == 200, resp.text
@@ -107,7 +107,12 @@ def test_an_explicit_empty_service_list_still_clears_the_services(client, db_ses
 
     resp = client.put(
         f"/api/v1/offers/{offer.id}",
-        json={"name": "بدون خدمات", "offer_price": 50, "service_ids": []},
+        json={
+            "name": "بدون خدمات",
+            "offer_price": 50,
+            "service_ids": [],
+            "version": offer.version,
+        },
         headers=headers,
     )
     assert resp.status_code == 200, resp.text

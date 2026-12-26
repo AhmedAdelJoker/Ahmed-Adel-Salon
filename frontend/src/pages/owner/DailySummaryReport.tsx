@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
+  Activity,
   AlertTriangle,
   ArrowUpRight,
+  CheckCircle2,
+  ClipboardCheck,
+  XCircle,
   Banknote,
   Building2,
   Clock,
@@ -20,12 +24,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageShell } from "@/components/shared/PageShell";
+import { ReportShell } from "@/components/shared/ReportShell";
 import { PremiumCard } from "@/components/shared/PremiumUI";
 import { cn, formatCurrency, formatNumber } from "@/lib/core/utils";
-import { useDailySummary } from "@/hooks/useApi";
+import { useDailySummary, useDailySummaryArchive } from "@/hooks/useApi";
 import { useTranslation } from "react-i18next";
 import { getIntlLocale } from "@/lib/format/locale";
-import { longDayLabel } from "@/lib/format/salonTime";
+import { longDayLabel, shiftDayKey } from "@/lib/format/salonTime";
+import { pctChange } from "@/features/operational-reports";
 import {
   DAILY_SUMMARY_LINKS,
   DateCommandBar,
@@ -45,12 +51,51 @@ import {
   expenseStatusLabels,
   getDailySummaryLabels,
   printDailySummary,
+  printDailyArchive,
   todayKey,
   type DailySummaryCsvLabels,
   type DailySummaryData,
   ShiftDetailTable,
   ArchiveView,
 } from "@/features/daily-summary";
+
+function CompareTile({
+  label,
+  value,
+  delta,
+  invert = false,
+}: {
+  label: string;
+  value: string;
+  delta: number | null;
+  invert?: boolean;
+}) {
+  const good = delta === null ? null : invert ? delta <= 0 : delta >= 0;
+  return (
+    <div className="rounded-2xl border border-line bg-raised p-3 shadow-soft">
+      <p className="truncate text-[11px] font-bold text-content-tertiary" title={label}>
+        {label}
+      </p>
+      <div className="mt-1 flex flex-wrap items-baseline gap-2">
+        <span className="font-black tabular-nums text-content" dir="ltr">
+          {value}
+        </span>
+        <span
+          dir="ltr"
+          className={
+            good === null
+              ? "text-[11px] font-black tabular-nums text-content-tertiary"
+              : good
+                ? "text-[11px] font-black tabular-nums text-success-content"
+                : "text-[11px] font-black tabular-nums text-danger-content"
+          }
+        >
+          {delta === null ? "—" : `${delta >= 0 ? "+" : ""}${delta.toFixed(1)}%`}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Daily close report.
@@ -66,7 +111,7 @@ const DailySummaryReport = () => {
   const language = i18n.resolvedLanguage || i18n.language || "ar";
   const isAr = language.toLowerCase().startsWith("ar");
   const locale = getIntlLocale(language);
-  const labels = getDailySummaryLabels(isAr);
+  const labels = getDailySummaryLabels(isAr, t);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -96,7 +141,7 @@ const DailySummaryReport = () => {
     if (date) next.set("date", date);
     setSearchParams(next, { replace: true });
     if (typeof window !== "undefined") window.localStorage.setItem(LS_DATE, date);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [date]);
 
   useEffect(() => {
@@ -128,7 +173,93 @@ const DailySummaryReport = () => {
   const headcount = calcHeadcount(shifts);
   const discountsRefunds = calcDiscountsRefunds(report);
 
+  // Day-close checklist: derived only from the loaded report, so the owner
+  // sees exactly what still blocks closing the day (open shifts, pending
+  // expenses, unattributed sales, cash variances) before printing/signing.
+  const cashVarianceCount = shifts.filter(
+    (shift) =>
+      shift.cash_difference != null &&
+      Math.abs(Number(shift.cash_difference)) >= 0.005,
+  ).length;
+  const closeChecklist = report
+    ? [
+        {
+          done: openCount === 0,
+          label: t("daily.checklist.shiftsClosed"),
+          detail:
+            openCount > 0
+              ? t("daily.checklist.shiftsClosedDetail", { count: openCount })
+              : "",
+        },
+        {
+          done: pendingCount === 0,
+          label: t("daily.checklist.noPendingExpenses"),
+          detail:
+            pendingCount > 0
+              ? t("daily.checklist.noPendingExpensesDetail", {
+                  count: pendingCount,
+                  total: formatCurrency(pendingTotal),
+                })
+              : "",
+        },
+        {
+          done: Math.abs(Number(summary?.unattributed_sales || 0)) < 0.005,
+          label: t("daily.checklist.attributed"),
+          detail:
+            Math.abs(Number(summary?.unattributed_sales || 0)) >= 0.005
+              ? formatCurrency(Number(summary?.unattributed_sales || 0))
+              : "",
+        },
+        {
+          done: cashVarianceCount === 0,
+          label: t("daily.checklist.noCashVariance"),
+          detail:
+            cashVarianceCount > 0
+              ? t("daily.checklist.noCashVarianceDetail", { count: cashVarianceCount })
+              : "",
+        },
+      ]
+    : [];
+  const closeReady =
+    closeChecklist.length > 0 && closeChecklist.every((item) => item.done);
+
+  // Yesterday comparison (same salon day yesterday, fetched only in daily view).
+  const prevDate = shiftDayKey(date, -1);
+  const { data: prevData } = useDailySummary(prevDate, { enabled: viewMode === "daily" });
+  const prevReport: DailySummaryData | undefined =
+    prevData && prevData.date === prevDate ? prevData : undefined;
+  const prevRevenue = calcDaySales(prevReport);
+  const prevNet = calcNetProfit(prevReport);
+  const prevExpenses = Number(prevReport?.summary?.total_expenses || 0);
+  const prevInvoices = Number(prevReport?.summary?.invoice_count || 0);
+
+  // Archive print source: same query key ArchiveView uses, so printing the
+  // archive tab reuses its fetched rows instead of the single selected day.
+  const archiveEnd = todayKey();
+  const { data: archiveData } = useDailySummaryArchive(
+    shiftDayKey(archiveEnd, -29),
+    archiveEnd,
+    30,
+    { enabled: viewMode === "archive" },
+  );
+
   const handlePrint = useCallback(() => {
+    if (viewMode === "archive") {
+      const rows = Array.isArray(archiveData) ? archiveData : [];
+      if (!rows.length) {
+        toast.error(t("daily.exportError"));
+        return;
+      }
+      try {
+        printDailyArchive(t, rows, {
+          locale: isAr ? "ar" : "en",
+          direction: isAr ? "rtl" : "ltr",
+        });
+      } catch {
+        toast.error(t("daily.printFailed"));
+      }
+      return;
+    }
     if (!report) {
       toast.error(t("daily.exportError"));
       return;
@@ -143,7 +274,7 @@ const DailySummaryReport = () => {
     } catch {
       toast.error(t("daily.printFailed"));
     }
-  }, [report, t, isAr]);
+  }, [archiveData, isAr, report, t, viewMode]);
 
   const handleExport = useCallback(() => {
     if (!report || (!shifts.length && !expenses.length))
@@ -209,31 +340,17 @@ const DailySummaryReport = () => {
   }
 
   return (
-    <PageShell className="print:gap-3">
-      {/* Print-only title */}
-      <div className="hidden print:block border-b border-line pb-3 text-center">
-        <p className="font-display text-2xl font-black text-content">
-          {t("daily.printTitle", { date: longDayLabel(date) })}
-        </p>
-      </div>
-
-      {/* Sticky toolbar: date stepper + actions */}
-      <div
-        className={cn(
-          "sticky top-0 z-sticky -mx-4 border-b border-line bg-canvas/95 px-4 py-3 backdrop-blur-sm print:hidden",
-          "sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8",
-        )}
-      >
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <DateCommandBar
-            date={date}
-            onDateChange={setDate}
-            labels={labels}
-            locale={locale}
-            isAr={isAr}
-            isToday={isToday}
-            todayKeyValue={todayKey()}
-          />
+    <ReportShell
+      title={t("daily.title")}
+      icon={Activity}
+      printHideHeader
+      badge={
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-line-accent bg-accent-soft px-2.5 py-1 text-[11px] font-bold tabular-nums text-content-accent">
+          {longDayLabel(date)}
+        </span>
+      }
+      actions={
+        <>
           {/* View mode: summary / detailed shifts / multi-day archive */}
           <div
             role="group"
@@ -261,53 +378,71 @@ const DailySummaryReport = () => {
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-            <Button
-              variant="outline"
-              onClick={handleExport}
-              disabled={!shifts.length && !expenses.length}
-              className="h-11 rounded-xl px-4 font-black"
-            >
-              <Download size={16} className="ms-1.5" aria-hidden="true" />
-              {t("daily.exportCsv")}
-            </Button>
-            <Button
-              onClick={handlePrint}
-              variant="outline"
-              className="h-11 rounded-xl px-4 font-black"
-            >
-              <Printer size={16} className="ms-1.5" aria-hidden="true" />
-              {t("daily.print")}
-            </Button>
-            <Button
-              onClick={() => refetch()}
-              disabled={isFetching}
-              aria-label={labels.refresh}
-              title={labels.refresh}
-              className="h-11 w-11 rounded-xl p-0"
-            >
-              <RefreshCw
-                size={18}
-                className={isFetching ? "animate-spin" : ""}
-                aria-hidden="true"
-              />
-            </Button>
-          </div>
-        </div>
-        {isStale && report ? (
-          <p
-            role="status"
-            aria-live="polite"
-            className="mt-2 flex items-center gap-1.5 text-label-sm font-bold text-content-secondary"
+          <Button
+            variant="outline"
+            onClick={handleExport}
+            disabled={!shifts.length && !expenses.length}
+            className="h-11 rounded-xl px-4 font-black"
+          >
+            <Download size={16} className="ms-1.5" aria-hidden="true" />
+            {t("daily.exportCsv")}
+          </Button>
+          <Button
+            onClick={handlePrint}
+            variant="outline"
+            className="h-11 rounded-xl px-4 font-black"
+          >
+            <Printer size={16} className="ms-1.5" aria-hidden="true" />
+            {t("daily.print")}
+          </Button>
+          <Button
+            onClick={() => refetch()}
+            disabled={isFetching}
+            aria-label={labels.refresh}
+            title={labels.refresh}
+            className="h-11 w-11 rounded-xl p-0"
           >
             <RefreshCw
-              size={12}
-              className="shrink-0 animate-spin text-content-accent"
+              size={18}
+              className={isFetching ? "animate-spin" : ""}
               aria-hidden="true"
             />
-            {t("daily.updatingWithDate", { date: longDayLabel(report.date) })}
-          </p>
-        ) : null}
+          </Button>
+        </>
+      }
+      toolbar={
+        <>
+          <DateCommandBar
+            date={date}
+            onDateChange={setDate}
+            labels={labels}
+            locale={locale}
+            isAr={isAr}
+            isToday={isToday}
+            todayKeyValue={todayKey()}
+          />
+          {isStale && report ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className="mt-2 flex items-center gap-1.5 text-label-sm font-bold text-content-secondary"
+            >
+              <RefreshCw
+                size={12}
+                className="shrink-0 animate-spin text-content-accent"
+                aria-hidden="true"
+              />
+              {t("daily.updatingWithDate", { date: longDayLabel(report.date) })}
+            </p>
+          ) : null}
+        </>
+      }
+    >
+      {/* Print-only title */}
+      <div className="hidden print:block border-b border-line pb-3 text-center">
+        <p className="font-display text-2xl font-black text-content">
+          {t("daily.printTitle", { date: longDayLabel(date) })}
+        </p>
       </div>
 
       <div aria-busy={isStale} className="space-y-4 sm:space-y-6">
@@ -320,6 +455,35 @@ const DailySummaryReport = () => {
         <>
         {/* Day-at-a-glance verdict */}
         {report ? <VerdictBand report={report} labels={labels} /> : null}
+
+        {report && prevReport && (
+          <section
+            aria-label={labels.compareTitle}
+            className="grid grid-cols-2 gap-3 print:hidden xl:grid-cols-4"
+          >
+            <CompareTile
+              label={labels.compareSales}
+              value={formatCurrency(revenue)}
+              delta={pctChange(revenue, prevRevenue)}
+            />
+            <CompareTile
+              label={labels.compareProfit}
+              value={formatCurrency(net)}
+              delta={pctChange(net, prevNet)}
+            />
+            <CompareTile
+              label={labels.compareExpenses}
+              value={formatCurrency(expensesTotal)}
+              delta={pctChange(expensesTotal, prevExpenses)}
+              invert
+            />
+            <CompareTile
+              label={labels.compareInvoices}
+              value={formatNumber(invoices)}
+              delta={pctChange(invoices, prevInvoices)}
+            />
+          </section>
+        )}
 
         {/* KPI strip */}
         <section
@@ -379,6 +543,50 @@ const DailySummaryReport = () => {
             tint="neutral"
           />
         </section>
+
+        {/* Day-close checklist */}
+        {report ? (
+          <section
+            aria-label={t("daily.checklist.title")}
+            className="rounded-2xl border border-line bg-raised p-4 shadow-soft print:break-inside-avoid"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-bold text-content">
+                <ClipboardCheck size={16} className="text-accent" aria-hidden="true" />
+                {t("daily.checklist.title")}
+              </h2>
+              <Badge
+                variant={closeReady ? "success" : "outline"}
+                className="rounded-pill px-2.5 py-1 text-label-sm font-bold"
+              >
+                {closeReady
+                  ? t("daily.checklist.ready")
+                  : t("daily.checklist.remaining", {
+                      count: closeChecklist.filter((item) => !item.done).length,
+                    })}
+              </Badge>
+            </div>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {closeChecklist.map((item) => (
+                <li key={item.label} className="flex items-start gap-2 text-sm">
+                  {item.done ? (
+                    <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-success-content" aria-hidden="true" />
+                  ) : (
+                    <XCircle size={16} className="mt-0.5 shrink-0 text-warning-content" aria-hidden="true" />
+                  )}
+                  <span className="min-w-0">
+                    <span className="font-semibold text-content">{item.label}</span>{" "}
+                    {item.detail ? (
+                      <span className="text-label-sm font-semibold tabular-nums text-content-tertiary">
+                        {item.detail}
+                      </span>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         {/* Source / meta strip — honesty about where the numbers come from */}
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-inset/60 px-4 py-2.5 text-label-sm font-semibold text-content-tertiary">
@@ -624,7 +832,7 @@ const DailySummaryReport = () => {
           {summary?.currency && ` · ${summary.currency}`}
         </p>
       </div>
-    </PageShell>
+    </ReportShell>
   );
 };
 
