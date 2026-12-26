@@ -541,6 +541,56 @@ jobs:
         with:
           category: /language:${{ matrix.language }}
 
+  # unslop-anything: the design detector, uploaded to code scanning as SARIF so
+  # its alerts sit next to CodeQL's in the Security tab. Like CodeQL it has no
+  # `needs:` gate and `production-boot` deliberately does not wait on it: it
+  # reports, it does not block. `fail-on: critical` is the only tier that can
+  # turn the job red, and the detector's current 57 rules are all minor or
+  # noticeable, so today it never fails -- check that assumption when bumping
+  # the pin below, because a new critical rule would start gating merges.
+  #
+  # Tuning lives in .unslop-anything/config.json, which is tracked on purpose
+  # despite the rest of that directory being gitignored (see .gitignore): the
+  # 39 minor (taste) rules are ignored there, so the tab carries the
+  # noticeable tier (~145 alerts on the current tree, mostly rtl-physical)
+  # instead of ~1,240 style opinions that would bury CodeQL's real findings.
+  #
+  # The action is pinned to a full commit SHA, not a tag: this upstream is a
+  # single-author repository, and a floating major tag would let it move code
+  # into this pipeline unreviewed -- the same reason the Gitleaks CLI in the
+  # security-sast job is checksum-pinned. Bump deliberately, after reviewing
+  # the diff between the two SHAs. c4e489b is post-v4.0.0 main.
+  unslop:
+    name: Unslop (design detector)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run unslop-anything detector
+        uses: erkamyaman/unslop-anything@c4e489b4ecbde472c88236e1f27ed430acd78f0e
+        with:
+          path: frontend/src public-site/src
+          platform: web
+          fail-on: critical
+          sarif: unslop.sarif
+
+      # Runs even when the detector step fails: a critical finding is exactly
+      # when the SARIF most needs to reach the Security tab.
+      - name: Upload SARIF to code scanning
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: unslop.sarif
+          category: unslop-anything
+
   production-boot:
     runs-on: ubuntu-latest
     needs:
