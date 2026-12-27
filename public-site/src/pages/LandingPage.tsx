@@ -772,12 +772,11 @@ export default function LandingPage() {
                   than a decorative image the owner may never upload — and it is
                   the one place the page states what things cost above the fold. */}
               {serviceItems.length > 0 ? (
-                <div className="sk-herorail" role="list" aria-label={t("landing.browseServices")}>
+                <div className="sk-herorail" aria-label={t("landing.browseServices")}>
                   {serviceItems.slice(0, 3).map((service, index) => (
                     <button
                       key={service.id}
                       type="button"
-                      role="listitem"
                       className="sk-herorail-item"
                       onClick={() => goBook()}
                     >

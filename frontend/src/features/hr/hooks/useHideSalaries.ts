@@ -51,6 +51,7 @@ export function readHideSalariesInHr(settings: unknown): boolean {
 export function useCanManageSalaryPrivacy(): boolean {
   let role = "";
   try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- fail-open by design: provider presence is static per mount tree (see header)
     const { user } = useAuth();
     role = String(user?.role || "").toLowerCase();
   } catch {
@@ -70,7 +71,9 @@ export function useCanManageSalaryPrivacy(): boolean {
 export function useHideSalaries(): { salaryHidden: boolean } {
   let salaryHidden = false;
   try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- fail-open by design: provider presence is static per mount tree (see header)
     const { user } = useAuth();
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- fail-open by design: provider presence is static per mount tree (see header)
     const query = useQuery({
       queryKey: BUSINESS_SETTINGS_QUERY_KEY,
       queryFn: () => businessSettingsService.get(),
